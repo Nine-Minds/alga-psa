@@ -1,12 +1,8 @@
 'use client';
 
+import type { ComponentProps } from 'react';
 import AssetDashboardClient from './AssetDashboardClient';
-import type { AssetListResponse } from '@alga-psa/types';
 
-interface AssetDashboardProps {
-  initialAssets: AssetListResponse;
-}
-
-export default function AssetDashboard({ initialAssets }: AssetDashboardProps) {
-  return <AssetDashboardClient initialAssets={initialAssets} />;
+export default function AssetDashboard(props: ComponentProps<typeof AssetDashboardClient>) {
+  return <AssetDashboardClient {...props} />;
 }

@@ -106,6 +106,7 @@ export async function dropUploadFixture(db: Knex, f: UploadFixture): Promise<voi
   void docs;
   await table('tickets').delete();
   await table('users').delete();
+  await table('contacts').delete();
   await table('clients').delete();
   await tenantDb(db, f.tenant).unscoped('tenants', 'remove isolated upload test tenant').where({ tenant: f.tenant }).delete();
 }

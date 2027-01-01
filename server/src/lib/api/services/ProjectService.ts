@@ -27,7 +27,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
+import { isClientUserType, type IUser, type IProjectMaterial, type ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -50,7 +50,7 @@ import {
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import { createPredicateGuard } from '../controllers/authorizationKernel';
-import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
+import { ProjectModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
@@ -58,10 +58,13 @@ import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import {
+  addProjectTaskChecklistItems,
   createProjectTask,
+  deleteProjectTaskChecklistItem,
   deleteProjectTasks,
   ProjectTaskWriteError,
   updateProjectTask,
+  updateProjectTaskChecklistItem,
   type NewProjectTask,
   type ProjectTaskPatch,
 } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
@@ -132,6 +135,7 @@ async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
     if (error instanceof ProjectTaskWriteError) {
       if (error.code === 'has_time_entries') throw new ConflictError(error.message);
       if (error.code === 'status_not_in_phase') throw new ValidationError(error.message);
+      if (error.code === 'checklist_item_not_found') throw new NotFoundError(error.message);
       throw new NotFoundError(error.code === 'phase_not_found' ? 'Project phase not found' : 'Project task not found');
     }
     throw error;
@@ -920,26 +924,14 @@ export class ProjectService extends BaseService<IProject> {
   async createChecklistItem(taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext): Promise<ITaskChecklistItem> {
       const knex = await this.getDbForContext(context);
       
-      return withTransaction(knex, async (trx) => {
+      return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const items = await this.getTaskChecklistItems(taskId, { ...context, db: trx });
-        const nextOrderNumber = data.order_number ?? items.length + 1;
-  
-        const itemData = {
-          ...data,
-          due_date: data.due_date ? new Date(data.due_date) : null,
-          task_id: taskId,
-          order_number: nextOrderNumber,
-          tenant: context.tenant,
-          created_at: new Date(),
-          updated_at: new Date()
-        };
-  
-        const [item] = await tenantDb(trx, context.tenant).table('task_checklist_items')
-          .insert(itemData)
-          .returning('*');
-  
+        const [item] = await addProjectTaskChecklistItems(trx, context.tenant, { userId: context.userId }, {
+          taskId,
+          items: [{ ...data, order_number: data.order_number ?? items.length + 1 }],
+        });
         return item;
-      });
+      }));
     }
 
   /** Update one checklist item; the item must belong to the task in the path. */
@@ -951,34 +943,15 @@ export class ProjectService extends BaseService<IProject> {
   ): Promise<ITaskChecklistItem> {
     const knex = await this.getDbForContext(context);
 
-    return withTransaction(knex, async (trx) => {
-      const existing = await scopedTable<ITaskChecklistItem>(trx, context.tenant, 'task_checklist_items')
-        .where({ task_id: taskId, checklist_item_id: checklistItemId })
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Checklist item not found');
-      }
-
-      const { due_date, ...rest } = data;
-      const updates: Partial<ITaskChecklistItem> = { ...rest };
-      if (due_date !== undefined) updates.due_date = due_date ? new Date(due_date) : null;
-
-      return ProjectTaskModel.updateChecklistItem(trx, context.tenant, checklistItemId, updates);
-    });
+    return withRestTaskErrors(() => withTransaction(knex, (trx) =>
+      updateProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId, patch: data })));
   }
 
   async deleteChecklistItem(taskId: string, checklistItemId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
 
-    await withTransaction(knex, async (trx) => {
-      const existing = await scopedTable<ITaskChecklistItem>(trx, context.tenant, 'task_checklist_items')
-        .where({ task_id: taskId, checklist_item_id: checklistItemId })
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Checklist item not found');
-      }
-      await ProjectTaskModel.deleteChecklistItem(trx, context.tenant, checklistItemId);
-    });
+    await withRestTaskErrors(() => withTransaction(knex, (trx) =>
+      deleteProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId })));
   }
 
 
@@ -1525,6 +1498,11 @@ export class ProjectService extends BaseService<IProject> {
       .limit(limit)
       .offset(offset)
       .orderBy('project_ticket_links.created_at', 'desc');
+
+    // Staff information: client portal callers never receive a ticket's contact group.
+    if (isClientUserType(context.user?.user_type)) {
+      for (const ticket of tickets) delete ticket.contact_group_id;
+    }
 
     return {
       data: tickets,

@@ -31,6 +31,7 @@ import {
   type ClientCadenceScheduleContext
 } from '@shared/billingClients/clientCadenceScheduleContext';
 import { ensureClientBillingSettingsRow } from '@shared/billingClients/billingSettings';
+import { getClientLineBillingCycle, getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 
 function isDateObject(val: unknown): val is Date {
   return Object.prototype.toString.call(val) === '[object Date]';
@@ -50,14 +51,23 @@ export type ClientBillingCycleAnchorConfig = {
   billingCycle: BillingCycleType;
   anchor: NormalizedBillingCycleAnchorSettings;
   cadenceContext: ClientCadenceScheduleContext;
+  /** Only when a contract was named: the cycle a new line of it bills on, which its billing profile may set. */
+  newLineBillingCycle?: BillingCycleType;
 };
+
+/** The contract a line is being added to: a stored one, or the profile chosen for a new one. */
+export interface NewLineContract {
+  contractId?: string | null;
+  contractProfileId?: string | null;
+}
 
 type BillingCycleAnchorActionError = ActionMessageError | ActionPermissionError;
 
 export const getClientBillingCycleAnchor = withAuth(async (
   user,
   { tenant },
-  clientId: string
+  clientId: string,
+  contract?: NewLineContract
 ): Promise<ClientBillingCycleAnchorConfig | BillingCycleAnchorActionError> => {
   if (!await hasPermission(user as any, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
@@ -96,10 +106,16 @@ export const getClientBillingCycleAnchor = withAuth(async (
         : null
     });
 
+    const profiles = { contractProfileId: contract?.contractProfileId };
+    const newLineBillingCycle = contract && (contract.contractId
+      ? await getContractLineBillingCycle(trx, tenant, contract.contractId, profiles)
+      : await getClientLineBillingCycle(trx, tenant, clientId, profiles));
+
     return {
       billingCycle,
       anchor: normalized,
-      cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT
+      cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT,
+      ...(newLineBillingCycle ? { newLineBillingCycle: newLineBillingCycle as BillingCycleType } : {}),
     } satisfies ClientBillingCycleAnchorConfig;
   });
 

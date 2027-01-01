@@ -146,16 +146,42 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect(r.owner).toBe('direct');
       expect(d.getPaymentService).not.toHaveBeenCalled();
     });
+    it('strict direct autopay fails closed on unreadable ownership and recovers without a delegation', async () => {
+      const failure = new Error('Delegation lookup failed');
+      const hasDelegation = vi.fn<CollectionOwnerDeps['hasDelegation']>()
+        .mockRejectedValueOnce(failure).mockResolvedValue(false);
+      const d = deps({ hasDelegation, hasAlgaPayAutopayAuthorization: async () => false });
+      const options = { purpose: 'autopay', directAutopay: {}, failClosedOnDirectLookupError: true };
+      expect(await resolve(base, d, options)).toEqual({
+        owner: 'none', reason: 'provider-error', providerError: failure,
+      });
+      const query = { where: () => query, first: async () => undefined };
+      dbMocks.tenantDb.mockReturnValueOnce({ table: () => query })
+        .mockReturnValueOnce({ table: () => query })
+        .mockReturnValueOnce({ table: () => query });
+      expect(await resolve(base, d, options)).toEqual({ owner: 'direct', reason: 'direct-assumed' });
+      expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
+    });
+
     it('is none in CE and algapay when delegated', async () => {
       expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
       const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ hasDelegation: async () => true }) });
       expect(r.owner).toBe('algapay');
-      expect(ownerPermitsDirectAutopay(r.owner)).toBe(false);
+      expect(ownerPermitsDirectAutopay(r)).toBe(false);
     });
   });
 
-  it('ownerPermitsDirectAutopay only refuses offline/algapay', () => {
-    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, true, false, false]);
+  it('allows undelegated direct autopay and rejects a manual-only repayment even with a direct mandate', async () => {
+    const undelegated = await resolve(base, deps(), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(undelegated)).toBe(true);
+    const ce = await resolve(base, deps({ isEnterpriseBuild: () => false }), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(ce)).toBe(true);
+    const manual = await resolve(base, deps({
+      hasDelegation: async () => ({ manualOnly: true }),
+      hasDirectMandate: async () => true,
+    }), { purpose: 'autopay' });
+    expect(manual).toEqual({ owner: 'none', reason: 'algapay-collection-conflict' });
+    expect(ownerPermitsDirectAutopay(manual)).toBe(false);
   });
 });
 
@@ -277,6 +303,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
         const exists =
           target !== 'public.invoice_autopay_attempts' &&
           target !== 'public.invoice_payment_links' &&
+          target !== 'public.payment_webhook_events' &&
           target !== 'public.billing_profile_autopay';
         return { rows: [{ exists }] };
       });
@@ -291,7 +318,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       });
 
       expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
-      expect(rawMock).toHaveBeenCalledTimes(3);
+      expect(rawMock).toHaveBeenCalledTimes(4);
       expect(queriedTables).toEqual([]);
     });
 

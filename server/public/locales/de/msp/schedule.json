@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-Besprechung erstellt"
     },
     "filters": {
-      "statusLabel": "Nach Status filtern",
       "statusOptions": {
         "all": "Alle",
         "pending": "Ausstehend",
         "approved": "Genehmigt",
         "declined": "Abgelehnt",
         "cancelled": "Abgesagt"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ungültiges Datum/Uhrzeit"
@@ -372,8 +372,7 @@
           "placeholder": "Lassen Sie das Feld leer, um den Dienststandard zu verwenden"
         },
         "bufferAfter": {
-          "label": "Pufferzeit zwischen Terminen (Minuten)",
-          "placeholder": "15"
+          "label": "Pufferzeit zwischen Terminen (Minuten)"
         },
         "defaultApprover": {
           "label": "Genehmiger",

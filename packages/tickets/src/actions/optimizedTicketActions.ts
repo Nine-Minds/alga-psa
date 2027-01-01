@@ -2,6 +2,7 @@
 
 import { prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 
+import { mainStreamCommentCondition, mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
@@ -35,7 +36,7 @@ import { projectResponseUsers } from '../lib/responseUsers';
 import { projectedPeopleForCaller, projectedPeopleForSubject, projectedPersonToUser, projectedUsers, withholdPersonContactFields } from '@alga-psa/user-composition/lib/seatPeople';
 import type { ContactVisibilityContext } from '../lib/clientPortalVisibility';
 import { resolveCommentMergeTokens } from '../lib/cannedResponses/commentMerge';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { nativeThreadAudience, resolveCommentWriteAuthor, type NativeCommentAudience } from '@alga-psa/shared/lib/commentAudience';
 import { type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
@@ -82,6 +83,7 @@ import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
 import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
+import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -145,7 +147,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
@@ -346,6 +348,7 @@ function toTicketAuthorizationRecord(
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -543,7 +546,7 @@ async function decideTicketReadTargets(
   const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
   const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
-    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
   return decideTicketReadTargetsFromRows(trx, context, ids, rows);
 }
 
@@ -713,6 +716,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         's.is_closed',
         'src.ticket_number as duplicated_from_ticket_number',
         'tt.name as created_from_template_name',
+        'tcg.name as contact_group_name',
         'cl.location_id as location_location_id',
         'cl.location_name',
         'cl.address_line1',
@@ -735,6 +739,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     tenantLeftJoin(trx, tenant, ticketQuery, 'client_locations as cl', 't.location_id', 'cl.location_id');
     tenantLeftJoin(trx, tenant, ticketQuery, 'tickets as src', 't.duplicated_from_ticket_id', 'src.ticket_id');
     tenantLeftJoin(trx, tenant, ticketQuery, 'ticket_templates as tt', 't.created_from_template_id', 'tt.template_id');
+    tenantLeftJoin(trx, tenant, ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
     const ticket = await ticketQuery
       .where({ 't.ticket_id': ticketId })
       .first();
@@ -1318,6 +1323,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           't.assigned_to',
           't.board_id',
           't.assigned_team_id',
+          't.contact_group_id',
           't.billing_profile_id',
           't.attributes'
         );
@@ -1344,6 +1350,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
             'mt.assigned_to',
             'mt.board_id',
             'mt.assigned_team_id',
+            'mt.contact_group_id',
             'mt.billing_profile_id',
             'mt.attributes'
           );
@@ -1354,13 +1361,13 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         })()
         : null;
 
-      // `billing_profile_id` and `attributes` (the watch list) are selected only
-      // so the visibility predicate can see them; they are not part of the bundle
-      // payload and must not reach the client.
-      const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown }>(
+      // `billing_profile_id`, `contact_group_id` and `attributes` (the watch list)
+      // are selected only so the visibility predicate can see them; they are not
+      // part of the bundle payload and must not reach the client.
+      const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown; contact_group_id?: unknown }>(
         row: T
-      ): Omit<T, 'attributes' | 'billing_profile_id'> => {
-        const { attributes: _attributes, billing_profile_id: _billingProfileId, ...rest } = row;
+      ): Omit<T, 'attributes' | 'billing_profile_id' | 'contact_group_id'> => {
+        const { attributes: _attributes, billing_profile_id: _billingProfileId, contact_group_id: _contactGroupId, ...rest } = row;
         return rest;
       };
       const bundleChildren = bundleChildReads
@@ -1395,11 +1402,15 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           );
           tenantDb(trx, tenant).tenantJoin(commentsQuery, 'comments as c', 't.ticket_id', 'c.ticket_id');
           tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+          tenantLeftJoin(trx, tenant, commentsQuery, 'ticket_bundle_mirrors as tbm', 'c.comment_id', 'tbm.child_comment_id');
           if (!narrowed) {
             commentsQuery.whereIn('t.ticket_id', [...authorizedBundleChildIds]);
           }
           return commentsQuery
             .where('c.is_internal', false)
+            .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
+            .whereNull('c.deleted_at')
+            .whereNull('tbm.child_comment_id')
             .andWhere('t.master_ticket_id', ticketId)
             .orderBy('c.created_at', 'desc')
             .limit(200);
@@ -1409,6 +1420,93 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       }, EMPTY_BUNDLE_CONTEXT),
     });
     const { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments } = await bundleContextRead;
+
+    // Hydrate userMap / contactMap for aggregated child comment authors who did
+    // not also comment directly on the master ticket so Grid & Entry render their
+    // real names and avatars instead of falling back to "Unknown User".
+    if (filteredAggregatedChildClientComments.length > 0) {
+      const missingChildAuthorIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ user_id?: string | null; actor_reference_id?: string | null; actor_display_name?: string | null; actor_organization_name?: string | null }>)
+            .filter((comment) => !hasCommentCollaborationAttribution(comment))
+            .map((comment) => comment.user_id)
+            .filter((userId): userId is string => Boolean(userId))
+        )
+      ).filter((userId) => !userMap[userId]);
+      const missingChildContactIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ contact_id?: string | null }>)
+            .map((comment) => comment.contact_id)
+            .filter((contactId): contactId is string => Boolean(contactId))
+        )
+      ).filter((contactId) => !contactMap[contactId]);
+
+      type HydratedChildAuthor = {
+        user_id: string;
+        first_name?: string | null;
+        last_name?: string | null;
+        email?: string;
+        user_type?: string | null;
+        contact_id?: string | null;
+      };
+      type HydratedChildContact = {
+        contact_name_id: string;
+        full_name?: string | null;
+        email?: string | null;
+      };
+
+      const [childCommentAuthors, childCommentContacts]: [HydratedChildAuthor[], HydratedChildContact[]] = await Promise.all([
+        missingChildAuthorIds.length > 0
+          ? projectResponseUsers(tenantScopedTable(trx, 'users', tenant))
+              .whereIn('user_id', missingChildAuthorIds)
+              .then((rows) => rows.map(releasedPerson) as HydratedChildAuthor[])
+          : Promise.resolve([] as HydratedChildAuthor[]),
+        missingChildContactIds.length > 0
+          ? tenantScopedTable(trx, 'contacts', tenant)
+              .select('contact_name_id', 'full_name', 'email')
+              .whereIn('contact_name_id', missingChildContactIds) as Promise<HydratedChildContact[]>
+          : Promise.resolve([] as HydratedChildContact[]),
+      ]);
+
+      if (childCommentAuthors.length > 0) {
+        const childAuthorContactIds = Array.from(
+          new Set(
+            childCommentAuthors
+              .filter((author): author is HydratedChildAuthor & { contact_id: string } =>
+                author.user_type === 'client' && Boolean(author.contact_id)
+              )
+              .map((author) => author.contact_id)
+          )
+        );
+        const [childUserAvatarUrls, childContactAvatarUrls] = await Promise.all([
+          getEntityImageUrlsBatch('user', missingChildAuthorIds, tenant).catch(() => new Map<string, string | null>()),
+          childAuthorContactIds.length > 0
+            ? getContactAvatarUrlsBatchAction(childAuthorContactIds, tenant).catch(() => new Map<string, string | null>())
+            : Promise.resolve(new Map<string, string | null>()),
+        ]);
+        for (const author of childCommentAuthors) {
+          userMap[author.user_id] = {
+            user_id: author.user_id,
+            first_name: author.first_name || '',
+            last_name: author.last_name || '',
+            email: author.email,
+            user_type: author.user_type || 'client',
+            avatarUrl: (author.user_type === 'client' && author.contact_id
+              ? childContactAvatarUrls.get(author.contact_id)
+              : childUserAvatarUrls.get(author.user_id)) ?? null,
+          };
+        }
+      }
+
+      for (const contact of childCommentContacts) {
+        contactMap[contact.contact_name_id] = {
+          contact_id: contact.contact_name_id,
+          full_name: contact.full_name || '',
+          email: contact.email || undefined,
+          avatarUrl: null,
+        };
+      }
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
@@ -1533,6 +1631,7 @@ export const getTicketPartyDisplayTags = withAuth(async (
           't.client_id',
           't.board_id',
           't.contact_name_id',
+          't.contact_group_id',
           't.billing_profile_id',
           't.attributes',
           't.assigned_team_id'
@@ -1622,6 +1721,7 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'clients as comp', 't.client_id', 'comp.client_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'contacts as cn', 't.contact_name_id', 'cn.contact_name_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'client_locations as tloc', 't.location_id', 'tloc.location_id');
+    tenantLeftJoin(trx, tenant, baseQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as u', 't.entered_by', 'u.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
@@ -1696,7 +1796,7 @@ async function countReadableTickets(
     return Number((row as { count?: string | number } | undefined)?.count ?? 0);
   }
   const rows = await list.builder.clone().clearSelect().clearOrder()
-    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes');
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes');
   return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
 }
 
@@ -2220,6 +2320,7 @@ async function attachLatestActivityActors(
        FROM comments
       WHERE tenant = ? AND ticket_id = ANY(?)
         AND deleted_at IS NULL AND publish_state = 'published'
+        AND ${mainStreamCommentCondition('comments')}
       ORDER BY ticket_id, created_at DESC`,
     [tenant, ticketIds]
   )).rows;
@@ -2442,7 +2543,7 @@ export const getTicketsForList = withAuth(async (
         .clearSelect()
         .select(
           't.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id',
-          't.board_id', 't.assigned_team_id', 't.billing_profile_id',
+          't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id',
           trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes")
         )
         .limit(normalizedPageSize)
@@ -2568,7 +2669,7 @@ export const getAllMatchingTicketIds = withAuth(async (
               .clone()
               .clearSelect()
               .clearOrder()
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       const ticketIds: Array<string | null | undefined> = rows.map((row: { ticket_id?: string | null }) => row.ticket_id);
@@ -2602,9 +2703,9 @@ export const getTicketReadTargetsByIds = withAuth(async (
   });
 });
 
-/** Counts-only recovery for changes missed while the tenant live room was
- * unavailable. Ticket ids and rows remain server-side; authorization is the
- * same per-record kernel used by the list path. */
+/** Counts recovery for changes missed while the tenant live room was
+ * unavailable. Returns ids (capped) only for new tickets that passed the same
+ * per-record authorization and list-matching set as the list path. */
 export const getTicketChangeCounts = withAuth(async (
   user,
   { tenant },
@@ -2612,7 +2713,7 @@ export const getTicketChangeCounts = withAuth(async (
   loadedTicketIds: string[],
   since: number,
   boardSince: number = since,
-): Promise<{ asOf: number; newCount: number; updatedCount: number; boards: Record<string, number>; boardLatestAt: Record<string, string>; loadedChanged: boolean[] } | TicketActionError> => {
+): Promise<{ asOf: number; newCount: number; updatedCount: number; newTicketIds: string[]; boards: Record<string, number>; boardLatestAt: Record<string, string>; loadedChanged: boolean[] } | TicketActionError> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async trx => {
     try {
@@ -2627,17 +2728,20 @@ export const getTicketChangeCounts = withAuth(async (
       const matchingRows = authorizedQuery.supported
         ? await scoped.builder.clone().clearSelect().clearOrder().select('t.ticket_id')
         : await filterAuthorizedTickets(trx, context, await baseQuery.clone().clearSelect().clearOrder()
-          .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes'));
+          .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes'));
       const matching = new Set<string>(matchingRows.map((row: { ticket_id?: string }) => row.ticket_id).filter((id: string | undefined): id is string => Boolean(id)));
       const loaded = new Set(loadedTicketIds.filter((id: string) => typeof id === 'string'));
       const asOf = Date.now();
       const commentRows = await tenantDb(trx, tenant).table('comments')
         .where('created_at', '>', new Date(recoverySince))
         .andWhere('created_at', '<=', new Date(asOf))
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .select('ticket_id', 'user_id', 'created_at');
       const activityRows = await tenantDb(trx, tenant).table('ticket_audit_logs')
         .where('occurred_at', '>', new Date(recoverySince))
         .andWhere('occurred_at', '<=', new Date(asOf))
+        // Follows a change that is counted itself, and would show it to its own author as someone else's.
+        .whereNot('event_type', TICKET_ACTIVITY_EVENT.CONTACT_GROUP_NOTIFIED)
         .select('ticket_id', 'actor_user_id', 'occurred_at');
       const historyByTicket = new Map<string, Array<{ actorUserId: string | null; occurredAt: Date | string }>>();
       const appendHistory = (ticketId: string, entry: { actorUserId: string | null; occurredAt: Date | string }) => {
@@ -2670,8 +2774,8 @@ export const getTicketChangeCounts = withAuth(async (
         });
         return { ...ticket, ...history };
       });
-      // Flags refer only to ids supplied in the loaded page. Recovery never
-      // returns new ticket rows or identifiers, but can restore their badges.
+      // Flags refer only to ids supplied in the loaded page. Recovery returns
+      // new ticket ids (capped) only after authorization and list matching.
       const changedLoaded = new Set(activityCandidates.filter(ticket =>
         ticket.latestActivityAt && Date.parse(ticket.latestActivityAt) > since &&
         ticket.listActivityActors?.some(actor => actor !== user.user_id)
@@ -2805,7 +2909,7 @@ export const getTicketBoardIds = withAuth(async (
             authorizationContext,
             await tenantScopedTable(trx, 'tickets as t', tenant)
               .whereIn('t.ticket_id', uniqueIds)
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       return rows
@@ -3127,22 +3231,6 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
       await collaboration.assertWriteAuthority(trx);
-    } else if (!isSystemActor) {
-      // Coarse ticket:update permission is checked by public wrappers, but it
-      // does not establish that this principal can mutate this particular row.
-      // Keep this gate in the shared action boundary so bulk and other public
-      // callers receive the same record-level policy before the update core
-      // loads or changes the ticket.
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user,
-        ticketId: id,
-        action: 'update',
-        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
-        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
-        proposed: validatedData,
-      });
     }
 
     // Serialize the assignment snapshot with its mutation, including team drops.
@@ -3154,6 +3242,26 @@ export async function updateTicketInTransaction(
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
+    }
+
+    if (!collaboration && !isSystemActor) {
+      // Coarse ticket:update permission is checked by public wrappers, but it
+      // does not establish that this principal can mutate this particular row.
+      // Keep this gate in the shared action boundary so bulk and other public
+      // callers receive the same record-level policy before the update core
+      // changes the ticket. It judges the locked row, so the row judged is the
+      // row written.
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
+        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
+        proposed: validatedData,
+      });
     }
 
     if (collaboration) {
@@ -3202,7 +3310,6 @@ export async function updateTicketInTransaction(
     const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
     delete updateData.assigned_team_id;
-    await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3222,12 +3329,22 @@ export async function updateTicketInTransaction(
       updateData.subcategory_id = null;
     }
 
+    // Shared edits cannot reach a placement field, and auto-close changes status only.
+    if (!collaboration && !isSystemActor) {
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
+    }
+
+    await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
+
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
     // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored
     // assessment (D5), one value without the other is refused, the family must fit the board, and
     // the category must be the board's own copy. Runs only when the patch touches one of those
     // fields or the board (D3).
     await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
+    await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Check if we're updating the assigned_to field
     const isChangingAssignment = 'assigned_to' in updateData &&
@@ -3535,6 +3652,12 @@ export async function updateTicketInTransaction(
       };
     }
 
+    if (updateData.contact_group_id !== undefined) {
+      Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
+        trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
+      ));
+    }
+
     // Keep the ticket row's denormalized close flag aligned with the selected status.
     if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {
       const nextIsClosed = !!newStatus?.is_closed;
@@ -3663,6 +3786,7 @@ export async function updateTicketInTransaction(
             suppressContactNotifications,
             suppressInternalNotifications,
             ...(contactNotificationCarriedByComment ? { contactNotificationCarriedByComment: true } : {}),
+            contactGroupOnly: isContactGroupOnlyChange(updatedFields),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',
@@ -4180,9 +4304,9 @@ export async function addTicketCommentInTransaction(
       scheduled_publish_at: scheduledPublishAtIso,
       scheduled_publish_tz: schedule!.timeZone,
       // A labelled thread's audience must survive to the scheduled dispatch: store the publication
-      // intent now (native scheduled comments keep their lazily-built payload, byte for byte).
-      ...(threadAudience.collaboration_audience ? {
-        comment_publication_payload: JSON.stringify(buildTicketCommentAddedPayload({
+      // intent now (native scheduled comments keep their lazily-built payload; only the origin is stored).
+      ...scheduledCommentPublicationColumns(threadAudience.collaboration_audience
+        ? buildTicketCommentAddedPayload({
           tenantId: tenant,
           occurredAt: nowIso,
           ticketId,
@@ -4193,8 +4317,8 @@ export async function addTicketCommentInTransaction(
           suppressInternalNotifications,
           collaboration_audience: threadAudience.collaboration_audience,
           thread_id: threadId,
-        })),
-      } : {}),
+        })
+        : undefined),
     } : {}),
     // The email subscriber reads metadata.closes_ticket and skips the
     // comment-added email so the close email is the single source of
@@ -4210,6 +4334,17 @@ export async function addTicketCommentInTransaction(
   }).returning('*');
 
     await reconcileCommentAttachments(trx, tenant, newComment.comment_id!, user.user_id);
+
+  // Bundle child→master reopen: a public reply on a bundled child can
+  // reopen the closed master when reopen_on_child_reply is set. Run before
+  // applyCommentResponseState so a freshly reopened sync_updates master
+  // transitions cleanly to awaiting_internal.
+  if (!isInternal && !isScheduled) {
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
+  }
 
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
@@ -4256,17 +4391,6 @@ export async function addTicketCommentInTransaction(
     );
   }
 
-  // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
-  if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
-  }
-
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
   if (!isInternal && !isScheduled) {
     const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
@@ -4294,6 +4418,7 @@ export async function addTicketCommentInTransaction(
           },
           childTicketId: child.ticket_id,
           isResolution,
+          closesTicket: effectiveClosesTicket,
         });
       }
     }
@@ -4656,6 +4781,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
       tenantLeftJoin(trx, tenant, childrenQuery, 'categories as cat', 't.category_id', 'cat.category_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'clients as comp', 't.client_id', 'comp.client_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'contacts as cn', 't.contact_name_id', 'cn.contact_name_id');
+      tenantLeftJoin(trx, tenant, childrenQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'users as u', 't.entered_by', 'u.user_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'users as au', 't.assigned_to', 'au.user_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
@@ -4670,6 +4796,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
           'cat.category_name',
           'comp.client_name as client_name',
           'cn.full_name as contact_name',
+          'tcg.name as contact_group_name',
           displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 't.contact_name_id').as('contact_tags'),
           displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'client', 't.client_id').as('client_tags'),
           trx.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),
@@ -4852,7 +4979,7 @@ export const getAdjacentTicketIds = withAuth(async (
     }
 
     const orderedRows = await applyTicketListSort(
-      baseQuery.clone().clearSelect().select('t.ticket_id', 't.ticket_number', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes'),
+      baseQuery.clone().clearSelect().select('t.ticket_id', 't.ticket_number', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes'),
       tenant,
       validatedFilters
     );

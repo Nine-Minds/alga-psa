@@ -6,6 +6,7 @@ export * from './opportunityEvents';
 export * from './completedActionInteraction';
 export * from './opportunitySteps';
 export * from './opportunityStepPlan';
+export * from './opportunityCreateCore';
 export * from './opportunityDetail';
 export * from './whyComposer';
 export * from './disciplineEngine';

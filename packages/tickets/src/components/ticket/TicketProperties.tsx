@@ -11,6 +11,7 @@ import { ITicketResource } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
@@ -33,6 +34,7 @@ import type { PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { getUserTimeZone } from '@alga-psa/core';
 import { formatTicketDateTime } from '../../lib/ticketDateTimeFormat';
 import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
+import { TicketContactGroupField } from './TicketContactGroupField';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
@@ -51,6 +53,7 @@ import { useContactCreatePermission } from '../../hooks/useContactCreatePermissi
 import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (value: unknown): value is { readonly actionError: string } | { readonly permissionError: string } =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -93,6 +96,8 @@ interface TicketPropertiesProps {
   onChangeContact: (contactId: string | null) => void;
   onChangeClient: (clientId: string) => void;
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. Rendered only when the client holds
    * more than one profile (decision D6) and never required (decision D3).
@@ -177,6 +182,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   onChangeContact,
   onChangeClient,
   onChangeLocation,
+  onChangeContactGroup,
   onChangeBillingProfile,
   onClientFilterStateChange,
   onClientTypeFilterChange,
@@ -218,7 +224,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const { getTeamAvatarUrlsBatchAction, getContactAvatarUrlAction, getUserAvatarUrlsBatchAction } = dataSource.avatars;
   const { getUserContactId, getTicketingDisplaySettings } = dataSource.viewer;
   // These read 'en-US' outright, so they stayed American in every locale.
@@ -566,7 +572,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
 
   return (
     <>
-      <div className="flex-shrink-0 space-y-6">
+      <div className="flex-shrink-0 space-y-block">
       {!hideTimeEntry && (
       <ContentCard
         id={`${id}-time-entry`}
@@ -575,7 +581,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         title={t('properties.timeEntry', 'Time entry')}
         headerIcon={<Clock className="w-5 h-5" />}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {ticket.ticket_id && (
             <TicketStopwatchControls
               id={`${id}-timer`}
@@ -588,22 +594,14 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               onTimeEntryLogged={onTimeEntryLogged}
             />
           )}
-          {dataSource.capabilities.timeEntryCreate && <Button
-            {...withDataAutomationId({ id: `${id}-add-time-entry-btn` })}
+          {dataSource.capabilities.timeEntryCreate && <CreateButton
+            id={`${id}-add-time-entry-btn`}
             type="button"
-            className={`w-full mt-4 flex items-center justify-center`}
+            className="w-full mt-field"
             onClick={onAddTimeEntry}
-            disabled={isLaunchingTimeEntry}
-          >
-            <span className="mr-2">{t('properties.addTimeEntry', 'Add time entry')}</span>
-            {isLaunchingTimeEntry ? (
-              <Spinner size="button" variant="inverted" />
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="#D6BBFB">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-            )}
-          </Button>}
+            busy={isLaunchingTimeEntry}
+            label={t('properties.addTimeEntry', 'Add time entry')}
+          />}
 
           {ticket.ticket_id && userId && (
             <TicketTimeEntries
@@ -652,9 +650,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             {...createEditingFieldHandlers('contact_name_id')}
           >
             <h5 className="font-bold">{t('properties.contact', 'Contact')}</h5>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className={`flex items-center justify-between transition-opacity ${isFieldRemotelyEdited('contact_name_id') ? 'opacity-60' : ''}`}>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-toolbar">
                   <EntityChip
                     kind="contact"
                     id={contactInfo?.contact_name_id ?? null}
@@ -703,7 +701,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   </div>
-                  <div className="flex justify-end space-x-2">
+                  <div className="flex justify-end space-x-toolbar">
                     <Button
                       {...withDataAutomationId({ id: `${id}-cancel-contact-picker-btn` })}
                       variant="outline"
@@ -749,7 +747,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               </button>
             ) : null}
             {getEditingCaption('contact_name_id') ? (
-              <p className="mt-2 text-xs text-slate-500">{getEditingCaption('contact_name_id')}</p>
+              <p className="mt-help text-xs text-slate-500">{getEditingCaption('contact_name_id')}</p>
             ) : null}
             {liveFieldConflicts.contact_name_id ? (
               <FieldConflictBanner
@@ -808,8 +806,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             {...createEditingFieldHandlers('client_id')}
           >
             <h5 className="font-bold">{t('fields.client', 'Client')}</h5>
-            <div className="space-y-2">
-              <div className={`flex items-center space-x-2 transition-opacity ${isFieldRemotelyEdited('client_id') ? 'opacity-60' : ''}`}>
+            <div className="space-y-head">
+              <div className={`flex items-center space-x-toolbar transition-opacity ${isFieldRemotelyEdited('client_id') ? 'opacity-60' : ''}`}>
                 <EntityChip
                   kind="client"
                   id={client?.client_id ?? null}
@@ -849,7 +847,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end space-x-2">
+                  <div className="flex justify-end space-x-toolbar">
                     <Button
                       {...withDataAutomationId({ id: `${id}-cancel-client-picker-btn` })}
                       variant="outline"
@@ -903,8 +901,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               {...createEditingFieldHandlers('location_id')}
             >
               <h5 className="font-bold">{t('properties.location', 'Location')}</h5>
-              <div className="space-y-2">
-                <div className={`flex items-center space-x-2 transition-opacity ${isFieldRemotelyEdited('location_id') ? 'opacity-60' : ''}`}>
+              <div className="space-y-head">
+                <div className={`flex items-center space-x-toolbar transition-opacity ${isFieldRemotelyEdited('location_id') ? 'opacity-60' : ''}`}>
                   <p className="text-sm">
                     {(() => {
                       const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
@@ -934,7 +932,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   </Button>
                 </div>
                 {showLocationPicker && (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     <CustomSelect
                       {...withDataAutomationId({ id: `${id}-location-select` })}
                       value={selectedLocationId || ticket.location?.location_id || 'none'}
@@ -953,7 +951,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       className="w-full"
                       disabled={isFieldFrozen('location_id')}
                     />
-                    <div className="flex justify-end space-x-2">
+                    <div className="flex justify-end space-x-toolbar">
                       <Button
                         {...withDataAutomationId({ id: `${id}-cancel-location-picker-btn` })}
                         variant="outline"
@@ -998,6 +996,19 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               ) : null}
             </div>
           )}
+          {client && onChangeContactGroup && (
+            <TicketContactGroupField
+              id={`${id}-contact-group`}
+              clientId={ticket.client_id}
+              boardId={ticket.board_id}
+              value={ticket.contact_group_id}
+              valueName={ticket.contact_group_name}
+              onChange={onChangeContactGroup}
+              loadOptions={listTicketContactGroupOptions}
+              disabled={isFieldFrozen('contact_group_id')}
+              className={getFieldContainerClassName('contact_group_id')}
+            />
+          )}
           {/*
             Billing profile (F047). Renders nothing while the client has a
             single profile — the picker itself owns that rule — and is never
@@ -1018,7 +1029,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 "Only used when no contract assigns this work to a profile.",
               )}
               disabled={isFieldFrozen('billing_profile_id')}
-              className="mt-2"
+              className="mt-field"
             />
           )}
           {(() => {
@@ -1071,7 +1082,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         headerIcon={<Users className="w-5 h-5" />}
         count={(ticket.assigned_to ? 1 : 0) + additionalAgents.length}
       >
-        <div className="flex items-center justify-end mb-4">
+        <div className="flex items-center justify-end mb-head">
           {/* Appointment Requests Indicator */}
           {appointmentRequests.length > 0 && (
             <div className="relative">
@@ -1089,7 +1100,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 <>
                   {/* Backdrop to close dropdown */}
                   <div className="fixed inset-0 z-40" onClick={() => setShowAppointmentTooltip(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-3 max-h-48 overflow-y-auto">
+                  <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-tile max-h-48 overflow-y-auto">
                     <div className="space-y-1">
                       {appointmentRequests.map((request: any, index: number) => {
                         // Normalize PG DATE/TIME values
@@ -1124,9 +1135,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                             onClick={() => {
                               setShowAppointmentTooltip(false);
                               openDrawer(
-                                <div className="p-6 space-y-4">
+                                <div className="space-y-head">
                                   <h2 className="text-lg font-semibold">{t('properties.appointmentRequest', 'Appointment request')}</h2>
-                                  <div className="space-y-3">
+                                  <div className="space-y-block">
                                     <div>
                                       <span className="text-sm text-gray-500">{t('properties.service', 'Service')}</span>
                                       <p className="text-sm font-medium">{request.service_name || t('properties.notAvailable', 'N/A')}</p>
@@ -1178,7 +1189,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                             }}
                             className={`block w-full text-left p-2 rounded hover:bg-gray-50 cursor-pointer ${index > 0 ? 'border-t border-gray-100' : ''}`}
                           >
-                            <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center justify-between mb-fact">
                               <span className="text-xs font-medium text-gray-900 truncate">
                                 {request.service_name || t('properties.appointmentFallback', 'Appointment')}
                               </span>
@@ -1186,7 +1197,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                 {request.status}
                               </span>
                             </div>
-                            <div className="text-xs text-gray-500 flex items-center gap-2">
+                            <div className="text-xs text-gray-500 flex items-center gap-toolbar">
                               <span className="flex items-center">
                                 <CalendarIcon className="h-3 w-3 mr-0.5" />
                                 {displayDateTime}
@@ -1207,8 +1218,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
           )}
         </div>
         {ticket.assigned_team_id && (
-          <div className="mb-4">
-            <div className="flex items-center gap-2">
+          <div className="mb-block">
+            <div className="flex items-center gap-toolbar">
               <div className="flex items-center gap-1 bg-gray-100 rounded-full pl-1 pr-2 py-1">
                 <TeamAvatar
                   teamId={ticket.assigned_team_id!}
@@ -1240,13 +1251,13 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             </div>
           </div>
         )}
-        <div className="space-y-4">
+        <div className="space-y-block">
           {/* Primary Agent */}
           <div>
-            <h5 className="font-bold mb-2">{t('properties.primaryAgent', 'Primary agent')}</h5>
+            <h5 className="font-bold mb-head">{t('properties.primaryAgent', 'Primary agent')}</h5>
             {ticket.assigned_to ? (
               <div
-                className={`flex items-center space-x-2 p-2 rounded ${disableAgentSchedule ? '' : 'cursor-pointer hover:bg-gray-50'}`}
+                className={`flex items-center space-x-toolbar p-2 rounded ${disableAgentSchedule ? '' : 'cursor-pointer hover:bg-gray-50'}`}
                 onClick={disableAgentSchedule ? undefined : () => onAgentClick(ticket.assigned_to!)}
               >
                 <UserAvatar
@@ -1269,7 +1280,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     })()}
                   </span>
                   {getAgentScheduledHours(ticket.assigned_to!) > 0 && (
-                    <div className="flex items-center text-xs text-gray-500 mt-1">
+                    <div className="flex items-center text-xs text-gray-500 mt-fact">
                       <Clock className="w-3 h-3 mr-1" />
                       <span>
                         {t('properties.scheduled', 'Scheduled: {{time}}', {
@@ -1303,7 +1314,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
 
           {/* Additional Agents */}
           {!isFieldFrozen('additional_agents') && <div>
-            <h5 className="font-bold mb-2">{t('properties.additionalAgents', 'Additional agents')}</h5>
+            <h5 className="font-bold mb-head">{t('properties.additionalAgents', 'Additional agents')}</h5>
             <MultiUserAndTeamPicker
               id={`${id}-additional-agents`}
               values={additionalAgents.filter(a => a.additional_user_id).map(a => a.additional_user_id!)}
@@ -1399,7 +1410,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
     </div>
       {ticket.assigned_team_id && (() => {
         const removeTeamFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="remove-team-cancel-btn"
               variant="outline"
@@ -1445,41 +1456,20 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
           id={`${id}-remove-team-dialog`}
           footer={removeTeamFooter}
         >
-        <DialogContent className="space-y-4">
-          <div className="space-y-3">
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="remove_all"
-                checked={removeTeamMode === 'remove_all'}
-                onChange={() => setRemoveTeamMode('remove_all')}
-              />
-              <span>{t('properties.removeTeamMode.removeAll', 'Remove all team members')}</span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="keep_all"
-                checked={removeTeamMode === 'keep_all'}
-                onChange={() => setRemoveTeamMode('keep_all')}
-              />
-              <span>{t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents')}</span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="selective"
-                checked={removeTeamMode === 'selective'}
-                onChange={() => setRemoveTeamMode('selective')}
-              />
-              <span>{t('properties.removeTeamMode.selective', 'Select individual members to keep/remove')}</span>
-            </label>
-          </div>
+        <DialogContent className="space-y-block">
+          <RadioGroup
+            id="remove-team-mode"
+            name="remove-team-mode"
+            value={removeTeamMode}
+            onChange={(mode) => setRemoveTeamMode(mode as typeof removeTeamMode)}
+            options={[
+              { value: 'remove_all', label: t('properties.removeTeamMode.removeAll', 'Remove all team members') },
+              { value: 'keep_all', label: t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents') },
+              { value: 'selective', label: t('properties.removeTeamMode.selective', 'Select individual members to keep/remove') },
+            ]}
+          />
           {removeTeamMode === 'selective' && (
-            <div className="space-y-2 border border-gray-100 rounded p-3">
+            <div className="space-y-head border border-gray-100 rounded p-tile">
               {teamMembersOnTicket.length === 0 ? (
                 <div className="text-sm text-gray-500">{t('properties.noTeamMembersFound', 'No team members found on this ticket.')}</div>
               ) : (
@@ -1491,7 +1481,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     : memberId;
 
                   return (
-                    <label key={memberId} className="flex items-center gap-2 text-sm">
+                    <label key={memberId} className="flex items-center gap-toolbar text-sm">
                     <Checkbox
                       id={`${id}-team-member-${memberId}`}
                       checked={selectedTeamMemberIds.includes(memberId)}

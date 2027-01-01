@@ -88,7 +88,10 @@ export interface RoutingDelivery {
    * Who to deliver to NOW. For customer_user rows `principalId` and `email` are re-resolved from the
    * current user record at delivery time, so `email` may differ from the address captured when the row was enqueued.
    */
-  recipient: DeliveryRecipient;
+  recipient: Omit<DeliveryRecipient, 'redactedFields'> & {
+    /** Null means the current projection could not be obtained and delivery must be skipped. */
+    redactedFields: readonly string[] | null;
+  };
   /**
    * The stored ledger row's `recipient` column (captured principal id for in-app, captured lowercase email for email).
    * claim/finish MUST key on this, never on `recipient.email`, or a changed address orphans the pending row.
@@ -156,20 +159,22 @@ export interface ThreadParticipants {
   sponsorTeams: DeliveryRecipient[];
   customerUsers: DeliveryRecipient[];
   requester: DeliveryRecipient | null;
+  /** Members of the ticket's contact group, as `requester_contact`: they read what the requester reads. */
+  groupMembers?: DeliveryRecipient[];
 }
 
 /**
  * Pure audience -> recipients. The audience alone decides reach:
- *   requester            -> requester contact + customer users + sponsor users/teams
- *   shared_it            -> customer users + sponsor users/teams; never the requester
- *   organization_private -> customer-tenant users only; no sponsor tenant, no requester
+ *   requester            -> requester contact + customer users + sponsor users/teams + contact group members
+ *   shared_it            -> customer users + sponsor users/teams; never the requester or a member
+ *   organization_private -> customer-tenant users only; no sponsor tenant, no requester, no member
  */
 export function recipientsForAudience(audience: CommentAudience, p: ThreadParticipants): DeliveryRecipient[] {
   const out: DeliveryRecipient[] = [];
   switch (audience) {
     case 'requester':
       if (p.requester) out.push(p.requester);
-      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);
+      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams, ...(p.groupMembers ?? []));
       break;
     case 'shared_it':
       out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);

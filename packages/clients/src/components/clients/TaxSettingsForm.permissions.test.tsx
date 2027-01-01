@@ -46,7 +46,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 
   return { useTranslation: () => ({ t: translate }), useFormatters: () => ({ formatNumber: String }), useOptionalI18n: () => null };
 });
-vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: () => null }));
+vi.mock('@alga-psa/ui/components/Tooltip', () => ({
+  Tooltip: ({ children }: { children?: React.ReactNode }) => children ?? null,
+}));
 
 vi.mock('@alga-psa/ui/lib/errorHandling', async (original) => ({
   ...await original<object>(), handleError: state.displayError,
@@ -54,6 +56,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', async (original) => ({
 vi.mock('react-hot-toast', () => ({ toast: { error: state.toastError, success: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? <div>{children}</div> : null,
+  DrawerFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options }: any) => (

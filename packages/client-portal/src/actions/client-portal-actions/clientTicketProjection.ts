@@ -51,6 +51,10 @@ export interface ClientTicketListResponse {
   assigned_team_name?: string | null;
   additional_agent_count?: number;
   additional_agents?: ClientTicketIdentity[];
+  /** The contact group the ticket is shared with. Everyone who can open the ticket sees who else can. */
+  contact_group_name?: string | null;
+  /** Whether the signed-in contact is in that group. */
+  shared_with_my_groups?: boolean;
 }
 
 export interface ClientTicketDetailResponse extends ClientTicketListResponse {
@@ -95,6 +99,8 @@ export function projectClientTicketList(row: Record<string, any>): ClientTicketL
     assigned_team_id: row.assigned_team_id ?? null,
     tenant: row.tenant,
     additional_agents: (row.additional_agents ?? []).map((person: any) => ({ name: person.name, role: 'staff' as const, avatar_url: person.avatar_url ?? null })),
+    contact_group_name: row.contact_group_name ?? null,
+    shared_with_my_groups: row.shared_with_my_groups === true,
   };
 }
 

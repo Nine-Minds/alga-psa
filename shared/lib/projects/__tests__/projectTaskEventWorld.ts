@@ -83,6 +83,20 @@ export async function seedProjectTask(db: Knex, world: ProjectTaskEventWorld, ov
   return taskId;
 }
 
+/** Inserts checklist items in this order and returns their ids. */
+export async function seedChecklist(
+  db: Knex,
+  world: ProjectTaskEventWorld,
+  taskId: string,
+  items: Array<Record<string, unknown> & { item_name: string }>,
+): Promise<string[]> {
+  const rows = items.map((item, index) => ({
+    completed: false, order_number: index + 1, ...item, tenant: world.tenant, task_id: taskId, checklist_item_id: uuidv4(),
+  }));
+  await db('task_checklist_items').insert(rows);
+  return rows.map((row) => row.checklist_item_id);
+}
+
 export async function seedTaskTag(db: Knex, world: ProjectTaskEventWorld, taskId: string, tagText: string): Promise<void> {
   const tagId = uuidv4();
   await db('tag_definitions').insert({ tenant: world.tenant, tag_id: tagId, tag_text: tagText, tagged_type: 'project_task' });

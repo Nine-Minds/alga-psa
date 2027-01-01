@@ -60,6 +60,7 @@ describe('app-wide search i18n contracts', () => {
       'search.emptyBroadenQuery',
       'search.emptyRemoveFilter',
       'search.error',
+      'search.unnamedRequest',
       'search.filters.all',
       'search.sort.relevance',
       'search.sort.recent',

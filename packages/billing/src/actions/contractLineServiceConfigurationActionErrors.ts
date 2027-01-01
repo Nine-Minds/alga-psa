@@ -1,4 +1,8 @@
 import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
+import {
   actionError,
   permissionError,
   getActionErrorMessageKey,
@@ -7,15 +11,26 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedMemberRate';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type ContractLineServiceConfigActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     const messageKey = error.message === 'Permission denied: billing create required'
       ? 'msp/billing:errors.permissions.billingCreate'
       : getActionErrorMessageKey(error);
     return permissionError(error.message, messageKey);
+  }
+
+  // A repriced draft could not be taxed; the message says what to configure.
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
   }
 
   if (isRecurringUnitRevisionError(error)) {

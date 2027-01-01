@@ -2,6 +2,7 @@ import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
   buildProjectTaskAssignedPayload,
+  buildProjectTaskChecklistUpdatedPayload,
   buildProjectTaskCompletedPayload,
   buildProjectTaskCreatedPayload,
   buildProjectTaskDependencyBlockedPayload,
@@ -34,6 +35,7 @@ type ProjectEventType =
   | 'PROJECT_TASK_CREATED'
   | 'PROJECT_TASK_ASSIGNED'
   | 'PROJECT_TASK_UNASSIGNED'
+  | 'PROJECT_TASK_CHECKLIST_UPDATED'
   | 'PROJECT_TASK_STATUS_CHANGED'
   | 'PROJECT_TASK_COMPLETED'
   | 'PROJECT_TASK_DEPENDENCY_BLOCKED'
@@ -79,6 +81,16 @@ const taskUnassigned = () =>
     previousAssignedToType: 'user',
     unassignedByUserId: IDS.user,
     unassignedAt: new Date(NOW),
+  });
+
+const taskChecklistUpdated = () =>
+  buildProjectTaskChecklistUpdatedPayload({
+    projectId: project.project_id,
+    taskId: projectTask.task_id,
+    phaseId: projectTask.phase_id,
+    updatedByUserId: IDS.user,
+    updatedAt: new Date(NOW),
+    checklist: { added: [IDS.comment], changed: [IDS.scheduleEntry], completed: [IDS.scheduleEntry], removed: [] },
   });
 
 const taskStatusChanged = () =>
@@ -230,6 +242,11 @@ export const projectContracts = {
   PROJECT_TASK_UNASSIGNED: {
     status: 'covered',
     cases: [{ site: `${TASK_EVENTS}#queueTaskChanged`, build: taskUnassigned }],
+  },
+
+  PROJECT_TASK_CHECKLIST_UPDATED: {
+    status: 'covered',
+    cases: [{ site: `${TASK_EVENTS}#queueTaskChecklistChanged`, build: taskChecklistUpdated }],
   },
 
   PROJECT_TASK_STATUS_CHANGED: {

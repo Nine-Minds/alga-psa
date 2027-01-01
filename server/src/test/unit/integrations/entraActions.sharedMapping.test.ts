@@ -7,6 +7,9 @@ const hasPermissionMock = vi.fn();
 const mappingsGetMock = vi.fn();
 const mappingsGroupsGetMock = vi.fn();
 const mappingsConfirmPostMock = vi.fn();
+const mappingsUnmapPostMock = vi.fn();
+const mappingsRemapPostMock = vi.fn();
+const syncPreflightPostMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: unknown) => fn,
@@ -27,6 +30,9 @@ vi.mock('@alga-psa/integrations/entra/routes/entry', () => ({
     mappingsRoute: async () => ({ GET: mappingsGetMock }),
     mappingsGroupsRoute: async () => ({ GET: mappingsGroupsGetMock }),
     mappingsConfirmRoute: async () => ({ POST: mappingsConfirmPostMock }),
+    mappingsUnmapRoute: async () => ({ POST: mappingsUnmapPostMock }),
+    mappingsRemapRoute: async () => ({ POST: mappingsRemapPostMock }),
+    syncPreflightRoute: async () => ({ POST: syncPreflightPostMock }),
   },
 }));
 
@@ -40,6 +46,9 @@ describe('Entra mapping server actions wiring (S13)', () => {
     mappingsGetMock.mockReset();
     mappingsGroupsGetMock.mockReset();
     mappingsConfirmPostMock.mockReset();
+    mappingsUnmapPostMock.mockReset();
+    mappingsRemapPostMock.mockReset();
+    syncPreflightPostMock.mockReset();
   });
 
   afterAll(() => {
@@ -145,6 +154,156 @@ describe('Entra mapping server actions wiring (S13)', () => {
       success: false,
       error: 'Mapping was modified by another request.',
       code: 'STALE_REVISION',
+    });
+  });
+
+  it('wires S14 inspect/unmap/remap actions and preserves structured 409 conflict data (S16)', async () => {
+    mappingsUnmapPostMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              mappingId: 'map-1',
+              managedTenantId: 'mt-1',
+              clientId: 'client-1',
+              affectedLinkCount: 1,
+              affectedLinks: [
+                {
+                  linkId: 'link-1',
+                  contactNameId: 'contact-1',
+                  clientId: 'client-1',
+                  entraTenantId: 'et-1',
+                  entraObjectId: 'obj-1',
+                  fullName: 'Alice Example',
+                  email: 'alice@example.com',
+                  linkStatus: 'active',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Choose link reconciliation.',
+            code: 'ORPHANED_LINKS_RECONCILIATION_REQUIRED',
+            data: {
+              mappingId: 'map-1',
+              affectedLinks: [{ linkId: 'link-1', fullName: 'Alice Example' }],
+            },
+          }),
+          { status: 409, headers: { 'content-type': 'application/json' } }
+        )
+      );
+
+    mappingsRemapPostMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Ambiguous transfer destination.',
+          code: 'REMAP_TRANSFER_AMBIGUOUS_DESTINATION',
+          data: {
+            mappingId: 'map-1',
+            ambiguousLinks: [
+              {
+                linkId: 'link-1',
+                fullName: 'Alice Example',
+                email: 'alice@example.com',
+                candidates: [{ contactNameId: 'c1', fullName: 'Alice A', email: 'alice@example.com', isInactive: false }],
+              },
+            ],
+          },
+        }),
+        { status: 409, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    syncPreflightPostMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            runId: 'preflight-draft-1',
+            managedTenantId: 'mt-1',
+            clientId: 'client-1',
+            checkedAt: '2026-12-25T12:00:00.000Z',
+            totalIdentities: 2,
+            counters: { created: 2, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 },
+            buckets: [],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    const {
+      inspectEntraMappingAffectedLinks,
+      unmapEntraTenant,
+      remapEntraTenant,
+      runEntraPreflight,
+    } = await import('@alga-psa/integrations/actions/integrations/entraActions');
+
+    const user = { user_id: 'user-ee', user_type: 'internal' } as any;
+    const ctx = { tenant: 'tenant-ee' };
+
+    const inspectRes = await inspectEntraMappingAffectedLinks(user, ctx, {
+      mappingId: 'map-1',
+      managedTenantId: 'mt-1',
+    });
+    expect(inspectRes.success).toBe(true);
+    expect(JSON.parse(await (mappingsUnmapPostMock.mock.calls[0][0] as Request).text())).toEqual({
+      mappingId: 'map-1',
+      managedTenantId: 'mt-1',
+      inspectOnly: true,
+    });
+
+    const unmapConflict = await unmapEntraTenant(user, ctx, {
+      mappingId: 'map-1',
+      managedTenantId: 'mt-1',
+      expectedRevision: 2,
+    });
+    expect(unmapConflict).toMatchObject({
+      success: false,
+      code: 'ORPHANED_LINKS_RECONCILIATION_REQUIRED',
+      data: { mappingId: 'map-1' },
+    });
+
+    const remapConflict = await remapEntraTenant(user, ctx, {
+      mappingId: 'map-1',
+      managedTenantId: 'mt-1',
+      targetClientId: 'client-2',
+      expectedRevision: 2,
+      linkReconciliation: 'transfer_to_target',
+    });
+    expect(remapConflict).toMatchObject({
+      success: false,
+      code: 'REMAP_TRANSFER_AMBIGUOUS_DESTINATION',
+      data: { mappingId: 'map-1' },
+    });
+
+    const preflightRes = await runEntraPreflight(user, ctx, {
+      managedTenantId: 'mt-1',
+      proposedMappings: [
+        {
+          clientId: 'client-1',
+          partitionCriteria: { version: 1, emailDomains: ['alpha.test'] },
+          deactivateExcludedContacts: false,
+        },
+      ],
+    });
+    expect(preflightRes.success).toBe(true);
+    expect(JSON.parse(await (syncPreflightPostMock.mock.calls[0][0] as Request).text())).toMatchObject({
+      managedTenantId: 'mt-1',
+      proposedMappings: [
+        {
+          clientId: 'client-1',
+          deactivateExcludedContacts: false,
+        },
+      ],
     });
   });
 });

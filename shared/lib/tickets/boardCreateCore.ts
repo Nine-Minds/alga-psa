@@ -88,12 +88,14 @@ export interface BoardCreateFields {
   manager_user_id?: string | null;
   sla_policy_id?: string | null;
   inbound_reply_reopen_enabled?: boolean;
+  inbound_reply_reopen_email_conversations_enabled?: boolean;
   inbound_reply_reopen_cutoff_hours?: number;
   inbound_reply_reopen_status_id?: string | null;
   inbound_reply_ai_ack_suppression_enabled?: boolean;
   /** Already resolved by the caller: `@alga-psa/tickets/lib/boardLiveTicketTimer` owns the default. */
   enable_live_ticket_timer?: boolean;
   client_portal_visible?: boolean;
+  use_client_default_contact_group?: boolean;
   is_pinned?: boolean;
 }
 
@@ -219,6 +221,9 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
       manager_user_id: board.manager_user_id || null,
       sla_policy_id: board.sla_policy_id || null,
       inbound_reply_reopen_enabled: board.inbound_reply_reopen_enabled ?? false,
+      ...(board.inbound_reply_reopen_email_conversations_enabled !== undefined && {
+        inbound_reply_reopen_email_conversations_enabled: board.inbound_reply_reopen_email_conversations_enabled,
+      }),
       inbound_reply_reopen_cutoff_hours: board.inbound_reply_reopen_cutoff_hours ?? 168,
       inbound_reply_reopen_status_id: board.inbound_reply_reopen_status_id || null,
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,
@@ -228,6 +233,7 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
         ? {}
         : { enable_live_ticket_timer: board.enable_live_ticket_timer }),
       client_portal_visible: board.client_portal_visible ?? true,
+      use_client_default_contact_group: board.use_client_default_contact_group ?? true,
       // A new board is pinned by default: it was just created deliberately, so it earns a tab
       // until an admin decides otherwise. list_view_settings starts NULL — a new board inherits
       // the tenant view rather than freezing a copy of it at creation time.

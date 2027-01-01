@@ -62,6 +62,10 @@ vi.mock('@/lib/actions/coManagedProjectTaskActions', () => ({
 
 // Radix Tooltip around a Popover trigger loops on compose-refs under jsdom (the column picker); the tooltip is presentation only.
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</>, TooltipProvider: ({ children }: any) => <>{children}</> }));
+// The switches of the filter row loop the same way: without i18next, `t` is a new function on every render and the comment counts load again.
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, disabled, onCheckedChange }: any) => <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} onChange={e => onCheckedChange(e.target.checked)} />,
+}));
 // Radix Select's trigger loops on compose-refs under jsdom; every other suite that renders it stubs it the same way.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, options = [], value, onValueChange, placeholder, disabled }: any) => (
@@ -104,6 +108,7 @@ const TASK_ID = 'task-1';
 const readModel = (name = 'Patch servers') => ({
   project: { projectId: 'p1', projectName: 'Rollout', statusName: 'Active', isClosed: false, startDate: null, endDate: null, organizationName: 'Acme' },
   canCollaborate: true,
+  assignmentAvailable: true,
   phases: [{ phaseId: 'ph1', projectId: 'p1', phaseName: 'Phase 1', wbsCode: '1', orderKey: 'a' }],
   statuses: [
     { statusMappingId: 'm1', phaseId: null, name: 'To Do', customName: null, displayOrder: 1, isVisible: true, isClosed: false, color: null, icon: null },
@@ -199,6 +204,29 @@ describe('shared project screen renders through the real provider stack', () => 
     await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 });
     expect(document.getElementById('save-button')).not.toBeNull();
     expect(document.querySelector('[draggable="true"]')).not.toBeNull();
+  });
+
+  it.each([false, true])('renames a task without selecting a replacement for a masked status (hidden control: %s)', async hideStatus => {
+    h.search = `taskId=${TASK_ID}`;
+    h.read.tasks[0].statusMappingId = null;
+    if (hideStatus) {
+      h.read.hiddenTaskFields = ['project_status_mapping_id'];
+      h.read.statuses = [];
+    }
+    h.edit = vi.fn(async () => ({ success: true, receipt: { revision: 2, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));
+    await renderRoute();
+    const input = await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 });
+    const status = document.getElementById('task-status-select');
+    if (hideStatus) expect.soft(status).toBeNull();
+    else {
+      expect(status).toBeEnabled();
+      expect(status).toHaveTextContent('Select status');
+    }
+    fireEvent.change(input, { target: { value: 'Patch all servers' } });
+    fireEvent.click(document.getElementById('task-form-submit') ?? screen.getByRole('button', { name: /update|save/i }));
+    await waitFor(() => expect(h.edit).toHaveBeenCalledExactlyOnceWith('c', 'r', TASK_ID, expect.objectContaining({
+      patch: { task_name: 'Patch all servers' },
+    })));
   });
 
   it('an admitted edit from the drawer reports success, shows the new name, and reaches no native action', async () => {

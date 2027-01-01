@@ -380,6 +380,29 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     expect(await told(w, COMMENT)).toEqual(sorted(w.bystander, w.dispatcher, w.staff));
   });
 
+  // Ticket conversations T003: a named conversation is not the ticket's main stream.
+  it('a shared note in a named conversation notifies no one, and its author is no participant', async () => {
+    const w = await world();
+    const ticketId = await ticket(w, { assignedTo: w.technician });
+    const recipients = (commentId: string, authorUserId: string) =>
+      resolveCoManagedSeatSharedNoteRecipients(db, { tenant: w.sponsor, ticketId, commentId, authorUserId });
+    const { commentId: named } = await comment(w, ticketId, w.dispatcher, 'shared_it');
+    expect(await recipients(named, w.dispatcher)).toEqual([w.technician]);
+
+    const conversationId = randomUUID();
+    await db('conversations').insert({ tenant: w.sponsor, conversation_id: conversationId, owner_type: 'ticket', owner_id: ticketId, name: 'Vendor: case 4471',
+      kind: 'internal', audience: 'organization_private', created_by: w.staff, creation_operation_id: randomUUID() });
+    const { thread_id: threadId } = await db('comments').where({ tenant: w.sponsor, comment_id: named }).first('thread_id');
+    await db('comment_threads').where({ tenant: w.sponsor, thread_id: threadId }).update({ conversation_id: conversationId });
+    expect(await recipients(named, w.dispatcher)).toEqual([]);
+
+    // The main stream still notifies: the MSP author there, not the dispatcher who wrote only in the named one.
+    const { commentId: main } = await comment(w, ticketId, w.staff, 'shared_it');
+    expect(await recipients(main, w.staff)).toEqual([w.technician]);
+    const { commentId: reply } = await comment(w, ticketId, w.technician, 'shared_it');
+    expect(await recipients(reply, w.technician)).toEqual([w.staff]);
+  });
+
   // T041 / F081
   it('a private note, a note on an unarranged client\'s ticket and a board out of scope notify no technician', async () => {
     const w = await world();

@@ -283,7 +283,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const [rawItems, rawIncomplete] = await Promise.all([
-    listOpenEntraReconciliationQueue(accessGate.tenantId, parsedLimit),
+    listOpenEntraReconciliationQueue(accessGate.tenantId, parsedLimit, accessGate.user as IUserWithRoles),
     listIncompleteEntraTransitionReconciliations({
       tenantId: accessGate.tenantId,
       limit: parsedLimit,

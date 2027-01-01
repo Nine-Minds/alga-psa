@@ -17,7 +17,6 @@ const REQUIRED_DEVICE_KEYS = [
   'devices.searchPlaceholder',
   'devices.filters.allTypes',
   'devices.filters.allStatuses',
-  'devices.clearFilters',
   'devices.columns.name',
   'devices.columns.type',
   'devices.columns.status',

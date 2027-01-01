@@ -355,6 +355,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'technician_dispatch', action: 'update', msp: true, client: false, description: 'Edit on the Technician Dispatch board. Assigning work to other technicians also needs User Schedule > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher'] } },
 
   { resource: 'ticket', action: 'close_override', msp: true, client: false, description: 'Close a ticket that does not meet its board\'s close rules', products: ['psa', 'co_managed'], defaultGrants: { psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'ticket', action: 'correct_sla', msp: true, client: false, description: 'Correct the recorded SLA outcome of a ticket, with a reason kept in the ticket history. Also needs Ticket > Update and access to the ticket.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
   { resource: 'ticket', action: 'create', msp: true, client: false, description: 'Create, duplicate and import tickets', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'], co_managed: ['msp:Admin', 'msp:Dispatcher', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'ticket', action: 'create', msp: false, client: true, description: 'Create tickets in the client portal', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['client:Admin', 'client:User'], psa: ['client:Admin', 'client:Finance', 'client:User'], co_managed: ['client:Admin', 'client:User'] } },
   { resource: 'ticket', action: 'delete', msp: true, client: false, description: 'Delete tickets', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
@@ -469,10 +470,12 @@ const ACTIVE_PERMISSIONS = [
  * Features that exist in only one edition contribute their permission entries
  * from a directory of `*.cjs` modules (each exporting an array of entries in the
  * shape above) instead of a literal in this file. Two layouts are searched: the
- * source checkout (`ee/server/permission-catalog`) and the packaged Temporal
- * worker image (`./contributions`, copied by ee/temporal-workflows/Dockerfile).
- * A directory that does not exist contributes nothing, so a CE checkout is
- * unchanged. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
+ * source checkout (`ee/server/permission-catalog`) and the packaged Enterprise
+ * images (`./contributions`, copied by ee/server/Dockerfile and
+ * ee/temporal-workflows/Dockerfile). A directory that does not exist contributes
+ * nothing, so a CE checkout is unchanged — and an Enterprise layout that forgets
+ * the copy silently gets the CE catalog; see "Enterprise contributions" in
+ * ./README.md. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
  * onboarding, seeds, reconciliation and `catalogVersion` all see them.
  */
 const CONTRIBUTION_DIRECTORIES = [

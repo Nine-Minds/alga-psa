@@ -25,7 +25,6 @@ import { persistTicketDescriptionUpdate } from './ticketDescriptionUpdate';
 import { TicketLiveProvider } from './TicketLiveProvider';
 import type { TicketResponsibilityState } from '../../lib/ticketResponsibility';
 import { TicketDataSourceProvider, runTicketRefresh, useTicketDataSource } from './TicketDataSourceContext';
-import { composeTicketDataSource } from '../../lib/ticketDataSource';
 import { useSeatTicket } from '../../hooks/useSeatTicket';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
@@ -102,6 +101,7 @@ interface TicketDetailsContainerProps {
   renderCreateProjectTask?: React.ComponentProps<typeof TicketDetails>['renderCreateProjectTask'];
   renderQuickInvoice?: React.ComponentProps<typeof TicketDetails>['renderQuickInvoice'];
   renderReceiveEquipment?: React.ComponentProps<typeof TicketDetails>['renderReceiveEquipment'];
+  renderAssociatedAssets?: React.ComponentProps<typeof TicketDetails>['renderAssociatedAssets'];
   renderCreateWorkflowFromTicket?: React.ComponentProps<typeof TicketDetails>['renderCreateWorkflowFromTicket'];
   renderClientDetails?: React.ComponentProps<typeof TicketDetails>['renderClientDetails'];
   isAlgaDeskMode?: boolean;
@@ -125,11 +125,6 @@ interface TicketDetailsContainerProps {
   disableAgentSchedule?: boolean;
 }
 
-/** Mounts the seat-shape data source around the screen when there is one; otherwise changes nothing. */
-function SeatDataSource({ dataSource, children }: { dataSource: ReturnType<typeof composeTicketDataSource> | null; children: React.ReactNode }) {
-  return dataSource ? <TicketDataSourceProvider dataSource={dataSource}>{children}</TicketDataSourceProvider> : <>{children}</>;
-}
-
 export default function TicketDetailsContainer({
   ticketData,
   surveySummaryCard,
@@ -139,6 +134,7 @@ export default function TicketDetailsContainer({
   renderCreateProjectTask,
   renderQuickInvoice,
   renderReceiveEquipment,
+  renderAssociatedAssets,
   renderCreateWorkflowFromTicket,
   renderClientDetails,
   isAlgaDeskMode = false,
@@ -362,6 +358,7 @@ export default function TicketDetailsContainer({
       renderCreateProjectTask={renderCreateProjectTask}
       renderQuickInvoice={renderQuickInvoice}
       renderReceiveEquipment={renderReceiveEquipment}
+      renderAssociatedAssets={renderAssociatedAssets}
       renderCreateWorkflowFromTicket={renderCreateWorkflowFromTicket}
       renderClientDetails={renderClientDetails}
       isAlgaDeskMode={isAlgaDeskMode}
@@ -384,7 +381,8 @@ export default function TicketDetailsContainer({
     <UnsavedChangesProvider>
       <div className="bg-[rgb(var(--color-app-ground))] min-h-screen pb-page-edge">
         <Suspense fallback={<TicketDetailsSkeleton />}>
-          <SeatDataSource dataSource={seatDataSource}>
+          {/* Always mounted: adding or removing the provider would remount the screen and drop unsent work. */}
+          <TicketDataSourceProvider dataSource={seatDataSource ?? dataSource}>
           {shouldEnableTicketLiveUpdates && liveCurrentUser ? (
             <TicketLiveProvider
               tenantId={ticketData.ticket.tenant}
@@ -396,7 +394,7 @@ export default function TicketDetailsContainer({
           ) : (
             ticketDetailsContent
           )}
-          </SeatDataSource>
+          </TicketDataSourceProvider>
         </Suspense>
       </div>
     </UnsavedChangesProvider>

@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecione grupos principais ou linhas individuais para controlar a geração de faturas.",
       "filterPlaceholder": "Filtrar por cliente",
       "dateRange": "Janela de fatura",
-      "search": "Aplicar",
       "groupedPreviewUnavailable": "A visualização oferece suporte a seleções agrupadas; direto \"Gerar a partir da visualização\" permanece apenas como seleção única.",
       "selectionHintCombined": "1 fatura se o pai for selecionado",
       "selectionHintSeparate": "Selecione os itens individualmente",
@@ -322,12 +321,10 @@
       "notYetDue": "Ainda não devido"
     },
     "filters": {
-      "title": "Filtros",
       "windowOpen": "Janela aberta",
       "charge": "Cobrar",
       "currency": "Moeda",
-      "any": "qualquer",
-      "clear": "Limpar",
+      "any": "Qualquer",
       "countSummary": "Grupo(s) {{groups}} · Item(s) de linha {{obligations}}"
     },
     "lateTime": {
@@ -344,6 +341,15 @@
       },
       "nextInvoice": "Será faturado na próxima fatura",
       "outsideLookback": "Fora do período de retroação — não faturado"
+    },
+    "inactiveLineWork": {
+      "title": "Não faturado: trabalho em linhas de contrato inativas",
+      "description": "Este tempo e uso aprovados nunca foram faturados, e a linha de contrato correspondente foi removida ou desativada. Nenhuma fatura os incluirá enquanto a linha estiver inativa.",
+      "columns": {
+        "contractLine": "Linha de contrato",
+        "quantity": "Quantidade"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Perfil de faturamento — {{client}}, fatura {{index}}",
@@ -432,6 +438,7 @@
       "INVALID_QUANTITY": "A quantidade deve ser maior que zero.",
       "priceRequired": "Este item não tem preço de catálogo. Introduza uma tarifa antes de guardar.",
       "NO_TAX_RATE": "Não foi encontrada uma taxa de imposto ativa para {{region}} em {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "A taxa de imposto padrão não pode ser aplicada a este cliente. Revise a taxa padrão e as configurações fiscais do cliente e tente novamente.",
       "DISCOUNT_TARGET_NOT_FOUND": "O serviço {{serviceId}} para este desconto não foi encontrado.",
       "INVALID_PAYMENT_TERM": "Esta condição de pagamento não está disponível. Atualize a página e escolha uma condição ativa.",
       "INVOICE_NUMBER_CONFLICT": "Este número de fatura já está em uso.",
@@ -673,7 +680,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Períodos de serviço recorrentes",
     "description": "Revise as janelas de cobertura de faturas recorrentes para uma linha de contrato do cliente, resolva os motivos pelos quais o trabalho está ou não vencido e inspecione o histórico faturado vinculado às linhas de detalhes da fatura.",
     "fields": {
       "scheduleSelect": "Escolha um horário",
@@ -768,6 +774,8 @@
       "integrity_repair": "Reparado para integridade",
       "invoice_linkage_repair": "Reparado após correção de vinculação de fatura",
       "admin_correction": "Corrigido administrativamente",
+      "contract_line_inactive": "A linha de contrato estava inativa",
+      "contract_line_fee_discarded": "Taxa descartada quando a linha de contrato foi removida",
       "initial_materialization": "Gerado a partir da cadência de origem",
       "backfill_materialization": "Gerado durante o preenchimento",
       "hourly_usage_arrears_repair": "Movido para faturamento postecipado (linhas por hora e por uso são faturadas após o período)",
@@ -817,12 +825,9 @@
     }
   },
   "billingCycles": {
-    "title": "Ciclos de cobrança",
-    "tooltip": "Configure programações de faturamento de clientes e visualize as janelas de fatura criadas para serviços recorrentes de cadência de cliente.",
-    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
+    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. Um perfil de faturamento pode ter o seu próprio ciclo; esta lista mostra aquele em que o perfil padrão do cliente é faturado. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
     "searchPlaceholder": "Pesquisar clientes...",
     "dateRange": "Período do ciclo de faturamento",
-    "search": "Procurar",
     "loading": "Carregando ciclos de faturamento",
     "errors": {
       "loadFailed": "Falha ao buscar dados. Por favor, tente novamente mais tarde."
@@ -989,6 +994,7 @@
         "invoice-voided": "Esta fatura foi anulada e, por isso, não tem link de pagamento.",
         "invoice-paid": "Esta fatura já está paga e, por isso, não tem link de pagamento.",
         "invoice-not-finalized": "Esta fatura ainda não foi finalizada e, por isso, não tem link de pagamento.",
+        "invoice-number-pending": "Esta fatura está aguardando o número de fatura do Xero. Exporte-a para o Xero antes de compartilhar um link de pagamento.",
         "credit-note": "Uma nota de crédito não tem nada a pagar e, por isso, não tem link de pagamento.",
         "nothing-due": "Esta fatura não tem saldo devedor e, por isso, não tem link de pagamento.",
         "offline-payment-method": "Esta fatura é cobrada por um método que não é pago online e, por isso, não tem link de pagamento.",
@@ -1139,7 +1145,6 @@
     }
   },
   "templates": {
-    "title": "Layouts de fatura",
     "columns": {
       "templateName": "Nome do modelo",
       "type": "Tipo",
@@ -1157,7 +1162,7 @@
       "setDefault": "Definir como padrão",
       "delete": "Excluir",
       "openMenu": "Abrir menu",
-      "create": "Criar novo layout"
+      "create": "Novo layout"
     },
     "loading": "Carregando layouts de fatura",
     "values": {
@@ -1316,7 +1321,9 @@
       "notConfigured": "Nenhum endereço de email está configurado para este cliente.",
       "billingProfile": "Perfil de faturamento",
       "billingProfileNamed": "Perfil de faturação: {{name}}",
-      "billingProfileDefault": "o perfil predefinido do cliente"
+      "billingProfileDefault": "o perfil predefinido do cliente",
+      "onlyCopies_one": "Nenhum destinatário principal. {{count}} pessoa deve receber uma cópia, mas a fatura precisa primeiro de um contato ou e-mail de cobrança.",
+      "onlyCopies_other": "Nenhum destinatário principal. {{count}} pessoas devem receber cópias, mas a fatura precisa primeiro de um contato ou e-mail de cobrança."
     },
     "fields": {
       "due": "Devido",
@@ -1431,7 +1438,6 @@
       "descriptionOptional": "Descrição (optional)"
     },
     "placeholders": {
-      "amount": "Insira o valor",
       "prepaymentDescription": "Pré-pagamento para serviços futuros"
     },
     "errors": {
@@ -1461,7 +1467,6 @@
     }
   },
   "hub": {
-    "title": "Faturamento",
     "tabs": {
       "generate": "Gerar",
       "drafts": "Rascunhos",
@@ -1484,7 +1489,8 @@
       "viewInQuickBooks": "Ver em QuickBooks",
       "viewInXero": "Ver no Xero",
       "xeroNumberPrefix": "N.º Xero "
-    }
+    },
+    "numberPending": "Número pendente do Xero"
   },
   "templateManager": {
     "title": "Gerenciador de modelos de fatura",
@@ -1958,7 +1964,7 @@
         "defaultLabel": "Anexo",
         "title": "Título",
         "items": "Itens",
-        "add": "Adicionar",
+        "add": "Adicionar anexo",
         "empty": "Nenhum anexo definido."
       },
       "media": {
@@ -3164,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Descrição formatada do ticket",
         "description": "Descrição estruturada do ticket para elementos de texto formatado em folhas de trabalho do cliente de página inteira."
+      },
+      "label_ownershipNote": {
+        "label": "Nota de propriedade",
+        "description": "Caminho dos dados: {{path}}"
       }
     },
     "canvas": {
@@ -3415,10 +3425,10 @@
       "pipeline": {
         "title": "Pipeline de transformação",
         "description": "As operações são executadas de cima para baixo.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Ordenação",
-        "addGroup": "+ Grupo",
-        "addAggregate": "+ Agregação",
+        "addFilter": "Adicionar filtro",
+        "addSort": "Adicionar ordenação",
+        "addGroup": "Adicionar grupo",
+        "addAggregate": "Adicionar agregação",
         "empty": "Adicione operações para criar o pipeline de transformação.",
         "moveUp": "Mover {{operation}} para cima",
         "moveDown": "Mover {{operation}} para baixo",
@@ -3437,13 +3447,13 @@
         "sortKey": "Chave de ordenação {{index}}",
         "remove": "Remover",
         "direction": "Direção",
-        "addSortKey": "+ Chave de ordenação",
+        "addSortKey": "Adicionar chave de ordenação",
         "groupField": "Campo de agrupamento",
         "groupLabel": "Rótulo (opcional)",
         "aggregation": "Agregação {{index}}",
         "outputId": "ID de saída",
         "operation": "Operação",
-        "addAggregation": "+ Agregação"
+        "addAggregation": "Adicionar agregação"
       },
       "output": {
         "title": "Visualização da saída",
@@ -3553,7 +3563,7 @@
       },
       "columns": {
         "title": "Colunas da tabela",
-        "add": "+ Coluna",
+        "add": "Adicionar coluna",
         "quickAdd": "Adição rápida:",
         "newColumnHeader": "Nova coluna",
         "empty": "Nenhuma coluna definida. Adicione pelo menos uma coluna.",
@@ -3567,13 +3577,13 @@
         "type": "Tipo",
         "width": "Largura",
         "stackedLines": "Linhas empilhadas",
-        "addLine": "+ Linha",
+        "addLine": "Adicionar linha",
         "clearLines": "Linha única",
         "stackedLinesHint": "Cada linha não vazia é exibida em sua própria linha. Quando todas as linhas estão vazias, é exibida a chave de vinculação da coluna indicada acima.",
         "removeLine": "Remover a linha {{index}}",
         "valueLabels": "Texto dos valores",
-        "addKnownValues": "+ Valores conhecidos",
-        "addValueLabel": "+ Valor",
+        "addKnownValues": "Adicionar valores conhecidos",
+        "addValueLabel": "Adicionar valor",
         "valueLabelsHint": "Escolha as palavras impressas para um valor, por exemplo true → Incluído. Um rótulo vazio não imprime nada.",
         "valueLabelKey": "Valor",
         "valueLabelKeyPlaceholder": "true",
@@ -3677,7 +3687,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layouts de {{type}}",
-    "description": "Crie os layouts usados para gerar PDFs e pré-visualizações de {{type}}.",
     "availableLayouts": "Layouts disponíveis",
     "actions": {
       "newLayout": "Novo layout",
@@ -3828,7 +3837,8 @@
       "missingFieldNamed": "Falta um campo obrigatório da fatura: {{field}}.",
       "billingProfileUnavailable": "O perfil de faturação selecionado não está disponível para este cliente.",
       "deleteNotDraft": "Só é possível excluir faturas em rascunho; anule a fatura em vez disso.",
-      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas."
+      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas.",
+      "linkedAdjustmentSource": "Esta fatura tem um reembolso ou uma devolução AlgaPay registada. Não pode ser reaberta nem eliminada."
     },
     "billingCycle": {
       "notFoundRefresh": "Ciclo de faturamento não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
@@ -3841,6 +3851,7 @@
       "emailNotConfigured": "O email não está configurado. Configure as opções de email em Configurações antes de enviar faturas.",
       "schedulePdfFailed": "Não foi possível iniciar a geração dos PDFs das faturas. Tente novamente.",
       "scheduleEmailFailed": "Não foi possível iniciar o envio das faturas por email. Tente novamente.",
+      "invoiceNumberPending": "Esta fatura está aguardando o número de fatura do Xero. Exporte-a para o Xero, ou aguarde a próxima sincronização, antes de enviá-la.",
       "recipientFailed": "Não foi possível carregar as informações do destinatário desta fatura.",
       "sendFailed": "Não foi possível enviar a fatura por email. Tente novamente."
     },
@@ -3875,7 +3886,9 @@
       "paymentsRecordedMixed": "Reverta os pagamentos desta fatura ({{sources}}) antes de anulá-la.",
       "creditNoteCreditApplied": "Esta nota de crédito tem crédito aplicado. Remova a aplicação do crédito antes de anular.",
       "activeAttemptReservation": "Esta fatura tem uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de anulá-la.",
-      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la."
+      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la.",
+      "linkedRefundNote": "Esta nota de crédito regista uma correção de reembolso AlgaPay. Não pode ser anulada, eliminada, reaberta nem alterada.",
+      "linkedAdjustmentSource": "Esta fatura tem uma correção de reembolso AlgaPay lançada ou ainda em curso. Anulá-la contaria o reembolso duas vezes."
     },
     "reversePayment": {
       "permissionDenied": "Permissão negada: reverter pagamentos de faturas exige a permissão de pagamento de faturas.",

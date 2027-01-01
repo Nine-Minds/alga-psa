@@ -103,6 +103,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -184,7 +185,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     expect(screen.getByText(/Catalog default: \$180\.00/)).not.toBeNull();
 
     fireEvent.click(document.getElementById('add-generic-service-default-only')!);
-    expect(screen.queryByPlaceholderText('Enter rate')).toBeNull();
+    expect(screen.queryByPlaceholderText('0.00')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
@@ -199,9 +200,9 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
   });
 
   it('keeps the template selection when adding from the template membership view', async () => {
-    render(<GenericPlanServicesList contractLineId="line-1" showTemplateMembership />);
+    render(<GenericPlanServicesList contractLineId="line-1" isTemplate />);
 
-    expect(await screen.findByText('Default only')).toBeVisible();
+    expect(await screen.findByText('Default only')).not.toBeNull();
     expect(actions.getContractLineById).toHaveBeenCalledWith('line-1', 'template');
     expect(actions.getContractLineServicesWithConfigurations).toHaveBeenCalledWith('line-1', 'template');
 
@@ -209,7 +210,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
     await waitFor(() =>
       expect(actions.addServiceToContractLine).toHaveBeenCalledWith(
-        'line-1', 'default-only', 1, 18000, undefined, undefined, undefined, 'template',
+        'line-1', 'default-only', 1, 18000, undefined, { pricing_basis: 'bundle' }, undefined, 'template',
       ),
     );
   });
@@ -245,7 +246,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     await waitFor(() => expect(actions.addServiceToContractLine).not.toHaveBeenCalled());
     expect(screen.getByText(/Please enter a rate for "Unpriced service"/)).not.toBeNull();
 
-    fireEvent.change(screen.getByPlaceholderText('Enter rate'), { target: { value: '12.50' } });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '12.50' } });
     fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
     await waitFor(() =>

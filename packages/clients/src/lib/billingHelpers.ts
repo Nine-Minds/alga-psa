@@ -12,6 +12,7 @@ import { MspPermissionError } from '@alga-psa/authorization/rbac';
 import { ProductAccessError } from '@shared/services/productAccessGuard';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -60,6 +61,7 @@ import {
   createService,
   updateService,
   deleteService,
+  canAccessCatalogDeletionDependencies,
   getServiceCategories,
   getServices,
   getServiceTypesForSelection,
@@ -441,10 +443,12 @@ export const getServicesAsync = withAuth(async (
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
   await assertCommercialReadPermission(user);
+  const costPolicy = await catalogCostPolicyForUser(user);
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getServices(trx, tenant, page, pageSize, options);
+    const result = await getServices(trx, tenant, page, pageSize, options);
+    return { ...result, services: result.services.map(costPolicy.project) };
   });
 });
 
@@ -474,15 +478,18 @@ export const updateServiceAsync = withAuth(async (
 });
 
 export const deleteServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   serviceId: string
 ): Promise<void> => {
+  if (!await hasPermission(user, 'service', 'delete')) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
   const { knex } = await createTenantKnex();
-
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await deleteService(trx, tenant, serviceId);
-  });
+  if (!await canAccessCatalogDeletionDependencies(knex, tenant, user)) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
+  await deleteService(knex, tenant, serviceId, user.user_id);
 });
 
 export const getInvoiceTemplatesAsync = withAuth(async (

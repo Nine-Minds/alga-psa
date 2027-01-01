@@ -41,10 +41,10 @@ describe('Datto RMM settings panel ids', () => {
     expect(new Set(staticIds).size).toBe(staticIds.length);
   });
 
-  it('routes every user-facing string key through the integrations.rmm.datto namespace', () => {
+  it('routes every user-facing string key through the RMM namespace or the shared group titles', () => {
     const keys = [...text.matchAll(/\bt\(\s*'([^']+)'/g)].map((m) => m[1]);
     const foreign = keys.filter(
-      (k) => !k.startsWith('integrations.rmm.datto.') && !k.startsWith('integrations.rmm.') && !k.startsWith('common:')
+      (k) => !k.startsWith('integrations.rmm.') && !k.startsWith('integrations.setup.') && !k.startsWith('common:')
     );
     expect(foreign).toEqual([]);
   });

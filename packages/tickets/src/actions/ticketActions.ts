@@ -98,8 +98,12 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
+  buildClientChangeDiff,
 } from '@alga-psa/shared/lib/ticketActivity';
+import { diffTicketFields } from '../lib/liveUpdates';
+import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
 import { createTicketWithSideEffects } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
 import { TicketModelAnalyticsTracker } from '../lib/adapters/TicketModelAnalyticsTracker';
@@ -118,7 +122,7 @@ import {
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
-import { createAssetReadContext, isAssetReadAllowed, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { assertTicketAssetLinksAllowed } from '../lib/ticketAssetLinkAuthorization';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
   buildTicketAssignedPayload,
@@ -164,7 +168,7 @@ import {
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { assertTicketDestinationAllowed, authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
 import { addTicketResourceCore, publishTicketResourceEvent } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import { assertBoardAcceptsTickets } from './ticketBoardGuards';
 import { getSlaCancellationHook, registerSlaCancellationHook } from '../lib/slaIntegrationHooks';
@@ -270,6 +274,7 @@ function toTicketAuthorizationRecord(
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -448,14 +453,15 @@ async function publishResponseStateChangedEvent(
 }
 /**
  * Links assets to a freshly created ticket, one `asset_associations` row each, inside the caller's
- * transaction. Ids are deduplicated; every asset must exist in the tenant (and, when `clientId` is
- * given, belong to that client), otherwise this throws and the caller's create rolls back.
+ * transaction. Ids are deduplicated; every asset must exist in the tenant and belong to `clientId`,
+ * otherwise this throws and the caller's create rolls back. Callers authorize first with
+ * assertTicketAssetLinksAllowed; this check is defense in depth.
  * LEVERAGE: pattern ticket-asset-association-insert — assetActions.createAssetAssociation inserts the same row for an existing ticket
  */
 async function linkAssetsToNewTicket(
   trx: Knex.Transaction,
   tenant: string,
-  params: { ticketId: string; assetIds: string[]; userId: string; clientId?: string }
+  params: { ticketId: string; assetIds: string[]; userId: string; clientId: string }
 ): Promise<void> {
   const assetIds = Array.from(new Set(params.assetIds.filter(Boolean)));
   if (assetIds.length === 0) return;
@@ -469,7 +475,7 @@ async function linkAssetsToNewTicket(
     if (!row) {
       throw new Error(`Invalid asset: ${assetId} was not found`);
     }
-    if (params.clientId && row.client_id !== params.clientId) {
+    if (row.client_id !== params.clientId) {
       throw new Error(`Invalid asset: ${assetId} does not belong to the selected client`);
     }
   }
@@ -522,33 +528,16 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
               entered_by: user.user_id,
             });
 
-            // The asset the ticket is created from must be one the creator may read: for a seat technician that is
-            // their own client's, and anything else answers as missing. Without a restricting rule this allows.
-            const sourceAsset = await tenantScopedTable(trx, 'assets', tenant)
-              .where({ asset_id: data.asset_id })
-              .first('asset_id', 'client_id');
-            if (!sourceAsset || !await isAssetReadAllowed(
-              trx, tenant, await createAssetReadContext(trx, tenant, user as AssetAuthUser), sourceAsset,
-            )) {
-              throw new Error(`Invalid asset: ${data.asset_id} was not found`);
-            }
-
             // Use shared TicketModel for asset ticket creation
             const ticketResult = await TicketModel.createTicketFromAsset(
-                data,
+                // A client's own user is not told about the default group, so it does not apply to them.
+                { ...data, contact_group_id: isClientUserType(user.user_type) ? null : undefined },
                 user.user_id,
                 tenant,
                 trx,
                 eventPublisher,
                 analyticsTracker
             );
-
-            // Server-specific: Create the asset association
-            await linkAssetsToNewTicket(trx, tenant, {
-              ticketId: ticketResult.ticket_id,
-              assetIds: [data.asset_id],
-              userId: user.user_id,
-            });
 
             // Server-specific: Get full ticket data for return
             const fullTicket = await tenantScopedTable(trx, 'tickets', tenant)
@@ -558,6 +547,22 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
             if (!fullTicket) {
                 throw new Error('Created ticket could not be reloaded after insert.');
             }
+
+            // The source asset must be one the creator may read (a seat technician: their own client's; anything
+            // else answers as missing) and belong to the persisted ticket's client. Same record-level read rule as
+            // assetActions.linkAssetToTicket; no new coarse asset permission is required here.
+            await assertTicketAssetLinksAllowed(trx, tenant, user, {
+              ticketClientId: fullTicket.client_id,
+              assetIds: [data.asset_id],
+            });
+
+            // Server-specific: Create the asset association
+            await linkAssetsToNewTicket(trx, tenant, {
+              ticketId: ticketResult.ticket_id,
+              assetIds: [data.asset_id],
+              userId: user.user_id,
+              clientId: fullTicket.client_id,
+            });
 
             // TICKET_SLA_STAGE_ENTERED belongs to the moment the SLA starts: the ticket has no
             // policy and no due time yet here, and the TICKET_CREATED subscriber publishes it
@@ -599,27 +604,31 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       const description = data.get('description');
       const location_id = data.get('location_id');
       const billing_profile_id = data.get('billing_profile_id');
+      const contact_group_id = data.get('contact_group_id');
       const asset_id = data.get('asset_id');
       const due_date = data.get('due_date');
 
       // Optional create extras (linked assets, watchers). Parsed and validated before anything is
       // written; both are optional so callers that send none behave as before.
       const extras = parseTicketCreateExtras(data);
-      const hasCreateExtras = extras.assetIds.length > 0 || extras.watcherIds.length > 0 || extras.additionalAgentIds.length > 0;
-      if (hasCreateExtras) {
-        if (user.user_type !== 'internal') {
-          throw new Error('Permission denied: operation not available in client portal');
-        }
-        if (extras.assetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
-          throw new Error('Permission denied: Cannot link assets to tickets');
-        }
-      }
       // The asset the dialog was opened from leads the picked ones, so it is
-      // also the one whose billing profile the ticket inherits below.
+      // also the one whose billing profile the ticket inherits below. Normalized before any gating so the
+      // legacy singular `asset_id` is subject to the same checks as the list.
       const linkedAssetIds = dedupeTicketAssetIds([
         typeof asset_id === 'string' ? asset_id : '',
         ...extras.assetIds,
       ]);
+      const hasCreateExtras = linkedAssetIds.length > 0 || extras.watcherIds.length > 0 || extras.additionalAgentIds.length > 0;
+      if (hasCreateExtras) {
+        if (user.user_type !== 'internal') {
+          throw new Error('Permission denied: operation not available in client portal');
+        }
+        // `asset:update` is required only where a list of assets is supplied; the single `asset_id` ("opened
+        // from an asset") needs the record-level read and same-client checks below, as createTicketFromAsset does.
+        if (extras.assetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
+          throw new Error('Permission denied: Cannot link assets to tickets');
+        }
+      }
 
       // Duplicate-ticket fields. The client only names the source; the hidden
       // carry-over (custom fields, checklist) is copied below from the source
@@ -671,6 +680,14 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           ? undefined
           : (billing_profile_id as string),
         contact_id: contact_name_id === '' ? undefined : (contact_name_id as string), // Note: maps to contact_name_id
+        // The same three states as the location: absent takes the client's default group, 'none' is
+        // the operator choosing none. A client's own user is not told about the default, so for them
+        // absent means none.
+        contact_group_id: contact_group_id === null || contact_group_id === ''
+          ? (isClientUserType(user.user_type) ? null : undefined)
+          : contact_group_id === 'none'
+            ? null
+            : (contact_group_id as string),
         status_id: data.get('status_id') as string,
         // Missing means omitted (board defaults may apply); an empty submitted
         // value means the caller explicitly cleared assignment.
@@ -799,6 +816,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         client_id: createTicketInput.client_id,
         board_id: createTicketInput.board_id,
         contact_name_id: createTicketInput.contact_id,
+        contact_group_id: createTicketInput.contact_group_id,
         assigned_to: createTicketInput.assigned_to,
         assigned_team_id: createTicketInput.assigned_team_id,
         entered_by: user.user_id,
@@ -824,17 +842,6 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       // Asset associations, in the same transaction as the insert: the single `asset_id` ("opened from
       // an asset") merged with the optional `asset_ids` list. Any failure rolls the whole create back.
-      if (linkedAssetIds.length > 0) {
-        await linkAssetsToNewTicket(trx, tenant, {
-          ticketId: ticketResult.ticket_id,
-          assetIds: linkedAssetIds,
-          userId: user.user_id,
-          // The picker is client-scoped, so a supplied list must match the ticket's client. The legacy
-          // single `asset_id` on its own keeps its old behaviour (existence only).
-          clientId: extras.assetIds.length > 0 ? createTicketInput.client_id : undefined,
-        });
-      }
-
       // Server-specific: Get full ticket data for return
       const fullTicket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: ticketResult.ticket_id })
@@ -842,6 +849,20 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       if (!fullTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
+      }
+
+      // Authorize against the persisted client (not the raw form value), then link.
+      if (linkedAssetIds.length > 0) {
+        await assertTicketAssetLinksAllowed(trx, tenant, user, {
+          ticketClientId: fullTicket.client_id,
+          assetIds: linkedAssetIds,
+        });
+        await linkAssetsToNewTicket(trx, tenant, {
+          ticketId: ticketResult.ticket_id,
+          assetIds: linkedAssetIds,
+          userId: user.user_id,
+          clientId: fullTicket.client_id,
+        });
       }
 
       // Shared creation may apply a board user or team lead. Publish the final
@@ -1017,6 +1038,7 @@ async function loadTicketCloneSource(
     priorityName,
     assignee,
     teamName,
+    contactGroupName,
   ] = await Promise.all([
     tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: source.client_id })
@@ -1048,6 +1070,7 @@ async function loadTicketCloneSource(
           .first()
       : Promise.resolve(undefined),
     nameOf('teams', 'team_id', 'team_name', source.assigned_team_id),
+    nameOf('client_portal_visibility_groups', 'group_id', 'name', source.contact_group_id),
   ]);
   const assigneeName = assignee
     ? `${assignee.first_name ?? ''} ${assignee.last_name ?? ''}`.trim() || null
@@ -1067,6 +1090,9 @@ async function loadTicketCloneSource(
     },
     contact: source.contact_name_id
       ? { id: source.contact_name_id, name: contact?.full_name ?? '' }
+      : null,
+    contact_group: source.contact_group_id
+      ? { id: source.contact_group_id, name: contactGroupName ?? '' }
       : null,
     location_id: source.location_id ?? null,
     board_id: source.board_id ?? null,
@@ -1250,6 +1276,7 @@ export const duplicateTicketBatch = withAuth(async (
             client_id: source.client_id,
             board_id: source.board_id,
             contact_name_id: copy.contactId,
+            contact_group_id: source.contact_group_id,
             assigned_to: source.assigned_to,
             entered_by: user.user_id,
           });
@@ -1273,6 +1300,8 @@ export const duplicateTicketBatch = withAuth(async (
               title: copy.title,
               client_id: source.client_id as string,
               contact_id: copy.contactId ?? undefined,
+              // A copy has the source's group, or none like the source.
+              contact_group_id: source.contact_group_id ?? null,
               board_id: source.board_id ?? undefined,
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
@@ -1431,6 +1460,7 @@ export const getTicketWorkflowBlueprint = withAuth(async (
         description: duplicate.description,
         client: duplicate.client,
         contact: duplicate.contact,
+        contact_group: duplicate.contact_group,
         location_id: duplicate.location_id,
         board_id: duplicate.board_id,
         category_id: duplicate.category_id,
@@ -1603,21 +1633,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // mismatch (D3).
       await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
-      // Validate location belongs to the client if provided
-      if ('location_id' in updateData && updateData.location_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const location = await tenantScopedTable(trx, 'client_locations', tenant)
-          .where({
-            location_id: updateData.location_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!location) {
-          throw new Error('Invalid location: Location does not belong to the selected client');
-        }
-      }
-
+      // Destination scope and client ownership of the linked records; values the patch omits that belong to
+      // another client are cleared with the change.
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
+      // After the destination gate, so a group refusal never comes ahead of the scope decision.
+      await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
       await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
@@ -1888,9 +1910,18 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
+      if (updateData.contact_group_id !== undefined) {
+        Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
+          trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
+        ));
+      }
+
       const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
         value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
       );
+      // A client change also records what it did to the linked placement. Activity row only: the event payloads
+      // keep their fields.
+      const placementChanges = await buildClientChangeDiff(trx, tenant, currentTicket, updateData);
       if (hasChangedTicketFields) {
         await writeTicketActivity(trx, {
           tenant,
@@ -1900,7 +1931,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
           source: TICKET_ACTIVITY_SOURCE.UI,
           occurredAt: occurredAt,
-          changes: structuredChanges,
+          changes: { ...structuredChanges, ...placementChanges },
         });
       }
 
@@ -2066,6 +2097,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
             changes: structuredChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
+            contactGroupOnly: isContactGroupOnlyChange(diffTicketFields(currentTicket, updateData)),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',
@@ -2458,13 +2490,15 @@ async function performTicketDelete(
   ticketId: string,
   tenant: string,
   user: IUserWithRoles
-): Promise<void> {
+): Promise<(knex: Knex) => Promise<void>> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
+  // Serialize child cleanup with creation of conversations that lock this ticket.
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
     .where({
       ticket_id: ticketId
     })
+    .forUpdate()
     .first();
 
   if (!ticket) {
@@ -2473,7 +2507,7 @@ async function performTicketDelete(
 
   // Clean up every child row that references the ticket (shared with the REST
   // API delete path in TicketService) before deleting the ticket itself.
-  await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
+  const removeStoredFiles = await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
 
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -2494,6 +2528,8 @@ async function performTicketDelete(
     age_in_days: ticket.entered_at ?
       Math.round((Date.now() - new Date(ticket.entered_at).getTime()) / 1000 / 60 / 60 / 24) : 0,
   }, user.user_id);
+
+  return removeStoredFiles;
 }
 
 export const deleteTicket = withAuth(async (
@@ -2504,11 +2540,13 @@ export const deleteTicket = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     await authorizeTicketRecordAccessConcealed({ trx: knex, tenant, user, ticketId, action: 'delete' });
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation('ticket', ticketId, knex, tenant, async (trx, tenantId) => {
-      await performTicketDelete(trx, ticketId, tenantId, user);
+      removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
     });
 
     if (result.deleted) {
+      await removeStoredFiles?.(knex);
       try {
         const cancelSla = getSlaCancellationHook();
         if (cancelSla) {
@@ -2562,11 +2600,13 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
         ticketId,
         action: 'delete',
       });
+      let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
       const result = await deleteEntityWithValidation('ticket', ticketId, ticketKnex, tenant, async (trx, tenantId) => {
-        await performTicketDelete(trx, ticketId, tenantId, user);
+        removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
       });
 
       if (result.deleted) {
+        await removeStoredFiles?.(ticketKnex);
         try {
           const cancelSla = getSlaCancellationHook();
           if (cancelSla) {
@@ -3196,6 +3236,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
         'u_assignee.last_name as assigned_to_last_name',
         'u_creator.user_type as entered_by_user_type',
         'ct.full_name as contact_name',
+        'tcg.name as contact_group_name',
         'co.client_name',
         'src.ticket_number as duplicated_from_ticket_number',
         'tt.name as created_from_template_name'
@@ -3206,6 +3247,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
       tenantFacade.tenantJoin(ticketQuery, 'users as u_assignee', 't.assigned_to', 'u_assignee.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_creator', 't.entered_by', 'u_creator.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'contacts as ct', 't.contact_name_id', 'ct.contact_name_id', { type: 'left' });
+      tenantFacade.tenantJoin(ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'clients as co', 't.client_id', 'co.client_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'tickets as src', 't.duplicated_from_ticket_id', 'src.ticket_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'ticket_templates as tt', 't.created_from_template_id', 'tt.template_id', { type: 'left' });
@@ -3268,6 +3310,11 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
     delete (detailedTicket as any).assigned_to_first_name;
     delete (detailedTicket as any).assigned_to_last_name;
     delete (detailedTicket as any).entered_by_user_type;
+    // The contact group is staff information, withheld from portal callers as in the REST API.
+    if (isClientUserType(user.user_type)) {
+      delete detailedTicket.contact_group_id;
+      delete detailedTicket.contact_group_name;
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {

@@ -39,7 +39,7 @@ export async function lockMembershipTarget(
   contractLineId: string,
   mode: MembershipTargetMode = 'auto',
 ): Promise<MembershipTarget> {
-  await lockTenantBilling(trx, tenant);
+  if (mode !== 'template') await lockTenantBilling(trx, tenant);
   const target = await resolveMembershipTarget(trx, tenant, contractLineId, mode, true);
   if (target) return target;
   throw new Error(`Contract line ${contractLineId} not found`);

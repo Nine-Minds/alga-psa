@@ -5,7 +5,18 @@
  * that lifecycle with the rest of the create; it is covered by
  * `src/test/integration/itilBoardLifecycle.integration.test.ts`.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const conversationField = 'inbound_reply_reopen_email_conversations_enabled';
+const proConfiguration = vi.hoisted(() => vi.fn<() => boolean>(() => false));
+
+vi.mock('@enterprise/lib/conversations/boardReopenAvailability', async (loadCommunity) => {
+  const community = await loadCommunity<typeof import('@enterprise/lib/conversations/boardReopenAvailability')>();
+  return {
+    canConfigureEmailConversationReopen: (tenant: string) =>
+      proConfiguration() ? Promise.resolve(true) : community.canConfigureEmailConversationReopen(tenant),
+  };
+});
 
 const lifecycle = vi.hoisted(() => ({
   createBoardCore: vi.fn(async () => ({ board_id: 'b1' })),
@@ -38,9 +49,43 @@ const ctx: any = { tenant: 't1', userId: 'u1' };
 
 describe('BoardService writable projection', () => {
   beforeEach(() => {
+    proConfiguration.mockReturnValue(false);
     lifecycle.createBoardCore.mockClear();
     lifecycle.updateBoardCore.mockClear();
     lifecycle.deleteBoardCore.mockClear();
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ignores the Community field before strict validation with capability forced on', async () => {
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:on');
+    const { svc } = harness();
+    await expect(svc.create({ board_name: 'New', [conversationField]: true }, ctx)).resolves.toMatchObject({ board_id: 'b1' });
+    await expect(svc.update('b1', { board_name: 'Renamed', [conversationField]: 'ignore me' }, ctx))
+      .resolves.toMatchObject({ board_id: 'b1' });
+
+    expect(lifecycle.createBoardCore).toHaveBeenLastCalledWith({ trx: true }, 't1', { userId: 'u1' }, { board_name: 'New' });
+    expect(lifecycle.updateBoardCore).toHaveBeenLastCalledWith({ trx: true }, 't1', { userId: 'u1' }, 'b1', { board_name: 'Renamed' });
+    await expect(svc.update('b1', { [conversationField]: true, made_up_column: true }, ctx)).rejects.toThrow('made_up_column');
+  });
+
+  it('validates and projects admitted boolean values, including explicit false', async () => {
+    proConfiguration.mockReturnValue(true);
+    const { svc } = harness();
+    await svc.create({ board_name: 'New', [conversationField]: true }, ctx);
+    await svc.update('b1', { [conversationField]: false }, ctx);
+    await svc.update('b1', { board_name: 'Renamed' }, ctx);
+    expect(lifecycle.createBoardCore).toHaveBeenCalledWith(
+      { trx: true }, 't1', { userId: 'u1' }, { board_name: 'New', [conversationField]: true },
+    );
+    expect(lifecycle.updateBoardCore.mock.calls).toEqual([
+      [{ trx: true }, 't1', { userId: 'u1' }, 'b1', { [conversationField]: false }],
+      [{ trx: true }, 't1', { userId: 'u1' }, 'b1', { board_name: 'Renamed' }],
+    ]);
+    await expect(svc.create({ board_name: 'Invalid', [conversationField]: 'true' }, ctx)).rejects.toThrow(conversationField);
+    await expect(svc.update('b1', { [conversationField]: null }, ctx)).rejects.toThrow(conversationField);
+    expect(lifecycle.createBoardCore).toHaveBeenCalledTimes(1);
+    expect(lifecycle.updateBoardCore).toHaveBeenCalledTimes(2);
   });
 
   it.each([['tenant', { tenant: 'other' }], ['board_id', { board_id: 'x' }], ['made-up', { nope: 1 }]])(

@@ -50,6 +50,7 @@ exports.up = async function up(knex) {
     for (const item of invalid) {
       console.warn(`Clearing invalid billing profile on ${table}`, item);
       const { tenant, client_id, billing_profile_id } = item;
+      // migration-lint: allow UNRESOLVED - The work-item table is limited to tickets and projects, and the update matches the original tenant and assignment.
       await knex(table).where({ tenant, [id]: item[id], client_id, billing_profile_id })
         .update({ billing_profile_id: null });
     }
@@ -61,10 +62,12 @@ exports.up = async function up(knex) {
   for (const { table } of WORK_ITEMS) {
     const requiresClient = `${table}_billing_profile_requires_client`;
     if (!await hasConstraint(knex, table, requiresClient)) {
+      // migration-lint: allow UNRESOLVED - The table is one of two fixed work-item tables and the preceding remediation clears profiles without a client.
       await knex.raw('ALTER TABLE ?? ADD CONSTRAINT ?? CHECK (billing_profile_id IS NULL OR client_id IS NOT NULL)', [table, requiresClient]);
     }
     const foreignKey = `${table}_billing_profile_owner_fk`;
     if (!await hasConstraint(knex, table, foreignKey)) {
+      // migration-lint: allow UNRESOLVED - The foreign key uses the fixed work-item tables and the tenant-scoped owner key after invalid assignments are cleared.
       await knex.raw(`ALTER TABLE ?? ADD CONSTRAINT ?? FOREIGN KEY (tenant, client_id, billing_profile_id)
         REFERENCES ?? (tenant, client_id, billing_profile_id) ON DELETE RESTRICT`, [table, foreignKey, PROFILE_TABLE]);
     }
