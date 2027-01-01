@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Créer un ticket à partir d'un actif",
+    "title": "Nouveau ticket à partir de l’actif",
     "description": "Flux de création de tickets lancé à partir d'un actif avec sélection de tableau, de statut et de catégorie",
     "register": {
       "label": "Créer un ticket à partir d'un actif",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Ajout rapide d'un actif",
+    "title": "Nouvel actif",
     "description": "Flux d'actifs de création rapide avec des champs essentiels pour ajouter un nouvel enregistrement d'actif",
     "actions": {
       "addAsset": "Nouvel actif",
@@ -2190,7 +2190,7 @@
     "title": "Statuts des actifs",
     "description": "Les états du cycle de vie des actifs. La synchronisation RMM ne les écrase jamais après la création d'un appareil.",
     "empty": "Aucun statut d'actif pour le moment.",
-    "addTitle": "Ajouter un statut",
+    "addTitle": "Nouveau statut",
     "editTitle": "Modifier le statut",
     "columns": {
       "label": "Statut",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Poste restitué"
     },
     "form": {
-      "createTitle": "Créer une licence",
+      "createTitle": "Nouvelle licence",
       "editTitle": "Modifier la licence",
       "create": "Créer la licence",
       "name": "Nom de la licence",

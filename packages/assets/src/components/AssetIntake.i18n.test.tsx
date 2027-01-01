@@ -126,6 +126,21 @@ describe('asset intake with shipped translations', () => {
     expect(missing).not.toHaveBeenCalled();
   });
 
+  it('links a translated duplicate prefix to the input and lets the operator correct it', async () => {
+    h.save.mockResolvedValueOnce({ success: false, messageKey: 'assets.numbering.prefixTaken', error: 'This prefix is already assigned to another client in this tenant' });
+    const { i18n } = await renderLocalized(<AssetNumberingSettings />, 'fr');
+    const t = i18n.getFixedT('fr', 'msp/settings');
+    fireEvent.click(await screen.findByRole('button', { name: t('assets.numbering.addPrefix') }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
+    const input = screen.getByRole('textbox', { name: t('assets.numbering.columns.prefix') });
+    fireEvent.change(input, { target: { value: 'GX' } });
+    fireEvent.submit(document.getElementById('asset-numbering-form')!);
+    expect(await screen.findByText(t('assets.numbering.prefixTaken'))).toBeTruthy();
+    expect(document.querySelector('[data-field-link]')?.textContent).toBe(t('assets.numbering.columns.prefix'));
+    fireEvent.change(input, { target: { value: 'AC' } });
+    expect(screen.queryByText(t('assets.numbering.prefixTaken'))).toBeNull();
+  });
+
   it.each(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('resolves intake and numbering settings in %s without missing-key fallbacks', async locale => {
     const { i18n, missing } = await renderLocalized(<><Intake /><AssetNumberingSettings /></>, locale);
     const t = i18n.getFixedT(locale, 'msp/settings');

@@ -188,7 +188,7 @@ export const updateClientAssetPrefix = withAuth(async (user, { tenant }, clientI
   if (!await hasPermission(user, 'system_settings', 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
   const prefix = rawPrefix.replace(/^ +| +$/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
   if (prefix && (prefix.length > 10 || !/^[A-Z0-9-]+$/.test(prefix))) {
-    return { success: false, error: 'Use up to 10 letters, digits, or hyphens' };
+    return { success: false, error: 'Use up to 10 letters, digits, or hyphens', messageKey: 'assets.numbering.prefixHelp' };
   }
   const { knex } = await createTenantKnex();
   try {
@@ -198,10 +198,10 @@ export const updateClientAssetPrefix = withAuth(async (user, { tenant }, clientI
       .returning<{ client_id: string; client_name: string; asset_prefix: string | null }[]>(['client_id', 'client_name', 'asset_prefix']);
     return updated[0]
       ? { success: true, client: updated[0] }
-      : { success: false, error: 'Client not found' };
+      : { success: false, error: 'Client not found', messageKey: 'assets.numbering.prefixClientMissing' };
   } catch (error) {
     if ((error as { code?: string })?.code === '23505') {
-      return { success: false, error: 'This prefix is already assigned to another client in this tenant' };
+      return { success: false, error: 'This prefix is already assigned to another client in this tenant', messageKey: 'assets.numbering.prefixTaken' };
     }
     throw error;
   }

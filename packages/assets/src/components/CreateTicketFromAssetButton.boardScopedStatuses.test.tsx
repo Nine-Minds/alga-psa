@@ -207,7 +207,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     await user.clear(screen.getByPlaceholderText('Enter ticket title'));
     expect(screen.queryByText('Enter a title.')).toBeNull();
     await user.tab();
-    expect(screen.getByText('Enter a title.')).toBeTruthy();
+    expect(await screen.findByText('Enter a title.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(Array.from(document.querySelectorAll('[data-field-link]'), link => link.textContent))
       .toEqual(['Title', 'Board', 'Status', 'Priority']);

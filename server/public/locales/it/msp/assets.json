@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Crea ticket dall'asset",
+    "title": "Nuovo ticket da bene",
     "description": "Flusso di creazione del ticket avviato da un asset con selezione di bacheca, stato e categoria",
     "register": {
       "label": "Crea ticket dall'asset",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Aggiunta rapida di asset",
+    "title": "Nuovo asset",
     "description": "Flusso di creazione rapida con i campi essenziali per aggiungere un nuovo record asset",
     "actions": {
       "addAsset": "Nuovo asset",
@@ -2190,7 +2190,7 @@
     "title": "Stati degli asset",
     "description": "Gli stati del ciclo di vita degli asset. La sincronizzazione RMM non li sovrascrive mai dopo la creazione di un dispositivo.",
     "empty": "Nessuno stato asset per ora.",
-    "addTitle": "Aggiungi stato",
+    "addTitle": "Nuovo stato",
     "editTitle": "Modifica stato",
     "columns": {
       "label": "Stato",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Postazione riconsegnata"
     },
     "form": {
-      "createTitle": "Crea licenza",
+      "createTitle": "Nuova licenza",
       "editTitle": "Modifica licenza",
       "create": "Crea licenza",
       "name": "Nome della licenza",

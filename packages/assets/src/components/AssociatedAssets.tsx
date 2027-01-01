@@ -720,14 +720,16 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                     </td>
                                                     <td className="px-tile-x py-list-row" onClick={(e) => e.stopPropagation()}>
                                                         {isSelected ? (
-                                                            <CustomSelect
-                                                                options={relationshipOptions}
-                                                                value={selectedData?.relationshipType || 'affected'}
-                                                                onValueChange={(value) => handleRelationshipTypeChange(asset.asset_id, value as 'affected' | 'related')}
-                                                                placeholder={t('associatedAssets.dialog.relationship.placeholder', {
-                                                                    defaultValue: 'Type...'
-                                                                })}
-                                                            />
+                                                            <FormField label={t('common:form.label.relationship', 'Relationship')}>
+                                                              <CustomSelect
+                                                                  options={relationshipOptions}
+                                                                  value={selectedData?.relationshipType || 'affected'}
+                                                                  onValueChange={(value) => handleRelationshipTypeChange(asset.asset_id, value as 'affected' | 'related')}
+                                                                  placeholder={t('associatedAssets.dialog.relationship.placeholder', {
+                                                                      defaultValue: 'Type...'
+                                                                  })}
+                                                              />
+                                                            </FormField>
                                                         ) : (
                                                             <Badge variant={
                                                                 asset.status === 'active' ? 'success' :

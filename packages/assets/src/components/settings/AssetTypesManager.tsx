@@ -470,7 +470,7 @@ const AssetTypesManager: React.FC = () => {
         title={
           editingType
             ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit asset type' })
-            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'Add asset type' })
+            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'New asset type' })
         }
         footer={dialogFooter}
       >

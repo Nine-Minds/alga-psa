@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Criar ticket a partir do ativo",
+    "title": "Novo ticket a partir do ativo",
     "description": "Fluxo de criação de tickets iniciado a partir de um ativo com seleção de quadro, status e categoria",
     "register": {
       "label": "Criar ticket a partir do ativo",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Adição rápida de ativo",
+    "title": "Novo ativo",
     "description": "Crie fluxo de ativos rapidamente com campos essenciais para adicionar um novo registro de ativos",
     "actions": {
       "addAsset": "Novo ativo",
@@ -2190,7 +2190,7 @@
     "title": "Status de ativos",
     "description": "Os estados do ciclo de vida dos ativos. A sincronização RMM nunca os sobrescreve depois de criar um dispositivo.",
     "empty": "Ainda não há status de ativos.",
-    "addTitle": "Adicionar status",
+    "addTitle": "Novo status",
     "editTitle": "Editar status",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Lugar devolvido"
     },
     "form": {
-      "createTitle": "Criar licença",
+      "createTitle": "Nova licença",
       "editTitle": "Editar licença",
       "create": "Criar licença",
       "name": "Nome da licença",

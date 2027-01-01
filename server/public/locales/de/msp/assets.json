@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Ticket aus Asset erstellen",
+    "title": "Neues Ticket aus Gerät",
     "description": "Ticketerstellungsablauf, der von einem Asset aus mit Board-, Status- und Kategorieauswahl gestartet wird",
     "register": {
       "label": "Ticket aus Asset erstellen",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Asset schnell hinzufügen",
+    "title": "Neues Asset",
     "description": "Erstellen Sie schnell einen Asset-Flow mit wichtigen Feldern zum Hinzufügen eines neuen Asset-Datensatzes",
     "actions": {
       "addAsset": "Neues Asset",
@@ -2190,7 +2190,7 @@
     "title": "Asset-Status",
     "description": "Die Lebenszyklus-Zustände von Assets. Die RMM-Synchronisierung überschreibt sie nach dem Anlegen eines Geräts nie.",
     "empty": "Noch keine Asset-Status.",
-    "addTitle": "Status hinzufügen",
+    "addTitle": "Neuer Status",
     "editTitle": "Status bearbeiten",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Platz zurückgenommen"
     },
     "form": {
-      "createTitle": "Lizenz erstellen",
+      "createTitle": "Neue Lizenz",
       "editTitle": "Lizenz bearbeiten",
       "create": "Lizenz erstellen",
       "name": "Lizenzname",

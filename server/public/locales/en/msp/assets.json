@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Create ticket from asset",
+    "title": "New ticket from asset",
     "description": "Ticket creation flow launched from an asset with board, status, and category selection",
     "register": {
       "label": "Create ticket from asset",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Quick add asset",
+    "title": "New asset",
     "description": "Quick-create asset flow with essential fields for adding a new asset record",
     "actions": {
       "addAsset": "New asset",
@@ -2190,7 +2190,7 @@
     "title": "Asset statuses",
     "description": "The lifecycle states assets can be in. RMM sync never overwrites them after a device is created.",
     "empty": "No asset statuses yet.",
-    "addTitle": "Add status",
+    "addTitle": "New status",
     "editTitle": "Edit status",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Seat checked in"
     },
     "form": {
-      "createTitle": "Create license",
+      "createTitle": "New license",
       "editTitle": "Edit license",
       "create": "Create license",
       "name": "License name",

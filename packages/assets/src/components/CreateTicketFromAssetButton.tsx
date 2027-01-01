@@ -274,7 +274,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 {...withDataAutomationId({ id: 'create-ticket-dialog' })}
                 isOpen={isDialogOpen}
                 onClose={() => setIsDialogOpen(false)}
-                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
+                title={t('createTicketFromAssetButton.title', { defaultValue: 'New ticket from asset' })}
                 footer={(
                     <FormActions
                       id="create-ticket-from-asset-button"

@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Utwórz zgłoszenie z zasobu",
+    "title": "Nowe zgłoszenie z zasobu",
     "description": "Proces tworzenia zgłoszeń uruchamiany z zasobu z wyborem tablicy, statusu i kategorii",
     "register": {
       "label": "Utwórz zgłoszenie z zasobu",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Szybkie dodawanie zasobu",
+    "title": "Nowy zasób",
     "description": "Szybko twórz przepływ zasobów za pomocą niezbędnych pól do dodawania nowego rekordu zasobów",
     "actions": {
       "addAsset": "Nowy zasób",
@@ -2192,7 +2192,7 @@
     "title": "Statusy zasobów",
     "description": "Stany cyklu życia zasobów. Synchronizacja RMM nigdy ich nie nadpisuje po utworzeniu urządzenia.",
     "empty": "Brak statusów zasobów.",
-    "addTitle": "Dodaj status",
+    "addTitle": "Nowy status",
     "editTitle": "Edytuj status",
     "columns": {
       "label": "Status",
@@ -2915,7 +2915,7 @@
       "seatCheckedIn": "Zwrot stanowiska przyjęty"
     },
     "form": {
-      "createTitle": "Utwórz licencję",
+      "createTitle": "Nowa licencja",
       "editTitle": "Edytuj licencję",
       "create": "Utwórz licencję",
       "name": "Nazwa licencji",

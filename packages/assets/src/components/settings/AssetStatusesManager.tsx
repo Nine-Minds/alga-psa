@@ -426,7 +426,7 @@ export default function AssetStatusesManager() {
         onClose={() => setIsEditorOpen(false)}
         title={editing
           ? t('assetStatusSettings.editTitle', { defaultValue: 'Edit status' })
-          : t('assetStatusSettings.addTitle', { defaultValue: 'Add status' })}
+          : t('assetStatusSettings.addTitle', { defaultValue: 'New status' })}
         footer={(
           <FormActions
             id="asset-status"

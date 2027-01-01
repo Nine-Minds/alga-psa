@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Ticket maken van asset",
+    "title": "Nieuw ticket vanuit bedrijfsmiddel",
     "description": "Stroom voor het maken van tickets gestart vanuit een asset met bord-, status- en categorieselectie",
     "register": {
       "label": "Ticket maken van asset",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Snel item toevoegen",
+    "title": "Nieuwe asset",
     "description": "Creëer snel een activastroom met essentiële velden voor het toevoegen van een nieuw activarecord",
     "actions": {
       "addAsset": "Nieuwe asset",
@@ -2190,7 +2190,7 @@
     "title": "Assetstatussen",
     "description": "De levenscyclusstatussen van assets. RMM-synchronisatie overschrijft ze nooit nadat een apparaat is aangemaakt.",
     "empty": "Nog geen assetstatussen.",
-    "addTitle": "Status toevoegen",
+    "addTitle": "Nieuwe status",
     "editTitle": "Status bewerken",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Plaats ingenomen"
     },
     "form": {
-      "createTitle": "Licentie maken",
+      "createTitle": "Nieuwe licentie",
       "editTitle": "Licentie bewerken",
       "create": "Licentie maken",
       "name": "Licentienaam",

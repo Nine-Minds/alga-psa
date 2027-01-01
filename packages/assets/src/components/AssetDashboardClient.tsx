@@ -1790,32 +1790,34 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                 count: selectedAssetIds.length,
               })}
             </p>
-            <CustomSelect
-              id="bulk-location-mode"
-              value={bulkLocationMode}
-              onValueChange={(value) => setBulkLocationMode(value as 'saved' | 'custom' | 'clear')}
-              options={[
-                {
-                  value: 'saved',
-                  label: t('assetDashboardClient.bulk.locationDialog.savedLocation', {
-                    defaultValue: 'Saved client location'
-                  }),
-                  disabled: !canBulkAssignSavedLocation,
-                } as SelectOption,
-                {
-                  value: 'custom',
-                  label: t('assetDashboardClient.bulk.locationDialog.customLocation', {
-                    defaultValue: 'Custom location'
-                  }),
-                },
-                {
-                  value: 'clear',
-                  label: t('assetDashboardClient.bulk.locationDialog.clearLocation', {
-                    defaultValue: 'Clear location'
-                  }),
-                },
-              ]}
-            />
+            <FormField label={t('common:form.label.type', 'Type')}>
+              <CustomSelect
+                id="bulk-location-mode"
+                value={bulkLocationMode}
+                onValueChange={(value) => setBulkLocationMode(value as 'saved' | 'custom' | 'clear')}
+                options={[
+                  {
+                    value: 'saved',
+                    label: t('assetDashboardClient.bulk.locationDialog.savedLocation', {
+                      defaultValue: 'Saved client location'
+                    }),
+                    disabled: !canBulkAssignSavedLocation,
+                  } as SelectOption,
+                  {
+                    value: 'custom',
+                    label: t('assetDashboardClient.bulk.locationDialog.customLocation', {
+                      defaultValue: 'Custom location'
+                    }),
+                  },
+                  {
+                    value: 'clear',
+                    label: t('assetDashboardClient.bulk.locationDialog.clearLocation', {
+                      defaultValue: 'Clear location'
+                    }),
+                  },
+                ]}
+              />
+            </FormField>
             {!canBulkAssignSavedLocation && (
               <p className="text-xs text-gray-500">
                 {t('assetDashboardClient.bulk.locationDialog.savedDisabled', {

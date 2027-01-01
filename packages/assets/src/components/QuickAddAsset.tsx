@@ -753,7 +753,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       <Dialog
         isOpen={open}
         onClose={handleClose}
-        title={t('quickAddAsset.title', { defaultValue: 'Quick add asset' })}
+        title={t('quickAddAsset.title', { defaultValue: 'New asset' })}
         id="quick-add-asset"
         footer={quickAddAssetFooter}
       >
@@ -824,18 +824,20 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                 />
               </FormField>
               {effectiveClientId && formData.location_id === null && (
-                <Input
-                  {...withDataAutomationId({ id: 'asset-custom-location-input' })}
-                  value={formData.location}
-                  onChange={(e) => setFormData(prev => ({
-                    ...prev,
-                    location_id: null,
-                    location: e.target.value,
-                  }))}
-                  placeholder={t('quickAddAsset.placeholders.customLocation', {
-                    defaultValue: 'Enter a custom location or area'
-                  })}
-                />
+                <FormField label={t('assetDashboardClient.bulk.locationDialog.customLocation', { defaultValue: 'Custom location' })}>
+                  <Input
+                    {...withDataAutomationId({ id: 'asset-custom-location-input' })}
+                    value={formData.location}
+                    onChange={(e) => setFormData(prev => ({
+                      ...prev,
+                      location_id: null,
+                      location: e.target.value,
+                    }))}
+                    placeholder={t('quickAddAsset.placeholders.customLocation', {
+                      defaultValue: 'Enter a custom location or area'
+                    })}
+                  />
+                </FormField>
               )}
             </div>
 

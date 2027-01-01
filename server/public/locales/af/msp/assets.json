@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Skep ondersteuningskaartjie vanuit bate",
+    "title": "Nuwe kaartjie uit bate",
     "description": "Skep ’n ondersteuningskaartjie vanuit ’n bate en kies die bord, status en kategorie",
     "register": {
       "label": "Skep ondersteuningskaartjie vanuit bate",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Voeg bate vinnig by",
+    "title": "Nuwe bate",
     "description": "Kitsvorm met die noodsaaklike velde om ’n nuwe baterekord by te voeg",
     "actions": {
       "addAsset": "Nuwe bate",
@@ -2190,7 +2190,7 @@
     "title": "Batestatusse",
     "description": "Hierdie statusse dui aan waar elke bate in sy lewensiklus is. Sodra ’n toestel geskep is, word die status daarvan nooit tydens RMM-sinchronisasie oorskryf nie.",
     "empty": "Daar is nog geen batestatusse nie.",
-    "addTitle": "Voeg status by",
+    "addTitle": "Nuwe status",
     "editTitle": "Wysig status",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Plek teruggeneem"
     },
     "form": {
-      "createTitle": "Skep lisensie",
+      "createTitle": "Nuwe lisensie",
       "editTitle": "Wysig lisensie",
       "create": "Skep lisensie",
       "name": "Lisensienaam",

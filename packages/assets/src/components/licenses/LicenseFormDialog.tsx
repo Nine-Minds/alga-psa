@@ -216,7 +216,7 @@ export function LicenseFormDialog({
       onClose={onClose}
       title={isEdit
         ? t('licenses.form.editTitle', { defaultValue: 'Edit license' })
-        : t('licenses.form.createTitle', { defaultValue: 'Create license' })}
+        : t('licenses.form.createTitle', { defaultValue: 'New license' })}
       allowOverflow
       footer={footer}
     >

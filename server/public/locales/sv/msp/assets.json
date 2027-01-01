@@ -1002,7 +1002,7 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Skapa ärende från tillgång",
+    "title": "Nytt ärende från tillgång",
     "description": "Flöde för att skapa ärenden från en tillgång med val av tavla, status och kategori",
     "register": {
       "label": "Skapa ärende från tillgång",
@@ -1059,7 +1059,7 @@
     }
   },
   "quickAddAsset": {
-    "title": "Snabbregistrering av tillgång",
+    "title": "Ny tillgång",
     "description": "Flöde för snabbregistrering av en ny tillgång med de viktigaste fälten",
     "actions": {
       "addAsset": "Ny tillgång",
@@ -2190,7 +2190,7 @@
     "title": "Tillgångsstatusar",
     "description": "Tillgångarnas livscykeltillstånd. RMM-synkroniseringen skriver aldrig över dem efter att en enhet har skapats.",
     "empty": "Inga tillgångsstatusar än.",
-    "addTitle": "Lägg till status",
+    "addTitle": "Ny status",
     "editTitle": "Redigera status",
     "columns": {
       "label": "Status",
@@ -2907,7 +2907,7 @@
       "seatCheckedIn": "Plats återlämnad"
     },
     "form": {
-      "createTitle": "Skapa licens",
+      "createTitle": "Ny licens",
       "editTitle": "Redigera licens",
       "create": "Skapa licens",
       "name": "Licensnamn",
