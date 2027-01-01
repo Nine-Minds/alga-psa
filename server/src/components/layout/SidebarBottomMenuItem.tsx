@@ -1,4 +1,5 @@
 import React from 'react';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { ButtonComponent } from '@alga-psa/ui/ui-reflection/types';
 import type { MenuItem } from '@/config/menuConfig';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
@@ -26,10 +27,10 @@ const SidebarBottomMenuItem: React.FC<SidebarBottomMenuItemProps> = ({
   return (
     <a 
       href={item.href || '#'} 
-      className={`flex items-center px-2 py-2 mx-2 rounded hover:bg-sidebar-hover ${isActive(item.href || '#') ? 'bg-[rgb(var(--color-primary-500)/0.15)]' : ''}`}
+      className={`${sideMenu.entry(true)} ${isActive(item.href || '#') ? 'bg-[rgb(var(--color-primary-500)/0.15)]' : ''}`}
       {...automationIdProps}
     >
-      <item.icon className="h-5 w-5 mr-2 flex-shrink-0" />
+      <item.icon className={`h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(true)}`} />
       {sidebarOpen && <span className="truncate">{item.name}</span>}
     </a>
   );

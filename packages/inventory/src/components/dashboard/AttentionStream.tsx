@@ -366,13 +366,13 @@ function AttentionRow({ item }: { item: AttentionItem }) {
   return (
     <div
       id={`inventory-dashboard-attention-row-${item.id}`}
-      className="grid grid-cols-[auto_1fr_auto] gap-3 border-t border-[rgb(var(--color-border-100))] px-4 py-3 transition-colors hover:bg-[rgb(var(--color-primary-50)/0.45)] md:grid-cols-[auto_1fr_auto_auto]"
+      className="grid grid-cols-[auto_1fr_auto] gap-block border-t border-[rgb(var(--color-border-100))] px-tile-x py-tile-y transition-colors hover:bg-[rgb(var(--color-primary-50)/0.45)] md:grid-cols-[auto_1fr_auto_auto]"
     >
-      <div className="pt-4">
+      <div className="pt-block">
         <Dot tone={item.band === 'red' ? 'red' : item.band === 'amber' ? 'amber' : 'info'} />
       </div>
       <div className="min-w-0">
-        <div className="mb-1.5 flex min-w-0 items-center gap-2">
+        <div className="mb-1.5 flex min-w-0 items-center gap-toolbar">
           <span className={cn('inline-flex flex-shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold lowercase', chipTone[item.category])}>
             <RowIcon item={item} />
             {kindLabel(item, t)}
@@ -398,10 +398,10 @@ function AttentionRow({ item }: { item: AttentionItem }) {
             rowFact(item, t)
           )}
         </div>
-        <div className="mt-1 truncate text-xs text-[rgb(var(--color-text-500))]">{rowMeta(item, t)}</div>
+        <div className="mt-fact truncate text-xs text-[rgb(var(--color-text-500))]">{rowMeta(item, t)}</div>
       </div>
       <div className="min-w-[72px] flex-shrink-0 text-right">
-        <div className={cn('font-mono text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
+        <div className={cn('tabular-nums text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
           {rowMetric.main}
         </div>
         {rowMetric.sub ? <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
@@ -434,8 +434,8 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
   return (
     <BentoTile id="inventory-dashboard-attention-stream" className="min-w-0" title={undefined}>
       <div className="flex flex-col">
-        <div className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-col gap-toolbar pb-block sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-center gap-toolbar">
             <AlertTriangle className="h-4 w-4 flex-shrink-0 text-red-500" />
             <h2 className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {t('dashboard.attention.title', 'Needs attention')}
@@ -467,7 +467,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
         </div>
 
         {filtered.length === 0 ? (
-          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] py-8 text-center text-sm text-[rgb(var(--color-text-400))]">
+          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] p-empty text-center text-sm text-[rgb(var(--color-text-400))]">
             {t('dashboard.attention.allClear', 'All clear — nothing needs attention right now.')}
           </div>
         ) : (
@@ -476,7 +476,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
             if (rows.length === 0) return null;
             return (
               <section key={band} id={`inventory-dashboard-attention-band-${band}`}>
-                <div className="flex items-center gap-2 border-t border-[rgb(var(--color-border-100))] px-4 py-2">
+                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-2">
                   <Dot tone={band === 'red' ? 'red' : band === 'amber' ? 'amber' : 'info'} />
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
                     {bandLabel(band, t)}
@@ -494,7 +494,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
           })
         )}
 
-        <div className="flex flex-col gap-2 border-t border-[rgb(var(--color-border-100))] px-4 py-3 text-xs text-[rgb(var(--color-text-500))] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-tile-y text-xs text-[rgb(var(--color-text-500))] sm:flex-row sm:items-center sm:justify-between">
           <span>{t('dashboard.attention.footer', 'Ranked by dollar + customer impact · refreshed just now')}</span>
           <AgePill days={null} />
         </div>

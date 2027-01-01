@@ -59,8 +59,8 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
       : t('dashboard.deployments.scopeFallback', '{{staged}} staged · {{backordered}} backordered', { staged, backordered });
   }
   return (
-    <div id={`inventory-dashboard-deployment-${deployment.so_id}`} className="border-t border-[rgb(var(--color-border-100))] py-3 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div id={`inventory-dashboard-deployment-${deployment.so_id}`} className="border-t border-[rgb(var(--color-border-100))] py-tile-y first:border-t-0 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-toolbar">
         <a
           id={`inventory-dashboard-deployment-link-${deployment.so_id}`}
           href={clientHref(deployment.client_id)}
@@ -68,8 +68,8 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
         >
           {deployment.client_name ?? deployment.so_number}
         </a>
-        <span className="font-mono text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
-        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 font-mono text-[10px] text-[rgb(var(--color-text-500))]">
+        <span className="tabular-nums text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
+        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 tabular-nums text-[10px] text-[rgb(var(--color-text-500))]">
           {deployment.days_out >= 0
             ? t('dashboard.deployments.countdownBefore', 'T-{{days}}', { days: deployment.days_out })
             : t('dashboard.deployments.countdownAfter', 'T+{{days}}', { days: Math.abs(deployment.days_out) })}
@@ -90,7 +90,7 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           {pct(deployment.readiness_pct)}
         </span>
       </div>
-      <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
+      <div className="mt-head flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
         <div className="bg-[rgb(var(--color-primary-500))]" style={{ width: `${fill}%` }} />
         {backorder > 0 ? (
           <div
@@ -102,9 +102,9 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           />
         ) : null}
       </div>
-      <p className="mt-2 text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
+      <p className="mt-fact text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
       {deployment.feeder && deployment.status === 'at_risk' ? (
-        <div className="mt-2 rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           {t('dashboard.deployments.feeder', 'Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.', {
             po: deployment.feeder.po_number,
             vendor: deployment.feeder.vendor_name ?? t('dashboard.deployments.vendorFallback', 'vendor'),
@@ -136,7 +136,7 @@ export function DeploymentsTile({ deployments }: { deployments: Deployment[] }) 
           <DeploymentRow key={deployment.so_id} deployment={deployment} />
         ))}
       </div>
-      <div className="mt-3">
+      <div className="mt-block">
         <TileLink id="inventory-dashboard-all-service-orders-link" href="/msp/inventory/sales-orders">
           {t('dashboard.deployments.allServiceOrders', 'All service orders')}
         </TileLink>
@@ -175,7 +175,7 @@ function FunnelRow({
           <span className="truncate">{value}</span>
         </div>
       </div>
-      <span className="font-mono text-xs font-medium text-[rgb(var(--color-text-800))]">{money(amount)}</span>
+      <span className="tabular-nums text-xs font-medium text-[rgb(var(--color-text-800))]">{money(amount)}</span>
     </div>
   );
 }
@@ -189,14 +189,14 @@ export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
     <BentoTile id="inventory-dashboard-pipeline" title={t('dashboard.pipeline.title', 'Sales-order pipeline')} icon={<Route className="h-4 w-4" />}>
       <div>
         {booked ? (
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-mono text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(booked.amount)}</span>
+          <div className="flex flex-wrap items-baseline gap-toolbar">
+            <span className="tabular-nums text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(booked.amount)}</span>
             <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: booked.count })}
             </span>
           </div>
         ) : null}
-        <div className="mt-4 space-y-2">
+        <div className="mt-block space-y-2">
           {quotes ? (
             <FunnelRow
               id="inventory-dashboard-pipeline-quotes"
@@ -246,12 +246,12 @@ export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
           ) : null}
         </div>
         {fulfilling?.blocked_count ? (
-          <p className="mt-3 text-xs text-amber-700 dark:text-amber-300">
+          <p className="mt-block text-xs text-amber-700 dark:text-amber-300">
             {t('dashboard.pipeline.blocked', '{{count}} SOs blocked on backorder', { count: fulfilling.blocked_count })}
           </p>
         ) : null}
         {booked ? (
-          <div className="mt-3">
+          <div className="mt-block">
             <TileLink id="inventory-dashboard-all-sos-link" href="/msp/inventory/sales-orders">
               {t('dashboard.pipeline.allSos', 'All SOs')}
             </TileLink>
@@ -268,7 +268,7 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
   return (
     <BentoTile id="inventory-dashboard-receiving-today" title={t('dashboard.receivingToday.title', 'Receiving today')} icon={<PackageOpen className="h-4 w-4" />}>
       <div>
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-toolbar">
           <span className="text-3xl font-bold leading-none text-[rgb(var(--color-text-900))]">{count(receiving.count)}</span>
           <span className="text-xs text-[rgb(var(--color-text-500))]">
             {t('dashboard.receivingToday.meta', 'POs · {{amount}} · {{more}} more this wk', {
@@ -277,25 +277,25 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
             })}
           </span>
         </div>
-        <div className="mt-4 divide-y divide-[rgb(var(--color-border-100))]">
+        <div className="mt-block divide-y divide-[rgb(var(--color-border-100))]">
           {receiving.pos.length === 0 ? (
             <SectionEmpty id="inventory-dashboard-receiving-empty">{t('dashboard.receivingToday.empty', 'No purchase orders land today.')}</SectionEmpty>
           ) : (
             receiving.pos.map((po) => (
-              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-3 py-2 text-xs first:pt-0 last:pb-0">
+              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-block py-2 text-xs first:pt-0 last:pb-0">
                 <span className="min-w-0 truncate">
                   <a id={`inventory-dashboard-receiving-po-${po.po_id}`} href="/msp/inventory/purchase-orders" className="font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                     {po.po_number}
                   </a>
                   <span className="ml-1 text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
                 </span>
-                <span className="flex-shrink-0 font-mono font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
+                <span className="flex-shrink-0 tabular-nums font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
               </div>
             ))
           )}
         </div>
         {receiving.flag ? (
-          <div className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
+          <div className="mt-block rounded-md bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
             {t('dashboard.receivingToday.flag', 'Flag: {{po}} lands with {{slack}}d slack before {{client}} cutover.', {
               po: receiving.flag.po_number,
               slack: receiving.flag.slack_days,
@@ -303,7 +303,7 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
             })}
           </div>
         ) : null}
-        <div className="mt-3">
+        <div className="mt-block">
           <TileLink id="inventory-dashboard-receive-stock-link" href="/msp/inventory/stock">
             {t('dashboard.receivingToday.receiveStock', 'Receive stock')}
           </TileLink>
@@ -319,7 +319,7 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
   return (
     <BentoTile id="inventory-dashboard-ghost-week" title={t('dashboard.ghostWeek.title', 'Ghost usage this week')} icon={<Ghost className="h-4 w-4" />}>
       <div>
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-toolbar">
           <span className="text-3xl font-bold leading-none text-[rgb(var(--color-text-900))]">{count(ghost.count)}</span>
           <span className="text-xs text-[rgb(var(--color-text-500))]">
             {ghost.est_total == null
@@ -327,10 +327,10 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
               : t('dashboard.ghostWeek.est', 'tickets closed, 0 parts · est. {{amount}}', { amount: money(ghost.est_total) })}
           </span>
         </div>
-        <p className="mt-3 text-sm leading-5 text-[rgb(var(--color-text-600))]">
+        <p className="mt-block text-sm leading-5 text-[rgb(var(--color-text-600))]">
           {t('dashboard.ghostWeek.explainer', 'Hardware tickets closed with no material posted — unbilled labor-only closes by tech.')}
         </p>
-        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[rgb(var(--color-border-100))] pt-3">
+        <div className="mt-block flex flex-wrap gap-1.5 border-t border-[rgb(var(--color-border-100))] pt-block">
           {ghost.techs.length === 0 ? (
             <span className="text-sm text-[rgb(var(--color-text-400))]">{t('dashboard.ghostWeek.empty', 'No ghost usage candidates this week.')}</span>
           ) : (
@@ -348,7 +348,7 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
             ))
           )}
         </div>
-        <div className="mt-3">
+        <div className="mt-block">
           <TileLink id="inventory-dashboard-ghost-usage-link" href="/msp/inventory/ghost-usage">
             {t('dashboard.ghostWeek.review', 'Review ghost usage')}
           </TileLink>

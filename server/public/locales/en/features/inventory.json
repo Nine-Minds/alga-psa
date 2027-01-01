@@ -25,7 +25,6 @@
     "runReport": "Run report",
     "running": "Running…",
     "saveFailed": "Save failed",
-    "search": "Search",
     "status": "Status",
     "to": "To",
     "today": "Today",
@@ -931,7 +930,8 @@
     "actions": {
       "addComponent": "Add component",
       "createKit": "Create kit",
-      "createSalesOrder": "Create sales order",
+      "newKit": "New kit",
+      "createSalesOrder": "New sales order",
       "productSettings": "Open product settings",
       "updateQuantity": "Update quantity",
       "viewSalesOrders": "View sales orders"
@@ -1098,8 +1098,6 @@
       "overdueSuffix": " · {{n}} overdue"
     },
     "filter": {
-      "label": "Show",
-      "all": "All loaners",
       "overdue": "Overdue only"
     },
     "empty": {
@@ -1128,6 +1126,7 @@
   },
   "locations": {
     "addLocation": "Add location",
+    "newLocation": "New location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1277,6 +1276,7 @@
       "submit": "Submit"
     },
     "addPurchaseOrder": "Add purchase order",
+    "newPurchaseOrder": "New purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1425,9 +1425,6 @@
       "repaired": "Repaired"
     },
     "ageAtVendor": "{{days}}d at vendor",
-    "filters": {
-      "statusActive": "Showing {{status}} RMA cases."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA reference",
@@ -1566,7 +1563,7 @@
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
-      "createDropShipPo": "Create drop-ship PO",
+      "createDropShipPo": "Add drop-ship PO",
       "createPo": "Create PO",
       "creating": "Creating…",
       "document": "Document",
@@ -1584,6 +1581,7 @@
       "printLabel": "Print label"
     },
     "addSalesOrder": "Add sales order",
+    "newSalesOrder": "New sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -1682,8 +1680,8 @@
       "unitPriceIn": "Unit price ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Showing sales orders using {{kit}}.",
-      "invoiceableActive": "Showing sales orders with fulfilled, uninvoiced items."
+      "invoiceable": "Fulfilled, not invoiced",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "From quote",
     "fulfillDialog": {
@@ -2053,7 +2051,7 @@
       "open": "Open",
       "void": "Void"
     },
-    "addBill": "Add bill",
+    "addBill": "New bill",
     "allStatuses": "All statuses",
     "billCreated": "Bill created (draft).",
     "billLoadError": "Couldn't load the bill.",
@@ -2151,6 +2149,7 @@
   },
   "vendors": {
     "addVendor": "Add vendor",
+    "newVendor": "New vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",

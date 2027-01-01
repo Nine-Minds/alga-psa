@@ -322,6 +322,7 @@ function createMemorySyncStore(now: () => Date) {
               options.excludeCommandIds && options.excludeCommandIds.length > 0
                 ? new Set(options.excludeCommandIds)
                 : null;
+            const lastWhenTied = new Set(options.lastWhenTiedOperations ?? []);
             const due = [...commands.values()]
               .filter(
                 (c) =>
@@ -335,6 +336,7 @@ function createMemorySyncStore(now: () => Date) {
               .sort(
                 (a, b) =>
                   a.next_attempt_at.getTime() - b.next_attempt_at.getTime() ||
+                  Number(lastWhenTied.has(a.operation)) - Number(lastWhenTied.has(b.operation)) ||
                   a.created_at.getTime() - b.created_at.getTime() ||
                   a.command_id.localeCompare(b.command_id),
               )

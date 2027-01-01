@@ -40,9 +40,14 @@ import {
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
 import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
-import { limitToClients, limitToClientsOrNone, resolveDashboardAccess } from '../lib/dashboardAccess';
+import { limitToClientsOrNone, resolveDashboardAccess } from '../lib/dashboardAccess';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
-import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
+import {
+  createRmaReadNarrowing,
+  filterReadableRmaCases,
+  readDeadUnitsOwed,
+  resolveRmaReadScope,
+} from '../lib/rma/rmaReadAccess';
 import { overdueVendorReturnAttention } from '../lib/overdueVendorReturnAttention';
 
 /**
@@ -427,12 +432,27 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         trx.raw("COUNT(*) FILTER (WHERE movement_type='transfer_out') as transfers"),
       )
       .first();
-    const rmaWkRow = await trx('rma_cases as r')
-      .where('r.tenant', tenant)
-      .andWhereRaw("r.opened_at >= now() - interval '7 days'")
+
+    /* ---- RMA read scope: every RMA row and RMA-derived number below is limited to readable cases ---- */
+    // The RMA rule is applied along with the dashboard's client scope, never instead of it.
+    const rmaReadScope = await resolveRmaReadScope(user);
+    const rmaNarrowing = await createRmaReadNarrowing(trx, tenant, user, rmaReadScope);
+    const narrowRmaCases = (query: Knex.QueryBuilder): void => {
+      rmaNarrowing.apply(query);
+    };
+    const readableRmaCases = <T extends Parameters<typeof filterReadableRmaCases>[3][number]>(rows: T[]) =>
+      filterReadableRmaCases(trx, tenant, user, rows, rmaReadScope);
+
+    const rmaWkQuery = trx('rma_cases as r')
+      .leftJoin('clients as c', function () {
+        this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
+      })
+      .where({ 'r.tenant': tenant })
       .modify((q) => limitToClientsOrNone(q, scope, 'rma_cases', 'r'))
-      .count<{ c: string }>('* as c')
-      .first();
+      .andWhereRaw("r.opened_at >= now() - interval '7 days'")
+      .select<any[]>('r.asset_id as asset_id', 'r.client_id as client_id', 'r.returned_unit_id as returned_unit_id');
+    narrowRmaCases(rmaWkQuery);
+    const rmaWkRows = await readableRmaCases<any>(await rmaWkQuery);
 
     /* ---- D1–D9 derivations ---- */
     // A withheld source is not queried. Client-owned sources are narrowed in SQL by the queries themselves.
@@ -452,14 +472,13 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           so_numbers: soCreep ? soCreep.slice(0, 2).map((s) => s.so_number) : null,
         }
       : null;
-    const rma_receivables = await queryRmaReceivables(trx, tenant, scope);
-    const rmaReadScope = await resolveRmaReadScope(user);
+    const rma_receivables = await queryRmaReceivables(trx, tenant, scope, narrowRmaCases, readableRmaCases);
     const effectiveTimeZone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
     const today = toCalendarDateStringInTimeZone(new Date(), effectiveTimeZone);
     const overdueVendorReturnRows = rmaReadScope.allowed
-      ? await queryOverdueAdvanceVendorReturns(trx, tenant, scope, today)
+      ? await queryOverdueAdvanceVendorReturns(trx, tenant, scope, today, narrowRmaCases)
       : [];
-    const readableOverdueVendorReturns = await filterReadableRmaCases(trx, tenant, user, overdueVendorReturnRows, rmaReadScope);
+    const readableOverdueVendorReturns = await readableRmaCases(overdueVendorReturnRows);
     // Feeders, backorders and at-risk status all come from purchase orders.
     const deployments = can.salesOrders
       ? await queryDeployments(trx, tenant, scope, { includeFeeders: can.purchaseOrders })
@@ -512,26 +531,8 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     const inboundTransfers = can.transfers ? await queryInboundTransfers(trx, tenant, shortVans) : null;
 
     /* ---- dead units owed to clients (advance replacement) ---- */
-    const deadOwedRows = await trx('rma_cases as r')
-      .leftJoin('clients as c', function () {
-        this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
-      })
-      .leftJoin('service_catalog as sc', function () {
-        this.on('r.service_id', '=', 'sc.service_id').andOn('r.tenant', '=', 'sc.tenant');
-      })
-      // Stock-unit track only; advance-track vendor return deadlines have their own attention signal above.
-      .where({ 'r.tenant': tenant, 'r.status': 'dead_unit_owed' })
-      .whereNotNull('r.returned_unit_id')
-      .modify((q) => limitToClients(q, scope, 'rma_cases', 'r'))
-      .select<any[]>(
-        'r.rma_id as rma_id',
-        'r.rma_reference as rma_reference',
-        'r.dead_unit_due_date as due',
-        'r.client_id as client_id',
-        'c.client_name as client_name',
-        'sc.service_name as service_name',
-      )
-      .orderBy('r.dead_unit_due_date', 'asc');
+    // Stock-unit track only; advance-track vendor return deadlines have their own attention signal above.
+    const deadOwedRows = await readDeadUnitsOwed(trx, tenant, user);
 
     /* ---- open vendor bills aging (widget demoted to a stream row) ---- */
     const billRows = can.vendorBills ? await queryOpenVendorBills(trx, tenant, scope) : [];
@@ -715,14 +716,14 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
 
     // Dead units owed to clients (advance replacement clock).
     for (const r of deadOwedRows) {
-      const daysRemaining = r.due ? Math.ceil((new Date(r.due).getTime() - nowMs) / 86_400_000) : null;
+      const daysRemaining = r.dead_unit_due_date ? Math.ceil((new Date(r.dead_unit_due_date).getTime() - nowMs) / 86_400_000) : null;
       const urgent = daysRemaining != null && daysRemaining <= 2;
       attention.push({
         id: `rma-client-${r.rma_id}`,
         kind: 'rma_client',
         band: urgent ? 'red' : 'amber',
         category: 'fulfillment',
-        name: r.client_name,
+        name: r.client_name ?? null,
         href: r.client_id ? ROUTES.client(r.client_id) : ROUTES.rma,
         params: {
           ...(r.rma_reference ? { rma_reference: r.rma_reference } : {}),
@@ -999,7 +1000,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           received: Number(wk?.received ?? 0),
           deployed: Number(wk?.deployed ?? 0),
           transfers: Number(wk?.transfers ?? 0),
-          rmas: Number(rmaWkRow?.c ?? 0),
+          rmas: rmaWkRows.length,
         },
       },
     };

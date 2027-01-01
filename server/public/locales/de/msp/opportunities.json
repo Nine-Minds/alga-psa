@@ -72,7 +72,7 @@
       "addDocument": "Dokument anhängen",
       "confidence": "Ihr Vertrauen",
       "confidenceNote": "Die Einschätzung trifft die zuständige Person. Die Phase ergibt sich aus Belegen. Beides steht nebeneinander und wird nie vermischt.",
-      "createQuote": "Angebot erstellen",
+      "createQuote": "Angebot hinzufügen",
       "documents": "Dokumente",
       "documentsLoading": "Dokumente werden geladen …",
       "draftFollowUp": "Entwerfen Sie das Follow-up",
@@ -204,6 +204,7 @@
       "title": "Pipeline-Review"
     },
     "new": "Neue Chance",
+    "add": "Chance hinzufügen",
     "onePager": {
       "average": "Monatlicher Durchschnitt",
       "billed": "In Rechnung gestellt",
@@ -365,7 +366,6 @@
     },
     "steps": {
       "add": "Schritt hinzufügen",
-      "addHere": "Hier einen Schritt hinzufügen",
       "addTitle": "Schritt hinzufügen",
       "applyTemplate_one": "Den {{count}} vorgeschlagenen Schritt hinzufügen",
       "applyTemplate_other": "Die {{count}} vorgeschlagenen Schritte hinzufügen",

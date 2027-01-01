@@ -1,16 +1,14 @@
 'use client';
 
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function SsoBulkAssignment() {
   const { t } = useTranslation('msp/settings');
 
   return (
-    <div className="space-y-4 rounded-lg border border-dashed border-muted-foreground/40 p-6 text-sm text-muted-foreground">
-      <p className="font-semibold text-foreground">{t('ssoBulk.proFeature.title')}</p>
-      <p>
-        {t('ssoBulk.proFeature.description')}
-      </p>
-    </div>
+    <SettingsSection title={t('ssoBulk.proFeature.title')} description={t('ssoBulk.proFeature.sectionDescription')}>
+      <p className="text-sm text-muted-foreground">{t('ssoBulk.proFeature.description')}</p>
+    </SettingsSection>
   );
 }

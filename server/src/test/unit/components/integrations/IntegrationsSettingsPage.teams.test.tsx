@@ -187,9 +187,9 @@ describe('IntegrationsSettingsPage Teams placement', () => {
   });
 
   it.each([
-    ['communication', 'Communication', 'Intégrations communication'],
-    ['rmm', 'RMM', 'Intégrations RMM'],
-  ])('uses sentence case in the French %s heading and preserves the tab label', async (category, tab, heading) => {
+    ['communication', 'Communication', /^Connectez des surfaces de boîte de réception/],
+    ['rmm', 'RMM', /^Connectez des outils de surveillance/],
+  ])('has one French title and the sentence of the open %s tab under it', async (category, tab, sentence) => {
     locale.language = 'fr';
     useSearchParamsMock.mockReturnValue(new URLSearchParams({ category }));
     const { default: IntegrationsSettingsPage } = await import(
@@ -199,7 +199,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
     render(<IntegrationsSettingsPage />);
 
     expect(screen.getByText(tab)).toBeVisible();
-    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Paramètres des intégrations' })).toBeVisible();
+    expect(screen.getByText(sentence)).toBeVisible();
   });
 
   it('T027/T028/T036/T042/T071/T072/T073/T074/T395/T396/T417/T418/T419: omits Teams in CE communication settings while keeping Inbound Email visible', async () => {
@@ -211,8 +212,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
+    expect(screen.getByText(/^Connect inbox and collaboration surfaces/)).toBeInTheDocument();
+    expect(screen.getByTestId('email-provider-config-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('teams-integration-settings-shell')).not.toBeInTheDocument();
   });
 
@@ -228,8 +229,6 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    // The simplified Providers tab renders no category heading banner.
-    expect(screen.queryByText('Providers integrations')).not.toBeInTheDocument();
     expect(screen.getByText('Google Integration Settings')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Integration Settings')).toBeInTheDocument();
     // MSP SSO login-domain management moved to Settings -> Security (MspSsoAdvancedSection).
@@ -246,8 +245,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
+    expect(screen.getByText(/^Connect inbox and collaboration surfaces/)).toBeInTheDocument();
+    expect(screen.getByTestId('email-provider-config-stub')).toBeInTheDocument();
     expect(
       screen.queryByTestId('teams-integration-settings-shell') ||
         screen.queryByText('Loading Microsoft Teams settings...')

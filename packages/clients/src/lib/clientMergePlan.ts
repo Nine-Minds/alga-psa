@@ -297,8 +297,8 @@ export function planContractMove(
   decision: ContractDecision | undefined,
   movedDefaultProfileId: string | null,
 ): ContractMovePlan {
-  // An unstated contract moves with its dates: the conservative choice is the
-  // one that changes no billing period.
+  // An unstated contract moves with its dates, which is the conservative choice.
+  // Its lines can still change billing cycle; see `planClientMergeCadence`.
   const choice = decision?.choice ?? 'original';
   // Stamping matters because the attribution chain terminates at *the client's*
   // default profile. A contract that arrives on the parent with a NULL profile

@@ -417,8 +417,11 @@ describe('inventory dashboard authorization (real DB)', () => {
         returned_unit_id: await unit({ client_id: client?.id ?? null, status: 'in_rma', unit_cost: cost }),
       });
     }
+    // One owed case carries a ticket: the shared read joins it, and its number must not reach the response.
+    const owedTicket = await ticket(alpha, 'ALF-T-OWED', null);
     for (const [client, ref] of [[alpha, 'ALF-DEAD'], [bravo, 'BRV-DEAD']] as const) {
       await rma({
+        ticket_id: client.id === alpha.id ? owedTicket : null,
         rma_number: ref, rma_reference: ref, status: 'dead_unit_owed', rma_type: 'advance_replacement',
         client_id: client.id, returned_unit_id: await unit({ client_id: client.id }), dead_unit_due_date: daysAgo(-1),
       });
@@ -562,7 +565,10 @@ describe('inventory dashboard authorization (real DB)', () => {
     // The gated queries are skipped, not run and discarded.
     expect(statements.some((sql) => sql.includes('"stock_levels"'))).toBe(true);
     for (const table of GATED_TABLES) {
-      const reads = statements.filter((sql) => new RegExp(`(from|join)\\s+"?${table}"?\\b`, 'i').test(sql));
+      // Dead units owed use the dead-units report's own read, which joins the case's ticket. The assertions above
+      // show that no ticket number reaches the response.
+      const reads = statements.filter((sql) => new RegExp(`(from|join)\\s+"?${table}"?\\b`, 'i').test(sql)
+        && !(table === 'tickets' && sql.includes('from "rma_cases" as "r"') && sql.includes('left join "tickets" as "tk"')));
       expect(reads, `${table} was read`).toEqual([]);
     }
   });
@@ -624,8 +630,9 @@ describe('inventory dashboard authorization (real DB)', () => {
     });
     // The shop's PO and Alpha's drop-ship; Bravo's drop-ship is gone. The flag follows Alpha's own cutover.
     expect(result.receiving_today).toMatchObject({ count: 2, amount: 12_000, flag: { po_number: 'FEED-PO-4' } });
-    expect(result.rma_receivables.total).toBe(17_700 + 18_800);
-    expect(result.rma_receivables.rows.map((r: any) => r.rma_reference).sort()).toEqual(['ALF-RMA', 'MSP-RMA']);
+    // An RMA case naming no client is in no client scope, unlike the shop's own stock and purchase orders.
+    expect(result.rma_receivables.total).toBe(18_800);
+    expect(result.rma_receivables.rows.map((r: any) => r.rma_reference)).toEqual(['ALF-RMA']);
     expect(item(result, 'bills_overdue')).toMatchObject({ amount_cents: 313_100, params: { count: 2 } });
     expect(item(result, 'price_creep_bill')).toMatchObject({ amount_cents: 1_000 });
     expect(item(result, 'overdue_loaner')).toMatchObject({ name: alpha.name, amount_cents: 19_900 });
@@ -633,7 +640,7 @@ describe('inventory dashboard authorization (real DB)', () => {
     expect(result.ghost_week).toMatchObject({ count: 2, est_total: 14_200 });
     expect(result.footer).toMatchObject({
       value: null, value_by_currency: null, wow_delta: null, wow_delta_by_currency: null, dead_stock: null,
-      serialized_units: 1, week: { rmas: 4 },
+      serialized_units: 1, week: { rmas: 3 },
     });
     expect(item(result, 'dead_stock')).toBeUndefined();
     expect(item(result, 'stock_low')).toBeDefined();
@@ -650,8 +657,65 @@ describe('inventory dashboard authorization (real DB)', () => {
     const result = await load(EVERY_PERMISSION, limitedToAlphaByAssetRule);
 
     expect(vendorReturns(result)).toEqual(['ALF-ADV']);
+    // Asset client rules also apply to an RMA case's client.
+    expect(result.rma_receivables.total).toBe(18_800);
     // No client rule, so the client-scoped sections stay tenant-wide.
-    expect(result.rma_receivables.total).toBe(135_400);
+    expect(result.pipeline.booked).toEqual({ count: 10, draft_count: 0, amount: 2_139_700 });
+    expect(result.footer.value).toBe(32_000);
+  });
+
+  it('5c. applies the client limit, the RMA asset check and the section permissions together', async () => {
+    // Cases opened for Alpha whose assets now belong to Bravo: the client narrowing admits them, the asset check
+    // does not.
+    const assetIds = [randomUUID(), randomUUID()];
+    const unitId = randomUUID();
+    const rmaIds = [randomUUID(), randomUUID()];
+    for (const assetId of assetIds) {
+      await insert('assets', {
+        asset_id: assetId, client_id: bravo.id, asset_tag: assetId, name: 'Moved', status: 'active', asset_type: 'unknown',
+      });
+    }
+    await insert('stock_units', {
+      unit_id: unitId, service_id: service.serial, serial_number: 'SN-MOVED', status: 'in_rma',
+      client_id: alpha.id, unit_cost: 33_300, cost_currency: 'USD',
+    });
+    const moved = { service_id: service.serial, client_id: alpha.id, opened_at: now() };
+    await insert('rma_cases', {
+      ...moved, rma_id: rmaIds[0], rma_number: 'MOVED-RMA', rma_reference: 'MOVED-RMA', status: 'sent_to_vendor',
+      rma_type: 'standard', returned_unit_id: unitId, asset_id: assetIds[0],
+    });
+    await insert('rma_cases', {
+      ...moved, rma_id: rmaIds[1], rma_number: 'MOVED-ADV', status: 'replaced', rma_type: 'advance_replacement',
+      asset_id: assetIds[1], return_by: daysAgo(3),
+    });
+
+    try {
+      const unrestricted = await load();
+      expect(unrestricted.rma_receivables.total).toBe(135_400 + 33_300);
+      expect(vendorReturns(unrestricted)).toContain('MOVED-ADV');
+
+      const result = await load(['sales_order.read'], limitedToAlpha);
+
+      expect(result.ghost_week).toBeNull();
+      expect(result.receiving_today).toBeNull();
+      expect(result.unbilled.ghost).toBeNull();
+      expect(result.pipeline).toMatchObject({ quotes: null, invoiced_week: null });
+      expect(result.margin_mtd.price_creep.quote_count).toBeNull();
+      // Margin figures stay withheld from a client-restricted viewer.
+      expect(visible(result)).toEqual(SALES_ONLY.filter((part) => part !== 'margin.figures').sort());
+
+      expect(result.rma_receivables).toMatchObject({ total: 18_800, more_count: 0 });
+      expect(result.rma_receivables.rows.map((r: any) => r.rma_reference)).toEqual(['ALF-RMA']);
+      expect(vendorReturns(result)).toEqual(['ALF-ADV']);
+      expect(result.attention.filter((a: any) => a.kind === 'rma_client').map((a: any) => a.name)).toEqual([alpha.name]);
+      expect(result.footer.week.rmas).toBe(3);
+      expect(JSON.stringify(result)).not.toMatch(/MOVED-|MSP-RMA/);
+      expectNoBravo(result);
+    } finally {
+      await db('rma_cases').where({ tenant }).whereIn('rma_id', rmaIds).del();
+      await db('stock_units').where({ tenant, unit_id: unitId }).del();
+      await db('assets').where({ tenant }).whereIn('asset_id', assetIds).del();
+    }
   });
 
   it('6. finds a restricted viewer’s deployment behind three earlier ones for another client', async () => {
@@ -669,7 +733,7 @@ describe('inventory dashboard authorization (real DB)', () => {
     expect(result.unbilled).toMatchObject({ total: 0, top_so: null, dropship: { so_count: 0, amount: 0 }, ghost: { count: 0 } });
     expect(result.deployments).toEqual([]);
     expect(result.pipeline).toMatchObject({ quotes: { count: 0 }, booked: { count: 0 }, invoiced_week: 0 });
-    expect(result.rma_receivables.total).toBe(17_700);
+    expect(result.rma_receivables).toMatchObject({ total: 0, rows: [] });
     expect(result.receiving_today).toMatchObject({ count: 1, amount: 6_000 });
     expect(item(result, 'bills_overdue')).toMatchObject({ amount_cents: 151_500, params: { count: 1 } });
     expect(item(result, 'warranty').params).toMatchObject({ count: 1, client_count: 0 });

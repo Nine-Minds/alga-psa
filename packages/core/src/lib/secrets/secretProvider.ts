@@ -92,8 +92,8 @@ function validateProviderConfiguration(readChain: ProviderType[], writeProvider:
         if (!getEnvVar('VAULT_ADDR')) {
           throw new Error('VAULT_ADDR environment variable is required when using vault provider');
         }
-        if (!getEnvVar('VAULT_TOKEN')) {
-          throw new Error('VAULT_TOKEN environment variable is required when using vault provider');
+        if (!getEnvVar('VAULT_TOKEN_FILE') && !getEnvVar('VAULT_TOKEN')) {
+          throw new Error('VAULT_TOKEN_FILE or VAULT_TOKEN environment variable is required when using vault provider');
         }
         break;
       // env and filesystem providers don't have required environment variables
