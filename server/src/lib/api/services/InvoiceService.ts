@@ -132,6 +132,7 @@ import {
   recomputeInvoiceHeaderTotals
 } from '@alga-psa/billing/services/invoiceService';
 import { isTaxConfigurationError } from '@alga-psa/billing/errors/manualInvoiceErrors';
+import { handledRecurringFailureFromActionError } from '@alga-psa/billing/actions/recurringBillingRunFailure';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
 import { applyDraftBillingProfileChange } from '@alga-psa/billing/lib/billing/applyDraftBillingProfileChange';
 import {
@@ -230,7 +231,11 @@ const RECURRING_CONFLICT_MESSAGE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 type ReturnedActionError =
-  | { readonly actionError: string; readonly messageKey?: string }
+  | {
+      readonly actionError: string;
+      readonly messageKey?: string;
+      readonly messageParams?: Record<string, string | number>;
+    }
   | { readonly permissionError: string };
 
 function isReturnedActionError(value: unknown): value is ReturnedActionError {
@@ -250,6 +255,13 @@ function throwReturnedActionError(error: ReturnedActionError): never {
   }
   if ('actionError' in error && error.messageKey && RECURRING_CONFLICT_MESSAGE_KEYS.has(error.messageKey)) {
     throw new ConflictError(error.actionError);
+  }
+  if ('actionError' in error) {
+    // The same 422 `withTaxConfigurationAs422` gives a one-off invoice.
+    const { code, params } = handledRecurringFailureFromActionError(error);
+    if (code === 'NO_TAX_RATE' || code === 'INVALID_DEFAULT_TAX_RATE') {
+      throw new UnprocessableEntityError(error.actionError, { code, ...params });
+    }
   }
   throwRecurringInvoiceApiError(new Error('permissionError' in error ? error.permissionError : error.actionError));
 }

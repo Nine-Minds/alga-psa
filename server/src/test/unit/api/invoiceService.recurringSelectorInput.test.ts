@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
-import { ConflictError } from '../../../lib/api/middleware/apiMiddleware';
+import { ConflictError, UnprocessableEntityError } from '../../../lib/api/middleware/apiMiddleware';
 import {
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
@@ -119,6 +119,31 @@ describe('InvoiceService recurring selector-input routing', () => {
 
     expect(error).toBeInstanceOf(ConflictError);
     expect(error.message).toBe('Operator-facing guidance that names no engine sentence.');
+  });
+
+  const endedRate = { rate: 'New York Tax 8.875% (US-NY)', rateProblem: 'ended', rateDate: '2024-06-01' };
+
+  it.each([
+    ['INVALID_DEFAULT_TAX_RATE', 'INVALID_DEFAULT_TAX_RATE_ENDED', endedRate],
+    ['INVALID_DEFAULT_TAX_RATE', 'INVALID_DEFAULT_TAX_RATE', {}],
+    ['NO_TAX_RATE', 'NO_TAX_RATE_DEFAULT_ENDED', { region: 'US-NY', date: '2027-01-01', ...endedRate }],
+  ])('API generation answers 422 for the %s refusal keyed %s', async (code, key, messageParams) => {
+    const service = new InvoiceService();
+    vi.spyOn(service as any, 'validatePermissions').mockResolvedValue(undefined);
+    mocks.generateInvoiceForSelectionInput.mockResolvedValueOnce({
+      actionError: 'Why tax could not be calculated.',
+      messageKey: `msp/invoicing:manualInvoices.errors.${key}`,
+      messageParams,
+    });
+
+    const error = await service
+      .generateRecurringInvoice({ selector_input: selectorInput }, context)
+      .catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityError);
+    expect(error.statusCode).toBe(422);
+    expect(error.message).toBe('Why tax could not be calculated.');
+    expect(error.details).toEqual({ code, ...messageParams });
   });
 
   it('API generation does not treat an unrecognized action error as a conflict', async () => {
