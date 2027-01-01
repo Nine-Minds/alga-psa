@@ -74,7 +74,9 @@ function parseOriginList(raw: string | undefined): string[] {
 export function extensionCorsAllowlist(
   pathname: string,
   base: ReadonlySet<string>,
-  env: { RUNNER_PUBLIC_BASE?: string; EXT_GATEWAY_ALLOWED_ORIGINS?: string; EXT_PROXY_ALLOWED_ORIGINS?: string },
+  // Index-signature type so `process.env` (ProcessEnv) is assignable; reads RUNNER_PUBLIC_BASE,
+  // EXT_GATEWAY_ALLOWED_ORIGINS and EXT_PROXY_ALLOWED_ORIGINS.
+  env: Readonly<Record<string, string | undefined>>,
 ): ReadonlySet<string> {
   let extras: string | undefined;
   if (pathname.startsWith('/api/ext/')) extras = env.EXT_GATEWAY_ALLOWED_ORIGINS;
