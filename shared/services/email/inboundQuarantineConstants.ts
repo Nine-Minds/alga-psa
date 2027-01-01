@@ -18,6 +18,7 @@ export const QUARANTINE_REASONS = [
   'conversation_reply_evidence_invalid',
   'conversation_reply_sender_unauthenticated',
   'conversation_reply_identity_conflict',
+  'conversation_reply_follow_up_unavailable',
   'co_managed_token_refused',
   'co_managed_token_unserved',
   'co_managed_sender_unauthenticated',

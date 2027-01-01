@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
       "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
+      "INVALID_DEFAULT_TAX_RATE": "Der Standardsteuersatz kann nicht auf diesen Kunden angewendet werden. Prüfen Sie den Standardsteuersatz und die Steuereinstellungen des Kunden und versuchen Sie es erneut.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
       "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",
       "INVOICE_NUMBER_CONFLICT": "Diese Rechnungsnummer wird bereits verwendet.",

@@ -633,7 +633,7 @@
     "id": "F071",
     "area": "Board policy",
     "description": "Pro: a reply past the cutoff creates one linked follow-up ticket with an equivalent conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
