@@ -3568,13 +3568,22 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           mapped: { kind: 'found', record: corrected }, reference: { kind: 'absent' },
         } }]);
       }
-      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      // The 'refund-already-found' proof above sighted a refund under this
+      // reference. Its later absence is a possible deletion, not a first write.
+      const refundWrites = correctionBeforeMapping ? 0 : 1;
+      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(refundWrites);
       if (correctionBeforeMapping) {
+        expect(await cashRow()).toMatchObject({ state: 'review', reason: 'accepted_remote_record_missing' });
+        expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(1);
+        f.remote.set(refundRef, f.recordFor({
+          ...note, step: 'cash_note_refund', reference: refundRef, source: {}, prerequisiteIds: {},
+        }));
+        await f.run(db, repaired);
         expect(await cashRow()).toMatchObject({ state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' });
         expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(1);
         finalComparisonAvailable = true;
         await f.run(db, repaired);
-        expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+        expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(refundWrites);
       }
       expect(await cashRow()).toMatchObject({ state: 'synced', pending_inbound: [], evidence: { differences: [] } });
       expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(0);
@@ -4899,6 +4908,257 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await tasks()).toMatchObject([{ status: 'completed' }]);
       expect(await f.state(cash)).toMatchObject({ state: 'synced' });
       expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+    }, 60_000);
+
+  type Fixture = Awaited<ReturnType<typeof reconciliationFixture>>;
+
+  /** A Xero split whose cash correction runs first, with its refund behind it. */
+  async function resendFixture(target: 'correction' | 'cash_note_refund') {
+    const f = await reconciliationFixture('split', 'xero');
+    const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+    const credit = f.operations.find(op => op !== cash)!;
+    const cashRef = cash.algapay_effect_id!;
+    const refundRef = `cash-note-refund:${cashRef}`;
+    await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
+      .update({ created_at: db.raw("clock_timestamp() - interval '1 minute'") });
+    const provider: AdjustmentAccountingProvider = {
+      ...f.provider,
+      observe: async request => {
+        const observed = await f.provider.observe(request);
+        if (!observed || request.binding.operationId !== cash.op_id || request.steps.length !== 1) return observed;
+        return { ...observed, economics: { ...observed.economics, cashMovementMinor: 0, remainingCreditMinor: 10000 } };
+      },
+    };
+    const ref = target === 'correction' ? cashRef : refundRef;
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    return { f, cash, credit, cashRef, refundRef, ref, provider };
+  }
+
+  /** Run one repair on a worker that the supplied provider is expected to kill. */
+  async function loseWorker(f: Fixture, provider: (worker: Knex) => AdjustmentAccountingProvider) {
+    const worker = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
+    await expect(f.run(worker, provider(worker))).rejects.toThrow();
+    await f.rows().update({ lease_until: db.raw("clock_timestamp() - interval '1 second'") });
+  }
+
+  function loseAfterAccepting(f: Fixture, base: AdjustmentAccountingProvider, ref: string) {
+    return loseWorker(f, worker => ({
+      ...base,
+      write: async (request, evidence) => {
+        await base.write(request, evidence);
+        if (request.reference === ref) await worker.destroy();
+      },
+    }));
+  }
+
+  /** A person records the entry in accounting, then closes the held item with its provider reference. */
+  async function closeManually(f: Fixture, opId: string, reference: string, base: AdjustmentAccountingProvider) {
+    const op = f.operations.find(operation => operation.op_id === opId)!;
+    const { evidence: intent } = await journalFor(f, opId, 'write_started')
+      .whereRaw("evidence->>'reference' = ?", [reference]).first();
+    const remoteId = `manual-${reference}`;
+    f.remote.set(reference, { ...f.recordFor(intent), remoteId });
+    const closing: AdjustmentAccountingProvider = { ...base, observe: async ({ binding, steps, sourceIds }) => ({
+      binding, sourceIds, records: steps.map(step => f.remote.get(step.reference)!),
+      economics: f.observedAmounts.get(binding.operationId)!,
+    }) };
+    const registry = vi.spyOn(AccountingAdapterRegistry, 'createDefault').mockResolvedValue({
+      get: () => ({ adjustmentAccounting: async () => closing }),
+    } as unknown as AccountingAdapterRegistry);
+    try {
+      await f.grantRecovery();
+      const [permission] = await db('permissions').insert({
+        tenant: f.tenant, resource: 'accounting_integrations', action: 'remote_mutate', msp: true,
+      }).returning('permission_id');
+      await db('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permission.permission_id });
+      const { revision } = await f.rows().where({ op_id: op.op_id }).first();
+      expect(await runWithApiKeyUser(f.user, () => manuallyReconcileAlgaPayAccountingAction({
+        operationId: op.op_id, revision, reference: remoteId, reason: 'Finance confirmed the replacement accounting entry',
+      }))).toEqual({ status: 'manually_reconciled' });
+    } finally {
+      registry.mockRestore();
+    }
+  }
+
+  const journalFor = (f: Fixture, opId: string, kind: string) =>
+    db('algapay_accounting_evidence').where({ tenant: f.tenant, op_id: opId, kind });
+
+  it.each((['correction', 'cash_note_refund'] as const).flatMap(target =>
+    (['unknown reference', 'no reference', 'acknowledged', 'absent read-back', 'found by recovery', 'found by poll'] as const)
+      .map(evidence => [target, evidence] as const)))(
+    'T025 never resends an accepted %s that was deleted before its mapping (%s)', async (target, evidence) => {
+      const { f, cash, credit, cashRef, refundRef, ref, provider } = await resendFixture(target);
+      const before = await reconciliationPostingSnapshot(f.tenant);
+      let accepted: AdjustmentAccountingRemoteRecord | undefined;
+      if (evidence === 'absent read-back') {
+        await f.run(db, { ...provider, write: async (request, creditEvidence) => {
+          await provider.write(request, creditEvidence);
+          if (request.reference !== ref) return;
+          accepted = f.remote.get(ref);
+          f.remote.delete(ref);
+        } });
+        expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+      } else if (evidence === 'acknowledged') {
+        // Only the read-back is lost, so the journal holds the acknowledgement and nothing else.
+        await loseWorker(f, worker => {
+          let written = false;
+          return { ...provider,
+            write: async (request, creditEvidence) => {
+              await provider.write(request, creditEvidence);
+              written ||= request.reference === ref;
+            },
+            lookup: async request => {
+              if (written && request.reference === ref) await worker.destroy();
+              return provider.lookup(request);
+            } };
+        });
+      } else {
+        // The worker dies before write_returned, so an acknowledgement cannot carry these cases.
+        await loseAfterAccepting(f, provider, ref);
+      }
+      accepted ??= f.remote.get(ref)!;
+      const attempts = await journalFor(f, cash.op_id, 'write_started').whereRaw("evidence->>'reference' = ?", [ref]);
+      expect(attempts).toHaveLength(1);
+      expect((await journalFor(f, cash.op_id, 'write_returned'))
+        .filter(row => row.evidence.attemptId === attempts[0].evidence.attemptId))
+        .toHaveLength(['acknowledged', 'absent read-back'].includes(evidence) ? 1 : 0);
+      expect(await db('algapay_accounting_steps').where({ tenant: f.tenant, reference: ref })).toEqual([]);
+
+      if (evidence === 'found by recovery') {
+        const connections = accountingXero.get(f.tenant)!;
+        await f.run(db, { ...provider, lookup: async request => {
+          const result = await provider.lookup(request);
+          // The connection disappears after the read, so the record is seen but never mapped.
+          if (request.reference === ref) accountingXero.delete(f.tenant);
+          return result;
+        } });
+        accountingXero.set(f.tenant, connections);
+        expect(await db('algapay_accounting_steps').where({ tenant: f.tenant, reference: ref })).toEqual([]);
+      } else if (evidence === 'found by poll') {
+        await filterAdjustmentEchoes(f.scope, [{
+          entityType: 'Payment', externalId: 'someone-elses-payment', deleted: false, syncToken: '1',
+        }], { type: f.scope.adapterType, adjustmentAccounting: async () => provider } as unknown as AccountingExportAdapter);
+      }
+      f.remote.delete(ref);
+
+      const polled = evidence === 'unknown reference' || evidence === 'no reference';
+      if (polled) {
+        const deletion = { entityType: accepted.entityType, externalId: accepted.remoteId, deleted: true, syncToken: '2',
+          ...(evidence === 'unknown reference' ? { adjustmentReference: randomUUID() } : {}) };
+        for (let replay = 0; replay < 2; replay++) {
+          const cycle = await pollReconciliation(f, [deletion], provider);
+          expect(cycle).toMatchObject({ status: 'succeeded' });
+          // An unowned deletion is still offered to the ordinary import.
+          if (replay === 0 && evidence === 'no reference' && accepted.entityType === 'Payment') {
+            expect(cycle).toMatchObject({ stats: { paymentsSkipped: 1 } });
+          }
+        }
+      }
+
+      await concurrentlyRepair(f, provider);
+      await f.run(db, provider);
+      await concurrentlyRepair(f, provider);
+      const reason = polled ? 'possible_remote_deletion' : 'accepted_remote_record_missing';
+      expect(f.writes.filter(reference => reference === ref)).toHaveLength(1);
+      expect(f.writes.filter(reference => reference === refundRef)).toHaveLength(target === 'correction' ? 0 : 1);
+      // The other operation had no earlier intent, so the deletion did not hold its first write.
+      expect(f.writes.filter(reference => reference === credit.algapay_effect_id)).toHaveLength(1);
+      expect(await f.state(cash)).toMatchObject({ state: 'review', reason });
+      // Two polls of the same deletion leave one saved observation.
+      expect(await journalFor(f, cash.op_id, 'unowned_deletion_observed'))
+        .toHaveLength(evidence === 'no reference' ? 1 : 0);
+      const exceptions = () => db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+        .whereRaw("context_data->>'entity_id' = ?", [cash.op_id]);
+      expect(await exceptions()).toMatchObject([{ context_data: { reason, ownerAction: 'verify_provider_effect' } }]);
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+
+      if (target === 'correction') {
+        // The way out here: a person re-enters it under the stable reference.
+        f.remote.set(ref, { ...accepted, remoteId: `manual-${ref}` });
+        await concurrentlyRepair(f, provider);
+        expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm))
+          .toMatchObject({ external_entity_id: `manual-${ref}` });
+        expect(f.writes.filter(reference => reference === refundRef)).toHaveLength(1);
+      } else {
+        await closeManually(f, cash.op_id, ref, provider);
+        expect(await f.state(cash)).toMatchObject({ state: 'manually_reconciled' });
+        expect(await exceptions()).toEqual([]);
+      }
+      expect(f.writes.filter(reference => reference === ref)).toHaveLength(1);
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+    }, 60_000);
+
+  it('T025 closes a held correction that has no mapping through manual reconciliation', async () => {
+    const f = await reconciliationFixture('split');
+    const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+    const ref = cash.algapay_effect_id!;
+    await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
+      .update({ created_at: db.raw("clock_timestamp() - interval '1 minute'") });
+    const before = await reconciliationPostingSnapshot(f.tenant);
+    await loseAfterAccepting(f, f.provider, ref);
+    f.remote.delete(ref);
+    await filterAdjustmentEchoes(f.scope, [{
+      entityType: 'CreditMemo', externalId: `remote-${ref}`, deleted: true, syncToken: '2', adjustmentReference: randomUUID(),
+    }]);
+    await concurrentlyRepair(f, f.provider);
+    expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'possible_remote_deletion' });
+    expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', ref, f.scope.targetRealm)).toBeUndefined();
+    await closeManually(f, cash.op_id, ref, f.provider);
+    await concurrentlyRepair(f, f.provider);
+    expect(await f.state(cash)).toMatchObject({ state: 'manually_reconciled' });
+    expect(f.writes.filter(reference => reference === ref)).toHaveLength(1);
+    expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+  }, 60_000);
+
+  it('T025 holds a timed-out write when a deletion is filed during its lookup', async () => {
+    const { f, cash, ref, provider } = await resendFixture('correction');
+    let attempts = 0;
+    await f.run(db, { ...provider, write: async (request, evidence) => {
+      if (request.reference === ref) { attempts++; throw new Error('Synthetic accounting timeout'); }
+      await provider.write(request, evidence);
+    } });
+    await f.run(db, { ...provider,
+      lookup: async request => {
+        if (request.reference === ref) await filterAdjustmentEchoes(f.scope, [{
+          entityType: 'CreditMemo', externalId: 'unknown-note', deleted: true, syncToken: '2',
+          adjustmentReference: randomUUID(),
+        }]);
+        return provider.lookup(request);
+      },
+      write: async (request, evidence) => {
+        if (request.reference === ref) attempts++;
+        await provider.write(request, evidence);
+      } });
+    expect(attempts).toBe(1);
+    expect(f.writes).not.toContain(ref);
+    expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'possible_remote_deletion' });
+  }, 60_000);
+
+  it.each(['no deletion', 'a deletion observed before the first intent', 'an ordinary record deletion'] as const)(
+    'T025 still retries a timed-out write once with %s', async evidence => {
+      const { f, cash, ref, provider } = await resendFixture('correction');
+      const deletion = { entityType: 'Payment' as const, externalId: 'ordinary-payment', deleted: true, syncToken: '2' };
+      if (evidence === 'a deletion observed before the first intent') {
+        await filterAdjustmentEchoes(f.scope, [{ ...deletion, adjustmentReference: randomUUID() }]);
+      }
+      if (evidence === 'an ordinary record deletion') await f.map('invoice_payment', randomUUID(), deletion.externalId);
+      let attempts = 0;
+      const timingOut: AdjustmentAccountingProvider = { ...provider, write: async (request, creditEvidence) => {
+        if (request.reference === ref && ++attempts === 1) throw new Error('Synthetic accounting timeout');
+        await provider.write(request, creditEvidence);
+      } };
+      await f.run(db, timingOut);
+      expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+      if (evidence === 'an ordinary record deletion') {
+        expect(await pollReconciliation(f, [deletion], timingOut)).toMatchObject({
+          status: 'succeeded', stats: { paymentsReversed: 1 },
+        });
+        expect(await journalFor(f, cash.op_id, 'unowned_deletion_observed')).toEqual([]);
+      } else {
+        await f.run(db, timingOut);
+      }
+      expect(attempts).toBe(2);
+      expect(f.writes.filter(reference => reference === ref)).toHaveLength(1);
     }, 60_000);
 
   it.each(['complete', 'missing organisation metadata', 'stale organisation metadata',

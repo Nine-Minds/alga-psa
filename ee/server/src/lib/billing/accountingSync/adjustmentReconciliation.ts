@@ -22,6 +22,7 @@ import {
   hasPendingDeletion, inboundClaims, recordIdentity, reopenUnsettledObservations, standaloneClaims, standaloneObservations,
   type Destination, type InboundIssue, type StandaloneObservation,
 } from './adjustmentInboundEvidence';
+import { absentWriteHold, isKnownAccountingRecord } from './adjustmentResendGuard';
 
 type ReconciliationState = 'queued' | 'blocked' | 'syncing' | 'synced' | 'review' | 'manually_reconciled';
 type Expected = NonNullable<Awaited<ReturnType<typeof readExpectedEconomics>>>;
@@ -300,6 +301,10 @@ async function fileStandaloneObservation(
   const key = await inboundTaskKey(trx, scope, remote);
   await reopenUnsettledObservations(trx, scope, key);
   const observation = { remote, reason };
+  // The resend guard needs to know whether a deletion predates a write.
+  const { rows: [{ observed_at: observedAt }] } = await trx.raw<{ rows: { observed_at: Date }[] }>(
+    'SELECT clock_timestamp() AS observed_at',
+  );
   await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).createOrUpdate({
     type: EXCEPTION, entityType: INBOUND_ENTITY, entityId: key,
     title: 'Unmatched AlgaPay accounting observation requires review',
@@ -307,10 +312,12 @@ async function fileStandaloneObservation(
       realm: scope.targetRealm, adapter_type: scope.adapterType, reason, ownerAction: 'verify_provider_effect',
       remote, adjustmentReference: remote.reference ?? null, observedOrganisation: remote.destination?.organisationId ?? null,
       unresolved_observations: [observation],
+      ...(remote.deleted ? { first_deletion_observed_at: observedAt.toISOString() } : {}),
     },
   }, (previous, incoming) => ({
     ...previous,
     ...incoming,
+    ...(previous.first_deletion_observed_at ? { first_deletion_observed_at: previous.first_deletion_observed_at } : {}),
     unresolved_observations: [
       ...standaloneObservations(previous).filter(item => !sameProviderChange(item.remote, remote)),
       observation,
@@ -821,6 +828,8 @@ async function deliverStep(
     if (linkedCreditNoteId || await stepMappings(knex, request).first()) {
       return { state: 'review', reason: 'mapped_remote_record_missing' };
     }
+    const hold = await absentWriteHold(knex, op.op_id, request);
+    if (hold) return { state: 'review', reason: hold };
     if (!provider.supportsStep(request.step)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
     // Stable-reference lookup must come first. A completed application may
     // already have consumed this balance, so recover its mapping directly.
@@ -844,6 +853,9 @@ async function deliverStep(
       if (!row.leased || row.lease_token !== token || row.revision !== token) return;
       if (!await recheck(trx)) return 'accounting_scope_changed_before_write';
       if (await stepMappings(trx, request).forUpdate().first()) return 'mapped_remote_record_missing';
+      // A poll can file a deletion while the lookup is in flight.
+      const filed = await absentWriteHold(trx, op.op_id, request);
+      if (filed) return filed;
       if (readApplicationEconomics && !isDeepStrictEqual(applicationEconomics, await readApplicationEconomics(trx))) {
         return 'credit_application_economics_changed';
       }
@@ -980,6 +992,43 @@ async function verifyInboundObservations(
   return classifyObservations(pending, evidence, original);
 }
 
+/** The poll's lookup is the only sighting if the worker never saves the record. */
+async function journalPolledRecord(
+  knex: Knex, op: AccountingSyncOperation, record: AdjustmentAccountingRemoteRecord,
+) {
+  const ctx = context(knex, op);
+  const sighting = { ...stepKey(record), outcome: 'found', record };
+  if (!await ctx.db.table(JOURNAL).where({ op_id: op.op_id, kind: 'lookup' })
+    .whereRaw('evidence @> ?::jsonb', [JSON.stringify(sighting)]).first('event_id')) {
+    await ctx.journal('lookup', sighting);
+  }
+}
+
+/**
+ * An unreferenced, unmapped deletion can be the entry of a write that now
+ * looks absent. Keep it against that operation; ordinary import still gets it.
+ */
+async function recordUnownedDeletions(
+  knex: Knex, op: AccountingSyncOperation, destination: Destination, realms: string[],
+  deletions: AccountingExternalChange[],
+) {
+  await knex.transaction(async trx => {
+    await lockDestination(trx, destination);
+    const ctx = context(trx, op);
+    for (const change of deletions) {
+      if (await isKnownAccountingRecord(trx, destination, change.entityType, change.externalId, realms)) continue;
+      const remote: InboundIssue = {
+        id: change.externalId, type: change.entityType, version: change.syncToken ?? null,
+        previouslyVerifiedVersion: null, deleted: true, destination,
+      };
+      if (!await ctx.db.table(JOURNAL).where({ op_id: op.op_id, kind: 'unowned_deletion_observed' })
+        .whereRaw('evidence @> ?::jsonb', [JSON.stringify(remote)]).first('event_id')) {
+        await ctx.journal('unowned_deletion_observed', remote);
+      }
+    }
+  });
+}
+
 async function workFor(scope: AdjustmentSyncScope, op: AccountingSyncOperation, reader: ConnectionReader, refund: boolean) {
   return (await planDelivery(scope, reader, false, refund, op.op_id)).work;
 }
@@ -1015,6 +1064,7 @@ export async function prepareInboundWriteLookup(
     const connections = await reader(scope.tenantId);
     const plans = new Map<string, DeliveryWork[]>();
     const checked = new Set<string>();
+    const unseen = new Map<string, AccountingSyncOperation>();
     for (const op of scoped) {
       const binding = bindingFor(op);
       if (!binding) throw hold();
@@ -1032,10 +1082,14 @@ export async function prepareInboundWriteLookup(
       checked.add(key);
       const result = await safelyLookup(provider, request);
       if (result.kind === 'absent' && identityMatches(result, request) && !step.linkedCreditNoteId &&
-        !await stepMappings(scope.knex, request).first()) continue;
+        !await stepMappings(scope.knex, request).first()) {
+        unseen.set(op.op_id, op);
+        continue;
+      }
       if (result.kind !== 'found' || !recordMatches(result.record, request) ||
         !matchesLinkedCreditNote(result.record, step.linkedCreditNoteId)) throw hold();
       const { record } = result;
+      await journalPolledRecord(scope.knex, op, record);
       const echoes = changes.filter(change => change.externalId === record.remoteId && change.entityType === record.entityType);
       if (!echoes.length) continue;
       const records = await recordsFor(scope.knex, op, binding, work);
@@ -1048,6 +1102,12 @@ export async function prepareInboundWriteLookup(
         if (matches.has(change)) throw hold();
         matches.set(change, op);
       }
+    }
+    const deletions = changes.filter(change => change.deleted && !matches.has(change));
+    if (deletions.length) {
+      const destination = { tenantId: scope.tenantId, adapterType: scope.adapterType,
+        targetRealm: scope.targetRealm, organisationId: organisation };
+      for (const op of unseen.values()) await recordUnownedDeletions(scope.knex, op, destination, realms, deletions);
     }
     return matches;
   };
