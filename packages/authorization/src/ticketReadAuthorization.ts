@@ -1,3 +1,4 @@
+import { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -16,7 +17,6 @@ import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
 import { resolveAuthorizationSubject } from './subject/resolver';
 import { probeTenantAuthorizationScope } from './subject/tenantScope';
 import type { ContactVisibilityContext } from './portal/visibility';
-import { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';
 import { projectReadableRecord } from './recordProjection';
 import { resolveClientVisibility, toTicketAuthorizationRecord } from './ticketRecordAuthorization';
 
