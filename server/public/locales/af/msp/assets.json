@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Hierdie plan het geen kontrolelys nie —",
       "addStepsLink": "voeg stappe vir die bate by",
       "noChecklistSuffix": "om tegnici te lei.",
-      "timeline": "Tydlyn"
+      "timeline": "Tydlyn",
+      "ticketRestricted": "’n Ondersteuningskaartjie is gekoppel, maar u het nie toegang daartoe nie."
     },
     "timeline": {
       "created": "Onderhoudsbeurt geskep",
@@ -2124,7 +2125,10 @@
       "vendorUnavailable": "Die gekose verskaffer is nie beskikbaar nie.",
       "workspaceMember": "Hierdie bate behoort aan ’n gedeelde werkruimte en kan dus nie aan een persoon toegewys word nie.",
       "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
-      "softwareChangesPaused": "Sagtewareveranderinge is onderbreek totdat ’n administrateur die opgradering voltooi."
+      "softwareChangesPaused": "Sagtewareveranderinge is onderbreek totdat ’n administrateur die opgradering voltooi.",
+      "ticketUpdateDenied": "U het nie toestemming om hierdie ondersteuningskaartjie by te werk nie.",
+      "projectUpdateDenied": "U het nie toestemming om hierdie projek by te werk nie.",
+      "removeLinkDenied": "U het nie toestemming om hierdie bateskakel te verwyder nie."
     },
     "assetGroup": {
       "not_found": "Die bategroep is nie gevind nie.",
@@ -3138,5 +3142,10 @@
     "loadError": "Kan nie die uitreikingsregister laai nie.",
     "exportFailed": "Kan nie die uitreikingsregister uitvoer nie.",
     "exportTruncated": "Slegs die eerste {{cap}} van {{total}} uitreikings is uitgevoer. Vernou die filters om die res uit te voer."
+  },
+  "assetTagPreview": {
+    "loading": "Die volgende etiket word gelaai…",
+    "notAllowed": "U het nie toestemming om bates vir hierdie kliënt te skep nie.",
+    "failed": "Die volgende etiket kon nie gelaai word nie."
   }
 }

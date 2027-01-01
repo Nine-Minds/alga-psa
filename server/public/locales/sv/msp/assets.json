@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Den här planen saknar checklista –",
       "addStepsLink": "lägg till steg på tillgången",
       "noChecklistSuffix": "för att vägleda tekniker.",
-      "timeline": "Tidslinje"
+      "timeline": "Tidslinje",
+      "ticketRestricted": "Ett ärende är kopplat, men du har inte åtkomst till det."
     },
     "timeline": {
       "created": "Underhållstillfälle skapat",
@@ -2124,7 +2125,10 @@
       "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden.",
       "mspDefaultCompanyMissing": "Det går inte att spara en MSP-ägd tillgång eftersom denna klientorganisation inte har något standardföretag konfigurerat.",
       "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost.",
-      "softwareChangesPaused": "Programvaruändringar är pausade tills en administratör har slutfört uppgraderingen."
+      "softwareChangesPaused": "Programvaruändringar är pausade tills en administratör har slutfört uppgraderingen.",
+      "ticketUpdateDenied": "Du har inte behörighet att uppdatera det här ärendet.",
+      "projectUpdateDenied": "Du har inte behörighet att uppdatera det här projektet.",
+      "removeLinkDenied": "Du har inte behörighet att ta bort den här tillgångskopplingen."
     },
     "assetGroup": {
       "not_found": "Tillgångsgruppen hittades inte.",
@@ -3138,5 +3142,10 @@
     "loadError": "Det gick inte att läsa in utlämningsregistret.",
     "exportFailed": "Det gick inte att exportera utlämningsregistret.",
     "exportTruncated": "Endast de första {{cap}} av {{total}} utlämningarna exporterades. Begränsa filtren för att exportera resten."
+  },
+  "assetTagPreview": {
+    "loading": "Läser in nästa tagg…",
+    "notAllowed": "Du har inte behörighet att skapa tillgångar för den här kunden.",
+    "failed": "Nästa tagg kunde inte läsas in."
   }
 }

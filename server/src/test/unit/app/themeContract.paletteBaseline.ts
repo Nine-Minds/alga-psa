@@ -109,7 +109,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/assets/src/components/tabs/RelatedAssetsTab.tsx', 12],
   ['packages/assets/src/components/tabs/SoftwareInventoryTab.tsx', 8],
   ['packages/auth/src/components/Alert.tsx', 1],
-  ['packages/auth/src/components/RegisterForm.tsx', 21],
   ['packages/auth/src/components/settings/policy/PermissionsMatrix.tsx', 8],
   ['packages/auth/src/components/settings/security/SessionManagement.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx', 13],

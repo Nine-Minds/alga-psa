@@ -394,6 +394,7 @@
       "customLayout": "Niestandardowy",
       "tenantDefault": "Domyślny dla organizacji",
       "changeLayout": "Zmień",
+      "savedTotalReason": "Zapisana suma: {{amount}}. Zapisanie przeliczy tę ofertę z aktualnymi pozycjami i stawkami podatkowymi.",
       "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę.",
       "hidden": "Ukryte"
     },

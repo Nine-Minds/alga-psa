@@ -111,7 +111,14 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
           </div>
           <div className="space-y-block">
             <BucketList title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={serviceBuckets} emptyText={emptyText} />
-            <BucketList title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={byWorkType} emptyText={emptyText} />
+            <BucketList
+              title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })}
+              buckets={byWorkType}
+              emptyText={emptyText}
+              description={byWorkType.some(bucket => bucket.href) ? t('reportsPage.sections.ticketEntriesDrillDown', {
+                defaultValue: 'The Ticket count shows time entries. Open it to see each readable ticket once.',
+              }) : undefined}
+            />
           </div>
         </div>
       </div>

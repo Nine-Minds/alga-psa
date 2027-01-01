@@ -44,6 +44,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
 // The task model publishes search events through the event bus; keep it off Redis.
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined),
@@ -62,6 +64,10 @@ import {
   claimTaskForApi,
   unclaimTaskForApi,
 } from '@alga-psa/workflows/actions/workflow-actions/taskInboxCore';
+import { dismissTask, hideTask, unhideTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
+import { getCurrentUser } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { createActor, createRole, seedWorkflowTask, snapshotTask } from '../../helpers/workflowTaskAccessFixtures';
 import { WorkflowTaskStatus, FormStatus } from '@alga-psa/workflows/persistence';
 import { getFormRegistry } from '@shared/task-inbox';
 
@@ -318,5 +324,263 @@ describe('Workflow task-inbox EE cores (v1 /workflows/tasks backend)', () => {
     await unclaimTaskForApi(ctx.user, tenantId, taskId);
     row = await ctx.db('workflow_tasks').where({ tenant: tenantId, task_id: taskId }).first();
     expect(row.status).toBe(WorkflowTaskStatus.PENDING);
+  });
+
+  // ── Access rule ──────────────────────────────────────────────────────────────
+  // A task id is not a capability: every read and write applies the same rule.
+  describe('access rule', () => {
+    const ALL_STATUSES = [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.CLAIMED, WorkflowTaskStatus.COMPLETED];
+
+    let adminRole = '';
+    let admin: IUserWithRoles;
+    let tech: IUserWithRoles;
+    let listed: IUserWithRoles;
+    let client: IUserWithRoles;
+
+    beforeEach(async () => {
+      adminRole = await createRole(ctx.db, tenantId);
+      admin = await createActor(ctx.db, tenantId, { roleIds: [adminRole] });
+      tech = await createActor(ctx.db, tenantId);
+      listed = await createActor(ctx.db, tenantId);
+      // Deliberately holds the role too: a client is refused whatever the assignment says.
+      client = await createActor(ctx.db, tenantId, { userType: 'client', roleIds: [adminRole] });
+    });
+
+    const seed = (options: Parameters<typeof seedWorkflowTask>[2]) => seedWorkflowTask(ctx.db, tenantId, options);
+
+    function asSessionUser(user: IUserWithRoles) {
+      vi.mocked(getCurrentUser).mockResolvedValue(user as any);
+    }
+
+    type Operation = (user: IUserWithRoles, taskId: string, principal?: string) => Promise<unknown>;
+
+    const operations: Record<string, Operation> = {
+      read: (user, taskId, principal) => (getTaskDetailsForApi as any)(user, tenantId, taskId, principal),
+      submit: (user, taskId, principal) =>
+        (submitTaskFormForApi as any)(user, tenantId, { taskId, formData: {} }, principal),
+      claim: (user, taskId, principal) => (claimTaskForApi as any)(user, tenantId, taskId, principal),
+      unclaim: (user, taskId, principal) => (unclaimTaskForApi as any)(user, tenantId, taskId, principal),
+      dismiss: (user, taskId) => (asSessionUser(user), dismissTask(taskId)),
+      hide: (user, taskId) => (asSessionUser(user), hideTask(taskId)),
+      unhide: (user, taskId) => (asSessionUser(user), unhideTask(taskId)),
+    };
+
+    const failureMessage = async (run: Promise<unknown>): Promise<string | null> =>
+      run.then(() => null, (error: Error) => error.message);
+
+    /** Refused exactly like a random id, leaving the row and its history alone. */
+    async function expectRefused(name: string, user: IUserWithRoles, taskId: string, principal?: string) {
+      const before = await snapshotTask(ctx.db, tenantId, taskId);
+      const randomId = uuidv4();
+      const forTask = await failureMessage(operations[name](user, taskId, principal));
+      const forRandom = await failureMessage(operations[name](user, randomId, principal));
+      const after = await snapshotTask(ctx.db, tenantId, taskId);
+      expect.soft(forTask, `${name} must be refused`).toBe(`Task with ID ${taskId} not found`);
+      expect.soft(forRandom, `${name} of a random id`).toBe(`Task with ID ${randomId} not found`);
+      expect.soft(after, `${name} must not change the task`).toEqual(before);
+    }
+
+    for (const name of ['read', 'submit', 'claim', 'dismiss', 'hide', 'unhide']) {
+      it(`refuses ${name} of an Admin-role task to a non-admin`, async () => {
+        await expectRefused(name, tech, await seed({ roles: [adminRole] }));
+      });
+
+      it(`refuses ${name} of a task assigned to another user`, async () => {
+        await expectRefused(name, tech, await seed({ users: [listed.user_id] }));
+      });
+    }
+
+    for (const [label, assignment] of [
+      ['directly assigned', () => ({ users: [client.user_id] })],
+      ['role-matched', () => ({ roles: [adminRole] })],
+      ['unassigned', () => ({})],
+    ] as const) {
+      it(`gives a client user nothing for a ${label} task`, async () => {
+        const taskId = await seed(assignment());
+        for (const name of ['read', 'submit', 'claim', 'dismiss', 'hide', 'unhide']) {
+          await expectRefused(name, client, taskId);
+        }
+        const list = await getUserTasksForApi(client, tenantId, { status: ALL_STATUSES });
+        expect(list.tasks).toEqual([]);
+        expect(list.total).toBe(0);
+      });
+    }
+
+    it('refuses an outsider claim, and a stale claimed_by grants nothing', async () => {
+      const taskId = await seed({ roles: [adminRole] });
+      await expectRefused('claim', tech, taskId);
+
+      // Claims taken before the fix, both still claimed and released.
+      for (const status of [WorkflowTaskStatus.CLAIMED, WorkflowTaskStatus.PENDING]) {
+        const stale = await seed({ roles: [adminRole], status, claimedBy: tech.user_id });
+        await expectRefused('read', tech, stale);
+        await expectRefused('submit', tech, stale);
+        await expectRefused('unclaim', tech, stale);
+        const list = await getUserTasksForApi(tech, tenantId, { status: ALL_STATUSES });
+        expect(list.tasks.map((t) => t.taskId)).not.toContain(stale);
+      }
+    });
+
+    it('keeps the first response when a task is submitted twice', async () => {
+      const taskId = await seed({ users: [listed.user_id] });
+      await submitTaskFormForApi(listed, tenantId, { taskId, formData: { answer: 'first' } });
+      const before = await snapshotTask(ctx.db, tenantId, taskId);
+
+      await expect(
+        submitTaskFormForApi(listed, tenantId, { taskId, formData: { answer: 'second' } }),
+      ).rejects.toThrow(/cannot be completed/);
+      expect(await snapshotTask(ctx.db, tenantId, taskId)).toEqual(before);
+      expect(before.task.response_data).toEqual({ answer: 'first' });
+      expect(before.task.completed_by).toBe(listed.user_id);
+    });
+
+    it('refuses dismiss and claim on a closed task without changing it', async () => {
+      const taskId = await seed({ users: [listed.user_id], status: 'cancelled' });
+      const before = await snapshotTask(ctx.db, tenantId, taskId);
+      asSessionUser(listed);
+      await expect(dismissTask(taskId)).rejects.toThrow(/cannot be dismissed/);
+      await expect(claimTaskForApi(listed, tenantId, taskId)).rejects.toThrow(/cannot be claimed/);
+      await expect(
+        submitTaskFormForApi(listed, tenantId, { taskId, formData: {} }),
+      ).rejects.toThrow(/cannot be completed/);
+      expect(await snapshotTask(ctx.db, tenantId, taskId)).toEqual(before);
+    });
+
+    it('requires an acting principal to hold the role of a role-assigned task', async () => {
+      const without = await createActor(ctx.db, tenantId);
+      const inactive = await createActor(ctx.db, tenantId, { roleIds: [adminRole], inactive: true });
+      const withRole = await createActor(ctx.db, tenantId, { roleIds: [adminRole] });
+      const taskId = await seed({ roles: [adminRole] });
+
+      for (const principal of [without.user_id, inactive.user_id, uuidv4()]) {
+        for (const name of ['read', 'submit', 'claim']) {
+          await expectRefused(name, admin, taskId, principal);
+        }
+        const list = await (getUserTasksForApi as any)(admin, tenantId, { status: ALL_STATUSES }, principal);
+        expect(list.tasks.map((t: any) => t.taskId)).not.toContain(taskId);
+      }
+
+      await expect(operations.read(admin, taskId, withRole.user_id)).resolves.toMatchObject({ taskId });
+    });
+
+    it('lets the effective user decide for direct and unassigned tasks under act-as', async () => {
+      const principal = await createActor(ctx.db, tenantId);
+      for (const taskId of [await seed({ users: [listed.user_id] }), await seed({})]) {
+        await expect(operations.read(listed, taskId, principal.user_id)).resolves.toMatchObject({ taskId });
+      }
+    });
+
+    it('treats a service principal using its own key as an eligible caller', async () => {
+      const service = { ...tech, user_type: 'service' } as unknown as IUserWithRoles;
+      await expect(operations.read(service, await seed({}))).resolves.toBeTruthy();
+      await expect(operations.read(service, await seed({ roles: [adminRole] }))).rejects.toThrow(/not found/);
+    });
+
+    it('allows an MSP Admin to read and submit an Admin-role task', async () => {
+      const taskId = await seed({ roles: [adminRole] });
+      await expect(getTaskDetailsForApi(admin, tenantId, taskId)).resolves.toMatchObject({ taskId });
+      await expect(submitTaskFormForApi(admin, tenantId, { taskId, formData: {} })).resolves.toEqual({ success: true });
+    });
+
+    it('allows a directly assigned user to read and submit', async () => {
+      const taskId = await seed({ users: [listed.user_id] });
+      await expect(getTaskDetailsForApi(listed, tenantId, taskId)).resolves.toMatchObject({ taskId });
+      await expect(submitTaskFormForApi(listed, tenantId, { taskId, formData: {} })).resolves.toEqual({ success: true });
+    });
+
+    it('lets another eligible user complete an assigned task someone has claimed', async () => {
+      const taskId = await seed({ roles: [adminRole], status: 'claimed', claimedBy: tech.user_id });
+      await expect(submitTaskFormForApi(admin, tenantId, { taskId, formData: {} })).resolves.toEqual({ success: true });
+    });
+
+    it('allows an internal user to claim, release and submit an unassigned task', async () => {
+      const taskId = await seed({ users: [], roles: [] });
+      await claimTaskForApi(tech, tenantId, taskId);
+      await unclaimTaskForApi(tech, tenantId, taskId);
+      await claimTaskForApi(tech, tenantId, taskId);
+      await expect(submitTaskFormForApi(tech, tenantId, { taskId, formData: {} })).resolves.toEqual({ success: true });
+    });
+
+    it('clears the claim on release and records who completed the task', async () => {
+      const taskId = await seed({});
+      await claimTaskForApi(tech, tenantId, taskId);
+      await expect(getTaskDetailsForApi(listed, tenantId, taskId)).rejects.toThrow(/not found/);
+      await unclaimTaskForApi(tech, tenantId, taskId);
+      const released = await snapshotTask(ctx.db, tenantId, taskId);
+      expect(released.task.claimed_by).toBeNull();
+      expect(released.task.claimed_at).toBeNull();
+
+      await submitTaskFormForApi(tech, tenantId, { taskId, formData: {} });
+      await expect(getTaskDetailsForApi(tech, tenantId, taskId)).resolves.toMatchObject({ completedBy: tech.user_id });
+      await expect(getTaskDetailsForApi(listed, tenantId, taskId)).rejects.toThrow(/not found/);
+    });
+
+    it('lists exactly the tasks it lets the caller open, across the full matrix', async () => {
+      const assignments = {
+        direct: { users: [listed.user_id] },
+        role: { roles: [adminRole] },
+        directAndRole: { users: [listed.user_id], roles: [adminRole] },
+        clientListed: { users: [client.user_id] },
+        unassignedNull: {},
+        unassignedEmpty: { users: [], roles: [] },
+      };
+      const states = {
+        pending: {},
+        pendingStaleClaim: { claimedBy: tech.user_id },
+        claimedByTech: { status: 'claimed', claimedBy: tech.user_id },
+        completedByTech: { status: 'completed', completedBy: tech.user_id },
+      };
+      const without = await createActor(ctx.db, tenantId);
+      const actors: Record<string, { user: IUserWithRoles; as: string; principal?: string }> = {
+        admin: { user: admin, as: 'admin' },
+        adminViaOutsider: { user: admin, as: 'admin', principal: without.user_id },
+        tech: { user: tech, as: 'tech' },
+        listed: { user: listed, as: 'listed' },
+        client: { user: client, as: 'client' },
+      };
+      const eligible: Record<string, string[]> = {
+        direct: ['listed'],
+        role: ['admin'],
+        directAndRole: ['listed', 'admin'],
+        clientListed: [],
+      };
+      const unassigned: Record<string, string[]> = {
+        pending: ['admin', 'tech', 'listed'],
+        pendingStaleClaim: ['admin', 'tech', 'listed'],
+        claimedByTech: ['tech'],
+        completedByTech: ['tech'],
+      };
+
+      const rows: { label: string; taskId: string; allowed: string[] }[] = [];
+      for (const [assignment, assigned] of Object.entries(assignments)) {
+        for (const [state, stateOptions] of Object.entries(states)) {
+          rows.push({
+            label: `${assignment}/${state}`,
+            taskId: await seed({ ...assigned, ...stateOptions }),
+            allowed: eligible[assignment] ?? unassigned[state],
+          });
+        }
+      }
+
+      for (const [actorName, { user, as, principal }] of Object.entries(actors)) {
+        const expected = rows
+          .filter((row) => row.allowed.includes(as))
+          // A principal without the role cannot borrow it from the user it acts as.
+          .filter((row) => !(principal && row.label.match(/^(role|directAndRole)\//)))
+          .map((row) => row.label)
+          .sort();
+        const list = await (getUserTasksForApi as any)(user, tenantId, { status: ALL_STATUSES, pageSize: 100 }, principal);
+        const listedIds = new Set(list.tasks.map((t: any) => t.taskId));
+        const inList = rows.filter((row) => listedIds.has(row.taskId)).map((row) => row.label).sort();
+        const opened: string[] = [];
+        for (const row of rows) {
+          if ((await failureMessage(operations.read(user, row.taskId, principal))) === null) {
+            opened.push(row.label);
+          }
+        }
+        expect.soft(inList, `list for ${actorName}`).toEqual(expected);
+        expect.soft(opened.sort(), `detail for ${actorName}`).toEqual(expected);
+      }
+    });
   });
 });

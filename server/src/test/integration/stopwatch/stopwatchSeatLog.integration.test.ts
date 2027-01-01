@@ -49,6 +49,7 @@ describeDb('stopwatch log for a seat technician (operational) vs an MSP technici
   let seatClientId: string;
   let seatTicketId: string;
   let outsideTicketId: string;
+  let unsharedBoardTicketId: string;
   let seatUser: string;
   let seatSheet: string;
   let mspUser: string;
@@ -107,11 +108,15 @@ describeDb('stopwatch log for a seat technician (operational) vs an MSP technici
     seatTicketId = (await createTicket(db, tenant, { boardId, clientId: seatClientId })).ticketId;
     // Another client's ticket: outside the seat technician's scope.
     outsideTicketId = (await createTicket(db, tenant, { boardId })).ticketId;
+    // The seat client's own ticket, on a board the arrangement does not share.
+    unsharedBoardTicketId = (await createTicket(db, tenant, { boardId: await createBoard(db, tenant, undefined), clientId: seatClientId })).ticketId;
+    // The staffing decision reads real RBAC (the allow-all stub covers only `@alga-psa/auth`).
+    await grantPermissions(db, tenant, seatUser, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
     const periodId = await createPeriod(db, tenant, '2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z');
     seatSheet = await createSheet(db, tenant, periodId, seatUser);
     mspUser = await createUser(db, tenant, { user_type: 'internal' });
     mspSheet = await createSheet(db, tenant, periodId, mspUser);
-    await grantPermissions(db, tenant, mspUser, [{ resource: 'time_entry', action: 'create' }]);
+    await grantPermissions(db, tenant, mspUser, [{ resource: 'time_entry', action: 'create' }, { resource: 'ticket', action: 'read' }]);
     bucket = await seedBucketClient(db, tenant);
     ({ saveTimeEntry, logStopwatchSession } = await import('@alga-psa/scheduling/actions/timeEntryActions'));
   }, 600_000);
@@ -208,6 +213,28 @@ describeDb('stopwatch log for a seat technician (operational) vs an MSP technici
     expect(Array.isArray(res)).toBe(false);
     expect((await entriesFor(seatUser)).length).toBe(before);
     expect((await sessionRow(sessionId)).status).toBe('paused');
+  });
+
+  it('saving seat time staffs the ticket only within the seat scope, advancing the seat work revision', async () => {
+    const revision = async (ticketId: string) =>
+      Number((await tenantDb(db, tenant).table('co_managed_seat_ticket_work').where({ ticket_id: ticketId }).first())?.revision ?? 0);
+    const ticket = (ticketId: string) => tenantDb(db, tenant).table('tickets').where({ ticket_id: ticketId }).first();
+    const save = (ticketId: string) =>
+      saveTimeEntry(drawerEntry(seatUser, seatSheet, ticketId, '2026-11-23T09:00:00.000Z', '2026-11-23T10:00:00.000Z', { entry_id: undefined }))
+        .then((value: any) => value, (error: any) => error);
+
+    await tenantDb(db, tenant).table('tickets').where({ ticket_id: seatTicketId }).update({ assigned_to: null });
+    await actAs(seatUser);
+    const before = await revision(seatTicketId);
+    expect((await save(seatTicketId)).entry_id).toBeTruthy();
+    expect((await ticket(seatTicketId)).assigned_to).toBe(seatUser);
+    expect(await revision(seatTicketId)).toBe(before + 1);
+
+    for (const ticketId of [outsideTicketId, unsharedBoardTicketId]) {
+      expect((await save(ticketId)).entry_id).toBeUndefined();
+      expect((await ticket(ticketId)).assigned_to).toBeNull();
+      expect(await entriesFor(seatUser).where({ work_item_id: ticketId })).toHaveLength(0);
+    }
   });
 
   it('an MSP technician on the same path still records commercial time and must name a service', async () => {

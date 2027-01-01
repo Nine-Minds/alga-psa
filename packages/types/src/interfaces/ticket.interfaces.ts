@@ -178,7 +178,20 @@ export interface ITicketListViewSummary {
   count: number;
 }
 
+export type TicketReportScope = 'client' | 'roster';
+
+export type TicketStat = 'open' | 'unassigned' | 'slaAtRisk' | 'slaBreached' | 'awaitingCustomer';
+
+export interface TicketStats {
+  asOf: string;
+  counts: Record<TicketStat, number>;
+}
+
 export interface ITicketListFilters {
+  invalidReportLink?: boolean;
+  reportScope?: TicketReportScope;
+  reportWhere?: PredicateGroup;
+  quickStat?: { key: TicketStat; asOf?: string };
   boardId?: string;                   // Legacy single-board include (deep links)
   boardIds?: string[];                // Boards to include ('no-board' sentinel matches tickets with no board)
   excludeBoardIds?: string[];         // Boards to exclude ('no-board' sentinel excludes tickets with no board)

@@ -1645,7 +1645,8 @@
       "noChecklistPrefix": "Ten plan nie ma listy kontrolnej —",
       "addStepsLink": "dodaj kroki w zasobie",
       "noChecklistSuffix": "jako wskazówki dla techników.",
-      "timeline": "Oś czasu"
+      "timeline": "Oś czasu",
+      "ticketRestricted": "Powiązano zgłoszenie, ale nie masz do niego dostępu."
     },
     "timeline": {
       "created": "Utworzono wystąpienie",
@@ -2126,7 +2127,10 @@
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta.",
       "mspDefaultCompanyMissing": "Nie można zapisać zasobu należącego do MSP, ponieważ ta organizacja nie ma skonfigurowanej domyślnej firmy.",
       "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy.",
-      "softwareChangesPaused": "Zmiany w oprogramowaniu są wstrzymane, dopóki administrator nie dokończy aktualizacji."
+      "softwareChangesPaused": "Zmiany w oprogramowaniu są wstrzymane, dopóki administrator nie dokończy aktualizacji.",
+      "ticketUpdateDenied": "Nie masz uprawnień do aktualizowania tego zgłoszenia.",
+      "projectUpdateDenied": "Nie masz uprawnień do aktualizowania tego projektu.",
+      "removeLinkDenied": "Nie masz uprawnień do usunięcia tego powiązania zasobu."
     },
     "assetGroup": {
       "not_found": "Nie znaleziono grupy zasobów.",
@@ -3146,5 +3150,10 @@
     "loadError": "Nie można załadować rejestru wydań.",
     "exportFailed": "Nie można wyeksportować rejestru wydań.",
     "exportTruncated": "Wyeksportowano tylko pierwsze {{cap}} z {{total}} wydań. Zawęź filtry, aby wyeksportować resztę."
+  },
+  "assetTagPreview": {
+    "loading": "Wczytywanie następnej etykiety…",
+    "notAllowed": "Nie masz uprawnień do tworzenia zasobów dla tego klienta.",
+    "failed": "Nie udało się wczytać następnej etykiety."
   }
 }

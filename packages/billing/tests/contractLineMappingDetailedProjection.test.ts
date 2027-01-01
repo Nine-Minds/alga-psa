@@ -97,6 +97,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+vi.mock('@alga-psa/shared/billingClients/bundledServiceRateRule', () => ({
+  listIgnoredBundledServiceRates: async () => new Map(),
+}));
+
 vi.mock('../src/lib/authHelpers', () => ({
   getAnalyticsAsync: vi.fn(),
 }));

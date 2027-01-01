@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Este plano não tem lista de verificação —",
       "addStepsLink": "adicione etapas no ativo",
       "noChecklistSuffix": "para orientar os técnicos.",
-      "timeline": "Linha do tempo"
+      "timeline": "Linha do tempo",
+      "ticketRestricted": "Há um ticket vinculado, mas você não tem acesso a ele."
     },
     "timeline": {
       "created": "Ocorrência criada",
@@ -2124,7 +2125,10 @@
       "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
       "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
       "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa.",
-      "softwareChangesPaused": "As alterações de software estão pausadas até que um administrador conclua a atualização."
+      "softwareChangesPaused": "As alterações de software estão pausadas até que um administrador conclua a atualização.",
+      "ticketUpdateDenied": "Você não tem permissão para atualizar este ticket.",
+      "projectUpdateDenied": "Você não tem permissão para atualizar este projeto.",
+      "removeLinkDenied": "Você não tem permissão para remover este vínculo do ativo."
     },
     "assetGroup": {
       "not_found": "Grupo de ativos não encontrado.",
@@ -3138,5 +3142,10 @@
     "loadError": "Não foi possível carregar o registro de entregas.",
     "exportFailed": "Não foi possível exportar o registro de entregas.",
     "exportTruncated": "Apenas as primeiras {{cap}} de {{total}} entregas foram exportadas. Restrinja os filtros para exportar as demais."
+  },
+  "assetTagPreview": {
+    "loading": "Carregando a próxima etiqueta…",
+    "notAllowed": "Você não tem permissão para criar ativos para este cliente.",
+    "failed": "Não foi possível carregar a próxima etiqueta."
   }
 }
