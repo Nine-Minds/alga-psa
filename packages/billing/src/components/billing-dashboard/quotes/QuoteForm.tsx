@@ -42,6 +42,7 @@ import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
 import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
 import { useQuoteDraftTax } from './useQuoteDraftTax';
+import { buildQuoteHeaderPayload, buildQuoteSaveItems, hasTermsContent, quoteDraftFingerprint, savedQuoteTotals, savedRowTaxById, type QuoteEditorDraft } from './quoteSavedFigures';
 import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
   pickDefaultLocation,
@@ -60,7 +61,7 @@ import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { getQuoteValidityDays } from '../../../constants/billing';
-import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { isPendingOptional, isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 import { normalizeCatalogDescription } from '../../../lib/quoteItemCatalogDescription';
 
 // Cadence key -> the `quoteForm.sidebar.cadence.*` leaf. Unknown cadences fall
@@ -158,9 +159,6 @@ const seedTermsBlocks = (block: unknown, text?: string | null): PartialBlock[] =
   }
   return termsBlocksFromLegacyText(text);
 };
-
-const hasTermsContent = (blocks: PartialBlock[]): boolean =>
-  flattenBlockContentToPlainText(blocks).trim().length > 0;
 
 const toDateInputValue = (value?: string | Date | null): string => {
   if (!value) return '';
@@ -288,6 +286,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
+  // The form as last loaded or saved; differing from it means unsaved changes.
+  const [savedDraft, setSavedDraft] = useState<QuoteEditorDraft | null>(null);
   const newRecordCrumb = isTemplate
     ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
     : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
@@ -532,10 +532,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           );
         }
 
-        setQuote(quote);
-        setIsTemplate(quote.is_template === true);
-        setDocumentTemplateId(quote.template_id || '');
-        setForm({
+        const loadedForm: QuoteFormState = {
           client_id: quote.client_id || '',
           contact_id: quote.contact_id || '',
           // A quote has no column recording its source business template, so in
@@ -552,13 +549,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           client_notes: quote.client_notes || '',
           terms_and_conditions: quote.terms_and_conditions || '',
           currency_code: quote.currency_code || tenantCurrency,
+        };
+        const loadedTerms = seedTermsBlocks(quote.terms_and_conditions_block, quote.terms_and_conditions);
+        const loadedItems = (quote.quote_items || []).map(createDraftQuoteItemFromQuoteItem);
+        setQuote(quote);
+        setIsTemplate(quote.is_template === true);
+        setDocumentTemplateId(quote.template_id || '');
+        setForm(loadedForm);
+        setSavedDraft({
+          form: loadedForm,
+          termsBlock: loadedTerms,
+          items: loadedItems,
+          documentTemplateId: quote.template_id || '',
+          isTemplate: quote.is_template === true,
         });
         // Edit mode never re-defaults: the persisted currency is authoritative
         // and is labeled as saved (on the quote or on the template).
         setCurrencySource(quote.is_template === true ? 'saved_template' : 'saved');
-        setTermsBlock(seedTermsBlocks(quote.terms_and_conditions_block, quote.terms_and_conditions));
+        setTermsBlock(loadedTerms);
         setTermsEditorKey((key) => key + 1);
-        setLineItems((quote.quote_items || []).map(createDraftQuoteItemFromQuoteItem));
+        setLineItems(loadedItems);
         setPersistedQuoteItemIds((quote.quote_items || []).map((item) => item.quote_item_id));
         setLastSavedAt(quote.updated_at || quote.created_at || null);
       } else {
@@ -590,6 +600,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           valid_until: validUntil.toISOString().slice(0, 10),
         });
         setCurrencySource(initialClient ? 'client' : 'tenant');
+        setSavedDraft(null);
         setTermsBlock(termsBlocksFromLegacyText(''));
         setLineItems([]);
         setPersistedQuoteItemIds([]);
@@ -626,43 +637,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
     return contacts.filter((contact) => contact.client_id === form.client_id);
   }, [contacts, form.client_id]);
-
-  // Tax and totals come from the server's tax engine (caps, brackets, composite
-  // rates, unresolved regions), debounced on every line-item change. The browser
-  // computes no tax: while a request is in flight the last engine result stays
-  // on screen (dimmed), and before the first one arrives a placeholder shows.
-  const draftTax = useQuoteDraftTax({
-    items: lineItems,
-    clientId: form.client_id || null,
-    quoteId: isEditMode ? quoteId : null,
-    quoteDate: form.quote_date || null,
-    currencyCode: form.currency_code || null,
-    enabled: !isLoading,
-  });
-  // A failed engine call leaves the previous result in the hook. The screen must
-  // not read it: every engine-backed figure (totals, optional total, per-row tax
-  // for badges and the totals note) derives from this one usable result.
-  const draftTaxFailed = Boolean(draftTax.error);
-  const usableDraftTax = draftTax.result && !draftTaxFailed ? draftTax.result : null;
-  const draftTotals = usableDraftTax?.totals ?? null;
-  const draftRowTaxById = usableDraftTax?.rows ?? null;
-
-  // Derived: recurring per-month figure after the shared discount allocation,
-  // expressed in the quote's minor currency units. Used for the sidebar "$X
-  // recurring / month" hint. Discounts aimed at monthly recurring services
-  // reduce the figure; mixed billing frequencies reduce only their own
-  // monthly rows through the allocation.
-  const recurringMonthlySubtotal = useMemo(
-    () => calculateDraftMonthlyRecurringNet(lineItems),
-    [lineItems],
-  );
-
-  // Per-cadence required nets and optional add-on totals, so the editor
-  // summary shows the same cadence bands the grouped PDF renders.
-  const cadenceSummary = useMemo(
-    () => calculateDraftCadenceSummary(lineItems),
-    [lineItems],
-  );
 
   const { client: selectedClient, prime: primeSelectedClient } = useBillingClient(form.client_id || null);
 
@@ -701,10 +675,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         return t('quoteForm.essentials.currencySource.tenant', { defaultValue: 'Tenant default' });
     }
   }, [currencySource, selectedClient, selectedSourceTemplate, t]);
-
-  const lineItemCount = lineItems.filter((i) => !i.is_discount).length;
-  const hasRecurring = lineItems.some((i) => i.is_recurring && !i.is_discount);
-  const hasOneTime = lineItems.some((i) => !i.is_recurring && !i.is_discount);
 
   const handleChange = (field: keyof QuoteFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -816,27 +786,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     try {
       setIsSaving(true);
 
-      const payload = {
-        client_id: form.client_id || null,
-        contact_id: form.contact_id || null,
-        title: form.title,
-        description: form.description || null,
-        quote_date: form.quote_date || null,
-        valid_until: form.valid_until || null,
-        po_number: form.po_number || null,
-        recurring_section_title: form.recurring_section_title.trim() || null,
-        onetime_section_title: form.onetime_section_title.trim() || null,
-        client_notes: form.client_notes || null,
-        terms_and_conditions: form.terms_and_conditions || null,
-        terms_and_conditions_block: hasTermsContent(termsBlock) ? termsBlock : null,
-        subtotal: 0,
-        discount_total: 0,
-        tax: 0,
-        total_amount: 0,
-        currency_code: form.currency_code,
-        is_template: isTemplate,
-        template_id: documentTemplateId || null,
-      };
+      const submitted: QuoteEditorDraft = { form, termsBlock, items: lineItems, documentTemplateId, isTemplate };
+      const payload = buildQuoteHeaderPayload(submitted);
 
       let result: IQuote | { permissionError: string } | null;
 
@@ -846,11 +797,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const keptItemIds = new Set(lineItems.map((item) => item.quote_item_id));
         result = await saveQuoteWithItems(quoteId, {
           quote: payload as Partial<IQuote>,
-          items: lineItems.map((item) => ({
-            ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
-            ...(item.quote_item_id ? { quote_item_id: item.quote_item_id } : { service_id: item.service_id ?? null }),
-            local_id: item.local_id,
-          })),
+          items: buildQuoteSaveItems(lineItems),
           removed_item_ids: persistedQuoteItemIds.filter((itemId) => !keptItemIds.has(itemId)),
         });
       } else if (form.source_template_id) {
@@ -954,6 +901,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setLineItems(nextLineItems);
       setPersistedQuoteItemIds(nextLineItems.map((item) => item.quote_item_id).filter((value): value is string => Boolean(value)));
       setLastSavedAt(new Date().toISOString());
+      if (isEditMode) {
+        // The save recalculated the quote: take its figures from what was stored.
+        const stored = result;
+        setQuote((current) => ({ ...current, ...stored }));
+        setSavedDraft({ ...submitted, items: nextLineItems });
+      }
 
       onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (submitError) {
@@ -998,6 +951,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     </>
   ) : null;
 
+  // A workflow action can return the header row alone; the loaded lines still stand.
+  const applyWorkflowQuote = (updated: IQuote) => {
+    setQuote((current) => ({ ...updated, quote_items: updated.quote_items ?? current?.quote_items }));
+  };
+
   const runWorkflowAction = async (
     label: string,
     action: () => Promise<IQuote | { permissionError: string }>,
@@ -1011,7 +969,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
       }
-      setQuote(result as IQuote);
+      applyWorkflowQuote(result as IQuote);
       if (options?.notifyStatusChanged) {
         // Isolate a parent-refresh failure: the status mutation already
         // succeeded, so a list refetch error must not render as a failed
@@ -1320,7 +1278,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         setQuote(updatedQuote && !isActionPermissionError(updatedQuote) ? updatedQuote : null);
         setNotice(t('quoteForm.alerts.converted', { defaultValue: 'Quote converted' }));
       } else if (target === 'contract') {
-        setQuote(result.quote);
+        applyWorkflowQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftContract', {
             defaultValue: 'Created draft contract {{name}}.',
@@ -1328,7 +1286,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           }),
         );
       } else if (target === 'invoice') {
-        setQuote(result.quote);
+        applyWorkflowQuote(result.quote);
         const message = t('quoteForm.notices.createdDraftInvoice', {
           defaultValue: 'Created draft invoice {{name}}.',
           name: result.invoice.invoice_number,
@@ -1336,7 +1294,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         setNotice(message);
         toast.success(message);
       } else {
-        setQuote(result.quote);
+        applyWorkflowQuote(result.quote);
         setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
           t('quoteDetail.notices.createdSalesOrder', {
@@ -1367,6 +1325,75 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       : formatLocalizedCurrency(minorUnits / 100, form.currency_code || 'USD');
 
   const isReadOnly = isEditMode && !isTemplate && quoteStatus !== 'draft';
+
+  const defaultLocationId = locationsReady
+    ? (pickDefaultLocation(clientLocations)?.location_id ?? null)
+    : null;
+  const hasUnsavedChanges = useMemo(
+    () => savedDraft !== null
+      && quoteDraftFingerprint({ form, termsBlock, items: lineItems, documentTemplateId, isTemplate }, defaultLocationId)
+        !== quoteDraftFingerprint(savedDraft, defaultLocationId),
+    [savedDraft, form, termsBlock, lineItems, documentTemplateId, isTemplate, defaultLocationId],
+  );
+  // The saved quote's figures stand while it is locked or unchanged. A changed
+  // draft, a new quote and a template show the calculated preview instead.
+  const storedQuote = isEditMode && !isTemplate ? quote : null;
+  const showsSavedFigures = storedQuote !== null && (isReadOnly || !hasUnsavedChanges);
+
+  // A locked quote shows its saved lines; unsaved edits are kept, not displayed.
+  const savedItems = useMemo(
+    () => (isReadOnly && hasUnsavedChanges ? quote?.quote_items?.map(createDraftQuoteItemFromQuoteItem) : undefined),
+    [isReadOnly, hasUnsavedChanges, quote],
+  );
+  const displayedItems = savedItems ?? lineItems;
+  const lineItemCount = displayedItems.filter((i) => !i.is_discount).length;
+  const hasRecurring = displayedItems.some((i) => i.is_recurring && !i.is_discount);
+  const hasOneTime = displayedItems.some((i) => !i.is_recurring && !i.is_discount);
+
+  // Calculated tax and totals come from the server's tax engine (caps, brackets,
+  // composite rates, unresolved regions), debounced on every change. The browser
+  // computes no tax. Beside saved figures it is only asked for what is not saved:
+  // the "if selected" amount of optional lines.
+  const calculatedForm = savedItems && savedDraft ? savedDraft.form : form;
+  const draftTax = useQuoteDraftTax({
+    items: displayedItems,
+    clientId: calculatedForm.client_id || null,
+    quoteId: isEditMode ? quoteId : null,
+    quoteDate: calculatedForm.quote_date || null,
+    currencyCode: calculatedForm.currency_code || null,
+    enabled: !isLoading && (!showsSavedFigures || displayedItems.some((item) => !item.is_discount && isPendingOptional(item))),
+    scope: showsSavedFigures ? 'saved' : 'preview',
+  });
+  // A failed engine call leaves the previous result in the hook. The screen must
+  // not read it: every calculated figure derives from this one usable result.
+  const usableDraftTax = draftTax.result && !draftTax.error ? draftTax.result : null;
+  const previewFailed = !showsSavedFigures && Boolean(draftTax.error);
+  const previewPending = !showsSavedFigures && !draftTax.error && (draftTax.isLoading || !draftTax.result);
+  // Until the first preview of a saved draft arrives, its saved figures stay up.
+  const savedSource = showsSavedFigures || (storedQuote && !draftTax.result && !draftTax.error) ? storedQuote : null;
+  const savedTotals = savedSource ? savedQuoteTotals(savedSource) : null;
+  const shownRowTaxById = savedSource
+    ? savedRowTaxById(savedSource.quote_items ?? [])
+    : (usableDraftTax?.rows ?? null);
+  // The currency the displayed lines were saved in may differ from an unsaved pick.
+  const linesCurrencyCode = (savedItems && quote?.currency_code) || form.currency_code;
+
+  // Derived: recurring per-month figure after the shared discount allocation,
+  // expressed in the quote's minor currency units. Used for the sidebar "$X
+  // recurring / month" hint. Discounts aimed at monthly recurring services
+  // reduce the figure; mixed billing frequencies reduce only their own
+  // monthly rows through the allocation.
+  const recurringMonthlySubtotal = useMemo(
+    () => calculateDraftMonthlyRecurringNet(displayedItems),
+    [displayedItems],
+  );
+
+  // Per-cadence required nets and optional add-on totals, so the editor
+  // summary shows the same cadence bands the grouped PDF renders.
+  const cadenceSummary = useMemo(
+    () => calculateDraftCadenceSummary(displayedItems),
+    [displayedItems],
+  );
 
   // +Add-location handler moved into the line-items toolbar. Seed an empty
   // second group so the user can pick a location before adding any items.
@@ -1669,35 +1696,40 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // ---------------------------------------------------------------------------
 
   const PENDING_TAX_PLACEHOLDER = '—';
-  // A figure resting on a price the user cannot read shows as hidden, whatever
-  // the engine returned for it. Otherwise, until there is a usable engine result
-  // (none yet, or the last call failed) engine figures show the placeholder; a
-  // failure also shows an alert.
-  const hiddenTotals = resolveDraftHiddenTotals(lineItems);
-  const formatEngineMoney = (figure: keyof typeof hiddenTotals, prefix = ''): string => {
-    if (hiddenTotals[figure]) return hiddenAmountLabel;
-    return draftTotals
-      ? `${prefix}${formatDraftQuoteMoney(draftTotals[figure], form.currency_code)}`
-      : PENDING_TAX_PLACEHOLDER;
+  // Saved figures show as stored; one the user cannot read is absent. In a
+  // preview, a figure resting on a price the user cannot read shows as hidden,
+  // whatever the engine returned for it. Otherwise, until there is a usable
+  // engine result (none yet, or the last call failed) engine figures show the
+  // placeholder; a failure also shows an alert.
+  const hiddenTotals = resolveDraftHiddenTotals(displayedItems);
+  const shownTotals = savedTotals ?? usableDraftTax?.totals ?? null;
+  const shownCurrencyCode = savedSource?.currency_code || form.currency_code;
+  type TotalFigure = 'subtotal' | 'discount_total' | 'tax' | 'total_amount';
+  const formatTotal = (figure: TotalFigure, prefix = ''): string => {
+    if (!savedTotals && hiddenTotals[figure]) return hiddenAmountLabel;
+    if (!shownTotals) return PENDING_TAX_PLACEHOLDER;
+    const amount = shownTotals[figure];
+    return amount === undefined ? hiddenAmountLabel : `${prefix}${formatDraftQuoteMoney(amount, shownCurrencyCode)}`;
   };
   const formatDraftFigure = (minorUnits: number | null) =>
-    minorUnits === null ? hiddenAmountLabel : formatDraftQuoteMoney(minorUnits, form.currency_code);
+    minorUnits === null ? hiddenAmountLabel : formatDraftQuoteMoney(minorUnits, linesCurrencyCode);
   const hasFigure = (minorUnits: number | null) => minorUnits === null || minorUnits > 0;
 
-  const formattedTotal = formatEngineMoney('total_amount');
-  const formattedSubtotal = formatEngineMoney('subtotal');
-  const formattedDiscount = formatEngineMoney(
-    'discount_total',
-    draftTotals && draftTotals.discount_total > 0 ? '−' : '',
-  );
-  const formattedTax = formatEngineMoney('tax');
+  const formattedTotal = formatTotal('total_amount');
+  const formattedSubtotal = formatTotal('subtotal');
+  const formattedDiscount = formatTotal('discount_total', (shownTotals?.discount_total ?? 0) > 0 ? '−' : '');
+  const formattedTax = formatTotal('tax');
   const formattedRecurringMonthly = hasFigure(recurringMonthlySubtotal)
     ? formatDraftFigure(recurringMonthlySubtotal)
     : null;
   // No row at all (rather than a placeholder) without a usable result or optional total.
-  const formattedOptionalTotal = hiddenTotals.optional_total || (draftTotals && draftTotals.optional_total > 0)
-    ? formatEngineMoney('optional_total')
-    : null;
+  const optionalTotal = usableDraftTax?.totals.optional_total;
+  const formattedOptionalTotal = hiddenTotals.optional_total
+    // Beside saved figures a failed estimate just drops its row.
+    ? (showsSavedFigures && draftTax.error ? null : hiddenAmountLabel)
+    : optionalTotal && optionalTotal > 0
+      ? formatDraftQuoteMoney(optionalTotal, calculatedForm.currency_code)
+      : null;
   const formattedCadenceSummary = cadenceSummary
     .filter((entry) => hasFigure(entry.net))
     .map((entry) => ({
@@ -1918,7 +1950,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </div>
           )}
       >
-        {!isReadOnly && !isTemplate && usableDraftTax?.tax_area_changes && (
+        {!isReadOnly && !isTemplate && !showsSavedFigures && usableDraftTax?.tax_area_changes && (
           <QuoteTaxAreaNotice
             changes={usableDraftTax.tax_area_changes}
             clientName={selectedClient?.client_name ?? t('quoteForm.taxAreas.newClient', { defaultValue: 'the new client' })}
@@ -1933,16 +1965,16 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           />
         )}
         <QuoteLineItemsEditor
-          items={lineItems}
-          currencyCode={form.currency_code}
+          items={displayedItems}
+          currencyCode={linesCurrencyCode}
           taxRegionNames={taxRegionNames}
-          rowTaxById={draftRowTaxById}
+          rowTaxById={shownRowTaxById}
           onChange={setLineItems}
           lineImages={lineImages}
           disabled={isSaving || isReadOnly}
           locations={clientLocations}
-          showLocationGroups={showLocationGroups}
-          extraGroupLocationIds={extraGroupLocationIds}
+          showLocationGroups={showLocationGroups || (savedItems !== undefined && collectDistinctLocationIds(savedItems).length >= 2)}
+          extraGroupLocationIds={savedItems ? [] : extraGroupLocationIds}
           onAddLocationGroup={
             !isTemplate && !isReadOnly ? handleAddLocationGroup : undefined
           }
@@ -2108,12 +2140,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         <BentoTile id="quote-form-total" title={t('quoteForm.sidebar.quoteTotal', { defaultValue: 'Quote total' })}>
           <div
             id="quote-form-sidebar-total"
-            className={`text-2xl font-semibold${draftTax.isLoading ? ' opacity-60' : ''}`}
-            aria-busy={draftTax.isLoading}
+            className={`text-2xl font-semibold${previewPending ? ' opacity-60' : ''}`}
+            aria-busy={previewPending}
           >
             {formattedTotal}
           </div>
-          {draftTaxFailed && (
+          {previewFailed && (
             <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-head">
               <AlertDescription>
                 {t('quoteForm.sidebar.totalsError', {
@@ -2140,7 +2172,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
               <dd>{formattedTax}</dd>
             </div>
-            <QuoteTaxUnresolvedNote items={lineItems} rowTaxById={draftRowTaxById} />
+            <QuoteTaxUnresolvedNote items={displayedItems} rowTaxById={shownRowTaxById} />
             {formattedCadenceSummary.map((entry) => (
               <div key={entry.cadence_key} className="flex items-center justify-between">
                 <dt className="text-muted-foreground">

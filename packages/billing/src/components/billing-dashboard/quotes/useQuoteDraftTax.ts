@@ -16,6 +16,11 @@ export interface UseQuoteDraftTaxParams {
   currencyCode?: string | null;
   /** Skip the server call (e.g. while the form is still loading). */
   enabled?: boolean;
+  /**
+   * What the figures are for. A result or error is only returned to the scope
+   * that asked for it, and changing scope asks again.
+   */
+  scope?: string;
 }
 
 export interface UseQuoteDraftTaxState {
@@ -25,6 +30,8 @@ export interface UseQuoteDraftTaxState {
   isLoading: boolean;
   error: string | null;
 }
+
+const IDLE: UseQuoteDraftTaxState = { result: null, isLoading: false, error: null };
 
 /**
  * The editor's tax and totals, asked of the server's tax engine whenever the
@@ -39,8 +46,9 @@ export function useQuoteDraftTax({
   quoteDate,
   currencyCode,
   enabled = true,
+  scope = '',
 }: UseQuoteDraftTaxParams): UseQuoteDraftTaxState {
-  const [state, setState] = useState<UseQuoteDraftTaxState>({ result: null, isLoading: false, error: null });
+  const [state, setState] = useState<UseQuoteDraftTaxState & { scope: string }>({ ...IDLE, scope });
   const latestRequest = useRef(0);
 
   const input = useMemo<QuoteDraftTaxInput>(
@@ -56,9 +64,13 @@ export function useQuoteDraftTax({
   const inputKey = useMemo(() => JSON.stringify(input), [input]);
 
   useEffect(() => {
-    if (!enabled) return;
+    // Also supersedes a request already on its way.
     const requestId = ++latestRequest.current;
-    setState((current) => ({ ...current, isLoading: true }));
+    if (!enabled) {
+      setState({ ...IDLE, scope });
+      return;
+    }
+    setState((current) => ({ ...(current.scope === scope ? current : IDLE), scope, isLoading: true }));
     const handle = setTimeout(async () => {
       try {
         const response = await calculateQuoteDraftTax(JSON.parse(inputKey) as QuoteDraftTaxInput);
@@ -67,7 +79,7 @@ export function useQuoteDraftTax({
           setState((current) => ({ ...current, isLoading: false, error: 'Failed to calculate tax' }));
           return;
         }
-        setState({ result: response, isLoading: false, error: null });
+        setState({ result: response, isLoading: false, error: null, scope });
       } catch (error) {
         if (requestId !== latestRequest.current) return;
         setState((current) => ({
@@ -78,7 +90,10 @@ export function useQuoteDraftTax({
       }
     }, QUOTE_DRAFT_TAX_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [inputKey, enabled]);
+  }, [inputKey, enabled, scope]);
 
-  return state;
+  // The effect has not caught up on the render that turns it off or changes scope.
+  if (!enabled) return IDLE;
+  if (state.scope !== scope) return { ...IDLE, isLoading: true };
+  return { result: state.result, isLoading: state.isLoading, error: state.error };
 }

@@ -112,6 +112,45 @@ describe('useQuoteDraftTax', () => {
     expect(hook.current.isLoading).toBe(false);
   });
 
+  it('turned off, drops a late response and clears the old result', async () => {
+    calculateQuoteDraftTax.mockResolvedValueOnce(result(3500, 113500));
+    const { result: hook, rerender } = renderHook(
+      ({ price, enabled }) => useQuoteDraftTax({ items: [item({ unit_price: price })], clientId: 'c1', currencyCode: 'USD', enabled }),
+      { initialProps: { price: 100000, enabled: true } },
+    );
+    await flush();
+
+    const slow = deferred<ReturnType<typeof result>>();
+    calculateQuoteDraftTax.mockReturnValueOnce(slow.promise);
+    rerender({ price: 200000, enabled: true });
+    await flush();
+
+    rerender({ price: 200000, enabled: false });
+    expect(hook.current).toEqual({ result: null, isLoading: false, error: null });
+    await act(async () => { slow.resolve(result(1, 2)); });
+    expect(hook.current).toEqual({ result: null, isLoading: false, error: null });
+  });
+
+  it('never hands one scope the result or error of another', async () => {
+    calculateQuoteDraftTax.mockResolvedValueOnce(result(3500, 113500));
+    const { result: hook, rerender } = renderHook(
+      ({ scope }) => useQuoteDraftTax({ items: [item()], clientId: 'c1', currencyCode: 'USD', scope }),
+      { initialProps: { scope: 'saved' } },
+    );
+    await flush();
+    expect(hook.current.result?.totals.total_amount).toBe(113500);
+
+    calculateQuoteDraftTax.mockRejectedValueOnce(new Error('boom'));
+    rerender({ scope: 'preview' });
+    expect(hook.current).toEqual({ result: null, isLoading: true, error: null });
+    await flush();
+    expect(hook.current.error).toBe('boom');
+    expect(hook.current.result).toBeNull();
+
+    rerender({ scope: 'saved' });
+    expect(hook.current.error).toBeNull();
+  });
+
   describe('failures', () => {
     const props = (price: number) => ({ items: [item({ unit_price: price })], clientId: 'c1', currencyCode: 'USD' });
 

@@ -1065,6 +1065,8 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
 
   it('shows no notice and keeps every saved area when the client is unchanged', async () => {
     const view = await renderSaved();
+    // An unchanged draft shows its saved figures; any edit asks for a preview.
+    fireEvent.change(view.getByDisplayValue('Saved draft'), { target: { value: 'Renamed draft' } });
     await waitFor(() => expect(actionMocks.calculateQuoteDraftTax).toHaveBeenCalled());
     expect(view.container.textContent).not.toContain('Tax area changed');
     expect(document.getElementById('quote-tax-areas-use-client')).toBeNull();
