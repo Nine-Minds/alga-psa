@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { resolveCreditDrawdownPolicy, type CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import { buildCreditNoteAppliedPayload } from '@alga-psa/workflow-streams';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { scopeCreditsToInvoice } from '../lib/creditBalance';
+import { restrictRefundCreditEligibility, scopeCreditsToInvoice } from '../lib/creditBalance';
 import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import Invoice from '../models/invoice';
@@ -354,7 +354,7 @@ async function resolveCreditSyncEnqueueDecision(
  * ineligible). Eligibility is computed from stored charge totals (tax included,
  * per charge) — no proportional tax attribution is attempted.
  */
-async function computeEligibleCreditAmount(
+export async function computeEligibleCreditAmount(
     trx: Knex.Transaction,
     tenant: string,
     invoiceId: string,

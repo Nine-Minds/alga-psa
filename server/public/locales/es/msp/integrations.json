@@ -3053,7 +3053,7 @@
         },
         "preview": {
           "summary": "Se encontraron {{total}} elementos de QuickBooks para la empresa conectada (realm {{realm}}): {{create}} por crear, {{update}} por actualizar, {{link}} por vincular y {{skip}} por omitir. Aún no se escribió ningún dato.",
-          "costsHidden": "Tus permisos ocultan la información de costes en esta vista previa.",
+          "costsHidden": "Sus permisos ocultan la información de costos en esta vista previa.",
           "groups": {
             "create": "Por crear",
             "update": "Por actualizar",

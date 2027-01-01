@@ -9,13 +9,14 @@ import { generateInvoiceNumber } from './invoiceGeneration';
 import { Knex } from 'knex';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
-import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '../lib/creditBalance';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility, scopeCreditsToInvoice } from '../lib/creditBalance';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import {
     applyCreditToInvoiceInternal,
+    computeEligibleCreditAmount,
     DIRECT_COLLECTION_IN_PROGRESS,
     positiveCreditRequestError,
     refundCreditPrecisionError,
@@ -35,7 +36,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
     buildCreditNoteCreatedPayload,
 } from '@alga-psa/workflow-streams';
-import { canApplyRefundCredit } from '../lib/refundCreditApplication';
+import { canApplyRefundCredit, hasAppliedRefundCredit } from '../lib/refundCreditApplication';
 import {
     isAlgaPayDelegationBlockedError,
 } from '../services/algapay/delegationMutationGuard';

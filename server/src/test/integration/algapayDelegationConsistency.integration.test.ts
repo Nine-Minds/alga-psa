@@ -1633,13 +1633,14 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     const charge = await db('invoice_charges')
       .where({ tenant, invoice_id: invoiceId })
       .first();
+    const mappedInvoiceId = 'ext-QBO-TAX-BLOCK-1';
     await db('tenant_external_entity_mappings').insert({
       id: randomUUID(),
       tenant,
       alga_entity_type: 'invoice',
       alga_entity_id: invoiceId,
       integration_type: 'quickbooks_online',
-      external_entity_id: 'QBO-TAX-BLOCK-1',
+      external_entity_id: mappedInvoiceId,
       external_realm_id: 'realm-tax-1',
       sync_status: 'synced',
       created_at: host.clock.now(),
@@ -1651,7 +1652,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     vi.spyOn(qboAdapter, 'fetchExternalInvoice').mockResolvedValue({
       success: true,
       invoice: {
-        externalInvoiceId: 'ext-QBO-TAX-BLOCK-1',
+        externalInvoiceId: mappedInvoiceId,
         externalInvoiceRef: 'QBO-TAX-BLOCK-1',
         status: 'synced',
         totalTax: 1_500,

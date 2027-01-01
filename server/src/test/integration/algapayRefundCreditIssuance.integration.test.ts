@@ -46,6 +46,11 @@ vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
     resource !== 'credit' || action !== 'update' || allowCreditUpdate.value,
 }));
 
+vi.mock('../../lib/auth/rbac', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  hasPermission: (await import('@alga-psa/auth/rbac')).hasPermission,
+}));
+
 const date = '2026-01-01T12:00:00Z';
 const currency = 'CAD';
 const transactionRef = 'settled-transaction';
