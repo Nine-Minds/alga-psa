@@ -325,7 +325,7 @@ export class InvoiceEmailHandler {
           }
 
           // Resume any progress left unfinished by an acknowledged replay.
-          const unfinishedDetails = acknowledgedRecord
+          const unfinishedDetails: Array<{ detail_id: string; step_name: string }> = acknowledgedRecord
             ? await tenantDb(knex, tenantId).table('job_details')
                 .where({ job_id: jobServiceId })
                 .whereRaw("metadata->>'invoiceId' = ?", [invoiceId])
