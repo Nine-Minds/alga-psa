@@ -12,10 +12,13 @@
  */
 
 import type { Knex } from 'knex';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import type { IContract } from '@alga-psa/types';
+import { withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordUpdatedPayload } from '@alga-psa/workflow-streams';
 import Contract from '../models/contract';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 
 export type ContractUpdateErrorCode = 'SYSTEM_MANAGED' | 'EXPIRED_STATUS' | 'HAS_INVOICES';
 
@@ -43,7 +46,8 @@ export type AppliedContractHeaderUpdate = {
 /**
  * Apply the header rules and the update itself on a caller-owned connection or
  * transaction: system-managed refusal, expired-status handling and the
- * draft-with-invoices guard. Event publication is a separate step
+ * draft-with-invoices guard, renewal activation and expired-contract reactivation.
+ * Event publication is a separate step
  * ({@link publishContractHeaderUpdated}) so a caller that writes more rows in
  * the same transaction announces the change only once it has committed.
  */
@@ -52,7 +56,10 @@ export async function applyContractHeaderUpdate(
   tenant: string,
   currentContract: IContract,
   updateData: Partial<IContract>,
+  actorUserId: string,
 ): Promise<AppliedContractHeaderUpdate> {
+  // Acquire before the header write so replacement and activation use the same lock order.
+  await lockTenantBilling(knex as Knex.Transaction, tenant);
   const contractId = currentContract.contract_id;
   const data: Partial<IContract> = { ...updateData };
 
@@ -96,7 +103,19 @@ export async function applyContractHeaderUpdate(
     owner_client_id: _ignoredOwnerClientId,
     ...safeUpdateData
   } = data as any;
-  const updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
+  let updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
+  // A renewal header and its source handoff must commit or roll back together.
+  if (currentContract.status === 'draft' && updated.status === 'active') {
+    await completeRenewalActivation(knex as Knex.Transaction, tenant, {
+      activatedContractId: contractId,
+      actorUserId,
+    });
+  }
+
+  if (currentContract.status === 'expired') {
+    await Contract.checkAndReactivateExpiredContract(knex, tenant, contractId);
+    updated = (await Contract.getById(knex, tenant, contractId))!;
+  }
   const occurredAt = updated.updated_at ?? new Date().toISOString();
 
   return { updated, before: currentContract, patch: safeUpdateData, occurredAt };
@@ -141,15 +160,9 @@ export async function updateContractHeaderWithEvents(
   updateData: Partial<IContract>,
   actorUserId: string,
 ): Promise<IContract> {
-  const applied = await applyContractHeaderUpdate(knex, tenant, currentContract, updateData);
+  const applied = await withTransaction(knex, async (trx: Knex.Transaction) =>
+    applyContractHeaderUpdate(trx, tenant, currentContract, updateData, actorUserId),
+  );
   await publishContractHeaderUpdated(tenant, applied, actorUserId);
-
-  // After updating, check if an expired contract should be reactivated based on end dates.
-  if (currentContract.status === 'expired') {
-    await Contract.checkAndReactivateExpiredContract(knex, tenant, currentContract.contract_id);
-    const reactivatedContract = await Contract.getById(knex, tenant, currentContract.contract_id);
-    return reactivatedContract!;
-  }
-
   return applied.updated;
 }

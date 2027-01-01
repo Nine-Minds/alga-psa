@@ -31,17 +31,25 @@ export {
   getTeamsIntegrationStatus,
   runTeamsDiagnostics,
   sendTeamsTestMessage,
+  sendTeamsTestChannelCardAction,
+  listTeamsDiagnosticChannels,
   saveTeamsIntegrationSettings,
   validateTeamsGraphCredentials,
   probeTeamsGraphPermissions,
   validateTeamsBotConnector,
+  validateTeamsChannelBotReadiness,
   listTeamsDeliveries,
   listTeamsAuditEvents,
   type TeamsDiagnosticsReport,
   type TeamsTestMessageResult,
+  type SendTeamsTestChannelCardInput,
+  type TeamsTestChannelCardResult,
+  type TeamsDiagnosticChannelsResult,
+  type TeamsDiagnosticChannel,
   type TeamsGraphCredentialValidationResult,
   type TeamsGraphPermissionsProbeResult,
   type TeamsBotConnectorValidationResult,
+  type TeamsChannelBotReadinessResult,
   type TeamsDeliveriesPage,
   type TeamsAuditEventsPage,
   type TeamsDeliveryLogRow,
@@ -52,6 +60,13 @@ export {
 export {
   getTeamsAppPackageStatus,
 } from './teamsPackageActions';
+export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './teamsBrandingActions';
 export {
   createTelephonyCallIntent,
   createTicketFromTelephonyCall,
@@ -68,7 +83,9 @@ export {
   getXeroIntegrationStatus,
   saveXeroCredentials,
   disconnectXero,
-  forceFinalizeXeroDisconnect
+  forceFinalizeXeroDisconnect,
+  getXeroInvoiceNumberingMode,
+  setXeroInvoiceNumberingMode
 } from './xeroActions';
 export { getXeroCsvSettings, saveXeroCsvSettings } from './xeroCsvActions';
 export { getQuickBooksDesktopSettings, updateQuickBooksDesktopSettings } from './quickBooksDesktopActions';
@@ -112,6 +129,12 @@ export {
   type EntraReconciliationQueueResponse,
   type EntraQueueResolutionResponse,
   type EntraFieldSyncConfig,
+  type EntraMappingPartitionCriteria,
+  type EntraMappingPartitionCriteriaInput,
+  type EntraConfirmMappingInput,
+  type EntraConfirmedMappingSummary,
+  type EntraConfirmMappingsResponse,
+  type EntraConfirmedMappingFilter,
   type EntraConfirmedMapping,
   type EntraPreflightBucketId,
   type EntraPreflightIdentity,

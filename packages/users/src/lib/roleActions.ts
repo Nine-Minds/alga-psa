@@ -1,12 +1,15 @@
 'use server'
 
 // TODO: Consolidate with @alga-psa/auth/actions/policyActions after circular dependency is resolved
-// This is a temporary duplication to break the auth <-> users cycle
+// This is a temporary duplication to break the auth <-> users cycle.
+// The client-portal scope policy itself is shared: @alga-psa/auth/lib/clientPortalRoleScope.
 
-import { IRole, IUserRole, getRoleAssignmentViolation } from '@alga-psa/types';
-import { assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, syncContactClientAdminFlag, tenantDb, withTransaction } from '@alga-psa/db';
+import { IRole, IUserRole, getRoleAssignmentViolation, isManagedRoleOwnershipError, MANAGED_ROLE_ERROR_LOCALE_KEY } from '@alga-psa/types';
+import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from '@alga-psa/auth/lib/clientPortalRoleScope';
+import { isClientUserType } from '@alga-psa/types';
 import {
     actionError,
     permissionError,
@@ -26,6 +29,9 @@ function userRoleFloorActionError(
 }
 
 function userRoleActionErrorFrom(error: unknown): UserRoleActionError | null {
+    // A capability-owned role changes only through its owner's lifecycle.
+    // LEVERAGE: pattern managed-role-error-mapping — same mapping as auth policyActions and users userActions
+    if (isManagedRoleOwnershipError(error)) return actionError(error.message, MANAGED_ROLE_ERROR_LOCALE_KEY);
     if (error instanceof Error) {
         const message = error.message;
         if (message.startsWith('Permission denied') || message === 'user is not logged in') {
@@ -69,13 +75,24 @@ function userRoleActionErrorFrom(error: unknown): UserRoleActionError | null {
 }
 
 export const getRoles = withAuth(async (
-    _user,
+    user,
     { tenant }
 ): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('roles')
-            .select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
+        // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
+        // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
+        // MSP callers: `user:read` sees every role, otherwise [].
+        const clientCaller = isClientUserType(user.user_type);
+        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
+            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
+        if (!canSeeRoles) return [];
+
+        // A capability-owned role is never a manual choice.
+        // LEVERAGE: pattern role-picker-omit-managed — every role picker data source repeats `managed_by IS NULL` (auth getRoles, users getRoles, getAllRoles, MCP agents, service principals, bundles)
+        const query = tenantDb(trx, tenant).table('roles').whereNull('managed_by');
+        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
+        return await query.select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
     });
 });
 
@@ -112,6 +129,13 @@ export const assignRoleToUser = withAuth(async (
                 return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
             }
 
+            // Client-portal callers: only client roles on client users of their own company,
+            // never a role beyond their own permissions. Internal callers are unaffected.
+            const clientScopeError = await checkClientPortalRoleScope(currentUser, tenant, trx, user, role, { checkElevation: true });
+            if (clientScopeError) {
+                return permissionError(clientScopeError.permissionError, clientScopeError.messageKey);
+            }
+
             // LEVERAGE: pattern role-assignment-user-type — same decision in policyActions.assignRoleToUser and users roleActions.assignRoleToUser
             const roleViolation = getRoleAssignmentViolation(user.user_type, role);
             if (roleViolation === 'portal_role_on_msp_user') {
@@ -130,15 +154,12 @@ export const assignRoleToUser = withAuth(async (
                 throw error;
             }
 
-            const [userRole] = await tenantDb(trx, tenant).table<IUserRole>('user_roles')
-                .insert({ user_id: userId, role_id: roleId, tenant })
-                .returning('*');
+            // The shared write re-derives contacts.is_client_admin from the role set
+            // in this transaction (client users only).
+            // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            const [userRole] = await addUserRoles(trx, tenant, userId, [roleId]);
 
-            // contacts.is_client_admin mirrors the portal 'Admin' role; re-derive it
-            // in the same transaction as the role write (client users only).
-            await syncContactClientAdminFlag(trx, tenant, userId);
-
-            return userRole;
+            return userRole as IUserRole;
         });
     } catch (error) {
         const expected = userRoleActionErrorFrom(error);
@@ -172,17 +193,25 @@ export const removeRoleFromUser = withAuth(async (
                 return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
             }
 
+            // Client-portal callers: only client roles on client users of their own company.
+            const targetUser = isClientUserType(currentUser.user_type)
+                ? await tenantDb(trx, tenant).table('users').where({ user_id: userId }).first()
+                : undefined;
+            const clientScopeError = await checkClientPortalRoleScope(currentUser, tenant, trx, targetUser, role);
+            if (clientScopeError) {
+                return permissionError(clientScopeError.permissionError, clientScopeError.messageKey);
+            }
+
             // LEVERAGE: pattern user-role-floor — the same guard runs in policyActions.removeRoleFromUser and every other role/user write path
             const floor = await assertUserRoleFloor(trx, tenant, { kind: 'remove_roles', userId, roleIds: [roleId] });
             if (isUserRoleFloorRejected(floor)) {
                 return userRoleFloorActionError(floor.violation, floor.message);
             }
 
-            await tenantDb(trx, tenant).table('user_roles').where({ user_id: userId, role_id: roleId }).del();
-
-            // contacts.is_client_admin mirrors the portal 'Admin' role; re-derive it
-            // in the same transaction as the role write (client users only).
-            await syncContactClientAdminFlag(trx, tenant, userId);
+            // The shared write re-derives contacts.is_client_admin from what is left
+            // in this transaction (client users only).
+            // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            await removeUserRoles(trx, tenant, userId, [roleId]);
         });
     } catch (error) {
         const expected = userRoleActionErrorFrom(error);

@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
   clients: [] as Record<string, any>[],
   clientTenantFilters: [] as Array<[string, string]>,
   clientIdLookups: [] as string[][],
+  unreadableDocumentIds: [] as string[],
+  redactedDocumentFields: [] as string[],
 }));
 
 const authorizeResource = vi.hoisted(() =>
@@ -72,6 +74,13 @@ vi.mock('@/lib/db', () => ({
   runWithApiKeyUser: vi.fn(async (_user: unknown, callback: () => Promise<any>) => callback()),
 }));
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
+vi.mock('@/lib/api/services/assetExportHolders', () => ({
+  EMPTY_ASSET_EXPORT_HOLDER: { holder_kind: '', holder_name: '', checkout_due_date: '' },
+  loadAssetExportHolders: vi.fn(async (_conn: unknown, _tenant: string, ids: readonly string[]) => {
+    state.exportHolderLoads.push([...ids]);
+    return new Map(ids.filter((id) => state.exportHolders.has(id)).map((id) => [id, state.exportHolders.get(id)!]));
+  }),
+}));
 
 // Controllers now use the shared subject resolver; model its complete current contract so these route tests can focus
 // on response projection rather than reproducing the resolver's database-backed role/relationship lookups.
@@ -93,18 +102,24 @@ vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
 vi.mock('@alga-psa/db', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('@alga-psa/db')>()),
+    // Read-side document decisions run in a transaction; the unit harness has no database, so the callback gets a stub.
+    withTransaction: vi.fn(async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({})),
     tenantDb: vi.fn(() => ({
       table: (name: string) => {
+        let documentIds: string[] = [];
         const chain: any = {
           whereIn: (column: string, values: string[]) => {
             if (name === 'clients' && column === 'client_id') state.clientIdLookups.push(values);
+            if (name === 'documents' && column === 'document_id') documentIds = values;
             return chain;
           },
           where: (column: string, value: string) => {
             if (name === 'clients') state.clientTenantFilters.push([column, value]);
             return chain;
           },
-          select: async () => name === 'statuses' ? state.statuses : state.clients,
+          select: async () => name === 'documents'
+            ? documentIds.map((document_id) => ({ document_id }))
+            : name === 'statuses' ? state.statuses : state.clients,
           first: async () => null,
         };
         return chain;
@@ -112,7 +127,22 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     })),
   };
 });
+vi.mock('@shared/lib/documentAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/lib/documentAuthorization')>()),
+  authorizeAndRedactDocuments: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: { document_id: string }[]) =>
+    documents.filter((document) => !state.unreadableDocumentIds.includes(document.document_id))),
+  isDocumentFieldRedacted: vi.fn((_document: unknown, field: string) => state.redactedDocumentFields.includes(field)),
+}));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => state.assetReadAllowed) }));
+// Quote controllers resolve permissions and record reads through these boundaries.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => state.assetReadAllowed),
+}));
+vi.mock('@alga-psa/authorization/quoteActionAuthorization', () => ({
+  createQuoteActionAuthorizer: () => async (_action: string, quote: { quote_id?: string }) =>
+    authorizeResource({ record: { id: quote.quote_id } }),
+}));
+
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
   ApiKeyServiceForApi: {
     validateApiKeyAnyTenant: vi.fn(async () => ({ tenant: TENANT, user_id: 'user-1', api_key_id: 'key-1' })),
@@ -240,6 +270,8 @@ beforeEach(() => {
   state.assets = [];
   state.assetAuthorizationRecords = new Map();
   state.assetReadAllowed = true;
+  state.unreadableDocumentIds = [];
+  state.redactedDocumentFields = [];
   state.deployableStatusSlugs = ['active'];
   state.maintenanceSchedules = [];
   state.assetAssignments = [];
@@ -651,6 +683,24 @@ describe('tickets: REST reads serialize the projection', () => {
     }
   });
 
+  it('materials GET passes billing_mode, contract and asset_ownership through the projection; contract_name follows the contracts dependency', async () => {
+    const controller = new ApiTicketController();
+    const material = {
+      ticket_material_id: P2, ticket_id: TICKET, rate: 0, quantity: 1, service_id: 'service-1', service_name: 'Visible service',
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    };
+    (controller as any).ticketService.getTicketMaterials = vi.fn(async () => [material]);
+    const get = () => controller.getMaterials()(request(`/api/v1/tickets/${TICKET}/materials`, { id: TICKET }));
+    expect((await (await get()).json()).data[0]).toMatchObject({
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    });
+    state.decisions.set(TICKET, { allowed: true, redactedFields: ['contracts.contract_name'] });
+    const redacted = (await (await get()).json()).data[0];
+    expect(redacted.contract_name).toBeNull();
+    expect(redacted).toMatchObject({ billing_mode: 'contract_covered', contract_id: P3, asset_ownership: 'msp' });
+    state.decisions.delete(TICKET);
+  });
+
   it('checklist GET projects fields and suppresses hidden checklist identifiers', async () => {
     state.checklistItems = [{ checklist_item_id: P2, ticket_id: TICKET, item_name: 'Visible task', completed_by_name: 'Sam Doe' }];
     const controller = new ApiTicketController();
@@ -1005,6 +1055,78 @@ describe('quotes: REST reads serialize the projection', () => {
 
     expect(data).toEqual([{ quote_id: v1, title: 'Visible revision', version: 1, subtotal: null }]);
     expect(authorizeResource.mock.calls.map(([input]) => input.record?.id)).toEqual([QUOTE, v1, v2, v3]);
+  });
+
+  // A recurring and a one-time line, each with a fixed and a percentage discount, plus an unselected add-on.
+  const pricedPreview = async (redactedFields: string[]) => {
+    const { buildQuoteConversionPreview } = await import('../../../../../packages/billing/src/services/quoteConversionService');
+    const line = (quote_item_id: string, unit_price: number, extra: Record<string, unknown> = {}) => ({
+      quote_item_id, quote_id: QUOTE, tenant: TENANT, description: `Line ${quote_item_id}`, quantity: 1, unit_price,
+      total_price: unit_price, is_optional: false, is_selected: true, is_recurring: false, is_discount: false, ...extra,
+    });
+    const recurring = { is_recurring: true, billing_frequency: 'monthly' };
+    const discount = (quote_item_id: string, target: string, extra: Record<string, unknown>) =>
+      line(quote_item_id, 0, { is_discount: true, applies_to_item_id: target, ...extra });
+    const quote = {
+      quote_id: QUOTE, tenant: TENANT, created_by: 'u-1', quote_items: [
+        line('recurring', 41300, { service_id: 'svc-1', ...recurring }),
+        line('one-time', 73900),
+        line('add-on', 5170, { is_optional: true, is_selected: false }),
+        discount('recurring-fixed', 'recurring', { discount_type: 'fixed', unit_price: 1130, ...recurring }),
+        discount('recurring-percent', 'recurring', { discount_type: 'percentage', discount_percentage: 10, ...recurring }),
+        discount('one-time-fixed', 'one-time', { discount_type: 'fixed', unit_price: 2710 }),
+        discount('one-time-percent', 'one-time', { discount_type: 'percentage', discount_percentage: 20 }),
+      ],
+    };
+    const preview = await buildQuoteConversionPreview(quote as any);
+    // The builder needs a database to fill this list; it shares the other lists' line shape.
+    preview.sales_order_items = preview.invoice_items.filter((item) => !item.is_discount)
+      .map((item) => ({ ...item, target: 'sales_order' as const }));
+    state.quote = quote;
+    state.conversionPreview = preview as any;
+    state.decisions.set(QUOTE, { allowed: true, redactedFields });
+    const response = await new ApiQuoteController().conversionPreview()(
+      request(`/api/v1/quotes/${QUOTE}/conversion-preview`, { id: QUOTE }),
+    );
+    expect(response.status).toBe(200);
+    return { served: (await response.json()).data, built: JSON.parse(JSON.stringify(preview)) };
+  };
+  const PREVIEW_LINE_LISTS = ['contract_items', 'invoice_items', 'sales_order_items', 'excluded_items'] as const;
+  const PREVIEW_MONEY_KEYS = new Set([
+    'unit_price', 'total_price', 'amount', 'contract_monthly_before_discounts', 'contract_monthly_total',
+  ]);
+  const moneyIn = (value: unknown, key = ''): number[] => {
+    if (value && typeof value === 'object') {
+      return Object.entries(value).flatMap(([childKey, child]) => moneyIn(child, childKey));
+    }
+    return PREVIEW_MONEY_KEYS.has(key) && typeof value === 'number' ? [value] : [];
+  };
+
+  it('serves an unrestricted conversion preview as built', async () => {
+    const { served, built } = await pricedPreview([]);
+    expect(served).toEqual(built);
+    for (const list of PREVIEW_LINE_LISTS) expect(served[list].length).toBeGreaterThan(0);
+    expect(served.contract_discounts).toHaveLength(2);
+  });
+
+  it.each([
+    'margin', 'billing.margin', 'quotes.margin', 'quote_items.margin',
+    'internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost',
+    'unit_price',
+  ])('serves no price anywhere in the conversion preview under %s', async (rule) => {
+    const { served, built } = await pricedPreview([rule]);
+    const amounts = new Set(moneyIn(built).filter((amount) => amount !== 0));
+    expect(amounts.size).toBeGreaterThanOrEqual(8);
+
+    expect(moneyIn(served)).toEqual([]);
+    const serialized = JSON.stringify(served);
+    for (const amount of amounts) expect(serialized).not.toMatch(new RegExp(`(?<![\\w-])-?${Math.abs(amount)}(?![\\w-])`));
+    // Only prices go: the lines, their grouping, descriptions and quantities stay.
+    const outline = (preview: any) => PREVIEW_LINE_LISTS.map((list) =>
+      preview[list].map((item: any) => [item.quote_item_id, item.description, item.quantity, item.target]));
+    expect(outline(served)).toEqual(outline(built));
+    expect(served.contract_discounts.map((entry: any) => [entry.description, entry.line_description]))
+      .toEqual(built.contract_discounts.map((entry: any) => [entry.description, entry.line_description]));
   });
 
   it('projects conversion preview lines and totals from the real preview builder', async () => {
@@ -1413,6 +1535,31 @@ describe('asset routes serialize the projection', () => {
     const csv = await (await controller().export(request('/api/v2/assets/export?format=csv'))).text();
     expect(csv.split('\n')[0]).not.toContain('purchase_cost');
     expect(csv).not.toContain('900');
+  });
+
+  it('export adds ledger holder columns only where the holder fields survived redaction', async () => {
+    state.assets = [
+      asset(A1, { holder_kind: 'contact', holder_id: 'c-1' }),
+      asset(A2, { holder_kind: 'contact', holder_id: 'c-2' }),
+    ];
+    state.exportHolders = new Map([
+      [A1, { holder_kind: 'contact', holder_name: 'Jane Doe', checkout_due_date: '2030-01-31T00:00:00.000Z' }],
+      [A2, { holder_kind: 'contact', holder_name: 'Secret Holder', checkout_due_date: '2030-02-28T00:00:00.000Z' }],
+    ]);
+    state.exportHolderLoads = [];
+    state.decisions.set(A2, { allowed: true, redactedFields: ['holder_kind', 'holder_id'] });
+
+    const json = await (await controller().export(request('/api/v2/assets/export?format=json'))).json();
+    const byId = new Map(json.data.map((a: any) => [a.asset_id, a]));
+    expect(byId.get(A1)).toMatchObject({ holder_kind: 'contact', holder_name: 'Jane Doe', checkout_due_date: '2030-01-31T00:00:00.000Z' });
+    const hidden = byId.get(A2) as Record<string, unknown>;
+    for (const k of ['holder_kind', 'holder_id', 'holder_name', 'checkout_due_date']) expect(hidden).not.toHaveProperty(k);
+    // The redacted row's holder is never looked up.
+    expect(state.exportHolderLoads.flat()).not.toContain(A2);
+
+    const csv = await (await controller().export(request('/api/v2/assets/export?format=csv'))).text();
+    expect(csv).toContain('Jane Doe');
+    expect(csv).not.toContain('Secret Holder');
   });
 
   it('asset tickets are redacted under the ticket policy and hidden tickets dropped', async () => {
@@ -2085,6 +2232,26 @@ describe('asset document projections', () => {
     expect(response[0].original_filename).toBe('PRIVATE-upload-name.txt');
     expect(authorizeResource).toHaveBeenCalledTimes(1);
     expect(authorizeResource.mock.calls[0][0].record.id).toBe(assetId);
+  });
+
+  it('drops an attached document the caller cannot read from asset detail and the document list', async () => {
+    expect((await detail()).documents).toHaveLength(1);
+    expect(await list()).toHaveLength(1);
+
+    state.unreadableDocumentIds = ['document-1'];
+    const data = await detail();
+    expect(data.name).toBe('Visible asset');
+    expect(data.documents).toEqual([]);
+    expect(await list()).toEqual([]);
+  });
+
+  it('nulls document metadata the document policy redacts on an otherwise readable document', async () => {
+    state.redactedDocumentFields = ['document_name', 'file_size'];
+    const [row] = await list();
+    expect(row.document_id).toBe('document-1');
+    expect(row.original_filename ?? null).toBeNull();
+    expect(row.file_size ?? null).toBeNull();
+    expect(row.mime_type).toBe('text/plain');
   });
 
   it.each(['documents', 'documents.document_id'])(
@@ -2905,6 +3072,28 @@ describe('external-link lookup projection and predicate privacy', () => {
     expect(data.link).not.toHaveProperty('external_parent_id');
     expect(data.ticket_id).toBe(P1);
     expect((await get('&external_parent_id=parent-1')).status).toBe(404);
+  });
+
+  it('does not confirm a hidden site, by predicate or by ambiguity', async () => {
+    const actions = await import('@alga-psa/tickets/actions/externalLinks/externalLinkActions');
+    const c = new ApiTicketController();
+    const get = (realm = '') => c.findByExternalLink()(request(`/api/v1/tickets/by-external-link?system=generic&external_id=PRIVATE-4938${realm}`));
+    expect((await get('&realm=site-1')).status).toBe(200);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.realm'] });
+    expect((await get('&realm=site-1')).status).toBe(404);
+
+    state.tickets = [{ ticket_id: P1, title: 'One' }, { ticket_id: P2, title: 'Two' }];
+    vi.mocked(actions.findTicketByExternalLink).mockResolvedValue({ ambiguous: true, candidates: [P1, P2].map((ticket_id) => ({
+      ticket_id, link: { link_id: `link-${ticket_id}`, ticket_id, system: 'generic', external_id: 'PRIVATE-4938', realm: `site-${ticket_id}` },
+    })) } as any);
+    state.decisions.set(P1, { allowed: true, redactedFields: [] });
+    expect((await get()).status).toBe(409);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    const single = await get();
+    expect(single.status).toBe(200);
+    expect((await single.json()).data.ticket_id).toBe(P2);
+    state.decisions.set(P2, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    expect((await get()).status).toBe(404);
   });
 });
 

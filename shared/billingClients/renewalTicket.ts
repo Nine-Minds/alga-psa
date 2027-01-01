@@ -129,6 +129,8 @@ export async function createRenewalTicket(
       title: buildRenewalTicketTitle(row, decisionDueDate),
       description: buildRenewalTicketDescription(row, normalized, decisionDueDate),
       client_id: clientId,
+      // An internal work item: never shared with the client's default contact group.
+      contact_group_id: null,
       board_id: boardId,
       status_id: statusId,
       priority_id: priorityId,
@@ -142,5 +144,8 @@ export async function createRenewalTicket(
       },
     },
     notificationSuppression: { suppressContactNotifications: true },
+    // R6: a renewal decision is never lost over a priority. A configured priority that does not
+    // fit the routed board is replaced by that board's default (R7).
+    boardFieldPolicy: 'fallback',
   });
 }

@@ -7,6 +7,9 @@ import {
   parseQuery,
   runSearchPage,
   runSearchQuery,
+  runSearchTypeaheadQuery,
+  countSearchMatches,
+  countSearchMatchesByType,
   sanitizeHeadline,
   SearchQueryError,
 } from '@alga-psa/search/query';
@@ -14,6 +17,69 @@ import {
 type SearchTestKnex = Knex & { raw: ReturnType<typeof vi.fn> };
 
 const createdKnex: Knex[] = [];
+
+describe('origin field restrictions precede indexed search', () => {
+  it.each([runSearchQuery, runSearchPage, runSearchTypeaheadQuery, countSearchMatchesByType])(
+    'projects legacy origin fields before matching for %s', async search => {
+      const knex = createSearchKnex();
+      await search({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+        acl: { userId: 'viewer', permissions: ['ticket:read'], clientAccess: { mode: 'all' }, canSearchTicketOrigins: false } });
+      const [sql, bindings] = knex.raw.mock.calls[0];
+      expect(sql).toContain("origin_raw.metadata - 'originIdentifier'");
+      expect(sql).toContain('ELSE NULL END ELSE origin_raw.subtitle END');
+      expect(sql).toContain('public.process_large_lexemes(coalesce(origin_safe.subtitle');
+      expect(sql.indexOf('AS search_vector')).toBeLessThan(sql.indexOf('s.search_vector @@ q.tsq'));
+      expect(bindings).toContain('tenant-1');
+      expect(bindings).toContain('SR-77421');
+    },
+  );
+
+  it('keeps the indexed number available for an explicitly permitted principal', async () => {
+    const knex = createSearchKnex();
+    await runSearchQuery({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+      acl: { userId: 'viewer', permissions: ['ticket:read'], clientAccess: { mode: 'all' }, canSearchTicketOrigins: true } });
+    expect(knex.raw.mock.calls[0][0]).not.toContain('origin_masked');
+  });
+
+  it('also wraps a project-redacted relation and fails closed without a field grant', async () => {
+    const knex = createSearchKnex();
+    await runSearchPage({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+      searchIndex: { sql: '(SELECT * FROM admitted_search WHERE tenant = ?) s', bindings: ['tenant-1'] } });
+    const [sql, bindings] = knex.raw.mock.calls[0];
+    expect(sql).toContain('FROM admitted_search WHERE tenant = ?');
+    expect(sql).toContain('origin_masked');
+    expect(bindings.filter((value: unknown) => value === 'tenant-1')).toHaveLength(1);
+  });
+});
+
+describe('a principal nobody prepared reads no ticket rows', () => {
+  const guard = "s.object_type NOT IN ('ticket', 'ticket_comment')";
+  const principal = { userId: 'viewer', tenant: 'tenant-1', permissions: ['ticket:read'], clientAccess: { mode: 'all' as const } };
+  const readers = [runSearchQuery, runSearchPage, runSearchTypeaheadQuery, countSearchMatches, countSearchMatchesByType];
+  const sqlFor = async (search: (typeof readers)[number], acl?: Parameters<typeof runSearchQuery>[0]['acl']) => {
+    const knex = createSearchKnex();
+    await search({ knex, tenant: 'tenant-1', query: 'acme', allowedTypes: ['ticket', 'ticket_comment'], acl });
+    const [sql, bindings] = knex.raw.mock.calls[0];
+    return { sql: sql as string, bindings: bindings as unknown[] };
+  };
+
+  it.each(readers)('excludes tickets and comments from the matched rows of %s', async search => {
+    expect((await sqlFor(search, principal)).sql).toContain(guard);
+  });
+
+  it.each(readers)('uses a prepared principal\'s own predicate and bindings in %s', async search => {
+    const prepared = await sqlFor(search, { ...principal, sourceVisibility: { sql: 's.object_id = ANY(?::text[])', bindings: [['readable-ticket']] } });
+    expect(prepared.sql).toContain('AND s.object_id = ANY(?::text[])');
+    expect(prepared.sql).not.toContain(guard);
+    expect(prepared.bindings).toContainEqual(['readable-ticket']);
+  });
+
+  it.each(readers)('leaves a trusted call without a principal unfiltered in %s', async search => {
+    const { sql } = await sqlFor(search);
+    expect(sql).not.toContain(guard);
+    expect(sql).toContain('AND TRUE');
+  });
+});
 
 function createSearchKnex(
   rawImplementation: (...args: any[]) => any = async () => ({ rows: [] }),
@@ -283,6 +349,47 @@ describe('search query parsing', () => {
     });
   });
 
+  it('pins an exact project-number match at the top', async () => {
+    expect(parseQuery('PROJECT0004')).toMatchObject({
+      normalized: 'project0004',
+      isIdentifierLike: true,
+      identifier: 'project0004',
+    });
+
+    const knex = createSearchKnex(async () => ({
+        rows: [{
+          object_type: 'project',
+          object_id: 'project-4',
+          parent_type: null,
+          parent_id: null,
+          title: 'Exchange rollout',
+          subtitle: 'ACME Corp | PROJECT0004',
+          url: '/msp/projects/project-4',
+          score: 1000,
+          source_updated_at: '2026-05-13T12:00:00.000Z',
+          metadata: { identifier: 'PROJECT0004' },
+          snippet: null,
+        }],
+      }));
+
+    const results = await runSearchQuery({
+      knex: knex as never,
+      tenant: '00000000-0000-0000-0000-000000000001',
+      query: 'PROJECT0004',
+      allowedTypes: ['project'],
+    });
+
+    const [sql, bindings] = knex.raw.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("lower(coalesce(s.metadata->>'identifier', '')) = q.identifier");
+    expect(bindings[4]).toBe('project0004');
+    expect(results[0]).toMatchObject({
+      type: 'project',
+      id: 'project-4',
+      title: 'Exchange rollout',
+      score: 1000,
+    });
+  });
+
   it('T186 ranks an exact identifier row first when the query also has free text', async () => {
     const knex = createSearchKnex(async () => ({
         rows: [
@@ -381,7 +488,8 @@ describe('search query parsing', () => {
     });
 
     const sql = knex.raw.mock.calls[0]?.[0] as string;
-    expect(sql).toContain('exp(-EXTRACT(epoch FROM (now() - s.source_updated_at)) / (90 * 86400))');
+    expect(sql).toContain('exp(-EXTRACT(epoch FROM (q.ranked_at - s.source_updated_at)) / (90 * 86400))');
+    expect(sql).not.toContain('now() - s.source_updated_at');
     expect(sql).toContain('ORDER BY score DESC, source_updated_at DESC, object_id ASC');
   });
 
@@ -415,14 +523,26 @@ describe('search query parsing', () => {
     });
   });
 
+  it('round-trips the relevance timestamp with a public cursor', () => {
+    const rankingAsOf = '2026-11-03T12:00:00.000Z';
+    const cursor = encodeSearchCursor({
+      score: 12.5,
+      updatedAt: new Date('2026-05-13T12:34:56.789Z'),
+      id: 'client-1',
+    }, rankingAsOf);
+
+    expect(decodeSearchCursor(cursor)?.rankingAsOf).toBe(rankingAsOf);
+  });
+
   it('T100 uses strict cursor predicates so page two does not repeat page one rows', async () => {
     const knex = createSearchKnex();
     const updatedAt = new Date('2026-05-13T12:34:56.789Z');
+    const rankingAsOf = '2026-11-03T12:00:00.000Z';
     const cursor = encodeSearchCursor({
       score: 3.14,
       updatedAt,
       id: 'client-1',
-    });
+    }, rankingAsOf);
 
     await runSearchQuery({
       knex: knex as never,
@@ -437,7 +557,8 @@ describe('search query parsing', () => {
     expect(sql).toContain('score < ?::double precision');
     expect(sql).toContain('source_updated_at < ?::timestamptz');
     expect(sql).toContain('object_id > ?');
-    expect(bindings.slice(7, 14)).toEqual([
+    expect(bindings[5]).toBe(rankingAsOf);
+    expect(bindings.slice(8, 15)).toEqual([
       3.14,
       3.14,
       3.14,
@@ -511,7 +632,7 @@ describe('search query parsing', () => {
     const knex = createSearchKnex(async (sql: string, bindings: unknown[]) => {
         expect(sql).toContain('from "app_search_index" where "app_search_index"."tenant" = ?');
         expect(sql).not.toContain('WHERE s.tenant = ?::uuid');
-        const tenant = bindings[5] as string;
+        const tenant = bindings[6] as string;
         if (!tenants.includes(tenant)) {
           leakedRows.push(`unknown:${tenant}`);
         }
@@ -565,7 +686,7 @@ describe('search query parsing', () => {
     const [sql, bindings] = knex.raw.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('from "app_search_index" where "app_search_index"."tenant" = ?');
     expect(sql).not.toContain('WHERE s.tenant = ?::uuid');
-    expect(bindings[5]).toBe('00000000-0000-4000-8000-000000000123');
+    expect(bindings[6]).toBe('00000000-0000-4000-8000-000000000123');
   });
 
   describe('runSearchPage', () => {
@@ -607,7 +728,7 @@ describe('search query parsing', () => {
       expect(sql).toMatch(/counts AS \(\s*SELECT object_type, count\(\*\)::bigint AS total\s*FROM matched\s*GROUP BY object_type/);
       expect(sql).toContain('json_agg(page ORDER BY score DESC, source_updated_at DESC, object_id ASC)');
       expect(sql).toContain('from "app_search_index" where "app_search_index"."tenant" = ?');
-      expect(bindings[5]).toBe(tenant);
+      expect(bindings[6]).toBe(tenant);
       // The page limit binds the page only; the counts are over every match.
       expect(bindings.at(-2)).toBe(1);
 

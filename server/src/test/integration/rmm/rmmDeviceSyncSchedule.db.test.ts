@@ -296,6 +296,24 @@ describe('RMM device sync — handler against a real database', () => {
 describe('RMM device sync — pg-boss (CE) accepts and delivers the job', () => {
   let runner: { scheduleJob: Function; stop: Function };
   const delivered: Array<{ jobId: string }> = [];
+  const completed: Array<{ jobId: string; error?: unknown }> = [];
+
+  async function scheduleAndAwaitCompletion(sync: ReturnType<typeof vi.fn>) {
+    registerRmmDeviceSyncStrategy(PROVIDER, { syncDevicesIncremental: sync as never });
+    delivered.length = 0;
+    completed.length = 0;
+
+    await runner.scheduleJob(RMM_DEVICE_SYNC_JOB, { tenantId: TENANT, integrationId, provider: PROVIDER });
+
+    const deadline = Date.now() + 45_000;
+    while (Date.now() < deadline && completed.length === 0) {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    expect(delivered.length, 'pg-boss never delivered the job to the handler').toBeGreaterThan(0);
+    expect(completed.length, 'pg-boss handler never finished running').toBeGreaterThan(0);
+    expect(completed[0]?.error).toBeUndefined();
+  }
 
   beforeAll(async () => {
     const { PgBossJobRunner } = await import('server/src/lib/jobs/runners/PgBossJobRunner');
@@ -306,7 +324,13 @@ describe('RMM device sync — pg-boss (CE) accepts and delivers the job', () => 
       name: RMM_DEVICE_SYNC_JOB,
       handler: async (jobId: string, jobData: unknown) => {
         delivered.push({ jobId });
-        await rmmDeviceSyncHandler(jobId, jobData as never);
+        try {
+          await rmmDeviceSyncHandler(jobId, jobData as never);
+          completed.push({ jobId });
+        } catch (error) {
+          completed.push({ jobId, error });
+          throw error;
+        }
       },
       retry: { maxAttempts: 1 },
       timeoutMs: 1_800_000,
@@ -357,17 +381,27 @@ describe('RMM device sync — pg-boss (CE) accepts and delivers the job', () => 
 
   it('delivers the job to rmmDeviceSyncHandler and writes the cursor', async () => {
     const sync = vi.fn().mockResolvedValue({ items_processed: 7, success: true });
-    registerRmmDeviceSyncStrategy(PROVIDER, { syncDevicesIncremental: sync as never });
-    delivered.length = 0;
+    await scheduleAndAwaitCompletion(sync);
 
-    await runner.scheduleJob(RMM_DEVICE_SYNC_JOB, { tenantId: TENANT, integrationId, provider: PROVIDER });
+    expect(sync).toHaveBeenCalledTimes(1);
 
-    const deadline = Date.now() + 45_000;
-    while (Date.now() < deadline && delivered.length === 0) {
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    const after = await admin('rmm_integrations')
+      .where({ tenant: TENANT, integration_id: integrationId })
+      .first();
+    expect(after.sync_status).toBe('completed');
+    expect(after.last_incremental_sync_at).not.toBeNull();
+  }, 120_000);
 
-    expect(delivered.length, 'pg-boss never delivered the job to the handler').toBeGreaterThan(0);
+  it('waits for handler DB completion even when sync outlasts the poll interval', async () => {
+    // Regression: the old wait loop exited on delivered.length > 0 as soon as
+    // the handler started, racing ahead of rmmDeviceSyncHandler updating
+    // sync_status to 'completed' and intermittently observing 'pending'.
+    const sync = vi.fn().mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 750));
+      return { items_processed: 3, success: true };
+    });
+    await scheduleAndAwaitCompletion(sync);
+
     expect(sync).toHaveBeenCalledTimes(1);
 
     const after = await admin('rmm_integrations')

@@ -76,5 +76,14 @@ export const createYjsProvider = (roomName: string, options: YjsProviderOptions 
     ...(websocketProvider ? { websocketProvider } : {}),
   } as any);
 
-  return { ydoc, provider };
+  // provider.destroy() only detaches from its socket, which then stays open (or
+  // reconnects) with its connection-check interval running. Callers that are
+  // done with the connection call this instead.
+  const destroy = () => {
+    provider.destroy();
+    provider.configuration.websocketProvider.destroy();
+    ydoc.destroy();
+  };
+
+  return { ydoc, provider, destroy };
 };

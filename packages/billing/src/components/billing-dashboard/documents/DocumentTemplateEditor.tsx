@@ -1,15 +1,18 @@
 'use client';
 
-import { documentTypeLabel } from './documentTypeLabel';
-import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { documentLayoutsBackTo, documentTypeLabel } from './documentTypeLabel';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Editor } from '@monaco-editor/react';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -39,12 +42,13 @@ import {
   saveDocumentTemplate,
 } from '../../../actions/documentTemplateActions';
 import { DesignerShell } from '../../invoice-designer/DesignerShell';
-import { DESIGNER_AREA_MIN_HEIGHT, useFitToAvailableHeight } from '../../invoice-designer/useFitToAvailableHeight';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
+import { DESIGNER_AREA_MIN_HEIGHT } from '../../invoice-designer/designerArea';
 import TransformsWorkspace from '../../invoice-designer/transforms/TransformsWorkspace';
-import { useInvoiceDesignerStore } from '../../invoice-designer/state/designerStore';
+import { resolveCurrentWorkspacePrintSettings, useInvoiceDesignerStore } from '../../invoice-designer/state/designerStore';
+import { isWorksheetLabelTemplate } from '../../../lib/label-batch/layout';
 import {
   exportWorkspaceToTemplateAst,
-  exportWorkspaceToTemplateAstJson,
   importTemplateAstToWorkspace,
 } from '../../invoice-designer/ast/workspaceAst';
 import {
@@ -52,6 +56,7 @@ import {
   previewSessionReducer,
   type PreviewSourceKind,
 } from '../../invoice-designer/preview/previewSessionState';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 
 /**
  * The shape the management page hands the editor. Mirrors the quote editor's working template, but
@@ -87,6 +92,7 @@ export const LABEL_CLASS_DEFAULT_LABELS: Record<LabelClass, string> = {
   'stock-unit-identity': 'Stock unit label',
   'staging-container': 'Staging box label',
   'rma-work-tag': 'RMA tag',
+  'product-identity': 'Product label',
 };
 
 const LABEL_FIELD_DEFAULT_LABELS: Record<LabelHideableField, string> = {
@@ -95,11 +101,54 @@ const LABEL_FIELD_DEFAULT_LABELS: Record<LabelHideableField, string> = {
   detail: 'Detail / reason',
   secondaryIdentifier: 'Secondary identifier',
   serialSuffix: 'Serial suffix',
+  assetSerialNumber: 'Full asset serial number',
+  ticketDescription: 'Ticket description',
   custodyLocation: 'Custody location',
   nextAction: 'Next action',
   tenantLogo: 'Company logo',
   tenantName: 'Company name',
+  assetName: 'Asset name',
+  assetManufacturer: 'Asset manufacturer',
+  assetModel: 'Asset model',
+  assetOs: 'Operating system',
+  assetCpu: 'CPU',
+  assetRam: 'RAM',
+  assetStorage: 'Storage',
+  productPrice: 'Price',
+  productStorageLocation: 'Storage location',
+  productForLine: 'For (client / order)',
+  productManufacturerBarcode: 'Manufacturer barcode',
+  productVendor: 'Vendor',
+  productCategory: 'Product category',
+  productUnitOfMeasure: 'Unit of measure',
 };
+
+// Kebab-case DOM ids for checkbox fields whose names are camelCase multi-word (reflection-UI id rules).
+// Pre-existing single-word ids stay as-is so automation harnesses keep working.
+const LABEL_FIELD_DOM_IDS: Partial<Record<LabelHideableField, string>> = {
+  assetSerialNumber: 'asset-serial-number',
+  ticketDescription: 'ticket-description',
+  assetName: 'asset-name',
+  assetManufacturer: 'asset-manufacturer',
+  assetModel: 'asset-model',
+  assetOs: 'asset-os',
+  assetCpu: 'asset-cpu',
+  assetRam: 'asset-ram',
+  assetStorage: 'asset-storage',
+};
+
+// Spec lines only exist on the full-page worksheet, like the full serial and the ticket description.
+const WORKSHEET_ONLY_LABEL_FIELDS: readonly LabelHideableField[] = [
+  'assetSerialNumber',
+  'ticketDescription',
+  'assetName',
+  'assetManufacturer',
+  'assetModel',
+  'assetOs',
+  'assetCpu',
+  'assetRam',
+  'assetStorage',
+];
 type VisualWorkspaceTab = 'design' | 'transforms' | 'preview';
 
 const isDocumentTemplateActionError = (value: unknown) =>
@@ -146,7 +195,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
   const [hiddenFields, setHiddenFields] = useState<LabelHideableField[]>(
     () => initialTemplate.templateAst?.metadata?.labelSettings?.hiddenFields ?? [],
   );
-  const withLabelMetadata = (ast: TemplateAst): TemplateAst =>
+  const withLabelMetadata = useCallback((ast: TemplateAst): TemplateAst =>
     !isLabelTemplate
       ? ast
       : {
@@ -154,9 +203,12 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
           metadata: {
             ...(ast.metadata ?? {}),
             labelClass,
-            labelSettings: { hiddenFields },
+            labelSettings: {
+              ...ast.metadata?.labelSettings,
+              hiddenFields,
+            },
           },
-        };
+        }, [isLabelTemplate, labelClass, hiddenFields]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Label-only settings do not fit a header row, so they live behind one button.
@@ -186,6 +238,19 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
   const designerCanvasScale = useInvoiceDesignerStore((state) => state.canvasScale);
   const designerTransforms = useInvoiceDesignerStore((state) => state.transforms);
   const [designerHydrated, setDesignerHydrated] = useState(false);
+
+  // A ticket-work-tag template is a full-page customer worksheet when its declared page is portrait
+  // and at least 210 mm wide. The page size is the only gate; worksheets print on their declared paper.
+  const isWorksheetPage = useMemo(() => {
+    if (!isLabelTemplate) return false;
+    const printSettings = resolveCurrentWorkspacePrintSettings(designerNodes);
+    return isWorksheetLabelTemplate(labelClass, {
+      printSettings: {
+        paperPreset: printSettings.paperPreset,
+        ...(printSettings.customPageSize ? { customPageSize: printSettings.customPageSize } : {}),
+      },
+    });
+  }, [isLabelTemplate, labelClass, designerNodes]);
 
   // Transforms workspace shares the quote editor's preview-session reducer for its source/sample
   // controls. The generic preview itself is driven by the server action, not these scenarios — the
@@ -228,7 +293,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
 
   const generatedCodeViewSource = useMemo(() => {
     try {
-      return exportWorkspaceToTemplateAstJson(designerExportWorkspace());
+      return JSON.stringify(withLabelMetadata(exportWorkspaceToTemplateAst(designerExportWorkspace())), null, 2);
     } catch {
       return null;
     }
@@ -241,6 +306,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
     designerShowRulers,
     designerSnapToGrid,
     designerTransforms,
+    withLabelMetadata,
   ]);
 
   // Hydrate designer workspace from the draft AST (once).
@@ -330,6 +396,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
     previewNonce,
     previewLocale,
     debouncedNodes,
+    withLabelMetadata,
     t,
   ]);
 
@@ -399,73 +466,96 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
     }
   };
 
-  // One compact header row (back, title, name, version, label settings, saved status, actions),
-  // the same arrangement as the invoice and quote layout editors: the rest of the window belongs
-  // to the designer, so the page never scrolls while editing.
+  // The heading row and one row of fields (name, version, label settings), as in the invoice and
+  // quote layout editors: the rest of the window belongs to the designer.
   return (
     <DesignerFocusSurface
       id="document-template-editor-surface"
       focused={focus.isFocused}
       onFocusedChange={focus.setFocused}
-      // The page margin the type's list view also uses; focus mode takes the window instead.
-      className="p-6"
+      focusedClassName="p-card"
     >
+    <RecordHeading
+      back={<BackNav id="document-template-editor-back" onBack={onCancel} backTo={documentLayoutsBackTo(documentType)} />}
+      title={isNewTemplate
+        ? t('documentTemplates.editor.titles.create', { defaultValue: 'New {{type}} layout', type: typeLabel })
+        : t('documentTemplates.editor.titles.edit', {
+          defaultValue: 'Edit layout: {{name}}',
+          name: template.name || typeLabel,
+        })}
+      crumb={template?.name || null}
+      badges={(
+        <span
+          id="document-template-save-status"
+          className="text-xs text-muted-foreground"
+          aria-live="polite"
+          title={template.created_at
+            ? t('documentTemplates.editor.fields.created', {
+              defaultValue: 'Created {{time}}',
+              time: formatDate(template.created_at, { dateStyle: 'medium', timeStyle: 'short' }),
+            })
+            : undefined}
+        >
+          {template.updated_at
+            ? t('documentTemplates.editor.fields.savedAt', {
+              defaultValue: 'Saved {{time}}',
+              time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
+            })
+            : t('documentTemplates.editor.fields.notSaved', { defaultValue: 'Not saved yet' })}
+        </span>
+      )}
+      actions={(
+        <>
+          <DesignerFocusToggle id="document-template-editor-focus-toggle" />
+          <Button id="document-template-editor-close" variant="outline" onClick={onCancel}>
+            {t('templateEditor.actions.close', { defaultValue: 'Close' })}
+          </Button>
+          <Button id="document-template-editor-save" onClick={() => void handleSave()} disabled={isSaving}>
+            {isSaving
+              ? t('common:actions.saving')
+              : t('documentTemplates.editor.actions.save', { defaultValue: 'Save layout' })}
+          </Button>
+        </>
+      )}
+    />
     <Card
       id="document-template-editor-page"
-      className={fillHeight ? `${fillHeight} rounded-none border-0` : undefined}
-      style={focus.isFocused ? { boxShadow: 'none' } : undefined}
+      className={fillHeight || undefined}
     >
-      <CardHeader className="pb-3 shrink-0">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button id="document-template-editor-back" variant="soft" onClick={onCancel}>
-            {t('documentTemplates.editor.actions.back', {
-              defaultValue: 'Back to {{type}} Layouts',
-              type: typeLabel,
-            })}
-          </Button>
-          <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
-            {isNewTemplate
-              ? t('documentTemplates.editor.titles.create', { defaultValue: 'New {{type}} Layout', type: typeLabel })
-              : t('documentTemplates.editor.titles.edit', {
-                defaultValue: 'Edit Layout: {{name}}',
-                name: template.name || typeLabel,
-              })}
-          </h2>
-          <div className="flex min-w-[260px] flex-1 items-center gap-2">
+      <CardHeader className="shrink-0">
+        <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">
+          <div className="flex min-w-[260px] flex-1 items-center gap-toolbar">
             <label
               htmlFor="document-template-name-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
             >
-              {t('templateEditor.fields.templateName', { defaultValue: 'Template Name' })}
+              {t('templateEditor.fields.templateName', { defaultValue: 'Template name' })}
             </label>
             <Input
               id="document-template-name-input"
               value={template.name || ''}
               onChange={(event) => setTemplate((current) => ({ ...current, name: event.target.value }))}
               placeholder={t('documentTemplates.editor.placeholders.templateName', {
-                defaultValue: '{{type}} Template',
+                defaultValue: '{{type}} template',
                 type: typeLabel,
               })}
               containerClassName="flex-1"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <label
               htmlFor="document-template-version-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
             >
               {t('documentTemplates.editor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="document-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template.version || 1)}
-              onChange={(event) =>
-                setTemplate((current) => ({ ...current, version: Math.max(1, Number(event.target.value) || 1) }))
-              }
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...current, version: version || 1 }))}
             />
           </div>
           {isLabelTemplate ? (
@@ -479,7 +569,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                 align="end"
                 // Above the label class dropdown's own layer, and deaf to the clicks that
                 // dropdown portals outside this popover: picking a class is not "outside".
-                className="z-[10001] w-80 space-y-3"
+                className="z-[10001] w-80 space-y-block"
                 onInteractOutside={(event) => {
                   const target = event.target as HTMLElement | null;
                   if (target?.closest('[data-radix-popper-content-wrapper]')) {
@@ -487,7 +577,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   }
                 }}
               >
-                <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                <div className="flex flex-col gap-toolbar text-sm font-medium text-foreground">
                   {t('documentTemplates.editor.fields.labelClass', { defaultValue: 'Label class' })}
                   <CustomSelect
                     id="document-template-label-class-select"
@@ -499,6 +589,14 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                     }))}
                   />
                 </div>
+                {labelClass === 'ticket-work-tag' && (
+                  <p className="text-xs text-muted-foreground">
+                    {t('documentTemplates.editor.fields.worksheetPageHint', {
+                      defaultValue:
+                        'A ticket work tag with portrait paper at least 210 mm wide (A4, Letter, Legal or qualifying custom paper) prints as a full-page customer worksheet, adding the full asset serial and ticket description fields. Smaller pages print as tags.',
+                    })}
+                  </p>
+                )}
                 <fieldset className="flex flex-col gap-2 text-sm">
                   <legend className="font-medium text-foreground">
                     {t('documentTemplates.editor.fields.labelFields', { defaultValue: 'Fields shown on the label' })}
@@ -508,56 +606,44 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                       defaultValue: 'The record link (QR code) and the identifier are always shown.',
                     })}
                   </p>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2">
-                    {LABEL_HIDEABLE_FIELDS.map((field) => (
-                      <label key={field} className="flex items-center gap-2">
-                        <input
-                          id={`document-template-label-field-${field}`}
-                          type="checkbox"
-                          checked={!hiddenFields.includes(field)}
-                          onChange={(event) =>
-                            setHiddenFields((current) =>
-                              event.target.checked ? current.filter((f) => f !== field) : [...current, field],
-                            )
-                          }
-                        />
-                        {t(`documentTemplates.labelFields.${field}`, { defaultValue: LABEL_FIELD_DEFAULT_LABELS[field] })}
-                      </label>
+                  {labelClass === 'ticket-work-tag' && isWorksheetPage && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('documentTemplates.editor.fields.worksheetFieldsHint', {
+                        defaultValue: 'Hiding the serial suffix also hides the full serial; hiding detail also hides the ticket description.',
+                      })}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-x-toolbar gap-y-head">
+                    {LABEL_HIDEABLE_FIELDS.filter(
+                      (field) =>
+                        !WORKSHEET_ONLY_LABEL_FIELDS.includes(field) ||
+                        (labelClass === 'ticket-work-tag' && isWorksheetPage),
+                    ).map((field) => (
+                      <Checkbox
+                        key={field}
+                        id={`document-template-label-field-${LABEL_FIELD_DOM_IDS[field] ?? field}`}
+                        label={t(`documentTemplates.labelFields.${field}`, { defaultValue: LABEL_FIELD_DEFAULT_LABELS[field] })}
+                        checked={
+                          !hiddenFields.includes(field) &&
+                          !(field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) &&
+                          !(field === 'ticketDescription' && hiddenFields.includes('detail'))
+                        }
+                        disabled={
+                          (field === 'assetSerialNumber' && hiddenFields.includes('serialSuffix')) ||
+                          (field === 'ticketDescription' && hiddenFields.includes('detail'))
+                        }
+                        onChange={(event) =>
+                          setHiddenFields((current) =>
+                            event.target.checked ? current.filter((f) => f !== field) : [...current, field],
+                          )
+                        }
+                      />
                     ))}
                   </div>
                 </fieldset>
               </PopoverContent>
             </Popover>
           ) : null}
-          <div className="flex items-center gap-2">
-            <span
-              id="document-template-save-status"
-              className="text-xs text-muted-foreground"
-              aria-live="polite"
-              title={template.created_at
-                ? t('documentTemplates.editor.fields.created', {
-                  defaultValue: 'Created {{time}}',
-                  time: formatDate(template.created_at, { dateStyle: 'medium', timeStyle: 'short' }),
-                })
-                : undefined}
-            >
-              {template.updated_at
-                ? t('documentTemplates.editor.fields.savedAt', {
-                  defaultValue: 'Saved {{time}}',
-                  time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
-                })
-                : t('documentTemplates.editor.fields.notSaved', { defaultValue: 'Not saved yet' })}
-            </span>
-            <DesignerFocusToggle id="document-template-editor-focus-toggle" />
-            <Button id="document-template-editor-close" variant="outline" onClick={onCancel}>
-              {t('templateEditor.actions.close', { defaultValue: 'Close' })}
-            </Button>
-            <Button id="document-template-editor-save" onClick={() => void handleSave()} disabled={isSaving}>
-              {isSaving
-                ? t('templateEditor.actions.saving', { defaultValue: 'Saving...' })
-                : t('documentTemplates.editor.actions.save', { defaultValue: 'Save Layout' })}
-            </Button>
-          </div>
         </div>
         {error ? (
           <Alert variant="destructive" className="mt-2" id="document-template-editor-error-alert">
@@ -569,7 +655,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}
-        className={`space-y-4 ${fillHeight}`.trim()}
+        className={`space-y-block ${fillHeight}`.trim()}
       >
         <TabsList>
           <TabsTrigger
@@ -588,7 +674,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="visual" className={`pt-4 space-y-3 ${fillHeight}`.trim()}>
+        <TabsContent value="visual" className={`pt-block space-y-block ${fillHeight}`.trim()}>
           <div
             ref={designerAreaRef}
             className={`border rounded overflow-hidden bg-card ${designerFill}`.trim()}
@@ -625,13 +711,13 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="design" className={`pt-3 ${designerFill}`.trim()}>
+              <TabsContent value="design" className={`pt-block ${designerFill}`.trim()}>
                 <DesignerShell fillParent={designerAreaHeight !== null} />
               </TabsContent>
 
               <TabsContent
                 value="transforms"
-                className={`pt-3 ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+                className={`pt-block ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
               >
                 <TransformsWorkspace
                   previewState={previewState}
@@ -647,10 +733,10 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
 
               <TabsContent
                 value="preview"
-                className={`pt-3 space-y-3 ${focus.isFocused ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
+                className={`pt-block space-y-field ${focus.isFocused ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
               >
-                <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-field">
+                  <div className="flex flex-wrap items-center gap-toolbar">
                     <ViewSwitcher
                       currentView={previewState.sourceKind}
                       onChange={(source: PreviewSourceKind) => dispatch({ type: 'set-source', source })}
@@ -682,7 +768,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                         })}
                         dropdownMode="overlay"
                         label={t('documentTemplates.editor.preview.selectDocument', {
-                          defaultValue: 'Select Sales Order',
+                          defaultValue: 'Select sales order',
                         })}
                       />
                     </div>
@@ -704,7 +790,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2"
                   data-automation-id="document-designer-preview-status"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       {previewState.sourceKind === 'existing'
                         // Every registered type renders from sales order data, so the source is the order.
@@ -716,7 +802,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                           type: typeLabel,
                         })}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <ViewSwitcher
                         aria-label={t('designer.workspace.preview.zoom.label', { defaultValue: 'Preview zoom' })}
                         currentView={previewZoomMode}
@@ -766,7 +852,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
 
                 <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[480px]">
                   {previewLoading && (
-                    <div className="p-4 text-sm text-slate-500">
+                    <div className="p-card text-sm text-slate-500">
                       {t('designer.workspace.preview.loadingPreview', { defaultValue: 'Shaping and rendering preview...' })}
                     </div>
                   )}
@@ -774,9 +860,9 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   {!previewLoading && !previewError && previewHtml && (
                     <PreviewSheetFrame
                       title={t('documentTemplates.editor.preview.frameTitle', {
-                        defaultValue: '{{type}} preview',
-                        type: typeLabel,
-                      })}
+                          defaultValue: '{{type}} preview',
+                          type: typeLabel,
+                        })}
                       html={previewHtml}
                       zoomMode={previewZoomMode}
                       onScaleChange={setPreviewScale}
@@ -785,7 +871,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   )}
 
                   {!previewLoading && !previewError && !previewHtml && (
-                    <div className="p-4 text-sm text-slate-500">
+                    <div className="p-card text-sm text-slate-500">
                       {isAwaitingExistingSelection
                         ? t('documentTemplates.editor.preview.selectDocumentHint', {
                           defaultValue: 'Select a sales order to preview data-bound output.',
@@ -803,9 +889,9 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
 
         <TabsContent
           value="code"
-          className={`pt-4 ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+          className={`pt-block ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
         >
-          <Alert variant="info" className="mb-3">
+          <Alert variant="info" className="mb-block">
             <AlertDescription>
               {t('templateEditor.alerts.codeReadonly', {
                 defaultValue: 'Code view is generated from the Visual workspace and is read-only.',

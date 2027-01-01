@@ -1,6 +1,7 @@
 import { fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import {
   PREPAID_BLOCK_MAX_ROLLOVER_PERIODS,
+  type CadenceOwner,
   type IPrepaidBlockConfigFields,
   type PrepaidBlockIssueMode,
   type PrepaidBlockReplenishmentTier,
@@ -222,6 +223,15 @@ export interface PrepaidBlockLineDraft {
   name?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: PrepaidBlockConfigDraft;
+  /**
+   * The block line's OWN schedule, carried through the editable draft so a resumed
+   * mixed draft re-saves the stored values instead of the contract-wide answer (which
+   * would move a contract-anniversary block onto the client's schedule at the same
+   * frequency — an anchor change the monthly-total guard cannot see). Absent means
+   * "whatever the contract-wide answer is", which is what a newly authored block gets.
+   */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
 }
 
 export function emptyPrepaidBlockLineDraft(): PrepaidBlockLineDraft {
@@ -235,6 +245,28 @@ export function prepaidLineSoldAsRate(line: PrepaidBlockLineDraft): number | und
   return target?.hourly_rate || undefined;
 }
 
+/** The contract-wide answer a block line without its own schedule inherits. */
+export type PrepaidBlockCadenceContext = {
+  contractCadenceOwner?: CadenceOwner;
+  /** The owning client's billing cycle; what a client-cadence block actually bills on. */
+  clientBillingCycle?: string | null;
+};
+
+/**
+ * The frequency a Prepaid Block line bills on: its own schedule when it has one, else the
+ * contract-wide answer. Under client cadence that is the client's billing cycle, because the
+ * engine derives the periods from the client's schedule (the same rule the fixed lines use).
+ */
+function effectivePrepaidBlockFrequency(
+  line: PrepaidBlockLineDraft,
+  billingFrequency: string | null | undefined,
+  cadence?: PrepaidBlockCadenceContext,
+): string | null | undefined {
+  const owner = line.cadence_owner ?? cadence?.contractCadenceOwner ?? 'client';
+  const authored = line.billing_frequency ?? billingFrequency;
+  return owner === 'client' ? cadence?.clientBillingCycle ?? authored : authored;
+}
+
 /**
  * Per-period fee of each cadence-mode Prepaid Block line (one block per billing period, billed in
  * advance), tagged with the cadence it bills on, for the wizard's total. Consumption blocks bill
@@ -243,13 +275,17 @@ export function prepaidLineSoldAsRate(line: PrepaidBlockLineDraft): number | und
 export function cadencePrepaidBlockPeriodAmounts(
   lines: ReadonlyArray<PrepaidBlockLineDraft>,
   billingFrequency: string | null | undefined,
+  cadence?: PrepaidBlockCadenceContext,
 ): RecurringPeriodAmount[] {
   const out: RecurringPeriodAmount[] = [];
   for (const line of lines) {
     if (line.block.issueMode !== 'cadence' || !line.services.some((service) => service.service_id)) continue;
     const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
     if (!('input' in parsed)) continue;
-    out.push({ periodCents: parsed.input.block_price, frequency: billingFrequency });
+    out.push({
+      periodCents: parsed.input.block_price,
+      frequency: effectivePrepaidBlockFrequency(line, billingFrequency, cadence),
+    });
   }
   return out;
 }
@@ -258,8 +294,9 @@ export function cadencePrepaidBlockPeriodAmounts(
 export function cadencePrepaidBlocksMonthlyCents(
   lines: ReadonlyArray<PrepaidBlockLineDraft>,
   billingFrequency: string | null | undefined,
+  cadence?: PrepaidBlockCadenceContext,
 ): number {
-  return cadencePrepaidBlockPeriodAmounts(lines, billingFrequency).reduce(
+  return cadencePrepaidBlockPeriodAmounts(lines, billingFrequency, cadence).reduce(
     (sum, amount) => sum + normalizeToMonthlyCents(amount.periodCents, amount.frequency),
     0,
   );
@@ -269,6 +306,9 @@ export type PrepaidBlockLineSubmission = {
   name?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: PrepaidBlockConfigInput;
+  /** See {@link PrepaidBlockLineDraft.cadence_owner}; mirrors `ClientPrepaidBlockLineInput`. */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
 };
 
 /**
@@ -291,6 +331,10 @@ export function prepaidLineDraftsToSubmission(
     }
     out.push({
       name: line.name?.trim() || undefined,
+      // The line's own schedule, when it has one, goes back out exactly as it came in:
+      // the save resolves each block entry against its own values, not the contract-wide ones.
+      ...(line.cadence_owner ? { cadence_owner: line.cadence_owner } : {}),
+      ...(line.billing_frequency ? { billing_frequency: line.billing_frequency } : {}),
       services: services.map((s) => ({
         service_id: s.service_id,
         service_name: s.service_name,
@@ -307,6 +351,8 @@ export function prepaidLineDraftFromSubmission(entry: PrepaidBlockLineSubmission
   const { block } = entry;
   return {
     name: entry.name ?? '',
+    cadence_owner: entry.cadence_owner,
+    billing_frequency: entry.billing_frequency,
     services: entry.services.map((s) => ({ ...s })),
     block: {
       issueMode: block.issue_mode === 'cadence' ? 'cadence' : 'consumption',

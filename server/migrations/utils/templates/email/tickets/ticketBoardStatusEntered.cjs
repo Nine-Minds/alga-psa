@@ -8,6 +8,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const { COPY: BASE_COPY, buildBodyHtml, buildText } = require('./ticketCreated.cjs');
 
 const TEMPLATE_NAME = 'ticket-board-status-entered';
@@ -79,6 +80,14 @@ const LOCALIZED = {
     enteredStatus: 'Novo status',
     previousStatus: 'Status anterior',
   },
+  af: {
+    subject: 'Ondersteuningskaartjie se status verander na “{{ticket.enteredStatus}}” op {{ticket.board}} • {{ticket.title}}',
+    headerLabel: 'Ondersteuningskaartjie se status het verander',
+    intro: '’n Ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> op die bord <strong>{{ticket.board}}</strong> het nou die status “<strong>{{ticket.enteredStatus}}</strong>”. U ontvang hierdie boodskap weens ’n kennisgewingreël vir hierdie bord.',
+    textHeader: 'Ondersteuningskaartjie se status verander na “{{ticket.enteredStatus}}” op {{ticket.board}} vir {{ticket.clientName}}',
+    enteredStatus: 'Nuwe status',
+    previousStatus: 'Vorige status',
+  },
   sv: {
     subject: 'Ärende har fått status {{ticket.enteredStatus}} på {{ticket.board}} • {{ticket.title}}',
     headerLabel: 'Ärende har bytt status',
@@ -118,7 +127,7 @@ function getTemplate() {
           headerLabel: copy.headerLabel,
           headerTitle: '{{ticket.title}}',
           headerMeta: '{{ticket.metaLine}}',
-          bodyHtml: buildBodyHtml(copy),
+          bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
           footerText: copy.footer,
         }),
         textContent: buildText(copy),

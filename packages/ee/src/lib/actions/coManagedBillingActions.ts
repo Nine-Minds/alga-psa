@@ -15,6 +15,7 @@ export async function purchaseCoManagedSeatsAction(_input: { quantity: number; o
   | { kind: 'expired'; publishableKey: null }
   | { kind: 'review_required'; offerRef: string; unitAmount: number; currency: string; interval: string; publishableKey: null }
   | { kind: 'unavailable'; reason: string; publishableKey: null }
+  | { kind: 'blocked'; reason: 'customer_unverified'; publishableKey: null }
 > {
   throw new Error('Self-hosted co-managed capacity is supplied by a signed license');
 }

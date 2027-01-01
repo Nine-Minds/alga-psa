@@ -17,30 +17,37 @@ import {
   PauseCircle,
   PlayCircle,
   Paperclip,
+  PencilLine,
   RefreshCcw,
+  Timer,
   User2,
   Users,
 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { useTranslation, useFormatters, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { ticketActivityAttribution } from '../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../lib/contactGroupNotifiedLabel';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ColumnDefinition } from '@alga-psa/types';
+import { BUILT_IN_EXTERNAL_SYSTEMS, type ColumnDefinition } from '@alga-psa/types';
 import type {
   TicketActivityRow,
   TicketTimelineEntry,
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -73,7 +80,7 @@ interface FormattedEntry {
   actor: string;
   rawActivity?: TicketActivityRow;
   // Indexable filter fields kept separately from the rendered cells.
-  entryType: 'activity' | 'comment';
+  entryType: 'activity' | 'comment' | 'sla_event';
   eventType: string;
   actorType: string;
 }
@@ -117,6 +124,12 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.client', { defaultValue: 'client' });
     case 'contact_name_id':
       return t('activityTimeline.fields.contact', { defaultValue: 'contact' });
+    case 'location_id':
+      return t('activityTimeline.fields.location', { defaultValue: 'location' });
+    case 'billing_profile_id':
+      return t('activityTimeline.fields.billingProfile', { defaultValue: 'billing profile' });
+    case 'contact_group_id':
+      return t('activityTimeline.fields.contactGroup', { defaultValue: 'contact group' });
     case 'due_date':
       return t('activityTimeline.fields.dueDate', { defaultValue: 'due date' });
     case 'response_state':
@@ -149,6 +162,8 @@ function eventIcon(eventType: string): React.ReactElement {
       return <Copy className="h-4 w-4" />;
     case 'TICKET_CREATED_FROM_TEMPLATE':
       return <LayoutTemplate className="h-4 w-4" />;
+    case 'TICKET_BOARD_FIELD_ADJUSTED':
+      return <AlertTriangle className="h-4 w-4" />;
     case 'TICKET_CLOSED':
       return <CheckCircle className="h-4 w-4" />;
     case 'TICKET_REOPENED':
@@ -177,6 +192,7 @@ function eventIcon(eventType: string): React.ReactElement {
     case 'TICKET_DOCUMENT_REMOVED':
       return <Paperclip className="h-4 w-4" />;
     case 'TICKET_INBOUND_EMAIL_RECEIVED':
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
       return <Mail className="h-4 w-4" />;
     case 'TICKET_EXTERNAL_LINK_ADDED':
     case 'TICKET_EXTERNAL_LINK_UPDATED':
@@ -191,10 +207,16 @@ function externalLinkReference(activity: TicketActivityRow, t: TimelineT): strin
   const details = (activity.details ?? {}) as {
     system?: string;
     system_label?: string;
+    system_label_key?: string;
     external_id?: string;
+    realm?: string | null;
   };
   const system = details.system_label ?? details.system ?? t('activityTimeline.externalSystemFallback', { defaultValue: 'an external system' });
-  return details.external_id ? `${system} #${details.external_id}` : system;
+  const labelKey = details.system_label_key ?? BUILT_IN_EXTERNAL_SYSTEMS.find(item => item.key === details.system)?.labelKey;
+  const label = labelKey ? t(labelKey, { defaultValue: system }) : system;
+  if (!details.external_id) return label;
+  // Rows written before the site was recorded have no realm.
+  return details.realm ? `${label} ${details.realm} #${details.external_id}` : `${label} #${details.external_id}`;
 }
 
 function notificationSuppressionAnnotation(activity: TicketActivityRow, t: TimelineT): string | undefined {
@@ -202,6 +224,7 @@ function notificationSuppressionAnnotation(activity: TicketActivityRow, t: Timel
     notification_suppression?: {
       suppress_contact_notifications?: unknown;
       suppress_internal_notifications?: unknown;
+      contact_notification_carried_by_comment?: unknown;
     };
   }).notification_suppression;
 
@@ -210,10 +233,28 @@ function notificationSuppressionAnnotation(activity: TicketActivityRow, t: Timel
   }
 
   if (suppression?.suppress_contact_notifications === true) {
-    return t('activityTimeline.annotation.silentContact', { defaultValue: 'silent — contact not notified' });
+    // Skipped only because the comment posted with this change ("status after
+    // posting") is the customer's notice for it: told once, not zero times.
+    return suppression.contact_notification_carried_by_comment === true
+      ? t('activityTimeline.annotation.contactNotifiedInComment', { defaultValue: 'contact notified in the comment' })
+      : t('activityTimeline.annotation.silentContact', { defaultValue: 'silent — contact not notified' });
   }
 
   return undefined;
+}
+
+interface BoardFieldAdjustmentDetail {
+  field?: string;
+  configuredName?: string | null;
+  usedName?: string | null;
+}
+
+/** "priority: Own Low → P3 - Medium", or "category: Hardware → none". */
+function describeBoardFieldAdjustment(adjustment: BoardFieldAdjustmentDetail, t: TimelineT): string {
+  const none = t('activityTimeline.boardFieldAdjusted.none', { defaultValue: 'none' });
+  const configured = adjustment.configuredName
+    ?? t('activityTimeline.boardFieldAdjusted.unknownValue', { defaultValue: 'a value that no longer exists' });
+  return `${fieldLabel(adjustment.field ?? '', t)}: ${configured} → ${adjustment.usedName ?? none}`;
 }
 
 function describeActivity(
@@ -234,6 +275,22 @@ function describeActivity(
         title: details.template_name
           ? t('activityTimeline.events.createdFromTemplateNamed', { defaultValue: '{{actor}} created this ticket from template "{{templateName}}"', actor, templateName: details.template_name })
           : t('activityTimeline.events.createdFromTemplate', { defaultValue: '{{actor}} created this ticket from a template', actor }),
+      };
+    }
+    case 'TICKET_BOARD_FIELD_ADJUSTED': {
+      // An automated create whose configured priority or category did not fit the board: the
+      // ticket was saved with the board's value instead of being refused (R6/D7). The names are
+      // snapshots taken at creation, so the line still reads after a rename.
+      const details = (activity.details ?? {}) as { adjustments?: BoardFieldAdjustmentDetail[] };
+      const adjustments = Array.isArray(details.adjustments) ? details.adjustments : [];
+      return {
+        title: t('activityTimeline.events.boardFieldAdjusted', {
+          defaultValue: '{{actor}} saved this ticket with the board’s own values',
+          actor,
+        }),
+        subtitle: adjustments.length > 0
+          ? adjustments.map((adjustment) => describeBoardFieldAdjustment(adjustment, t)).join(' · ')
+          : undefined,
       };
     }
     case 'TICKET_DUPLICATED_FROM': {
@@ -351,6 +408,8 @@ function describeActivity(
         subtitle: subject ?? undefined,
       };
     }
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
+      return { title: contactGroupNotifiedLabel(activity, t) };
     case 'TICKET_UPDATED': {
       const fields = Object.keys(activity.changes ?? {});
       return {
@@ -381,6 +440,7 @@ export function formatEntries(
     ? fallbackT('externalLinks.visibility.shared', { defaultValue: 'Visible in client portal' })
     : fallbackT('externalLinks.visibility.internal', { defaultValue: 'Internal only' }),
   t: TimelineT = fallbackT,
+  formatInstant: (iso: string) => string = (iso) => iso,
 ): FormattedEntry[] {
   return entries.map((entry) => {
     if (entry.type === 'activity' && entry.activity) {
@@ -398,6 +458,32 @@ export function formatEntries(
         entryType: 'activity',
         eventType: entry.activity.event_type,
         actorType: entry.activity.actor_type,
+      };
+    }
+
+    if (entry.type === 'sla_event' && entry.slaEvent) {
+      // The alert, the recorded outcome and any later correction are separate rows in time order:
+      // a correction never rewrites the row of the alert it explains.
+      const sla = describeSlaTimelineEvent(
+        entry.slaEvent,
+        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        formatInstant,
+      );
+      const reason = sla.reason
+        ? t('slaHistory.correction.reason', { defaultValue: 'Reason: {{reason}}', reason: sla.reason })
+        : null;
+      const subtitle = [...sla.changes.map((change) => change.text), ...(reason ? [reason] : [])].join(' · ');
+      return {
+        key: `sla-${entry.sortId}`,
+        occurredAt: entry.occurredAt,
+        icon: sla.isCorrection ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        title: sla.title,
+        subtitle: subtitle || undefined,
+        source: sla.actorIsUser ? 'ui' : 'system',
+        actor: sla.actor,
+        entryType: 'sla_event',
+        eventType: entry.slaEvent.event_type,
+        actorType: sla.actorIsUser ? 'user' : 'system',
       };
     }
 
@@ -452,7 +538,7 @@ function formatTimestamp(value: string, formatDate: FormatDate): string {
   }
 }
 
-const ALL_FILTER_VALUE = '__all__';
+const ALL_FILTER_VALUE = '__all__' as const;
 
 const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.events.all', { defaultValue: 'All events' }) },
@@ -474,7 +560,9 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_DOCUMENT_ATTACHED', label: t('activityTimeline.filters.events.documentAttached', { defaultValue: 'Document attached' }) },
   { value: 'TICKET_DOCUMENT_REMOVED', label: t('activityTimeline.filters.events.documentRemoved', { defaultValue: 'Document removed' }) },
   { value: 'TICKET_INBOUND_EMAIL_RECEIVED', label: t('activityTimeline.filters.events.inboundEmail', { defaultValue: 'Inbound email' }) },
+  { value: 'TICKET_CONTACT_GROUP_NOTIFIED', label: t('activityTimeline.filters.events.contactGroupNotified', { defaultValue: 'Contact group notified' }) },
   { value: 'TICKET_CREATED_FROM_TEMPLATE', label: t('activityTimeline.filters.events.createdFromTemplate', { defaultValue: 'Created from template' }) },
+  { value: 'TICKET_BOARD_FIELD_ADJUSTED', label: t('activityTimeline.filters.events.boardFieldAdjusted', { defaultValue: 'Board values applied' }) },
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },
   { value: 'TICKET_DUPLICATED_TO', label: t('activityTimeline.filters.events.duplicatedTo', { defaultValue: 'Duplicated to' }) },
   { value: 'TICKET_BUNDLE_REOPENED', label: t('activityTimeline.filters.events.bundleReopened', { defaultValue: 'Bundle reopened' }) },
@@ -486,11 +574,11 @@ const sourceOptions = (t: TimelineT): { value: string; label: string }[] => [
   // 'UI' and 'API' are acronyms, identical in every shipped locale.
   { value: 'ui', label: 'UI' },
   { value: 'api', label: 'API' },
-  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }) },
-  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }) },
+  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }) },
+  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }) },
   { value: 'workflow', label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }) },
   { value: 'system', label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }) },
-  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }) },
+  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }) },
 ];
 
 const actorTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
@@ -507,6 +595,7 @@ const entryTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.entries.all', { defaultValue: 'All entries' }) },
   { value: 'activity', label: t('activityTimeline.filters.entries.activity', { defaultValue: 'Activity only' }) },
   { value: 'comment', label: t('activityTimeline.filters.entries.comments', { defaultValue: 'Comments only' }) },
+  { value: 'sla_event', label: t('activityTimeline.filters.entries.sla', { defaultValue: 'SLA only' }) },
 ];
 
 function sourceBadge(source: string, t: TimelineT): { label: string; className: string } {
@@ -514,11 +603,11 @@ function sourceBadge(source: string, t: TimelineT): { label: string; className: 
     // 'UI' and 'API' are acronyms, identical in every shipped locale.
     ui: { label: 'UI', className: 'chip-primary' },
     api: { label: 'API', className: 'chip-secondary' },
-    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
-    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
+    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
     workflow: { label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }), className: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300' },
     system: { label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }), className: 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]' },
-    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
+    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
   };
   return (
     map[source] ?? {
@@ -537,16 +626,12 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [eventTypeFilter, setEventTypeFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [sourceFilter, setSourceFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [actorTypeFilter, setActorTypeFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [entryTypeFilter, setEntryTypeFilter] = useState<string>(ALL_FILTER_VALUE);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getTicketTimelineEntries(ticketId, { order: 'desc' })
+    getTicketTimelineEntries(ticketId, { order: 'desc', includeSlaEvents: true })
       .then((rows) => {
         if (cancelled) return;
         if (isActionMessageError(rows) || isActionPermissionError(rows)) {
@@ -573,47 +658,60 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   // above the loading/error early returns to satisfy the rules of hooks.
   const formatted = useMemo(() => formatEntries(entries ?? [], (visible) => visible
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
-    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
+    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets,
+    (iso) => formatTimestamp(iso, formatDate)), [entries, tTickets, formatDate]);
 
-  const filtered = useMemo(() => {
-    return formatted.filter((entry) => {
-      if (entryTypeFilter !== ALL_FILTER_VALUE && entry.entryType !== entryTypeFilter) return false;
-      if (eventTypeFilter !== ALL_FILTER_VALUE && entry.eventType !== eventTypeFilter) return false;
-      if (sourceFilter !== ALL_FILTER_VALUE && entry.source !== sourceFilter) return false;
-      if (actorTypeFilter !== ALL_FILTER_VALUE && entry.actorType !== actorTypeFilter) return false;
-      return true;
-    });
-  }, [formatted, entryTypeFilter, eventTypeFilter, sourceFilter, actorTypeFilter]);
+  const list = useListController({
+    id: 'ticket-activity',
+    filters: [
+      selectFilter({
+        key: 'entryType',
+        name: tTickets('activityTimeline.filters.entryType', { defaultValue: 'Type' }),
+        all: ALL_FILTER_VALUE,
+        options: entryTypeOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'eventType',
+        name: tTickets('activityTimeline.filters.eventType', { defaultValue: 'Event' }),
+        all: ALL_FILTER_VALUE,
+        options: eventTypeOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'source',
+        name: tTickets('activityTimeline.filters.source', { defaultValue: 'Source' }),
+        all: ALL_FILTER_VALUE,
+        options: sourceOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'actorType',
+        name: tTickets('activityTimeline.filters.actorType', { defaultValue: 'Actor' }),
+        all: ALL_FILTER_VALUE,
+        options: actorTypeOptions(tTickets),
+      }),
+    ],
+    rows: formatted,
+    match: (entry, { values }) =>
+      (values.entryType === ALL_FILTER_VALUE || entry.entryType === values.entryType) &&
+      (values.eventType === ALL_FILTER_VALUE || entry.eventType === values.eventType) &&
+      (values.source === ALL_FILTER_VALUE || entry.source === values.source) &&
+      (values.actorType === ALL_FILTER_VALUE || entry.actorType === values.actorType),
+    pageSize: 25,
+    address: { prefix: 'activity.' },
+  });
+  const filtered = list.rows;
 
   const selectedEntry = useMemo(
     () => filtered.find((e) => e.key === expandedKey) ?? null,
     [filtered, expandedKey],
   );
 
-  const filtersDirty =
-    entryTypeFilter !== ALL_FILTER_VALUE ||
-    eventTypeFilter !== ALL_FILTER_VALUE ||
-    sourceFilter !== ALL_FILTER_VALUE ||
-    actorTypeFilter !== ALL_FILTER_VALUE;
-
-  const entryTypeFilterOptions = useMemo(() => entryTypeOptions(tTickets), [tTickets]);
-  const eventTypeFilterOptions = useMemo(() => eventTypeOptions(tTickets), [tTickets]);
-  const sourceFilterOptions = useMemo(() => sourceOptions(tTickets), [tTickets]);
-  const actorTypeFilterOptions = useMemo(() => actorTypeOptions(tTickets), [tTickets]);
-
-  const resetFilters = () => {
-    setEntryTypeFilter(ALL_FILTER_VALUE);
-    setEventTypeFilter(ALL_FILTER_VALUE);
-    setSourceFilter(ALL_FILTER_VALUE);
-    setActorTypeFilter(ALL_FILTER_VALUE);
-  };
-
   const columns: ColumnDefinition<FormattedEntry>[] = useMemo(
     () => [
       {
         title: tTickets('activityTimeline.columns.when', { defaultValue: 'When' }),
         dataIndex: 'occurredAt',
-        width: '180px',
+        kind: 'date',
+        keep: 1,
         render: (value: unknown) => (
           <time
             className="whitespace-nowrap text-xs text-[rgb(var(--color-text-700))]"
@@ -627,8 +725,10 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'title',
+        kind: 'name',
+        keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => (
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
               {record.icon}
             </span>
@@ -651,7 +751,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
-        width: '140px',
+        kind: 'status',
+        keep: 3,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
           return (
@@ -666,7 +767,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.actor', { defaultValue: 'Actor' }),
         dataIndex: 'actor',
-        width: '180px',
+        kind: 'person',
+        keep: 2,
         render: (value: unknown, record: FormattedEntry) => (
           <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
             <User2 className="h-3 w-3" />
@@ -678,7 +780,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: '',
         dataIndex: 'key',
-        width: '120px',
+        kind: 'actions',
+        keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => {
           if (!record.rawActivity) return null;
           const isOpen = expandedKey === record.key;
@@ -713,72 +816,14 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   );
 
   const filterBar = (
-    <div
-      id="ticket-activity-timeline-filters"
-      className="flex flex-wrap items-end gap-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
-    >
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-entry-type">
-          {tTickets('activityTimeline.filters.entryType', { defaultValue: 'Type' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-entry-type"
-          value={entryTypeFilter}
-          options={entryTypeFilterOptions}
-          onValueChange={setEntryTypeFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-event-type">
-          {tTickets('activityTimeline.filters.eventType', { defaultValue: 'Event' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-event-type"
-          value={eventTypeFilter}
-          options={eventTypeFilterOptions}
-          onValueChange={setEventTypeFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-source">
-          {tTickets('activityTimeline.filters.source', { defaultValue: 'Source' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-source"
-          value={sourceFilter}
-          options={sourceFilterOptions}
-          onValueChange={setSourceFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-actor-type">
-          {tTickets('activityTimeline.filters.actorType', { defaultValue: 'Actor' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-actor-type"
-          value={actorTypeFilter}
-          options={actorTypeFilterOptions}
-          onValueChange={setActorTypeFilter}
-        />
-      </div>
-      <div className="ml-auto flex items-end">
-        <Button
-          id="ticket-activity-filter-reset"
-          variant="ghost"
-          size="sm"
-          className="h-9 px-3 text-xs"
-          disabled={!filtersDirty}
-          onClick={resetFilters}
-        >
-          {tTickets('activityTimeline.filters.reset', { defaultValue: 'Reset filters' })}
-        </Button>
-      </div>
+    <div className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+      <ListFilterToolbar controller={list} />
     </div>
   );
 
   if (loading) {
     return (
-      <div id="ticket-activity-timeline-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+      <div id="ticket-activity-timeline-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">
         {tCommon('status.loading', { defaultValue: 'Loading...' })}
       </div>
     );
@@ -786,7 +831,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
 
   if (error) {
     return (
-      <div id="ticket-activity-timeline-error" className="p-4 text-sm text-red-600 dark:text-red-400">
+      <div id="ticket-activity-timeline-error" className="p-card text-sm text-red-600 dark:text-red-400">
         {tTickets('activityTimeline.errors.loadFailedPrefix', { defaultValue: 'Failed to load activity timeline:' })} {error}
       </div>
     );
@@ -800,7 +845,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filterBar}
         <div
           id="ticket-activity-timeline-empty"
-          className="p-4 text-sm text-[rgb(var(--color-text-500))]"
+          className="p-card text-sm text-[rgb(var(--color-text-500))]"
         >
           {tTickets('activityTimeline.empty.noActivity', { defaultValue: 'No activity yet. New events will appear here as the ticket changes.' })}
         </div>
@@ -815,7 +860,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
-            className="p-3 text-sm text-[rgb(var(--color-text-500))]"
+            className="p-tile text-sm text-[rgb(var(--color-text-500))]"
           >
             {tTickets('activityTimeline.empty.noMatches', { defaultValue: 'No entries match the current filters.' })}
           </div>
@@ -826,16 +871,16 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
               data={filtered}
               columns={columns}
               pagination={filtered.length > 25}
-              pageSize={25}
+              {...list.paging}
             />
           </div>
         )}
         {selectedEntry?.rawActivity ? (
           <div
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
-            className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
           >
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                 {selectedEntry.rawActivity.event_type}
               </span>
@@ -849,7 +894,18 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
                 {tCommon('actions.close', { defaultValue: 'Close' })}
               </Button>
             </div>
-            <pre className="max-h-64 overflow-auto text-xs text-[rgb(var(--color-text-700))]">
+            {/* Who was told, in words. The row's own pill is the first answer, but a
+                narrow Event column truncates it, and the payload below only carries
+                the raw flags. */}
+            {selectedEntry.annotation ? (
+              <div
+                id={`ticket-activity-entry-annotation-${selectedEntry.key}`}
+                className="mb-fact text-xs text-[rgb(var(--color-text-700))]"
+              >
+                {selectedEntry.annotation}
+              </div>
+            ) : null}
+            <CodeBlock className="max-h-64">
 {JSON.stringify(
   {
     event_type: selectedEntry.rawActivity.event_type,
@@ -861,7 +917,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   null,
   2,
 )}
-            </pre>
+            </CodeBlock>
           </div>
         ) : null}
       </div>

@@ -152,8 +152,8 @@ describe('teams runtime EE ownership', () => {
     expect(sharedTeamsActionsSource).toContain("from './teamsContracts'");
     expect(sharedTeamsActionsSource).toContain("from './teamsShared'");
     expect(sharedPackageActionsSource).toContain("from './teamsContracts'");
-    // teamsActions still dynamically loads EE for live Graph diagnostics; the
-    // package (manifest/status) actions are now fully shared + availability-gated.
+    // teamsActions dynamically loads EE for live Graph diagnostics, the package
+    // actions for the package itself.
     expect(sharedTeamsActionsSource).toContain("import('@alga-psa/ee-microsoft-teams/actions')");
     expect(sharedTeamsActionsSource).not.toContain('ee/server/src/lib/actions/integrations/teamsActions');
     expect(sharedPackageActionsSource).not.toContain('ee/server/src/lib/actions/integrations/teamsPackageActions');
@@ -183,10 +183,13 @@ describe('teams runtime EE ownership', () => {
 
     expect(sharedPackageActionsSource).toContain('getTeamsAvailability');
     expect(sharedPackageActionsSource).toContain('getTeamsAppPackageStatusImpl');
-    // Teams app manifest composition + package status now live in the shared
-    // availability-gated package actions module (no EE delegation).
-    expect(sharedPackageActionsSource).toContain('function buildTeamsAppManifest');
-    expect(sharedPackageActionsSource).toContain("scopes: ['personal', 'groupChat', 'team']");
+    // The manifest has one builder, in the EE package; the shared action only
+    // checks availability and delegates to it.
+    expect(sharedPackageActionsSource).toContain(
+      '@alga-psa/ee-microsoft-teams/lib/actions/integrations/teamsPackageActions'
+    );
+    expect(sharedPackageActionsSource).not.toContain('function buildTeamsAppManifest');
+    expect(eeTeamsPackageActionsSource).toContain('function buildTeamsAppManifest');
     expect(eeTeamsPackageActionsSource).toContain("scopes: ['personal', 'groupChat', 'team']");
   });
 
@@ -264,5 +267,26 @@ describe('teams runtime EE ownership', () => {
     // Selected-profile validation runs inside the shared availability-gated
     // persistence path (it no longer lives only in EE).
     expect(sharedTeamsActionsSource).toContain('validateSelectedProfile');
+  });
+
+  it('keeps EE Teams settings persistence decoupled from notification delivery and ticket data loaders', () => {
+    const eeTeamsActionsSource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/actions/integrations/teamsActions.ts'),
+      'utf8'
+    );
+    const eeTeamsSharedSource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/teams/teamsShared.ts'),
+      'utf8'
+    );
+    const eeTeamsDeliverySource = fs.readFileSync(
+      repoPath('ee/packages/microsoft-teams/src/lib/notifications/teamsNotificationDelivery.ts'),
+      'utf8'
+    );
+
+    expect(eeTeamsSharedSource).toContain('TEAMS_NOTIFICATION_CHANNEL_MODES');
+    expect(eeTeamsActionsSource).toContain("from '../../teams/teamsShared'");
+    expect(eeTeamsActionsSource).not.toContain('notifications/teamsNotificationDelivery');
+    expect(eeTeamsActionsSource).not.toContain('teamsPsaData');
+    expect(eeTeamsDeliverySource).toContain('TEAMS_NOTIFICATION_CHANNEL_MODES');
   });
 });

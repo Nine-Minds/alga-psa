@@ -81,7 +81,7 @@ describe('workflowAuditCsv formatter', () => {
       }
     });
 
-    expect(row.event).toBe('Workflow Run Custom Probe');
+    expect(row.event).toBe('Workflow run custom probe');
     expect(row.actor).toBe('system');
     expect(row.additional_details).toContain('custom_scalar=value');
     expect(row.additional_details).toContain('warnings=2 items');

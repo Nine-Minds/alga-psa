@@ -81,7 +81,8 @@ describe('syncCollabSnapshot', () => {
 
     const { trx, update, documentUpdate } = makeTrx({ content_id: 'content-1' }, [{ content_id: 'content-1' }]);
 
-    createYjsProviderMock.mockReturnValue({ provider, ydoc });
+    const destroy = vi.fn();
+    createYjsProviderMock.mockReturnValue({ provider, ydoc, destroy });
     yXmlFragmentToProsemirrorJSONMock.mockReturnValue(json);
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     withTransactionMock.mockImplementation(async (_knex: unknown, fn: Function) => fn(trx));
@@ -94,8 +95,7 @@ describe('syncCollabSnapshot', () => {
     expect(getAuthorizedDocumentByIdMock).toHaveBeenCalledTimes(2);
     expect(documentUpdate).toHaveBeenCalledWith({ edited_by: 'user-1', updated_at: expect.any(Date) });
     expect(deletePreviewMock).toHaveBeenCalledWith('doc-1');
-    expect(provider.destroy).toHaveBeenCalledTimes(1);
-    expect(ydoc.destroy).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({
       block_data: JSON.stringify(json),
       updated_at: expect.any(Date),
@@ -116,7 +116,8 @@ describe('syncCollabSnapshot', () => {
 
     const { trx, update } = makeTrx(undefined, []);
 
-    createYjsProviderMock.mockReturnValue({ provider, ydoc });
+    const destroy = vi.fn();
+    createYjsProviderMock.mockReturnValue({ provider, ydoc, destroy });
     yXmlFragmentToProsemirrorJSONMock.mockReturnValue({ type: 'doc', content: [] });
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     withTransactionMock.mockImplementation(async (_knex: unknown, fn: Function) => fn(trx));
@@ -159,7 +160,8 @@ describe('syncCollabSnapshot', () => {
     withTransactionMock.mockImplementation(async (_knex: unknown, fn: Function) => fn(trx));
     const provider = { synced: true, on: vi.fn(), off: vi.fn(), destroy: vi.fn() };
     const ydoc = { getXmlFragment: vi.fn(() => ({ length: 1 })), destroy: vi.fn() };
-    createYjsProviderMock.mockReturnValue({ provider, ydoc });
+    const destroy = vi.fn();
+    createYjsProviderMock.mockReturnValue({ provider, ydoc, destroy });
     yXmlFragmentToProsemirrorJSONMock.mockReturnValue({ type: 'doc', content: [] });
     const { syncCollabSnapshot } = await import('@alga-psa/documents/actions/collaborativeEditingActions');
 
@@ -167,7 +169,6 @@ describe('syncCollabSnapshot', () => {
     expect(createYjsProviderMock).toHaveBeenCalledTimes(1);
     expect(update).not.toHaveBeenCalled();
     expect(deletePreviewMock).not.toHaveBeenCalled();
-    expect(provider.destroy).toHaveBeenCalledTimes(1);
-    expect(ydoc.destroy).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
   });
 });

@@ -28,6 +28,7 @@ import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { adjustQuantityDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import {
   bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
   findBucketUsageError,
   isBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
@@ -173,7 +174,7 @@ async function replayMatchesExistingUsage(
 function usageActionErrorFrom(error: unknown): UsageActionError | null {  // Typed bucket failures name their cause; prefer them over the string match.
   const bucketError = findBucketUsageError(error);
   if (bucketError) {
-    return actionError(bucketUsageErrorMessage(bucketError));
+    return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
   if (error instanceof Error) {
@@ -521,6 +522,7 @@ export const deleteUsageRecord = withAuth(async (user, { tenant }, usageId: stri
     const { knex } = await createTenantKnex();
 
     const result = await knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
     // 1. Fetch the record BEFORE deleting
     const recordToDelete = await tenantScopedTable(trx, tenant, 'usage_tracking')
       .where({ usage_id: usageId })

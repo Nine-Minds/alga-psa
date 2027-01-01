@@ -20,6 +20,7 @@ const mockWithTransaction = vi.fn(async (_knex: unknown, callback: (trx: any) =>
   })
 ));
 
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => mockCreateTenantKnex(...args),
   withTransaction: (...args: unknown[]) => mockWithTransaction(...args),

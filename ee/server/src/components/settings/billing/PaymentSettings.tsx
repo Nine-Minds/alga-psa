@@ -10,11 +10,19 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
@@ -22,7 +30,6 @@ import {
   CreditCard,
   RefreshCw,
   Unplug,
-  Settings,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
@@ -115,41 +122,37 @@ const PaymentLinkExpirationSelector: React.FC<PaymentLinkExpirationSelectorProps
   };
 
   return (
-    <div className="space-y-3">
+    <div>
       <CustomSelect
         options={selectOptions}
         value={isCustom ? 'custom' : value.toString()}
         onValueChange={handleSelectChange}
         placeholder={t('payment.expiration.selectPlaceholder')}
         disabled={disabled}
-        className="w-full max-w-xs"
       />
 
       {showCustomInput && (
-        <div className="flex items-center gap-2 pl-2">
-          <Input
-            type="number"
+        <div className="mt-label flex items-center gap-toolbar">
+          <NumericInput
+            disabled={disabled}
+            maxDecimals={0}
             min={PAYMENT_LINK_EXPIRATION_MIN_HOURS}
             max={PAYMENT_LINK_EXPIRATION_MAX_HOURS}
             value={customHours}
-            onChange={(e) => {
-              const parsed = parseInt(e.target.value, 10);
-              const hours = Number.isNaN(parsed)
-                ? 168
-                : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, parsed));
-              handleCustomHoursChange(hours);
-            }}
-            className="w-24"
-            disabled={disabled}
+            onChange={(hours) => handleCustomHoursChange(
+                hours === undefined
+                  ? 168
+                  : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, hours))
+              )}
           />
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-muted-foreground">
             {t('payment.expiration.hoursUnit', { formatted: formatHours(customHours) })}
           </span>
         </div>
       )}
 
       {!showCustomInput && currentOption && (
-        <p className="text-sm text-gray-500 pl-2">
+        <p className="mt-help text-sm text-muted-foreground">
           {t('payment.expiration.willExpireAfter', { duration: formatHours(value) })}
         </p>
       )}
@@ -356,288 +359,235 @@ export const PaymentSettings: React.FC = () => {
     }
   };
 
+  const connection = {
+    title: t('payment.stripe.cardTitle'),
+    description: t('payment.stripe.cardDescription'),
+  };
+
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-12">
-          <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-        </CardContent>
-      </Card>
+      <SettingsSection {...connection}>
+        <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('payments.loading')} />
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stripe Connection Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <CreditCard className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <CardTitle>{t('payment.stripe.cardTitle')}</CardTitle>
-              <CardDescription>
-                {t('payment.stripe.cardDescription')}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {config?.is_enabled ? (
-            <div className="space-y-4">
-              {/* Connected Status */}
-              <Alert variant="success" showIcon={false}>
-                <AlertDescription>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle className="h-5 w-5 text-success" />
-                      <div>
-                        <p className="font-medium">{t('payment.stripe.connectedTitle')}</p>
-                        <p className="text-sm">
-                          {t('payment.stripe.publishableKey', { key: config.publishable_key?.slice(0, 12) })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handleTestConnection}
-                        disabled={testing}
-                        id="test-stripe-connection"
-                      >
-                        {testing ? (
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                        ) : (
-                          t('payment.stripe.testConnection')
-                        )}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setShowDisconnectDialog(true)}
-                        id="disconnect-stripe"
-                      >
-                        <Unplug className="h-4 w-4 mr-1" />
-                        {t('payment.stripe.disconnect')}
-                      </Button>
+    <SettingsSections>
+      {/* Stripe connection */}
+      <SettingsSection {...connection}>
+        {config?.is_enabled ? (
+          <div className="space-y-field">
+            {/* Connected Status */}
+            <Alert variant="success" showIcon={false}>
+              <AlertDescription>
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
+                    <CheckCircle className="h-5 w-5 text-success" />
+                    <div>
+                      <p className="font-medium">{t('payment.stripe.connectedTitle')}</p>
+                      <p className="text-sm">
+                        {t('payment.stripe.publishableKey', { key: config.publishable_key?.slice(0, 12) })}
+                      </p>
                     </div>
                   </div>
-                </AlertDescription>
-              </Alert>
-
-              {/* Webhook Status */}
-              {config.webhook_status === 'enabled' ? (
-                <div className="space-y-3">
-                  <Label>{t('payment.stripe.webhook.label')}</Label>
-                  <Alert variant="success" showIcon={false}>
-                    <AlertDescription>
-                      <div className="flex items-center gap-2 mb-2">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        <span className="font-medium">{t('payment.stripe.webhook.configuredTitle')}</span>
-                      </div>
-                      <p className="text-sm mb-2">
-                        {t('payment.stripe.webhook.configuredDescription')}
-                      </p>
-                      <ul className="text-sm list-disc list-inside space-y-1">
-                        {config.webhook_events?.map((event) => (
-                          <li key={event}>{event}</li>
-                        ))}
-                      </ul>
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              ) : (
-                <Alert variant="warning" showIcon={false}>
-                  <AlertDescription>
-                    <p className="font-medium mb-2">{t('payment.stripe.webhook.failedTitle')}</p>
-                    <p className="text-sm mb-3">
-                      {t('payment.stripe.webhook.failedDescription')}
-                    </p>
+                  <div className="flex flex-wrap gap-toolbar">
                     <Button
-                      id="retry-webhook-config"
                       variant="default"
                       size="sm"
-                      onClick={handleRetryWebhook}
-                      disabled={retryingWebhook}
+                      onClick={handleTestConnection}
+                      disabled={testing}
+                      id="test-stripe-connection"
                     >
-                      {retryingWebhook ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                          {t('payment.stripe.webhook.configuring')}
-                        </>
+                      {testing ? (
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                       ) : (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2" />
-                          {t('payment.stripe.webhook.retry')}
-                        </>
+                        t('payment.stripe.testConnection')
                       )}
                     </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setShowDisconnectDialog(true)}
+                      id="disconnect-stripe"
+                    >
+                      <Unplug className="h-4 w-4 mr-1" />
+                      {t('payment.stripe.disconnect')}
+                    </Button>
+                  </div>
+                </div>
+              </AlertDescription>
+            </Alert>
+
+            {/* Webhook Status */}
+            {config.webhook_status === 'enabled' ? (
+              <SettingsField label={t('payment.stripe.webhook.label')}>
+                <Alert variant="success" showIcon={false}>
+                  <AlertDescription>
+                    <div className="flex items-center gap-2 mb-2">
+                      <CheckCircle className="h-4 w-4 text-success" />
+                      <span className="font-medium">{t('payment.stripe.webhook.configuredTitle')}</span>
+                    </div>
+                    <p className="text-sm mb-2">
+                      {t('payment.stripe.webhook.configuredDescription')}
+                    </p>
+                    <ul className="text-sm list-disc list-inside space-y-1">
+                      {config.webhook_events?.map((event) => (
+                        <li key={event}>{event}</li>
+                      ))}
+                    </ul>
                   </AlertDescription>
                 </Alert>
-              )}
-            </div>
-          ) : showConnectForm ? (
-            <form onSubmit={handleConnect} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="secretKey">{t('payment.stripe.connectForm.secretKeyLabel')}</Label>
-                <Input
-                  id="secretKey"
-                  type="password"
-                  placeholder={t('payment.stripe.connectForm.secretKeyPlaceholder')}
-                  value={secretKey}
-                  onChange={(e) => setSecretKey(e.target.value)}
-                  required
-                />
-                <p className="text-sm text-gray-500">
+              </SettingsField>
+            ) : (
+              <Alert variant="warning" showIcon={false}>
+                <AlertDescription>
+                  <p className="font-medium mb-2">{t('payment.stripe.webhook.failedTitle')}</p>
+                  <p className="text-sm mb-3">
+                    {t('payment.stripe.webhook.failedDescription')}
+                  </p>
+                  <Button
+                    id="retry-webhook-config"
+                    variant="default"
+                    size="sm"
+                    onClick={handleRetryWebhook}
+                    disabled={retryingWebhook}
+                  >
+                    {retryingWebhook ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        {t('payment.stripe.webhook.configuring')}
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        {t('payment.stripe.webhook.retry')}
+                      </>
+                    )}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+        ) : showConnectForm ? (
+          <form onSubmit={handleConnect} className="space-y-field">
+            <SettingsField
+              label={t('payment.stripe.connectForm.secretKeyLabel')}
+              htmlFor="secretKey"
+              help={(
+                <>
                   {t('payment.stripe.connectForm.secretKeyHelpPrefix')}{' '}
                   <a
                     href="https://dashboard.stripe.com/apikeys"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-indigo-600 hover:underline"
+                    className="text-primary hover:underline"
                   >
                     {t('payment.stripe.connectForm.secretKeyHelpLink')}
                   </a>
-                </p>
-              </div>
+                </>
+              )}
+            >
+              <Input
+                id="secretKey"
+                type="password"
+                placeholder={t('payment.stripe.connectForm.secretKeyPlaceholder')}
+                value={secretKey}
+                onChange={(e) => setSecretKey(e.target.value)}
+                required
+              />
+            </SettingsField>
 
-              <div className="space-y-2">
-                <Label htmlFor="publishableKey">{t('payment.stripe.connectForm.publishableKeyLabel')}</Label>
-                <Input
-                  id="publishableKey"
-                  type="text"
-                  placeholder={t('payment.stripe.connectForm.publishableKeyPlaceholder')}
-                  value={publishableKey}
-                  onChange={(e) => setPublishableKey(e.target.value)}
-                  required
-                />
-              </div>
+            <SettingsField label={t('payment.stripe.connectForm.publishableKeyLabel')} htmlFor="publishableKey">
+              <Input
+                id="publishableKey"
+                type="text"
+                placeholder={t('payment.stripe.connectForm.publishableKeyPlaceholder')}
+                value={publishableKey}
+                onChange={(e) => setPublishableKey(e.target.value)}
+                required
+              />
+            </SettingsField>
 
-              <div className="flex gap-2">
-                <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
-                  {connecting ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      {t('payment.stripe.connectForm.connecting')}
-                    </>
-                  ) : (
-                    t('payment.stripe.connectForm.connect')
-                  )}
-                </Button>
-                <Button
-                  id="connect-stripe-cancel"
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowConnectForm(false)}
-                >
-                  {t('payment.stripe.connectForm.cancel')}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className="text-center py-8">
-              <CreditCard className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500 mb-4">
-                {t('payment.stripe.empty.description')}
-              </p>
+            <SettingsRow>
+              <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
+                {connecting ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    {t('payment.stripe.connectForm.connecting')}
+                  </>
+                ) : (
+                  t('payment.stripe.connectForm.connect')
+                )}
+              </Button>
+              <Button
+                id="connect-stripe-cancel"
+                type="button"
+                variant="outline"
+                onClick={() => setShowConnectForm(false)}
+              >
+                {t('payment.stripe.connectForm.cancel')}
+              </Button>
+            </SettingsRow>
+          </form>
+        ) : (
+          <EmptyState
+            icon={<CreditCard className="h-6 w-6" />}
+            title={t('payment.notConnected.title')}
+            description={t('payment.stripe.empty.description')}
+            action={(
               <Button id="connect-stripe-button" onClick={() => setShowConnectForm(true)}>
                 <CreditCard className="h-4 w-4 mr-2" />
                 {t('payment.stripe.empty.connectButton')}
               </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          />
+        )}
+      </SettingsSection>
 
-      {/* Payment Settings Card */}
       {config?.is_enabled && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Settings className="h-5 w-5 text-gray-600" />
-              </div>
-              <div>
-                <CardTitle>{t('payment.stripe.settingsCard.title')}</CardTitle>
-                <CardDescription>
-                  {t('payment.stripe.settingsCard.description')}
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Payment Links in Emails */}
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label>{t('payment.settings.paymentLinksInEmails.label')}</Label>
-                <p className="text-sm text-gray-500">
-                  {t('payment.settings.paymentLinksInEmails.description')}
-                </p>
-              </div>
-              <Switch
-                checked={localSettings?.paymentLinksInEmails ?? false}
-                onCheckedChange={(checked) =>
-                  handleLocalSettingsChange({ paymentLinksInEmails: checked })
-                }
-                disabled={savingSettings}
-              />
-            </div>
+        <SettingsSection
+          title={t('payment.stripe.settingsCard.title')}
+          description={t('payment.stripe.settingsCard.description')}
+        >
+          <SettingsSwitchField
+            id="payment-links-in-emails"
+            checked={localSettings?.paymentLinksInEmails ?? false}
+            onCheckedChange={(checked) => handleLocalSettingsChange({ paymentLinksInEmails: checked })}
+            disabled={savingSettings}
+            label={t('payment.settings.paymentLinksInEmails.label')}
+            help={t('payment.settings.paymentLinksInEmails.description')}
+          />
 
-            {/* Payment Confirmations */}
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label>{t('payment.settings.paymentConfirmations.label')}</Label>
-                <p className="text-sm text-gray-500">
-                  {t('payment.settings.paymentConfirmations.description')}
-                </p>
-              </div>
-              <Switch
-                checked={localSettings?.sendPaymentConfirmations ?? false}
-                onCheckedChange={(checked) =>
-                  handleLocalSettingsChange({ sendPaymentConfirmations: checked })
-                }
-                disabled={savingSettings}
-              />
-            </div>
+          <SettingsSwitchField
+            id="payment-confirmation-emails"
+            checked={localSettings?.sendPaymentConfirmations ?? false}
+            onCheckedChange={(checked) => handleLocalSettingsChange({ sendPaymentConfirmations: checked })}
+            disabled={savingSettings}
+            label={t('payment.settings.paymentConfirmations.label')}
+            help={t('payment.settings.paymentConfirmations.description')}
+          />
 
-            {/* Payment Link Expiration */}
-            <div className="space-y-2">
-              <Label>{t('payment.settings.paymentLinkExpiration.label')}</Label>
-              <p className="text-sm text-gray-500">
-                {t('payment.settings.paymentLinkExpiration.description')}
-              </p>
-              <PaymentLinkExpirationSelector
-                value={localSettings?.paymentLinkExpirationHours ?? 168}
-                onChange={(hours) =>
-                  handleLocalSettingsChange({
-                    paymentLinkExpirationHours: hours,
-                  })
-                }
-                disabled={savingSettings}
-              />
-            </div>
+          <SettingsField
+            label={t('payment.settings.paymentLinkExpiration.label')}
+            help={t('payment.settings.paymentLinkExpiration.description')}
+          >
+            <PaymentLinkExpirationSelector
+              value={localSettings?.paymentLinkExpirationHours ?? 168}
+              onChange={(hours) => handleLocalSettingsChange({ paymentLinkExpirationHours: hours })}
+              disabled={savingSettings}
+            />
+          </SettingsField>
 
-            {/* Save Button */}
-            <div className="flex justify-end pt-4 border-t">
-              <Button
-                id="save-payment-settings"
-                onClick={handleSaveSettings}
-                disabled={!hasChanges || savingSettings}
-              >
-                {savingSettings ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('payment.settings.actions.saving')}
-                  </>
-                ) : (
-                  t('payment.settings.actions.save')
-                )}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+          <FormActions
+            id="payment-settings"
+            saveId="save-payment-settings"
+            mode="edit"
+            isSaving={savingSettings}
+            saveDisabled={!hasChanges}
+            onSave={handleSaveSettings}
+          />
+        </SettingsSection>
       )}
 
       {/* Disconnect Stripe Confirmation Dialog */}
@@ -652,7 +602,7 @@ export const PaymentSettings: React.FC = () => {
         isConfirming={disconnecting}
         id="disconnect-stripe-dialog"
       />
-    </div>
+    </SettingsSections>
   );
 };
 

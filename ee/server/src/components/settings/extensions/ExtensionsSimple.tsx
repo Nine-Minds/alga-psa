@@ -36,7 +36,7 @@ const convertExtensionToUI = (ext: Extension): ExtensionUI => ({
   version: ext.version,
   author: typeof ext.manifest.author === 'string' 
     ? ext.manifest.author 
-    : (ext.manifest.author?.name || 'Unknown'),
+    : (ext.manifest.author?.name || ''),
   isEnabled: ext.is_enabled,
   createdAt: ext.created_at,
   updatedAt: ext.updated_at,

@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { SettingsList, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -28,6 +32,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 type DisplayMapping = ExternalEntityMapping & {
   algaName?: string;
   externalName?: string;
+  termCompatibility?: ReturnType<typeof paymentRuleCompatibility>;
   /**
    * Set only for modules with an externalTarget config: the stored target no
    * longer exists in the live provider catalog (legacy code that stopped
@@ -49,6 +54,7 @@ export function AccountingMappingModuleView({
   realmLabel
 }: AccountingMappingModuleViewProps) {
   const { t } = useTranslation('msp/integrations');
+  const { t: tBilling } = useTranslation('features/billing');
   const overrides = useOverrides(module, context);
 
   const [mappings, setMappings] = useState<DisplayMapping[]>([]);
@@ -82,12 +88,23 @@ export function AccountingMappingModuleView({
           )
         : result.algaEntities;
 
-      setAlgaOptions(algaEntities);
+      const paymentLabels = module.algaEntityType === 'payment_term'
+        ? paymentTermsLabels(tBilling)
+        : null;
+      const labeledEntities = module.algaEntityType === 'payment_term'
+        ? algaEntities.map(term => {
+            const baseName = paymentLabels?.[term.id] ?? term.name;
+            return term.active === false
+              ? { ...term, name: `${baseName} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
+              : { ...term, name: baseName };
+          })
+        : algaEntities;
+      setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);
 
       const display = enrichMappings(
         result.mappings,
-        algaEntities,
+        labeledEntities,
         result.externalEntities,
         module
       );
@@ -97,7 +114,7 @@ export function AccountingMappingModuleView({
     } finally {
       if (!options?.silent) setIsLoading(false);
     }
-  }, [context, module, overrides, t]);
+  }, [context, module, overrides, t, tBilling]);
 
   useEffect(() => {
     void loadData();
@@ -149,9 +166,8 @@ export function AccountingMappingModuleView({
       // Persist the selected option's label so the mapping stays readable even
       // when a later catalog load misses this id (pseudo codes, other realm,
       // entity deactivated upstream).
-      const externalDisplayName = externalOptions.find(
-        (option) => option.id === rawInput.externalEntityId
-      )?.name;
+      const externalOption = externalOptions.find((option) => option.id === rawInput.externalEntityId);
+      const externalDisplayName = externalOption?.storedName ?? externalOption?.name;
 
       const metadataForSave: Record<string, unknown> | null | undefined = externalDisplayName
         ? { ...(baseMetadata ?? {}), externalDisplayName }
@@ -199,9 +215,8 @@ export function AccountingMappingModuleView({
     async (inputs: AccountingMappingBulkCreateInput[]): Promise<AccountingMappingBulkCreateResult[]> => {
       // Persist the picked option's label, like the single-create path does.
       const withMetadata = inputs.map((input) => {
-        const externalDisplayName = externalOptions.find(
-          (option) => option.id === input.externalEntityId
-        )?.name;
+        const externalOption = externalOptions.find((option) => option.id === input.externalEntityId);
+        const externalDisplayName = externalOption?.storedName ?? externalOption?.name;
         return {
           ...input,
           metadata: externalDisplayName ? { ...(input.metadata ?? {}), externalDisplayName } : input.metadata
@@ -273,19 +288,28 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.algaColumn,
         dataIndex: 'algaName',
+        kind: 'name',
         render: (_value: unknown, record: DisplayMapping) =>
           record.algaName ?? record.alga_entity_id ?? t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' })
       },
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        kind: 'text',
+        keep: 1,
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
             record.externalName ?? record.external_entity_id ??
             t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' });
+          if (record.termCompatibility === 'partial') {
+            return <div>{name}<p className="text-xs text-muted-foreground">{tBilling('namedTerms.partialMatch', { defaultValue: 'The payment term is exported when both rules give the same due date. Otherwise, only the due date is exported.' })}</p></div>;
+          }
+          if (record.termCompatibility === 'none') {
+            return <div>{name}<p className="text-xs text-[rgb(var(--badge-warning-text))]">{tBilling('namedTerms.incompatible', { defaultValue: 'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.' })}</p></div>;
+          }
           if (record.externalTargetMissing && module.externalTarget) {
             return (
-              <div className="space-y-1" data-testid={`${module.id}-invalid-target-${record.id}`}>
+              <div className="space-y-fact" data-testid={`${module.id}-invalid-target-${record.id}`}>
                 <span>{name}</span>
                 <p className="text-xs text-[rgb(var(--badge-warning-text))]">
                   {module.externalTarget.invalidNotice}
@@ -296,9 +320,11 @@ export function AccountingMappingModuleView({
           return name;
         }
       },
-      ...(module.metadata?.fields ?? []).map((field) => ({
+      ...(module.metadata?.fields ?? []).map((field): ColumnDefinition<DisplayMapping> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        kind: 'text',
+        keep: 2,
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
           return typeof value === 'string' && value.trim()
@@ -309,8 +335,9 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        kind: 'actions',
+        keep: 'always',
         sortable: false,
-        width: '1%',
         render: (_value: unknown, record: DisplayMapping) => {
           const editMenuId = module.elements?.editMenuPrefix
             ? `${module.elements.editMenuPrefix}${record.id}`
@@ -325,7 +352,7 @@ export function AccountingMappingModuleView({
                 <Button
                   id={`${module.id}-actions-${record.id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('integrations.accounting.moduleView.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -360,7 +387,7 @@ export function AccountingMappingModuleView({
         }
       }
     ],
-    [module.labels, module.elements, module.id, module.metadata?.fields, t]
+    [module.labels, module.elements, module.id, module.metadata?.fields, t, tBilling]
   );
 
   if (isLoading) {
@@ -383,55 +410,56 @@ export function AccountingMappingModuleView({
     module.elements?.deleteDialogPrefix ?? `${module.id}-delete-dialog`;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
-      <div className="flex justify-end gap-2">
-        <Button
-          id={bulkButtonId}
-          variant="outline"
-          onClick={() => setBulkMode((current) => !current)}
-        >
-          {bulkMode
-            ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
-            : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
-        </Button>
-        <Button
-          id={addButtonId}
-          onClick={() => {
-            setEditingMapping(null);
-            setDialogOpen(true);
-          }}
-        >
-          {module.labels.addButton}
-        </Button>
-      </div>
+      <SettingsList>
+        <SettingsRow className="justify-end">
+          <Button
+            id={bulkButtonId}
+            variant="outline"
+            onClick={() => setBulkMode((current) => !current)}
+          >
+            {bulkMode
+              ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
+              : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
+          </Button>
+          <CreateButton
+            id={addButtonId}
+            onClick={() => {
+              setEditingMapping(null);
+              setDialogOpen(true);
+            }}
+            label={module.labels.addButton}
+          />
+        </SettingsRow>
 
-      {bulkMode && algaSearch && bulkLoadError ? (
-        <div className="text-destructive">{bulkLoadError}</div>
-      ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
-        <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
-      ) : bulkMode ? (
-        <AccountingMappingBulkGrid
-          module={module}
-          algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
-          externalEntities={externalOptions}
-          mappings={mappings}
-          onSave={handleBulkSave}
-        />
-      ) : mappings.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
-        </div>
-      ) : (
-        <DataTable
-          id={tableId}
-          data={mappings}
-          columns={columns}
-          pagination
-        />
-      )}
+        {bulkMode && algaSearch && bulkLoadError ? (
+          <div className="text-destructive">{bulkLoadError}</div>
+        ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
+          <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
+        ) : bulkMode ? (
+          <AccountingMappingBulkGrid
+            module={module}
+            algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
+            externalEntities={externalOptions}
+            mappings={mappings}
+            onSave={handleBulkSave}
+          />
+        ) : mappings.length === 0 ? (
+          <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
+            {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
+          </div>
+        ) : (
+          <DataTable
+            id={tableId}
+            data={mappings}
+            columns={columns}
+            pagination
+          />
+        )}
+      </SettingsList>
 
       {dialogOpen ? (
         <AccountingMappingDialog
@@ -485,6 +513,12 @@ function enrichMappings(
     return {
       ...mapping,
       algaName: algaLookup.get(mapping.alga_entity_id),
+      termCompatibility: module.algaEntityType === 'payment_term' ? paymentRuleCompatibility(
+        algaEntities.find(option => option.id === mapping.alga_entity_id)?.rule,
+        module.adapterType === 'quickbooks_online'
+          ? externalEntities.find(option => option.id === lookupId)?.rule
+          : fileTermRule(lookupId, mapping.metadata?.paymentTermRule, mapping.alga_entity_id),
+      ) : undefined,
       // The live catalog wins — it is the current truth. The name captured when
       // the mapping was saved is the fallback, and it is the only thing standing
       // between the user and a bare QuickBooks id once the catalog stops carrying

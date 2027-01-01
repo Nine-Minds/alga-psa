@@ -119,6 +119,15 @@ describe('/msp/co-managed page gate', () => {
       expect(el.props.purchasePool).toBeUndefined();
     });
 
+    it('the archive is reached from the overview, only for an actor its own page admits (operational)', async () => {
+      const el: any = await CoManagedPage({});
+      expect(el.props.archiveHref).toBe('/msp/co-managed/archive');
+      state.operational = false;
+      const readOnly: any = await CoManagedPage({});
+      expect(readOnly.type).toBe(CoManagedOverview);
+      expect(readOnly.props.archiveHref).toBeUndefined();
+    });
+
     it('commercial does not reach the customer home: the product boundary decides first', async () => {
       state.product = 'co_managed'; state.commercial = true;
       const el: any = await CoManagedPage({});
@@ -127,7 +136,7 @@ describe('/msp/co-managed page gate', () => {
 
     it('metadata shares the decision: titled for a purchaser, empty when nothing opens', async () => {
       state.served = false; state.admitted = false; state.commercial = true; state.operational = false;
-      expect(await generateMetadata()).toEqual({ title: 'Co-Managed IT' });
+      expect(await generateMetadata()).toEqual({ title: 'Co-managed IT' });
       state.commercial = false;
       expect(await generateMetadata()).toEqual({});
       expect(state.access).toEqual(['t1', 't1']);

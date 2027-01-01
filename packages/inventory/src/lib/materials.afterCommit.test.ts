@@ -26,7 +26,10 @@ vi.mock('./stockLowSignal', () => ({
   collectStockLowSignalAfterConsume: vi.fn(),
 }));
 vi.mock('./tenantCurrency', () => ({ resolveTenantCurrency: vi.fn() }));
-vi.mock('./assetLink', () => ({ createAndLinkDeliveredAsset: (...args: any[]) => h.createAsset(...args) }));
+vi.mock('./assetLink', () => ({
+  createAndLinkDeliveredAsset: (...args: any[]) => h.createAsset(...args),
+  DeliveredAssetWarning: class DeliveredAssetWarning extends Error {},
+}));
 
 import type { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -84,7 +87,7 @@ function makeQuery(table: string) {
     select: () => builder,
     first: async () => {
       if (table === 'tickets') return { ticket_id: input.parent_id, client_id: 'client-1' };
-      if (table === 'service_catalog') return { service_id: input.service_id };
+      if (table === 'service_catalog') return { service_id: input.service_id, manufacturer: 'Acme Systems' };
       if (table === 'product_inventory_settings') return { track_stock: true, is_serialized: true };
       return undefined;
     },
@@ -114,6 +117,14 @@ beforeEach(() => {
 });
 
 describe('addMaterial post-commit effects', () => {
+  it.each([2, 1.5])('rejects serialized quantity %s before inserting or consuming stock', async (quantity) => {
+    const root = makeRootConnection();
+    await expect(addMaterial(root, TENANT, { ...input, quantity }, 'user-1')).rejects.toThrow('one unit at a time');
+    expect(h.insertedMaterials).toHaveLength(0);
+    expect(h.recordStockConsumption).not.toHaveBeenCalled();
+    expect(h.createAsset).not.toHaveBeenCalled();
+  });
+
   it('keeps effects pending until the outer commit, then runs each once with the root connection', async () => {
     const root = makeRootConnection();
     const result = await withTransaction(root, async (outerTrx: Knex.Transaction) => {
@@ -125,7 +136,20 @@ describe('addMaterial post-commit effects', () => {
     });
 
     expect(result).toMatchObject({ ticket_material_id: 'material-1' });
-    expect(h.createAsset).toHaveBeenCalledExactlyOnceWith(root, TENANT, pendingAsset);
+    expect(h.createAsset).toHaveBeenCalledExactlyOnceWith(root, TENANT, {
+      ...pendingAsset,
+      // The product's make rides along so the delivered asset keeps its manufacturer.
+      manufacturer: 'Acme Systems',
+      parentType: input.parent_type,
+      parentId: input.parent_id,
+      createdBy: 'user-1',
+      // No per-delivery override was given, so the product default applies downstream.
+      assetOwnership: null,
+      // A ticket material (not a staging install) deploys through the checkout engine as a delivery (S44).
+      checkoutSource: 'delivery',
+      // Stamped on the deployment checkout so an undo of this material can find it.
+      materialId: 'material-1',
+    });
     expect(root.rootProbeCount).toBe(1);
     expect(h.publishInventoryEvent).toHaveBeenCalledExactlyOnceWith('INVENTORY_STOCK_LOW', pendingStockLow);
   });
@@ -141,5 +165,29 @@ describe('addMaterial post-commit effects', () => {
 
     expect(h.createAsset).not.toHaveBeenCalled();
     expect(h.publishInventoryEvent).not.toHaveBeenCalled();
+  });
+
+  it('records a DeliveredAssetWarning message in the assetWarnings sink once the outer transaction commits', async () => {
+    const { DeliveredAssetWarning } = await import('./assetLink');
+    h.createAsset.mockRejectedValueOnce(new DeliveredAssetWarning('Serial belongs to a different client.'));
+    const root = makeRootConnection();
+    const assetWarnings: string[] = [];
+    await withTransaction(root, async (outerTrx: Knex.Transaction) => {
+      await addMaterial(outerTrx as Knex, TENANT, input, 'user-1', { assetWarnings });
+      expect(assetWarnings).toEqual([]);
+    });
+    expect(assetWarnings).toEqual(['Serial belongs to a different client.']);
+  });
+
+  it('records a generic manual-link message for any other asset-link failure', async () => {
+    h.createAsset.mockRejectedValueOnce(new Error('db down'));
+    const root = makeRootConnection();
+    const assetWarnings: string[] = [];
+    await withTransaction(root, async (outerTrx: Knex.Transaction) => {
+      await addMaterial(outerTrx as Knex, TENANT, input, 'user-1', { assetWarnings });
+    });
+    expect(assetWarnings).toEqual([
+      'Asset creation failed for unit SERIAL-1; the delivery succeeded; create and link the asset manually.',
+    ]);
   });
 });

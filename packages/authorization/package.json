@@ -66,6 +66,10 @@
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"
     },
+    "./slaCorrectionAuthorization": {
+      "import": "./dist/slaCorrectionAuthorization.js",
+      "types": "./src/slaCorrectionAuthorization.ts"
+    },
     "./rbac": {
       "import": "./dist/rbac.js",
       "types": "./src/rbac.ts"
@@ -98,6 +102,10 @@
       "import": "./dist/subject/*.js",
       "types": "./src/subject/*.ts"
     },
+    "./projectRecordAuthorization": {
+      "import": "./dist/projectRecordAuthorization.js",
+      "types": "./src/projectRecordAuthorization.ts"
+    },
     "./clientReadScope": {
       "import": "./dist/clientReadScope.js",
       "types": "./src/clientReadScope.ts"
@@ -106,9 +114,17 @@
       "import": "./dist/knowledgeBasePermissions.js",
       "types": "./src/knowledgeBasePermissions.ts"
     },
+    "./knowledgeBaseClientScope": {
+      "import": "./dist/knowledgeBaseClientScope.js",
+      "types": "./src/knowledgeBaseClientScope.ts"
+    },
     "./knowledgeBaseReadAuthorization": {
       "import": "./dist/knowledgeBaseReadAuthorization.js",
       "types": "./src/knowledgeBaseReadAuthorization.ts"
+    },
+    "./operationScope": {
+      "import": "./dist/operationScope.js",
+      "types": "./src/operationScope.ts"
     },
     "./readScope": {
       "import": "./dist/readScope.js",
@@ -122,9 +138,17 @@
       "import": "./dist/ticketReadAuthorization.js",
       "types": "./src/ticketReadAuthorization.ts"
     },
+    "./serviceRequestReadAuthorization": {
+      "import": "./dist/serviceRequestReadAuthorization.js",
+      "types": "./src/serviceRequestReadAuthorization.ts"
+    },
     "./clientScopeAuthorization": {
       "import": "./dist/clientScopeAuthorization.js",
       "types": "./src/clientScopeAuthorization.ts"
+    },
+    "./ticketSearchAuthorization": {
+      "import": "./dist/ticketSearchAuthorization.js",
+      "types": "./src/ticketSearchAuthorization.ts"
     },
     "./ticketScopeAuthorization": {
       "import": "./dist/ticketScopeAuthorization.js",
@@ -145,6 +169,10 @@
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./quoteActionAuthorization": {
+      "import": "./dist/quoteActionAuthorization.js",
+      "types": "./src/quoteActionAuthorization.ts"
     }
   },
   "scripts": {

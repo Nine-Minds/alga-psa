@@ -59,7 +59,7 @@ const scope = (o: Record<string, unknown> = {}) => ({
   clientId: 'client-1',
   visibleBoardIds: null,
   isClientAdmin: false,
-  visibilityGroupId: null,
+  visibilityGroupIds: [],
   ...o,
 });
 const client = { user_id: 'u1', user_type: 'client', contact_id: 'contact-1', clientId: 'client-1', roles: [{ role_id: 'r' }] } as any;
@@ -167,6 +167,33 @@ describe('authorizeTicketRecordAccess (client principals)', () => {
 
     expect(missing).toBe('Permission denied: Cannot access ticket');
     expect(invisible).toBe('Permission denied: Cannot access ticket');
+  });
+});
+
+describe('authorizeTicketRecordAccess refused delete', () => {
+  const internal = { user_id: 'i1', user_type: 'internal', roles: [{ role_id: 'r' }] } as any;
+  const row = { ticket_id: 't1', client_id: 'c', board_id: 'b', assigned_to: null, entered_by: null, assigned_team_id: null };
+  const narrow = (action: string) => ({
+    id: `rule-${action}`, resource: 'ticket', action, templateKey: 'selected_boards', selectedBoardIds: ['other-board'],
+  });
+  const remove = () => authorizeTicketRecordAccessConcealed({
+    trx: fakeTrx(row), tenant: 'tenant-1', user: internal, ticketId: 't1', action: 'delete', conceal: 'all',
+  });
+
+  beforeEach(() => {
+    getVisibilityMock.mockReset();
+    hasPermissionMock.mockReset().mockResolvedValue(true);
+    resolveBundleRulesMock.mockReset().mockResolvedValue([]);
+  });
+
+  it('says the delete was refused when the rules refuse only the delete of a ticket the user can read', async () => {
+    resolveBundleRulesMock.mockResolvedValue([narrow('delete')]);
+    await expect(remove()).rejects.toThrow('Permission denied: Cannot delete ticket');
+  });
+
+  it('keeps concealing a ticket the user cannot read', async () => {
+    resolveBundleRulesMock.mockResolvedValue([narrow('read'), narrow('delete')]);
+    await expect(remove()).rejects.toThrow('Ticket not found');
   });
 });
 

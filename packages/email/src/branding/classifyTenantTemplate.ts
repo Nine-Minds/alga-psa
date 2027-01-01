@@ -6,6 +6,7 @@ import {
 } from './applyEmailPalette';
 import { removeBrandLogo, stripBrandAttribution } from './brandAssets';
 import { normalizeChangesBox } from './changesBox';
+import { normalizeDescriptionVariable } from './descriptionBox';
 import { stripGradientFallback } from './gradientFallback';
 import { stripOrphanedBrandFooter } from './orphanedSlogan';
 import { STOCK_EMAIL_PALETTE } from './stockPalette';
@@ -32,6 +33,14 @@ export interface ClassifyTenantTemplateInput {
    * client name. A copy of a row the branding tool wrote is still nothing the tenant typed.
    */
   copiedFromSystemRow?: ClassifiableTemplate | null;
+  /**
+   * Stock rows this template used to ship, same language. A re-upsert
+   * migration replaces the system row but never the tenant's copy of it, so
+   * without this a redesigned template turns every branded copy into a
+   * `customized` row the apply flow would skip for good. See
+   * supersededSurveyStock.ts.
+   */
+  supersededSystemRows?: readonly ClassifiableTemplate[] | null;
 }
 
 /** Client template name -> the template its tenant rows were copied from at a split. */
@@ -72,10 +81,11 @@ function equalsBrandedStock(
  * is ours too: rows written before the layout carried it must still read as
  * branded against the corrected system templates. So is the stock "Changes Made"
  * box, which moved from pre-rendered HTML to a template loop (see changesBox.ts),
- * and the orphaned slogan (or empty coloured band) an older attribution strip
- * left in the footer of rows it wrote (see orphanedSlogan.ts), which must still
- * read as ours so the next apply rewrites that footer rather than freezing it as
- * a hand edit.
+ * the rendition the stock Description box names, which moved from the text one to
+ * the HTML one (see descriptionBox.ts), and the orphaned slogan (or empty coloured
+ * band) an older attribution strip left in the footer of rows it wrote (see
+ * orphanedSlogan.ts), which must still read as ours so the next apply rewrites
+ * that footer rather than freezing it as a hand edit.
  *
  * Only the footers we have shipped are ours to normalize away, though: a footer
  * row a tenant reworded around the attribution has to survive this pass, or it
@@ -95,9 +105,9 @@ function equalsBrandedStock(
  * what keeps it.
  */
 const withoutBrandAssets = (html: string): string =>
-  normalizeChangesBox(stripGradientFallback(stripOrphanedBrandFooter(
+  normalizeDescriptionVariable(normalizeChangesBox(stripGradientFallback(stripOrphanedBrandFooter(
     stripBrandAttribution(removeBrandLogo(html), { footerRow: 'shipped-slogan' }),
-  )));
+  ))));
 
 /**
  * Decides whether a tenant row is untouched, something the branding tool wrote,
@@ -129,6 +139,13 @@ export function classifyTenantTemplate(input: ClassifyTenantTemplateInput): Tena
   // An untouched copy of the template this one was split from: still the tool's own row.
   if (input.copiedFromSystemRow && equalsBrandedStock(tenantRow, input.copiedFromSystemRow, appliedPalette)) {
     return { state: 'branded', differs: [], copyOfSplitSource: true };
+  }
+
+  // A copy of a stock row this template has since replaced: also the tool's
+  // own row, so the next apply rebuilds it from the current standard instead
+  // of freezing a superseded design as if the tenant had typed it.
+  if (input.supersededSystemRows?.some((row) => equalsBrandedStock(tenantRow, row, appliedPalette))) {
+    return { state: 'branded', differs: [], copyOfSupersededStock: true };
   }
 
   const carriesStock = containsEmailPaletteTokens(tenantRow.html_content, STOCK_EMAIL_PALETTE);

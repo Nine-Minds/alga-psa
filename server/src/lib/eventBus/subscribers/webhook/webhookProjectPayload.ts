@@ -1,5 +1,8 @@
 import type { Knex } from 'knex';
+import { isCoManagedWorkspace } from '@alga-psa/co-managed/coManagedWorkspace';
+import { projectTaskAudience } from '@alga-psa/co-managed/projectTaskAudience';
 import { tenantDb } from '@alga-psa/db';
+import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot, WriteOriginPayload } from '@alga-psa/event-schemas';
 import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
 import type { ProjectWebhookInternalEvent } from './webhookProjectEventMap';
@@ -59,6 +62,28 @@ export type ProjectWebhookPayload = {
   task_counts?: ProjectWebhookTaskCountsPayload;
 };
 
+export type ProjectTaskWebhookCommentPayload = {
+  comment_id: string;
+  thread_id: string | null;
+  parent_comment_id: string | null;
+  /** Everything below is left out of project.task.comment.deleted. */
+  author_user_id?: string | null;
+  author_name?: string | null;
+  text?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type ProjectTaskWebhookChecklistItem = {
+  checklist_item_id: string;
+  item_name: string;
+  description: string | null;
+  assigned_to: string | null;
+  completed: boolean;
+  due_date: string | null;
+  order_number: number | null;
+};
+
 export type ProjectTaskWebhookPayload = {
   project_id: string;
   project_name: string | null;
@@ -81,16 +106,29 @@ export type ProjectTaskWebhookPayload = {
   priority_name: string | null;
   wbs_code: string | null;
   url: string;
-  tags: string[];
+  /** Which door this change came through; null when the event does not say. */
+  origin: WriteOriginPayload | null;
+  /** Left out of project.task.deleted: the tags are removed with the task. */
+  tags?: string[];
   previous_status_id?: string | null;
   previous_status_name?: string | null;
+  /** Only on project.task.unassigned: the user or team that lost the task. */
+  previous_assigned_to?: string | null;
   changes?: Record<string, NormalizedWebhookChange>;
+  /** Only on project.task.comment.*. */
+  comment_id?: string;
+  comment?: ProjectTaskWebhookCommentPayload;
+  /** Only on project.task.checklist.updated: the item ids this change touched, and the whole checklist as it is now. */
+  checklist?: ProjectTaskChecklistChanges;
+  checklist_items?: ProjectTaskWebhookChecklistItem[];
 };
 
 type ProjectWebhookRow = Omit<ProjectWebhookPayload, 'url' | 'changes' | 'phases' | 'task_counts'>;
-type ProjectTaskWebhookRow = Omit<ProjectTaskWebhookPayload, 'url' | 'tags' | 'changes'>;
+type ProjectTaskWebhookRow = Omit<
+  ProjectTaskWebhookPayload,
+  'url' | 'origin' | 'tags' | 'changes' | 'comment' | 'comment_id' | 'checklist' | 'checklist_items'
+>;
 type CachedProjectWebhookPayload = Omit<ProjectWebhookPayload, 'changes' | 'phases' | 'task_counts'>;
-type CachedProjectTaskWebhookPayload = Omit<ProjectTaskWebhookPayload, 'changes'>;
 
 export type ProjectWebhookSourceEvent = {
   eventType: ProjectWebhookInternalEvent;
@@ -101,9 +139,13 @@ export type ProjectWebhookSourceEvent = {
     projectTaskId?: string;
     taskId?: string;
     occurredAt?: string;
+    origin?: WriteOriginPayload;
     changes?: unknown;
     previousStatusId?: string;
     previousStatus?: string;
+    taskCommentId?: string;
+    task?: ProjectTaskDeletedSnapshot;
+    checklist?: ProjectTaskChecklistChanges;
     [key: string]: unknown;
   };
 };
@@ -111,11 +153,6 @@ export type ProjectWebhookSourceEvent = {
 const projectWebhookCache = new Map<
   string,
   { value: CachedProjectWebhookPayload; expiresAt: number }
->();
-
-const projectTaskWebhookCache = new Map<
-  string,
-  { value: CachedProjectTaskWebhookPayload; expiresAt: number }
 >();
 
 export async function buildProjectWebhookPayload(
@@ -152,10 +189,11 @@ export async function buildProjectWebhookPayload(
   return payload;
 }
 
+/** Null when the event must not be delivered: a comment that is private or already gone. */
 export async function buildProjectTaskWebhookPayload(
   internalEvent: ProjectWebhookSourceEvent,
   knex: Knex
-): Promise<ProjectTaskWebhookPayload> {
+): Promise<ProjectTaskWebhookPayload | null> {
   const tenantId = internalEvent.payload.tenantId;
   const taskId = resolveTaskId(internalEvent);
 
@@ -163,9 +201,36 @@ export async function buildProjectTaskWebhookPayload(
     throw new Error('Project task webhook payload requires payload.tenantId and payload.projectTaskId/taskId');
   }
 
+  const origin = internalEvent.payload.origin ?? null;
+
+  if (internalEvent.eventType === 'PROJECT_TASK_DELETED') {
+    return { ...deletedTaskPayload(internalEvent.payload.projectId, taskId, internalEvent.payload.task), origin };
+  }
+
+  const isCommentEvent = internalEvent.eventType.startsWith('PROJECT_TASK_COMMENT_');
+  const comment = isCommentEvent ? await buildCommentPayload(internalEvent, knex) : null;
+  if (isCommentEvent && !comment) {
+    return null;
+  }
+
+  // Read for every event: a row kept from an earlier one would describe the task as it was before this change.
   const payload: ProjectTaskWebhookPayload = {
-    ...(await getCachedProjectTaskWebhookPayload(knex, tenantId, taskId)),
+    ...(await fetchProjectTaskWebhookPayload(knex, tenantId, taskId)),
+    origin,
+    ...(comment ? { comment_id: comment.comment_id, comment } : {}),
   };
+
+  if (internalEvent.eventType === 'PROJECT_TASK_CHECKLIST_UPDATED') {
+    payload.checklist = internalEvent.payload.checklist;
+    payload.checklist_items = await fetchChecklistItems(knex, tenantId, taskId);
+  }
+
+  if (internalEvent.eventType === 'PROJECT_TASK_UNASSIGNED') {
+    // The task can have a new assignee by the time this is delivered.
+    payload.assigned_to = null;
+    payload.assigned_to_name = null;
+    payload.previous_assigned_to = (internalEvent.payload.previousAssignedToId as string | undefined) ?? null;
+  }
 
   if (internalEvent.eventType === 'PROJECT_TASK_STATUS_CHANGED') {
     // PROJECT_TASK_STATUS_CHANGED carries `previousStatus` as an already
@@ -181,9 +246,9 @@ export async function buildProjectTaskWebhookPayload(
     payload.changes = changes;
 
     // F008 tag mutations emit PROJECT_TASK_UPDATED with changes.tags carrying
-    // the authoritative post-change tag set. The cached `tags` snapshot can be
-    // up to PROJECT_WEBHOOK_CACHE_TTL_MS stale, so reconcile the body with the
-    // diff to avoid a payload that contradicts its own changes.tags.new.
+    // the authoritative post-change tag set. They can be published before the
+    // tag write commits, so reconcile the body with the diff to avoid a
+    // payload that contradicts its own changes.tags.new.
     const newTags = changes.tags?.new;
     if (Array.isArray(newTags) && newTags.every((tag) => typeof tag === 'string')) {
       payload.tags = newTags as string[];
@@ -193,9 +258,106 @@ export async function buildProjectTaskWebhookPayload(
   return payload;
 }
 
+/** The row is gone, so the body is the task as the event describes it. */
+function deletedTaskPayload(
+  projectId: string,
+  taskId: string,
+  task: ProjectTaskDeletedSnapshot | undefined
+): Omit<ProjectTaskWebhookPayload, 'origin'> {
+  return {
+    project_id: projectId,
+    project_name: task?.projectName ?? null,
+    client_id: task?.clientId ?? null,
+    client_name: task?.clientName ?? null,
+    task_id: taskId,
+    phase_id: task?.phaseId ?? null,
+    phase_name: task?.phaseName ?? null,
+    task_name: task?.taskName ?? null,
+    description: task?.description ?? null,
+    status_id: task?.statusId ?? null,
+    status_name: task?.statusName ?? null,
+    is_closed: task?.isClosed ?? false,
+    assigned_to: task?.assignedTo ?? null,
+    assigned_to_name: task?.assignedToName ?? null,
+    estimated_hours: task?.estimatedHours ?? null,
+    actual_hours: task?.actualHours ?? null,
+    due_date: task?.dueDate ?? null,
+    priority_id: task?.priorityId ?? null,
+    priority_name: task?.priorityName ?? null,
+    wbs_code: task?.wbsCode ?? null,
+    url: buildProjectUrl(projectId),
+  };
+}
+
+/** In a co-managed workspace a comment leaves only when its thread is explicitly shared. */
+async function buildCommentPayload(
+  { eventType, payload }: ProjectWebhookSourceEvent,
+  knex: Knex
+): Promise<ProjectTaskWebhookCommentPayload | null> {
+  const { tenantId, taskCommentId } = payload;
+  if (!taskCommentId) {
+    return null;
+  }
+  const coManaged = await isCoManagedWorkspace(knex, tenantId);
+
+  if (eventType === 'PROJECT_TASK_COMMENT_DELETED') {
+    const audience = payload.collaborationAudience;
+    if (coManaged && audience !== 'requester' && audience !== 'shared_it') {
+      return null;
+    }
+    return {
+      comment_id: taskCommentId,
+      thread_id: (payload.threadId as string | null | undefined) ?? null,
+      parent_comment_id: (payload.parentCommentId as string | null | undefined) ?? null,
+    };
+  }
+
+  const db = tenantDb(knex, tenantId);
+  const query = db.table('project_task_comments as c');
+  db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { type: 'left' });
+  db.tenantJoin(query, 'users as u', 'c.user_id', 'u.user_id', { type: 'left' });
+  const row = await query
+    .where({ 'c.task_comment_id': taskCommentId })
+    .whereNull('c.deleted_at')
+    .first(
+      'c.task_comment_id', 'c.thread_id', 'c.parent_comment_id', 'c.user_id', 'c.actor_display_name', 'c.markdown_content',
+      'c.created_at', 'c.updated_at', 't.collaboration_audience', 't.is_internal', 'u.first_name', 'u.last_name'
+    );
+  if (!row || (coManaged && projectTaskAudience(row) === 'organization_private')) {
+    return null;
+  }
+
+  return {
+    comment_id: row.task_comment_id,
+    thread_id: row.thread_id ?? null,
+    parent_comment_id: row.parent_comment_id ?? null,
+    author_user_id: row.user_id ?? null,
+    author_name: row.actor_display_name || [row.first_name, row.last_name].filter(Boolean).join(' ') || null,
+    text: row.markdown_content ?? '',
+    created_at: toIsoStringOrNull(row.created_at),
+    updated_at: toIsoStringOrNull(row.updated_at),
+  };
+}
+
+async function fetchChecklistItems(knex: Knex, tenantId: string, taskId: string): Promise<ProjectTaskWebhookChecklistItem[]> {
+  const rows = await tenantDb(knex, tenantId)
+    .table('task_checklist_items')
+    .where({ task_id: taskId })
+    .orderBy('order_number')
+    .select('checklist_item_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number');
+  return rows.map((row: any) => ({
+    checklist_item_id: row.checklist_item_id,
+    item_name: row.item_name,
+    description: row.description ?? null,
+    assigned_to: row.assigned_to ?? null,
+    completed: Boolean(row.completed),
+    due_date: toIsoStringOrNull(row.due_date),
+    order_number: row.order_number ?? null,
+  }));
+}
+
 export function clearProjectWebhookPayloadCache(): void {
   projectWebhookCache.clear();
-  projectTaskWebhookCache.clear();
 }
 
 async function getCachedProjectWebhookPayload(
@@ -205,16 +367,6 @@ async function getCachedProjectWebhookPayload(
 ): Promise<CachedProjectWebhookPayload> {
   return getCached(projectWebhookCache, `${tenantId}:${projectId}`, () =>
     fetchProjectWebhookPayload(knex, tenantId, projectId)
-  );
-}
-
-async function getCachedProjectTaskWebhookPayload(
-  knex: Knex,
-  tenantId: string,
-  taskId: string
-): Promise<CachedProjectTaskWebhookPayload> {
-  return getCached(projectTaskWebhookCache, `${tenantId}:${taskId}`, () =>
-    fetchProjectTaskWebhookPayload(knex, tenantId, taskId)
   );
 }
 
@@ -284,7 +436,7 @@ async function fetchProjectTaskWebhookPayload(
   knex: Knex,
   tenantId: string,
   taskId: string
-): Promise<CachedProjectTaskWebhookPayload> {
+): Promise<Omit<ProjectTaskWebhookPayload, 'origin'>> {
   const [task, tags] = await Promise.all([
     fetchProjectTaskWebhookRow(knex, tenantId, taskId),
     fetchProjectTaskTags(knex, tenantId, taskId),

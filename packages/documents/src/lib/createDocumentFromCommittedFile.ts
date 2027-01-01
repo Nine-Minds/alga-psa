@@ -10,6 +10,11 @@
  * Deliberately not part of the `'use server'` action module: these helpers must never become
  * client-callable server actions.
  */
+import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
+import { serves } from '@alga-psa/core/capability';
+import type { ContentAudience } from '@shared/lib/contentAudience';
+import { folderAudienceForCreation, resolveDocumentCreationAudience, type DocumentAuthorKind } from '@shared/lib/documentCreationAudience';
+import { liveSeatClientId } from '@shared/lib/humanWork/seatAssigneeAudience';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -25,6 +30,7 @@ import { ensureInlineImageFolder } from './inlineImageFiling';
 import { authorizeAssetAssociationWrite } from './assetAssociationAuthorization';
 import { scheduleDocumentPreviews } from './documentPreviewJob';
 import { areDocumentUploadTargetsAuthorized, getDocumentUploadTargets, type DocumentUploadTarget } from './documentPermissions';
+import { seatHomeClientForUnattachedDocument } from './seatDocumentHome';
 
 // LEVERAGE: pattern action-permission-error-guard — identical guard lives in documentActions.ts (not exportable from a 'use server' module); one shared export in @alga-psa/ui/lib/errorHandling would replace both.
 export function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {
@@ -125,6 +131,7 @@ export async function ensureEntityFoldersInitializedInternal(
 export interface DocumentUploadOptions extends DocumentUploadTarget {
   folder_path?: string | null;
   commentAttachmentDraft?: boolean;
+  taskDescriptionUpload?: TaskDescriptionUploadScope;
   /** Forces client visibility — used for images embedded in client-facing content. */
   isClientVisible?: boolean;
 }
@@ -142,6 +149,8 @@ export interface CreateDocumentFromCommittedFileInput {
   /** Result of the document-type lookup for `mimeType`. */
   documentType: { typeId: string; isShared: boolean };
   options: DocumentUploadOptions;
+  /** An explicit audience for the new document. No caller passes one yet; the rule refuses what the author may not choose. */
+  audience?: ContentAudience;
   /**
    * Runs inside the document transaction, after the document and its associations are written.
    * Throwing rolls the whole creation back (used to flip an upload session to `completed`
@@ -173,6 +182,10 @@ export async function createDocumentFromCommittedFile(
 
   // Use transaction for document creation and associations
   const result: { success: true; document: IDocument } | ActionPermissionError = await withTransaction(knex, async (trx: Knex.Transaction): Promise<{ success: true; document: IDocument } | ActionPermissionError> => {
+    const descriptionSession = options.taskDescriptionUpload
+      ? await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload)
+      : null;
+    if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description upload session is closed');
     if (!await areDocumentUploadTargetsAuthorized(trx, tenant, user, options)) {
       return permissionError('Permission denied: Cannot access association target');
     }
@@ -185,6 +198,16 @@ export async function createDocumentFromCommittedFile(
       tenant,
       user,
       targets: getDocumentUploadTargets(options),
+    })) {
+      return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
+    }
+    // A seat technician's unattached document belongs to their own client, and is client-visible: documents reach a
+    // seat only through its client, so an unattached one would be stored and never served back to its uploader.
+    const seatClientId = await seatHomeClientForUnattachedDocument(trx, tenant, user, options);
+    if (seatClientId && !await isDocumentAssociationCreateAllowed(trx, {
+      tenant,
+      user,
+      targets: [{ entityType: 'client', entityId: seatClientId }],
     })) {
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
@@ -211,6 +234,7 @@ export async function createDocumentFromCommittedFile(
           : options.opportunityId ? { id: options.opportunityId, type: 'opportunity' }
           : options.clientId ? { id: options.clientId, type: 'client' }
           : options.assetId ? { id: options.assetId, type: 'asset' }
+          : options.productId ? { id: options.productId, type: 'product' }
           : null;
 
         if (primaryEntity) {
@@ -255,38 +279,75 @@ export async function createDocumentFromCommittedFile(
       }
     }
 
-    // Create document record
-    // Documents uploaded by client users are automatically client-visible.
-    // For internal users, inherit visibility from the target folder.
-    let isClientVisible = options.isClientVisible === true || user.user_type === 'client';
-    if (!isClientVisible && options.isClientVisible !== false && resolvedFolderPath) {
+    // Create document record. The audience comes from one rule (author kind, explicit choice, folder, capability);
+    // is_client_visible is derived from it. The legacy "force client-visible" inputs (the isClientVisible flag, a
+    // comment-attachment draft, a seat's unattached document) are an explicit `requester` choice, which every
+    // author may make, so today's values do not change.
+    const authorKind: DocumentAuthorKind = user.user_type === 'client'
+      ? 'requester'
+      : (seatClientId ?? await liveSeatClientId(trx, tenant, user)) ? 'seat' : 'staff';
+    // Product files are internal, whatever the caller or the target folder says.
+    // A comment-attachment draft stays client-visible even with a product, as before (its flag overrode the product reset).
+    const forcedVisible = options.commentAttachmentDraft === true
+      || (!options.productId && (options.isClientVisible === true || seatClientId !== null));
+    let folderAudience: ContentAudience | null = null;
+    const readFolder = !forcedVisible && options.isClientVisible !== false && !options.productId
+      && authorKind !== 'requester' && resolvedFolderPath;
+    if (readFolder) {
       try {
-        const folderVisibilityQuery = tenantScopedTable(trx, 'document_folders', tenant)
-          .select('is_client_visible')
+        const folderQuery = tenantScopedTable(trx, 'document_folders', tenant)
+          .select('audience', 'is_client_visible')
           .andWhere('folder_path', resolvedFolderPath);
 
         const entityId = options.ticketId || options.projectTaskId || options.contractId
-          || options.opportunityId || options.clientId || options.assetId;
+          || options.opportunityId || options.clientId || options.assetId || options.productId;
         const entityType = options.ticketId ? 'ticket'
           : options.projectTaskId ? 'project_task'
           : options.contractId ? 'contract'
           : options.opportunityId ? 'opportunity'
           : options.clientId ? 'client'
           : options.assetId ? 'asset'
+          : options.productId ? 'product'
           : null;
 
         if (entityId && entityType) {
-          folderVisibilityQuery.andWhere('entity_id', entityId).andWhere('entity_type', entityType);
+          folderQuery.andWhere('entity_id', entityId).andWhere('entity_type', entityType);
         }
 
-        const targetFolder = await folderVisibilityQuery.first();
-        if (targetFolder?.is_client_visible) {
-          isClientVisible = true;
-        }
+        const targetFolder = await folderQuery.first();
+        // The folder toggle still writes only is_client_visible (S4 moves it to audience); honour both.
+        folderAudience = folderAudienceForCreation(targetFolder);
       } catch {
         // Silent failure — best-effort, never fails the upload
       }
     }
+    // A client-portal user never files a product document: product files are internal, and the requester default
+    // would store them client-visible (main stores false). A comment-attachment draft keeps its requester precedence.
+    if (authorKind === 'requester' && options.productId && !options.commentAttachmentDraft) {
+      return permissionError('Permission denied: Client users cannot upload product documents');
+    }
+    // The explicit choice that actually reaches the rule: a forced-visible input or a product cancels the caller's.
+    const explicitAudience: ContentAudience | null = forcedVisible
+      ? 'requester'
+      : (options.productId ? null : input.audience ?? null);
+    // Ask the capability only when shared_it can be the result: a seat author (default), a shared_it folder, or an
+    // explicit shared_it choice (e.g. staff). shared_it is holdable where EITHER co-managed capability is served:
+    // 'co-managed' (relationship, entitlement or product) or 'co-managed-seat' (any seat arrangement; also admits
+    // hosted trial sponsors that have no entitlement row). A cancelled explicit choice does not ask.
+    const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it' || explicitAudience === 'shared_it'
+      ? (await serves('co-managed', tenant)).served || (await serves('co-managed-seat', tenant)).served
+      : false;
+    const resolved = resolveDocumentCreationAudience({
+      author: authorKind,
+      explicit: explicitAudience,
+      folderAudience,
+      canHoldSharedIt,
+    });
+    // `=== false`, not `!resolved.ok`: ee/server type-checks this file with strict off, where truthiness does not narrow the union.
+    if (resolved.ok === false) {
+      return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
+    }
+    const audience = resolved.audience;
     const document: IDocument = {
       document_id: uuidv4(),
       document_name: name,
@@ -301,12 +362,30 @@ export async function createDocumentFromCommittedFile(
       mime_type: mimeType,
       file_size: size,
       folder_path: resolvedFolderPath,
-      is_client_visible: options.commentAttachmentDraft ? true : isClientVisible,
+      audience,
+      is_client_visible: audience === 'requester',
     };
 
     await tenantScopedTable(trx, 'documents', tenant).insert(document);
+    if (descriptionSession) {
+      await tenantDb(trx, tenant).table(DESCRIPTION_SESSIONS)
+        .where({ session_id: descriptionSession.session_id })
+        .update({ document_ids: JSON.stringify([...descriptionSession.document_ids, document.document_id]) });
+    }
     if (options.commentAttachmentDraft) {
-      await tenantDb(trx, tenant).table('ticket_comment_attachments').insert({
+      const draftEntity = options.ticketId
+        ? { entity_type: 'ticket', entity_id: options.ticketId }
+        : options.projectTaskId
+          ? { entity_type: 'project_task', entity_id: options.projectTaskId }
+          : null;
+      if (!draftEntity) throw new Error('Comment attachment drafts require a ticket or project task.');
+      await tenantDb(trx, tenant).table('comment_attachment_drafts').insert({
+        tenant, ...draftEntity, document_id: document.document_id, file_id: document.file_id,
+        created_by: authenticatedUserId, state: 'draft',
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+      // Keep legacy ticket comment attachment consumers in sync while ticket callers migrate.
+      if (options.ticketId) await tenantDb(trx, tenant).table('ticket_comment_attachments').insert({
         tenant, ticket_id: options.ticketId, document_id: document.document_id,
         created_by: authenticatedUserId, state: 'draft',
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -327,10 +406,11 @@ export async function createDocumentFromCommittedFile(
 
     }
 
-    if (options.clientId) {
+    const clientId = options.clientId ?? seatClientId;
+    if (clientId) {
       associations.push({
         document_id: documentWithId.document_id,
-        entity_id: options.clientId,
+        entity_id: clientId,
         entity_type: 'client',
         tenant
       });
@@ -386,6 +466,15 @@ export async function createDocumentFromCommittedFile(
         document_id: documentWithId.document_id,
         entity_id: options.opportunityId,
         entity_type: 'opportunity',
+        tenant
+      });
+    }
+
+    if (options.productId) {
+      associations.push({
+        document_id: documentWithId.document_id,
+        entity_id: options.productId,
+        entity_type: 'product',
         tenant
       });
     }

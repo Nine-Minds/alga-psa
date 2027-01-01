@@ -44,7 +44,7 @@ Both entities support **deactivation** (`supportsInactive: true`). Neither suppo
 ### Also blocked when
 
 - The client is the tenant's **default client** (`tenant_companies.is_default`).
-  Set another default in General Settings first. Returned as `IS_DEFAULT`.
+  Set another default in General settings first. Returned as `IS_DEFAULT`.
 
 ### Cleaned up automatically on delete
 

@@ -57,20 +57,28 @@ function budgetedFetcher(options: SecureHtmlPageOptions): NonNullable<RenderHtml
   let startedAt: number | undefined;
   let totalBytes = 0;
   let requests = 0;
+  // resolveRemoteAssets may fetch several URLs concurrently. This budget is
+  // aggregate, so serialize fetches here to ensure each one sees the bytes and
+  // time actually remaining after earlier fetches complete.
+  let previousFetch = Promise.resolve();
 
   return async (url) => {
-    const now = Date.now();
-    startedAt ??= now;
-    const remainingBytes = maxBytes - totalBytes;
-    const remainingTimeMs = maxTimeMs - (now - startedAt);
-    if (remainingBytes <= 0) throw new Error('Remote image resource budget exceeded');
-    if (requests >= maxRequests) throw new Error('Remote image request budget exceeded');
-    if (remainingTimeMs <= 0) throw new Error('Remote image time budget exceeded');
-
-    requests += 1;
-    const timeoutMs = Math.min(5000, remainingTimeMs);
+    const waitForPrevious = previousFetch;
+    let releaseFetch!: () => void;
+    previousFetch = new Promise<void>((resolve) => { releaseFetch = resolve; });
+    await waitForPrevious;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      const now = Date.now();
+      startedAt ??= now;
+      const remainingBytes = maxBytes - totalBytes;
+      const remainingTimeMs = maxTimeMs - (now - startedAt);
+      if (remainingBytes <= 0) throw new Error('Remote image resource budget exceeded');
+      if (requests >= maxRequests) throw new Error('Remote image request budget exceeded');
+      if (remainingTimeMs <= 0) throw new Error('Remote image time budget exceeded');
+
+      requests += 1;
+      const timeoutMs = Math.min(5000, remainingTimeMs);
       const result = await Promise.race([
         fetch(url, { maxBytes: remainingBytes, timeoutMs }),
         new Promise<never>((_resolve, reject) => {
@@ -82,6 +90,7 @@ function budgetedFetcher(options: SecureHtmlPageOptions): NonNullable<RenderHtml
       return result;
     } finally {
       if (timeout) clearTimeout(timeout);
+      releaseFetch();
     }
   };
 }

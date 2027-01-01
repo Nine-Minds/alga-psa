@@ -8,7 +8,7 @@ function readCommentItemSource(): string {
 }
 
 describe('CommentItem contact-authored rendering contract', () => {
-  it('T027: renders contact display name via resolved author (no Unknown User fallback for resolvable contact)', () => {
+  it('T027: renders contact display name via resolved author (no Unknown user fallback for resolvable contact)', () => {
     const source = readCommentItemSource();
 
     expect(source).toContain('resolveCommentAuthor(conversation');
@@ -32,7 +32,7 @@ describe('CommentItem contact-authored rendering contract', () => {
     expect(source).toContain('contactId={resolvedAuthor.contactId || conversation.contact_id || \'\'}');
   });
 
-  it('T030: preserves Unknown User fallback when neither user nor contact resolves', () => {
+  it('T030: preserves Unknown user fallback when neither user nor contact resolves', () => {
     const source = readCommentItemSource();
 
     expect(source).toContain("resolvedAuthor.source === 'unknown'");
@@ -49,7 +49,7 @@ describe('CommentItem contact-authored rendering contract', () => {
         'utf8'
       )
     );
-    expect(locale?.conversation?.unknownUser).toBe('Unknown User');
+    expect(locale?.conversation?.unknownUser).toBe('Unknown user');
   });
 
   it('T032: unmatched inbound-email comments use metadata email sender identity for display', () => {

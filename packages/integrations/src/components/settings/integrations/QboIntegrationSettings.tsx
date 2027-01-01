@@ -7,12 +7,17 @@ import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Ale
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
-import { ExternalLink, Link2, RefreshCw } from 'lucide-react';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField
+} from '@alga-psa/ui/components/SettingsSection';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import {
   disconnectQbo,
   forceFinalizeQboDisconnect,
@@ -41,6 +46,8 @@ const INTUIT_DEVELOPER_URL = 'https://developer.intuit.com/';
 interface QboIntegrationSettingsProps {
   syncHealthSlot?: React.ReactNode;
   onboardingSlot?: React.ReactNode;
+  /** Reports the status after each load, for the state shown with the provider's name. Null when it failed. */
+  onStatusChange?: (status: QboStatus | null) => void;
 }
 
 function describeCallbackError(code: string | null, t: TranslateFn): string | null {
@@ -74,17 +81,7 @@ function describeCallbackError(code: string | null, t: TranslateFn): string | nu
   }
 }
 
-function statusBadgeVariant(status?: 'active' | 'expired' | 'error'): 'success' | 'secondary' | 'error' {
-  if (status === 'active') {
-    return 'success';
-  }
-  if (status === 'expired' || status === 'error') {
-    return 'error';
-  }
-  return 'secondary';
-}
-
-export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot }: QboIntegrationSettingsProps = {}) {
+export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot, onStatusChange }: QboIntegrationSettingsProps = {}) {
   const { t } = useTranslation('msp/integrations');
   const caps = useAccountingCapabilities();
   const searchParams = useSearchParams();
@@ -205,6 +202,10 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
   }, [load]);
 
   React.useEffect(() => {
+    if (!loading) onStatusChange?.(status);
+  }, [loading, onStatusChange, status]);
+
+  React.useEffect(() => {
     if (oauthStatus === 'success') {
       setSuccessMessage(t('integrations.qbo.settings.connectSuccess', { defaultValue: 'QuickBooks connected successfully. The connected company is now the default live QuickBooks context.' }));
       void load();
@@ -288,7 +289,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
     try {
       const result = await forceFinalizeQboDisconnect({ reason: reason.trim() });
       if (!result.success) {
-        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to finalize the QuickBooks disconnect.' }));
+        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to disconnect QuickBooks.' }));
         return;
       }
       setSuccessMessage(t('integrations.qbo.settings.disconnectForceFinalized', { defaultValue: 'The QuickBooks disconnect was force-finalized. Provider cleanup could not be confirmed, so the credentials were removed locally with an audit record.' }));
@@ -332,15 +333,16 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
   // capable user never sees a brief "no permission" card while it loads.
   if (caps.loaded && !caps.hasAny) {
     return (
-      <div className="space-y-6" id="qbo-integration-settings">
-        <Card id="qbo-integration-no-permission-card">
-          <CardHeader>
-            <CardTitle>{t('integrations.qbo.settings.title', { defaultValue: 'QuickBooks Online' })}</CardTitle>
-            <CardDescription>
-              {t('integrations.qbo.settings.noPermissionDescription', { defaultValue: 'You do not have permission to view or configure accounting integrations.' })}
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <div id="qbo-integration-settings">
+        <SettingsSection
+          id="qbo-integration-no-permission-card"
+          title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
+          description={t('integrations.qbo.settings.description', { defaultValue: 'Configure QuickBooks OAuth credentials, connect your QuickBooks company, and keep live QuickBooks available beside the manual QuickBooks CSV workflow.' })}
+        >
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.qbo.settings.noPermissionDescription', { defaultValue: 'You do not have permission to view or configure accounting integrations.' })}
+          </p>
+        </SettingsSection>
       </div>
     );
   }
@@ -348,7 +350,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
   const disconnectFailedPermanent = status?.disconnect?.status === 'failed_permanent';
 
   return (
-    <div className="space-y-6" id="qbo-integration-settings">
+    <div className="space-y-block" id="qbo-integration-settings">
       {successMessage ? (
         <Alert variant="success">
           <AlertDescription>{successMessage}</AlertDescription>
@@ -369,121 +371,143 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
         </Alert>
       ) : null}
 
-      <Card id="qbo-integration-overview-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.qbo.settings.title', { defaultValue: 'QuickBooks Online' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.qbo.settings.description', { defaultValue: 'Configure QuickBooks OAuth credentials, connect your QuickBooks company, and keep live QuickBooks available beside the manual QuickBooks CSV workflow.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">{t('integrations.qbo.settings.howItWorksTitle', { defaultValue: 'How live QuickBooks works in this release' })}</p>
-            <p className="mt-2">
-              {t('integrations.qbo.settings.howItWorksDescription', { defaultValue: 'Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit App card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.' })}
-            </p>
-            <p className="mt-3">
-              <a
-                id="qbo-setup-guide-link"
-                href={QBO_SETUP_GUIDE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 font-medium text-foreground underline underline-offset-4"
+      <SettingsSection
+        id="qbo-integration-overview-card"
+        title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
+        description={t('integrations.qbo.settings.description', { defaultValue: 'Configure QuickBooks OAuth credentials, connect your QuickBooks company, and keep live QuickBooks available beside the manual QuickBooks CSV workflow.' })}
+      >
+        <div className="space-y-2 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">{t('integrations.qbo.settings.howItWorksTitle', { defaultValue: 'How live QuickBooks works in this release' })}</p>
+          <p>
+            {t('integrations.qbo.settings.howItWorksDescription', { defaultValue: 'Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit app card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.' })}
+          </p>
+          <p>
+            <a
+              id="qbo-setup-guide-link"
+              href={QBO_SETUP_GUIDE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 font-medium text-foreground underline underline-offset-4"
+            >
+              {t('integrations.qbo.settings.setupGuideLink', { defaultValue: 'QuickBooks setup guide' })}
+              <ExternalLink className="h-4 w-4 opacity-80" />
+            </a>
+          </p>
+        </div>
+
+        <Alert variant="info" id="qbo-integration-manual-alternative-alert">
+          <AlertTitle>{t('integrations.qbo.settings.csvAvailableTitle', { defaultValue: 'QuickBooks CSV remains available' })}</AlertTitle>
+          <AlertDescription>
+            {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'Prefer a file-based workflow?' })}{' '}
+            <strong>{t('integrations.qbo.settings.quickbooksCsv', { defaultValue: 'QuickBooks CSV' })}</strong>{' '}
+            {t('integrations.qbo.settings.csvAvailableMiddle', { defaultValue: 'in this same Accounting section and manage exports from' })}{' '}
+            <Link href="/msp/billing?tab=accounting-exports" className="font-medium underline underline-offset-4">
+              {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
+            </Link>.
+          </AlertDescription>
+        </Alert>
+      </SettingsSection>
+
+      <SettingsSection
+        id="qbo-integration-credentials-card"
+        title={t('integrations.qbo.settings.tenantOauthTitle', { defaultValue: 'Intuit app' })}
+        badges={loading ? undefined : (
+          <Badge variant={status?.credentials.ready ? 'default' : 'secondary'}>
+            {credentialSource === 'app'
+              ? t('integrations.qbo.settings.badges.sharedApp', { defaultValue: 'Shared Intuit app' })
+              : status?.credentials.ready
+                ? t('integrations.qbo.settings.badges.credentialsReady', { defaultValue: 'Credentials ready' })
+                : t('integrations.qbo.settings.badges.credentialsRequired', { defaultValue: 'Credentials required' })}
+          </Badge>
+        )}
+        description={t('integrations.qbo.settings.tenantOauthDescription', { defaultValue: 'AlgaPSA reaches QuickBooks through an Intuit app: a developer registration at developer.intuit.com, not a setting inside QuickBooks or AlgaPSA. This card tells you whether one is already provided for you.' })}
+        actions={
+          <Button
+            id="qbo-settings-refresh"
+            type="button"
+            variant="outline"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('integrations.qbo.settings.actions.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+        }
+      >
+        {loading ? (
+          <div className="text-sm text-muted-foreground">{t('integrations.qbo.settings.loading', { defaultValue: 'Loading QuickBooks settings…' })}</div>
+        ) : (
+          <>
+            {/* Whether a shared app exists is the whole difference between
+                "click Connect" and "go register an Intuit app first". On a
+                hosted deployment the credential fields are hidden entirely
+                until the admin opts into their own app, so nobody goes
+                hunting for keys they do not need. */}
+            {credentialSource === 'app' ? (
+              <Alert variant="success" id="qbo-credential-source-alert">
+                <AlertTitle>{t('integrations.qbo.settings.credentialSource.appTitle', { defaultValue: 'No credentials needed' })}</AlertTitle>
+                <AlertDescription>
+                  {t('integrations.qbo.settings.credentialSource.app', { defaultValue: 'This deployment provides a shared Intuit app, so you can connect QuickBooks without registering one. Skip this card and click Connect QuickBooks below.' })}
+                </AlertDescription>
+              </Alert>
+            ) : credentialSource === 'tenant' ? (
+              <Alert variant="info" id="qbo-credential-source-alert">
+                <AlertDescription>
+                  {t('integrations.qbo.settings.credentialSource.tenant', { defaultValue: 'This tenant connects through its own Intuit app, using the credentials stored below. To rotate a key, paste the new value and save.' })}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Alert variant="warning" id="qbo-credential-source-alert">
+                {/* A deployment may well provide a shared app — it is just
+                    unusable for the sandbox this tenant asked for, so saying
+                    "no app is available" would be wrong. */}
+                <AlertTitle>
+                  {sandboxNeedsOwnApp
+                    ? t('integrations.qbo.settings.credentialSource.noneSandbox', { defaultValue: 'Sandbox needs an Intuit app of your own. Register one and save its Development keys before you can connect.' })
+                    : t('integrations.qbo.settings.credentialSource.none', { defaultValue: 'No Intuit app is available yet. Register one with Intuit before you can connect.' })}
+                </AlertTitle>
+                <AlertDescription>
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-5" id="qbo-register-app-steps">
+                    <li>
+                      {t('integrations.qbo.settings.registerSteps.createApp', { defaultValue: 'Sign in at' })}{' '}
+                      <a
+                        id="qbo-intuit-developer-link"
+                        href={INTUIT_DEVELOPER_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium underline underline-offset-4"
+                      >
+                        developer.intuit.com
+                      </a>{' '}
+                      {t('integrations.qbo.settings.registerSteps.createAppSuffix', { defaultValue: 'and create an app for QuickBooks Online and Payments with the Accounting scope. Your QuickBooks login works there.' })}
+                    </li>
+                    <li>{t('integrations.qbo.settings.registerSteps.openKeys', { defaultValue: 'Open the app\'s Keys & credentials page. Use the Development keys when the Intuit environment below says Sandbox, or the Production keys when it says Production.' })}</li>
+                    <li>{t('integrations.qbo.settings.registerSteps.addRedirect', { defaultValue: 'Add the Redirect URI shown below to the app\'s redirect URI list, exactly as displayed.' })}</li>
+                    <li>{t('integrations.qbo.settings.registerSteps.pasteKeys', { defaultValue: 'Copy the Client ID and Client Secret from that page into the two fields below, then click Save QuickBooks credentials.' })}</li>
+                    <li>{t('integrations.qbo.settings.registerSteps.connect', { defaultValue: 'Click Connect QuickBooks and sign in to the QuickBooks company you want to link.' })}</li>
+                  </ol>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Per-tenant, not per-deployment: a tenant can point at an
+                Intuit sandbox company for testing while every other tenant on
+                the same deployment stays on production. */}
+            <div className="space-y-field" id="qbo-environment-section">
+              <SettingsField
+                label={t('integrations.qbo.settings.environment', { defaultValue: 'Intuit environment' })}
+                htmlFor="qbo-environment-select"
+                help={
+                  <>
+                    {t('integrations.qbo.settings.environmentHint', { defaultValue: 'Production connects to real QuickBooks companies. Sandbox connects to an Intuit test company, so you can try exports without touching real books.' })}
+                    {environmentLocked || disconnectPending ? (
+                      <span className="mt-help block" id="qbo-environment-locked-hint">
+                        {t('integrations.qbo.settings.environmentLockedHint', { defaultValue: 'Disconnect QuickBooks before switching environments. The connected company and its tokens exist only in the environment they were authorized in.' })}
+                      </span>
+                    ) : null}
+                  </>
+                }
               >
-                {t('integrations.qbo.settings.setupGuideLink', { defaultValue: 'QuickBooks setup guide' })}
-                <ExternalLink className="h-4 w-4 opacity-80" />
-              </a>
-            </p>
-          </div>
-
-          <Alert variant="info" id="qbo-integration-manual-alternative-alert">
-            <AlertTitle>{t('integrations.qbo.settings.csvAvailableTitle', { defaultValue: 'QuickBooks CSV remains available' })}</AlertTitle>
-            <AlertDescription>
-              {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'If you prefer a manual workflow, keep using' })}{' '}
-              <strong>{t('integrations.qbo.settings.quickbooksCsv', { defaultValue: 'QuickBooks CSV' })}</strong>{' '}
-              {t('integrations.qbo.settings.csvAvailableMiddle', { defaultValue: 'in this same Accounting section and manage exports from' })}{' '}
-              <Link href="/msp/billing?tab=accounting-exports" className="font-medium underline underline-offset-4">
-                {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting Exports' })}
-              </Link>.
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
-
-      <Card id="qbo-integration-credentials-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.qbo.settings.tenantOauthTitle', { defaultValue: 'Intuit App' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.qbo.settings.tenantOauthDescription', { defaultValue: 'AlgaPSA reaches QuickBooks through an Intuit app: a developer registration at developer.intuit.com, not a setting inside QuickBooks or AlgaPSA. This card tells you whether one is already provided for you.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {loading ? (
-            <div className="text-sm text-muted-foreground">{t('integrations.qbo.settings.loading', { defaultValue: 'Loading QuickBooks settings…' })}</div>
-          ) : (
-            <>
-              {/* Whether a shared app exists is the whole difference between
-                  "click Connect" and "go register an Intuit app first". On a
-                  hosted deployment the credential fields are hidden entirely
-                  until the admin opts into their own app, so nobody goes
-                  hunting for keys they do not need. */}
-              {credentialSource === 'app' ? (
-                <Alert variant="success" id="qbo-credential-source-alert">
-                  <AlertTitle>{t('integrations.qbo.settings.credentialSource.appTitle', { defaultValue: 'No credentials needed' })}</AlertTitle>
-                  <AlertDescription>
-                    {t('integrations.qbo.settings.credentialSource.app', { defaultValue: 'This deployment provides a shared Intuit app, so you can connect QuickBooks without registering one. Skip this card and click Connect QuickBooks below.' })}
-                  </AlertDescription>
-                </Alert>
-              ) : credentialSource === 'tenant' ? (
-                <Alert variant="info" id="qbo-credential-source-alert">
-                  <AlertDescription>
-                    {t('integrations.qbo.settings.credentialSource.tenant', { defaultValue: 'This tenant connects through its own Intuit app, using the credentials stored below. To rotate a key, paste the new value and save.' })}
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <Alert variant="warning" id="qbo-credential-source-alert">
-                  {/* A deployment may well provide a shared app — it is just
-                      unusable for the sandbox this tenant asked for, so saying
-                      "no app is available" would be wrong. */}
-                  <AlertTitle>
-                    {sandboxNeedsOwnApp
-                      ? t('integrations.qbo.settings.credentialSource.noneSandbox', { defaultValue: 'Sandbox needs an Intuit app of your own. Register one and save its Development keys before you can connect.' })
-                      : t('integrations.qbo.settings.credentialSource.none', { defaultValue: 'No Intuit app is available yet. Register one with Intuit before you can connect.' })}
-                  </AlertTitle>
-                  <AlertDescription>
-                    <ol className="mt-2 list-decimal space-y-1.5 pl-5" id="qbo-register-app-steps">
-                      <li>
-                        {t('integrations.qbo.settings.registerSteps.createApp', { defaultValue: 'Sign in at' })}{' '}
-                        <a
-                          id="qbo-intuit-developer-link"
-                          href={INTUIT_DEVELOPER_URL}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium underline underline-offset-4"
-                        >
-                          developer.intuit.com
-                        </a>{' '}
-                        {t('integrations.qbo.settings.registerSteps.createAppSuffix', { defaultValue: 'and create an app for QuickBooks Online and Payments with the Accounting scope. Your QuickBooks login works there.' })}
-                      </li>
-                      <li>{t('integrations.qbo.settings.registerSteps.openKeys', { defaultValue: 'Open the app\'s Keys & credentials page. Use the Development keys when the Intuit Environment below says Sandbox, or the Production keys when it says Production.' })}</li>
-                      <li>{t('integrations.qbo.settings.registerSteps.addRedirect', { defaultValue: 'Add the Redirect URI shown below to the app\'s redirect URI list, exactly as displayed.' })}</li>
-                      <li>{t('integrations.qbo.settings.registerSteps.pasteKeys', { defaultValue: 'Copy the Client ID and Client Secret from that page into the two fields below, then click Save QuickBooks Credentials.' })}</li>
-                      <li>{t('integrations.qbo.settings.registerSteps.connect', { defaultValue: 'Click Connect QuickBooks and sign in to the QuickBooks company you want to link.' })}</li>
-                    </ol>
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {/* Per-tenant, not per-deployment: a tenant can point at an
-                  Intuit sandbox company for testing while every other tenant on
-                  the same deployment stays on production. */}
-              <div className="rounded-lg border bg-muted/20 p-4 space-y-2" id="qbo-environment-section">
-                <Label htmlFor="qbo-environment-select" className="text-sm font-medium text-foreground">
-                  {t('integrations.qbo.settings.environment', { defaultValue: 'Intuit Environment' })}
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.qbo.settings.environmentHint', { defaultValue: 'Production connects to real QuickBooks companies. Sandbox connects to an Intuit test company, so you can try exports without touching real books.' })}
-                </p>
                 <CustomSelect
                   id="qbo-environment-select"
                   options={[
@@ -494,183 +518,128 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                   onValueChange={(value) => void handleEnvironmentChange(value)}
                   disabled={environmentLocked || disconnectPending || savingEnvironment || !canManageConnections}
                 />
-                {environmentLocked || disconnectPending ? (
-                  <p className="text-xs text-muted-foreground" id="qbo-environment-locked-hint">
-                    {t('integrations.qbo.settings.environmentLockedHint', { defaultValue: 'Disconnect QuickBooks before switching environments. The connected company and its tokens exist only in the environment they were authorized in.' })}
+              </SettingsField>
+              {/* Only when the credential-source alert above is not already
+                  carrying this message, so one warning shows, never two. */}
+              {sandboxNeedsOwnApp && credentialSource !== null ? (
+                <Alert variant="warning" id="qbo-environment-sandbox-keys-alert">
+                  <AlertTitle>{t('integrations.qbo.settings.environmentSandboxKeysTitle', { defaultValue: 'Sandbox needs your own Intuit app' })}</AlertTitle>
+                  <AlertDescription>
+                    {t('integrations.qbo.settings.environmentSandboxKeysDescription', { defaultValue: 'Intuit sandbox companies only accept the Development keys of an Intuit app you control. The shared app this deployment provides uses Production keys, so register your own app and save its Development keys below before connecting.' })}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+            </div>
+
+            {credentialSource === 'app' ? (
+              <CollapseToggleButton
+                id="qbo-own-app-toggle"
+                tone="outline"
+                className="text-sm"
+                isCollapsed={!showOwnAppFields}
+                collapsedLabel={t('integrations.qbo.settings.ownApp.show', { defaultValue: 'Use your own Intuit app instead (advanced)' })}
+                expandedLabel={t('integrations.qbo.settings.ownApp.hide', { defaultValue: 'Hide own-app settings' })}
+                onClick={() => setShowOwnAppFields((current) => !current)}
+              >
+                {showOwnAppFields
+                  ? t('integrations.qbo.settings.ownApp.hide', { defaultValue: 'Hide own-app settings' })
+                  : t('integrations.qbo.settings.ownApp.show', { defaultValue: 'Use your own Intuit app instead (advanced)' })}
+              </CollapseToggleButton>
+            ) : null}
+
+            {ownAppFieldsVisible ? (
+              <div className="space-y-field" id="qbo-own-app-section">
+                {credentialSource === 'app' ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('integrations.qbo.settings.ownApp.intro', { defaultValue: 'Only do this if you want this tenant to authorize through an Intuit app you control. Register the app as described in the setup guide, then paste its keys here. Until both are saved, the shared app keeps being used.' })}
                   </p>
                 ) : null}
-                {/* Only when the credential-source alert above is not already
-                    carrying this message, so one warning shows, never two. */}
-                {sandboxNeedsOwnApp && credentialSource !== null ? (
-                  <Alert variant="warning" id="qbo-environment-sandbox-keys-alert">
-                    <AlertTitle>{t('integrations.qbo.settings.environmentSandboxKeysTitle', { defaultValue: 'Sandbox needs your own Intuit app' })}</AlertTitle>
-                    <AlertDescription>
-                      {t('integrations.qbo.settings.environmentSandboxKeysDescription', { defaultValue: 'Intuit sandbox companies only accept the Development keys of an Intuit app you control. The shared app this deployment provides uses Production keys, so register your own app and save its Development keys below before connecting.' })}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-              </div>
 
-              {credentialSource === 'app' ? (
-                <CollapseToggleButton
-                  id="qbo-own-app-toggle"
-                  tone="outline"
-                  className="text-sm"
-                  isCollapsed={!showOwnAppFields}
-                  collapsedLabel={t('integrations.qbo.settings.ownApp.show', { defaultValue: 'Use your own Intuit app instead (advanced)' })}
-                  expandedLabel={t('integrations.qbo.settings.ownApp.hide', { defaultValue: 'Hide own-app settings' })}
-                  onClick={() => setShowOwnAppFields((current) => !current)}
+                <SettingsField label={t('integrations.qbo.settings.redirectUri', { defaultValue: 'Redirect URI' })}>
+                  <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
+                </SettingsField>
+
+                <SettingsField label={t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required scopes' })}>
+                  <div className="flex flex-wrap gap-2">
+                    {status?.scopes?.map((scope) => (
+                      <Badge key={scope} variant="secondary">
+                        {scope}
+                      </Badge>
+                    ))}
+                  </div>
+                </SettingsField>
+
+                <SettingsField
+                  label={t('integrations.qbo.settings.clientIdLabel', { defaultValue: 'QuickBooks client ID' })}
+                  htmlFor="qbo-client-id"
+                  help={status?.credentials.clientIdMasked
+                    ? t('integrations.qbo.settings.storedClientId', { defaultValue: 'Stored client ID: {{value}}', value: status.credentials.clientIdMasked })
+                    : t('integrations.qbo.settings.noClientId', { defaultValue: 'No client ID is stored for this tenant yet.' })}
                 >
-                  {showOwnAppFields
-                    ? t('integrations.qbo.settings.ownApp.hide', { defaultValue: 'Hide own-app settings' })
-                    : t('integrations.qbo.settings.ownApp.show', { defaultValue: 'Use your own Intuit app instead (advanced)' })}
-                </CollapseToggleButton>
-              ) : null}
+                  <Input
+                    id="qbo-client-id"
+                    value={clientId}
+                    disabled={!canManageConnections}
+                    onChange={(event) => setClientId(event.target.value)}
+                    placeholder={t('integrations.qbo.settings.clientIdPlaceholder', { defaultValue: 'Paste your Intuit app client ID' })}
+                  />
+                </SettingsField>
 
-              {ownAppFieldsVisible ? (
-                <div className="space-y-6" id="qbo-own-app-section">
-                  {credentialSource === 'app' ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t('integrations.qbo.settings.ownApp.intro', { defaultValue: 'Only do this if you want this tenant to authorize through an Intuit app you control. Register the app as described in the setup guide, then paste its keys here. Until both are saved, the shared app keeps being used.' })}
-                    </p>
-                  ) : null}
-
-                  <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{t('integrations.qbo.settings.redirectUri', { defaultValue: 'Redirect URI' })}</p>
-                      <p className="mt-1 break-all rounded-md bg-background px-3 py-2 font-mono text-xs">
-                        {status?.redirectUri}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required Scopes' })}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {status?.scopes?.map((scope) => (
-                          <Badge key={scope} variant="secondary">
-                            {scope}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="qbo-client-id">{t('integrations.qbo.settings.clientIdLabel', { defaultValue: 'QuickBooks Client ID' })}</Label>
-                      <Input
-                        id="qbo-client-id"
-                        value={clientId}
-                        disabled={!canManageConnections}
-                        onChange={(event) => setClientId(event.target.value)}
-                        placeholder={t('integrations.qbo.settings.clientIdPlaceholder', { defaultValue: 'Paste your Intuit app client ID' })}
-                      />
-                      {status?.credentials.clientIdMasked ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t('integrations.qbo.settings.storedClientId', { defaultValue: 'Stored client ID: {{value}}', value: status.credentials.clientIdMasked })}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          {t('integrations.qbo.settings.noClientId', { defaultValue: 'No client ID is stored for this tenant yet.' })}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="qbo-client-secret">{t('integrations.qbo.settings.clientSecretLabel', { defaultValue: 'QuickBooks Client Secret' })}</Label>
-                      <Input
-                        id="qbo-client-secret"
-                        type="password"
-                        value={clientSecret}
-                        disabled={!canManageConnections}
-                        onChange={(event) => setClientSecret(event.target.value)}
-                        placeholder={t('integrations.qbo.settings.clientSecretPlaceholder', { defaultValue: 'Paste your Intuit app client secret' })}
-                      />
-                      {status?.credentials.clientSecretMasked ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t('integrations.qbo.settings.storedClientSecret', { defaultValue: 'Stored client secret: {{value}}', value: status.credentials.clientSecretMasked })}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          {t('integrations.qbo.settings.noClientSecret', { defaultValue: 'No client secret is stored for this tenant yet.' })}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={status?.credentials.ready ? 'default' : 'secondary'}>
-                  {credentialSource === 'app'
-                    ? t('integrations.qbo.settings.badges.sharedApp', { defaultValue: 'Shared Intuit App' })
-                    : status?.credentials.ready
-                      ? t('integrations.qbo.settings.badges.credentialsReady', { defaultValue: 'Credentials Ready' })
-                      : t('integrations.qbo.settings.badges.credentialsRequired', { defaultValue: 'Credentials Required' })}
-                </Badge>
-                {defaultConnection ? (
-                  <Badge variant={statusBadgeVariant(defaultConnection.status)}>
-                    {defaultConnection.status === 'active'
-                      ? t('integrations.qbo.settings.badges.defaultConnected', { defaultValue: 'Company Connected' })
-                      : t('integrations.qbo.settings.badges.connectionExpired', { defaultValue: 'Connection Needs Attention' })}
-                  </Badge>
-                ) : (
-                  <Badge variant="secondary">{t('integrations.qbo.settings.badges.noCompany', { defaultValue: 'No Company Connected' })}</Badge>
-                )}
+                <SettingsField
+                  label={t('integrations.qbo.settings.clientSecretLabel', { defaultValue: 'QuickBooks client secret' })}
+                  htmlFor="qbo-client-secret"
+                  help={status?.credentials.clientSecretMasked
+                    ? t('integrations.qbo.settings.storedClientSecret', { defaultValue: 'Stored client secret: {{value}}', value: status.credentials.clientSecretMasked })
+                    : t('integrations.qbo.settings.noClientSecret', { defaultValue: 'No client secret is stored for this tenant yet.' })}
+                >
+                  <Input
+                    id="qbo-client-secret"
+                    type="password"
+                    value={clientSecret}
+                    disabled={!canManageConnections}
+                    onChange={(event) => setClientSecret(event.target.value)}
+                    placeholder={t('integrations.qbo.settings.clientSecretPlaceholder', { defaultValue: 'Paste your Intuit app client secret' })}
+                  />
+                </SettingsField>
               </div>
+            ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            {ownAppFieldsVisible ? (
+              <SettingsRow>
                 <Button
-                  id="qbo-settings-refresh"
+                  id="qbo-settings-save"
                   type="button"
-                  variant="outline"
-                  onClick={() => void load()}
-                  disabled={loading}
+                  onClick={() => void handleSave()}
+                  disabled={!readyToSave || saving || !canManageConnections}
                 >
-                  <RefreshCw className="mr-2 h-4 w-4" />
-                  {t('integrations.qbo.settings.actions.refresh', { defaultValue: 'Refresh' })}
+                  {saving
+                    ? t('common:actions.saving')
+                    : t('integrations.qbo.settings.actions.saveCredentials', { defaultValue: 'Save QuickBooks credentials' })}
                 </Button>
+              </SettingsRow>
+            ) : null}
+          </>
+        )}
+      </SettingsSection>
 
-                {ownAppFieldsVisible ? (
-                  <Button
-                    id="qbo-settings-save"
-                    type="button"
-                    onClick={() => void handleSave()}
-                    disabled={!readyToSave || saving || !canManageConnections}
-                  >
-                    {saving
-                      ? t('integrations.qbo.settings.actions.saving', { defaultValue: 'Saving…' })
-                      : t('integrations.qbo.settings.actions.saveCredentials', { defaultValue: 'Save QuickBooks Credentials' })}
-                  </Button>
-                ) : null}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card id="qbo-integration-connection-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.qbo.settings.connection.title', { defaultValue: 'Live QuickBooks Connection' })}</CardTitle>
-          <CardDescription>
-            {credentialSource === 'app'
-              ? t('integrations.qbo.settings.connection.descriptionShared', { defaultValue: 'Click Connect QuickBooks, sign in to Intuit, and choose the company to link. Nothing else needs to be configured first. Disconnecting removes the stored QuickBooks access tokens.' })
-              : t('integrations.qbo.settings.connection.description', { defaultValue: 'Connect QuickBooks becomes available once an Intuit app is in place (see the Intuit App card above). Disconnecting removes stored QuickBooks access tokens but keeps this tenant\'s own Intuit app credentials in place.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {status?.disconnect && status.disconnect.status !== 'finalized' ? (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10" id="qbo-disconnect-progress">
-              <p className="text-sm font-medium text-foreground">
-                {t('integrations.qbo.settings.disconnect.inProgressTitle', { defaultValue: 'QuickBooks disconnect in progress' })}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
+      <SettingsSection
+        id="qbo-integration-connection-card"
+        title={t('integrations.qbo.settings.connection.title', { defaultValue: 'Live QuickBooks connection' })}
+        description={credentialSource === 'app'
+          ? t('integrations.qbo.settings.connection.descriptionShared', { defaultValue: 'Click Connect QuickBooks, sign in to Intuit, and choose the company to link. Nothing else needs to be configured first. Disconnecting removes the stored QuickBooks access tokens.' })
+          : t('integrations.qbo.settings.connection.description', { defaultValue: 'Connect QuickBooks becomes available once an Intuit app is in place (see the Intuit app card above). Disconnecting removes stored QuickBooks access tokens but keeps this tenant\'s own Intuit app credentials in place.' })}
+      >
+        {status?.disconnect && status.disconnect.status !== 'finalized' ? (
+          <Alert variant="warning" id="qbo-disconnect-progress">
+            <AlertTitle>{t('integrations.qbo.settings.disconnect.inProgressTitle', { defaultValue: 'QuickBooks disconnect in progress' })}</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
                 {t('integrations.qbo.settings.disconnect.inProgressDescription', { defaultValue: 'Provider grants are being revoked. Sync and exports stay paused until every connected company is confirmed revoked.' })}
               </p>
-              <ul className="mt-3 space-y-1.5 text-xs">
+              <ul className="space-y-1.5 text-xs">
                 {status.disconnect.targets.map((target) => (
                   <li key={target.targetId} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono">{target.targetId}</span>
+                    <span className="truncate font-identifier">{target.targetId}</span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>
                       {target.status === 'revoked'
                         ? t('integrations.qbo.settings.disconnect.targetRevoked', { defaultValue: 'revoked' })
@@ -682,69 +651,51 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                 ))}
               </ul>
               {status.disconnect.status === 'failed_permanent' ? (
-                <Alert variant="destructive" className="mt-3">
-                  <AlertDescription>
-                    {t('integrations.qbo.settings.disconnect.failedPermanentDescription', { defaultValue: 'Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record.' })}
-                  </AlertDescription>
-                </Alert>
+                <p className="text-destructive">
+                  {t('integrations.qbo.settings.disconnect.failedPermanentDescription', { defaultValue: 'Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record.' })}
+                </p>
               ) : null}
-            </div>
-          ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-          {defaultConnection ? (
-            <div className="rounded-lg border bg-muted/20 p-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{t('integrations.qbo.settings.connection.defaultCompany', { defaultValue: 'Connected company' })}</span>
-                <Badge variant={statusBadgeVariant(defaultConnection.status)}>
-                  {defaultConnection.status ?? t('integrations.qbo.settings.connection.unknown', { defaultValue: 'unknown' })}
-                </Badge>
-              </div>
-              <p className="mt-3 text-muted-foreground">
-                {defaultConnection.displayName || defaultConnection.realmId}
-              </p>
-              <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" />
-                <span>{t('integrations.qbo.settings.connection.realmId', { defaultValue: 'Realm ID: {{id}}', id: defaultConnection.realmId })}</span>
-              </div>
-            </div>
-          ) : (
-            <Alert variant="info">
-              <AlertDescription>
-                {t('integrations.qbo.settings.connection.notConnected', { defaultValue: 'No QuickBooks company is connected yet. Click Connect QuickBooks to sign in to Intuit and choose a company.' })}
-              </AlertDescription>
-            </Alert>
-          )}
+        {defaultConnection ? (
+          <SettingsFacts>
+            <SettingsFact label={t('integrations.qbo.settings.connection.defaultCompany', { defaultValue: 'Connected company' })}>
+              {defaultConnection.displayName || defaultConnection.realmId}{' '}
+              <span className="text-muted-foreground">
+                ({t('integrations.qbo.settings.connection.realmId', { defaultValue: 'Realm ID: {{id}}', id: defaultConnection.realmId })})
+              </span>
+            </SettingsFact>
+          </SettingsFacts>
+        ) : (
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.qbo.settings.connection.notConnected', { defaultValue: 'No QuickBooks company is connected yet. Click Connect QuickBooks to sign in to Intuit and choose a company.' })}
+            </AlertDescription>
+          </Alert>
+        )}
 
-          {defaultConnection ? (
-            <div className="rounded-lg border p-4" id="qbo-automated-sales-tax-section">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <Label htmlFor="qbo-automated-sales-tax-toggle" className="text-sm font-medium">
-                    {t('integrations.qbo.settings.automatedSalesTax.label', { defaultValue: 'QuickBooks calculates sales tax' })}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    {t('integrations.qbo.settings.automatedSalesTax.hint', { defaultValue: 'Turn this on when this QuickBooks company uses Automated Sales Tax, so exported invoices are taxed by Intuit from the customer address and the tax comes back to Alga.' })}
-                  </p>
-                </div>
-                {/* No `label` prop: Switch renders its own label beside the
-                    thumb when given one, which would repeat the Label above. */}
-                <Switch
-                  id="qbo-automated-sales-tax-toggle"
-                  checked={automatedSalesTax}
-                  disabled={savingAutomatedSalesTax || loading || !canManageConnections}
-                  onCheckedChange={(checked) => void handleAutomatedSalesTaxChange(checked)}
-                />
-              </div>
-            </div>
-          ) : null}
+        {defaultConnection ? (
+          <div id="qbo-automated-sales-tax-section">
+            <SettingsSwitchField
+              id="qbo-automated-sales-tax-toggle"
+              label={t('integrations.qbo.settings.automatedSalesTax.label', { defaultValue: 'QuickBooks calculates sales tax' })}
+              help={t('integrations.qbo.settings.automatedSalesTax.hint', { defaultValue: 'Turn this on when this QuickBooks company uses Automated Sales Tax, so exported invoices are taxed by Intuit from the customer address and the tax comes back to Alga.' })}
+              checked={automatedSalesTax}
+              disabled={savingAutomatedSalesTax || loading || !canManageConnections}
+              onCheckedChange={(checked) => void handleAutomatedSalesTaxChange(checked)}
+            />
+          </div>
+        ) : null}
 
-          {status?.error && defaultConnection ? (
-            <Alert variant={status.connected ? 'info' : 'destructive'}>
-              <AlertDescription>{status.error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </CardContent>
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3">
+        {status?.error && defaultConnection ? (
+          <Alert variant={status.connected ? 'info' : 'destructive'}>
+            <AlertDescription>{status.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <SettingsRow>
           <Button
             id="qbo-connect-button"
             type="button"
@@ -755,100 +706,94 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
               ? t('integrations.qbo.settings.actions.reconnect', { defaultValue: 'Reconnect QuickBooks' })
               : t('integrations.qbo.settings.actions.connect', { defaultValue: 'Connect QuickBooks' })}
           </Button>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {disconnectPending ? (
-              <Button
-                id="qbo-retry-disconnect-button"
-                type="button"
-                variant="outline"
-                disabled={disconnecting || !canManageConnections}
-                onClick={() => void handleRetryDisconnect()}
-              >
-                {t('integrations.qbo.settings.actions.retryDisconnect', { defaultValue: 'Retry Disconnect' })}
-              </Button>
-            ) : null}
-            {disconnectFailedPermanent ? (
-              <Button
-                id="qbo-force-finalize-disconnect-button"
-                type="button"
-                variant="destructive"
-                disabled={disconnecting || !canManageConnections}
-                onClick={() => void handleForceFinalize()}
-              >
-                {t('integrations.qbo.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force Finalize' })}
-              </Button>
-            ) : null}
+          {disconnectPending ? (
             <Button
-              id="qbo-disconnect-button"
+              id="qbo-retry-disconnect-button"
+              type="button"
+              variant="outline"
+              disabled={disconnecting || !canManageConnections}
+              onClick={() => void handleRetryDisconnect()}
+            >
+              {t('integrations.qbo.settings.actions.retryDisconnect', { defaultValue: 'Retry disconnect' })}
+            </Button>
+          ) : null}
+          {disconnectFailedPermanent ? (
+            <Button
+              id="qbo-force-finalize-disconnect-button"
               type="button"
               variant="destructive"
-              disabled={(!defaultConnection && !disconnectPending) || disconnecting || !canManageConnections}
-              onClick={() => void handleDisconnect()}
+              disabled={disconnecting || !canManageConnections}
+              onClick={() => void handleForceFinalize()}
             >
-              {disconnecting
-                ? t('integrations.qbo.settings.actions.disconnecting', { defaultValue: 'Disconnecting…' })
-                : t('integrations.qbo.settings.actions.disconnect', { defaultValue: 'Disconnect QuickBooks' })}
+              {t('integrations.qbo.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force finalize' })}
             </Button>
+          ) : null}
+          <Button
+            id="qbo-disconnect-button"
+            type="button"
+            variant="destructive"
+            disabled={(!defaultConnection && !disconnectPending) || disconnecting || !canManageConnections}
+            onClick={() => void handleDisconnect()}
+          >
+            {disconnecting
+              ? t('integrations.qbo.settings.actions.disconnecting', { defaultValue: 'Disconnecting…' })
+              : t('integrations.qbo.settings.actions.disconnect', { defaultValue: 'Disconnect QuickBooks' })}
+          </Button>
 
-            {caps.exportsExecute && (
-              <Button id="qbo-open-accounting-exports" asChild variant="outline">
-                <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
-                  {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting Exports' })}
-                  <ExternalLink className="h-4 w-4 opacity-80" />
-                </Link>
-              </Button>
-            )}
-          </div>
-        </CardFooter>
-      </Card>
+          {caps.exportsExecute && (
+            <Button id="qbo-open-accounting-exports" asChild variant="outline">
+              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+                {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
+                <ExternalLink className="h-4 w-4 opacity-80" />
+              </Link>
+            </Button>
+          )}
+        </SettingsRow>
+      </SettingsSection>
 
       {defaultConnection ? syncHealthSlot : null}
 
       {defaultConnection ? onboardingSlot : null}
 
       {defaultConnection ? (
-        <Card id="qbo-integration-mapping-card">
-          <CardHeader>
-            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks Mapping & Configuration' })}</CardTitle>
-            <CardDescription>
+        <SettingsSection
+          id="qbo-integration-mapping-card"
+          wide
+          title={t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks mapping & configuration' })}
+          description={
+            <>
               {t('integrations.qbo.settings.mapping.descriptionPrefix', { defaultValue: 'Configure live QuickBooks mappings for the connected company. These mappings are scoped to' })}{' '}
               <strong>{defaultConnection.displayName || defaultConnection.realmId}</strong>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Alert variant="info">
+            </>
+          }
+        >
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.qbo.settings.mapping.alert', { defaultValue: 'QuickBooks items, tax codes, and terms are loaded from the connected company so live exports can keep using the first stored QuickBooks connection in v1.' })}
+            </AlertDescription>
+          </Alert>
+          {canManageMappings ? (
+            <QboLiveMappingManager defaultConnection={defaultConnection} />
+          ) : (
+            <Alert variant="info" id="qbo-mapping-permission-notice">
               <AlertDescription>
-                {t('integrations.qbo.settings.mapping.alert', { defaultValue: 'QuickBooks items, tax codes, and terms are loaded from the connected company so live exports can keep using the first stored QuickBooks connection in v1.' })}
+                {t('integrations.qbo.settings.mapping.permissionNotice', { defaultValue: 'You can view the connected company, but editing mappings requires the manage-mappings capability. Ask an administrator to grant it.' })}
               </AlertDescription>
             </Alert>
-            {canManageMappings ? (
-              <QboLiveMappingManager defaultConnection={defaultConnection} />
-            ) : (
-              <Alert variant="info" id="qbo-mapping-permission-notice">
-                <AlertDescription>
-                  {t('integrations.qbo.settings.mapping.permissionNotice', { defaultValue: 'You can view the connected company, but editing mappings requires the manage-mappings capability. Ask an administrator to grant it.' })}
-                </AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+          )}
+        </SettingsSection>
       ) : (
-        <Card id="qbo-integration-mapping-placeholder-card">
-          <CardHeader>
-            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks Mapping & Configuration' })}</CardTitle>
-            <CardDescription>
-              {t('integrations.qbo.settings.mapping.placeholderDescription', { defaultValue: 'Connect a QuickBooks company before configuring live QuickBooks item and tax mappings.' })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Alert variant="info">
-              <AlertDescription>
-                {t('integrations.qbo.settings.mapping.placeholderAlert', { defaultValue: 'The mapping manager becomes available after the first QuickBooks company is connected and set as the default live QuickBooks context.' })}
-              </AlertDescription>
-            </Alert>
-          </CardContent>
-        </Card>
+        <SettingsSection
+          id="qbo-integration-mapping-placeholder-card"
+          title={t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks mapping & configuration' })}
+          description={t('integrations.qbo.settings.mapping.placeholderDescription', { defaultValue: 'Connect a QuickBooks company before configuring live QuickBooks item and tax mappings.' })}
+        >
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.qbo.settings.mapping.placeholderAlert', { defaultValue: 'The mapping manager becomes available after the first QuickBooks company is connected and set as the default live QuickBooks context.' })}
+            </AlertDescription>
+          </Alert>
+        </SettingsSection>
       )}
     </div>
   );

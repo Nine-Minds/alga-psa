@@ -4,8 +4,6 @@ This directory defines the Ubuntu Server 24.04 LTS appliance ISO build workspace
 
 ## Purpose
 
-The Ubuntu ISO path replaces Talos-based image generation for supported appliance installs.
-
 This layout separates concerns so later plan items can evolve independently:
 
 - `config/nocloud/`: autoinstall seed (`user-data`, `meta-data`) injected into the ISO.

@@ -1,3 +1,4 @@
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { Knex } from 'knex';
 
 /**
@@ -24,13 +25,7 @@ export type SlaPauseConditionContributor = (
   ticketId: string,
 ) => Promise<SlaPauseConditionReason | null>;
 
-// LEVERAGE: pattern global-keyed-registry — a Map or array on globalThis shared by split bundles, with register/resolve/reset; also ticketLifecycleHooks, ticketListViews, ticketResponsibility and seatTicketWork's observers
-const KEY = '__algaSlaPauseConditionContributors';
-
-function contributors(): Map<string, SlaPauseConditionContributor> {
-  const g = globalThis as Record<string, unknown>;
-  return (g[KEY] ??= new Map<string, SlaPauseConditionContributor>()) as Map<string, SlaPauseConditionContributor>;
-}
+const contributors = globalSlot('alga.sla.pauseConditionContributors', () => new Map<string, SlaPauseConditionContributor>());
 
 /** Idempotent per id: registering again replaces the earlier contributor. */
 export function registerSlaPauseCondition(id: string, contributor: SlaPauseConditionContributor): void {
@@ -63,7 +58,7 @@ export type SlaPauseReevaluator = (
   actorUserId?: string,
 ) => Promise<void>;
 
-const REEVALUATOR_KEY = '__algaSlaPauseReevaluator';
+const reevaluatorStore = globalSlot<{ reevaluate: SlaPauseReevaluator | null }>('alga.sla.pauseReevaluator', () => ({ reevaluate: null }));
 
 /**
  * The SLA package registers the re-evaluator (importing `@alga-psa/sla/services` does it). A
@@ -72,7 +67,7 @@ const REEVALUATOR_KEY = '__algaSlaPauseReevaluator';
  * direct import would close a build cycle.
  */
 export function registerSlaPauseReevaluator(reevaluator: SlaPauseReevaluator): void {
-  (globalThis as Record<string, unknown>)[REEVALUATOR_KEY] = reevaluator;
+  reevaluatorStore().reevaluate = reevaluator;
 }
 
 /**
@@ -86,13 +81,13 @@ export async function reevaluateSlaPause(
   ticketId: string,
   actorUserId?: string,
 ): Promise<void> {
-  const reevaluator = (globalThis as Record<string, unknown>)[REEVALUATOR_KEY] as SlaPauseReevaluator | undefined;
-  if (!reevaluator) throw new Error('SLA pause re-evaluation is not registered: import @alga-psa/sla/services at startup');
-  await reevaluator(trx, tenant, ticketId, actorUserId);
+  const { reevaluate } = reevaluatorStore();
+  if (!reevaluate) throw new Error('SLA pause re-evaluation is not registered: import @alga-psa/sla/services at startup');
+  await reevaluate(trx, tenant, ticketId, actorUserId);
 }
 
 /** Test-only. Clears contributors and the re-evaluator. */
 export function resetSlaPauseConditionsForTests(): void {
   contributors().clear();
-  delete (globalThis as Record<string, unknown>)[REEVALUATOR_KEY];
+  reevaluatorStore().reevaluate = null;
 }

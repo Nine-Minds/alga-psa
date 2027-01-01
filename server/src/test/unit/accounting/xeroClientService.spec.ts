@@ -157,7 +157,7 @@ describe('XeroClientService – REST usage', () => {
     const { service, payload } = createService();
     axiosMock.request.mockImplementation(async (config: AxiosRequestConfig) => {
       expect(config.method).toBe('POST');
-      expect(config.url).toBe('/Invoices');
+      expect(config.url).toBe('/Invoices?unitdp=4');
       expect(config.data?.Invoices).toHaveLength(1);
       const body = config.data.Invoices[0];
       expect(body.Type).toBe('ACCREC');

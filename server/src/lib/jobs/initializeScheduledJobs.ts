@@ -5,7 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { scheduleMarketingJobsForTenant } from './marketingScheduleCutover';
 import { initializeJobRunner } from './initializeJobRunner';
 import { convergeCeMaintenanceSchedules } from './convergeCeMaintenanceSchedules';
-import { forcedValue } from '@alga-psa/core/capability';
+import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 
 const isEnterpriseWorkflowEdition = (): boolean =>
   process.env.EDITION === 'enterprise'
@@ -53,21 +53,6 @@ export async function initializeScheduledJobs(): Promise<void> {
     await initializeScheduler();
     logger.info('Job scheduler initialized');
 
-    // Load the production descriptor before either edition builds its durable
-    // recurring schedules. Keep the import guarded so FORCE_CAPABILITIES off
-    // does not load co-managed restore code during scheduler boot.
-    try {
-      const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
-      if (forced !== 'off' && forced !== 'malformed') {
-        const { registerPortableRestoreJobs } = await import('./portableRestoreJobs');
-        await registerPortableRestoreJobs(isEnterpriseWorkflowEdition() ? 'ee' : 'ce');
-      }
-    } catch (error) {
-      logger.warn('Portable restore maintenance registration failed; continuing native scheduler setup', {
-        error: error instanceof Error ? error.message : 'unknown registration failure',
-      });
-    }
-
     if (isEnterpriseWorkflowEdition()) {
       // EE has no per-tenant pg-boss schedules, so a failed enumeration only skips the re-index.
       try {
@@ -82,6 +67,7 @@ export async function initializeScheduledJobs(): Promise<void> {
     // Every recurring maintenance job (credits, auto-close, SLA, ...) runs from one
     // global pg-boss cron schedule each, which fans out across tenants on every
     // firing, so new tenants are covered without a restart.
+    defineScheduleReminderScanJob();
     await convergeCeMaintenanceSchedules(await initializeJobRunner());
 
     const tenantIds = await listActiveTenants();

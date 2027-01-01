@@ -1,9 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { getAdminConnection } from '@alga-psa/db/admin';
 import { getTenantIdBySlug, isValidTenantSlug } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { offeredClientPortalSsoProviders } from '../authPolicy';
 import { loadTenantAuthPolicy } from '../authPolicyStore';
+import { resolveTenantFromPortalDomain } from '../portalDomainTenant';
 import { SSO_PROVIDER_IDS } from './types';
 import {
   type MspSsoProviderId,
@@ -73,19 +73,8 @@ function normalizeProviders(values: unknown): MspSsoProviderId[] {
   return Array.from(new Set(providers));
 }
 
-function normalizePortalDomain(value: string): string {
-  return value.trim().toLowerCase().replace(/\.+$/, '').replace(/^https?:\/\//, '').split('/')[0];
-}
-
 async function resolveTenantIdFromPortalDomain(domain: string): Promise<string | undefined> {
-  const normalizedDomain = normalizePortalDomain(domain);
-  if (!normalizedDomain) return undefined;
-  const db = await getAdminConnection();
-  const record = await db('portal_domains')
-    .select('tenant')
-    .where({ domain: normalizedDomain, status: 'active' })
-    .first();
-  return typeof record?.tenant === 'string' ? record.tenant : undefined;
+  return (await resolveTenantFromPortalDomain(domain)) ?? undefined;
 }
 
 async function resolveTenantIdFromCallbackUrl(callbackUrl: string): Promise<string | undefined> {

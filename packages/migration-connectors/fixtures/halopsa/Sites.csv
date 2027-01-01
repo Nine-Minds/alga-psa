@@ -1,0 +1,3 @@
+id,client_id,name,delivery_address_line1,delivery_address_line2,delivery_address_line3,delivery_address_line4,delivery_address_line5,country_code_alpha2,phonenumber,ref,timezone,inactive,custom_fields
+21,12.0,Head office,1 Market St,Suite 4,Portland,OR,97201,US,555-0100,HQ,America/Los_Angeles,false,
+22,13,Harbour,2 Pier Rd,,Leeds,,LS1 1AA,GB,,,,false,

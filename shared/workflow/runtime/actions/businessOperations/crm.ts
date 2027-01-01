@@ -1,9 +1,17 @@
+import { QuoteLifecycleCommandError } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { lockQuoteCommand, runQuoteLifecycleCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
+import { recordWorkflowQuotePublication } from '../../registries/workflowQuotePublication';
+import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
+import { generatePendingQuotePreviews, templateLineImageOf } from '../../../../lib/quotes/quoteLineImages';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
+import { Buffer } from 'node:buffer';
+import { env } from 'node:process';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
+import { getWorkflowDocumentPreviewGenerator } from '../../registries/workflowDocumentPreviewRegistry';
 import {
   Quote,
   QuoteActivity,
@@ -25,23 +33,21 @@ import {
   actionProvidedKey,
   withTenantTransaction,
   requirePermission,
+  hasPermissionByUserId,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   type TenantTxContext,
 } from './shared';
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildInteractionLoggedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
 import { buildTagAppliedPayload, buildTagDefinitionCreatedPayload } from '../../../streams/domainEventBuilders/tagEventBuilders';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
+import { QUOTE_EDITABLE_STATUSES } from '../../../../lib/quotes/quoteStatusTransitions';
 import type { TaggedEntityType } from '@alga-psa/types';
+import { decryptActionReplay, encryptActionReplay, type ActionReplayIdentity } from '../../utils/actionReplayCipher';
 
 const nullableUuidSchema = z.union([uuidSchema, z.null()]);
 const visibilitySchema = z.enum(['internal', 'client_visible']);
@@ -259,7 +265,7 @@ const createQuoteInputSchema = z.object({
   terms_and_conditions: z.string().optional().nullable(),
   currency_code: z.string().trim().length(3).default('USD'),
   idempotency_key: z.string().optional(),
-});
+}).strict();
 
 const addQuoteItemInputSchema = z.object({
   quote_id: uuidSchema,
@@ -302,7 +308,7 @@ const createQuoteFromTemplateInputSchema = z.object({
   client_notes: z.string().optional().nullable(),
   currency_code: z.string().trim().length(3).optional(),
   idempotency_key: z.string().optional(),
-});
+}).strict();
 
 const findQuotesInputSchema = z
   .object({
@@ -313,10 +319,11 @@ const findQuotesInputSchema = z
     date_from: z.coerce.date().optional(),
     date_to: z.coerce.date().optional(),
     is_template: z.boolean().default(false),
-    page: z.number().int().positive().default(1),
+    page: z.number().int().positive().max(10_000).default(1),
     pageSize: z.number().int().positive().max(200).default(25),
     sortBy: z.enum(['quote_date', 'total_amount', 'status', 'created_at']).default('quote_date'),
     sortOrder: z.enum(['asc', 'desc']).default('desc'),
+    cursor: z.string().max(2048).optional(),
     on_empty: withWorkflowNotFoundPolicy(onEmptySchema.default('return_empty'), 'What to do when there are no results'),
   })
   .superRefine((value, refinementCtx) => {
@@ -392,8 +399,8 @@ const quoteItemSummarySchema = z.object({
   quote_id: uuidSchema,
   description: z.string(),
   quantity: z.number().int(),
-  unit_price: z.number(),
-  total_price: z.number(),
+  unit_price: z.number().nullable(),
+  total_price: z.number().nullable(),
   display_order: z.number().int(),
   is_optional: z.boolean(),
   is_selected: z.boolean(),
@@ -521,29 +528,6 @@ function collectChangedFields(
   }
 
   return [...changed].sort((left, right) => left.localeCompare(right));
-}
-
-async function validateInteractionTypeId(
-  ctx: any,
-  tx: TenantTxContext,
-  typeId: string,
-  fieldName: 'type_id'
-): Promise<void> {
-  const [tenantType, systemType] = await Promise.all([
-    tenantScopedTable(tx, 'interaction_types').where('type_id', typeId).first(),
-    tenantScopedTable(tx, 'system_interaction_types').where({ type_id: typeId }).first(),
-  ]);
-
-  if (tenantType || systemType) {
-    return;
-  }
-
-  throwActionError(ctx, {
-    category: 'ValidationError',
-    code: 'VALIDATION_ERROR',
-    message: `${fieldName} is not a valid interaction type id for this tenant`,
-    details: { [fieldName]: typeId },
-  });
 }
 
 async function validateInteractionStatusId(
@@ -818,14 +802,76 @@ function toQuoteDetailSummary(quote: Record<string, unknown>) {
   });
 }
 
+async function workflowDetailResponse(tx: TenantTxContext, quote: Record<string, unknown>) {
+  const record = await projectWorkflowQuote(tx, quote);
+  return record ? toQuoteDetailSummary(record) : null;
+}
+
+async function projectQuoteTransitionResponse(
+  tx: TenantTxContext,
+  quote: Record<string, unknown>,
+  previousStatus: string | null,
+) {
+  const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+  const projection = await authorize(quote);
+  const projectedStatus = projection?.record.status;
+  return {
+    projection,
+    previous_status: projectedStatus != null && projection?.policy.readable('previous_status', QUOTE_RECORD_SOURCE)
+      ? previousStatus : null,
+    new_status: projectedStatus != null && projection?.policy.readable('new_status', QUOTE_RECORD_SOURCE)
+      ? String(projectedStatus) : null,
+  };
+}
+
+async function workflowApprovalResponse(
+  tx: TenantTxContext, quote: Record<string, unknown>, previousStatus: string | null, noOp: boolean,
+) {
+  const { projection, ...statuses } = await projectQuoteTransitionResponse(tx, quote, previousStatus);
+  return {
+    quote: projection ? toQuoteDetailSummary(projection.record) : null,
+    ...statuses,
+    no_op: noOp,
+  };
+}
+
+async function workflowSendResponse(
+  tx: TenantTxContext, quote: Record<string, unknown>, previousStatus: string | null, noOp: boolean,
+  delivery: { recipients: string[]; emailSent: boolean; messageId: string | null },
+) {
+  const { projection, ...statuses } = await projectQuoteTransitionResponse(tx, quote, previousStatus);
+  const canRead = (field: string) => projection?.policy.readable(field, QUOTE_RECORD_SOURCE) === true;
+  const canReadRecipients = canRead('recipients');
+  const canReadDelivery = canReadRecipients && canRead('email_sent');
+  return {
+    quote: projection ? toQuoteSummary(projection.record) : null,
+    ...statuses,
+    sent_at: asIsoString(projection?.record.sent_at),
+    recipients: canReadRecipients ? delivery.recipients : [],
+    email_sent: canReadDelivery && delivery.emailSent,
+    message_id: canReadDelivery && canRead('message_id') ? delivery.messageId : null,
+    no_op: noOp,
+  };
+}
+
+async function workflowConversionResponse(tx: TenantTxContext, record: Record<string, unknown>, noOp: boolean) {
+  const quote = await workflowDetailResponse(tx, record);
+  return {
+    quote,
+    contract_id: quote?.converted_contract_id ?? null,
+    invoice_id: quote?.converted_invoice_id ?? null,
+    no_op: noOp,
+  };
+}
+
 function toQuoteItemSummary(item: Record<string, unknown>) {
   return quoteItemSummarySchema.parse({
     quote_item_id: item.quote_item_id,
     quote_id: item.quote_id,
     description: String(item.description ?? ''),
     quantity: Number(item.quantity ?? 0),
-    unit_price: Number(item.unit_price ?? 0),
-    total_price: Number(item.total_price ?? 0),
+    unit_price: item.unit_price == null ? null : Number(item.unit_price),
+    total_price: item.total_price == null ? null : Number(item.total_price),
     display_order: Number(item.display_order ?? 0),
     is_optional: Boolean(item.is_optional),
     is_selected: Boolean(item.is_selected),
@@ -887,103 +933,16 @@ type QuoteAuthorizationRecord = {
   quote_id: string | null;
   client_id: string | null;
   created_by: string | null;
+  status: string | null;
 };
 
-let authorizationSavepointCounter = 0;
-
-async function runAuthorizationLookupInSavepoint<T>(
-  trx: Knex.Transaction,
-  lookup: () => Promise<T>,
-  fallback: T
-): Promise<T> {
-  const savepointName = `workflow_auth_lookup_${authorizationSavepointCounter++}`;
-
-  try {
-    await trx.raw(`SAVEPOINT ${savepointName}`);
-    const result = await lookup();
-    await trx.raw(`RELEASE SAVEPOINT ${savepointName}`);
-    return result;
-  } catch {
-    try {
-      await trx.raw(`ROLLBACK TO SAVEPOINT ${savepointName}`);
-      await trx.raw(`RELEASE SAVEPOINT ${savepointName}`);
-    } catch {
-      // Best effort: the caller receives the fallback value, and any unrecoverable
-      // transaction failure will surface on the next required DB operation.
-    }
-    return fallback;
-  }
-}
-
-async function resolveBundleNarrowingRulesSafely(
-  trx: Knex.Transaction,
-  input: Parameters<typeof resolveBundleNarrowingRulesForEvaluation>[1]
-): ReturnType<typeof resolveBundleNarrowingRulesForEvaluation> {
-  return runAuthorizationLookupInSavepoint(
-    trx,
-    () => resolveBundleNarrowingRulesForEvaluation(trx, input),
-    []
-  );
-}
-
-
-function createQuoteAuthorizationKernel(trx: Knex.Transaction) {
-  return createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider({ mutationGuards: [] }),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => resolveBundleNarrowingRulesSafely(trx, input),
-    }),
-    rbacEvaluator: async () => true,
-  });
-}
-
-async function resolveQuoteAuthorizationSubject(
-  trx: Knex.Transaction,
-  tenantId: string,
-  actorUserId: string
-): Promise<AuthorizationSubject> {
-  const roleRows = await runAuthorizationLookupInSavepoint(
-    trx,
-    () => tenantScopedTableForTenant(trx, tenantId, 'user_roles')
-      .where('user_id', actorUserId)
-      .select<{ role_id: string }[]>('role_id'),
-    []
-  );
-  const teamRows = await runAuthorizationLookupInSavepoint(
-    trx,
-    () => tenantScopedTableForTenant(trx, tenantId, 'team_members')
-      .where('user_id', actorUserId)
-      .select<{ team_id: string }[]>('team_id'),
-    []
-  );
-  const managedRows = await runAuthorizationLookupInSavepoint(
-    trx,
-    () => tenantScopedTableForTenant(trx, tenantId, 'users')
-      .where('reports_to', actorUserId)
-      .select<{ user_id: string }[]>('user_id'),
-    []
-  );
-  const userRow = await runAuthorizationLookupInSavepoint(
-    trx,
-    () => tenantScopedTableForTenant(trx, tenantId, 'users')
-      .where('user_id', actorUserId)
-      .select<{ user_type?: string | null; contact_id?: string | null; client_id?: string | null }>('user_type', 'contact_id', 'client_id')
-      .first(),
-    null
-  );
-
-  const clientId = userRow?.client_id ?? null;
-  return {
-    tenant: tenantId,
-    userId: actorUserId,
-    // LEVERAGE: pattern authorization-subject-resolution — workflow CRM actions hand-build a subject; the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
-    userType: userRow?.user_type === 'client' ? 'client' : userRow?.user_type === 'service' ? 'service' : 'internal',
-    roleIds: roleRows.map((row) => row.role_id),
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId,
-    portfolioClientIds: clientId ? [clientId] : [],
-  };
+async function workflowQuoteAuthorizer(trx: Knex.Transaction, tenant: string, actorUserId: string) {
+  const user = await tenantScopedTableForTenant(trx, tenant, 'users')
+    .where({ user_id: actorUserId }).first();
+  if (!user) throw new Error('Workflow quote actor not found');
+  const subject = await resolveAuthorizationSubject(trx, { tenant, user });
+  return createQuoteActionAuthorizer(trx, subject,
+    (resource, action) => hasPermissionByUserId(trx, tenant, actorUserId, resource, action));
 }
 
 function toQuoteAuthorizationRecord(quote: Record<string, unknown>): QuoteAuthorizationRecord {
@@ -991,62 +950,183 @@ function toQuoteAuthorizationRecord(quote: Record<string, unknown>): QuoteAuthor
     quote_id: quote.quote_id == null ? null : String(quote.quote_id),
     client_id: quote.client_id == null ? null : String(quote.client_id),
     created_by: quote.created_by == null ? null : String(quote.created_by),
+    status: quote.status == null ? null : String(quote.status),
   };
 }
 
-async function authorizeQuoteRead(
-  trx: Knex.Transaction,
-  tenantId: string,
-  actorUserId: string,
-  quote: Record<string, unknown>
-): Promise<boolean> {
-  const subject = await resolveQuoteAuthorizationSubject(trx, tenantId, actorUserId);
-  const kernel = createQuoteAuthorizationKernel(trx);
-  const decision = await kernel.authorizeResource({
-    subject,
-    resource: {
-      type: 'billing',
-      action: 'read',
-      id: quote.quote_id == null ? null : String(quote.quote_id),
-    },
-    record: {
-      id: toQuoteAuthorizationRecord(quote).quote_id,
-      ownerUserId: toQuoteAuthorizationRecord(quote).created_by,
-      clientId: toQuoteAuthorizationRecord(quote).client_id,
-    },
-    requestCache: new RequestLocalAuthorizationCache(),
-    knex: trx,
-  });
-  return decision.allowed;
+const MAX_SOURCE_ROWS_PER_REQUEST = 1000;
+const MAX_AUTHORIZED_ROWS_PER_REQUEST_HARD_CAP = 800;
+type QuoteSortBy = 'quote_date' | 'total_amount' | 'status' | 'created_at';
+type QuoteCursor = { v: 2; sortBy: QuoteSortBy; order: 'asc' | 'desc'; key: string | number | null; id: string };
+
+const POSTGRES_BIGINT_MIN = -9_223_372_036_854_775_808n;
+const POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n;
+
+function isPostgresBigintCursorKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^-?(?:0|[1-9]\d*)$/.test(value)) return false;
+  const integer = BigInt(value);
+  return integer >= POSTGRES_BIGINT_MIN && integer <= POSTGRES_BIGINT_MAX;
 }
 
-async function getAuthorizedQuoteForMutation(
+function isPostgresTimestampCursorKey(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(?:Z|([+-])(\d{2})(?::?(\d{2}))?)?$/.exec(value);
+  if (!match) return false;
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , , offsetHourText, offsetMinuteText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const daysInMonth = month >= 1 && month <= 12
+    ? [31, (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+    : 0;
+  const offsetHour = offsetHourText === undefined ? 0 : Number(offsetHourText);
+  const offsetMinute = offsetMinuteText === undefined ? 0 : Number(offsetMinuteText);
+
+  return year >= 1 && year <= 9999 && day >= 1 && day <= daysInMonth &&
+    hour <= 23 && minute <= 59 && second <= 59 &&
+    offsetHour <= 15 && offsetMinute <= 59;
+}
+
+function getQuoteCursorIdentity(
+  tx: TenantTxContext,
+  input: z.infer<typeof findQuotesInputSchema>,
+  sortBy: QuoteSortBy,
+  order: 'asc' | 'desc'
+): ActionReplayIdentity {
+  return {
+    tenantId: tx.tenantId,
+    invocationId: JSON.stringify([
+      'crm.find_quotes', 2, tx.actorUserId, sortBy, order,
+      input.is_template,
+      input.quote_id ?? null,
+      input.quote_number ?? null,
+      input.client_id ?? null,
+      input.status ?? null,
+      input.date_from?.toISOString() ?? null,
+      input.date_to?.toISOString() ?? null,
+    ]),
+  };
+}
+
+function quoteCursorEncryptionKey(): string {
+  const secret = env.NEXTAUTH_SECRET?.trim();
+  if (!secret) throw new Error('NEXTAUTH_SECRET is required to encrypt CRM quote cursors');
+  return secret;
+}
+
+function decodeQuoteCursor(
+  value: string,
+  sortBy: QuoteSortBy,
+  order: 'asc' | 'desc',
+  identity: ActionReplayIdentity
+): QuoteCursor {
+  try {
+    if (!value.startsWith('q2.') || !/^[A-Za-z0-9_-]+$/.test(value.slice(3))) throw new Error();
+    const encodedEnvelope = value.slice(3);
+    if (encodedEnvelope.length % 4 === 1) throw new Error();
+    const envelopeBytes = Buffer.from(encodedEnvelope, 'base64url');
+    if (envelopeBytes.toString('base64url') !== encodedEnvelope) throw new Error();
+    const envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(envelopeBytes)) as Record<string, unknown>;
+    if (!envelope || Array.isArray(envelope) || Object.keys(envelope).sort().join(',') !== 'ciphertext,nonce,tag,version') throw new Error();
+    const parsed = decryptActionReplay(envelope, quoteCursorEncryptionKey(), identity) as Partial<QuoteCursor>;
+    if (!parsed || Array.isArray(parsed) || Object.keys(parsed).sort().join(',') !== 'id,key,order,sortBy,v' ||
+      parsed.v !== 2 || parsed.sortBy !== sortBy || parsed.order !== order ||
+      typeof parsed.id !== 'string' || !uuidSchema.safeParse(parsed.id).success) throw new Error();
+    const key = parsed.key;
+    if (key !== null) {
+      if (sortBy === 'total_amount') {
+        if (!isPostgresBigintCursorKey(key)) throw new Error();
+      } else if (sortBy === 'quote_date' || sortBy === 'created_at') {
+        if (!isPostgresTimestampCursorKey(key)) throw new Error();
+      } else if (typeof key !== 'string' || !quoteStatusSchema.safeParse(key).success) throw new Error();
+    }
+    return parsed as QuoteCursor;
+  } catch {
+    throw { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Invalid or incompatible quote cursor', details: null };
+  }
+}
+
+function throwInvalidQuoteCursor(): never {
+  throw { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Invalid or incompatible quote cursor', details: null };
+}
+
+function encodeQuoteCursor(
+  sortBy: QuoteSortBy,
+  order: 'asc' | 'desc',
+  row: Record<string, unknown>,
+  identity: ActionReplayIdentity
+): string {
+  const key = row.__quote_cursor_sort_key ?? row[sortBy];
+  const payload: QuoteCursor = { v: 2, sortBy, order, key: key == null ? null : key instanceof Date ? key.toISOString() : key as string | number, id: String(row.quote_id ?? row.id) };
+  const envelope = encryptActionReplay(payload, quoteCursorEncryptionKey(), identity);
+  return `q2.${Buffer.from(JSON.stringify(envelope)).toString('base64url')}`;
+}
+
+function throwPaginationDepthExceeded(nextCursor: string | null): never {
+  throw {
+    category: 'ActionError',
+    code: 'PAGINATION_DEPTH_EXCEEDED',
+    message: 'This page is beyond the depth this action scans in one request; continue from next_cursor',
+    retryable: false,
+    details: { next_cursor: nextCursor },
+  };
+}
+
+async function createQuoteReadAuthorizer(trx: Knex.Transaction, tenantId: string, actorUserId: string) {
+  const authorize = await workflowQuoteAuthorizer(trx, tenantId, actorUserId);
+  return async (quote: Record<string, unknown>) => {
+    const decision = await authorize('read', toQuoteAuthorizationRecord(quote));
+    if (!decision.allowed) return null;
+    const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+    const record = policy.project(quote, QUOTE_RECORD_SOURCE);
+    return record ? { record, policy } : null;
+  };
+}
+
+async function projectWorkflowQuote(tx: TenantTxContext, quote: Record<string, unknown>) {
+  const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+  return (await authorize(quote))?.record ?? null;
+}
+
+async function runWorkflowQuoteCommand(
+  tx: TenantTxContext, runId: string, quoteId: string, command: 'send' | 'submit',
+) {
+  return runQuoteLifecycleCommand(tx.trx, {
+    command, tenant: tx.tenantId, quoteId, actorUserId: tx.actorUserId, write: Quote.update,
+    authorize: async (trx, action, quote) => (await workflowQuoteAuthorizer(trx, tx.tenantId, tx.actorUserId))(action, quote),
+    approvalRequired: async (trx) => (await getQuoteApprovalWorkflowSettings(trx, tx.tenantId)).approvalRequired,
+    options: { workflowRunId: runId, workflowLineage: [...tx.lineage, tx.workflowId] },
+    beforeTransition: command === 'send' ? (trx) => generatePendingQuotePreviews(
+      trx, tx.tenantId, quoteId, (documentId) => getWorkflowDocumentPreviewGenerator()(documentId),
+    ) : undefined,
+    recordEffects: command === 'send' ? (trx, _before, after) => recordWorkflowQuotePublication(trx, after) : undefined,
+  });
+}
+
+async function getAuthorizedQuoteForAction(
   ctx: any,
   tx: TenantTxContext,
   quoteId: string,
-  deniedMessage: string
+  deniedMessage: string,
+  action: Exclude<QuoteAction, 'create'> = 'update'
 ): Promise<Record<string, unknown>> {
-  const quote = await tenantScopedTable(tx, 'quotes').where('quote_id', quoteId).first();
-  if (!quote) {
-    throwActionError(ctx, {
-      category: 'ActionError',
-      code: 'NOT_FOUND',
-      message: 'Quote not found',
-      details: { quote_id: quoteId },
-    });
-  }
+  const { quote } = await lockQuoteCommand(tx.trx, tx.tenantId, quoteId, action,
+    async (trx, name, record) => (await workflowQuoteAuthorizer(trx, tx.tenantId, tx.actorUserId))(name, record),
+  ).catch((error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('Permission denied')) {
+      throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: deniedMessage });
+    }
+    if (error instanceof Error && error.message.includes(' not found in tenant ')) {
+      throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Quote not found' });
+    }
+    throw error;
+  });
 
-  const allowed = await authorizeQuoteRead(tx.trx, tx.tenantId, tx.actorUserId, quote);
-  if (!allowed) {
-    throwActionError(ctx, {
-      category: 'ActionError',
-      code: 'PERMISSION_DENIED',
-      message: deniedMessage,
-      details: { quote_id: quoteId },
-    });
-  }
-
-  return quote;
+  return quote as unknown as Record<string, unknown>;
 }
 
 function resolveSupportedActivityTagTarget(
@@ -1265,6 +1345,7 @@ export function registerCrmActions(): void {
           };
         }
 
+        await validateInteractionTypeId(ctx, tx, before.type_id, 'type_id');
         try {
           const updatedCount = await tenantScopedTable(tx, 'interactions')
             .where({ interaction_id: input.activity_id })
@@ -1318,7 +1399,7 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: createQuoteInputSchema,
     outputSchema: z.object({
-      quote: quoteDetailSummarySchema,
+      quote: quoteDetailSummarySchema.nullable(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1330,7 +1411,6 @@ export function registerCrmActions(): void {
     handler: async (input, ctx) =>
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'create' });
-        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
 
         const client = await tenantScopedTable(tx, 'clients').where({ client_id: input.client_id }).first();
         if (!client) {
@@ -1360,28 +1440,25 @@ export function registerCrmActions(): void {
             currency_code: input.currency_code,
             tax_source: 'internal',
             is_template: false,
-            created_by: tx.actorUserId,
           }));
         } catch (error) {
           rethrowAsStandardError(ctx, error);
         }
 
+        const authorize = await workflowQuoteAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+        if (!(await authorize('create', { client_id: input.client_id, created_by: tx.actorUserId, status: 'draft' })).allowed) {
+          throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: 'Permission denied: Cannot create quote' });
+        }
+
         const createdQuote = await Quote.create(tx.trx, tx.tenantId, {
           ...(parsedInput as any),
+          created_by: tx.actorUserId,
+          updated_by: tx.actorUserId,
           subtotal: 0,
           discount_total: 0,
           tax: 0,
           total_amount: 0,
         } as any);
-
-        const authorized = await authorizeQuoteRead(tx.trx, tx.tenantId, tx.actorUserId, createdQuote as any);
-        if (!authorized) {
-          throwActionError(ctx, {
-            category: 'ActionError',
-            code: 'PERMISSION_DENIED',
-            message: 'Permission denied: Cannot read created quote',
-          });
-        }
 
         const fullQuote = await Quote.getById(tx.trx, tx.tenantId, createdQuote.quote_id);
         if (!fullQuote) {
@@ -1408,7 +1485,7 @@ export function registerCrmActions(): void {
           },
         });
 
-        return { quote: toQuoteDetailSummary(fullQuote as any) };
+        return { quote: await workflowDetailResponse(tx, fullQuote as any) };
       }),
   });
 
@@ -1420,8 +1497,8 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: addQuoteItemInputSchema,
     outputSchema: z.object({
-      quote_item: quoteItemSummarySchema,
-      quote: quoteDetailSummarySchema,
+      quote_item: quoteItemSummarySchema.nullable(),
+      quote: quoteDetailSummarySchema.nullable(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1433,9 +1510,8 @@ export function registerCrmActions(): void {
     handler: async (input, ctx) =>
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
-        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -1462,15 +1538,14 @@ export function registerCrmActions(): void {
 
         let parsedInput: Record<string, unknown>;
         try {
-          parsedInput = createQuoteItemSchema.parse({
-            ...input,
-            created_by: tx.actorUserId,
-          }) as Record<string, unknown>;
+          parsedInput = createQuoteItemSchema.parse(input);
         } catch (error) {
           rethrowAsStandardError(ctx, error);
         }
 
-        const createdItem = await QuoteItem.create(tx.trx, tx.tenantId, parsedInput as any);
+        const createdItem = await QuoteItem.create(tx.trx, tx.tenantId, {
+          ...parsedInput, created_by: tx.actorUserId,
+        } as any);
         const refreshedQuote = await Quote.getById(tx.trx, tx.tenantId, input.quote_id);
         if (!refreshedQuote) {
           throwActionError(ctx, {
@@ -1497,9 +1572,12 @@ export function registerCrmActions(): void {
           },
         });
 
+        const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+        const read = await authorize(refreshedQuote as any);
+        const item = read?.policy.project(createdItem as any, QUOTE_LINE_RECORD_SOURCE);
         return {
-          quote_item: toQuoteItemSummary(createdItem as any),
-          quote: toQuoteDetailSummary(refreshedQuote as any),
+          quote_item: item ? toQuoteItemSummary(item) : null,
+          quote: read ? toQuoteDetailSummary(read.record) : null,
         };
       }),
   });
@@ -1512,7 +1590,7 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: createQuoteFromTemplateInputSchema,
     outputSchema: z.object({
-      quote: quoteDetailSummarySchema,
+      quote: quoteDetailSummarySchema.nullable(),
       quote_items: z.array(quoteItemSummarySchema),
     }),
     sideEffectful: true,
@@ -1527,11 +1605,12 @@ export function registerCrmActions(): void {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'create' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
 
-        const templateQuote = await getAuthorizedQuoteForMutation(
+        const templateQuote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.template_id,
-          'Permission denied: Cannot read quote template'
+          'Permission denied: Cannot read quote template',
+          'read'
         );
 
         if (!templateQuote.is_template) {
@@ -1591,14 +1670,20 @@ export function registerCrmActions(): void {
             currency_code: input.currency_code ?? templateWithItems.currency_code,
             tax_source: templateWithItems.tax_source ?? 'internal',
             is_template: false,
-            created_by: tx.actorUserId,
           }));
         } catch (error) {
           rethrowAsStandardError(ctx, error);
         }
 
+        const authorizeCreate = await workflowQuoteAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+        if (!(await authorizeCreate('create', { client_id: input.client_id, created_by: tx.actorUserId, status: 'draft' })).allowed) {
+          throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: 'Permission denied: Cannot create quote' });
+        }
+
         const createdQuote = await Quote.create(tx.trx, tx.tenantId, {
           ...(parsedQuote as any),
+          created_by: tx.actorUserId,
+          updated_by: tx.actorUserId,
           // Carry the template's authored rich terms through the duplicate path.
           // The workflow input schema stays string-only (FR11); the block column
           // is copied internally so a template created with rich terms does not
@@ -1647,7 +1732,12 @@ export function registerCrmActions(): void {
             // live catalog text (silently rewriting historical output) or, for a
             // deleted catalog row, store null and lose the snapshot. The snapshot
             // is never sourced from caller input.
-          } as any, { catalogDescriptionSnapshot: item.catalog_description ?? null });
+          } as any, {
+            catalogDescriptionSnapshot: item.catalog_description ?? null,
+            // The divergence flag travels with the text so an edited line stays edited.
+            catalogDescriptionEdited: item.catalog_description_edited ?? false,
+            imageSnapshot: templateLineImageOf(item),
+          });
         }
 
         const createdQuoteWithItems = await Quote.getById(tx.trx, tx.tenantId, createdQuote.quote_id);
@@ -1674,9 +1764,14 @@ export function registerCrmActions(): void {
           },
         });
 
+        const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+        const read = await authorize(createdQuoteWithItems as any);
         return {
-          quote: toQuoteDetailSummary(createdQuoteWithItems as any),
-          quote_items: (createdQuoteWithItems.quote_items ?? []).map((item) => toQuoteItemSummary(item as any)),
+          quote: read ? toQuoteDetailSummary(read.record) : null,
+          quote_items: read ? (createdQuoteWithItems.quote_items ?? []).flatMap((item) => {
+            const projected = read.policy.project(item, QUOTE_LINE_RECORD_SOURCE);
+            return projected ? [toQuoteItemSummary(projected)] : [];
+          }) : [],
         };
       }),
   });
@@ -1695,6 +1790,8 @@ export function registerCrmActions(): void {
       pagination: z.object({
         page: z.number().int(),
         page_size: z.number().int(),
+        next_cursor: z.string().nullable(),
+        has_more: z.boolean(),
       }),
     }),
     sideEffectful: false,
@@ -1706,15 +1803,23 @@ export function registerCrmActions(): void {
     },
     handler: async (input, ctx) =>
       withTenantTransaction(ctx, async (tx) => {
-        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
-
         const page = input.page ?? 1;
         const pageSize = input.pageSize ?? 25;
         const sortBy = input.sortBy ?? 'quote_date';
         const sortOrder = input.sortOrder ?? 'desc';
+        if (input.cursor !== undefined && page !== 1) throwInvalidQuoteCursor();
+        const cursorIdentity = getQuoteCursorIdentity(tx, input, sortBy, sortOrder);
+        const cursor = input.cursor !== undefined ? decodeQuoteCursor(input.cursor, sortBy, sortOrder, cursorIdentity) : null;
 
-        const buildQuery = () => {
+        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
+
+        const MAX_AUTHORIZED_ROWS_PER_REQUEST = Math.min(pageSize * 4, MAX_AUTHORIZED_ROWS_PER_REQUEST_HARD_CAP);
+        const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+
+        const buildQuery = (after: QuoteCursor | null) => {
           const query = tenantScopedTable(tx, 'quotes')
+            .select('*')
+            .select(tx.trx.raw('??::text as __quote_cursor_sort_key', [sortBy]))
             .where({ is_template: input.is_template ?? false });
 
           if (input.quote_id) query.andWhere('quote_id', input.quote_id);
@@ -1724,31 +1829,82 @@ export function registerCrmActions(): void {
           if (input.date_from) query.andWhere('quote_date', '>=', input.date_from.toISOString());
           if (input.date_to) query.andWhere('quote_date', '<=', input.date_to.toISOString());
 
-          return query.orderBy(sortBy, sortOrder).orderBy('quote_id', 'asc');
-        };
-
-        const authorizedRows: Array<Record<string, unknown>> = [];
-        const targetAuthorizedCount = page * pageSize;
-        const sourceBatchSize = Math.max(pageSize, 100);
-        let sourceOffset = 0;
-
-        while (authorizedRows.length < targetAuthorizedCount) {
-          const rows = await buildQuery().limit(sourceBatchSize).offset(sourceOffset);
-          if (rows.length === 0) break;
-
-          sourceOffset += rows.length;
-          for (const row of rows) {
-            if (await authorizeQuoteRead(tx.trx, tx.tenantId, tx.actorUserId, row)) {
-              authorizedRows.push(row as Record<string, unknown>);
-              if (authorizedRows.length >= targetAuthorizedCount) break;
+          if (after) {
+            if (after.key === null) {
+              query.whereNull(sortBy).andWhere('quote_id', '>', after.id);
+            } else {
+              query.andWhereRaw(
+                `(?? ${sortOrder === 'asc' ? '>' : '<'} ? OR (?? = ? AND ?? > ?) OR ?? IS NULL)`,
+                [sortBy, after.key, sortBy, after.key, 'quote_id', after.id, sortBy]
+              );
             }
           }
+          return query.orderByRaw(`${sortBy} ${sortOrder} NULLS LAST`).orderBy('quote_id', 'asc');
+        };
 
-          if (rows.length < sourceBatchSize) break;
+        const pageRows: Array<Record<string, unknown>> = [];
+        let after = cursor;
+        let sourceRows = 0;
+        let authorizationEvaluations = 0;
+        let nextCursor: string | null = null;
+        let hasMore = false;
+        let depthExceeded = false;
+        let skippedAuthorized = 0;
+        const legacySkip = cursor ? 0 : (page - 1) * pageSize;
+        while (pageRows.length < pageSize) {
+          if (authorizationEvaluations >= MAX_AUTHORIZED_ROWS_PER_REQUEST) {
+            depthExceeded = true;
+            break;
+          }
+          const batchSize = Math.min(Math.max(1, Math.min(pageSize * 2, 200)), MAX_SOURCE_ROWS_PER_REQUEST - sourceRows);
+          if (batchSize <= 0) {
+            depthExceeded = true;
+            break;
+          }
+          const rows = await buildQuery(after).limit(batchSize);
+          if (rows.length === 0) break;
+          for (let index = 0; index < rows.length; index += 1) {
+            const row = rows[index] as Record<string, unknown>;
+            if (sourceRows >= MAX_SOURCE_ROWS_PER_REQUEST || authorizationEvaluations >= MAX_AUTHORIZED_ROWS_PER_REQUEST) {
+              depthExceeded = true;
+              break;
+            }
+            sourceRows += 1;
+            const sortKey = row.__quote_cursor_sort_key ?? row[sortBy];
+            after = { v: 2, sortBy, order: sortOrder, key: sortKey == null ? null : sortKey instanceof Date ? sortKey.toISOString() : sortKey as string | number, id: String(row.quote_id) };
+            const projection = await authorize(row);
+            authorizationEvaluations += 1;
+            if (projection) {
+              if (skippedAuthorized < legacySkip) skippedAuthorized += 1;
+              else pageRows.push(projection.record);
+            }
+            if (pageRows.length >= pageSize) {
+              hasMore = index < rows.length - 1 || rows.length === batchSize;
+              nextCursor = hasMore ? encodeQuoteCursor(sortBy, sortOrder, row, cursorIdentity) : null;
+              break;
+            }
+          }
+          if (pageRows.length >= pageSize) break;
+          if (depthExceeded) break;
+          if (rows.length < batchSize) break;
         }
 
-        const pageStart = (page - 1) * pageSize;
-        const pageRows = authorizedRows.slice(pageStart, targetAuthorizedCount);
+        // An error cannot carry the page rows. Return any accumulated rows and resume
+        // after the last delivered row so their boundaries are never skipped.
+        if (depthExceeded && pageRows.length === 0) {
+          throwPaginationDepthExceeded(after ? encodeQuoteCursor(sortBy, sortOrder, { ...after, [sortBy]: after.key }, cursorIdentity) : null);
+        }
+        if (depthExceeded && pageRows.length > 0) {
+          nextCursor = encodeQuoteCursor(sortBy, sortOrder, pageRows[pageRows.length - 1], cursorIdentity);
+          hasMore = true;
+        }
+        if (!nextCursor && after && sourceRows === MAX_SOURCE_ROWS_PER_REQUEST) {
+          if (pageRows.length === 0) {
+            throwPaginationDepthExceeded(encodeQuoteCursor(sortBy, sortOrder, { ...after, [sortBy]: after.key }, cursorIdentity));
+          }
+          nextCursor = encodeQuoteCursor(sortBy, sortOrder, pageRows[pageRows.length - 1], cursorIdentity);
+          hasMore = true;
+        }
 
         if (pageRows.length === 0 && input.on_empty === 'error') {
           throwActionError(ctx, {
@@ -1764,8 +1920,10 @@ export function registerCrmActions(): void {
           first_quote: summaries[0] ?? null,
           count: summaries.length,
           pagination: {
-            page,
+            page: cursor ? 1 : page,
             page_size: pageSize,
+            next_cursor: nextCursor,
+            has_more: hasMore || nextCursor !== null,
           },
         };
       }),
@@ -1779,7 +1937,7 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: submitQuoteForApprovalInputSchema,
     outputSchema: z.object({
-      quote: quoteDetailSummarySchema,
+      quote: quoteDetailSummarySchema.nullable(),
       previous_status: z.string().nullable(),
       new_status: z.string().nullable(),
       no_op: z.boolean(),
@@ -1793,10 +1951,9 @@ export function registerCrmActions(): void {
     },
     handler: async (input, ctx) =>
       withTenantTransaction(ctx, async (tx) => {
-        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -1814,12 +1971,7 @@ export function registerCrmActions(): void {
 
         const previousStatus = quote.status == null ? null : String(quote.status);
         if (previousStatus === 'pending_approval' && input.no_op_if_already_pending) {
-          return {
-            quote: toQuoteDetailSummary(quote),
-            previous_status: previousStatus,
-            new_status: previousStatus,
-            no_op: true,
-          };
+          return workflowApprovalResponse(tx, quote, previousStatus, true);
         }
 
         if (previousStatus !== 'draft') {
@@ -1827,14 +1979,11 @@ export function registerCrmActions(): void {
             category: 'ValidationError',
             code: 'VALIDATION_ERROR',
             message: 'Only draft quotes can be submitted for approval',
-            details: { quote_id: input.quote_id, status: previousStatus },
+            details: { quote_id: input.quote_id },
           });
         }
 
-        const updatedQuote = await Quote.update(tx.trx, tx.tenantId, input.quote_id, {
-          status: 'pending_approval' as any,
-          updated_by: tx.actorUserId,
-        }, { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] });
+        const { quote: updatedQuote } = await runWorkflowQuoteCommand(tx, ctx.runId, input.quote_id, 'submit');
 
         const comment = input.comment?.trim() || input.reason?.trim() || null;
         if (comment) {
@@ -1862,12 +2011,7 @@ export function registerCrmActions(): void {
           },
         });
 
-        return {
-          quote: toQuoteDetailSummary(updatedQuote as any),
-          previous_status: previousStatus,
-          new_status: updatedQuote.status == null ? null : String(updatedQuote.status),
-          no_op: false,
-        };
+        return workflowApprovalResponse(tx, { ...updatedQuote }, previousStatus, false);
       }),
   });
 
@@ -1879,7 +2023,7 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: convertQuoteInputSchema,
     outputSchema: z.object({
-      quote: quoteDetailSummarySchema,
+      quote: quoteDetailSummarySchema.nullable(),
       contract_id: nullableUuidSchema,
       invoice_id: nullableUuidSchema,
       no_op: z.boolean(),
@@ -1897,11 +2041,12 @@ export function registerCrmActions(): void {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'create' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
-          'Permission denied: Cannot convert quote'
+          'Permission denied: Cannot convert quote',
+          'convert'
         );
 
         if (quote.is_template) {
@@ -1915,12 +2060,7 @@ export function registerCrmActions(): void {
 
         const alreadyConverted = Boolean(quote.converted_contract_id || quote.converted_invoice_id || quote.status === 'converted');
         if (alreadyConverted && input.no_op_if_already_converted) {
-          return {
-            quote: toQuoteDetailSummary(quote),
-            contract_id: typeof quote.converted_contract_id === 'string' ? quote.converted_contract_id : null,
-            invoice_id: typeof quote.converted_invoice_id === 'string' ? quote.converted_invoice_id : null,
-            no_op: true,
-          };
+          return workflowConversionResponse(tx, quote, true);
         }
 
         try {
@@ -1939,12 +2079,7 @@ export function registerCrmActions(): void {
                 quote_id: input.quote_id,
               },
             });
-            return {
-              quote: toQuoteDetailSummary(result.quote as any),
-              contract_id: result.contract.contract_id,
-              invoice_id: result.quote.converted_invoice_id ?? null,
-              no_op: false,
-            };
+            return workflowConversionResponse(tx, result.quote as any, false);
           }
 
           if (input.target === 'invoice') {
@@ -1962,12 +2097,7 @@ export function registerCrmActions(): void {
                 quote_id: input.quote_id,
               },
             });
-            return {
-              quote: toQuoteDetailSummary(result.quote as any),
-              contract_id: result.quote.converted_contract_id ?? null,
-              invoice_id: result.invoice.invoice_id,
-              no_op: false,
-            };
+            return workflowConversionResponse(tx, result.quote as any, false);
           }
 
           const result = await convertQuoteToDraftContractAndInvoice(tx.trx, tx.tenantId, input.quote_id, tx.actorUserId, { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] });
@@ -1985,12 +2115,7 @@ export function registerCrmActions(): void {
               quote_id: input.quote_id,
             },
           });
-          return {
-            quote: toQuoteDetailSummary(result.quote as any),
-            contract_id: result.contract.contract_id,
-            invoice_id: result.invoice.invoice_id,
-            no_op: false,
-          };
+          return workflowConversionResponse(tx, result.quote as any, false);
         } catch (error) {
           rethrowAsStandardError(ctx, error);
         }
@@ -2437,9 +2562,7 @@ export function registerCrmActions(): void {
           await validateInteractionStatusId(ctx, tx, input.patch.status_id, 'status_id');
         }
 
-        if (input.patch.type_id) {
-          await validateInteractionTypeId(ctx, tx, input.patch.type_id, 'type_id');
-        }
+        await validateInteractionTypeId(ctx, tx, input.patch.type_id ?? before.type_id, 'type_id');
 
         const startForValidation = input.patch.start_time ?? before.start_time;
         const endForValidation = input.patch.end_time ?? before.end_time;
@@ -2724,7 +2847,7 @@ export function registerCrmActions(): void {
     version: 1,
     inputSchema: sendQuoteInputSchema,
     outputSchema: z.object({
-      quote: quoteSummarySchema,
+      quote: quoteSummarySchema.nullable(),
       previous_status: z.string().nullable(),
       new_status: z.string().nullable(),
       sent_at: isoDateTimeSchema.nullable(),
@@ -2742,10 +2865,9 @@ export function registerCrmActions(): void {
     },
     handler: async (input, ctx) =>
       withTenantTransaction(ctx, async (tx) => {
-        await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -2767,12 +2889,11 @@ export function registerCrmActions(): void {
             throwActionError(ctx, {
               category: 'ValidationError',
               code: 'VALIDATION_ERROR',
-              message: 'Quote is already sent; resend behavior is not supported by crm.send_quote v1',
+              message: 'This workflow action cannot resend quotes',
               details: { quote_id: input.quote_id },
             });
           }
 
-          const summary = toQuoteSummary(quote);
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:crm.send_quote',
             changedData: {
@@ -2788,56 +2909,26 @@ export function registerCrmActions(): void {
             },
           });
 
-          return {
-            quote: summary,
-            previous_status: previousStatus,
-            new_status: previousStatus,
-            sent_at: asIsoString(quote.sent_at),
-            recipients: [],
-            email_sent: false,
-            message_id: null,
-            no_op: true,
-          };
-        }
-
-        const approvalSettings = await getQuoteApprovalWorkflowSettings(tx.trx, tx.tenantId);
-        if (approvalSettings.approvalRequired) {
-          if (previousStatus !== 'approved') {
-            throwActionError(ctx, {
-              category: 'ValidationError',
-              code: 'VALIDATION_ERROR',
-              message: 'Only approved quotes can be sent when quote approval is required',
-            });
-          }
-        } else if (previousStatus !== 'draft' && previousStatus !== 'approved') {
-          throwActionError(ctx, {
-            category: 'ValidationError',
-            code: 'VALIDATION_ERROR',
-            message: 'Only draft or approved quotes can be sent',
+          return workflowSendResponse(tx, quote, previousStatus, true, {
+            recipients: [], emailSent: false, messageId: null,
           });
         }
 
-        const sentAt = new Date().toISOString();
-        await Quote.update(tx.trx, tx.tenantId, input.quote_id, {
-          status: 'sent', sent_at: sentAt, updated_by: tx.actorUserId,
-        }, { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] });
-
-        const updatedQuote = await tenantScopedTable(tx, 'quotes').where({ quote_id: input.quote_id }).first();
-        if (!updatedQuote) {
-          throwActionError(ctx, {
-            category: 'ActionError',
-            code: 'NOT_FOUND',
-            message: 'Quote not found after send transition',
-            details: { quote_id: input.quote_id },
+        const { quote: updatedQuote } = await runWorkflowQuoteCommand(tx, ctx.runId, input.quote_id, 'send')
+          .catch((error: unknown) => {
+            if (error instanceof QuoteLifecycleCommandError) {
+              throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: error.message });
+            }
+            return rethrowAsStandardError(ctx, error);
           });
-        }
+        const sentAt = asIsoString(updatedQuote.sent_at);
 
-        await maybeStoreQuotePdfBestEffort(tx.trx, tx.tenantId, updatedQuote, tx.actorUserId);
+        await maybeStoreQuotePdfBestEffort(tx.trx, tx.tenantId, updatedQuote as unknown as Record<string, unknown>, tx.actorUserId);
 
-        const recipients = await resolveQuoteRecipients(tx.trx, tx.tenantId, updatedQuote, input.email_addresses ?? []);
+        const recipients = await resolveQuoteRecipients(tx.trx, tx.tenantId, updatedQuote as unknown as Record<string, unknown>, input.email_addresses ?? []);
         const { emailSent, messageId } = await sendQuoteEmailBestEffort({
           tenantId: tx.tenantId,
-          quote: updatedQuote,
+          quote: updatedQuote as unknown as Record<string, unknown>,
           actorUserId: tx.actorUserId,
           recipients,
           subject: input.subject,
@@ -2879,16 +2970,9 @@ export function registerCrmActions(): void {
           },
         });
 
-        return {
-          quote: toQuoteSummary(updatedQuote),
-          previous_status: previousStatus,
-          new_status: 'sent',
-          sent_at: sentAt,
-          recipients,
-          email_sent: emailSent,
-          message_id: messageId,
-          no_op: false,
-        };
+        return workflowSendResponse(tx, { ...updatedQuote }, previousStatus, false, {
+          recipients, emailSent, messageId,
+        });
       }),
   });
 }

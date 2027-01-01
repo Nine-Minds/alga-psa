@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from '
 import { resolve, dirname, join } from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { compress } from '@mongodb-js/zstd';
+import { init, compress } from '@bokuweb/zstd-wasm';
 import { createHash } from 'node:crypto';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,7 +28,8 @@ if (!existsSync(tmpDir)) {
     const tarData = readFileSync(tempTarFile);
 
     console.log('[pack] Compressing with zstd...');
-    const compressed = await compress(tarData);
+    await init();
+    const compressed = Buffer.from(compress(tarData, 3));
 
     console.log('[pack] Writing output file...');
     writeFileSync(outFile, compressed);

@@ -257,8 +257,8 @@ describe('delete vs archive (T006)', () => {
     const human = await insertInternal(tenant);
     const recordId = uuidv4();
     await db.transaction(async (trx) => {
-      await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
       await auditLog(trx, {
+        tenant,
         userId: reference === 'actor' ? principal.user_id : human,
         viaPrincipalUserId: reference === 'via' ? principal.user_id : null,
         operation: 'update', tableName: 'invoices', recordId,
@@ -283,8 +283,8 @@ describe('delete vs archive (T006)', () => {
     const otherTenant = await newTenant();
     const recordId = uuidv4();
     await db.transaction(async (trx) => {
-      await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [otherTenant]);
       await auditLog(trx, {
+        tenant: otherTenant,
         userId: reference === 'actor' ? principal.user_id : undefined,
         viaPrincipalUserId: reference === 'via' ? principal.user_id : null,
         operation: 'update', tableName: 'invoices', recordId, changedData: {}, details: {},

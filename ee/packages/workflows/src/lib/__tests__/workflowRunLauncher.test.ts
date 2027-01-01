@@ -5,17 +5,21 @@ const {
   listByWorkflowMock,
   getByTriggerFireKeyMock,
   workflowRunUpdateMock,
+  getRunByIdMock,
   startRunMock,
   initializeWorkflowRuntimeV2Mock,
   startWorkflowRuntimeV2TemporalRunMock,
+  evaluateWorkflowAutoPauseMock,
 } = vi.hoisted(() => ({
   workflowGetByIdMock: vi.fn(),
   listByWorkflowMock: vi.fn(),
   getByTriggerFireKeyMock: vi.fn(),
   workflowRunUpdateMock: vi.fn(),
+  getRunByIdMock: vi.fn(),
   startRunMock: vi.fn(),
   initializeWorkflowRuntimeV2Mock: vi.fn(),
   startWorkflowRuntimeV2TemporalRunMock: vi.fn(),
+  evaluateWorkflowAutoPauseMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/workflows/persistence', () => ({
@@ -29,8 +33,10 @@ vi.mock('@alga-psa/workflows/persistence', () => ({
   WorkflowRunModelV2: {
     getByTriggerFireKey: getByTriggerFireKeyMock,
     update: workflowRunUpdateMock,
+    getById: getRunByIdMock,
     create: vi.fn(),
   },
+  evaluateWorkflowAutoPause: evaluateWorkflowAutoPauseMock,
 }));
 
 vi.mock('@alga-psa/workflows/runtime/core', () => ({
@@ -52,6 +58,7 @@ import {
   classifyWorkflowRunLaunchFailure,
   isWorkflowRunLaunchError,
   launchPublishedWorkflowRun,
+  WorkflowRunStartPendingError,
 } from '../workflowRunLauncher';
 
 describe('workflowRunLauncher', () => {
@@ -63,6 +70,8 @@ describe('workflowRunLauncher', () => {
     startRunMock.mockReset();
     initializeWorkflowRuntimeV2Mock.mockReset();
     startWorkflowRuntimeV2TemporalRunMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockResolvedValue({ paused: false });
 
     workflowGetByIdMock.mockResolvedValue({
       workflow_id: 'wf-1',
@@ -208,6 +217,13 @@ describe('workflowRunLauncher', () => {
       }),
       'tenant-1',
     );
+    // The failed run has to be counted towards auto-pause on failure.
+    expect(evaluateWorkflowAutoPauseMock).toHaveBeenCalledWith(
+      {} as any,
+      'tenant-1',
+      'wf-1',
+      { triggeredByRunId: 'run-1' },
+    );
   });
 
   it('rethrows a WorkflowRunLaunchError carrying the failed run id and an engine-unavailable reason', async () => {
@@ -235,5 +251,108 @@ describe('classifyWorkflowRunLaunchFailure', () => {
     expect(classifyWorkflowRunLaunchFailure(new Error('getaddrinfo ENOTFOUND temporal-frontend'))).toBe('runtime_unavailable');
     expect(classifyWorkflowRunLaunchFailure(new Error('Workflow type not registered'))).toBe('launch_failed');
     expect(classifyWorkflowRunLaunchFailure('unexpected')).toBe('launch_failed');
+  });
+});
+
+describe('resumeExistingRun', () => {
+  const lock = vi.fn();
+  const knex = {
+    transaction: (work: (trx: unknown) => Promise<unknown>) => work({ raw: lock }),
+  } as any;
+  const request = {
+    workflowId: 'wf-1',
+    tenantId: 'tenant-1',
+    payload: {},
+    triggerFireKey: 'service-request:sub-1',
+    resumeExistingRun: true,
+  };
+  const unstarted = { run_id: 'run-9', workflow_version: 2, status: 'RUNNING', temporal_workflow_id: null };
+
+  beforeEach(() => {
+    lock.mockReset().mockResolvedValue({ rows: [{ locked: true }] });
+    workflowGetByIdMock.mockReset();
+    getByTriggerFireKeyMock.mockReset().mockResolvedValue(unstarted);
+    getRunByIdMock.mockReset().mockResolvedValue(unstarted);
+    startRunMock.mockReset();
+    workflowRunUpdateMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockReset().mockResolvedValue({ paused: false });
+    startWorkflowRuntimeV2TemporalRunMock.mockReset().mockResolvedValue({
+      workflowId: 'workflow-runtime-v2:run:run-9',
+      firstExecutionRunId: null,
+    });
+  });
+
+  it('starts an unstarted run without re-checking pause or concurrency, keeping the recorded engine run id', async () => {
+    await expect(launchPublishedWorkflowRun(knex, request)).resolves.toEqual({
+      runId: 'run-9',
+      workflowVersion: 2,
+      created: false,
+    });
+
+    expect(workflowGetByIdMock).not.toHaveBeenCalled();
+    expect(startRunMock).not.toHaveBeenCalled();
+    expect(startWorkflowRuntimeV2TemporalRunMock).toHaveBeenCalledTimes(1);
+    expect(workflowRunUpdateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'run-9',
+      { temporal_workflow_id: 'workflow-runtime-v2:run:run-9' },
+      'tenant-1',
+    );
+  });
+
+  it('leaves a run another attempt is starting untouched', async () => {
+    lock.mockResolvedValue({ rows: [{ locked: false }] });
+
+    await expect(launchPublishedWorkflowRun(knex, request)).rejects.toBeInstanceOf(WorkflowRunStartPendingError);
+
+    expect(startWorkflowRuntimeV2TemporalRunMock).not.toHaveBeenCalled();
+    expect(workflowRunUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('does not start a run again when another attempt recorded it first', async () => {
+    getRunByIdMock.mockResolvedValue({ ...unstarted, temporal_workflow_id: 'workflow-runtime-v2:run:run-9' });
+
+    await launchPublishedWorkflowRun(knex, request);
+
+    expect(startWorkflowRuntimeV2TemporalRunMock).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a resumed run while the engine cannot be reached', async () => {
+    startWorkflowRuntimeV2TemporalRunMock.mockRejectedValue(new Error('14 UNAVAILABLE: No connection established'));
+
+    await expect(launchPublishedWorkflowRun(knex, request)).rejects.toMatchObject({
+      name: 'WorkflowRunStartPendingError',
+      runId: 'run-9',
+    });
+
+    expect(workflowRunUpdateMock).not.toHaveBeenCalled();
+    expect(evaluateWorkflowAutoPauseMock).not.toHaveBeenCalled();
+  });
+
+  it('fails a resumed run the engine refuses', async () => {
+    startWorkflowRuntimeV2TemporalRunMock.mockRejectedValue(new Error('Workflow type not registered'));
+
+    await expect(launchPublishedWorkflowRun(knex, request)).rejects.toMatchObject({
+      name: 'WorkflowRunLaunchError',
+      runId: 'run-9',
+    });
+
+    expect(workflowRunUpdateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'run-9',
+      expect.objectContaining({ status: 'FAILED' }),
+      'tenant-1',
+    );
+    expect(evaluateWorkflowAutoPauseMock).toHaveBeenCalled();
+  });
+
+  it('is ignored by callers that do not set it: the existing run is returned as is', async () => {
+    workflowGetByIdMock.mockResolvedValue({ workflow_id: 'wf-1', tenant: 'tenant-1', is_paused: false });
+    listByWorkflowMock.mockResolvedValue([{ version: 3, definition_json: {} }]);
+
+    await launchPublishedWorkflowRun(knex, { ...request, resumeExistingRun: undefined });
+
+    expect(startWorkflowRuntimeV2TemporalRunMock).not.toHaveBeenCalled();
+    expect(lock).not.toHaveBeenCalled();
   });
 });

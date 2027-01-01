@@ -1,0 +1,9 @@
+# T008b before the adapter fix (fix stashed, same branch)
+     × T008b: drift re-export after a tax-only refresh keeps the Xero-confirmed tax, so Alga and Xero agree 3945ms 210 MB heap used
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts > Xero delegated-tax invoice lifecycle (emulator over the wire) > T008b: drift re-export after a tax-only refresh keeps the Xero-confirmed tax, so Alga and Xero agree
+AssertionError: expected 'OUTPUT' to be 'OUTPUT2' // Object.is equality
+    884|     expect(xeroInvoice.InvoiceID).toBe(externalId);
+    885|     expect(xeroInvoice.LineItems[0].TaxType).toBe('OUTPUT2');
+    886|     expect(xeroInvoice.SubTotal).toBe(50);
+      Tests  1 failed | 17 skipped (18)

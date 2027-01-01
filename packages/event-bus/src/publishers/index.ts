@@ -49,7 +49,12 @@ const EMAIL_EVENT_TYPES = new Set<Event['eventType']>([
   'APPOINTMENT_REQUEST_CREATED',
   'APPOINTMENT_REQUEST_APPROVED',
   'APPOINTMENT_REQUEST_DECLINED',
-  'APPOINTMENT_REQUEST_CANCELLED'
+  'APPOINTMENT_REQUEST_CANCELLED',
+  // Holder receipts (assetEmailSubscriber). The subscriber sends only when the payload carries notifyHolder.
+  'ASSET_CHECKED_OUT',
+  'ASSET_CHECKED_IN',
+  // Holder reminder / overdue mail (assetEmailSubscriber, S34). The subscriber filters phase, item kind, flag and settings.
+  'ASSET_CHECKIN_DUE'
 ]);
 
 const INTERNAL_NOTIFICATION_EVENT_TYPES = new Set<Event['eventType']>([
@@ -76,7 +81,10 @@ const INTERNAL_NOTIFICATION_EVENT_TYPES = new Set<Event['eventType']>([
   'APPOINTMENT_REQUEST_APPROVED',
   'APPOINTMENT_REQUEST_DECLINED',
   'APPOINTMENT_REQUEST_CANCELLED',
-  'CALENDAR_SHARE_GRANTED'
+  'CALENDAR_SHARE_GRANTED',
+  // Asset checkout in-app notifications (S31 / F042): decline and overdue go to the checking-out user.
+  'CHECKOUT_DECLINED',
+  'ASSET_CHECKIN_DUE'
 ]);
 
 /**

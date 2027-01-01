@@ -22,5 +22,7 @@ export default function CoManagedPurchasePool({ clientsHref }: { clientsHref?: s
     window.addEventListener(CO_MANAGED_ACCESS_CHANGED, refresh);
     return () => window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, refresh);
   }, [router]);
-  return <><CoManagedSeatTrial offer={offer} onReload={reload} /><CoManagedPoolEditor showTotals explainer={<CoManagedPoolExplainer />} clientsHref={clientsHref} /></>;
+  const trialSeats = offer?.pilot && ['pending', 'active', 'base_paused', 'checkout_pending'].includes(offer.pilot.status) ? 1 : 0;
+  return <><CoManagedSeatTrial offer={offer} onReload={reload} />
+    <CoManagedPoolEditor showTotals explainer={<CoManagedPoolExplainer />} clientsHref={clientsHref} trialSeats={trialSeats} /></>;
 }

@@ -85,6 +85,12 @@ export interface EmailBrandingApplyPlanInput {
   decorate?: (html: string, options?: BrandAttributionStripOptions) => string;
   /** Client template name -> the template its tenant rows were copied from at a split. */
   copiedFrom?: CopiedFromTemplates | null;
+  /**
+   * Stock rows a template used to ship, by `(name, language)`. A row equal to
+   * one of them is still the tool's own, so a redesigned template does not
+   * leave every branded copy frozen as `customized`.
+   */
+  supersededSystemRowsFor?: (name: string, language: string) => readonly { subject: string; html_content: string }[];
 }
 
 const rowKey = (name: string, language: string) => `${name}::${language}`;
@@ -111,7 +117,9 @@ const rowKey = (name: string, language: string) => `${name}::${language}`;
  *   template's own layout, subject and plain text, in the tenant's colors.
  */
 export function planEmailBrandingApply(input: EmailBrandingApplyPlanInput): EmailBrandingApplyPlan {
-  const { systemRows, tenantRows, target, appliedPalette, scope, decorate, copiedFrom } = input;
+  const {
+    systemRows, tenantRows, target, appliedPalette, scope, decorate, copiedFrom, supersededSystemRowsFor,
+  } = input;
 
   const names = new Set(scope.names);
   const languages = new Set(scope.languages);
@@ -127,11 +135,12 @@ export function planEmailBrandingApply(input: EmailBrandingApplyPlanInput): Emai
     if (!names.has(systemRow.name) || !languages.has(systemRow.language_code)) continue;
 
     const tenantRow = tenantByKey.get(rowKey(systemRow.name, systemRow.language_code));
-    const { state, copyOfSplitSource } = classifyTenantTemplate({
+    const { state, copyOfSplitSource, copyOfSupersededStock } = classifyTenantTemplate({
       tenantRow,
       systemRow,
       appliedPalette: appliedPalette ?? null,
       copiedFromSystemRow: copiedFromSystemRowFor(systemRows, copiedFrom, systemRow.name, systemRow.language_code),
+      supersededSystemRows: supersededSystemRowsFor?.(systemRow.name, systemRow.language_code),
     });
     const language = systemRow.language_code;
     const forced = overwritten.has(systemRow.name);
@@ -172,7 +181,9 @@ export function planEmailBrandingApply(input: EmailBrandingApplyPlanInput): Emai
         applyEmailPalette(tenantRow!.html_content, sourceMaps, target),
         { footerRow: 'shipped-slogan' },
       );
-    const restored = forced || copyOfSplitSource
+    // A superseded copy carries the retired design's subject and plain text as
+    // well as its HTML, so it is rebuilt whole, like a split-source copy.
+    const restored = forced || copyOfSplitSource || copyOfSupersededStock
       ? { subject: systemRow.subject, text: systemRow.text_content }
       : null;
 
@@ -199,6 +210,7 @@ export function planEmailBrandingRemoval(input: {
   tenantRows: BrandableTenantRow[];
   appliedPalette?: EmailPaletteTokens | null;
   copiedFrom?: CopiedFromTemplates | null;
+  supersededSystemRowsFor?: (name: string, language: string) => readonly { subject: string; html_content: string }[];
 }): { deletable: BrandableTenantRow[]; kept: BrandableTenantRow[] } {
   const systemByKey = new Map(input.systemRows.map((row) => [rowKey(row.name, row.language_code), row]));
   const deletable: BrandableTenantRow[] = [];
@@ -218,6 +230,7 @@ export function planEmailBrandingRemoval(input: {
       copiedFromSystemRow: copiedFromSystemRowFor(
         input.systemRows, input.copiedFrom, tenantRow.name, tenantRow.language_code,
       ),
+      supersededSystemRows: input.supersededSystemRowsFor?.(tenantRow.name, tenantRow.language_code),
     });
 
     if (state === 'branded') deletable.push(tenantRow);

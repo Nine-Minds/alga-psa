@@ -10,12 +10,14 @@ import type {
   ContactTicketsRenderProps,
   HourBlocksRenderProps,
 } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import HourBlocksSection from '@alga-psa/billing/components/hour-blocks/HourBlocksSection';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import MspClientTickets from './MspClientTickets';
-import MspContactTickets from './MspContactTickets';
-import { MspRecurringTicketsClientSection } from '../tickets/MspRecurringTickets';
+import {
+  LazyQuickAddTicket as QuickAddTicket,
+  LazyHourBlocksSection as HourBlocksSection,
+  LazyMspClientTickets as MspClientTickets,
+  LazyMspContactTickets as MspContactTickets,
+  LazyMspRecurringTicketsClientSection as MspRecurringTicketsClientSection,
+} from '../lazyClients';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 
 const renderNothing = () => null;
@@ -53,6 +55,7 @@ export function AlgaDeskClientCrossFeatureProvider({ children }: { children: Rea
         initialStatuses={props.initialStatuses}
         initialPriorities={props.initialPriorities}
         initialCategories={props.initialCategories}
+        initialCategoryAliases={props.initialCategoryAliases}
         initialTags={props.initialTags}
         initialUsers={props.initialUsers}
       />
@@ -71,6 +74,7 @@ export function AlgaDeskClientCrossFeatureProvider({ children }: { children: Rea
         initialStatuses={props.initialStatuses}
         initialPriorities={props.initialPriorities}
         initialCategories={props.initialCategories}
+        initialCategoryAliases={props.initialCategoryAliases}
         initialTags={props.initialTags}
         initialUsers={props.initialUsers}
       />

@@ -17,6 +17,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 const require = createRequire(import.meta.url);
 const replyTokenExpiryMigration = require(path.resolve(__dirname, '../../../migrations/20261103120000_require_email_reply_token_expiry.cjs'));
@@ -80,12 +81,12 @@ const ALIGNED_AUTH = 'mx; spf=pass smtp.mailfrom=customer-it.example.test; dkim=
 const SPF_ONLY_AUTH = 'mx; spf=pass smtp.mailfrom=customer-it.example.test';
 
 function emailData(id: string, text: string, authenticationResults: string | null = ALIGNED_AUTH) {
-  return {
+  return stampSenderAuth({
     id, provider: 'google', providerId: PROVIDER_ID, tenant: ticketTenant, receivedAt: new Date().toISOString(),
     from: { email: aliceEmail, name: 'Alice' }, to: [{ email: 'support@msp.example.test' }], subject: 'Re: Shared ticket',
     body: { text: `${text}\n\n[ALGA-REPLY-TOKEN ${token} ticketId=${ticketId} commentId=${parentCommentId} threadId=${threadId}]` },
     attachments: [], headers: authenticationResults === null ? {} : { 'authentication-results': authenticationResults },
-  } as any;
+  } as any);
 }
 const sharedComments = (text: string) => db('comments').where({ tenant: ticketTenant, ticket_id: ticketId }).whereRaw('note::text ILIKE ?', [`%${text}%`]);
 

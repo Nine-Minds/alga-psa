@@ -9,7 +9,8 @@ const {
   updateRunMock,
   getWorkflowByIdMock,
   listWorkflowVersionsMock,
-  getWorkflowVersionMock
+  getWorkflowVersionMock,
+  evaluateWorkflowAutoPauseMock
 } = vi.hoisted(() => ({
   initializeWorkflowRuntimeV2Mock: vi.fn(),
   startRunMock: vi.fn(),
@@ -19,7 +20,8 @@ const {
   updateRunMock: vi.fn(),
   getWorkflowByIdMock: vi.fn(),
   listWorkflowVersionsMock: vi.fn(),
-  getWorkflowVersionMock: vi.fn()
+  getWorkflowVersionMock: vi.fn(),
+  evaluateWorkflowAutoPauseMock: vi.fn()
 }));
 
 vi.mock('@alga-psa/workflows/persistence', () => ({
@@ -34,7 +36,8 @@ vi.mock('@alga-psa/workflows/persistence', () => ({
     create: (...args: unknown[]) => createRunMock(...args),
     getByTriggerFireKey: (...args: unknown[]) => getByTriggerFireKeyMock(...args),
     update: (...args: unknown[]) => updateRunMock(...args)
-  }
+  },
+  evaluateWorkflowAutoPause: (...args: unknown[]) => evaluateWorkflowAutoPauseMock(...args)
 }));
 
 // The launcher imports the runtime from '@alga-psa/workflows/runtime/core',
@@ -92,6 +95,8 @@ describe('Workflow run launcher', () => {
     getWorkflowByIdMock.mockReset();
     listWorkflowVersionsMock.mockReset();
     getWorkflowVersionMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockResolvedValue({ paused: false });
 
     getWorkflowByIdMock.mockResolvedValue({
       workflow_id: 'workflow-1',
@@ -324,5 +329,84 @@ describe('Workflow run launcher', () => {
         }
       })
     );
+  });
+
+  it('evaluates auto-pause after a launch-time failure is recorded', async () => {
+    await recordFailedWorkflowRunLaunch(knexMock, {
+      workflowId: 'workflow-1',
+      workflowVersion: 5,
+      tenantId: 'tenant-1',
+      payload: { invalid: true },
+      message: 'Workflow payload failed validation'
+    });
+
+    expect(evaluateWorkflowAutoPauseMock).toHaveBeenCalledWith(
+      knexMock,
+      'tenant-1',
+      'workflow-1',
+      { triggeredByRunId: 'run-created' }
+    );
+  });
+
+  it('skips auto-pause evaluation for launch failures without a tenant', async () => {
+    await recordFailedWorkflowRunLaunch(knexMock, {
+      workflowId: 'workflow-1',
+      workflowVersion: 5,
+      tenantId: null,
+      payload: { invalid: true },
+      message: 'Workflow payload failed validation'
+    });
+
+    expect(evaluateWorkflowAutoPauseMock).not.toHaveBeenCalled();
+  });
+
+  it('evaluates auto-pause after a run is marked failed by a Temporal start error', async () => {
+    startRunMock.mockResolvedValue('run-created');
+    startWorkflowRuntimeV2TemporalRunMock.mockRejectedValueOnce(new Error('temporal unavailable'));
+
+    await expect(launchPublishedWorkflowRun(knexMock, {
+      workflowId: 'workflow-1',
+      workflowVersion: 5,
+      tenantId: 'tenant-1',
+      payload: {}
+    })).rejects.toThrow('temporal unavailable');
+
+    expect(evaluateWorkflowAutoPauseMock).toHaveBeenCalledWith(
+      knexMock,
+      'tenant-1',
+      'workflow-1',
+      { triggeredByRunId: 'run-created' }
+    );
+  });
+
+  it('still reports the launch failure when auto-pause evaluation throws', async () => {
+    startRunMock.mockResolvedValue('run-created');
+    startWorkflowRuntimeV2TemporalRunMock.mockRejectedValueOnce(new Error('temporal unavailable'));
+    evaluateWorkflowAutoPauseMock.mockRejectedValue(new Error('auto-pause exploded'));
+
+    await expect(launchPublishedWorkflowRun(knexMock, {
+      workflowId: 'workflow-1',
+      workflowVersion: 5,
+      tenantId: 'tenant-1',
+      payload: {}
+    })).rejects.toThrow('temporal unavailable');
+  });
+
+  it('still records the failed run when auto-pause evaluation throws', async () => {
+    evaluateWorkflowAutoPauseMock.mockRejectedValue(new Error('auto-pause exploded'));
+
+    const result = await recordFailedWorkflowRunLaunch(knexMock, {
+      workflowId: 'workflow-1',
+      workflowVersion: 5,
+      tenantId: 'tenant-1',
+      payload: { invalid: true },
+      message: 'Workflow payload failed validation'
+    });
+
+    expect(result).toEqual({
+      runId: 'run-created',
+      workflowVersion: 5,
+      created: true
+    });
   });
 });

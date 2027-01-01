@@ -1,5 +1,7 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import { hasCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
@@ -9,6 +11,7 @@ import type {
   IService,
   IServicePrice,
   IStockUnit,
+  AssetOwnership,
   IUserWithRoles,
   ProjectMaterialBillingDestination,
 } from '@alga-psa/types';
@@ -149,9 +152,11 @@ export const searchServiceCatalogForPicker = withAuth(async (
 ): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return { items: [], totalCount: 0 };
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    const costPolicy = await catalogCostPolicyForUser(user, trx);
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    return { items: items.map(costPolicy.project) as CatalogPickerItem[], totalCount };
   });
 });
 
@@ -162,6 +167,7 @@ export const getServicePrices = withAuth(async (
 ): Promise<IServicePrice[]> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return [];
   return withTransaction(db, async (trx: Knex.Transaction) => {
     return queryServicePrices(trx, tenant, serviceId);
   });
@@ -180,7 +186,9 @@ export const listProjectMaterials = withAuth(async (
     return await withTransaction(db, async (trx) => {
       await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
       await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-      return await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      const costPolicy = await catalogCostPolicyForUser(user, trx);
+      const materials = await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      return materials.map(costPolicy.project);
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);
@@ -205,24 +213,30 @@ export const addProjectMaterial = withAuth(async (
     unit_id?: string | null; // serialized: the picked stock unit to deliver
     /** Set only after the user confirmed a stockConflict result with overrideable=true. */
     allow_reserved_override?: boolean;
+    /** Serialized: ownership for the created asset; omit to use the product default. */
+    asset_ownership?: AssetOwnership | null;
     billing_destination?: ProjectMaterialBillingDestination;
     billing_schedule_entry_id?: string | null;
   }
-): Promise<IProjectMaterial | ProjectMaterialActionError | StockConflictResult> => {
+): Promise<(IProjectMaterial & { warnings?: string[] }) | ProjectMaterialActionError | StockConflictResult> => {
   try {
     if (!await hasPermission(user, 'project', 'update')) {
       return permissionError('Permission denied: project update required', 'projects:errors.permissions.materialUpdate');
     }
     const { knex: db } = await createTenantKnex();
-    return await withTransaction(db, async (trx) => {
+    // Asset-link problems are recorded by an after-commit hook that has run once withTransaction resolves.
+    const assetWarnings: string[] = [];
+    const material = await withTransaction(db, async (trx) => {
       await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, input.project_id);
       return await addMaterial(
         trx,
         tenant,
         { ...input, parent_type: 'project', parent_id: input.project_id },
         (user as any)?.user_id ?? null,
+        { assetWarnings },
       ) as IProjectMaterial;
     });
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).

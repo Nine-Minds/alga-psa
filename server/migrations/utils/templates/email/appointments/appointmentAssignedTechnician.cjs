@@ -232,6 +232,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Agendamento atribuído - {{serviceName}} em {{appointmentDate}}';
+SUBJECTS.af = 'Afspraak toegewys – {{serviceName}} op {{appointmentDate}}';
 SUBJECTS.sv = 'Bokning tilldelad – {{serviceName}} den {{appointmentDate}}';
 COPY.pt = {
   headerLabel: 'Agendamento atribuído',
@@ -259,6 +260,34 @@ COPY.pt = {
   textClient: 'Cliente',
   textNotes: 'Observações',
   textCalendar: 'Adicionar ao calendário',
+};
+
+COPY.af = {
+  headerLabel: 'Afspraak toegewys',
+  headerSub: 'U het ’n nuwe afspraak',
+  greeting: 'Goeiedag {{technicianName}},',
+  intro: '’n Nuwe afspraak is aan u toegewys. Gaan asseblief die besonderhede hieronder na.',
+  appointmentTitle: 'Afspraakbesonderhede',
+  service: 'Diens',
+  date: 'Datum',
+  time: 'Tyd',
+  duration: 'Tydsduur',
+  durationUnit: 'minute',
+  clientTitle: 'Kliënt',
+  notesTitle: 'Notas',
+  calendarButton: 'Voeg by kalender',
+  contactMsg: 'As u vrae het, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Afspraak toegewys',
+  textAppointmentHeader: 'AFSPRAAKBESONDERHEDE',
+  textService: 'Diens',
+  textDate: 'Datum',
+  textTime: 'Tyd',
+  textDuration: 'Tydsduur',
+  textDurationUnit: 'minute',
+  textClient: 'Kliënt',
+  textNotes: 'Notas',
+  textCalendar: 'Voeg by kalender',
 };
 
 COPY.sv = {
@@ -291,7 +320,11 @@ COPY.sv = {
 
 /* eslint-enable max-len */
 
-function buildBodyHtml(c) {
+function joinTeamsLabel(lang) {
+  return lang === 'af' ? 'Sluit by die Teams-vergadering aan' : 'Join Teams Meeting';
+}
+
+function buildBodyHtml(c, lang) {
   return `<p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.greeting}</p>
                 <p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.intro}</p>
                 <div style="margin:24px 0;padding:24px;border-radius:8px;background-color:${INFO_BOX_BG};background:linear-gradient(135deg,${INFO_BOX_BG} 0%,#ede9fe 100%);border:2px solid ${BRAND_PRIMARY};text-align:center;">
@@ -327,7 +360,7 @@ function buildBodyHtml(c) {
                 {{/if}}
                 {{#if onlineMeetingUrl}}
                 <div style="text-align:center;margin:24px 0 16px 0;">
-                  <a href="{{onlineMeetingUrl}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:600;font-size:16px;">Join Teams Meeting</a>
+                  <a href="{{onlineMeetingUrl}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:600;font-size:16px;">${joinTeamsLabel(lang)}</a>
                 </div>
                 {{/if}}
                 {{#if calendarLink}}
@@ -338,7 +371,7 @@ function buildBodyHtml(c) {
                 <p style="margin:0 0 16px 0;font-size:15px;color:#475569;line-height:1.5;">${c.contactMsg}</p>`;
 }
 
-function buildText(c) {
+function buildText(c, lang) {
   return `${c.textHeader}
 
 ${c.greeting}
@@ -360,7 +393,7 @@ ${c.textNotes}: {{description}}
 {{/if}}
 
 {{#if onlineMeetingUrl}}
-Join Teams Meeting: {{onlineMeetingUrl}}
+${joinTeamsLabel(lang)}: {{onlineMeetingUrl}}
 {{/if}}
 
 {{#if calendarLink}}
@@ -382,10 +415,10 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{serviceName}}',
         headerMeta: copy.headerSub,
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(copy, lang),
         footerText: copy.footer,
       }),
-      textContent: buildText(copy),
+      textContent: buildText(copy, lang),
     })),
   };
 }

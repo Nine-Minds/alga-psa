@@ -49,7 +49,6 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.title.edit',
       'contractDialog.form.clientLabel',
       'contractDialog.form.contractNameLabel',
-      'contractDialog.form.billingFrequencyLabel',
       'contractDialog.form.currencyHint',
       'contractDialog.form.startDateLabel',
       'contractDialog.form.endDateLabel',
@@ -59,11 +58,10 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.form.useTenantDefaultsLabel',
       'contractDialog.form.noticePeriodLabel',
       'contractDialog.form.renewalTermLabel',
-      'contractDialog.validation.requiredFields',
       'contractDialog.validation.client',
       'contractDialog.validation.contractName',
-      'contractDialog.validation.billingFrequency',
       'contractDialog.validation.startDate',
+      'contractDialog.validation.endBeforeStart',
       'contractDialog.validation.poNumberRequired',
       'contractDialog.validation.noticePeriodInvalid',
       'contractDialog.validation.renewalTermInvalid',
@@ -72,13 +70,26 @@ describe('ContractDialog i18n wiring contract', () => {
       'renewal.modes.manual',
       'renewal.modes.auto',
       'renewal.modes.none',
-      'common.actions.cancel',
-      'contractDialog.actions.updateContract',
-      'contractDialog.actions.createContract',
+      'contractDialog.actions.saveAsDraft',
     ];
 
     for (const key of keyChecks) {
       expect(source).toContain(`t('${key}'`);
+      expect(getLeaf(en, key)).toBeDefined();
+    }
+
+    // Quick-add lines invoice on the client's billing schedule, where the
+    // engine bills one client period at a time and never reads the line
+    // frequency. The Billing Frequency select is therefore gone, replaced by
+    // read-only copy naming the client's cycle.
+    expect(source).toContain('<ClientCadenceFrequencyNotice');
+    const notice = read('../../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice.tsx');
+    for (const key of [
+      'clientCadenceFrequency.followsClientSchedule',
+      'clientCadenceFrequency.pointer',
+      'clientCadenceFrequency.unknownCycle',
+    ]) {
+      expect(notice).toContain(`t('${key}'`);
       expect(getLeaf(en, key)).toBeDefined();
     }
   });
@@ -95,7 +106,6 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.po.numberLabel',
       'contractDialog.po.numberPlaceholder',
       'contractDialog.po.amountLabel',
-      'contractDialog.po.amountPlaceholder',
       'contractDialog.presets.heading',
       'contractDialog.presets.headingTooltip',
       'contractDialog.presets.loading',

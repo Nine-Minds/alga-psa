@@ -8,6 +8,11 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(path.resolve(__dirname, 'optimizedTicketActions.ts'), 'utf8');
 
 describe('ticket list search identifier (T002)', () => {
+  it('uses field-restricted index relations for ordinary and bundled matches before count or pagination', () => {
+    expect(source).toContain('await canSearchTicketOrigins(trx, tenant, user)');
+    expect(source).toContain('validatedFilters, canReadOrigins)');
+    expect(source.match(/restrictTicketOriginSearch\(\s*tenantScopedDerivedTableSql\(trx, tenant, 'app_search_index', 'si'\), canReadOrigins, 'si'\)/g)).toHaveLength(2);
+  });
   it('derives identifiers with the shared helper, not a partial-chunk regex', () => {
     expect(source).toContain('deriveSearchIdentifierMatch(rawSearch)');
     expect(source).not.toContain('\\b[A-Z]+-?\\d+\\b');

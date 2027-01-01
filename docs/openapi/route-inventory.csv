@@ -149,8 +149,8 @@ CE,/api/mcp/oauth/authorize,GET POST,server/src/app/api/mcp/oauth/authorize/rout
 CE,/api/mcp/oauth/revoke,POST,server/src/app/api/mcp/oauth/revoke/route.ts,,,
 CE,/api/mcp/oauth/token,POST,server/src/app/api/mcp/oauth/token/route.ts,,,
 CE,/api/migrations/export,GET,server/src/app/api/migrations/export/route.ts,,,
-CE,/api/migrations/spreadsheet,POST,server/src/app/api/migrations/spreadsheet/route.ts,,,
-CE,/api/migrations/upload,POST,server/src/app/api/migrations/upload/route.ts,,,
+CE,/api/migrations/exports/{exportJobId}/download,GET,server/src/app/api/migrations/exports/[exportJobId]/download/route.ts,,,
+CE,/api/migrations/jobs,POST,server/src/app/api/migrations/jobs/route.ts,,,
 CE,/api/migrations/{jobId}/report,GET,server/src/app/api/migrations/[jobId]/report/route.ts,,,
 CE,/api/notifications/live-token,GET,server/src/app/api/notifications/live-token/route.ts,,,
 CE,/api/online-meetings/artifacts/{artifactId},GET,server/src/app/api/online-meetings/artifacts/[artifactId]/route.ts,,,
@@ -235,6 +235,7 @@ CE,/api/v1/assets/{id},DELETE GET PUT,server/src/app/api/v1/assets/[id]/route.ts
 CE,/api/v1/assets/{id}/assignments,GET,server/src/app/api/v1/assets/[id]/assignments/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/custody,GET POST,server/src/app/api/v1/assets/[id]/custody/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
 CE,/api/v1/assets/{id}/custody/events,POST,server/src/app/api/v1/assets/[id]/custody/events/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
+CE,/api/v1/assets/{id}/custody-history,GET,server/src/app/api/v1/assets/[id]/custody-history/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
 CE,/api/v1/assets/{id}/documents,GET POST,server/src/app/api/v1/assets/[id]/documents/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/history,GET,server/src/app/api/v1/assets/[id]/history/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/maintenance,GET POST,server/src/app/api/v1/assets/[id]/maintenance/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
@@ -271,8 +272,16 @@ CE,/api/v1/client-contract-lines/{id},DELETE,server/src/app/api/v1/client-contra
 CE,/api/v1/clients,GET POST,server/src/app/api/v1/clients/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/stats,GET,server/src/app/api/v1/clients/stats/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id},DELETE GET PUT,server/src/app/api/v1/clients/[id]/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
+CE,/api/v1/clients/{id}/billing-profiles,GET POST,server/src/app/api/v1/clients/[id]/billing-profiles/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
+CE,/api/v1/clients/{id}/billing-profiles/{profileId},DELETE GET PATCH PUT,server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id}/billing-profiles/{profileId}/contacts,GET PUT,server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/contacts/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
+CE,/api/v1/clients/{id}/contact-groups,GET POST,server/src/app/api/v1/clients/[id]/contact-groups/route.ts,ApiContactGroupController,@/lib/api/controllers/ApiContactGroupController,server/src/lib/api/controllers/ApiContactGroupController.ts
+CE,/api/v1/clients/{id}/contact-groups/{groupId},DELETE GET PUT,server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/route.ts,ApiContactGroupController,@/lib/api/controllers/ApiContactGroupController,server/src/lib/api/controllers/ApiContactGroupController.ts
+CE,/api/v1/clients/{id}/contact-groups/{groupId}/members,GET POST PUT,server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/route.ts,ApiContactGroupController,@/lib/api/controllers/ApiContactGroupController,server/src/lib/api/controllers/ApiContactGroupController.ts
+CE,/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId},DELETE,server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/[contactId]/route.ts,ApiContactGroupController,@/lib/api/controllers/ApiContactGroupController,server/src/lib/api/controllers/ApiContactGroupController.ts
+CE,/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients,GET PUT,server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/invoice-copy-recipients/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id}/contacts,GET,server/src/app/api/v1/clients/[id]/contacts/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
+CE,/api/v1/clients/{id}/invoice-copy-recipients,GET PUT,server/src/app/api/v1/clients/[id]/invoice-copy-recipients/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id}/locations,GET POST,server/src/app/api/v1/clients/[id]/locations/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id}/locations/{locationId},DELETE PUT,server/src/app/api/v1/clients/[id]/locations/[locationId]/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
 CE,/api/v1/clients/{id}/merge,POST,server/src/app/api/v1/clients/[id]/merge/route.ts,ApiClientController,@/lib/api/controllers/ApiClientController,server/src/lib/api/controllers/ApiClientController.ts
@@ -287,6 +296,7 @@ CE,/api/v1/contacts/search,GET,server/src/app/api/v1/contacts/search/route.ts,Ap
 CE,/api/v1/contacts/stats,GET,server/src/app/api/v1/contacts/stats/route.ts,ApiContactController,server/src/lib/api/controllers/ApiContactController,server/src/lib/api/controllers/ApiContactController.ts
 CE,/api/v1/contacts/{id},DELETE GET PUT,server/src/app/api/v1/contacts/[id]/route.ts,ApiContactController,server/src/lib/api/controllers/ApiContactController,server/src/lib/api/controllers/ApiContactController.ts
 CE,/api/v1/contacts/{id}/avatar,DELETE POST,server/src/app/api/v1/contacts/[id]/avatar/route.ts,ApiContactController,server/src/lib/api/controllers/ApiContactController,server/src/lib/api/controllers/ApiContactController.ts
+CE,/api/v1/contacts/{id}/contact-groups,GET PUT,server/src/app/api/v1/contacts/[id]/contact-groups/route.ts,ApiContactGroupController,@/lib/api/controllers/ApiContactGroupController,server/src/lib/api/controllers/ApiContactGroupController.ts
 CE,/api/v1/contract-line-templates,POST,server/src/app/api/v1/contract-line-templates/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contract-line-templates/{id}/create-contract-line,POST,server/src/app/api/v1/contract-line-templates/[id]/create-contract-line/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contract-lines,GET POST,server/src/app/api/v1/contract-lines/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
@@ -308,6 +318,7 @@ CE,/api/v1/contracts,GET POST,server/src/app/api/v1/contracts/route.ts,ApiContra
 CE,/api/v1/contracts/{contractId},DELETE GET PATCH PUT,server/src/app/api/v1/contracts/[contractId]/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contracts/{contractId}/assignments,GET POST,server/src/app/api/v1/contracts/[contractId]/assignments/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contracts/{contractId}/assignments/{clientContractId},DELETE GET PATCH PUT,server/src/app/api/v1/contracts/[contractId]/assignments/[clientContractId]/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
+CE,/api/v1/contracts/{contractId}/billing-trace,GET,server/src/app/api/v1/contracts/[contractId]/billing-trace/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contracts/{contractId}/contract-lines,POST,server/src/app/api/v1/contracts/[contractId]/contract-lines/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/contracts/{contractId}/contract-lines/{contractLineId},DELETE,server/src/app/api/v1/contracts/[contractId]/contract-lines/[contractLineId]/route.ts,ApiContractLineController,@/lib/api/controllers/ApiContractLineController,server/src/lib/api/controllers/ApiContractLineController.ts
 CE,/api/v1/countries,GET,server/src/app/api/v1/countries/route.ts,ApiCountryController,@/lib/api/controllers/ApiCountryController,server/src/lib/api/controllers/ApiCountryController.ts
@@ -408,6 +419,7 @@ CE,/api/v1/inventory/units,GET,server/src/app/api/v1/inventory/units/route.ts,Ap
 CE,/api/v1/inventory/units/{unitId},GET,server/src/app/api/v1/inventory/units/[unitId]/route.ts,ApiInventoryController,server/src/lib/api/controllers/ApiInventoryController,server/src/lib/api/controllers/ApiInventoryController.ts
 CE,/api/v1/invoices,GET POST,server/src/app/api/v1/invoices/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
 CE,/api/v1/invoices/analytics,GET,server/src/app/api/v1/invoices/analytics/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
+CE,/api/v1/invoices/billable-periods,GET,server/src/app/api/v1/invoices/billable-periods/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
 CE,/api/v1/invoices/bulk,POST,server/src/app/api/v1/invoices/bulk/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
 CE,/api/v1/invoices/bulk/credit,POST,server/src/app/api/v1/invoices/bulk/credit/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
 CE,/api/v1/invoices/bulk/delete,POST,server/src/app/api/v1/invoices/bulk/delete/route.ts,ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController,server/src/lib/api/controllers/ApiInvoiceController.ts
@@ -464,6 +476,7 @@ CE,/api/v1/mcp/audit,GET,server/src/app/api/v1/mcp/audit/route.ts,,,
 CE,/api/v1/mcp/connect/callback,GET,server/src/app/api/v1/mcp/connect/callback/route.ts,,,
 CE,/api/v1/mcp/connect/start,POST,server/src/app/api/v1/mcp/connect/start/route.ts,,,
 CE,/api/v1/mcp/connections,DELETE GET,server/src/app/api/v1/mcp/connections/route.ts,,,
+CE,/api/v1/mcp/events/settings,GET PUT,server/src/app/api/v1/mcp/events/settings/route.ts,,,
 CE,/api/v1/mcp/idp-providers,GET POST,server/src/app/api/v1/mcp/idp-providers/route.ts,,,
 CE,/api/v1/mcp/idp-suggestions,GET,server/src/app/api/v1/mcp/idp-suggestions/route.ts,,,
 CE,/api/v1/mcp/platform-providers,GET,server/src/app/api/v1/mcp/platform-providers/route.ts,,,
@@ -614,6 +627,7 @@ CE,/api/v1/quotes/{id}/resend,POST,server/src/app/api/v1/quotes/[id]/resend/rout
 CE,/api/v1/quotes/{id}/revisions,GET POST,server/src/app/api/v1/quotes/[id]/revisions/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/send,POST,server/src/app/api/v1/quotes/[id]/send/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/submit-for-approval,POST,server/src/app/api/v1/quotes/[id]/submit-for-approval/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
+CE,/api/v1/quotes/import-ordered,POST,server/src/app/api/v1/quotes/import-ordered/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/rbac/analytics,GET,server/src/app/api/v1/rbac/analytics/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts
 CE,/api/v1/rbac/audit,GET,server/src/app/api/v1/rbac/audit/route.ts,ApiPermissionController,@/lib/api/controllers/ApiPermissionController,server/src/lib/api/controllers/ApiPermissionController.ts
 CE,/api/v1/roles,GET POST,server/src/app/api/v1/roles/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts
@@ -662,7 +676,7 @@ CE,/api/v1/teams/search,GET,server/src/app/api/v1/teams/search/route.ts,ApiTeamC
 CE,/api/v1/teams/stats,GET,server/src/app/api/v1/teams/stats/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id},DELETE GET PUT,server/src/app/api/v1/teams/[id]/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/analytics,GET,server/src/app/api/v1/teams/[id]/analytics/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
-CE,/api/v1/teams/{id}/hierarchy,DELETE POST,server/src/app/api/v1/teams/[id]/hierarchy/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
+CE,/api/v1/teams/{id}/hierarchy,DELETE GET POST,server/src/app/api/v1/teams/[id]/hierarchy/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/manager,PUT,server/src/app/api/v1/teams/[id]/manager/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/members,GET POST,server/src/app/api/v1/teams/[id]/members/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/members/bulk,POST,server/src/app/api/v1/teams/[id]/members/bulk/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts

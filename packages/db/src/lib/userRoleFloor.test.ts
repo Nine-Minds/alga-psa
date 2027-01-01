@@ -24,7 +24,7 @@ vi.mock('./tenantDb', () => ({
   }),
 }));
 
-import { assertUserRoleFloor, LAST_MSP_ADMIN_MESSAGE, LAST_ROLE_MESSAGE } from './userRoleFloor';
+import { assertUserRoleFloor, LAST_MSP_ADMIN_MESSAGE, LAST_ROLE_MESSAGE, MSP_ADMIN_SYSTEM_ROLE_KEY } from './userRoleFloor';
 
 /**
  * A tiny knex-shaped builder over the arrays above: enough of where / whereIn /
@@ -98,7 +98,9 @@ function trx() {
   return fake;
 }
 
-const ADMIN_ROLE = { role_id: 'role-admin', role_name: 'Admin', msp: true, client: false };
+const ADMIN_ROLE = { role_id: 'role-admin', role_name: 'Admin', msp: true, client: false, system_role_key: MSP_ADMIN_SYSTEM_ROLE_KEY };
+// A role manager can create this: same name, same flags, no key.
+const FAKE_ADMIN_ROLE = { role_id: 'role-fake-admin', role_name: 'Admin', msp: true, client: false, system_role_key: null };
 const TECH_ROLE = { role_id: 'role-tech', role_name: 'Technician', msp: true, client: false };
 const PORTAL_ROLE = { role_id: 'role-portal', role_name: 'Client', msp: false, client: true };
 
@@ -331,6 +333,53 @@ describe('invariant 2: a user keeps at least one role', () => {
       roleIds: [],
     });
 
+    expect(result).toEqual({ ok: true });
+  });
+});
+
+describe('spoofed Admin role (alga-2026-0003730)', () => {
+  const SECOND_USER = { user_id: 'user-2', user_type: 'internal', is_inactive: false };
+
+  function seedSpoof() {
+    world.users = [SOLE_ADMIN, SECOND_USER];
+    world.user_roles = [
+      { user_id: 'user-1', role_id: 'role-admin' },
+      { user_id: 'user-2', role_id: 'role-fake-admin' },
+    ];
+    world.roles = [ADMIN_ROLE, FAKE_ADMIN_ROLE, TECH_ROLE, PORTAL_ROLE];
+  }
+
+  it('does not count a keyless "Admin" holder when the real admin loses the role', async () => {
+    seedSpoof();
+    const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'remove_roles', userId: 'user-1', roleIds: ['role-admin'] });
+    expect(result).toEqual({ ok: false, violation: 'last_msp_admin', message: LAST_MSP_ADMIN_MESSAGE });
+  });
+
+  it('does not count it when the real admin has roles set to exclude the admin role', async () => {
+    seedSpoof();
+    const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'set_roles', userId: 'user-1', roleIds: ['role-tech'] });
+    expect(result).toEqual({ ok: false, violation: 'last_msp_admin', message: LAST_MSP_ADMIN_MESSAGE });
+  });
+
+  it('does not count it when the real admin is deactivated', async () => {
+    seedSpoof();
+    const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'deactivate_user', userId: 'user-1' });
+    expect(result).toEqual({ ok: false, violation: 'last_msp_admin', message: LAST_MSP_ADMIN_MESSAGE });
+  });
+
+  it('allows the change when a second user holds the keyed role', async () => {
+    seedSpoof();
+    world.user_roles[1] = { user_id: 'user-2', role_id: 'role-admin' };
+    world.user_roles.push({ user_id: 'user-1', role_id: 'role-tech' });
+    const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'remove_roles', userId: 'user-1', roleIds: ['role-admin'] });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it('does not apply the floor when no role in the tenant carries the key', async () => {
+    seedSpoof();
+    world.roles = [{ ...ADMIN_ROLE, system_role_key: null }, FAKE_ADMIN_ROLE, TECH_ROLE];
+    world.user_roles.push({ user_id: 'user-1', role_id: 'role-tech' });
+    const result = await assertUserRoleFloor(trx(), 'tenant-1', { kind: 'remove_roles', userId: 'user-1', roleIds: ['role-admin'] });
     expect(result).toEqual({ ok: true });
   });
 });

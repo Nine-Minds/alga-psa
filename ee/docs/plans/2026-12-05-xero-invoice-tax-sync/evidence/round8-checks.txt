@@ -1,0 +1,13 @@
+# packages/emulators/xero: npm test
+ Test Files  5 passed (5)
+      Tests  34 passed (34)
+exit 0
+# packages/emulators/xero: tsc --noEmit
+exit 0
+# packages/billing: tsc --noEmit
+billing exit 0
+# packages/db: tsc --noEmit -> exit 0
+# npm run lint:migrations
+migration-lint: change set vs origin/main
+0 violation(s), 0 annotation(s) honoured, 0 undecided, 0 stale annotation(s), 1 file(s) scanned
+# server tsc --noEmit: not run (OOMs on this VM; CI judges it)

@@ -128,6 +128,25 @@ export function getFixedServiceBasisIssue(
   return null;
 }
 
+/** A rejected pricing-basis write, carried to the action boundary as a readable error. */
+export class FixedServiceBasisError extends Error {
+  constructor(
+    readonly issue: FixedServiceBasisIssue | 'pricing_basis_invalid' | 'unit_rate_zero',
+    readonly serviceName: string,
+  ) {
+    super(
+      {
+        quantity_invalid: `Quantity for "${serviceName}" must be zero or greater.`,
+        unit_quantity_not_whole: `Recurring quantity for "${serviceName}" must be a whole number.`,
+        unit_rate_required: `Enter a valid unit rate for "${serviceName}".`,
+        pricing_basis_invalid: 'Choose bundle or recurring unit pricing.',
+        unit_rate_zero: `Enter a price above zero for "${serviceName}", or leave it blank to use the catalog price.`,
+      }[issue],
+    );
+    this.name = 'FixedServiceBasisError';
+  }
+}
+
 /**
  * Split a line base rate across the BUNDLE members only, proportionally to
  * their allocation quantity, with cent remainders handed out by

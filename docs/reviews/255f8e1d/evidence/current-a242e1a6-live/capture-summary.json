@@ -1,0 +1,33 @@
+{
+  "canary": "CANARY-A242-20261201041846",
+  "ticket": "ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+  "relationship": "66cb6b8e-062f-5fd0-a48f-6092b7d5c05c",
+  "startedAt": "2026-12-01T04:18:46.018Z",
+  "results": {
+    "qa": {
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/dashboard",
+      "signedOut": false,
+      "title": "Dashboard | AlgaPSA"
+    },
+    "customerAuthor": {
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/tickets/ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+      "canaryVisibleAfterSend": true,
+      "bodyHasComment": true,
+      "sendError": null,
+      "video": {}
+    },
+    "restricted": {
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/co-management/tickets/96d5fbd6-c264-51a1-98cd-2c9e480cd959/66cb6b8e-062f-5fd0-a48f-6092b7d5c05c/ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+      "titleVisible": false,
+      "canaryVisible": false,
+      "bodySnippet": "AlgaPSA\nHome\nUser Activities\nTickets\nService Requests\nSurveys\nProjects\nClients\nOpportunities\nContacts\nInteractions\nDocuments\nAssets\nPasswords\nInventory\nReports\nTime Management\nBilling\nSchedule\nTechnician Dispatch\nWorkflows\nSystem Monitoring\nExtensions\nSettings\nSupport\nv1.6.20\nHome\nDashboard\n6f14cc2a-866f-51c1-9ce2-d55ca488b1f1\nQuick Create\nRR\n← Tickets\nGrid\nEntry\n#NOTIFY-001\nResolve and close\nAll fields\n\nOpened\n\nNotification Security Customer\nCreated Internally\n\nCreated 2 months ago\n\nUpdated 2 months ago\n\nSTATUS\nStatus\nASSIGNED TO\nNot assigned\nPRIORITY\nPriority\nREPLY STATUS\nNo reply needed\nDUE\nBOARD\nNotification Security\nCATEGORY\nCategory\nTimeline\nOldest first\nEverything (0)\n\nNothing yet. The ticket was opened Sep 26.\n\nCUSTOMER\nNOTHING HERE YET\nContact\n\nNo contact on this ticket\n\nClient\nNS\nNotification Security Customer\nLocation\nNo location specified\nCo-managed\nResponsible\nNotification Security Sponsor\nMSP assignment\nRestricted ticket\nService level\n\nNo service level is being tracked for this ticket yet.\n\nCalls and emails"
+    },
+    "visible": {
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/co-management/tickets/96d5fbd6-c264-51a1-98cd-2c9e480cd959/66cb6b8e-062f-5fd0-a48f-6092b7d5c05c/ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+      "titleVisible": true,
+      "canaryVisible": true,
+      "bodySnippet": "AlgaPSA\nHome\nUser Activities\nTickets\nService Requests\nSurveys\nProjects\nClients\nOpportunities\nContacts\nInteractions\nDocuments\nAssets\nPasswords\nInventory\nReports\nTime Management\nBilling\nSchedule\nTechnician Dispatch\nWorkflows\nSystem Monitoring\nExtensions\nSettings\nSupport\nv1.6.20\nHome\nDashboard\n6f14cc2a-866f-51c1-9ce2-d55ca488b1f1\nQuick Create\nVR\n← Tickets\nGrid\nEntry\nFixture restricted title\n#NOTIFY-001Fixture restricted title\nResolve and close\nAll fields\n\nOpened\n\nNotification Security Customer\nCreated Internally\n\nCreated 2 months ago\n\nUpdated 2 months ago\n\nSTATUS\nStatus\nASSIGNED TO\nNot assigned\nPRIORITY\nPriority\nREPLY STATUS\nNo reply needed\nDUE\nBOARD\nNotification Security\nCATEGORY\nCategory\nTimeline\nOldest first\nEverything (1)\nReplies (1)\nTODAY\nCA\n\nCustomer Admin (Notification Security Customer)\n\nShared IT\nNov 30, 11:19 PM\n\nShared IT verification CANARY-A242-20261201041846. Restricted sponsors must never receive this comment body or the hidden ticket title. This is the customer-authorized shared reply for the notification redaction walkthrough.\n\nCUSTOMER\nNOTHING HERE YET\nContact\n\nNo contact on this ticket\n\nClient\nNS\nNotification Security Customer\nLocation\nNo location specified\nCo-managed\nResponsible\nNotification Security Sponsor\nMSP assignment\nThe assigned MSP collaborator is no longer available.\nService level\n\nNo service level is being tracked for this ticket yet.\n\nCalls and emails"
+    }
+  },
+  "finishedAt": "2026-12-01T04:20:51.503Z"
+}

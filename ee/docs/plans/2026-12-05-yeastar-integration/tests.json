@@ -1,0 +1,13 @@
+[
+  { "id": "T001", "description": "Unit: signature verifier accepts a known-good Base64 HMAC vector and rejects a tampered body, wrong secret and missing header", "implemented": true, "featureIds": ["F009"] },
+  { "id": "T002", "description": "Unit: 30012 payloads (inbound answered, inbound to voicemail, inbound abandoned, outbound, internal) map to the expected CanonicalCallRecord or are skipped; msg as string and as object", "implemented": true, "featureIds": ["F011", "F014"] },
+  { "id": "T003", "description": "Unit: token client refreshes before expiry, falls back to get_token when the refresh token is rejected, and concurrent callers share one refresh", "implemented": true, "featureIds": ["F005", "F006"] },
+  { "id": "T004", "description": "Unit: base URL validation rejects non-http(s) and disallowed hosts", "implemented": true, "featureIds": ["F004"] },
+  { "id": "T005", "description": "Route: unknown tenant, inactive provider, tier below pro and CE each refuse without enqueuing; test event returns 200 and marks the webhook verified", "implemented": true, "featureIds": ["F008", "F010", "F012", "F013"] },
+  { "id": "T006", "description": "Integration (DB): a signed 30012 creates one telephony_call_records row and a Call interaction matched to the contact; redelivery creates no duplicate", "implemented": true, "featureIds": ["F014"] },
+  { "id": "T007", "description": "Integration (DB): a call with a recording gets a recording artifact and document; a failing PBX download leaves the call intact and the artifact unavailable", "implemented": true, "featureIds": ["F017"] },
+  { "id": "T008", "description": "Unit: 30011 ring for a mapped extension broadcasts a card to that user only; unmapped extension broadcasts nothing", "implemented": true, "featureIds": ["F015", "F016"] },
+  { "id": "T009", "description": "Integration (DB): dial from a ticket calls call/dial with the user's extension, and the resulting outbound 30012 is linked to that ticket; a user without permission or extension is refused", "implemented": true, "featureIds": ["F018", "F019"] },
+  { "id": "T010", "description": "Emulator E2E: connect with emulator credentials, pass Test, receive a signed call, and see the interaction in the UI; emulator token count stays at or below 8", "implemented": true, "featureIds": ["F007", "F020", "F022"] },
+  { "id": "T011", "description": "Unit: provider registry and EE loader expose yeastar with the PBX_TELEPHONY tier requirement", "implemented": true, "featureIds": ["F002", "F003"] }
+]

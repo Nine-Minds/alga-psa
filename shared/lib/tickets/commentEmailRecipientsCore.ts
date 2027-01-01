@@ -155,6 +155,15 @@ export function readCommentEmailRecipients(metadata: unknown): CommentEmailRecip
   return { cc, bcc };
 }
 
+/**
+ * Reads `metadata.closes_ticket` off a comment row, tolerating jsonb strings. The flag says the
+ * comment was written to close the ticket: its own comment email is suppressed, so the Ticket
+ * Closed email is the only message that can carry its text, files, inline images and one-off
+ * Cc/Bcc.
+ */
+export function readCommentClosesTicket(metadata: unknown): boolean {
+  return parseMetadata(metadata)?.closes_ticket === true;
+}
 
 /**
  * Removes `email_recipients.bcc` from a comment's metadata. Client-portal

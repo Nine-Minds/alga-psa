@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { runCoManagedProvisioningStep, finalizeCoManagedProvisioning, type CoManagedProvisioningOperation } from '@alga-psa/co-managed';
-import { seedBoardTicketStatusesFromStandards } from '@alga-psa/shared/lib/boardTicketDefaults.js';
+import { createBoardRecord } from '@alga-psa/shared/lib/tickets/boardCreateCore.js';
 import { createTenantInDB, setupTenantDataInDB, type CoManagedBootstrapOperation } from './tenant-operations.js';
 import { runOnboardingSeeds } from './onboarding-seeds-operations.js';
 import type { TenantBootstrapLog } from './tenant-bootstrap-context.js';
@@ -28,16 +28,25 @@ export async function bootstrapCoManagedWorkspace(db: Knex, sponsorTenant: strin
     const tenant = operation.customer_tenant;
     const customer = tenantDb(trx, tenant);
     await setupTenantDataInDB({ tenantId: tenant, clientId: operation.customer_client_id }, { transaction: trx, log });
-    await customer.table('boards').insert({ tenant, board_id: operation.customer_board_id,
-      board_name: 'Service Desk', is_default: true, is_inactive: false });
-    const statuses = await seedBoardTicketStatusesFromStandards(trx, tenant, operation.customer_board_id, null);
-    if (!statuses) throw new Error('Standard ticket statuses must be installed before provisioning a customer workspace');
+    // The workspace's priorities are written before its board, because the one board create
+    // settles the board's default priority from them (R7 of ee/plans/2026-11-21-itil-remediation).
     const priorities = await customer.table('standard_priorities').where({ item_type: 'ticket', is_itil_standard: false }).orderBy('order_number');
     if (!priorities.length) throw new Error('Standard ticket priorities must be installed before provisioning a customer workspace');
     await customer.table('priorities').insert(priorities.map(priority => ({ tenant,
       priority_name: priority.priority_name, order_number: priority.order_number, color: priority.color,
       item_type: 'ticket', created_by: null,
     })));
+    // F111: one board create. A provisioned Service Desk is the board the settings screen would
+    // make — its kind, its standard statuses and its default priority — because it goes through
+    // the same core; this runtime cannot import @alga-psa/tickets, so it calls the core in shared.
+    const board = await createBoardRecord(trx, tenant, { userId: null }, {
+      board_id: operation.customer_board_id, board_name: 'Service Desk', is_default: true,
+      is_inactive: false, category_type: 'custom', priority_type: 'custom',
+    });
+    if (!await customer.table('statuses').where({ board_id: operation.customer_board_id, status_type: 'ticket' }).first('status_id')) {
+      throw new Error('Standard ticket statuses must be installed before provisioning a customer workspace');
+    }
+    if (!board.default_priority_id) throw new Error('The provisioned board has no default ticket priority');
     await customer.table('next_number').insert({ tenant, entity_type: 'TICKET', prefix: '', padding_length: 6,
       last_number: 0, initial_value: 1 }).onConflict(['tenant', 'entity_type']).ignore();
     await customer.table('contacts').insert({ tenant, client_id: operation.customer_client_id,

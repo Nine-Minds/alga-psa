@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const actions = vi.hoisted(() => ({ enable: vi.fn(), options: vi.fn(), choices: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
 }));
 vi.mock('@/lib/actions/coManagedSeatActions', () => ({
@@ -132,7 +133,7 @@ describe('shape chooser', () => {
       { contactId: 'c-zoe', name: 'Zoe New', email: 'zoe@s34-review.example', blocker: null },
     ]);
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a contact' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Add new contact/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /New contact/ }));
     expect(quickAdd.props).toMatchObject({ isOpen: true, selectedClientId: 'c1' });
     fireEvent.click(await screen.findByRole('button', { name: 'Create Zoe' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Zoe New/ })).toBeInTheDocument());
@@ -145,7 +146,7 @@ describe('shape chooser', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Seat/ }));
     actions.choices.mockResolvedValue([{ contactId: 'c-zoe', name: 'Zoe New', email: null, blocker: 'NO_EMAIL' }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a contact' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Add new contact/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /New contact/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Create Zoe' }));
     expect(await screen.findByText('Zoe New was added but has no email address, so they cannot be invited yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enable seats' })).toBeDisabled();

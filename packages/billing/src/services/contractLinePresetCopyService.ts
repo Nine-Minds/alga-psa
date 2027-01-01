@@ -15,7 +15,10 @@ import {
     IContractLineFixedConfig,
     IContractLineServiceConfiguration,
     IUser,
+    IUserWithRoles,
 } from '@alga-psa/types';
+import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getContractLineBillingCycle, type RequestedBillingProfiles } from '@shared/billingClients/clientCadenceLineFrequency';
 import { resolveRecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 import ContractLine from '../models/contractLine';
@@ -31,6 +34,9 @@ import { ContractLineServiceConfigurationService } from './contractLineServiceCo
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBasis';
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -85,11 +91,12 @@ export async function captureCopiedLineAnalytics(
  */
 export async function copyPresetLinesInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     entries: Array<{ preset_id: string; overrides?: ContractLinePresetCopyOverrides }>,
     analyticsSink: ContractLineCopiedAnalytics[],
+    profiles?: RequestedBillingProfiles,
 ): Promise<string[]> {
     const contractLineIds: string[] = [];
     for (const entry of entries) {
@@ -98,7 +105,7 @@ export async function copyPresetLinesInTransaction(
         try {
             contractLineIds.push(
                 await copyPresetToContractLineInTransaction(
-                    trx, user, tenantId, contractId, presetId, entry.overrides, analyticsSink,
+                    trx, user, tenantId, contractId, presetId, entry.overrides, analyticsSink, profiles,
                 ),
             );
         } catch (error) {
@@ -124,8 +131,11 @@ export function assertNonNegativeRate(value: number | string | null | undefined,
 
 /** Per-contract overrides applied while copying a preset into a contract line. */
 export type ContractLinePresetCopyOverrides = {
+    divergent_frequency_resolution?: DivergentFrequencyResolution;
+    /** Name of the new line; the preset's name when absent. */
+    contract_line_name?: string;
     base_rate?: number | null;
-    services?: Record<string, { custom_rate?: number }>;
+    services?: Record<string, { custom_rate?: number; quantity?: number }>;
     minimum_billable_time?: number;
     round_up_to_nearest?: number;
     cadence_owner?: CadenceOwner;
@@ -138,13 +148,13 @@ export type ContractLinePresetCopyOverrides = {
  * The preset copy itself, on a caller-owned transaction, so a flow that must
  * also write the contract header and its client assignment atomically (the
  * quick-add contract save) commits the lines with them instead of leaving a
- * half-built contract behind. Authorization and error mapping belong to the
- * caller; `copyPresetToContractLine` (contractLinePresetActions) is the
- * standalone action wrapper.
+ * half-built contract behind. Billing permission and error mapping belong to
+ * the caller; client scope is checked here before reading the destination's
+ * schedule. `copyPresetToContractLine` is the standalone action wrapper.
  */
 export async function copyPresetToContractLineInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     presetId: string,
@@ -156,7 +166,11 @@ export async function copyPresetToContractLineInTransaction(
      * else in the transaction can still refuse.
      */
     analyticsSink?: ContractLineCopiedAnalytics[],
+    /** They decide the billing cycle the preset's rate is compared with. */
+    profiles?: RequestedBillingProfiles,
 ): Promise<string> {
+    await lockTenantBilling(trx, tenantId);
+    await assertContractClientScope(trx, tenantId, user, contractId);
     // Recurring rates come from overrides, preset services and the preset
     // fixed config; reject a negative value at any of those sources.
     assertNonNegativeRate(overrides?.base_rate, 'Base rate');
@@ -190,9 +204,16 @@ export async function copyPresetToContractLineInTransaction(
         preset.contract_line_type === 'Fixed'
             ? await ContractLinePresetFixedConfig.getByPresetId(trx, presetId)
             : null;
+    const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+        sourceBillingFrequency: preset.billing_frequency,
+        authoredRate: overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig?.base_rate,
+        clientBillingCycle: await getContractLineBillingCycle(trx, tenantId, contractId, profiles),
+        resolution: overrides?.divergent_frequency_resolution,
+    });
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         lineType: preset.contract_line_type ?? null,
-        cadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+        cadenceOwner: copiedCadence.cadence_owner,
         // The preset's timing is a stored value being copied, not a user choice:
         // a stale advance on an Hourly/Usage preset normalizes to arrears.
         fallbackBillingTiming: preset.billing_timing,
@@ -206,18 +227,18 @@ export async function copyPresetToContractLineInTransaction(
         ? overrides.minimum_billable_time
         : preset.minimum_billable_time !== undefined && preset.minimum_billable_time !== null
             ? preset.minimum_billable_time
-            : 15;
+            : DEFAULT_HOURLY_MINUTES;
 
     const roundUpToNearest = overrides?.round_up_to_nearest !== undefined
         ? overrides.round_up_to_nearest
         : preset.round_up_to_nearest !== undefined && preset.round_up_to_nearest !== null
             ? preset.round_up_to_nearest
-            : 15;
+            : DEFAULT_HOURLY_MINUTES;
 
     const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
-        contract_line_name: preset.preset_name,
+        contract_line_name: overrides?.contract_line_name ?? preset.preset_name,
         contract_line_type: preset.contract_line_type,
-        billing_frequency: preset.billing_frequency,
+        billing_frequency: copiedCadence.billing_frequency ?? preset.billing_frequency,
         billing_timing: recurringAuthoringPolicy.billingTiming,
         cadence_owner: recurringAuthoringPolicy.cadenceOwner,
         service_category: undefined, // Presets don't have service_category
@@ -262,8 +283,32 @@ export async function copyPresetToContractLineInTransaction(
             updated_at: trx.fn.now()
         });
 
-    // 4. Copy services and their configurations
     const presetServices = await ContractLinePresetService.getByPresetId(trx, presetId);
+
+    // 4. Copy type-specific config. Before the services: the line rate decides
+    // whether a bundled service's custom rate is allowed.
+    if (preset.contract_line_type === 'Fixed') {
+        if (presetFixedConfig) {
+            // The line base rate is the bundle total for allocation members only. A
+            // preset whose every service is a per-seat unit has no bundle, so a stale
+            // base rate must not be billed on top of quantity x unit rate.
+            const presetHasBundleService =
+                presetServices.length === 0 || hasBundleFixedService(presetServices);
+            const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
+                contract_line_id: contractLineId,
+                base_rate: !presetHasBundleService
+                    ? null
+                    : overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig.base_rate,
+                enable_proration: recurringAuthoringPolicy.enableProration,
+                billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
+                tenant: tenantId
+            };
+            const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
+            await fixedConfigModel.upsert(fixedConfigData);
+        }
+    }
+
+    // 5. Copy services and their configurations
     console.log(`[copyPresetToContractLine] Found ${presetServices.length} services for preset ${presetId}:`, presetServices);
 
     if (presetServices.length > 0) {
@@ -307,7 +352,7 @@ export async function copyPresetToContractLineInTransaction(
                     : serviceOverride?.custom_rate ?? presetService.custom_rate ?? undefined,
                 quantity: configurationType === 'Usage'
                     ? undefined
-                    : presetService.quantity ?? 1,
+                    : serviceOverride?.quantity ?? presetService.quantity ?? 1,
                 instance_name: undefined,
                 tenant: tenantId
             };
@@ -321,13 +366,13 @@ export async function copyPresetToContractLineInTransaction(
                     ? overrides.minimum_billable_time
                     : preset.minimum_billable_time !== undefined && preset.minimum_billable_time !== null
                         ? preset.minimum_billable_time
-                        : 15;
+                        : DEFAULT_HOURLY_MINUTES;
 
                 const roundUpToNearest = overrides?.round_up_to_nearest !== undefined
                     ? overrides.round_up_to_nearest
                     : preset.round_up_to_nearest !== undefined && preset.round_up_to_nearest !== null
                         ? preset.round_up_to_nearest
-                        : 15;
+                        : DEFAULT_HOURLY_MINUTES;
 
                 typeConfig = {
                     hourly_rate: baseConfig.custom_rate,
@@ -382,28 +427,6 @@ export async function copyPresetToContractLineInTransaction(
         }
     } else {
         console.log(`[copyPresetToContractLine] No services found for preset ${presetId}, skipping service copy`);
-    }
-
-    // 5. Copy type-specific config
-    if (preset.contract_line_type === 'Fixed') {
-        if (presetFixedConfig) {
-            // The line base rate is the bundle total for allocation members only. A
-            // preset whose every service is a per-seat unit has no bundle, so a stale
-            // base rate must not be billed on top of quantity x unit rate.
-            const presetHasBundleService =
-                presetServices.length === 0 || hasBundleFixedService(presetServices);
-            const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
-                contract_line_id: contractLineId,
-                base_rate: !presetHasBundleService
-                    ? null
-                    : overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig.base_rate,
-                enable_proration: recurringAuthoringPolicy.enableProration,
-                billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
-                tenant: tenantId
-            };
-            const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
-            await fixedConfigModel.upsert(fixedConfigData);
-        }
     }
 
     // Track analytics. Deferred to the caller when it has a sink: a line this

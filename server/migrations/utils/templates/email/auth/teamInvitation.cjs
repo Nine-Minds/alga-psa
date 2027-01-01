@@ -7,7 +7,7 @@
  *
  * Auth templates manage their own full HTML (no shared emailLayout wrapper).
  * Locales match the full set supported elsewhere in the product
- * (en, de, es, fr, it, nl, pl, pt, sv) — see @alga-psa/core/i18n/config.
+ * (en, de, es, fr, it, nl, pl, pt, af, sv) — see @alga-psa/core/i18n/config.
  */
 
 const TEMPLATE_NAME = 'team-invitation';
@@ -319,6 +319,25 @@ const COPY = {
     footerSent: 'Este e-mail foi enviado para {{teamMemberName}} como parte da configuração da sua conta {{tenantName}}.',
     footerUnexpected: 'Se você não esperava este convite, pode ignorar este e-mail com segurança.',
     footerCopyright: '© {{currentYear}} {{tenantName}}. Todos os direitos reservados.',
+  },
+  af: {
+    subject: 'U word uitgenooi om by {{tenantName}} op AlgaPSA aan te sluit',
+    title: 'Spanuitnodiging',
+    headerTitle: 'Welkom by die span',
+    headerSubtitle: 'U word uitgenooi om by {{tenantName}} aan te sluit',
+    greeting: 'Hallo {{teamMemberName}},',
+    intro: '{{invitedByName}} het u uitgenooi om by <strong>{{tenantName}}</strong> aan te sluit as <strong>{{roleName}}</strong>. Stel u rekening op om te begin.',
+    infoBoxTitle: 'Wat gebeur volgende?',
+    feature1: '✓ Klik op die knoppie hieronder om u eie wagwoord te stel.',
+    feature2: '✓ Meld aan met u werk-e-posadres en u nuwe wagwoord.',
+    feature3: '✓ Begin dadelik om ondersteuningskaartjies, kliënte en projekte te bestuur.',
+    buttonLabel: 'Stel u rekening op',
+    copyLinkHint: 'Of kopieer hierdie skakel en plak dit in u blaaier:',
+    warningTitle: '⏰ Uitnodiging vir ’n beperkte tyd',
+    warningText: 'Hierdie uitnodigingskakel verval oor <strong>{{expirationTime}}</strong>. Voltooi die opstelling van u rekening voor dan.',
+    footerSent: 'Hierdie e-posboodskap is aan {{teamMemberName}} gestuur as deel van die opstelling van u rekening by {{tenantName}}.',
+    footerUnexpected: 'As u nie hierdie uitnodiging verwag het nie, kan u hierdie e-posboodskap gerus ignoreer.',
+    footerCopyright: '© {{currentYear}} {{tenantName}}. Alle regte voorbehou.',
   },
   sv: {
     subject: 'Du har bjudits in till {{tenantName}} på AlgaPSA',

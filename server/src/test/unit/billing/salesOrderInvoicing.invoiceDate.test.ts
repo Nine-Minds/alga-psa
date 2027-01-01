@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 
-// generateInvoiceForSalesOrder: the date handed to getDueDate and the inserted
-// invoice_date must be the same tenant-local "today" (resolved once per order).
-// The real resolveTenantToday runs against the fake DB below; only the clock
-// (Temporal.Now.instant) is stubbed.
+// generateInvoiceForSalesOrder: invoice_date and due_date come from the real
+// resolveInvoiceDates (resolveTenantToday + resolveInvoiceBillingTerms) running
+// against the fake DB below; only the clock (Temporal.Now.instant) is stubbed.
 
 const mocks = vi.hoisted(() => ({
   settings: undefined as Record<string, unknown> | undefined,
+  clientPaymentTerms: 'net_30' as string | null,
   insertedInvoices: [] as Array<Record<string, any>>,
-  getDueDate: vi.fn(),
 }));
 
 function makeBuilder(table: string) {
@@ -17,10 +16,12 @@ function makeBuilder(table: string) {
     if (table === 'sales_order_lines') {
       return [{ so_line_id: 'l1', service_id: 's1', quantity_ordered: 2, quantity_fulfilled: 0, quantity_invoiced: 0, unit_price: 100 }];
     }
+    if (table === 'service_catalog') return [{ service_id: 's1', service_name: 'Widget Pro' }];
     return [];
   };
   const qb: any = {
     where: () => qb,
+    whereIn: () => qb,
     andWhere: () => qb,
     select: () => qb,
     forUpdate: () => qb,
@@ -35,6 +36,12 @@ function makeBuilder(table: string) {
         return { so_id: 'so-1', so_number: 'SO-1', client_id: 'client-1', currency_code: 'USD', status: 'confirmed', invoice_mode: 'manual' };
       }
       if (table === 'tenant_settings') return mocks.settings ? { settings: mocks.settings } : undefined;
+      if (table === 'clients') {
+        return { client_id: 'client-1', client_name: 'Acme', payment_terms: mocks.clientPaymentTerms, preferred_payment_method: null };
+      }
+      if (table === 'client_billing_profiles') {
+        return { billing_profile_id: 'profile-1', name: 'Default', is_default: true, payment_terms: null, preferred_payment_method: null };
+      }
       return undefined;
     },
     then: (resolve: any, reject: any) => Promise.resolve(rows()).then(resolve, reject),
@@ -61,16 +68,16 @@ vi.mock('@alga-psa/inventory/actions/dropShipActions', () => ({ confirmDropShipS
 vi.mock('../../../../../packages/billing/src/actions/invoiceGeneration', () => ({
   generateInvoiceNumber: vi.fn(async () => 'INV-1'),
 }));
-vi.mock('../../../../../packages/billing/src/actions/billingAndTax', () => ({ getDueDate: mocks.getDueDate }));
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
 }));
 vi.mock('../../../../../packages/billing/src/services/taxService', () => ({ TaxService: class {} }));
+const persistManualInvoiceCharges = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../../../../../packages/billing/src/services/invoiceService', () => ({
   validateSessionAndTenant: vi.fn(async () => ({ session: { user: { id: 'u1' } } })),
   getClientDetails: vi.fn(async () => ({ client_id: 'client-1', client_name: 'Acme' })),
   validateClientBillingEmail: vi.fn(async () => ({ valid: true })),
-  persistManualInvoiceCharges: vi.fn(async () => undefined),
+  persistManualInvoiceCharges,
   calculateAndDistributeTax: vi.fn(async () => undefined),
   updateInvoiceTotalsAndRecordTransaction: vi.fn(async () => undefined),
 }));
@@ -80,10 +87,8 @@ import { generateInvoiceForSalesOrder } from '../../../../../packages/billing/sr
 describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
   beforeEach(() => {
     mocks.settings = undefined;
+    mocks.clientPaymentTerms = 'net_30';
     mocks.insertedInvoices.length = 0;
-    mocks.getDueDate.mockReset();
-    mocks.getDueDate.mockImplementation(async (_clientId: string, base: string) =>
-      Temporal.PlainDate.from(base).add({ days: 30 }).toString());
     vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-18T22:00:00Z'));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -94,17 +99,31 @@ describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.getDueDate).toHaveBeenCalledTimes(1);
-    expect(mocks.getDueDate).toHaveBeenCalledWith('client-1', '2026-10-19');
-    expect(mocks.insertedInvoices[0].invoice_date).toBe('2026-10-19');
-    expect(mocks.insertedInvoices[0].due_date).toBe('2026-11-18');
+    expect(mocks.insertedInvoices[0]).toMatchObject({
+      invoice_date: '2026-10-19',
+      due_date: '2026-11-18',
+      payment_term_id: 'net_30',
+      payment_term_name: 'Net 30',
+      payment_term_rule: { kind: 'days', days: 30 },
+      payment_term_source: 'client',
+      due_date_overridden: false,
+    });
   });
 
   it('no saved timezone: both use the UTC date', async () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.getDueDate).toHaveBeenCalledWith('client-1', '2026-10-18');
     expect(mocks.insertedInvoices[0].invoice_date).toBe('2026-10-18');
+    expect(mocks.insertedInvoices[0].due_date).toBe('2026-11-17');
+  });
+
+  it('charge description is the catalog item name, not the SO number', async () => {
+    persistManualInvoiceCharges.mockClear();
+    const result = await (generateInvoiceForSalesOrder as any)('so-1');
+
+    expect(result).toMatchObject({ success: true });
+    const items = (persistManualInvoiceCharges.mock.calls[0] as any[])[2];
+    expect(items).toEqual([expect.objectContaining({ service_id: 's1', description: 'Widget Pro' })]);
   });
 });

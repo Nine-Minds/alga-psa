@@ -95,7 +95,7 @@ describe('shared ticket create row mapping', () => {
 
     expect(row.location_id).toBeNull();
     expect(row.assigned_to).toBeNull();
-    expect(row.assigned_team_id).toBeNull();
+    expect(row).not.toHaveProperty('assigned_team_id');
   });
 
   it('ignores arbitrary input keys so generated and non-input columns cannot be supplied', () => {

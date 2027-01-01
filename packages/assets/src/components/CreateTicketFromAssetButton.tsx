@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Asset, IBoard, IPriority, IStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -22,6 +23,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+// The one client-side board/priority rule. Taken from shared, not from @alga-psa/tickets: tickets
+// depends on this package through inventory, so importing it here would close a build cycle.
+import { filterPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardPriorityOptions';
 
 interface CreateTicketFromAssetButtonProps {
     asset: Asset;
@@ -175,7 +179,12 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
         };
     }, [isDialogOpen, board, t]);
 
-    const priorityOptions: SelectOption[] = priorities.map((p) => ({
+    // R3/F097: the dialog offers the priorities of the selected board's family, so it never
+    // suggests a value the create then refuses.
+    const priorityOptions: SelectOption[] = filterPrioritiesForBoard(
+        priorities,
+        boards.find((candidate) => candidate.board_id === board)?.priority_type,
+    ).map((p) => ({
         value: p.priority_id,
         label: p.priority_name
     }));
@@ -253,22 +262,21 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
 
     return (
         <>
-            <Button
+            <CreateButton
                 {...withDataAutomationId({ id: 'create-ticket-button' })}
                 onClick={() => setIsDialogOpen(true)}
                 variant={variant}
                 size={size}
-            >
-                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create Ticket' })}
-            </Button>
+                label={t('createTicketFromAssetButton.actions.open', { defaultValue: 'Add ticket' })}
+            />
 
             <Dialog
                 {...withDataAutomationId({ id: 'create-ticket-dialog' })}
                 isOpen={isDialogOpen}
                 onClose={() => setIsDialogOpen(false)}
-                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create Ticket from Asset' })}
+                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
                 footer={(
-                    <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-2">
+                    <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-toolbar">
                         <Button
                             {...withDataAutomationId({ id: 'cancel-ticket-button' })}
                             variant="outline"
@@ -284,12 +292,12 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                         >
                             {isSubmitting
                                 ? t('createTicketFromAssetButton.actions.creating', { defaultValue: 'Creating...' })
-                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create Ticket' })}
+                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create ticket' })}
                         </Button>
                     </div>
                 )}
             >
-                <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-4">
+                <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-field">
                     <Input
                         {...withDataAutomationId({ id: 'ticket-title-input' })}
                         label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}

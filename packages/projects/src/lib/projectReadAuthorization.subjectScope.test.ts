@@ -51,7 +51,7 @@ vi.mock('../models/project', () => ({
 }));
 
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
-import { assertProjectReadAllowed, createProjectActionDecider, createProjectReadAuthorizer } from './projectReadAuthorization';
+import { assertProjectMutationAllowed, assertProjectReadAllowed, createProjectActionDecider, createProjectReadAuthorizer } from './projectReadAuthorization';
 
 const user = { user_id: 'u1', user_type: 'internal', roles: [] } as unknown as IUserWithRoles;
 const conn = {} as Knex;
@@ -90,11 +90,11 @@ describe('project authorization subject scope', () => {
       const authorize = await createProjectReadAuthorizer(conn, 't1', user, action, apiKeyId);
       for (const [id, allowed] of [['allowed-project', true], ['other-project', apiKeyId !== 'restricted-key']] as const) {
         await expect(decide(project(id))).resolves.toMatchObject({ allowed });
-        await expect(authorize(project(id))).resolves.toBe(allowed);
+        await expect(authorize(project(id))).resolves.toMatchObject({ allowed });
       }
       // No API key can widen the user's own portfolio.
       await expect(decide(project('allowed-project', 'c2'))).resolves.toMatchObject({ allowed: false });
-      await expect(authorize(project('allowed-project', 'c2'))).resolves.toBe(false);
+      await expect(authorize(project('allowed-project', 'c2'))).resolves.toMatchObject({ allowed: false });
     });
   });
 
@@ -107,5 +107,24 @@ describe('project authorization subject scope', () => {
       .resolves.toEqual(project('other-project'));
     await expect(assertProjectReadAllowed(conn, 't1', user, 'other-project'))
       .resolves.toEqual(project('other-project'));
+  });
+
+  it.each(['update', 'delete'] as const)('enforces read and %s rules through the shared mutation guard and real kernel', async (action) => {
+    loadRules.mockResolvedValue([
+      { id: 'portfolio', resource: 'project', action: 'read', templateKey: 'client_portfolio' },
+      { id: 'write-scope', resource: 'project', action, templateKey: 'selected_records', selectedRecordIds: ['allowed-project'] },
+    ]);
+
+    // A readable project still needs the requested action's scope.
+    await expect(assertProjectReadAllowed(conn, 't1', user, 'other-project'))
+      .resolves.toEqual(project('other-project'));
+    await expect(assertProjectMutationAllowed(conn, 't1', user, 'other-project', action))
+      .rejects.toThrow(`Permission denied: Cannot ${action} project`);
+    await expect(assertProjectMutationAllowed(conn, 't1', user, 'allowed-project', action))
+      .resolves.toEqual(project('allowed-project'));
+
+    // Write scope cannot widen the user's tenant-scoped read portfolio.
+    await expect(assertProjectMutationAllowed(conn, 't2', user, 'allowed-project', action))
+      .rejects.toThrow('Permission denied: Cannot read project');
   });
 });

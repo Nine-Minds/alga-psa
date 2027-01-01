@@ -2,9 +2,7 @@
  * Audit sink for Hudu password reveals (F068).
  *
  * Writes to the shared `audit_logs` table via the repo's auditLog util.
- * audit_logs stamps `tenant` from the `app.current_tenant` GUC (BEFORE INSERT
- * trigger) and auditLog SKIPS when the GUC is unset, so we set it
- * transaction-locally first (expiredCreditsHandler precedent). Failures
+ * The owning tenant is supplied explicitly. Failures
  * propagate — the caller fails CLOSED (no audit row ⇒ no value returned).
  * The entry records who/when/which only; it never contains the value.
  */
@@ -25,8 +23,8 @@ export async function writeHuduPasswordRevealAudit(
   params: HuduPasswordRevealAuditParams
 ): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
     await auditLog(trx, {
+      tenant: tenant,
       userId: params.userId,
       operation: 'hudu_password_reveal',
       tableName: 'clients',

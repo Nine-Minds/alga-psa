@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { generateUUID } from '@alga-psa/core';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -43,7 +44,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
   const [technicianId, setTechnicianId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   // One key per opening of the dialog: a retry of the same submission returns the original receipt.
-  const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const [operationId, setOperationId] = useState(() => generateUUID());
 
   // A data source without the group (a ticket of another tenant) has no responsibility to show.
   const visibility = ticketResponsibilityVisibility(responsibility ? state : null);
@@ -59,7 +60,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
   const open = useCallback(() => {
     setNote('');
     setTechnicianId('');
-    setOperationId(crypto.randomUUID());
+    setOperationId(generateUUID());
     setIsOpen(true);
   }, []);
 
@@ -89,7 +90,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
 
   return (
     <>
-      <span className="inline-flex items-center gap-2 flex-shrink-0" id="ticket-responsibility">
+      <span className="inline-flex items-center gap-toolbar flex-shrink-0" id="ticket-responsibility">
         <Badge
           id="ticket-responsibility-chip"
           variant={state.responsibility === 'client_it' ? 'info' : 'default-muted'}
@@ -111,7 +112,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
         title={t('seatResponsibility.handToClientIt', 'Hand to client IT')}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="ticket-hand-to-client-it-cancel" type="button" variant="outline" disabled={isSubmitting} onClick={() => setIsOpen(false)}>
               {t('actions.cancel', 'Cancel')}
             </Button>
@@ -122,7 +123,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('seatResponsibility.handPrompt', "Client IT becomes responsible for this ticket and your SLA timers pause until it comes back. The note is shared with the client's technicians.")}
             </p>

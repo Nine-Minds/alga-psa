@@ -40,16 +40,27 @@ function fixedLine(key: string, assignmentRate: number) {
   } as any;
 }
 
+const periodTiming = (start: string, endExclusive: string) => ({
+  servicePeriodStart: start,
+  servicePeriodEnd: endExclusive,
+  servicePeriodStartExclusive: start,
+  servicePeriodEndExclusive: endExclusive,
+}) as any;
+
 async function resolveRate(
   line: ReturnType<typeof fixedLine>,
   pricingSchedules: ScenarioPricingSchedule[],
+  period: any = timing,
 ) {
   const source = new ScenarioChargeSource({
     scenario: { pricing_schedules: pricingSchedules, assumptions: {} } as any,
     line,
     lineFacts: {} as any,
     client: { client_id: 'client-1' },
-    billingPeriod: { startDate: '2026-11-01', endDate: '2026-12-01' } as any,
+    billingPeriod: {
+      startDate: period.servicePeriodStartExclusive,
+      endDate: period.servicePeriodEndExclusive,
+    } as any,
     timings: {},
     periodIndex: 1,
     taxPorts: {} as any,
@@ -58,7 +69,7 @@ async function resolveRate(
     diagnostics: [],
     run: { poolStates: new Map(), prepaidLedgers: new Map() },
   });
-  const charge = await source.fixed(timing);
+  const charge = await source.fixed(period);
   return {
     effectiveCustomRate: charge!.facts.effectiveCustomRate,
     customRateSource: charge!.facts.customRateSource,
@@ -125,6 +136,53 @@ describe('contract simulator: pricing schedule line scope', () => {
 
     await expect(resolveRate(fixedLine('line-a', 50_000), legacy)).resolves.toEqual({
       effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+  });
+
+  // Scope outranks the effective date, so the operator's shape — one scoped row
+  // plus a later whole-contract row — keeps each line on its own rate.
+  const mixedScopes = [
+    schedule({ contract_line_key: 'line-a', custom_rate: 90_000 }),
+    schedule({ effective_date: '2026-11-23T00:00:00Z', end_date: '2027-01-01T00:00:00Z', custom_rate: 20_000 }),
+  ];
+
+  it('keeps the scoped rate against a NEWER whole-contract row', async () => {
+    await expect(resolveRate(fixedLine('line-a', 50_000), mixedScopes)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), mixedScopes)).resolves.toEqual({
+      effectiveCustomRate: 20_000,
+      customRateSource: 'pricing_schedule',
+    });
+  });
+
+  it('drops a line back to its own rate once a schedule window closes', async () => {
+    const january = periodTiming('2027-01-01', '2027-02-01');
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), mixedScopes, january)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), mixedScopes, january)).resolves.toEqual({
+      effectiveCustomRate: 30_000,
+      customRateSource: 'assignment',
+    });
+  });
+
+  it('lets a null-rate scoped row block an older scoped row on that line alone', async () => {
+    const blocked = [
+      ...mixedScopes,
+      schedule({ effective_date: '2026-11-10T00:00:00Z', custom_rate: null, contract_line_key: 'line-a' }),
+    ];
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), blocked)).resolves.toEqual({
+      effectiveCustomRate: 50_000,
+      customRateSource: 'assignment',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), blocked)).resolves.toEqual({
+      effectiveCustomRate: 20_000,
       customRateSource: 'pricing_schedule',
     });
   });

@@ -38,6 +38,10 @@
       "import": "./src/tickets/registerSlaIntegration.ts",
       "types": "./src/tickets/registerSlaIntegration.ts"
     },
+    "./tickets/registerCommentTimeEntryIntegration": {
+      "import": "./src/tickets/registerCommentTimeEntryIntegration.ts",
+      "types": "./src/tickets/registerCommentTimeEntryIntegration.ts"
+    },
     "./projects": {
       "import": "./src/projects/index.ts",
       "types": "./src/projects/index.ts"
@@ -101,6 +105,10 @@
     "./user-activities/ActivityDrawerProvider": {
       "import": "./src/user-activities/ActivityDrawerProvider.ts",
       "types": "./src/user-activities/ActivityDrawerProvider.ts"
+    },
+    "./referenceData/*": {
+      "import": "./src/referenceData/*.tsx",
+      "types": "./src/referenceData/*.tsx"
     }
   },
   "dependencies": {

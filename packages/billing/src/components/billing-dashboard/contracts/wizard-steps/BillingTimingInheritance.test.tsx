@@ -2,7 +2,8 @@
 import React, { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDefaultContractWizardData } from '../ContractWizard';
+import { buildInitialContractWizardData, createDefaultContractWizardData } from '../ContractWizard';
+import { projectFixedLinesForSubmission } from '../../../../lib/contractWizardFixedLines';
 
 /**
  * Wizard-state semantics of the timing controls: a line with no timing of its own follows the
@@ -41,7 +42,12 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useFormatBillingFrequency: () => (value: string) => value,
 }));
-vi.mock('@alga-psa/core', () => ({ getCurrencySymbol: () => '$', displayCurrencySymbol: () => '$', currencyFractionDigits: () => 2 }));
+vi.mock('@alga-psa/core', () => ({
+  getCurrencySymbol: () => '$',
+  displayCurrencySymbol: () => '$',
+  currencyFractionDigits: () => 2,
+  formatCurrencyFromMinorUnits: (minor: number) => `$${(minor / 100).toFixed(2)}`,
+}));
 vi.mock('../ServiceCatalogPicker', () => ({ ServiceCatalogPicker: () => <div /> }));
 vi.mock('../BillingFrequencyOverrideSelect', () => ({ BillingFrequencyOverrideSelect: () => <div /> }));
 
@@ -50,18 +56,20 @@ const { ProductsStep } = await import('./ProductsStep');
 
 const member = { service_id: 'svc-1', service_name: 'Managed', quantity: 1, pricing_basis: 'bundle' as const };
 
-function Harness() {
-  const [data, setData] = useState<any>({
-    ...createDefaultContractWizardData(),
-    client_id: 'client-1',
-    cadence_owner: 'contract',
-    billing_timing: 'arrears',
-    fixed_lines: [
-      { line_key: 'inherit', enable_proration: false, base_rate: null, services: [member] },
-      { line_key: 'override', enable_proration: false, base_rate: null, services: [member], billing_timing: 'arrears' },
-    ],
-    product_services: [{ service_id: 'prod-1', service_name: 'Licence', quantity: 1 }],
-  });
+function Harness({ initial }: { initial?: any }) {
+  const [data, setData] = useState<any>(
+    initial ?? {
+      ...createDefaultContractWizardData(),
+      client_id: 'client-1',
+      cadence_owner: 'contract',
+      billing_timing: 'arrears',
+      fixed_lines: [
+        { line_key: 'inherit', enable_proration: false, base_rate: null, services: [member] },
+        { line_key: 'override', enable_proration: false, base_rate: null, services: [member], billing_timing: 'arrears' },
+      ],
+      product_services: [{ service_id: 'prod-1', service_name: 'Licence', quantity: 1 }],
+    },
+  );
   const updateData = (patch: any) => setData((prev: any) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }));
   return (
     <>
@@ -73,6 +81,7 @@ function Harness() {
         d: data.billing_timing,
         l: data.fixed_lines.map((l: any) => l.billing_timing ?? null),
         p: data.product_billing_timing ?? null,
+        projected: projectFixedLinesForSubmission(data.fixed_lines).map((l) => l.billing_timing ?? null),
       })}</output>
     </>
   );
@@ -93,7 +102,7 @@ describe('billing timing: inherit vs override', () => {
     expect(screen.getAllByText('Use contract default — in arrears')).toHaveLength(3);
 
     click('set-default-advance');
-    expect(state()).toEqual({ d: 'advance', l: [null, 'arrears'], p: null });
+    expect(state()).toEqual({ d: 'advance', l: [null, 'arrears'], p: null, projected: [null, 'arrears'] });
     // Inherited controls now read advance; the explicit one is untouched.
     expect(screen.getAllByText('Use contract default — in advance')).toHaveLength(3);
     expect(lineSelects().map((el) => el.dataset.value)).toEqual(['inherit', 'arrears', 'inherit']);
@@ -122,5 +131,64 @@ describe('billing timing: inherit vs override', () => {
     expect(state().l[0]).toBe('advance');
     fireEvent.click(optionButtons(':inherit')[0]);
     expect(state().l[0]).toBeNull();
+  });
+
+  it('hydrates resumed draft state so inheriting lines follow Basics default changes while overrides stay pinned', () => {
+    const resumed = buildInitialContractWizardData({
+      contract_id: 'contract-1',
+      is_draft: true,
+      client_id: 'client-1',
+      contract_name: 'Resumed Advance Draft',
+      start_date: '2026-01-01',
+      billing_frequency: 'monthly',
+      currency_code: 'USD',
+      cadence_owner: 'contract',
+      billing_timing: 'advance',
+      enable_proration: false,
+      fixed_lines: [
+        { line_key: 'overridden-arrears', enable_proration: false, base_rate: 10000, services: [member], billing_timing: 'arrears' },
+        { line_key: 'inheriting-advance', enable_proration: false, base_rate: 20000, services: [member], billing_timing: undefined },
+      ],
+      product_services: [{ service_id: 'prod-1', service_name: 'Licence', quantity: 1 }],
+      product_billing_timing: undefined,
+      hourly_services: [],
+      usage_services: [],
+    });
+
+    render(<Harness initial={resumed} />);
+    const lineSelects = () => Array.from(document.querySelectorAll('[data-testid$="-billing-timing"]')) as HTMLElement[];
+
+    expect(lineSelects().map((el) => el.dataset.value)).toEqual(['arrears', 'inherit', 'inherit']);
+    expect(screen.getAllByText('Use contract default — in advance')).toHaveLength(3);
+    expect(state()).toEqual({
+      d: 'advance',
+      l: ['arrears', null],
+      p: null,
+      projected: ['arrears', null],
+    });
+
+    // Switch Basics default from advance to arrears: inheriting fixed line & products line follow,
+    // while overridden fixed line remains pinned to arrears.
+    click('set-default-arrears');
+    expect(lineSelects().map((el) => el.dataset.value)).toEqual(['arrears', 'inherit', 'inherit']);
+    expect(screen.getAllByText('Use contract default — in arrears')).toHaveLength(3);
+    expect(state()).toEqual({
+      d: 'arrears',
+      l: ['arrears', null],
+      p: null,
+      projected: ['arrears', null],
+    });
+
+    // Pin products to advance, then switch Basics default back and forth: products override stays pinned.
+    fireEvent.click(document.querySelector('[data-opt="products-billing-timing:advance"]')!);
+    click('set-default-advance');
+    click('set-default-arrears');
+    expect(select('products-billing-timing').dataset.value).toBe('advance');
+    expect(state()).toEqual({
+      d: 'arrears',
+      l: ['arrears', null],
+      p: 'advance',
+      projected: ['arrears', null],
+    });
   });
 });

@@ -154,15 +154,16 @@ test('Inventory Kits command center end-to-end workflow', async ({ page }) => {
     await page.locator('#kits-search').fill('does-not-exist');
     await expect(page.getByText('No kits match those filters.')).toBeVisible();
     await page.locator('#kits-search').fill('');
-    await page.locator('#kits-status-filter').click();
+    await page.locator('#kits-filters-toggle').click();
+    await page.locator('#kits-filter-status').click();
     await page.getByRole('option', { name: 'No BOM' }).click();
     await expect(page.getByText('No kits match those filters.')).toBeVisible();
-    await page.locator('#kits-status-filter').click();
+    await page.locator('#kits-filter-status').click();
     await page.getByRole('option', { name: 'All' }).click();
 
     await page.locator('#kit-create-sales-order-link').click();
     await page.waitForURL(/\/msp\/inventory\/sales-orders\?create=1&service_id=/);
-    await expect(page.getByRole('dialog', { name: 'Add Sales Order' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add sales order' })).toBeVisible();
     await expect(page.locator('#sales-order-line-0')).toContainText(kitName);
     await expect(page.locator('#sales-order-line-0')).toContainText('Calculated from components');
 

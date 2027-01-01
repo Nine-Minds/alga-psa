@@ -92,6 +92,32 @@ export async function resizeCoManagedSeatAllocation(db: Knex, sponsorTenant: str
 }
 
 /**
+ * Grows a full paid seat allocation by one seat from the pool, inside the caller's transaction, so an
+ * invitation can take a free pool seat without a separate resize step.
+ *
+ * Returns false, and writes nothing, when the seat cannot come from the pool: the allocation is not a live
+ * paid seat allocation (a trial-funded one never grows), the pool is lapsed or read-only, or the pool has no
+ * seat available. The caller then refuses as it would have at the allocation's limit.
+ *
+ * Takes the same locks as `readCoManagedSeatAllocationState` (pool, then allocation); the caller normally
+ * already holds them in this transaction, so this adds no new lock order.
+ */
+export async function drawCoManagedSeatFromPool(
+  trx: Knex.Transaction, sponsorTenant: string, allocationId: string,
+): Promise<boolean> {
+  if (!UUID.test(sponsorTenant) || !UUID.test(allocationId)) return false;
+  const { sponsor, entitlement, allocation } = await lockSeatAllocation(trx, sponsorTenant, allocationId);
+  if (!allocation || allocation.state !== 'active' || allocation.funding_source === 'seat_trial') return false;
+  const pool = await poolState(trx, sponsorTenant, entitlement);
+  if (!pool || pool.graceEndsAt || pool.isReadOnly || pool.available < 1) return false;
+  // write-admission: exempt — seat allocation lifecycle owned by licensing; it decides admission rather than being subject to it
+  const grown = await sponsor.table('co_managed_allocations')
+    .where({ allocation_id: allocation.allocation_id, allocation_kind: 'seat', state: 'active' })
+    .update({ seats: trx.raw('seats + 1'), updated_at: trx.fn.now() });
+  return Number(grown) === 1;
+}
+
+/**
  * Returns a seat allocation's seats to the pool.
  *
  * Exactly once: the release is an update-if-not-released, so a replay, a retry or a concurrent

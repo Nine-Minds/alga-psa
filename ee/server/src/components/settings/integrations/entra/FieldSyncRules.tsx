@@ -4,9 +4,12 @@ import React from 'react';
 import { PencilLine } from 'lucide-react';
 import { EntraSection } from './EntraSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsPart, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getEntraConfirmedMappings,
   runEntraPreflight,
@@ -66,6 +69,8 @@ export function FieldSyncRules({
   const [saving, setSaving] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  /** Which of the two saves the message below belongs to, so it stands under that button. */
+  const [feedbackAt, setFeedbackAt] = React.useState<'rules' | 'filter'>('rules');
 
   const [mappings, setMappings] = React.useState<EntraConfirmedMapping[]>([]);
   const [previewClient, setPreviewClient] = React.useState<string>('');
@@ -88,7 +93,9 @@ export function FieldSyncRules({
 
   const saveUserFilter = async () => {
     setFilterSaving(true);
+    setFeedbackAt('filter');
     setError(null);
+    setMessage(null);
     try {
       const result = await updateEntraUserFilterDefaults(userFilter);
       if ('error' in result) setError(result.error || t('integrations.entra.userImportFilter.saveFailed'));
@@ -121,6 +128,7 @@ export function FieldSyncRules({
 
   const handleSave = React.useCallback(async () => {
     setSaving(true);
+    setFeedbackAt('rules');
     setError(null);
     setMessage(null);
     try {
@@ -177,6 +185,7 @@ export function FieldSyncRules({
       return;
     }
     setPreviewBusy(true);
+    setFeedbackAt('rules');
     setError(null);
     setMessage(null);
     try {
@@ -196,6 +205,21 @@ export function FieldSyncRules({
     }
   }, [config, previewClient, t]);
 
+  const feedback = (
+    <>
+      {message ? (
+        <p className="text-sm text-muted-foreground" id="entra-field-sync-message">
+          {message}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="text-sm text-destructive" id="entra-field-sync-error">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
     <EntraSection
       id="entra-field-sync-controls-panel"
@@ -204,67 +228,27 @@ export function FieldSyncRules({
       description={t('integrations.entra.settings.fieldSync.description')}
       action={headerSlot}
     >
-      <div className="space-y-3">
-        {OVERWRITE_RULES.map((option) => (
-          <div
-            key={option.key}
-            className="flex items-start justify-between gap-3 rounded-md border border-border/50 p-3"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{t(option.labelKey)}</p>
-              <p className="text-xs text-muted-foreground">{t(option.descriptionKey)}</p>
-            </div>
-            <Switch
-              id={`entra-field-sync-${option.key}`}
-              checked={Boolean(config[option.key])}
-              onCheckedChange={(value) => setRule(option.key, value)}
-              disabled={saving}
-            />
-          </div>
-        ))}
+      {OVERWRITE_RULES.map((option) => (
+        <SettingsSwitchField
+          key={option.key}
+          id={`entra-field-sync-${option.key}`}
+          checked={Boolean(config[option.key])}
+          onCheckedChange={(value) => setRule(option.key, value)}
+          disabled={saving}
+          label={t(option.labelKey)}
+          help={t(option.descriptionKey)}
+        />
+      ))}
+      <SettingsSwitchField
+        id="entra-field-sync-markInactiveWhenDisabled"
+        checked={config.markInactiveWhenDisabled !== false}
+        onCheckedChange={(value) => setRule('markInactiveWhenDisabled', value)}
+        disabled={saving}
+        label={t('integrations.entra.settings.fieldSync.options.markInactiveWhenDisabled.label')}
+        help={t('integrations.entra.settings.fieldSync.options.markInactiveWhenDisabled.description')}
+      />
 
-        <div className="flex items-start justify-between gap-3 rounded-md border border-border/50 p-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">
-              {t('integrations.entra.settings.fieldSync.options.markInactiveWhenDisabled.label')}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.entra.settings.fieldSync.options.markInactiveWhenDisabled.description')}
-            </p>
-          </div>
-          <Switch
-            id="entra-field-sync-markInactiveWhenDisabled"
-            checked={config.markInactiveWhenDisabled !== false}
-            onCheckedChange={(value) => setRule('markInactiveWhenDisabled', value)}
-            disabled={saving}
-          />
-        </div>
-      </div>
-
-      <div className="mt-5 rounded-md border border-border/60 p-3" id="entra-who-gets-imported-panel">
-        <h3 className="text-sm font-semibold">{t('integrations.entra.userImportFilter.title')}</h3>
-        <p className="mb-3 text-xs text-muted-foreground">{t('integrations.entra.userImportFilter.defaultsDescription', { defaultValue: 'These settings are the defaults for managed tenants. Managed tenants can override them.' })}</p>
-        <div className="space-y-2">
-          {(['memberUsersOnly', 'licensedUsersOnly', 'deactivateExcludedContacts', 'importSharedMailboxes'] as const).map(key => (
-            <label key={key} className="flex items-center gap-2 text-sm">
-              <input id={`entra-user-filter-${key}`} type="checkbox" checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
-              {t(`integrations.entra.userImportFilter.${key}`, { defaultValue: key === 'memberUsersOnly' ? 'Members only' : key === 'licensedUsersOnly' ? 'Licensed users only' : 'Deactivate excluded contacts' })}
-            </label>
-          ))}
-        </div>
-        <div className="mt-3 flex gap-2">
-          <input id="entra-user-filter-pattern-input" className="min-w-0 flex-1 rounded border bg-background px-2 py-1 text-sm" value={patternDraft} onChange={event => setPatternDraft(event.target.value)} placeholder={t('integrations.entra.userImportFilter.patternPlaceholder', { defaultValue: 'Exclusion regular expression' })} />
-          <Button id="entra-user-filter-add-pattern-button" type="button" variant="outline" onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}>{t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}</Button>
-        </div>
-        <ul className="mt-2 space-y-1 text-sm">{userFilter.exclusionPatterns.map(pattern => <li key={pattern} className="flex items-center justify-between"><code>{pattern}</code><button id={`entra-user-filter-remove-pattern-${userFilter.exclusionPatterns.indexOf(pattern)}`} type="button" className="text-destructive" onClick={() => setUserFilter(current => ({ ...current, exclusionPatterns: current.exclusionPatterns.filter(item => item !== pattern) }))}>{t('integrations.entra.userImportFilter.remove', { defaultValue: 'Remove' })}</button></li>)}</ul>
-        <Button id="entra-user-filter-save-button" className="mt-3" type="button" size="sm" disabled={filterSaving} onClick={() => void saveUserFilter()}>{filterSaving ? t('integrations.entra.userImportFilter.saving', { defaultValue: 'Saving…' }) : t('integrations.entra.userImportFilter.save', { defaultValue: 'Save filter' })}</Button>
-      </div>
-
-      {/* Save commits the rules above; the preview is a separate job against a
-          single client. They used to share one `items-end` row, where the
-          picker's floating label pushed its control down and left the save
-          button sitting off the same baseline as everything beside it. */}
-      <div className="mt-4">
+      <SettingsRow>
         <Button
           id="entra-field-sync-save"
           type="button"
@@ -273,47 +257,55 @@ export function FieldSyncRules({
           disabled={saving}
         >
           {saving
-            ? t('integrations.entra.settings.fieldSync.saving')
+            ? t('common:actions.saving')
             : t('integrations.entra.settings.fieldSync.save')}
         </Button>
+      </SettingsRow>
+      {feedbackAt === 'rules' ? feedback : null}
+
+      <div id="entra-who-gets-imported-panel">
+        <SettingsPart
+          title={t('integrations.entra.userImportFilter.title')}
+          help={t('integrations.entra.userImportFilter.defaultsDescription', { defaultValue: 'These settings are the defaults for managed tenants. Managed tenants can override them.' })}
+        >
+          <div className="space-y-2">
+            {(['memberUsersOnly', 'licensedUsersOnly', 'deactivateExcludedContacts', 'importSharedMailboxes'] as const).map(key => (
+              <label key={key} className="flex items-center gap-2 text-sm">
+                <Checkbox id={`entra-user-filter-${key}`} checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
+                {t(`integrations.entra.userImportFilter.${key}`, { defaultValue: key === 'memberUsersOnly' ? 'Members only' : key === 'licensedUsersOnly' ? 'Licensed users only' : 'Deactivate excluded contacts' })}
+              </label>
+            ))}
+          </div>
+          <SettingsRow>
+            <input id="entra-user-filter-pattern-input" className="min-w-0 flex-1 rounded border bg-background px-2 h-control text-sm" value={patternDraft} onChange={event => setPatternDraft(event.target.value)} placeholder={t('integrations.entra.userImportFilter.patternPlaceholder', { defaultValue: 'Exclusion regular expression' })} />
+            <CreateButton
+              id="entra-user-filter-add-pattern-button"
+              type="button"
+              variant="outline"
+              onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setFeedbackAt('filter'); setMessage(null); setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}
+              label={t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}
+            />
+          </SettingsRow>
+          {userFilter.exclusionPatterns.length > 0 ? <ul className="space-y-1 text-sm">{userFilter.exclusionPatterns.map(pattern => <li key={pattern} className="flex items-center justify-between"><Code>{pattern}</Code><button id={`entra-user-filter-remove-pattern-${userFilter.exclusionPatterns.indexOf(pattern)}`} type="button" className="text-destructive" onClick={() => setUserFilter(current => ({ ...current, exclusionPatterns: current.exclusionPatterns.filter(item => item !== pattern) }))}>{t('integrations.entra.userImportFilter.remove', { defaultValue: 'Remove' })}</button></li>)}</ul> : null}
+          <SettingsRow>
+            <Button id="entra-user-filter-save-button" type="button" size="sm" disabled={filterSaving} onClick={() => void saveUserFilter()}>{filterSaving ? t('common:actions.saving') : t('integrations.entra.userImportFilter.save', { defaultValue: 'Save filter' })}</Button>
+          </SettingsRow>
+          {feedbackAt === 'filter' ? feedback : null}
+        </SettingsPart>
       </div>
 
-      {message ? (
-        <p className="mt-2 text-sm text-muted-foreground" id="entra-field-sync-message">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="mt-2 text-sm text-destructive" id="entra-field-sync-error">
-          {error}
-        </p>
-      ) : null}
-
       {showPreview && mappings.length > 0 ? (
-        <div
-          className="mt-4 rounded-md border border-border/60 bg-muted/20 p-3"
-          id="entra-field-sync-preview-panel"
-        >
-          <p className="text-sm font-medium">
-            {t('integrations.entra.settings.fieldSync.previewTitle')}
-          </p>
-          {/* "Preview against [client]" never said what it previewed or how
-              much of it: the answer is the edited rules, one client, nothing
-              written. */}
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t('integrations.entra.settings.fieldSync.previewDescription')}
-          </p>
-
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <div className="w-72">
+        <div id="entra-field-sync-preview-panel">
+          <SettingsPart
+            title={t('integrations.entra.settings.fieldSync.previewTitle')}
+            help={t('integrations.entra.settings.fieldSync.previewDescription')}
+          >
+            <SettingsRow>
               {/* Searchable, because this list is every mapped client and a
                   plain select stops being usable somewhere around thirty. The
                   options are already in memory, so the search is local. */}
               <AsyncSearchableSelect
                 id="entra-field-sync-preview-client"
-                // The component's stacked-form margin, cancelled: this one sits
-                // in a row and has to share a baseline with the button.
-                className="mb-0"
                 label={t('integrations.entra.settings.fieldSync.previewClientLabel')}
                 value={previewClient}
                 onChange={setPreviewClient}
@@ -323,32 +315,30 @@ export function FieldSyncRules({
                 selectedLabel={selectedPreviewClientLabel}
                 disabled={saving || previewBusy}
               />
-            </div>
-            {/* size default, not sm: h-10 matches the picker's height so the two
-                controls in this row are the same object, not two objects that
-                happen to share a bottom edge. */}
-            <Button
-              id="entra-field-sync-preview"
-              type="button"
-              variant="outline"
-              onClick={() => void handlePreviewRules()}
-              disabled={saving || previewBusy || !previewClient}
-            >
-              {previewBusy
-                ? t('integrations.entra.settings.fieldSync.previewing')
-                : t('integrations.entra.settings.fieldSync.preview')}
-            </Button>
-          </div>
+              {/* size default, not sm: it has the picker's height, so the two
+                  controls in this row are the same object, not two objects that
+                  happen to share a bottom edge. */}
+              <Button
+                id="entra-field-sync-preview"
+                type="button"
+                variant="outline"
+                onClick={() => void handlePreviewRules()}
+                disabled={saving || previewBusy || !previewClient}
+              >
+                {previewBusy
+                  ? t('integrations.entra.settings.fieldSync.previewing')
+                  : t('integrations.entra.settings.fieldSync.preview')}
+              </Button>
+            </SettingsRow>
 
-          {preview ? (
-            <div className="mt-3">
+            {preview ? (
               <ContactPreflightReport
                 report={preview}
                 onRecheck={() => void handlePreviewRules()}
                 rechecking={previewBusy}
               />
-            </div>
-          ) : null}
+            ) : null}
+          </SettingsPart>
         </div>
       ) : null}
     </EntraSection>

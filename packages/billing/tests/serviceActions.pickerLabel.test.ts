@@ -94,6 +94,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
+vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
+  hasCommercialReadPermission: vi.fn(async () => true),
+  COMMERCIAL_READ_DENIED_MESSAGE: 'Permission denied: commercial read',
+}));
+
+vi.mock('../src/lib/catalog/priceBooks', () => ({
+  activateDuePriceBookItems: vi.fn(async () => 0),
+}));
+
 describe('searchServiceCatalogForPicker label (product_category)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -128,6 +137,6 @@ describe('searchServiceCatalogForPicker label (product_category)', () => {
       value: '%GRP2614%',
     });
     expect(currentState.selected).toContain('sc.product_category as product_category');
-    expect(result.items[0]?.product_category).toBe('Grandstream GRP2614');
+    expect((result as { items: Array<{ product_category?: string | null }> }).items[0]?.product_category).toBe('Grandstream GRP2614');
   });
 });

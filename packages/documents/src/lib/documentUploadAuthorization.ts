@@ -17,6 +17,10 @@ export interface DocumentUploadAuthorizationOptions extends DocumentUploadTarget
 }
 
 /**
+ * A named target is always authorized: `document:create` alone never permits attaching to a record. The check is
+ * `assertAuthorizedAssociationTarget` (existence, target update permission, the portal user's own client, record
+ * scope), reached through `canUploadDocument`; do not add a path that returns before it.
+ *
  * Resolves with `null` when `user` may upload to the target, or the same permission error
  * `uploadDocument` has always returned. A comment-attachment draft the user may not write to
  * throws `Permission denied: Cannot attach files to this ticket` (an authorization throw, which
@@ -29,14 +33,22 @@ export async function assertDocumentUploadAllowed(
   knex: Knex,
   options: DocumentUploadAuthorizationOptions,
 ): Promise<ActionPermissionError | null> {
-  // Keep the draft-specific refusal ahead of the shared target check, which
-  // also requires ticket:update but reports a general document denial.
-  if (options.commentAttachmentDraft &&
-      (!options.ticketId || !await hasPermission(user, 'ticket', 'update') ||
-       !await canWriteAttachmentTicket(knex, tenant, user.user_id, options.ticketId))) {
-    throw new Error('Permission denied: Cannot attach files to this ticket');
+  if (options.commentAttachmentDraft) {
+    if (options.ticketId) {
+      if (!await hasPermission(user, 'ticket', 'update') ||
+          !await canWriteAttachmentTicket(knex, tenant, user.user_id, options.ticketId)) {
+        throw new Error('Permission denied: Cannot attach files to this ticket');
+      }
+    } else if (options.projectTaskId) {
+      const canWriteTaskComment = await hasPermission(user, 'project_task', 'create') ||
+        await hasPermission(user, 'project_task', 'update');
+      if (!canWriteTaskComment) throw new Error('Permission denied: Cannot attach files to this project task');
+    } else {
+      throw new Error('Comment attachment drafts require a ticket or project task');
+    }
   }
 
+  // Mandatory for every target: it refuses a missing record, another client's record and a missing update grant.
   if (!await canUploadDocument(user, options)) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }

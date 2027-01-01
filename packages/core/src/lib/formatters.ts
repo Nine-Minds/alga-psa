@@ -204,6 +204,15 @@ export function minorUnitsToPlainDecimalText(value: number, locale: string = 'en
   return rounded < 0 ? `-${unsigned}` : unsigned;
 }
 
+/** Plain export rate text preserving fractional minor units up to the target's price precision. */
+export function minorUnitsToUnitPriceText(value: number, currency: string, maxFractionDigits: number): string {
+  return new Intl.NumberFormat('en-US', {
+    useGrouping: false,
+    minimumFractionDigits: Math.min(currencyFractionDigits(currency), maxFractionDigits),
+    maximumFractionDigits: maxFractionDigits,
+  }).format(fromMinorUnits(value, 'en-US', currency));
+}
+
 /**
  * Format a date as a string
  * @param date The date to format

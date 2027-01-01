@@ -9,12 +9,14 @@ import {
   setTicketLinkBillingAction
 } from '../actions/projectTaskActions';
 import { ITicketListFilters } from '@alga-psa/types';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Link, Lock, Plus, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
+import { Link, Lock, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -23,7 +25,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -126,10 +128,14 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   const [selectedPriority, setSelectedPriority] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9: every id de-duplicated out of the list above, mapped to the representative that stands for
+  // the same standard category, so a ticket on another ITIL board still matches the filter.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [ticketStatuses, setTicketStatuses] = useState<IStatus[]>([]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
-    { value: 'all', label: linkT('allPriorities', 'All Priorities') }
+    { value: 'all', label: linkT('allPriorities', 'All priorities') }
   ]);
   const [boardFilterState, setBoardFilterState] = useState<'active' | 'inactive' | 'all'>('all');
   const [clientOptions, setClientOptions] = useState<SelectOption[]>([]);
@@ -140,7 +146,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   // Status IDs belong to individual boards; the filter represents a name
   // so identically named statuses match tickets across all selected boards.
   const statusOptions: SelectOption[] = [
-    { value: 'all', label: linkT('allStatuses', 'All Statuses') },
+    { value: 'all', label: linkT('allStatuses', 'All statuses') },
     ...Array.from(new Set(scopedStatuses.map(status => status.name))).map(name => ({
       value: `status:${name}`,
       label: name,
@@ -268,8 +274,16 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       if (isReturnedActionError(fetchedCategories)) {
         handleError(getErrorMessage(fetchedCategories));
         setCategories([]);
+        setCategoryAliases({});
+        setRetainedCategoryAliases({});
       } else {
-        setCategories(fetchedCategories || []);
+        // R9/D10: this filter spans boards, and every ITIL board owns its own copy of each
+        // standard category (D9), so "Hardware" is listed once and the aliases keep a ticket
+        // holding another board's copy matching it.
+        const deduped = standardCategoryFilterOptions(fetchedCategories || []);
+        setCategories(deduped.categories);
+        setCategoryAliases(deduped.aliases);
+        setRetainedCategoryAliases(deduped.retainedAliases);
       }
       setBoards(fetchedBoards || []);
       const fetchedStatuses: IStatus[] = statuses || [];
@@ -281,7 +295,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       
       setTicketStatuses(fetchedStatuses);
 
-      const defaultPriority = { value: 'all', label: linkT('allPriorities', 'All Priorities') };
+      const defaultPriority = { value: 'all', label: linkT('allPriorities', 'All priorities') };
       setPriorityOptions([
         defaultPriority,
         ...(priorities || []).map((priority): SelectOption => ({
@@ -296,7 +310,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       setCategories([]);
       setBoards([]);
       setTicketStatuses([]);
-      setPriorityOptions([{ value: 'all', label: linkT('allPriorities', 'All Priorities') }]);
+      setPriorityOptions([{ value: 'all', label: linkT('allPriorities', 'All priorities') }]);
     }
   };
 
@@ -353,8 +367,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
 
       const matchesSearch = searchTerms.every(term => searchableText.includes(term));
       
-      const matchesCategory = selectedCategories.length === 0 || 
-        (ticket.category_id && selectedCategories.includes(ticket.category_id));
+      const matchesCategory = selectedCategories.length === 0 ||
+        [ticket.category_id, ticket.subcategory_id].some(categoryId =>
+          matchesStandardCategoryFilter(categoryId, selectedCategories, categoryAliases, retainedCategoryAliases));
       
       const matchesUser = !selectedUser || 
         ticket.assigned_to === selectedUser;
@@ -636,10 +651,10 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   };
 
   return (
-    <div className="mt-6">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold">{linkT('title', 'Associated Tickets')}</h3>
-        <div className="flex space-x-2">
+    <div className="mt-field">
+      <div className="flex items-center justify-between mb-head">
+        <h3 className="font-semibold">{linkT('title', 'Associated tickets')}</h3>
+        <div className="flex space-x-toolbar">
           <Button
             id="show-link-dialog-button"
             type="button"
@@ -653,23 +668,20 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             className="flex items-center"
           >
             <Link className="h-4 w-4 mr-1" />
-            {linkT('linkTicket', 'Link Ticket')}
+            {linkT('linkTicket', 'Link ticket')}
           </Button>
-          <Button
+          <CreateButton
             id="show-create-dialog-button"
             type="button"
             variant="soft"
             onClick={handleCreateTicket}
-            className="flex items-center"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            {linkT('createTicket', 'Create Ticket')}
-          </Button>
+            label={linkT('createTicket', 'Add ticket')}
+          />
         </div>
       </div>
 
 
-      <div className="space-y-2">
+      <div className="space-y-board-card">
         {(taskTicketLinks || []).map((link): React.JSX.Element => (
           <div key={link.link_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
             <div className="flex flex-col">
@@ -691,7 +703,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                 </span>
               )}
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               {link.bill_under_project === false && (
                 <span className="text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-700">
                   {linkT('billingOffBadge', 'Billed at client level')}
@@ -743,15 +755,15 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
         <Dialog
           isOpen={showLinkTicketDialog}
           onClose={() => setShowLinkTicketDialog(false)}
-          title={linkT('linkExistingTitle', 'Link Existing Ticket')}
+          title={linkT('linkExistingTitle', 'Link existing ticket')}
           className="max-w-xl"
           footer={
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button id="cancel-link-dialog-button" variant="ghost" onClick={() => setShowLinkTicketDialog(false)}>
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
               <Button id="confirm-link-button" onClick={onLinkTicket} disabled={!selectedTicketId}>
-                {linkT('linkTicket', 'Link Ticket')}
+                {linkT('linkTicket', 'Link ticket')}
               </Button>
             </div>
           }
@@ -759,15 +771,16 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           <DialogContent>
             <div className="relative">
               <div className="[&_select]:z-[200] [&_[role=listbox]]:z-[200] [&_[role=presentation]]:z-[200] [&_.radix-select-content]:z-[200] [&_.radix-select-portal]:z-[200] [&_.radix-select-viewport]:z-[200]">
-                  <div className="space-y-4">
+                  <div className="space-y-field">
                     {/* Top Section - Search and Category on same line */}
-                    <div className="flex gap-4">
+                    <div className="flex gap-toolbar">
                       <div className="flex-1">
-                        <Input
+                        <SearchInput
                           placeholder={linkT('searchTicketsPlaceholder', 'Search tickets...')}
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="w-full"
+                          onClear={() => setSearchTerm('')}
+                          className="w-full text-sm"
                         />
                       </div>
                       <div className="flex-1">
@@ -783,11 +796,11 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </div>
 
                     {/* Rest of the filters */}
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                      <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-x-field gap-y-field">
+                      <div className="space-y-field">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            {linkT('assignedToLabel', 'Assigned To')}
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
+                            {linkT('assignedToLabel', 'Assigned to')}
                           </label>
                           <UserPicker
                             value={selectedUser}
@@ -798,7 +811,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('boardLabel', 'Board')}
                           </label>
                           <BoardPicker
@@ -812,38 +825,38 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                         </div>
                       </div>
 
-                      <div className="space-y-4">
+                      <div className="space-y-field">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('statusLabel', 'Status')}
                           </label>
                           <CustomSelect
                             value={selectedTicketStatus}
                             onValueChange={setSelectedTicketStatus}
                             options={statusOptions}
-                            placeholder={linkT('allStatuses', 'All Statuses')}
+                            placeholder={linkT('allStatuses', 'All statuses')}
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('priorityLabel', 'Priority')}
                           </label>
                           <CustomSelect
                             value={selectedPriority}
                             onValueChange={setSelectedPriority}
                             options={priorityOptions}
-                            placeholder={linkT('allPriorities', 'All Priorities')}
+                            placeholder={linkT('allPriorities', 'All priorities')}
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* Active Filters */}
-                    <div className="mt-4 mb-2">
+                    <div className="mt-block mb-2">
                       {(searchTerm || selectedCategories.length > 0 || selectedUser || 
                         selectedBoard || selectedTicketStatus !== 'all' || 
                         (selectedPriority && selectedPriority !== 'all')) && (
-                        <div className="flex flex-wrap gap-2 mb-4">
+                        <div className="flex flex-wrap gap-toolbar mb-head">
                           {searchTerm && (
                             <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                               {linkT('searchFilterLabel', 'Search: {{value}}', { value: searchTerm })}
@@ -919,13 +932,13 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                       checked={billUnderProject}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBillUnderProject(e.target.checked)}
                       label={linkT('billUnderProjectLabel', "Bill this ticket's time as project time")}
-                      containerClassName="mt-4"
+                      containerClassName="mt-field"
                     />
 
                     {/* Tickets Dropdown */}
-                    <div className="mt-6">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {linkT('selectTicket', 'Select Ticket')}
+                    <div className="mt-field">
+                      <label className="block text-sm font-medium text-gray-700 mb-label">
+                        {linkT('selectTicket', 'Select ticket')}
                       </label>
                       <TicketSelect
                         value={selectedTicketId}

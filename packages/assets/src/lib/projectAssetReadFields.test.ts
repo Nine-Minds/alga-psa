@@ -145,6 +145,56 @@ describe('projectAssetReadFields', () => {
       client_id: 'client-1',
     });
   });
+
+  it('strips derived owner, holder, and physical_location when their source fields are redacted', () => {
+    const record = {
+      asset_id: 'a1',
+      name: 'Laptop',
+      ownership: 'client',
+      client_id: 'c1',
+      client_name: 'Acme',
+      owner: { kind: 'client', client_id: 'c1', name: 'Acme' },
+      holder_kind: 'contact',
+      holder_id: 'ct1',
+      contact_name_id: 'ct1',
+      contact_name: 'Jane Doe',
+      holder: { kind: 'contact', id: 'ct1', name: 'Jane Doe', client_id: 'c1' },
+      location_id: 'loc1',
+      location: 'HQ',
+      physical_location: {
+        source: 'custody',
+        custody_id: 'cus1',
+        custody_state: 'in_office',
+        stock_location_id: 'sl1',
+        stock_location_name: 'Bench',
+        bin: 'B1',
+        location_id: null,
+        location_name: null,
+        label: 'Bench / B1',
+      },
+    };
+
+    for (const redaction of ['ownership', 'client_id', 'client_name', 'owner']) {
+      const projected = projectAssetReadFields(record, [redaction]) as Record<string, unknown>;
+      expect(projected.owner, `redaction=${redaction}`).toBeUndefined();
+      expect(projected.holder, `redaction=${redaction}`).toEqual(record.holder);
+      expect(projected.physical_location, `redaction=${redaction}`).toEqual(record.physical_location);
+    }
+
+    for (const redaction of ['holder_kind', 'holder_id', 'contact_name_id', 'contact_name', 'holder']) {
+      const projected = projectAssetReadFields(record, [redaction]) as Record<string, unknown>;
+      expect(projected.holder, `redaction=${redaction}`).toBeUndefined();
+      expect(projected.owner, `redaction=${redaction}`).toEqual(record.owner);
+      expect(projected.physical_location, `redaction=${redaction}`).toEqual(record.physical_location);
+    }
+
+    for (const redaction of ['location_id', 'location', 'asset_custody.bin', 'stock_locations.name', 'physical_location']) {
+      const projected = projectAssetReadFields(record, [redaction]) as Record<string, unknown>;
+      expect(projected.physical_location, `redaction=${redaction}`).toBeUndefined();
+      expect(projected.owner, `redaction=${redaction}`).toEqual(record.owner);
+      expect(projected.holder, `redaction=${redaction}`).toEqual(record.holder);
+    }
+  });
 });
 
 describe('removeAssetReadMaskedFields', () => {

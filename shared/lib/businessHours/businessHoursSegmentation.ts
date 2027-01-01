@@ -50,10 +50,85 @@ export interface BusinessHourSegment {
 }
 
 /**
+ * Thrown when a schedule cannot be evaluated: a stored time is malformed, or
+ * the schedule has no reachable business time. Callers must not turn a
+ * partial calculation into a deadline — let this propagate.
+ */
+export class BusinessHoursScheduleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BusinessHoursScheduleError';
+  }
+}
+
+const TIME_OF_DAY_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+
+/**
+ * Parse a stored time-of-day into minutes since local midnight.
+ *
+ * Accepts `HH:MM` (form inputs) and `HH:MM:SS[.ffffff]` (Postgres `time`
+ * columns). Every boundary comparison goes through this numeric form — the
+ * two formats must never be compared as text (`"18:00" < "18:00:00"`).
+ * `24:00[:00]` is accepted as end-of-day, matching Postgres.
+ */
+export function parseTimeOfDayMinutes(time: string): number {
+  const match = typeof time === 'string' ? TIME_OF_DAY_PATTERN.exec(time.trim()) : null;
+  if (!match) {
+    throw new BusinessHoursScheduleError(
+      `Invalid business hours time "${String(time)}": expected HH:MM or HH:MM:SS`
+    );
+  }
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = match[3] === undefined ? 0 : Number(match[3]);
+  const isEndOfDay = hours === 24 && minutes === 0 && seconds === 0;
+  if (!isEndOfDay && (hours > 23 || minutes > 59 || seconds > 59)) {
+    throw new BusinessHoursScheduleError(
+      `Invalid business hours time "${time}": hour, minute or second out of range`
+    );
+  }
+
+  return hours * 60 + minutes + seconds / 60;
+}
+
+/**
+ * The business window of one local calendar day as UTC instants: `start`
+ * inclusive, `end` exclusive. Returns null when the day contributes no
+ * business time (holiday, missing/disabled entry, or an entry whose end is
+ * not after its start). Not meaningful for 24x7 schedules.
+ *
+ * `localDay` is a Date whose local getters give the calendar day in the
+ * schedule's timezone (e.g. the result of `toZonedTime`).
+ */
+export function getBusinessWindowForLocalDay(
+  schedule: BusinessHoursScheduleInput,
+  localDay: Date
+): { start: Date; end: Date } | null {
+  if (isHoliday(schedule.holidays || [], localDay)) {
+    return null;
+  }
+
+  const entry = schedule.entries.find((e) => e.day_of_week === localDay.getDay());
+  if (!entry || !entry.is_enabled) {
+    return null;
+  }
+
+  const start = wallClockInstant(localDay, entry.start_time, schedule.timezone);
+  const end = wallClockInstant(localDay, entry.end_time, schedule.timezone);
+  if (end.getTime() <= start.getTime()) {
+    return null;
+  }
+
+  return { start, end };
+}
+
+/**
  * Check if a given instant is within business hours for a schedule.
  * Same semantics as @alga-psa/sla's `isWithinBusinessHours` (24x7 always true;
  * holidays are out-of-hours; missing/disabled day entry is out-of-hours;
- * `start_time <= wall-clock < end_time`).
+ * `start_time <= wall-clock < end_time`, compared numerically so `HH:MM` and
+ * `HH:MM:SS` stored times behave identically).
  */
 export function isWithinBusinessHours(
   schedule: BusinessHoursScheduleInput,
@@ -65,7 +140,6 @@ export function isWithinBusinessHours(
 
   const localTime = toZonedTime(datetime, schedule.timezone);
   const dayOfWeek = localTime.getDay();
-  const timeString = formatTimeString(localTime);
 
   if (isHoliday(schedule.holidays || [], localTime)) {
     return false;
@@ -76,7 +150,18 @@ export function isWithinBusinessHours(
     return false;
   }
 
-  return timeString >= entry.start_time && timeString < entry.end_time;
+  // Numeric comparison: stored times may be HH:MM or HH:MM:SS, so a text
+  // comparison against the wall clock misclassifies both boundaries.
+  const minuteOfDay =
+    localTime.getHours() * 60 +
+    localTime.getMinutes() +
+    localTime.getSeconds() / 60 +
+    localTime.getMilliseconds() / 60000;
+
+  return (
+    minuteOfDay >= parseTimeOfDayMinutes(entry.start_time) &&
+    minuteOfDay < parseTimeOfDayMinutes(entry.end_time)
+  );
 }
 
 /**
@@ -189,7 +274,7 @@ function collectBusinessHourBoundaries(
 }
 
 /**
- * Build the UTC instant for a wall-clock HH:MM on a given local calendar day.
+ * Build the UTC instant for a wall-clock HH:MM[:SS] on a given local calendar day.
  *
  * `day` is a local-constructor Date whose getters give the calendar day.
  * `new Date(y, m, d, h, min)` is built the same way, so its local getters
@@ -198,8 +283,15 @@ function collectBusinessHourBoundaries(
  * wall clock and yields the UTC instant.
  */
 function wallClockInstant(day: Date, time: string, tz: string): Date {
-  const [hours, minutes] = time.split(':').map(Number);
-  const local = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes, 0);
+  const totalSeconds = Math.round(parseTimeOfDayMinutes(time) * 60);
+  const local = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    Math.floor(totalSeconds / 3600),
+    Math.floor((totalSeconds % 3600) / 60),
+    totalSeconds % 60
+  );
   return fromZonedTime(local, tz);
 }
 

@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
 import { ExtensionUpdateBlockedError } from '@/lib/actions/extRegistryV2Errors';
+import { bucket, packageKey } from './helpers/extensionAuthHarness';
 
 const require = createRequire(import.meta.url);
 
@@ -37,6 +38,9 @@ vi.mock('@/lib/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
 }));
 
+vi.mock('../../lib/storage/bundles/s3-bundle-store', async () =>
+  (await import('./helpers/extensionAuthHarness')).bundleStoreMock());
+
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
   getJobRunnerInstance: vi.fn(() => runner),
   initializeJobRunner: vi.fn(async () => runner),
@@ -66,6 +70,7 @@ describe('Extension v2 update schedule remap – DB integration', () => {
     await db('tenant_extension_schedule').delete().catch(() => undefined);
     await db('extension_api_endpoint').delete().catch(() => undefined);
     await db('tenant_extension_install').delete().catch(() => undefined);
+    await db('extension_bundle').delete().catch(() => undefined);
     await db('extension_version').delete().catch(() => undefined);
     await db('extension_registry').delete().catch(() => undefined);
   });
@@ -109,6 +114,7 @@ describe('Extension v2 update schedule remap – DB integration', () => {
     ]);
 
     await seedInstall(db, tenantId, { registryId, installId, versionId: v1 });
+    await seedPackage(db, { registryId, versionId: v2 });
 
     await db('extension_api_endpoint').insert([
       {
@@ -201,6 +207,7 @@ describe('Extension v2 update schedule remap – DB integration', () => {
     ]);
 
     await seedInstall(db, tenantId, { registryId, installId, versionId: v1 });
+    await seedPackage(db, { registryId, versionId: v2 });
 
     await db('extension_api_endpoint').insert({
       id: endpointV1,
@@ -289,6 +296,7 @@ describe('Extension v2 update schedule remap – DB integration', () => {
     ]);
 
     await seedInstall(db, tenantId, { registryId, installId, versionId: v1 });
+    await seedPackage(db, { registryId, versionId: v2 });
 
     await db('extension_api_endpoint').insert({
       id: endpointMissingV1,
@@ -378,6 +386,7 @@ describe('Extension v2 update schedule remap – DB integration', () => {
 async function seedRegistry(db: Knex, params: { registryId: string }): Promise<void> {
   await db('extension_registry').insert({
     id: params.registryId,
+    owner_tenant_id: tenantId,
     publisher: 'vitest',
     name: `ext-${params.registryId.slice(0, 8)}`,
     display_name: 'Vitest Remap',
@@ -385,6 +394,13 @@ async function seedRegistry(db: Knex, params: { registryId: string }): Promise<v
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
+}
+
+/** The tenant's own copy of the version's package, without which an update is refused. */
+async function seedPackage(db: Knex, params: { registryId: string; versionId: string }): Promise<void> {
+  const hash = 'a'.repeat(64);
+  await db('extension_bundle').insert({ id: uuidv4(), version_id: params.versionId, content_hash: `sha256:${hash}` });
+  bucket.objects.set(packageKey(tenantId, params.registryId, hash), Buffer.from('bundle'));
 }
 
 async function seedInstall(

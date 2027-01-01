@@ -93,10 +93,18 @@ describe('ProjectDetail timeline wiring', () => {
     expect(source).toContain('onRemoveDependency={handleGanttRemoveDependency}');
   });
 
-  it('persists timeline display settings with the other project view preferences', () => {
-    expect(source).toContain("const PROJECT_GANTT_SETTINGS_SETTING = 'project_gantt_settings';");
+  it('gives the view menu the preferences it writes and the chart the settings among them', () => {
+    expect(source).toContain('...PROJECT_VIEW_MENU_PREFERENCES,');
+    expect(source).toMatch(/<ProjectViewMenu\s+viewMode=\{viewMode\}\s+preferences=\{prefs\}/);
+    expect(source).toContain('const { value: ganttSettings } = prefs[PROJECT_GANTT_SETTINGS_SETTING];');
     expect(source).toContain('settings={ganttSettings}');
-    expect(source).toContain('onSettingsChange={setGanttSettings}');
+  });
+
+  it('keeps the filters, the view button and the switcher in one row, in that order', () => {
+    const row = source.slice(source.indexOf('<ListFilterToolbar\n          controller={taskFilterList}'));
+    const end = row.slice(0, row.indexOf('</>}'));
+    expect(end.indexOf('<ProjectViewMenu')).toBeGreaterThan(-1);
+    expect(end.indexOf('<ProjectViewMenu')).toBeLessThan(end.indexOf('<ViewSwitcher'));
   });
 
   it('accepts ?view=gantt as a deep link', () => {
@@ -105,17 +113,18 @@ describe('ProjectDetail timeline wiring', () => {
   });
 });
 
-describe('ProjectDetail timeline release flag', () => {
-  it('offers the Timeline view only when release-v2-0-feature is on', () => {
-    expect(source).toContain("useFeatureFlag('release-v2-0-feature', { defaultValue: false })");
+describe('ProjectDetail timeline availability', () => {
+  it('offers the Timeline view to every tenant, reading no release flag', () => {
+    expect(source).toContain('const timelineEnabled = !sharedMode;');
+    expect(source).not.toMatch(/useFeatureFlag\(/);
     const options = handlerBody('const viewSwitcherOptions = useMemo(() => {');
     expect(options).toMatch(/if \(timelineEnabled\) \{\s*options\.push\(\{ value: 'gantt'/);
     expect(options).toContain('[t, timelineEnabled, canViewBilling, billingIntegration]');
   });
 
-  it('falls back to kanban when the saved view or a deep link names the gated timeline', () => {
+  it('falls back to kanban when the saved view or a deep link names the timeline on a shared source', () => {
     expect(source).toContain("const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;");
-    // The fallback is derived, not written back, so the preference returns once the flag is on.
+    // The fallback is derived, not written back, so the preference returns on the owning tenant.
     expect(source).not.toMatch(/timelineEnabled[^\n]*setViewMode|setViewMode\([^)]*timelineEnabled/);
   });
 });

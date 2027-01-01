@@ -111,7 +111,7 @@ function Page({ hooked }: { hooked: boolean }) {
   );
 }
 const openComposer = async () => {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add Comment' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add comment' })[0]);
   await screen.findByRole('textbox', { name: 'Comment editor' });
 };
 const cancel = () => fireEvent.click(document.getElementById('ticket-conversation-cancel-comment-btn')!);

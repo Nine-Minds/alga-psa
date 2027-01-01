@@ -4,8 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock, Search } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { Button } from '@alga-psa/ui/components/Button';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import type { SearchAppResult } from '@/lib/actions/searchActions';
@@ -216,16 +218,16 @@ export default function SearchPageClient({
       key={`${row.type}-${row.id}`}
       id={`app-search-result-row-${toDomIdPart(row.type)}-${toDomIdPart(row.id)}`}
       href={row.url}
-      className="block rounded-md border border-gray-200 bg-white px-4 py-3 text-gray-900 hover:border-primary-300 hover:bg-primary-50"
+      className="block rounded-md border border-gray-200 bg-white px-tile-x py-list-row text-gray-900 hover:border-primary-300 hover:bg-primary-50"
     >
-      <span className="flex items-start justify-between gap-3">
+      <span className="flex items-start justify-between gap-toolbar">
         <span className="min-w-0 text-sm font-medium">{row.title}</span>
         <Badge variant="default-muted" size="sm" className="shrink-0">
           {groupLabel(row.type)}
         </Badge>
       </span>
       {row.subtitle ? (
-        <span className="mt-1 block text-xs text-gray-600">{row.subtitle}</span>
+        <span className="mt-fact block text-xs text-gray-600">{row.subtitle}</span>
       ) : null}
     </a>
   );
@@ -244,166 +246,150 @@ export default function SearchPageClient({
   const skeletonRows = Array.from({ length: 5 }, (_, index) => index);
 
   return (
-    <main
+    <ListPage
       id="app-search-page"
       role="region"
       aria-label={t('search.resultsRegionLabel')}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-6"
+      className="w-full max-w-5xl"
       data-search-sort={initialSort}
       data-search-cursor={initialCursor}
     >
-      <header>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {t('search.pageTitle')}
-        </h1>
-        <div className="relative mt-4 max-w-2xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-          <Input
+      <ListPageHeading title={t('search.pageTitle')} />
+      <div className="flex flex-col gap-block">
+        <div className="space-y-head">
+          <SearchInput
             id="app-search-page-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
             onKeyDown={handleSearchInputKeyDown}
             placeholder={t('search.placeholder')}
-            containerClassName="mb-0"
-            className="pl-9"
-            size="lg"
+            containerClassName="mb-0 max-w-2xl"
+            className="w-full"
           />
+          <p className="text-sm text-gray-600">
+            {initialQuery
+              ? t('search.resultSummary', {
+                count: initialResult.totalCount,
+                query: initialQuery,
+              })
+              : t('search.helperText')}
+          </p>
         </div>
-        <p className="mt-3 text-sm text-gray-600">
-          {initialQuery
-            ? t('search.resultSummary', {
-              count: initialResult.totalCount,
-              query: initialQuery,
-            })
-            : t('search.helperText')}
-        </p>
-      </header>
 
-      <div className="flex flex-col gap-3">
-        <nav className="flex flex-wrap gap-2" aria-label={t('search.filtersLabel')}>
-          <a
-            id="app-search-filter-chip-all"
-            href={buildFilterUrl('all')}
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
-              activeType === 'all'
-                ? 'border-primary-500 bg-primary-50 text-primary-800'
-                : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
-            }`}
-          >
-            <span>{t('search.filters.all')}</span>
-            <Badge variant={activeType === 'all' ? 'primary' : 'default-muted'} size="sm">
-              {initialResult.totalCount}
-            </Badge>
-          </a>
-          {typeEntries.map(([type, count]) => (
+        <div className="flex flex-col gap-field">
+          <nav className="flex flex-wrap gap-toolbar" aria-label={t('search.filtersLabel')}>
             <a
-              key={type}
-              id={`app-search-filter-chip-${toDomIdPart(type)}`}
-              href={buildFilterUrl(type)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
-                activeType === type
+              id="app-search-filter-chip-all"
+              href={buildFilterUrl('all')}
+              className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
+                activeType === 'all'
                   ? 'border-primary-500 bg-primary-50 text-primary-800'
                   : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
               }`}
             >
-              <span>
-                {filterLabel(type)}
-              </span>
-              <Badge variant={activeType === type ? 'primary' : 'default-muted'} size="sm">
-                {count}
+              <span>{t('search.filters.all')}</span>
+              <Badge variant={activeType === 'all' ? 'primary' : 'default-muted'} size="sm">
+                {initialResult.totalCount}
               </Badge>
             </a>
-          ))}
-        </nav>
-
-        <ViewSwitcher<SearchSort>
-          currentView={initialSort}
-          onChange={handleSortChange}
-          options={sortOptions}
-          className="w-fit bg-white"
-          aria-label={t('search.sortLabel')}
-        />
-      </div>
-
-      {isUpdatingQuery ? (
-        <section className="space-y-2" aria-label={t('search.loading')}>
-          {skeletonRows.map((index) => (
-            <div key={index} className="animate-pulse rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3">
-              <div className="h-4 w-2/3 rounded skeleton-fill" />
-              <div className="mt-2 h-3 w-1/3 rounded skeleton-fill" />
-            </div>
-          ))}
-        </section>
-      ) : showEmptyState ? (
-        <section className="rounded-md border border-dashed border-gray-300 bg-white px-6 py-8 text-center">
-          <h2 className="text-base font-semibold text-gray-900">
-            {t('search.noResults', {
-              query: initialQuery,
-            })}
-          </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            {activeType === 'all'
-              ? t('search.emptyBroadenQuery')
-              : t('search.emptyRemoveFilter')}
-          </p>
-          {activeType !== 'all' ? (
-            <a
-              id="app-search-empty-clear-filter"
-              href={buildFilterUrl('all')}
-              className="mt-4 inline-flex rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
-            >
-              {t('search.filters.all')}
-            </a>
-          ) : null}
-        </section>
-      ) : activeType === 'all' ? (
-        <section className="space-y-6">
-          {groupedSections.map((section) => (
-            <div key={section.type} className="space-y-2">
-              <h2 className="text-sm font-semibold text-gray-700">
-                {groupLabel(section.type)}
-                <Badge variant="default-muted" size="sm" className="ml-2 align-middle">
-                  {section.count}
+            {typeEntries.map(([type, count]) => (
+              <a
+                key={type}
+                id={`app-search-filter-chip-${toDomIdPart(type)}`}
+                href={buildFilterUrl(type)}
+                className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
+                  activeType === type
+                    ? 'border-primary-500 bg-primary-50 text-primary-800'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
+                }`}
+              >
+                <span>
+                  {filterLabel(type)}
+                </span>
+                <Badge variant={activeType === type ? 'primary' : 'default-muted'} size="sm">
+                  {count}
                 </Badge>
-              </h2>
-              <div className="space-y-2">
-                {section.rows.map(renderResultRow)}
-              </div>
-            </div>
-          ))}
-        </section>
-      ) : (
-        <section className="space-y-2">
-          {initialResult.results.map(renderResultRow)}
-        </section>
-      )}
+              </a>
+            ))}
+          </nav>
 
-      {!isUpdatingQuery && !showEmptyState && (initialCursor || initialResult.nextCursor) && (
-        <nav className="flex items-center justify-between border-t border-gray-200 pt-4" aria-label={t('search.paginationLabel')}>
-          {initialCursor ? (
-            <a
-              id="app-search-pagination-prev"
-              href={buildPageUrl(previousCursor, previousCursorStack)}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
-            >
-              {t('search.pagination.previous')}
-            </a>
-          ) : (
-            <span />
-          )}
-          {initialResult.nextCursor ? (
-            <a
-              id="app-search-pagination-next"
-              href={buildPageUrl(initialResult.nextCursor, nextCursorStack)}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
-            >
-              {t('search.pagination.next')}
-            </a>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
-    </main>
+          <ViewSwitcher<SearchSort>
+            currentView={initialSort}
+            onChange={handleSortChange}
+            options={sortOptions}
+            aria-label={t('search.sortLabel')}
+          />
+        </div>
+
+        {isUpdatingQuery ? (
+          <section className="space-y-board-card" aria-label={t('search.loading')}>
+            {skeletonRows.map((index) => (
+              <div key={index} className="animate-pulse rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-list-row">
+                <div className="h-4 w-2/3 rounded skeleton-fill" />
+                <div className="mt-fact h-3 w-1/3 rounded skeleton-fill" />
+              </div>
+            ))}
+          </section>
+        ) : showEmptyState ? (
+          <section className="rounded-md border border-dashed border-gray-300 bg-white p-empty text-center">
+            <h2 className="text-base font-semibold text-gray-900">
+              {t('search.noResults', {
+                query: initialQuery,
+              })}
+            </h2>
+            <p className="mt-title text-sm text-gray-600">
+              {activeType === 'all'
+                ? t('search.emptyBroadenQuery')
+                : t('search.emptyRemoveFilter')}
+            </p>
+            {activeType !== 'all' ? (
+              <Button id="app-search-empty-clear-filter" variant="outline" className="mt-block" asChild>
+                <a href={buildFilterUrl('all')}>{t('search.filters.all')}</a>
+              </Button>
+            ) : null}
+          </section>
+        ) : activeType === 'all' ? (
+          <section className="space-y-block">
+            {groupedSections.map((section) => (
+              <div key={section.type} className="space-y-head">
+                <h2 className="text-sm font-semibold text-gray-700">
+                  {groupLabel(section.type)}
+                  <Badge variant="default-muted" size="sm" className="ml-2 align-middle">
+                    {section.count}
+                  </Badge>
+                </h2>
+                <div className="space-y-board-card">
+                  {section.rows.map(renderResultRow)}
+                </div>
+              </div>
+            ))}
+          </section>
+        ) : (
+          <section className="space-y-board-card">
+            {initialResult.results.map(renderResultRow)}
+          </section>
+        )}
+
+        {!isUpdatingQuery && !showEmptyState && (initialCursor || initialResult.nextCursor) && (
+          <nav className="flex items-center justify-between border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
+            {initialCursor ? (
+              <Button id="app-search-pagination-prev" variant="outline" asChild>
+                <a href={buildPageUrl(previousCursor, previousCursorStack)}>{t('search.pagination.previous')}</a>
+              </Button>
+            ) : (
+              <span />
+            )}
+            {initialResult.nextCursor ? (
+              <Button id="app-search-pagination-next" variant="outline" asChild>
+                <a href={buildPageUrl(initialResult.nextCursor, nextCursorStack)}>{t('search.pagination.next')}</a>
+              </Button>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
+      </div>
+    </ListPage>
   );
 }

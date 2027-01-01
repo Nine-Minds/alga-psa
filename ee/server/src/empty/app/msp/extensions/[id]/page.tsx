@@ -1,4 +1,5 @@
 import React from 'react';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 export const metadata = {
   title: 'Extensions (EE only)'
@@ -6,13 +7,11 @@ export const metadata = {
 
 export default function Page({ params }: { params: { id: string } }) {
   return (
-    <div className="p-6">
-      <h1 className="text-xl font-semibold">Extension Not Available</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        The extensions system is available in Pro and is not
-        included in this Community Edition build.
-      </p>
-      <p className="mt-4 text-xs text-gray-500">Requested ID: {params.id}</p>
-    </div>
+    <SettingsPageFrame
+      title="Extension not available"
+      subtitle="The extensions system is available in Pro and is not included in this Community Edition build."
+    >
+      <p className="text-xs text-gray-500">Requested ID: {params.id}</p>
+    </SettingsPageFrame>
   );
 }

@@ -59,13 +59,13 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
   const failed = articles?.state === 'error' || articles?.state === 'no_password_access';
 
   return (
-    <div id="hudu-client-docs" className="mt-6 border-t border-gray-200 pt-4">
+    <div id="hudu-client-docs" className="mt-block border-t border-gray-200 pt-block">
       <button
         id="hudu-client-docs-toggle"
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 text-left text-sm font-medium text-gray-900"
+        className="flex w-full items-center gap-toolbar text-left text-sm font-medium text-gray-900"
       >
         {expanded ? (
           <ChevronDown className="h-4 w-4 shrink-0 text-gray-500" />
@@ -74,7 +74,7 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
         )}
         <BookOpen className="h-4 w-4 shrink-0 text-gray-500" />
         <span id="hudu-client-docs-title">
-          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu Documentation' })}
+          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu documentation' })}
         </span>
         {articles?.state === 'ok' && (
           <span id="hudu-client-docs-count" className="font-normal text-gray-500">

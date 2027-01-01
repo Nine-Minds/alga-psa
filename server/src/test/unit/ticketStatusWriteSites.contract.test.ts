@@ -15,8 +15,10 @@ const HELPER = 'publishTicketTransitionsAfterCommit';
 const EXEMPT: Record<string, string> = {
   'shared/lib/tickets/ticketLifecycleEvents.ts': 'the engine itself',
   'shared/models/ticketModel.ts': 'creation writes the initial status; updateTicket callers publish transitions',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'bulk import is silent by design (silentTicketCreation)',
-  'server/src/lib/migrations/appliers/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',
+  'packages/tickets/src/lib/recordsImport/ticketRowImporter.ts': 'bulk import is silent by design (silentTicketCreation)',
+  'shared/services/tickets/ticketAssigneeCore.ts':
+    'sets only the primary assignee (assignTicketToUser); it never writes status_id/board_id, and it publishes no ticket event: callers keep their own',
+  'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',
 };
 
 function walk(dir: string, out: string[]) {

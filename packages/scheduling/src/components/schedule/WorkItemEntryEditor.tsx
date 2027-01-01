@@ -111,7 +111,7 @@ export default function WorkItemEntryEditor({
   const error = viewer.error ?? loadError;
   if (error) {
     return (
-      <div className="p-4">
+      <div>
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -121,7 +121,7 @@ export default function WorkItemEntryEditor({
 
   if (!viewer.loaded || !viewer.currentUserId || (target.kind === 'edit-by-id' && !event)) {
     return (
-      <div id="work-item-entry-editor-loading" className="flex items-center justify-center p-8">
+      <div id="work-item-entry-editor-loading" className="flex items-center justify-center p-empty">
         <Spinner size="sm" />
       </div>
     );
@@ -133,7 +133,7 @@ export default function WorkItemEntryEditor({
 
   if (isCreating && !viewer.canModifySchedule) {
     return (
-      <div className="p-4">
+      <div>
         <Alert>
           <AlertDescription>
             {t('workItemEditor.noPermission', {

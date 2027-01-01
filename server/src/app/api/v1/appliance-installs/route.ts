@@ -13,6 +13,7 @@ const isEnterpriseEdition =
 
 type EeRouteModule = {
   GET: (req: Request) => Promise<Response>;
+  POST: (req: Request) => Promise<Response>;
   OPTIONS?: (req: Request) => Promise<Response>;
 };
 
@@ -50,6 +51,14 @@ export async function GET(request: Request): Promise<Response> {
   return eeRoute.GET(request);
 }
 
+export async function POST(request: Request): Promise<Response> {
+  const eeRoute = await loadEeRoute();
+  if (!eeRoute?.POST) {
+    return eeUnavailable();
+  }
+  return eeRoute.POST(request);
+}
+
 export async function OPTIONS(request: Request): Promise<Response> {
   const eeRoute = await loadEeRoute();
   if (!eeRoute?.OPTIONS) {
@@ -57,7 +66,7 @@ export async function OPTIONS(request: Request): Promise<Response> {
       status: 204,
       headers: {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       },
     });

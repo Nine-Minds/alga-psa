@@ -15,6 +15,7 @@ import type {
   IBusinessHoursScheduleWithEntries,
   ISlaPolicyTarget,
   SlaPauseReason,
+  SlaRecoveryTiming,
 } from '@alga-psa/sla/types';
 
 export interface SlaTicketWorkflowInput {
@@ -24,6 +25,8 @@ export interface SlaTicketWorkflowInput {
   businessHoursSchedule: IBusinessHoursScheduleWithEntries;
   /** Configured notification thresholds from sla_notification_thresholds table. 100% is always included for breach detection. */
   notificationThresholds?: number[];
+  /** Committed clock for a recovered start; carried state takes precedence on rollover. */
+  recoveryTiming?: SlaRecoveryTiming;
   /**
    * Set only by continueAsNew: progress carried from the previous run so the
    * SLA clock, pause accounting and notified thresholds survive the rollover.
@@ -149,15 +152,18 @@ const PAUSED_SWEEP_INTERVAL_MS = 5 * 60_000;
 // Fallback rollover point when the server does not suggest continue-as-new.
 // Well under Temporal's 51,200-event hard limit and cheap to replay.
 const DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS = 10_000;
+// Lower default for runs that record the short-history patch, so a worker
+// reloading a run has far less to replay. The limit above stays for older runs.
+const SHORT_HISTORY_CONTINUE_AS_NEW_AFTER_EVENTS = 400;
 
 export async function slaTicketWorkflow(
   input: SlaTicketWorkflowInput
 ): Promise<void> {
   const { ticketId, tenantId, policyTargets, businessHoursSchedule, notificationThresholds } = input;
   // The SLA clock starts with the first run; later runs inherit it.
-  const startedAt = input.carried ? new Date(input.carried.startedAt) : new Date();
-  const continueAsNewAfterEvents =
-    input.continueAsNewAfterEvents ?? DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS;
+  const recovery = input.recoveryTiming;
+  const startedAt = input.carried ? new Date(input.carried.startedAt)
+    : recovery ? new Date(recovery.startedAt) : new Date();
 
   const target = policyTargets[0];
   if (!target) {
@@ -172,8 +178,16 @@ export async function slaTicketWorkflow(
   // Preserve the pre-change activity command sequence and rounded deadlines
   // when replaying histories created before exact escalation thresholds.
   const useExactEscalationThresholds = patched('sla-exact-escalation-thresholds-v1');
+  // Gates the lower rollover limit and finishing, rather than rolling over,
+  // once cancelled or resolution-completed. Must be evaluated before any await.
+  const useShortHistoryRollover = patched('sla-short-history-rollover-v1');
+  const continueAsNewAfterEvents =
+    input.continueAsNewAfterEvents ??
+    (useShortHistoryRollover
+      ? SHORT_HISTORY_CONTINUE_AS_NEW_AFTER_EVENTS
+      : DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS);
 
-  let responseCompleted = input.carried?.responseCompleted ?? false;
+  let responseCompleted = input.carried?.responseCompleted ?? recovery?.responseCompleted ?? false;
   let resolutionCompleted = false;
   let cancelled = false;
 
@@ -191,12 +205,12 @@ export async function slaTicketWorkflow(
         },
       }
     : {
-        currentPhase: 'response',
-        currentStatus: 'active',
+        currentPhase: responseCompleted ? 'resolution' : 'response',
+        currentStatus: recovery?.pausedAt ? 'paused' : 'active',
         pauseState: {
-          isPaused: false,
-          pauseStartedAt: null,
-          totalPauseMinutes: 0,
+          isPaused: Boolean(recovery?.pausedAt),
+          pauseStartedAt: recovery?.pausedAt ?? null,
+          totalPauseMinutes: recovery?.totalPauseMinutes ?? 0,
           reason: null,
         },
         notifiedThresholds: {
@@ -207,8 +221,8 @@ export async function slaTicketWorkflow(
           response: [],
           resolution: [],
         },
-        responseDeadline: null,
-        resolutionDeadline: null,
+        responseDeadline: recovery?.responseDeadline ?? null,
+        resolutionDeadline: recovery?.resolutionDeadline ?? null,
         nextWakeTime: null,
       };
 
@@ -231,6 +245,15 @@ export async function slaTicketWorkflow(
       (Date.now() - pausedAt.getTime()) / 60000
     );
     state.pauseState.totalPauseMinutes += Math.max(0, pauseMinutes);
+    // Recovered deadlines already include earlier pauses. Shift only by this
+    // resume, exactly as the ticket service does; never add the baseline twice.
+    if (recovery) {
+      for (const key of ['responseDeadline', 'resolutionDeadline'] as const) {
+        if (state[key] && !(key === 'responseDeadline' && responseCompleted)) {
+          state[key] = new Date(new Date(state[key]!).getTime() + Math.max(0, pauseMinutes) * 60_000).toISOString();
+        }
+      }
+    }
     state.pauseState.isPaused = false;
     state.pauseState.pauseStartedAt = null;
     state.pauseState.reason = null;
@@ -240,6 +263,9 @@ export async function slaTicketWorkflow(
 
   setHandler(pauseSignal, (signal: PauseSignal) => {
     if (state.pauseState.isPaused) {
+      // Recovery already restored the original pause timestamp, before the
+      // creation subscriber replays its pause signal with the current reason.
+      if (recovery) state.pauseState.reason = signal.reason;
       return;
     }
     applyPause(signal.reason);
@@ -380,13 +406,24 @@ export async function slaTicketWorkflow(
 
   // Hand the SLA clock to a fresh run so history never nears Temporal's limit.
   // Waits for async signal handlers so audit rows are not lost mid-flight.
-  const rollOver = async (): Promise<never> => {
+  // Returns only when the run is over instead: cancellation and resolution are
+  // not carried, so a new run would resume tracking. Callers exit via isDone().
+  const rollOver = async (): Promise<void> => {
     await condition(allHandlersFinished);
+    // Runs that predate the short-history patch need a marker of their own,
+    // evaluated only here: a history that already continued as new despite a
+    // cancel or completion has none, so it replays as recorded.
+    if (
+      (cancelled || resolutionCompleted) &&
+      (useShortHistoryRollover || patched('sla-finish-earlier-runs-v1'))
+    ) {
+      return;
+    }
     log.info('SLA workflow continuing as new', {
       ticketId,
       historyLength: workflowInfo().historyLength,
     });
-    return continueAsNew<typeof slaTicketWorkflow>({
+    await continueAsNew<typeof slaTicketWorkflow>({
       ...input,
       carried: { startedAt: startedAt.toISOString(), state, responseCompleted },
     });
@@ -404,7 +441,8 @@ export async function slaTicketWorkflow(
       break;
     }
 
-    if (!phase.targetMinutes || phase.targetMinutes <= 0) {
+    const committedDeadline = recovery?.[phase.deadlineKey];
+    if (recovery ? !committedDeadline : !phase.targetMinutes || phase.targetMinutes <= 0) {
       if (phase.phase === 'response') {
         responseCompleted = true;
         state.currentPhase = 'resolution';
@@ -535,26 +573,42 @@ export async function slaTicketWorkflow(
       // cannot repeatedly continue-as-new before making progress.
       if (!useConfiguredEscalationWakePoints && shouldRollOver()) {
         await rollOver();
+        if (isDone(phase.phase)) {
+          break;
+        }
       }
 
-      const eventTargetMinutes = actionPhase === 'response'
-        ? target.response_time_minutes!
-        : phase.targetMinutes;
+      const eventTargetMinutes = (actionPhase === 'response'
+        ? target.response_time_minutes
+        : phase.targetMinutes) ?? 0;
       const thresholdMinutes = useExactEscalationThresholds
         ? (eventTargetMinutes * threshold) / 100
         : Math.ceil((eventTargetMinutes * threshold) / 100);
 
-      const wakeTimeIso = await activities.calculateNextWakeTime({
-        currentTime: startedAt.toISOString(),
-        targetMinutes: thresholdMinutes,
-        schedule: businessHoursSchedule,
-        pauseMinutes: state.pauseState.totalPauseMinutes,
-      });
+      const recoveredDeadline = recovery?.[actionPhase === 'response' ? 'responseDeadline' : 'resolutionDeadline'];
+      // At breach, the committed deadline is authoritative even if the policy's
+      // business-hours schedule has since changed. Only subsequent pauses shift it.
+      const wakeTimeIso = recoveredDeadline && threshold === 100
+        ? new Date(new Date(recoveredDeadline).getTime() +
+            (state.pauseState.totalPauseMinutes - recovery!.totalPauseMinutes) * 60_000).toISOString()
+        : await activities.calculateNextWakeTime({
+            currentTime: startedAt.toISOString(),
+            targetMinutes: thresholdMinutes,
+            schedule: businessHoursSchedule,
+            pauseMinutes: state.pauseState.totalPauseMinutes,
+          });
 
       state.nextWakeTime = wakeTimeIso;
 
       if (threshold === 100) {
         state[actionPhase === 'response' ? 'responseDeadline' : phase.deadlineKey] = wakeTimeIso;
+      }
+
+      if (recovery?.handledUntil && wakeTimeIso <= recovery.handledUntil) {
+        state.notifiedThresholds[actionPhase].push(threshold);
+        (state.evaluatedEscalationThresholds ??= { response: [], resolution: [] })[actionPhase].push(threshold);
+        thresholdIndex += 1;
+        continue;
       }
 
       const sleepMs = new Date(wakeTimeIso).getTime() - Date.now();

@@ -38,10 +38,11 @@ const priorities = [
 
 type HookReturn = ReturnType<typeof useTicketPriority>;
 
-function renderPriorityHook(opts?: { client?: ApiClient | null; session?: any; currentPriorityId?: string | null }) {
+function renderPriorityHook(opts?: { client?: ApiClient | null; session?: any; currentPriorityId?: string | null; boardId?: string | null }) {
   const showToast = vi.fn();
   const fetchTicket = vi.fn().mockResolvedValue(undefined);
   const latest: { current: HookReturn } = { current: undefined as unknown as HookReturn };
+  let boardId = opts?.boardId;
   function Wrapper() {
     latest.current = useTicketPriority({
       client: opts?.client !== undefined ? opts.client : fakeClient,
@@ -51,11 +52,13 @@ function renderPriorityHook(opts?: { client?: ApiClient | null; session?: any; c
       t: (k: string) => k,
       fetchTicket,
       currentPriorityId: opts?.currentPriorityId,
+      boardId,
     });
     return null;
   }
+  let renderer: ReturnType<typeof create>;
   act(() => {
-    create(React.createElement(Wrapper));
+    renderer = create(React.createElement(Wrapper));
   });
   return {
     get result() {
@@ -63,6 +66,10 @@ function renderPriorityHook(opts?: { client?: ApiClient | null; session?: any; c
     },
     showToast,
     fetchTicket,
+    changeBoard(nextBoardId: string) {
+      boardId = nextBoardId;
+      act(() => renderer.update(React.createElement(Wrapper)));
+    },
   };
 }
 
@@ -89,8 +96,8 @@ describe("useTicketPriority", () => {
     await act(async () => {
       await h.result.openPriorityPicker();
     });
-    expect(mockGet).toHaveBeenCalledWith(fakeClient, { apiKey: "tok-1" });
-    expect(mockSetCached).toHaveBeenCalledWith("ten-1", priorities);
+    expect(mockGet).toHaveBeenCalledWith(fakeClient, { apiKey: "tok-1", boardId: null });
+    expect(mockSetCached).toHaveBeenCalledWith("ten-1:", priorities);
     expect(h.result.priorityPickerOpen).toBe(true);
     expect(h.result.priorityOptionsLoading).toBe(false);
     expect(h.result.priorityOptions.map((p) => p.priority_id)).toEqual(["p-high", "p-low"]);
@@ -107,7 +114,7 @@ describe("useTicketPriority", () => {
     await act(async () => {
       await h.result.openPriorityPicker();
     });
-    expect(mockGetCached).toHaveBeenCalledWith("unknownTenant");
+    expect(mockGetCached).toHaveBeenCalledWith("unknownTenant:");
     expect(mockGet).not.toHaveBeenCalled();
     expect(h.result.priorityOptions).toHaveLength(3);
   });
@@ -159,5 +166,63 @@ describe("useTicketPriority", () => {
     expect(h.result.priorityPickerOpen).toBe(true);
     expect(h.fetchTicket).not.toHaveBeenCalled();
     expect(h.showToast).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("board-scoped mobile options after a ticket refresh", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockGetCached.mockReturnValue(null);
+  });
+
+  it("replaces loaded custom priorities after moving to ITIL, then uses the custom board cache on return", async () => {
+    mockGet.mockResolvedValueOnce({ ok: true, data: { data: [priorities[0]] } });
+    const h = renderPriorityHook({ boardId: "custom-board" });
+    await act(async () => { await h.result.openPriorityPicker(); });
+    expect(h.result.priorityOptions).toEqual([priorities[0]]);
+
+    h.changeBoard("itil-board");
+    expect(h.result.priorityOptions).toEqual([]);
+    mockGet.mockResolvedValueOnce({ ok: true, data: { data: [priorities[1]] } });
+    await act(async () => { await h.result.openPriorityPicker(); });
+    expect(mockGet).toHaveBeenLastCalledWith(fakeClient, { apiKey: "tok-1", boardId: "itil-board" });
+    expect(h.result.priorityOptions).toEqual([priorities[1]]);
+
+    h.changeBoard("custom-board");
+    mockGetCached.mockReturnValueOnce([priorities[0]]);
+    await act(async () => { await h.result.openPriorityPicker(); });
+    expect(mockGetCached).toHaveBeenLastCalledWith("ten-1:custom-board");
+    expect(h.result.priorityOptions).toEqual([priorities[0]]);
+    expect(mockGet).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["success", "failure", "throw"])("ignores a stale %s without replacing the new request's state", async (outcome) => {
+    let resolveOld!: (value: unknown) => void;
+    let rejectOld!: (error: Error) => void;
+    let resolveNew!: (value: unknown) => void;
+    mockGet.mockReturnValueOnce(new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; }));
+    const h = renderPriorityHook({ boardId: "custom-board" });
+    let oldRequest!: Promise<void>;
+    act(() => { oldRequest = h.result.openPriorityPicker(); });
+    h.changeBoard("itil-board");
+    mockGet.mockReturnValueOnce(new Promise((resolve) => { resolveNew = resolve; }));
+    let newRequest!: Promise<void>;
+    act(() => { newRequest = h.result.openPriorityPicker(); });
+    await act(async () => {
+      if (outcome === "throw") rejectOld(new Error("offline"));
+      else resolveOld(outcome === "success" ? { ok: true, data: { data: [priorities[0]] } } : { ok: false });
+      await oldRequest;
+    });
+    expect(h.result.priorityOptions).toEqual([]);
+    expect(h.result.priorityOptionsError).toBeNull();
+    expect(h.result.priorityOptionsLoading).toBe(true);
+    expect(mockSetCached).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveNew({ ok: true, data: { data: [priorities[1]] } });
+      await newRequest;
+    });
+    expect(h.result.priorityOptions).toEqual([priorities[1]]);
+    expect(h.result.priorityOptionsLoading).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import { prepareCoManagedProvisioning, runCoManagedProvisioningStep, recordCoMan
   type CoManagedProvisioningOperation } from '../../../../../../packages/co-managed/src/provisioning';
 import { retryCoManagedInitialAdministratorInvitation } from '../../../../../../packages/co-managed/src/provisioningInvitation';
 import { bootstrapCoManagedWorkspace } from '../../../db/co-managed-provisioning-operations';
+import { createBoardRecord } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { bootstrapCoManagedCustomer, deliverCoManagedAdministratorInvitation } from '../../../activities/co-managed-provisioning-activities';
 import { admitCoManagedSponsor } from '../../../../../../server/src/lib/co-managed/admitSponsor';
 import { run as runFixtures } from '../../../../../../scripts/dev/co-managed-fixtures/index';
@@ -28,7 +29,7 @@ interface Harness {
 }
 
 /** Queries one ordinary PSA team invitation issues, excluding BEGIN/COMMIT (see the switch-off case). */
-const PSA_INVITATION_QUERY_BUDGET = 13;
+const PSA_INVITATION_QUERY_BUDGET = 14;
 
 /**
  * A PSA team invitation never reads the co-managed switch's state: no relationship, entitlement,
@@ -97,10 +98,10 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
         process.env.FORCE_CAPABILITIES = 'co-managed:off';
         expect((await invite()).success).toBe(true);
         expect(captured.length).toBe(ordinary.length);
-        // The PSA budget: role, existing user; seat lock, the email's pending invitation, pending
-        // seats, seat lock, tenant row, licensed users, the refreshed invitation, the service's
-        // pending invitation and existing-user identity reads, its insert; the MSP's name.
-        // BEGIN/COMMIT are not queries.
+        // The PSA budget: role, existing user, the tenant's invitation-validity setting; seat lock,
+        // the email's pending invitation, pending seats, seat lock, tenant row, licensed users, the
+        // refreshed invitation, the service's pending invitation and existing-user identity reads,
+        // its insert; the MSP's name. BEGIN/COMMIT are not queries.
         expect(ordinary.filter(sql => !/^(BEGIN|COMMIT);?$/.test(sql))).toHaveLength(PSA_INVITATION_QUERY_BUDGET);
         expectNoCoManagedSwitchReads([...ordinary, ...captured]);
         const createdInvitation = await sponsor.table('user_invitations').where({ invitation_id: acceptedByAction.invitationId }).first();
@@ -448,6 +449,39 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       expect(row.invitation_sent_at).toBeNull(); // bootstrap never sends mail
       expect(order).toEqual([]); void original;
       expect(await tenantDb(db, operation.tenant).table('co_managed_allocations').first()).toMatchObject({ state: 'reserved', seats: 2 });
+    });
+
+    it('provisions the Service Desk through the one board create (F111)', async () => {
+      const db = getDb(), operation = await prepare();
+      await bootstrapCoManagedWorkspace(db, operation.tenant, operation.operation_id, log);
+      const customer = tenantDb(db, operation.customer_tenant);
+
+      const board = await customer.table('boards').where('board_id', operation.customer_board_id).first();
+      // A board the settings screen would make: one kind for both halves (R1), its own
+      // priorities, the standard ticket statuses with a default, and a default priority of the
+      // board's family (R7) — which the direct insert this replaced never set.
+      expect(board).toMatchObject({ board_name: 'Service Desk', is_default: true, is_inactive: false,
+        category_type: 'custom', priority_type: 'custom' });
+      expect(board.default_priority_id).toBeTruthy();
+      const defaultPriority = await customer.table('priorities').where('priority_id', board.default_priority_id).first();
+      expect(defaultPriority).toMatchObject({ item_type: 'ticket', is_from_itil_standard: false });
+      const ownPriorities = await customer.table('priorities').where({ item_type: 'ticket' }).orderBy('order_number');
+      expect(defaultPriority.priority_id).toBe(ownPriorities[0].priority_id);
+      const statuses = await customer.table('statuses').where({ board_id: operation.customer_board_id, status_type: 'ticket' });
+      expect(statuses.length).toBeGreaterThan(0);
+      expect(statuses.filter(status => status.is_default)).toHaveLength(1);
+      // An ITIL board's category copies are the create's business too; a custom board gets none.
+      expect(await customer.table('categories').where('board_id', operation.customer_board_id)).toHaveLength(0);
+
+      // The same create, called the way settings calls it, produces the same board.
+      const settingsBoard = await db.transaction(trx => createBoardRecord(trx, operation.customer_tenant,
+        { userId: null }, { board_name: 'Second Desk', category_type: 'custom', priority_type: 'custom' }));
+      for (const column of ['category_type', 'priority_type', 'default_priority_id', 'is_pinned',
+        'client_portal_visible', 'inbound_reply_reopen_enabled', 'inbound_reply_reopen_cutoff_hours'] as const) {
+        expect({ [column]: board[column] }).toEqual({ [column]: (settingsBoard as any)[column] });
+      }
+      expect(await customer.table('statuses').where({ board_id: (settingsBoard as any).board_id, status_type: 'ticket' }))
+        .toHaveLength(statuses.length);
     });
 
     it('records each step in order as it advances', async () => {
