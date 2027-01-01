@@ -11,7 +11,8 @@ async function parse(extraHeaders: string[] = []) {
   ].join('\r\n')));
 }
 
-const provenByImap = (mailboxOrigin: any) => isMailboxOriginProven({ provider: 'imap', mailboxOrigin });
+const provenByImap = (mailboxOrigin: ReturnType<typeof buildImapMailboxOriginEvidence>) =>
+  isMailboxOriginProven({ provider: 'imap', from: { email: 'tech@example.com' }, mailboxOrigin });
 
 describe('buildImapMailboxOriginEvidence', () => {
   it('proves a Gmail sent copy, including one submitted over SMTP', async () => {

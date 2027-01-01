@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import verifiedHeaderMigration from '../../../../migrations/20270101061820_scrub_verified_inbound_delivery_signature_aliases.cjs';
 import rejectedHeaderMigration from '../../../../migrations/20261229200000_scrub_rejected_inbound_delivery_headers.cjs';
 import rejectedPathMigration from '../../../../migrations/20261229190000_scrub_rejected_inbound_delivery_paths.cjs';
 import scrubMigration from '../../../../migrations/20261227190100_scrub_inbound_delivery_credentials.cjs';
@@ -290,7 +291,7 @@ it('rejects the former HMAC header after a rename and protects delivery history'
   await webhook().update({ sample_capture_expires_at: new Date(Date.now() + 60_000) });
 
   const signature = createHmac('sha256', created.secret).update(body).digest('hex');
-  const withoutSignature = (value: unknown) => !JSON.stringify(value).includes(signature);
+  const withoutSignature = (value: unknown) => !JSON.stringify(value).toLowerCase().includes(signature);
   const pathname = '/api/inbound/fixture/renamed-hmac';
   const beforeRejection = await webhook().first();
   const response = await send(settings.slug, '?diagnostic=discard', {
@@ -346,32 +347,112 @@ it('rejects the former HMAC header after a rename and protects delivery history'
 
   const correlation = randomBytes(32).toString('hex');
   const idempotencyKey = randomBytes(32).toString('hex');
-  const valid = await send(settings.slug, '?keep=one&keep=two', {
-    'x-current-hmac': signature, 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey,
-  });
+  const validHeaders = {
+    'x-current-hmac': signature, 'X-Former-Hmac': signature,
+    'x-extra-diagnostic': 'ok, SHA256=' + signature.toUpperCase() + ', ready',
+    'user-agent': 'sha256=' + signature,
+    'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey,
+    'x-request-id': correlation, 'x-trace-checksum': correlation,
+  };
+  const valid = await send(settings.slug, '?keep=one&keep=two', validHeaders);
   expect(valid.status).toBe(200);
   expect(fixture.dispatch).toHaveBeenCalledTimes(1);
   expect(await webhook().first('sample_payload')).toEqual({ sample_payload: JSON.parse(body) });
   const { delivery_id: verifiedId } = await valid.json();
   const verified = await rows(tenantA).where({ delivery_id: verifiedId }).first();
   expect(withoutSignature(verified)).toBe(true);
+  const diagnostics = {
+    'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey,
+    'x-request-id': correlation, 'x-trace-checksum': correlation, 'x-extra-diagnostic': 'ok, ready',
+  };
   expect(verified).toMatchObject({
     auth_status: 'verified', request_path: pathname + '?keep=one&keep=two', idempotency_key: idempotencyKey,
-    request_headers: { 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey },
+    request_headers: diagnostics, user_agent: null,
   });
-  expect(await getInboundDelivery(verifiedId)).toMatchObject({
-    requestPath: pathname + '?keep=one&keep=two', idempotencyKey,
-    requestHeaders: { 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey },
+  const duplicate = await send(settings.slug, '', validHeaders);
+  expect(duplicate.status).toBe(200);
+  expect(await duplicate.json()).toMatchObject({ duplicate: true, delivery_id: verifiedId });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+
+  const copiedKey = await send(settings.slug, '', { ...validHeaders, 'x-idempotency-key': 'sha256=' + signature });
+  expect(copiedKey.status).toBe(200);
+  const { delivery_id: copiedKeyId } = await copiedKey.json();
+  expect(await rows(tenantA).where({ delivery_id: copiedKeyId }).first()).toMatchObject({
+    auth_status: 'verified', idempotency_key: null, user_agent: null,
   });
+  expect(withoutSignature(await rows(tenantA).where({ delivery_id: copiedKeyId }).first())).toBe(true);
+
+  const [withAuthenticator, withoutAuthenticator] = [true, false].map(withCurrent => ({
+    ...historical[1], delivery_id: randomUUID(), auth_status: 'verified', dispatch_status: 'dispatched',
+    request_body: JSON.parse(body), request_path: pathname + '?keep=history',
+    request_headers: {
+      'X-Former-Hmac': [signature, 'SHA256=' + signature.toUpperCase()],
+      ...(withCurrent
+        ? { 'X-Current-Hmac': ['sha256=' + signature] }
+        : { 'X-Alga-Signature': randomBytes(32).toString('hex') }),
+      'x-correlation-id': correlation, 'x-extra-diagnostic': ['keep', signature, 'also keep'],
+    },
+  }));
+  await fixture.trx!('inbound_webhook_deliveries').insert([withAuthenticator, withoutAuthenticator]);
+
+  const actionHistory = await listInboundDeliveries();
+  const restHistoryResponse = await listDeliveriesRoute(request, { params: Promise.resolve({ id }) });
+  expect(restHistoryResponse.status).toBe(200);
+  const restHistory = await restHistoryResponse.json();
+  for (const result of [actionHistory, restHistory]) {
+    expect(result).toMatchObject({ data: expect.arrayContaining(
+      [verified, withAuthenticator, withoutAuthenticator].map(row => expect.objectContaining({
+        deliveryId: row.delivery_id,
+      })),
+    ) });
+    expect(withoutSignature(result)).toBe(true);
+  }
+
+  const readHistory = async (deliveryId: string) => {
+    const detail = await getInboundDelivery(deliveryId);
+    const result = await getDeliveryRoute(request, { params: Promise.resolve({ id, deliveryId }) });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ data: detail });
+    expect(withoutSignature(detail)).toBe(true);
+    return detail;
+  };
+  expect(await readHistory(verifiedId)).toMatchObject({
+    requestPath: pathname + '?keep=one&keep=two', idempotencyKey, requestHeaders: diagnostics,
+  });
+  const knownHistory = await readHistory(withAuthenticator.delivery_id);
+  expect(knownHistory).toMatchObject({
+    requestHeaders: { 'x-correlation-id': correlation, 'x-extra-diagnostic': ['keep', 'also keep'] },
+    idempotencyKey: null, userAgent: null,
+  });
+  const fingerprint = expect.stringMatching(/^legacy-sha256:[a-f0-9]{64}$/);
+  const ambiguousHistory = await readHistory(withoutAuthenticator.delivery_id);
+  expect(ambiguousHistory).toMatchObject({
+    requestHeaders: { 'x-correlation-id': fingerprint, 'x-extra-diagnostic': ['keep', 'also keep'] },
+    idempotencyKey: fingerprint, userAgent: null,
+  });
+
+  fixture.role = 'replay';
+  for (const original of [verified, withoutAuthenticator]) {
+    expect(await replayInboundDelivery(original.delivery_id)).toMatchObject({
+      isReplay: true, replayedFrom: original.delivery_id, dispatchStatus: 'dispatched',
+    });
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ body: JSON.parse(body) }));
+    expect(withoutSignature(fixture.dispatch.mock.lastCall)).toBe(true);
+  }
+  expect(withoutSignature(await rows(tenantA).where({ is_replay: true }))).toBe(true);
+  fixture.role = 'read';
 
   await fixture.trx!('inbound_webhooks').insert({
     tenant: tenantB, inbound_webhook_id: id, slug: settings.slug, name: settings.name,
     auth_type: 'hmac_sha256', auth_config: { signature_header: 'x-current-hmac' }, handler_type: 'direct_action',
   });
-  await fixture.trx!('inbound_webhook_deliveries').insert({ ...historical[1], tenant: tenantB });
+  await fixture.trx!('inbound_webhook_deliveries').insert(
+    [historical[1], withoutAuthenticator].map(row => ({ ...row, tenant: tenantB })),
+  );
   const otherBefore = await rows(tenantB);
   const configBeforeScrub = await webhook().first('auth_config');
   await rejectedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
+  await verifiedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
 
   const tenantRows = () => rows(tenantA).orderBy('delivery_id');
   const scrubbed = await tenantRows();
@@ -384,9 +465,17 @@ it('rejects the former HMAC header after a rename and protects delivery history'
     });
   }
   expect(scrubbed.find(row => row.delivery_id === verifiedId)).toEqual(verified);
+  for (const original of [withAuthenticator, withoutAuthenticator]) {
+    expect(scrubbed.find(row => row.delivery_id === original.delivery_id)).toMatchObject({
+      request_signature_aliases_scrubbed: true,
+    });
+  }
+  expect(await readHistory(withAuthenticator.delivery_id)).toEqual(knownHistory);
+  expect(await readHistory(withoutAuthenticator.delivery_id)).toEqual(ambiguousHistory);
   expect(await rows(tenantB)).toEqual(otherBefore);
   expect(await webhook().first('auth_config')).toEqual(configBeforeScrub);
   await rejectedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
+  await verifiedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
   expect(await tenantRows()).toEqual(scrubbed);
 });
 
@@ -500,7 +589,8 @@ it.each(['bearer', 'hmac_sha256'] as const)('%s preserves hexadecimal deduplicat
 
   // Model history written before the scrubber first ran.
   await rows(tenantA).where({ delivery_id: deliveryId }).update({
-    request_headers: headers, request_credentials_scrubbed: false, request_signature_headers: null,
+    request_headers: headers, request_credentials_scrubbed: false,
+    request_signature_headers: null, request_signature_aliases_scrubbed: false,
   });
   const legacy = await getInboundDelivery(deliveryId);
   const fingerprint = expect.stringMatching(/^legacy-sha256:[a-f0-9]{64}$/);
@@ -654,10 +744,11 @@ it('uses the capture-time signature policy after renaming or deleting the webhoo
   await fixture.trx!('inbound_webhooks').where({ tenant: tenantA, inbound_webhook_id: webhook.id })
     .update({ auth_config: { signature_header: 'x-correlation-id' } });
   await rows(tenantA).where({ delivery_id: deliveryId }).update({
-    request_credentials_scrubbed: false,
+    request_credentials_scrubbed: false, request_signature_aliases_scrubbed: false,
     request_headers: { 'x-custom-auth': signature, 'x-correlation-id': correlation },
   });
   expect(await getInboundDelivery(deliveryId)).toMatchObject({ requestHeaders: { 'x-correlation-id': correlation } });
+  await verifiedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
   await scrubMigration.scrubTenant(fixture.trx!, tenantA);
   expect(await rows(tenantA).where({ delivery_id: deliveryId }).first()).toMatchObject({
     request_headers: { 'x-correlation-id': correlation },

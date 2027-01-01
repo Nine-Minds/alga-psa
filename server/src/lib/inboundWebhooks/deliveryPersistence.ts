@@ -36,6 +36,7 @@ export async function createInboundDelivery(
       request_path: scrubbed.requestPath,
       request_headers: scrubbed.requestHeaders,
       request_credentials_scrubbed: true,
+      request_signature_aliases_scrubbed: true,
       request_signature_headers: JSON.stringify(deliverySignatureHeaders(input.webhook)),
       request_body: input.authStatus === 'verified' ? input.requestBody ?? null : null,
       source_ip: input.sourceIp ?? null,

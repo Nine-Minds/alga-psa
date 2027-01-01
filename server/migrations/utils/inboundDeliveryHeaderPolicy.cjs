@@ -11,7 +11,7 @@ const DIAGNOSTIC_HEADERS = new Set([
 
 function deliverySignatureHeaders(webhook, captured) {
   const names = new Set(['x-alga-signature']);
-  if (captured != null) return [...new Set([...names, ...captured])];
+  if (captured != null) return [...new Set([...names, ...captured.map(name => name.toLowerCase())])];
   const config = webhook?.auth_config;
   if (webhook?.auth_type === 'hmac_sha256') {
     names.add(String(config?.signature_header ?? config?.signatureHeader ?? 'X-Alga-Signature').toLowerCase());
@@ -31,34 +31,49 @@ function signatureLike(value) {
   return signatureParts(value).some(part => SIGNATURE_FORMAT.test(part));
 }
 
-function scrubHeaderFields(entries, idempotencyKey, userAgent, signatureHeaders, unresolved) {
+function scrubHeaderFields(entries, idempotencyKey, userAgent, signatureHeaders, unresolved, missingAuthenticator = false) {
   const names = new Set(signatureHeaders);
+  const fields = [...entries];
+  const authenticators = new Set(fields.flatMap(([name, value]) =>
+    names.has(name.toLowerCase()) ? [].concat(value).flatMap(signatureParts) : []));
+  const signatures = [...new Set([...authenticators].filter(part => SIGNATURE_FORMAT.test(part))
+    .map(part => part.toLowerCase().replace(/^sha256=/, '')))];
+  const containsSignature = value => {
+    if (typeof value !== 'string') return false;
+    const lower = value.toLowerCase();
+    return signatures.some(signature => lower.includes(signature));
+  };
+
+  // A previous writer could have stripped the configured header and kept its aliases.
+  // The configured name is last in the capture policy; the default may be a decoy
+  // when a different header was configured at capture time.
+  const configuredHeader = signatureHeaders.at(-1);
+  unresolved ||= missingAuthenticator && !fields.some(([name, value]) =>
+    name.toLowerCase() === configuredHeader && [].concat(value).some(signatureLike));
   const headers = [];
-  let copiedSignature = false;
-  for (const [name, value] of entries) {
+  for (const [name, value] of fields) {
     const key = name.toLowerCase();
-    if (names.has(key)) {
-      copiedSignature ||= Boolean(idempotencyKey && [].concat(value).some(item =>
-        typeof item === 'string' && (item.trim() === idempotencyKey || signatureParts(item).includes(idempotencyKey))));
-      continue;
-    }
-    if (!value || SENSITIVE_HEADER_NAMES.has(key)) continue;
-    if (!unresolved || ![].concat(value).some(signatureLike)) {
-      headers.push([key, value]);
-    } else if (DIAGNOSTIC_HEADERS.has(key)) {
-      // A historical signature could have used even a diagnostic header name.
-      // Keep correlation possible without returning the ambiguous wire value.
-      const protect = item => signatureLike(item) ? idempotencyFingerprint(item.trim()) : item;
-      headers.push([key, Array.isArray(value) ? value.map(protect) : protect(value)]);
-    }
+    if (!value || names.has(key) || SENSITIVE_HEADER_NAMES.has(key)) continue;
+
+    const items = [].concat(value).flatMap(item => {
+      const safe = containsSignature(item)
+        ? signatureParts(item).filter(part => !containsSignature(part)).join(', ')
+        : item;
+      if (!safe) return [];
+      if (!unresolved || !signatureLike(safe)) return [safe];
+      // Preserve correlation without returning an ambiguous historical wire value.
+      return DIAGNOSTIC_HEADERS.has(key) ? [idempotencyFingerprint(safe.trim())] : [];
+    });
+    if (items.length) headers.push([key, Array.isArray(value) ? items : items[0]]);
   }
 
   return {
     requestHeaders: Object.fromEntries(headers),
-    idempotencyKey: copiedSignature
+    idempotencyKey: containsSignature(idempotencyKey) || (idempotencyKey && authenticators.has(idempotencyKey.trim()))
       ? null
       : unresolved && signatureLike(idempotencyKey) ? idempotencyFingerprint(idempotencyKey.trim()) : idempotencyKey,
-    userAgent: names.has('user-agent') || (unresolved && signatureLike(userAgent)) ? null : userAgent,
+    userAgent: names.has('user-agent') || containsSignature(userAgent) || (unresolved && signatureLike(userAgent))
+      ? null : userAgent,
   };
 }
 

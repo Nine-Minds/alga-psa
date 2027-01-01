@@ -12,6 +12,7 @@ export function scrubHeaderFields(
   userAgent: string | null | undefined,
   signatureHeaders: readonly string[],
   unresolved: boolean,
+  missingAuthenticator?: boolean,
 ): {
   requestHeaders: Record<string, HeaderValue>;
   idempotencyKey: string | null | undefined;
