@@ -190,11 +190,7 @@ it('rejects callers without client:read', async () => {
 it('tickets-local action returns the same results as the clients action for internal users', async () => {
   const fromClients = await searchClientsForPicker({ search: 'acme', pageSize: 5 });
   const fromTickets = await searchClientsForPickerFromTickets({ search: 'acme', pageSize: 5 });
-  expect(fromTickets).toEqual({
-    total: fromClients.total,
-    clients: fromClients.clients.map(({ client_id, client_name, client_type, is_inactive, logoUrl, displayTags }) =>
-      ({ client_id, client_name, client_type, is_inactive, logoUrl, displayTags })),
-  });
+  expect(fromTickets).toEqual(fromClients);
   expect(names(fromTickets).length).toBeGreaterThan(0);
 });
 

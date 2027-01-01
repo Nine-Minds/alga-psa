@@ -483,6 +483,8 @@ export const searchClientsForPicker = withAuth(async (
       client_type: client.client_type,
       is_inactive: Boolean(client.is_inactive),
       logoUrl: needsMatchProjection ? null : client.logoUrl ?? null,
+      lifecycle_status: client.lifecycle_status ?? null,
+      default_currency_code: client.default_currency_code ?? null,
       displayTags: tagsByClientId.get(client.client_id) ?? [],
     });
     return projected ? [projected] : [];

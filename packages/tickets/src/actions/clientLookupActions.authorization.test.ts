@@ -72,7 +72,7 @@ vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
       : row.client_id === 'client-location-id-hidden'
         ? { allowed: true, redactedFields: ['client_id'] }
       : row.client_id === 'client-redacted'
-      ? { allowed: true, redactedFields: ['client_name', 'billing_email'] }
+      ? { allowed: true, redactedFields: ['client_name', 'billing_email', 'clients.lifecycle_status', 'clients.default_currency_code'] }
       : { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/shared/ticketClients/clients', () => ({ getClientById: (...args: any[]) => Reflect.apply(clientModelMock, null, args) }));
@@ -164,15 +164,15 @@ describe('ticket client lookup authorization integration', () => {
   it('filters record-denied clients and masks record-redacted picker identity', async () => {
     state.permittedClientIds = new Set(['client-1', 'client-denied', 'client-redacted']);
     state.clientRows = [
-      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, notes: 'private' },
+      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, lifecycle_status: 'active', default_currency_code: 'CAD', notes: 'private' },
       { client_id: 'client-denied', client_name: 'Denied client', client_type: 'company', is_inactive: false },
-      { client_id: 'client-redacted', client_name: 'Hidden name', client_type: 'company', is_inactive: false },
+      { client_id: 'client-redacted', client_name: 'Hidden name', client_type: 'company', is_inactive: false, lifecycle_status: 'prospect', default_currency_code: 'JPY' },
       { client_id: 'client-out-of-scope', client_name: 'Out of scope', client_type: 'company', is_inactive: false },
     ];
     const result = await searchClientsForPicker();
     expect(result.clients).toEqual([
-      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [] },
-      { client_id: 'client-redacted', client_name: null, client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [] },
+      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [], lifecycle_status: 'active', default_currency_code: 'CAD' },
+      { client_id: 'client-redacted', client_name: null, client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [], lifecycle_status: null, default_currency_code: null },
     ]);
     expect(result.total).toBe(2);
     expect(state.lastClientNarrowing).toBe(true);
