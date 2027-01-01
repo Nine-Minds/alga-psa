@@ -3143,6 +3143,7 @@ const handleClose = () => {
             // Header "Updated … by …": local UI state only; the server stamps the row.
             setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (newContactId) {
@@ -3224,6 +3225,7 @@ const handleClose = () => {
             // R4: the server derives the priority from Impact × Urgency in the same write, so the
             // screen re-reads rather than keep showing the priority the ticket held before.
             await refreshTicketSnapshot(changedFields);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (pair) {
@@ -3565,6 +3567,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
+            setActivityLogRefreshKey((value) => value + 1);
             refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
@@ -3662,6 +3665,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.billingProfileUpdated', 'Billing profile updated'));
