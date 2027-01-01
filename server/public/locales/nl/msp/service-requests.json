@@ -136,7 +136,7 @@
           "at-least": "is minimaal"
         },
         "advancedJson": "Bewerken als JSON",
-        "advancedJsonHelp": "De volledige opgeslagen configuratie, inclusief contextstandaarden. Zichtbaarheidsregels wijzigt u makkelijker met „Tonen wanneer…” bij elk veld. Niet-opgeslagen wijzigingen hier worden verworpen als daar een regel wordt gewijzigd."
+        "advancedJsonHelp": "De volledige opgeslagen configuratie, inclusief contextstandaarden. Om een veld te tonen of te verbergen gebruikt u „Alleen tonen wanneer…” in de formulierbouwer. De bouwer neemt regels die hij kan uitdrukken over bij de volgende keer opslaan."
       },
       "openBuilder": "Formulierbouwer openen",
       "summary": "{{questions}} vragen · {{required}} verplicht",
@@ -196,7 +196,7 @@
         "config": "Configuratie formuliergedrag (JSON-object)",
         "save": "Configuratie formuliergedrag opslaan",
         "help": {
-          "whatItIs": "Dit paneel slaat de zichtbaarheid van velden en vooraf ingevulde waarden op als JSON. „Tonen wanneer…” bij elk veld is de gebruikelijke manier om zichtbaarheid in te stellen. Gebruik dit paneel voor bulkwijzigingen en voor contextDefaults, waarvoor geen andere editor bestaat.",
+          "whatItIs": "Gebruik „Alleen tonen wanneer…” in de formulierbouwer om een veld te tonen of te verbergen. Dit paneel is bedoeld voor contextDefaults en voor regels die de bouwer niet kan uitdrukken, zoals een regel waarvan de bron een later veld is. De volgende keer dat de bouwer opslaat, neemt hij elke regel over die hij kan uitdrukken en haalt die uit deze configuratie.",
           "ruleShapeTitle": "Zichtbaarheidsregels",
           "ruleShape": "Elk item in visibilityRules heeft deze eigenschappen. value is alleen nodig voor de operatoren equals en not-equals.",
           "ruleAll": "Elke voorwaarde van een veld moet slagen. Voorwaarden worden alleen met AND gecombineerd.",
@@ -217,14 +217,14 @@
           "timingTitle": "Wanneer het van toepassing is",
           "timing": "Vooraf ingevulde waarden worden ingevuld wanneer de klant het formulier opent. Voorwaarden worden in de browser gecontroleerd terwijl de klant het formulier invult, en nogmaals bij het verzenden.",
           "editionTitle": "Beschikbaarheid",
-          "edition": "Dit paneel vereist de Enterprise-provider voor geavanceerd formuliergedrag.",
+          "edition": "Dit paneel verschijnt alleen in de Enterprise-editie en alleen bij aanvragen met geavanceerd formuliergedrag. „Alleen tonen wanneer…” in de formulierbouwer werkt in elke editie.",
           "examplesTitle": "Voorbeelden",
           "examples": {
             "showWhen": {
-              "title": "“Tell us more” alleen tonen als “Reason” gelijk is aan “Other”"
+              "title": "“Tell us more” alleen tonen als “Reason” gelijk is aan “Other” (de formulierbouwer neemt deze regel over)"
             },
             "hideWhen": {
-              "title": "“Company” verbergen als “I am the end user” is aangevinkt"
+              "title": "“Company” verbergen als “I am the end user” is aangevinkt (de formulierbouwer neemt deze regel over)"
             },
             "clientScoped": {
               "title": "“Site code” alleen tonen voor één klant en “Client reference” vooraf invullen met het klant-ID",

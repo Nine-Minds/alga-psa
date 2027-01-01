@@ -103,6 +103,11 @@ describe('service request editor: who can see this form / show or hide fields', 
     expect(help.ruleEarlier).toContain('should');
     expect(help.ruleEarlier).not.toContain('must');
     expect(help.ruleHidden).not.toContain('also hides');
+    expect(help.whatItIs).toContain('Only show this when…');
+    expect(help.edition).toContain('every edition');
+    expect(en.editor.form.visibility.advancedJsonHelp).toContain('Only show this when…');
+    expect(document.getElementById('service-request-form-behavior-help')!.textContent).not.toContain('Show when');
+    expect(document.getElementById('service-request-form-behavior-config-advanced')!.textContent).not.toContain('Show when');
     const details = document.getElementById('service-request-form-behavior-config-advanced') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.querySelector('summary')?.textContent).toBe('Edit as JSON');

@@ -136,7 +136,7 @@
           "at-least": "es como mínimo"
         },
         "advancedJson": "Editar como JSON",
-        "advancedJsonHelp": "La configuración guardada completa, incluidos los valores de contexto predeterminados. Las reglas de visibilidad se cambian más fácilmente con «Mostrar cuando…» en cada campo. Los cambios sin guardar aquí se descartan si se modifica una regla allí."
+        "advancedJsonHelp": "La configuración guardada completa, incluidos los valores de contexto predeterminados. Para mostrar u ocultar un campo, use «Mostrar esto solo cuando…» en el editor de formularios. El editor asume las reglas que puede expresar la próxima vez que guarde."
       },
       "openBuilder": "Abrir el editor de formularios",
       "summary": "{{questions}} preguntas · {{required}} obligatorias",
@@ -196,7 +196,7 @@
         "config": "Configuración del comportamiento del formulario (objeto JSON)",
         "save": "Guardar configuración del comportamiento del formulario",
         "help": {
-          "whatItIs": "Este panel guarda la visibilidad de los campos y los valores rellenados previamente como JSON. «Mostrar cuando…» en cada campo es la forma habitual de configurar la visibilidad. Use este panel para ediciones masivas y para contextDefaults, que no tienen otro editor.",
+          "whatItIs": "Use «Mostrar esto solo cuando…» en el editor de formularios para mostrar u ocultar un campo. Este panel es para contextDefaults y para las reglas que el editor no puede expresar, por ejemplo una regla cuyo origen es un campo posterior. La próxima vez que guarde, el editor asume todas las reglas que puede expresar y las quita de esta configuración.",
           "ruleShapeTitle": "Reglas de visibilidad",
           "ruleShape": "Cada entrada de visibilityRules tiene estas propiedades. value solo es necesario para los operadores equals y not-equals.",
           "ruleAll": "Todas las condiciones de un campo deben cumplirse. Las condiciones se combinan solo con AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "Cuándo se aplica",
           "timing": "Los valores rellenados previamente se completan cuando el cliente abre el formulario. Las condiciones se comprueban en el navegador mientras el cliente rellena el formulario, y de nuevo al enviarlo.",
           "editionTitle": "Disponibilidad",
-          "edition": "Este panel requiere el proveedor de comportamiento de formulario avanzado de Enterprise.",
+          "edition": "Este panel solo aparece en la edición Enterprise y solo en solicitudes con comportamiento de formulario avanzado. «Mostrar esto solo cuando…» en el editor de formularios funciona en todas las ediciones.",
           "examplesTitle": "Ejemplos",
           "examples": {
             "showWhen": {
-              "title": "Mostrar «Tell us more» solo cuando «Reason» sea igual a «Other»"
+              "title": "Mostrar «Tell us more» solo cuando «Reason» sea igual a «Other» (el editor de formularios asume esta regla)"
             },
             "hideWhen": {
-              "title": "Ocultar «Company» cuando «I am the end user» esté marcado"
+              "title": "Ocultar «Company» cuando «I am the end user» esté marcado (el editor de formularios asume esta regla)"
             },
             "clientScoped": {
               "title": "Mostrar «Site code» solo para un cliente y rellenar previamente «Client reference» con el ID del cliente",

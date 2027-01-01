@@ -136,7 +136,7 @@
           "at-least": "är minst"
         },
         "advancedJson": "Redigera som JSON",
-        "advancedJsonHelp": "Hela den sparade konfigurationen, inklusive kontextstandarder. Synlighetsregler ändras enklast med ”Visa när…” på varje fält. Osparade ändringar här förkastas om en regel ändras där."
+        "advancedJsonHelp": "Hela den sparade konfigurationen, inklusive kontextstandarder. Om du vill visa eller dölja ett fält använder du ”Visa detta bara när…” i formulärbyggaren. Byggaren tar över regler den kan uttrycka nästa gång den sparar."
       },
       "openBuilder": "Öppna formulärbyggaren",
       "summary": "{{questions}} frågor · {{required}} obligatoriska",
@@ -196,7 +196,7 @@
         "config": "Inställningar för formulärbeteende (JSON-objekt)",
         "save": "Spara inställningar för formulärbeteende",
         "help": {
-          "whatItIs": "Den här panelen lagrar fältens synlighet och förifyllda värden som JSON. ”Visa när…” på varje fält är det vanliga sättet att ställa in synlighet. Använd panelen för massändringar och för contextDefaults, som saknar annan redigerare.",
+          "whatItIs": "Använd ”Visa detta bara när…” i formulärbyggaren för att visa eller dölja ett fält. Den här panelen är till för contextDefaults och för regler som byggaren inte kan uttrycka, till exempel en regel vars källa är ett senare fält. Nästa gång byggaren sparar tar den över varje regel den kan uttrycka och tar bort den från den här konfigurationen.",
           "ruleShapeTitle": "Synlighetsregler",
           "ruleShape": "Varje post i visibilityRules har dessa egenskaper. value behövs bara för operatorerna equals och not-equals.",
           "ruleAll": "Alla villkor för ett fält måste uppfyllas. Villkor kombineras bara med AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "När det gäller",
           "timing": "Förifyllda värden fylls i när kunden öppnar formuläret. Villkor kontrolleras i webbläsaren medan kunden fyller i formuläret och kontrolleras igen vid inskickning.",
           "editionTitle": "Tillgänglighet",
-          "edition": "Den här panelen kräver Enterprise-leverantören för avancerat formulärbeteende.",
+          "edition": "Den här panelen finns bara i Enterprise-utgåvan och bara för förfrågningar med avancerat formulärbeteende. ”Visa detta bara när…” i formulärbyggaren fungerar i alla utgåvor.",
           "examplesTitle": "Exempel",
           "examples": {
             "showWhen": {
-              "title": "Visa ”Tell us more” bara när ”Reason” är lika med ”Other”"
+              "title": "Visa ”Tell us more” bara när ”Reason” är lika med ”Other” (byggaren tar över den här regeln)"
             },
             "hideWhen": {
-              "title": "Dölj ”Company” när ”I am the end user” är ikryssad"
+              "title": "Dölj ”Company” när ”I am the end user” är ikryssad (byggaren tar över den här regeln)"
             },
             "clientScoped": {
               "title": "Visa ”Site code” bara för en kund och förifyll ”Client reference” med kundens ID",

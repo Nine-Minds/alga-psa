@@ -136,7 +136,7 @@
           "at-least": "est au moins"
         },
         "advancedJson": "Modifier en JSON",
-        "advancedJsonHelp": "La configuration enregistrée complète, y compris les valeurs par défaut du contexte. Les règles de visibilité se modifient plus facilement avec « Afficher quand… » sur chaque champ. Les modifications non enregistrées ici sont abandonnées si une règle y est modifiée."
+        "advancedJsonHelp": "La configuration enregistrée complète, y compris les valeurs par défaut du contexte. Pour afficher ou masquer un champ, utilisez « N'afficher que si… » dans l’éditeur de formulaire. L’éditeur reprend les règles qu’il peut exprimer à son prochain enregistrement."
       },
       "openBuilder": "Ouvrir l'éditeur de formulaire",
       "summary": "{{questions}} questions · {{required}} obligatoires",
@@ -196,7 +196,7 @@
         "config": "Configuration du comportement du formulaire (objet JSON)",
         "save": "Enregistrer la configuration du comportement du formulaire",
         "help": {
-          "whatItIs": "Ce panneau enregistre la visibilité des champs et les valeurs préremplies au format JSON. « Afficher quand… » sur chaque champ est la méthode habituelle pour configurer la visibilité. Utilisez ce panneau pour les modifications en masse et pour contextDefaults, qui n’ont pas d’autre éditeur.",
+          "whatItIs": "Utilisez « N'afficher que si… » dans l’éditeur de formulaire pour afficher ou masquer un champ. Ce panneau sert pour contextDefaults et pour les règles que l’éditeur ne peut pas exprimer, par exemple une règle dont la source est un champ situé plus bas. Au prochain enregistrement, l’éditeur reprend toute règle qu’il peut exprimer et la retire de cette configuration.",
           "ruleShapeTitle": "Règles de visibilité",
           "ruleShape": "Chaque entrée de visibilityRules possède ces propriétés. value n’est nécessaire que pour les opérateurs equals et not-equals.",
           "ruleAll": "Toutes les conditions d’un champ doivent être remplies. Les conditions sont combinées uniquement avec AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "Quand cela s’applique",
           "timing": "Les valeurs préremplies sont renseignées à l’ouverture du formulaire par le client. Les conditions sont vérifiées dans le navigateur pendant que le client remplit le formulaire, puis une nouvelle fois à l’envoi.",
           "editionTitle": "Disponibilité",
-          "edition": "Ce panneau nécessite le fournisseur de comportement de formulaire avancé Enterprise.",
+          "edition": "Ce panneau n’apparaît que dans l’édition Enterprise, et seulement pour les demandes dont le comportement de formulaire est avancé. « N'afficher que si… » dans l’éditeur de formulaire fonctionne dans toutes les éditions.",
           "examplesTitle": "Exemples",
           "examples": {
             "showWhen": {
-              "title": "Afficher « Tell us more » uniquement lorsque « Reason » est égal à « Other »"
+              "title": "Afficher « Tell us more » uniquement lorsque « Reason » est égal à « Other » (l’éditeur de formulaire reprend cette règle)"
             },
             "hideWhen": {
-              "title": "Masquer « Company » lorsque « I am the end user » est coché"
+              "title": "Masquer « Company » lorsque « I am the end user » est coché (l’éditeur de formulaire reprend cette règle)"
             },
             "clientScoped": {
               "title": "Afficher « Site code » uniquement pour un client et préremplir « Client reference » avec l’ID du client",

@@ -136,7 +136,7 @@
           "at-least": "è almeno"
         },
         "advancedJson": "Modifica come JSON",
-        "advancedJsonHelp": "La configurazione salvata completa, inclusi i valori predefiniti di contesto. Le regole di visibilità si modificano più facilmente con «Mostra quando…» su ogni campo. Le modifiche non salvate qui vengono scartate se lì si modifica una regola."
+        "advancedJsonHelp": "La configurazione salvata completa, inclusi i valori predefiniti di contesto. Per mostrare o nascondere un campo, usa «Mostra questo solo quando…» nell’editor del modulo. L’editor prende in carico le regole che sa esprimere al prossimo salvataggio."
       },
       "openBuilder": "Apri l'editor del modulo",
       "summary": "{{questions}} domande · {{required}} obbligatorie",
@@ -196,7 +196,7 @@
         "config": "Configurazione del comportamento del modulo (oggetto JSON)",
         "save": "Salva configurazione del comportamento del modulo",
         "help": {
-          "whatItIs": "Questo pannello salva la visibilità dei campi e i valori precompilati in formato JSON. «Mostra quando…» su ogni campo è il modo normale per configurare la visibilità. Usa questo pannello per modifiche in blocco e per contextDefaults, che non hanno altri editor.",
+          "whatItIs": "Usa «Mostra questo solo quando…» nell’editor del modulo per mostrare o nascondere un campo. Questo pannello serve per contextDefaults e per le regole che l’editor non sa esprimere, ad esempio una regola la cui origine è un campo successivo. Al prossimo salvataggio l’editor prende in carico ogni regola che sa esprimere e la rimuove da questa configurazione.",
           "ruleShapeTitle": "Regole di visibilità",
           "ruleShape": "Ogni voce di visibilityRules ha queste proprietà. value serve solo per gli operatori equals e not-equals.",
           "ruleAll": "Tutte le condizioni di un campo devono essere soddisfatte. Le condizioni sono combinate solo con AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "Quando si applica",
           "timing": "I valori precompilati vengono inseriti quando il cliente apre il modulo. Le condizioni vengono controllate nel browser mentre il cliente compila il modulo e di nuovo all’invio.",
           "editionTitle": "Disponibilità",
-          "edition": "Questo pannello richiede il provider di comportamento del modulo avanzato di Enterprise.",
+          "edition": "Questo pannello compare solo nell’edizione Enterprise e solo per le richieste con comportamento del modulo avanzato. «Mostra questo solo quando…» nell’editor del modulo funziona in ogni edizione.",
           "examplesTitle": "Esempi",
           "examples": {
             "showWhen": {
-              "title": "Mostra «Tell us more» solo quando «Reason» è uguale a «Other»"
+              "title": "Mostra «Tell us more» solo quando «Reason» è uguale a «Other» (l’editor del modulo prende in carico questa regola)"
             },
             "hideWhen": {
-              "title": "Nascondi «Company» quando «I am the end user» è selezionato"
+              "title": "Nascondi «Company» quando «I am the end user» è selezionato (l’editor del modulo prende in carico questa regola)"
             },
             "clientScoped": {
               "title": "Mostra «Site code» solo per un cliente e precompila «Client reference» con l’ID del cliente",

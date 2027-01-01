@@ -364,7 +364,7 @@ export default function ServiceRequestDefinitionEditorPage() {
   });
   const [formBehaviorProviderInput, setFormBehaviorProviderInput] = useState('basic');
   // Unsaved edits to the Advanced (JSON) panel; null shows the saved config. Saved only by
-  // the panel's own button (never by "Save all"), so it cannot overwrite "Show when…" edits.
+  // the panel's own button (never by "Save all"), so it cannot overwrite form builder edits.
   const [formBehaviorConfigDraft, setFormBehaviorConfigDraft] = useState<string | null>(null);
   const savedFormBehaviorConfigText = JSON.stringify(
     data?.execution.formBehaviorConfig ?? {},
@@ -372,7 +372,7 @@ export default function ServiceRequestDefinitionEditorPage() {
     2
   );
   // A draft is based on the saved config it was typed over; once that changes (a
-  // "Show when…" save, or another reload), drop the draft rather than save stale rules.
+  // form builder save, or another reload), drop the draft rather than save stale rules.
   useEffect(() => {
     setFormBehaviorConfigDraft(null);
   }, [savedFormBehaviorConfigText]);

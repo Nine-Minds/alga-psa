@@ -11,11 +11,13 @@ A service request definition has two separate visibility controls. They sit clos
 
 "Who can see this form" is configured with the audience picker (clients, client tags, contact tags and client groups). It does not hide or show answers inside the form. Everything below is about the second section.
 
-## The recommended way: "Show when…"
+## The recommended way: "Only show this when…"
 
-Open a field in the form editor and use **Show when…** to add one or more conditions. The editor only offers fields that appear earlier in the form, and it writes the rules for you. Most admins never need to touch JSON.
+Open the form builder (Form Studio) from the service request definition, select a field or section, and use **Only show this when…** to add one or more conditions. The builder only offers answers from earlier in the form, and it writes the rules for you. It is available in every edition. Most admins never need to touch JSON.
 
-Use **Edit as JSON** when you want to change many rules at once, or when you need `contextDefaults`, which have no other editor.
+Use **Edit as JSON** only for `contextDefaults`, which have no other editor, and for rules the builder cannot express, such as a rule whose `source` is a later field.
+
+The builder adopts the rules it can express. The next time it saves, it moves each such rule from this JSON onto the field it controls and removes it from the configuration. A rule it cannot express (for example the `source` is below the field, the `fieldKey` or `source` is not in the form, or the `operator` is not one the source offers) stays in the JSON and keeps working.
 
 ## Where the JSON lives
 
@@ -40,7 +42,7 @@ How conditions combine:
 
 - A field with **no** condition is always shown.
 - A field with several conditions is shown only when **all** of them pass. There is no OR; conditions are combined with AND only.
-- A field used as `source` should appear **earlier** in the form than the field it controls. A later field is accepted but not supported, and it may not behave as expected because fields are evaluated from top to bottom, so a later field has not been decided yet. "Show when…" only offers earlier fields for this reason.
+- A field used as `source` should appear **earlier** in the form than the field it controls. A later field is accepted but not supported, and it may not behave as expected because fields are evaluated from top to bottom, so a later field has not been decided yet. **Only show this when…** in the form builder only offers earlier answers for this reason, so the builder does not adopt a rule whose source is a later field.
 - A hidden field counts as empty. If you hide a controlling field, every field that depends on it is evaluated against an empty value too, so those fields are hidden or shown according to that empty value. Choose conditions with that in mind.
 - Answers to hidden fields, including prefilled values, are not submitted with the request. A prefilled value only reaches the ticket or workflow if its field is visible.
 - For `select` fields, compare against the option's stored value, not its display label.
@@ -70,9 +72,9 @@ Each placeholder is replaced once per value, so write it once.
 
 ## Examples
 
-Field keys here are illustrative; use the keys from your own form.
+Field keys here are illustrative; use the keys from your own form. To show or hide a field, prefer **Only show this when…** in the form builder; the first two examples show the JSON form of what the builder writes, which it adopts when it next saves.
 
-**Show "Tell us more" only when "Reason" equals "Other"**
+**Show "Tell us more" only when "Reason" equals "Other"** (the form builder takes over this rule when it next saves)
 
 ```json
 {
@@ -87,7 +89,7 @@ Field keys here are illustrative; use the keys from your own form.
 }
 ```
 
-**Hide "Company" when "I am the end user" is checked**
+**Hide "Company" when "I am the end user" is checked** (the form builder takes over this rule when it next saves)
 
 ```json
 {
@@ -133,4 +135,4 @@ This example uses both keys. Replace the placeholder `value` with the ID of your
 
 ## Availability
 
-**Edit as JSON** and its help appear only when the definition uses the Enterprise **advanced** form-behavior provider. Without it, the section is not shown and per-field **Show when…** is not available either. The audience picker under **Who can see this form** is available in every edition.
+**Edit as JSON** and its help appear only in the Enterprise edition, and only when the definition's form-behavior provider is set to **advanced**. In other cases the section is not shown. **Only show this when…** in the form builder works in every edition, with or without the advanced provider. The audience picker under **Who can see this form** is available in every edition.

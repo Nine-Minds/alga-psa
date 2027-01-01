@@ -136,7 +136,7 @@
           "at-least": "ist mindestens"
         },
         "advancedJson": "Als JSON bearbeiten",
-        "advancedJsonHelp": "Die vollständige gespeicherte Konfiguration, einschließlich Kontext-Standardwerten. Sichtbarkeitsregeln ändern Sie einfacher über „Anzeigen, wenn…“ an jedem Feld. Ungespeicherte Änderungen hier werden verworfen, wenn dort eine Regel geändert wird."
+        "advancedJsonHelp": "Die vollständige gespeicherte Konfiguration, einschließlich Kontext-Standardwerten. Um ein Feld ein- oder auszublenden, verwenden Sie „Nur anzeigen, wenn…“ im Formular-Editor. Der Editor übernimmt Regeln, die er ausdrücken kann, beim nächsten Speichern."
       },
       "openBuilder": "Formular-Editor öffnen",
       "summary": "{{questions}} Fragen · {{required}} erforderlich",
@@ -196,7 +196,7 @@
         "config": "Formularverhalten-Konfiguration (JSON-Objekt)",
         "save": "Formularverhalten-Konfiguration speichern",
         "help": {
-          "whatItIs": "Dieses Panel speichert die Sichtbarkeit von Feldern und vorausgefüllte Werte als JSON. „Anzeigen, wenn…“ bei jedem Feld ist der normale Weg, die Sichtbarkeit einzurichten. Verwenden Sie dieses Panel für Massenänderungen und für contextDefaults, für die es keinen anderen Editor gibt.",
+          "whatItIs": "Verwenden Sie im Formular-Editor „Nur anzeigen, wenn…“, um ein Feld ein- oder auszublenden. Dieses Panel ist für contextDefaults und für Regeln gedacht, die der Editor nicht ausdrücken kann, etwa eine Regel, deren Quelle ein späteres Feld ist. Beim nächsten Speichern übernimmt der Editor jede Regel, die er ausdrücken kann, und entfernt sie aus dieser Konfiguration.",
           "ruleShapeTitle": "Sichtbarkeitsregeln",
           "ruleShape": "Jeder Eintrag in visibilityRules hat diese Eigenschaften. value wird nur für die Operatoren equals und not-equals benötigt.",
           "ruleAll": "Jede Bedingung eines Felds muss erfüllt sein. Bedingungen werden ausschließlich mit UND verknüpft.",
@@ -217,14 +217,14 @@
           "timingTitle": "Wann es gilt",
           "timing": "Vorausgefüllte Werte werden eingetragen, wenn der Kunde das Formular öffnet. Bedingungen werden im Browser geprüft, während der Kunde das Formular ausfüllt, und beim Absenden erneut.",
           "editionTitle": "Verfügbarkeit",
-          "edition": "Für dieses Panel ist der Enterprise-Anbieter für erweitertes Formularverhalten erforderlich.",
+          "edition": "Dieses Panel gibt es nur in der Enterprise Edition und nur für Anfragen mit erweitertem Formularverhalten. „Nur anzeigen, wenn…“ im Formular-Editor funktioniert in jeder Edition.",
           "examplesTitle": "Beispiele",
           "examples": {
             "showWhen": {
-              "title": "„Tell us more“ nur anzeigen, wenn „Reason“ gleich „Other“ ist"
+              "title": "„Tell us more“ nur anzeigen, wenn „Reason“ gleich „Other“ ist (der Formular-Editor übernimmt diese Regel)"
             },
             "hideWhen": {
-              "title": "„Company“ ausblenden, wenn „I am the end user“ angekreuzt ist"
+              "title": "„Company“ ausblenden, wenn „I am the end user“ angekreuzt ist (der Formular-Editor übernimmt diese Regel)"
             },
             "clientScoped": {
               "title": "„Site code“ nur für einen Kunden anzeigen und „Client reference“ mit der Kunden-ID vorausfüllen",

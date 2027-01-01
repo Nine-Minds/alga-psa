@@ -136,7 +136,7 @@
           "at-least": "é no mínimo"
         },
         "advancedJson": "Editar como JSON",
-        "advancedJsonHelp": "A configuração salva completa, incluindo os padrões de contexto. As regras de visibilidade são mais fáceis de alterar com “Mostrar quando…” em cada campo. Edições não salvas aqui são descartadas se uma regra for alterada lá."
+        "advancedJsonHelp": "A configuração salva completa, incluindo os padrões de contexto. Para mostrar ou ocultar um campo, use «Mostrar isto apenas quando…» no editor de formulário. O editor assume as regras que consegue expressar no próximo salvamento."
       },
       "openBuilder": "Abrir o editor de formulário",
       "summary": "{{questions}} perguntas · {{required}} obrigatórias",
@@ -196,7 +196,7 @@
         "config": "Configuração de comportamento do formulário (objeto JSON)",
         "save": "Salvar configuração de comportamento do formulário",
         "help": {
-          "whatItIs": "Este painel salva a visibilidade dos campos e os valores pré-preenchidos como JSON. «Mostrar quando…» em cada campo é a forma habitual de configurar a visibilidade. Use este painel para edições em massa e para contextDefaults, que não têm outro editor.",
+          "whatItIs": "Use «Mostrar isto apenas quando…» no editor de formulário para mostrar ou ocultar um campo. Este painel serve para contextDefaults e para regras que o editor não consegue expressar, como uma regra cuja origem é um campo posterior. No próximo salvamento, o editor assume toda regra que consegue expressar e a remove desta configuração.",
           "ruleShapeTitle": "Regras de visibilidade",
           "ruleShape": "Cada entrada de visibilityRules tem estas propriedades. value só é necessário para os operadores equals e not-equals.",
           "ruleAll": "Todas as condições de um campo precisam ser cumpridas. As condições são combinadas apenas com AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "Quando se aplica",
           "timing": "Os valores pré-preenchidos são preenchidos quando o cliente abre o formulário. As condições são verificadas no navegador enquanto o cliente preenche o formulário e novamente ao enviar.",
           "editionTitle": "Disponibilidade",
-          "edition": "Este painel requer o provedor de comportamento de formulário avançado do Enterprise.",
+          "edition": "Este painel só aparece na edição Enterprise e só para solicitações com comportamento de formulário avançado. «Mostrar isto apenas quando…» no editor de formulário funciona em todas as edições.",
           "examplesTitle": "Exemplos",
           "examples": {
             "showWhen": {
-              "title": "Mostrar «Tell us more» apenas quando «Reason» for igual a «Other»"
+              "title": "Mostrar «Tell us more» apenas quando «Reason» for igual a «Other» (o editor de formulário assume esta regra)"
             },
             "hideWhen": {
-              "title": "Ocultar «Company» quando «I am the end user» estiver marcado"
+              "title": "Ocultar «Company» quando «I am the end user» estiver marcado (o editor de formulário assume esta regra)"
             },
             "clientScoped": {
               "title": "Mostrar «Site code» apenas para um cliente e pré-preencher «Client reference» com o ID do cliente",

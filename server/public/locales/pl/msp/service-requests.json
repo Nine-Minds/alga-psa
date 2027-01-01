@@ -136,7 +136,7 @@
           "at-least": "jest co najmniej"
         },
         "advancedJson": "Edytuj jako JSON",
-        "advancedJsonHelp": "Pełna zapisana konfiguracja, w tym wartości domyślne kontekstu. Reguły widoczności łatwiej zmieniać w edytorze „Pokaż, gdy…” przy każdym polu. Niezapisane zmiany w tym miejscu zostaną odrzucone, jeśli zmienisz tam regułę."
+        "advancedJsonHelp": "Pełna zapisana konfiguracja, w tym wartości domyślne kontekstu. Aby pokazać lub ukryć pole, użyj „Pokaż to tylko, gdy…” w kreatorze formularza. Kreator przejmuje reguły, które potrafi wyrazić, przy następnym zapisie."
       },
       "openBuilder": "Otwórz kreator formularza",
       "summary": "Pytania: {{questions}} · wymagane: {{required}}",
@@ -196,7 +196,7 @@
         "config": "Konfiguracja zachowania formularza (obiekt JSON)",
         "save": "Zapisz konfigurację zachowania formularza",
         "help": {
-          "whatItIs": "Ten panel zapisuje widoczność pól i wstępnie wypełnione wartości w formacie JSON. „Pokaż, gdy…” przy każdym polu to standardowy sposób konfigurowania widoczności. Użyj tego panelu do zbiorczych zmian oraz do contextDefaults, które nie mają innego edytora.",
+          "whatItIs": "Aby pokazać lub ukryć pole, użyj opcji „Pokaż to tylko, gdy…” w kreatorze formularza. Ten panel służy do contextDefaults oraz do reguł, których kreator nie potrafi wyrazić, na przykład reguły, której źródłem jest późniejsze pole. Przy następnym zapisie kreator przejmuje każdą regułę, którą potrafi wyrazić, i usuwa ją z tej konfiguracji.",
           "ruleShapeTitle": "Reguły widoczności",
           "ruleShape": "Każdy wpis w visibilityRules ma te właściwości. value jest potrzebne tylko dla operatorów equals i not-equals.",
           "ruleAll": "Wszystkie warunki pola muszą być spełnione. Warunki łączy się wyłącznie operatorem AND.",
@@ -217,14 +217,14 @@
           "timingTitle": "Kiedy to działa",
           "timing": "Wstępnie wypełnione wartości są ustawiane, gdy klient otwiera formularz. Warunki są sprawdzane w przeglądarce w trakcie wypełniania formularza oraz ponownie przy wysyłaniu.",
           "editionTitle": "Dostępność",
-          "edition": "Ten panel wymaga dostawcy zaawansowanego zachowania formularza w wersji Enterprise.",
+          "edition": "Ten panel jest dostępny tylko w wersji Enterprise i tylko dla wniosków z zaawansowanym zachowaniem formularza. „Pokaż to tylko, gdy…” w kreatorze formularza działa w każdej wersji.",
           "examplesTitle": "Przykłady",
           "examples": {
             "showWhen": {
-              "title": "Pokaż „Tell us more” tylko wtedy, gdy „Reason” jest równe „Other”"
+              "title": "Pokaż „Tell us more” tylko wtedy, gdy „Reason” jest równe „Other” (kreator formularza przejmie tę regułę)"
             },
             "hideWhen": {
-              "title": "Ukryj „Company”, gdy zaznaczono „I am the end user”"
+              "title": "Ukryj „Company”, gdy zaznaczono „I am the end user” (kreator formularza przejmie tę regułę)"
             },
             "clientScoped": {
               "title": "Pokaż „Site code” tylko dla jednego klienta i wstępnie wypełnij „Client reference” identyfikatorem klienta",

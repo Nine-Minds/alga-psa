@@ -136,7 +136,7 @@
           "at-least": "is at least"
         },
         "advancedJson": "Edit as JSON",
-        "advancedJsonHelp": "The full saved configuration, including context defaults. Visibility rules are easier to change with “Show when…” on each field. Unsaved edits here are discarded if a rule is changed there."
+        "advancedJsonHelp": "The full saved configuration, including context defaults. To show or hide a field, use “Only show this when…” in the form builder. The builder takes over the rules it can express the next time it saves."
       },
       "openBuilder": "Open form builder",
       "summary": "{{questions}} questions · {{required}} required",
@@ -196,7 +196,7 @@
         "config": "Form behavior config (JSON object)",
         "save": "Save form behavior config",
         "help": {
-          "whatItIs": "This panel stores field visibility and prefilled values as JSON. “Show when…” on each field is the normal way to set up visibility. Use this panel for bulk edits and for contextDefaults, which have no other editor.",
+          "whatItIs": "Use “Only show this when…” in the form builder to show or hide a field. This panel is for contextDefaults and for rules the builder cannot express, such as a rule whose source is a later field. The next time the builder saves, it takes over every rule it can express and removes it from this config.",
           "ruleShapeTitle": "Visibility rules",
           "ruleShape": "Each entry in visibilityRules has these properties. value is only needed for equals and not-equals operators.",
           "ruleAll": "Every condition on a field must pass. Conditions are combined with AND only.",
@@ -217,14 +217,14 @@
           "timingTitle": "When it applies",
           "timing": "Prefilled values are filled in when the client opens the form. Conditions are checked in the browser as the client fills in the form, and checked again when they submit.",
           "editionTitle": "Availability",
-          "edition": "This panel needs the Enterprise advanced form-behavior provider.",
+          "edition": "This panel appears only in the Enterprise edition, and only for requests set to advanced form behavior. “Only show this when…” in the form builder works in every edition.",
           "examplesTitle": "Examples",
           "examples": {
             "showWhen": {
-              "title": "Show “Tell us more” only when “Reason” equals “Other”"
+              "title": "Show “Tell us more” only when “Reason” equals “Other” (the form builder takes over this rule)"
             },
             "hideWhen": {
-              "title": "Hide “Company” when “I am the end user” is checked"
+              "title": "Hide “Company” when “I am the end user” is checked (the form builder takes over this rule)"
             },
             "clientScoped": {
               "title": "Show “Site code” only for one client, and prefill “Client reference” with the client’s ID",

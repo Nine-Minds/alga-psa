@@ -50,6 +50,18 @@ describe('AdvancedFormBehaviorHelp', () => {
     }
   });
 
+  it('sends admins to the form builder\'s "Only show this when…" and never to "Show when…"', () => {
+    const { container } = render(<AdvancedFormBehaviorHelp />);
+    const text = container.textContent ?? '';
+    const onlyShowWhen = lookup('formBuilder.inspector.onlyShowWhen') as string;
+    expect(onlyShowWhen).toBe('Only show this when…');
+    expect(text).toContain(onlyShowWhen);
+    expect(text).toContain('form builder');
+    expect(text).toContain('contextDefaults');
+    expect(text).not.toContain('Show when');
+    expect(lookup('editor.execution.advanced.help.edition')).toContain('every edition');
+  });
+
   it('shows all three examples with a copy button that copies the JSON and toasts', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
