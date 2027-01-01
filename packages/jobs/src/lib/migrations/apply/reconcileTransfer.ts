@@ -22,6 +22,8 @@ import { reconcileContractTemplates } from './reconcileContractTemplates';
 import { reconcileMarketplacePricing } from './reconcileMarketplacePricing';
 import { arrivingRule } from './marketplaceRules';
 import { NAMES_ITSELF, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
+import { nativeQuoteSnapshot } from '../quoteSnapshot';
+import { workspaceId } from '../workspaceExport';
 import { ownRows } from '../ownRows';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './workspaceMapping';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, nativeTagOwner } from './documentTargetTypes';
@@ -295,6 +297,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         const carried = new Set(Object.entries(projection.columns).filter(([column]) => payload[column] != null).map(([, target]) => target));
         if (layouts && payload.standard_layout_code != null) carried.add(chosen);
         for (const [column, target] of Object.entries(projection.columns)) {
+          if (entity === 'quote_decisions' && column.startsWith('snapshot_')) continue; // compared as a whole below
           const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
             ? 'date' : workspaceFields(entity)[column].kind;
           // A payment's link to the one it reverses is inside its metadata, and was verified above.
@@ -323,6 +326,14 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           }
           if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
             throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
+          }
+        }
+        if (entity === 'quote_decisions') {
+          const signed = await nativeQuoteSnapshot(trx, context, payload, workspaceId);
+          if ((native.snapshot_id ?? null) !== (signed?.snapshot_id ?? null) || (native.snapshot_version ?? null) !== (signed?.snapshot_version ?? null)
+            || (native.snapshot_hash ?? null) !== (signed?.snapshot_hash ?? null)
+            || !isDeepStrictEqual(native.snapshot_content ?? null, signed ? JSON.parse(signed.snapshot_content) : null)) {
+            throw new Error('Transfer reconciliation failed for quote_decisions.snapshot_content');
           }
         }
         if (entity === 'financial_transactions' && !isDeepStrictEqual(native.metadata, await nativeCreditProvenance(trx, context, payload.extension_json))) {
