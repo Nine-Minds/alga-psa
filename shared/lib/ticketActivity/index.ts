@@ -33,6 +33,7 @@ export { writeTicketActivity } from './writeTicketActivity';
 export {
   buildCuratedTicketDiff,
   buildCuratedTicketDiffWithLabels,
+  buildClientChangeDiff,
   hasCuratedChanges,
 } from './curatedTicketDiff';
 export type { LabelResolutionMap } from './curatedTicketDiff';

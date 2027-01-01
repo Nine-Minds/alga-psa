@@ -7,8 +7,7 @@ import {
   type LabelViewModel,
   type RmaReturnSlipViewModel,
 } from '@alga-psa/types';
-import { rmaCaseQuery } from './rmaCaseQuery';
-import { filterReadableRmaCases, resolveRmaReadScope } from './rma/rmaReadAccess';
+import { readRmaCases, resolveRmaReadScope } from './rma/rmaReadAccess';
 
 /**
  * Print data for one RMA: the RMA work tag (a `LabelViewModel`) and the return slip
@@ -16,8 +15,9 @@ import { filterReadableRmaCases, resolveRmaReadScope } from './rma/rmaReadAccess
  * row is written by a render or a download.
  *
  * A QR code is not a secret, so the gate is the same one the RMA list uses: `warranty:read` OR
- * `inventory:read` (a warranty-only caller sees client-asset claims only), then the asset record-level read
- * check on every case that references an asset. A missing case and an unreadable case are both `null`.
+ * `inventory:read` (a warranty-only caller sees client-asset claims only), then the caller's client scope and the
+ * asset record-level read check on every case that references an asset. A missing case and an unreadable case are
+ * both `null`.
  */
 
 export interface RmaPrintContext {
@@ -34,10 +34,9 @@ export async function loadReadableRmaCases(
   const scope = await resolveRmaReadScope(context.user);
   if (!scope.allowed) return ids.map(() => null);
   const { knex } = await createTenantKnex(context.tenant);
-  const readable = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const rows = (await rmaCaseQuery(trx, context.tenant).whereIn('r.rma_id', [...ids])) as IRmaCase[];
-    return filterReadableRmaCases(trx, context.tenant, context.user, rows, scope);
-  });
+  const readable = await withTransaction(knex, async (trx: Knex.Transaction) =>
+    readRmaCases(trx, context.tenant, context.user, scope, (query) => query.whereIn('r.rma_id', [...ids])),
+  );
   const byId = new Map(readable.map((row) => [row.rma_id, row]));
   return ids.map((id) => byId.get(id) ?? null);
 }

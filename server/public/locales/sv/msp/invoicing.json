@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
       "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Standardskattesatsen kan inte tillämpas på den här kunden. Kontrollera standardskattesatsen och kundens skatteinställningar och försök igen.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
       "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",
       "INVOICE_NUMBER_CONFLICT": "Det här fakturanumret används redan.",
@@ -3169,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formaterad ärendebeskrivning",
         "description": "Strukturerad ärendebeskrivning för element med formaterad text på helsidiga kundarbetsblad."
+      },
+      "label_ownershipNote": {
+        "label": "Ägarnotering",
+        "description": "Datasökväg: {{path}}"
       }
     },
     "canvas": {
@@ -3832,7 +3837,8 @@
       "missingFieldNamed": "Ett obligatoriskt fakturafält saknas: {{field}}.",
       "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för kunden.",
       "deleteNotDraft": "Endast fakturautkast kan tas bort; makulera fakturan i stället.",
-      "deleteHasPayments": "Fakturor med registrerade betalningar kan inte tas bort."
+      "deleteHasPayments": "Fakturor med registrerade betalningar kan inte tas bort.",
+      "linkedAdjustmentSource": "Den här fakturan har en registrerad AlgaPay-återbetalning eller retur. Den kan inte återöppnas eller raderas."
     },
     "billingCycle": {
       "notFoundRefresh": "Faktureringscykeln hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
@@ -3880,7 +3886,9 @@
       "paymentsRecordedMixed": "Återför betalningarna på den här fakturan ({{sources}}) innan du makulerar den.",
       "creditNoteCreditApplied": "Den här kreditfakturan har använt tillgodohavande. Ta bort användningen av tillgodohavandet innan du makulerar.",
       "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår för fakturan. Vänta tills försöket har slutförts och stämts av innan du makulerar den.",
-      "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den."
+      "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den.",
+      "linkedRefundNote": "Den här kreditnotan dokumenterar en AlgaPay-återbetalningskorrigering. Den kan inte makuleras, raderas, återöppnas eller ändras.",
+      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger."
     },
     "reversePayment": {
       "permissionDenied": "Åtkomst nekad: att återföra fakturabetalningar kräver behörigheten för fakturabetalning.",

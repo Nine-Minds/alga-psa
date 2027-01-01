@@ -546,6 +546,7 @@
       "invalidEmail": "Voer een geldig e-mailadres in"
     },
     "errors": {
+      "emailExistsPrefix": "E-mail bestaat al:",
       "validationPrefix": "Corrigeer het volgende:",
       "emailExists": "E-mail bestaat al: er bestaat al een contactpersoon met dit e-mailadres in het systeem",
       "invalidReferencePrefix": "Ongeldige verwijzing:",
@@ -920,6 +921,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Dit e-mailadres is al een extra e-mailadres van {{name}}.",
+        "additionalAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}.",
+        "additionalInactive": "Dit e-mailadres is al een extra e-mailadres van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "additionalInactiveAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "inactive": "Dit e-mailadres is al van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "inactiveAtClient": "Dit e-mailadres is al van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "named": "Dit e-mailadres is al van {{name}} bij {{client}}.",
+        "namedNoClient": "Dit e-mailadres is al van {{name}}, een contactpersoon zonder klant."
+      },
       "notFound": "Contactpersoon niet gevonden",
       "otherClient": "Toestemming geweigerd: contactpersonen van een andere klant kunnen niet worden beheerd",
       "notAssociatedWithClient": "De contactpersoon is niet aan een klant gekoppeld",

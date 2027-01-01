@@ -174,6 +174,44 @@ async function resolveAllocations(
   return { allocations, unmappedExternalIds };
 }
 
+/** Rolls the change back; the caller records it instead of blocking the cursor. */
+class LinkedPaymentReversalRefused extends Error {
+  constructor(readonly allocation: RecordedAllocation, message: string) {
+    super(message);
+  }
+}
+
+async function recordRefusedReversal(
+  deps: PaymentApplierDeps,
+  change: AccountingExternalChange,
+  refusal: LinkedPaymentReversalRefused
+): Promise<void> {
+  const providerLabel = providerForAdapterType(deps.adapterType) === 'xero' ? 'Xero' : 'QuickBooks';
+  deps.stats.paymentsSkipped += 1;
+  const result = await deps.exceptions.createOrUpdate({
+    type: 'accounting_sync_unmapped_payment',
+    entityType: 'external_payment',
+    entityId: change.externalId,
+    title: `${providerLabel} changed a payment linked to an AlgaPay refund`,
+    context: {
+      external_payment_id: change.externalId,
+      reason: 'linked_adjustment_payment',
+      detail: refusal.message,
+      alga_invoice_id: refusal.allocation.invoiceId,
+      alga_payment_id: refusal.allocation.algaPaymentId,
+      realm: deps.targetRealm
+    }
+  });
+  if (result.created) {
+    deps.stats.exceptionsCreated += 1;
+  }
+  logger.warn('[accountingSync] Refused to reverse a payment linked to an AlgaPay adjustment', {
+    tenantId: deps.tenantId,
+    externalPaymentId: change.externalId,
+    invoiceId: refusal.allocation.invoiceId
+  });
+}
+
 async function reverseRecordedAllocations(
   trx: Knex,
   deps: PaymentApplierDeps,
@@ -195,6 +233,9 @@ async function reverseRecordedAllocations(
         realm: deps.targetRealm
       }
     });
+    if (result.errorCode === 'linked_adjustment_payment') {
+      throw new LinkedPaymentReversalRefused(allocation, result.error ?? 'Linked payment');
+    }
     if (!result.success) {
       throw new Error(`Failed to reverse payment allocation for invoice ${allocation.invoiceId}: ${result.error}`);
     }
@@ -404,14 +445,20 @@ export async function applyExternalPaymentChange(
     }
 
     const recorded: RecordedAllocation[] = existing.metadata?.allocations ?? [];
-    await deps.knex.transaction(async (trx) => {
-      await reverseRecordedAllocations(trx, deps, recorded, change.externalId, `Payment deleted in ${providerLabel}`);
-      await deps.ledger.withKnex(trx).update(existing.id, {
-        syncStatus: 'reversed',
-        metadata: { ...(existing.metadata ?? {}), deleted: true, reversed_at: new Date().toISOString() },
-        touchSyncedAt: true
+    try {
+      await deps.knex.transaction(async (trx) => {
+        await reverseRecordedAllocations(trx, deps, recorded, change.externalId, `Payment deleted in ${providerLabel}`);
+        await deps.ledger.withKnex(trx).update(existing.id, {
+          syncStatus: 'reversed',
+          metadata: { ...(existing.metadata ?? {}), deleted: true, reversed_at: new Date().toISOString() },
+          touchSyncedAt: true
+        });
       });
-    });
+    } catch (error) {
+      if (!(error instanceof LinkedPaymentReversalRefused)) throw error;
+      await recordRefusedReversal(deps, change, error);
+      return;
+    }
 
     deps.stats.paymentsReversed += 1;
     logger.info('[accountingSync] Reversed deleted external payment', {
@@ -659,42 +706,48 @@ export async function applyExternalPaymentChange(
   const previousAllocations: RecordedAllocation[] =
     existing && !existing.metadata?.deleted ? existing.metadata?.allocations ?? [] : [];
 
-  await deps.knex.transaction(async (trx) => {
-    if (previousAllocations.length > 0) {
-      await reverseRecordedAllocations(
-        trx,
-        deps,
-        previousAllocations,
-        change.externalId,
-        `Payment changed in ${providerLabel} — reapplying current allocations`
-      );
-    }
+  try {
+    await deps.knex.transaction(async (trx) => {
+      if (previousAllocations.length > 0) {
+        await reverseRecordedAllocations(
+          trx,
+          deps,
+          previousAllocations,
+          change.externalId,
+          `Payment changed in ${providerLabel} — reapplying current allocations`
+        );
+      }
 
-    const recorded = await applyAllocations(trx, deps, change, allocations);
+      const recorded = await applyAllocations(trx, deps, change, allocations);
 
-    const metadata = {
-      sync_token: change.syncToken ?? null,
-      allocations: recorded,
-      total_cents: recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0),
-      unapplied_cents: toCents((change.payload as any)?.UnappliedAmt, paymentCurrency(change) ?? 'USD'),
-      reference: changeReference(change),
-      ...((isNormalizedPaymentPayload(change.normalized) ? change.normalized.providerMetadata : undefined) ?? {})
-    };
+      const metadata = {
+        sync_token: change.syncToken ?? null,
+        allocations: recorded,
+        total_cents: recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0),
+        unapplied_cents: toCents((change.payload as any)?.UnappliedAmt, paymentCurrency(change) ?? 'USD'),
+        reference: changeReference(change),
+        ...((isNormalizedPaymentPayload(change.normalized) ? change.normalized.providerMetadata : undefined) ?? {})
+      };
 
-    const trxLedger = deps.ledger.withKnex(trx);
-    if (existing) {
-      await trxLedger.update(existing.id, { syncStatus: 'synced', metadata, touchSyncedAt: true });
-    } else {
-      await trxLedger.insert({
-        algaEntityType: PAYMENT_MAPPING_ENTITY_TYPE,
-        algaEntityId: recorded[0].algaPaymentId,
-        externalEntityId: change.externalId,
-        targetRealm: deps.targetRealm,
-        syncStatus: 'synced',
-        metadata
-      });
-    }
-  });
+      const trxLedger = deps.ledger.withKnex(trx);
+      if (existing) {
+        await trxLedger.update(existing.id, { syncStatus: 'synced', metadata, touchSyncedAt: true });
+      } else {
+        await trxLedger.insert({
+          algaEntityType: PAYMENT_MAPPING_ENTITY_TYPE,
+          algaEntityId: recorded[0].algaPaymentId,
+          externalEntityId: change.externalId,
+          targetRealm: deps.targetRealm,
+          syncStatus: 'synced',
+          metadata
+        });
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof LinkedPaymentReversalRefused)) throw error;
+    await recordRefusedReversal(deps, change, error);
+    return;
+  }
 
   if (previousAllocations.length > 0) {
     deps.stats.paymentsReversed += 1;

@@ -100,6 +100,12 @@ describe('CommentItem collaborator attribution', () => {
     expect(screen.queryByText(/null/i)).not.toBeInTheDocument();
   });
 
+  it.each(['default', 'compact'] as const)('renders only the authorized name in the %s presentation', variant => {
+    renderComment(buildComment({ ...FOREIGN, actor_display_name: 'Test Admin', actor_organization_name: null }), {}, variant);
+    expect(screen.getByText('Test Admin')).toBeInTheDocument();
+    expect(screen.queryByText(/Partner MSP|Unknown user|Test Admin \(/)).not.toBeInTheDocument();
+  });
+
   it('falls back to a neutral label when the snapshot is incomplete', () => {
     renderComment(buildComment({ author_type: 'internal', actor_reference_id: 'ref-1', actor_display_name: '  ', actor_organization_name: null }));
     expect(screen.getByText('Unknown user')).toBeInTheDocument();
