@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Rate provenance on prepaid block prices.
+ * Rate provenance on prepaid block prices, step 1 of 2.
  *
  * Plan: docs/plans/2026-12-31-prepaid-block-catalog-pricing/PRD.md (FR1).
  *
@@ -13,101 +13,104 @@
  *   unreviewed   block_price must be NOT NULL  legacy row; bills as today; not yet classified
  *
  * Backfill is money-neutral: every existing row has a stored price, so every
- * existing row becomes `unreviewed` and bills exactly as before.
+ * existing row becomes `unreviewed` and bills exactly as before. Only NULLs are
+ * filled, in batches per tenant, so a rerun never overwrites a stored choice.
+ *
+ * The CHECKs are added NOT VALID (they already bind every new or updated row)
+ * and validated by 20261231150100. The index is built CONCURRENTLY so writers
+ * of block configs are never blocked.
  *
  * Constraint names use the tables' existing `_ck` suffix; constraint and index
  * names stay under the 63-character identifier limit for the longest table name.
  */
 
+// Table and primary key column (besides tenant) of each block config table.
+// Each table is handled by a call with literal arguments so migration-lint can
+// read every statement.
 const TABLES = [
   'contract_line_prepaid_blocks',
   'contract_template_line_prepaid_blocks',
   'contract_line_preset_prepaid_blocks',
 ];
 const COLUMN = 'block_price_provenance';
+const BATCH = 1000;
 
-const valueCheckName = (table) => `${table}_price_prov_ck`;
-const pairCheckName = (table) => `${table}_price_prov_pair_ck`;
-const indexName = (table) => `idx_${table}_price_prov`;
-
-const hasColumn = async (knex, tableName, columnName) => {
+const hasTable = async (knex, table) => {
   try {
-    return await knex.schema.hasColumn(tableName, columnName);
+    return await knex.schema.hasTable(table);
   } catch {
     return false;
   }
 };
 
-const hasIndex = async (knex, name) => {
-  const result = await knex.raw(
-    `SELECT EXISTS (
-      SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?
-    ) AS present`,
-    [name],
+async function backfill(knex, table, key, provenance, priceCondition) {
+  const { rows: tenants } = await knex.raw(
+    `SELECT DISTINCT tenant FROM ${table} WHERE ${COLUMN} IS NULL`,
   );
-  return Boolean(result.rows?.[0]?.present);
-};
+  for (const { tenant } of tenants) {
+    let updated;
+    do {
+      ({ rowCount: updated } = await knex.raw(
+        `
+        UPDATE ${table}
+           SET ${COLUMN} = ?
+         WHERE tenant = ?
+           AND ${key} IN (
+             SELECT ${key} FROM ${table}
+              WHERE tenant = ?
+                AND ${COLUMN} IS NULL
+                AND block_price ${priceCondition}
+              LIMIT ?
+           )
+      `,
+        [provenance, tenant, tenant, BATCH],
+      ));
+    } while (updated === BATCH);
+  }
+}
 
-const hasConstraint = async (knex, tableName, constraintName) => {
-  const result = await knex.raw(
-    `SELECT EXISTS (
-      SELECT 1 FROM pg_constraint
-      WHERE conname = ? AND conrelid = ?::regclass
-    ) AS present`,
-    [constraintName, tableName],
-  );
-  return Boolean(result.rows?.[0]?.present);
-};
+async function addProvenance(knex, table, key) {
+  if (!(await hasTable(knex, table))) {
+    return;
+  }
 
-exports.up = async function up(knex) {
-  for (const table of TABLES) {
-    if (!(await knex.schema.hasTable(table))) {
-      continue;
-    }
-
-    if (!(await hasColumn(knex, table, COLUMN))) {
-      await knex.raw(`ALTER TABLE ${table} ADD COLUMN ${COLUMN} text`);
-    }
-
+    await knex.raw(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${COLUMN} text`);
     await knex.raw(`ALTER TABLE ${table} ALTER COLUMN block_price DROP NOT NULL`);
 
-    // Idempotent: only touches unclassified rows.
+    await backfill(knex, table, key, 'unreviewed', 'IS NOT NULL');
+    await backfill(knex, table, key, 'inherited', 'IS NULL');
+
+    await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${table}_price_prov_ck`);
     await knex.raw(`
-      UPDATE ${table}
-      SET ${COLUMN} = CASE WHEN block_price IS NULL THEN 'inherited' ELSE 'unreviewed' END
-      WHERE ${COLUMN} IS NULL
+      ALTER TABLE ${table} ADD CONSTRAINT ${table}_price_prov_ck
+      CHECK (${COLUMN} IS NULL OR ${COLUMN} IN ('custom', 'inherited', 'unreviewed')) NOT VALID
     `);
 
-    if (!(await hasConstraint(knex, table, valueCheckName(table)))) {
-      await knex.raw(`
-        ALTER TABLE ${table}
-        ADD CONSTRAINT ${valueCheckName(table)}
-        CHECK (${COLUMN} IS NULL OR ${COLUMN} IN ('custom', 'inherited', 'unreviewed'))
-      `);
-    }
-
-    if (!(await hasConstraint(knex, table, pairCheckName(table)))) {
-      await knex.raw(`
-        ALTER TABLE ${table}
-        ADD CONSTRAINT ${pairCheckName(table)}
-        CHECK (
-          ${COLUMN} IS NULL
-          OR (${COLUMN} = 'inherited' AND block_price IS NULL)
-          OR (${COLUMN} IN ('custom', 'unreviewed') AND block_price IS NOT NULL)
-        )
-      `);
-    }
+    await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${table}_price_prov_pair_ck`);
+    await knex.raw(`
+      ALTER TABLE ${table} ADD CONSTRAINT ${table}_price_prov_pair_ck
+      CHECK (
+        ${COLUMN} IS NULL
+        OR (${COLUMN} = 'inherited' AND block_price IS NULL)
+        OR (${COLUMN} IN ('custom', 'unreviewed') AND block_price IS NOT NULL)
+      ) NOT VALID
+    `);
 
     // Rate Review scans `unreviewed` rows per tenant.
-    if (!(await hasIndex(knex, indexName(table)))) {
-      await knex.raw(`CREATE INDEX ${indexName(table)} ON ${table} (tenant, ${COLUMN})`);
-    }
-  }
+    await knex.raw(`CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_${table}_price_prov ON ${table} (tenant, ${COLUMN})`);
+}
+
+exports.config = { transaction: false };
+
+exports.up = async function up(knex) {
+  await addProvenance(knex, 'contract_line_prepaid_blocks', 'contract_line_id');
+  await addProvenance(knex, 'contract_template_line_prepaid_blocks', 'template_line_id');
+  await addProvenance(knex, 'contract_line_preset_prepaid_blocks', 'preset_id');
 };
 
 exports.down = async function down(knex) {
   for (const table of TABLES) {
-    if (!(await knex.schema.hasTable(table))) {
+    if (!(await hasTable(knex, table))) {
       continue;
     }
 
@@ -122,24 +125,13 @@ exports.down = async function down(knex) {
   }
 
   for (const table of TABLES) {
-    if (!(await knex.schema.hasTable(table))) {
+    if (!(await hasTable(knex, table))) {
       continue;
     }
-    if (await hasIndex(knex, indexName(table))) {
-      await knex.raw(`DROP INDEX ${indexName(table)}`);
-    }
-    if (await hasConstraint(knex, table, pairCheckName(table))) {
-      await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT ${pairCheckName(table)}`);
-    }
-    if (await hasConstraint(knex, table, valueCheckName(table))) {
-      await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT ${valueCheckName(table)}`);
-    }
+    await knex.raw(`DROP INDEX CONCURRENTLY IF EXISTS idx_${table}_price_prov`);
+    await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${table}_price_prov_pair_ck`);
+    await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${table}_price_prov_ck`);
     await knex.raw(`ALTER TABLE ${table} ALTER COLUMN block_price SET NOT NULL`);
-    if (await hasColumn(knex, table, COLUMN)) {
-      await knex.raw(`ALTER TABLE ${table} DROP COLUMN ${COLUMN}`);
-    }
+    await knex.raw(`ALTER TABLE ${table} DROP COLUMN IF EXISTS ${COLUMN}`);
   }
 };
-
-// Citus-distributed table DDL must not run inside a transaction.
-exports.config = { transaction: false };
