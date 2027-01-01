@@ -1437,7 +1437,8 @@
       "jobNotFound": "Tâche introuvable",
       "quoteInvalidState": "Le devis n’est pas dans un statut valide pour cette action",
       "rejectionCommentRequired": "Un commentaire de refus est obligatoire",
-      "emailSendFailed": "Impossible de lancer l’envoi de l’e-mail"
+      "emailSendFailed": "Impossible de lancer l’envoi de l’e-mail",
+      "creditRequestInvalid": "Cette demande n’est pas valide."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket introuvable ou accès refusé",

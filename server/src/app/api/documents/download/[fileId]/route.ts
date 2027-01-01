@@ -19,6 +19,7 @@ import { tenantDb, withTransaction, runWithTenant } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { getCurrentUser, getSession } from '@alga-psa/auth';
 import { buildDocumentMarkdown } from '@alga-psa/documents/lib/documentMarkdownExport';
+import { isHiddenInvoiceDocument } from '@alga-psa/shared/lib/invoiceDocumentAuthorization';
 
 // LEVERAGE: pattern document-byte-serving
 
@@ -210,6 +211,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
 
         if (!document || document.tenant !== tenant) {
           logger.warn(`Document not found or tenant mismatch. ID: ${lookupId}, Tenant: ${tenant}`);
+          return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
+        }
+
+        // Another profile's invoice file answers like a document that does not exist.
+        if (await isHiddenInvoiceDocument(knex, tenant, currentUser, lookupId)) {
           return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
         }
 
