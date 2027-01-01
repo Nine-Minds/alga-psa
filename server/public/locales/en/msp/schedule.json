@@ -933,6 +933,9 @@
       "assignedTo": {
         "label": "Assigned to"
       },
+      "startDate": {
+        "label": "Start date"
+      },
       "dueDate": {
         "label": "Due date"
       },

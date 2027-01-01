@@ -14,7 +14,8 @@ import { createInteractionRelationshipSqlAdapter, createProjectRelationshipSqlAd
 import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { canReadScheduleEntry } from '../lib/scheduleEntryReadMask';
 import { IWorkItem, IExtendedWorkItem, WorkItemType } from '@alga-psa/types';
-import { IUser } from '@alga-psa/types';
+import { IUser, type IUserWithRoles } from '@alga-psa/types';
+import { projectTaskWorkItem } from '../lib/projectTaskAccess';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 import User from '@alga-psa/db/models/user';
 import { parseWorkItemStatusNameFilterValue } from '@alga-psa/reference-data/actions/status-actions/workItemStatusFilter';
@@ -1015,6 +1016,8 @@ export const getWorkItemById = withAuth(async (
           'p.project_name',
           'pp.phase_name',
           'pt.task_name',
+          'pt.phase_id',
+          'pp.project_id',
           db.raw('ARRAY[pt.assigned_to] as assigned_user_ids'),
           'tr.additional_user_ids as additional_user_ids',
           db.raw(`${effectiveServiceIdSql(PICKER_SERVICE_ALIASES)} as service_id`),
@@ -1027,7 +1030,9 @@ export const getWorkItemById = withAuth(async (
       tenantScopedDb.tenantJoin(projectTaskQuery, 'service_catalog as task_service', 'pt.service_id', 'task_service.service_id', { type: 'left' });
       tenantScopedDb.tenantJoin(projectTaskQuery, 'service_catalog as phase_service', 'pp.service_id', 'phase_service.service_id', { type: 'left' });
       tenantScopedDb.tenantJoin(projectTaskQuery, 'service_catalog as project_service', 'p.service_id', 'project_service.service_id', { type: 'left' });
-      workItem = await projectTaskQuery.first();
+      const task = await projectTaskQuery.first();
+      // Returned as built: what the caller may not see stays absent rather than being added back as an empty key.
+      return task ? await projectTaskWorkItem(db, tenant, user as IUserWithRoles, task) : null;
     } else if (workItemType === 'ad_hoc') {
       // The "ad-hoc work item" is the schedule entry itself, looked up by entry id. An entry the schedule shows as
       // busy time (its work item is outside the reader's client scope) looks the same as a missing one here.
@@ -1182,14 +1187,6 @@ export const getWorkItemById = withAuth(async (
       // Add interaction type for interactions
       if (workItem.type === 'interaction' && workItem.interaction_type) {
         result.interaction_type = workItem.interaction_type;
-      }
-
-      // Effective service (task → phase → project) so the time entry can prefill
-      // it and show where it came from.
-      if (workItem.type === 'project_task' && workItem.service_id) {
-        result.service_id = workItem.service_id;
-        result.service_name = workItem.service_name;
-        result.service_source = workItem.service_source ?? undefined;
       }
 
       // A deal step's detail view is the opportunity it belongs to.

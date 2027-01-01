@@ -1,11 +1,12 @@
 'use server';
 
-import { hasPermission, withAuth } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { projectChecklistItems } from '@alga-psa/authorization/projectChecklistProjection';
-import { createProjectReadDecider } from '@alga-psa/authorization/projectReadAuthorization';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import { decideProjectOpen, loadBookedProjectTaskDetails } from '../lib/projectTaskAccess';
 
 interface SchedulingProjectTaskColumns {
   task_id: string;
@@ -22,9 +23,16 @@ interface SchedulingProjectTaskColumns {
   assigned_to_name: string | null;
 }
 
-/** A field the project read decision hides is absent, not null. */
+/**
+ * A field the project read decision hides is absent, not null. `basic_details_only` marks the reduced record of
+ * someone booked on the task who cannot open its project.
+ */
 export type SchedulingProjectTaskDetailsRecord = Partial<SchedulingProjectTaskColumns> & {
   task_id: string;
+  basic_details_only?: true;
+  client_name?: string | null;
+  start_date?: Date | string | null;
+  status_name?: string | null;
   checklist_items: Array<{
     checklist_item_id: string;
     item_name?: string | null;
@@ -48,9 +56,6 @@ export const getSchedulingProjectTaskById = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    // A task the reader may not read looks the same as a missing one. Lookup faults still propagate.
-    if (!await hasPermission(user, 'project', 'read', trx)) return null;
-
     const tenantFacade = tenantDb(trx, tenant);
     // Columns keep their canonical names until projected: redaction matches by name, so an alias would slip past it.
     const taskQuery = tenantScopedTable(trx, 'project_tasks as pt', tenant)
@@ -83,14 +88,13 @@ export const getSchedulingProjectTaskById = withAuth(async (
       return null;
     }
 
-    const project = await tenantScopedTable(trx, 'projects', tenant)
-      .where({ project_id: task.project_id })
-      .first();
-    if (!project) return null;
-
-    const decide = await createProjectReadDecider(trx, tenant, user);
-    const { allowed, redactedFields } = await decide(project);
-    if (!allowed || !projectReadableRecord('project', project, redactedFields)) return null;
+    // A task the reader may neither open nor is booked on looks the same as a missing one. Lookup faults still
+    // propagate.
+    const redactedFields = await decideProjectOpen(trx, tenant, user as IUserWithRoles, task.project_id);
+    if (!redactedFields) {
+      const booked = await loadBookedProjectTaskDetails(trx, tenant, user.user_id, taskId);
+      return booked ? { ...booked, basic_details_only: true as const, checklist_items: [] } : null;
+    }
     const readable = projectReadableRecord('task', task as Record<string, unknown>, redactedFields);
     if (!readable) return null;
 

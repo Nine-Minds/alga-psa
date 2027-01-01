@@ -933,6 +933,9 @@
       "assignedTo": {
         "label": "Zugewiesen an"
       },
+      "startDate": {
+        "label": "Startdatum"
+      },
       "dueDate": {
         "label": "Fälligkeitsdatum"
       },

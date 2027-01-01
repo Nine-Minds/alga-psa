@@ -128,6 +128,8 @@ const { TagService } = await import('server/src/lib/api/services/TagService');
 // nx-ignore-next-line
 const { getSchedulingProjectTaskById } = await import('../../../scheduling/src/actions/projectTaskLookupActions');
 // nx-ignore-next-line
+const { getWorkItemById } = await import('../../../scheduling/src/actions/workItemActions');
+// nx-ignore-next-line
 const { hasPermission: hasApiPermission } = await import('server/src/lib/auth/rbac');
 
 // nx-ignore-next-line
@@ -2483,6 +2485,71 @@ describe('project authorization acceptance against persisted records', () => {
         resolveRules: () => { throw fault; },
       });
       await expect(getSchedulingProjectTaskById(f.taskId)).rejects.toBe(fault);
+    });
+
+    describe('dispatch lookups for people who can and cannot open the project', () => {
+      async function book(userId: string, taskId: string) {
+        const entryId = randomUUID();
+        await trx()('schedule_entries').insert({
+          tenant, entry_id: entryId, title: 'Booked visit', work_item_id: taskId, work_item_type: 'project_task',
+          scheduled_start: new Date('2026-12-29T09:00:00.000Z'), scheduled_end: new Date('2026-12-29T10:00:00.000Z'),
+          status: 'scheduled',
+        });
+        await trx()('schedule_entry_assignees').insert({ tenant, entry_id: entryId, user_id: userId });
+      }
+
+      const basics = (f: Awaited<ReturnType<typeof dispatchFixture>>) => ({
+        task_name: 'Original task', project_name: 'Original project', client_id: f.clientId,
+        client_name: expect.any(String), start_date: null, due_date: new Date('2026-12-30T12:00:00.000Z'),
+        status_name: 'Done',
+      });
+
+      it('returns the work item to someone who can open the project', async () => {
+        const f = await dispatchFixture(' work item open');
+        await expect(getWorkItemById(f.taskId, 'project_task')).resolves.toMatchObject({
+          work_item_id: f.taskId, type: 'project_task', name: 'Original task', description: 'Replace the switch',
+          project_name: 'Original project', phase_name: 'Original phase', assigned_user_ids: [f.userId],
+        });
+      });
+
+      it('removes hidden fields for someone who can open the project, booked or not', async () => {
+        const f = await dispatchFixture(' work item hidden');
+        await book(f.userId, f.taskId);
+        await assignProjectRule(f.userId, ['description', 'phase_name'], [f.clientId], 'read');
+        const item: any = await getWorkItemById(f.taskId, 'project_task');
+        expect(item).toMatchObject({ name: 'Original task', description: '', project_name: 'Original project' });
+        expect(item).not.toHaveProperty('phase_name');
+        expect(item).not.toHaveProperty('basic_details_only');
+      });
+
+      it.each(['a record rule denies the project', 'the caller lacks project read'] as const)(
+        'gives someone booked on the task only the basic details when %s', async reason => {
+          const f = await dispatchFixture(` booked ${reason}`);
+          await book(f.userId, f.taskId);
+          if (reason === 'the caller lacks project read') testState.permissions.delete('project:read');
+          else await assignProjectRule(f.userId, [], [f.foreignClientId], 'read');
+
+          await expect(getWorkItemById(f.taskId, 'project_task')).resolves.toStrictEqual({
+            ...basics(f), work_item_id: f.taskId, type: 'project_task', name: 'Original task', description: '',
+            is_billable: true, basic_details_only: true,
+          });
+          await expect(getSchedulingProjectTaskById(f.taskId)).resolves.toStrictEqual({
+            ...basics(f), task_id: f.taskId, basic_details_only: true, checklist_items: [],
+          });
+        });
+
+      it('answers someone else, booked only elsewhere, as for a missing task', async () => {
+        const f = await dispatchFixture(' work item refused');
+        const otherTask = await createTask(f.phaseId, 'Another task');
+        await book(f.userId, otherTask);
+        await book(await createInternalUser(), f.taskId);
+        testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+        await assignProjectRule(f.userId, [], [f.foreignClientId], 'read');
+
+        await expect(getWorkItemById(f.taskId, 'project_task')).resolves.toBeNull();
+        await expect(getSchedulingProjectTaskById(f.taskId)).resolves.toBeNull();
+        await expect(getWorkItemById(randomUUID(), 'project_task')).resolves.toBeNull();
+      });
     });
   });
 

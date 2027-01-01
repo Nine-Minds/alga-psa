@@ -933,6 +933,9 @@
       "assignedTo": {
         "label": "Tilldelad till"
       },
+      "startDate": {
+        "label": "Startdatum"
+      },
       "dueDate": {
         "label": "Förfallodatum"
       },
