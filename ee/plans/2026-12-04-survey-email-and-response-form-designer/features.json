@@ -1,0 +1,447 @@
+[
+  {
+    "id": "F001",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target",
+      "Part A item 5"
+    ],
+    "implemented": true,
+    "description": "packages/ui/src/form-fields/ratingMarks.ts: a pure, React-free module exporting RATING_TYPES ('stars'|'numbers'|'emojis'), RATING_SCALES (3|5|10), per-scale emoji maps (3-pt 😞🙂😀; 5-pt 😞😕😐🙂😀 unchanged; 10-pt 😡😞🙁😕😐🙂😊😀😍🤩), ratingEmoji(rating, scale) with linear interpolation into the 10-map for any other scale, getRatingMark(rating, type, scale) returning the email/page mark ('N ★' for stars, 'N' for numbers, the emoji for emojis), and DEFAULT_RATING_LABELS per scale. Importable from the server, packages/surveys and migrations-free code alike (@alga-psa/ui/form-fields/ratingMarks)"
+  },
+  {
+    "id": "F002",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A item 5"
+    ],
+    "implemented": true,
+    "description": "The two duplicate emoji maps are deleted and both call sites read ratingMarks: EMAIL_EMOJI_MAP + getEmojiForRating + getRatingButtonContent in server/src/services/surveyService.ts:501-529, and EMOJI_MAP + the scale branching in packages/surveys/src/components/shared/RatingDisplay.tsx:18-88. getDefaultRatingLabels keeps its translate-aware signature but takes its English defaults from DEFAULT_RATING_LABELS"
+  },
+  {
+    "id": "F003",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target items 1-3"
+    ],
+    "implemented": true,
+    "description": "surveyTicketClosed.cjs rebuilt on wrapEmailLayout following ticketClosedClient.cjs: localized headerLabel 'Feedback Request', headerTitle {{ticket_subject}}, headerMeta 'Ticket #{{ticket_number}}', subject 'How did we do? • {{ticket_subject}}', the shipped localized footer ('Powered by AlgaPSA · Keeping teams aligned' and its existing translations). Body order: intro 'Hi {{contact_name}}, your ticket has been resolved and closed.', bold {{prompt_text}}, the rating row, the help line 'Pick a rating, then confirm it on the next page.', the sibling-style detail table (Closed, and Assigned To only inside {{#if technician_name}}), then one fallback line 'Buttons not working? Open the survey' linking to {{survey_url}}. No rating_links_text anywhere in the HTML; the text part keeps it. Colors restricted to _shared/constants.cjs tokens plus the sibling neutrals #0f172a, #1f2933, #475467, #eef2ff. All 9 locales (en, fr, es, de, nl, it, pl, pt, sv), es usted-only"
+  },
+  {
+    "id": "F004",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target item 4",
+      "A7"
+    ],
+    "implemented": true,
+    "description": "The rating row is rendered by the stored template: {{#each rating_options}} over {rating, label, display, url} emitting a table of cells - no flex, no grid, no inline-block. Each cell is a tile: background INFO_BOX_BG, 1px border INFO_BOX_BORDER, radius 10, text BRAND_DARK, so the palette rewrite reaches it. 3- and 5-point: ~30px mark with the label under it. 10-point: ~22px mark with the number under it, all ten in one row, plus the legend '1 = {{rating_low_label}}' / '10 = {{rating_high_label}}' under the row. A7: outer table width:100%;max-width:600px, cellspacing 0, each cell width:10% with no horizontal padding on the 10-point variant, so the ten tiles compress proportionally (~29px at a 360px viewport, ~25.6px at 320px, still clearing the 22px emoji) and never wrap into a ragged second row; no media queries (Outlook)"
+  },
+  {
+    "id": "F005",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target item 1"
+    ],
+    "implemented": true,
+    "description": "surveyProjectClosed.cjs keeps reusing the ticket module's builders and gets the same layout with project wording: headerMeta 'Project #{{project_number}}', headerTitle {{project_name}}, subject 'How did we do? • {{project_name}}', the Closed row reading {{project_closed_at}}, and the localized project label in all 9 locales"
+  },
+  {
+    "id": "F006",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target items 4, 6",
+      "A8"
+    ],
+    "implemented": true,
+    "description": "server/src/services/surveyService.ts: templateData gains rating_options (rating/label/display/url, display from getRatingMark), rating_low_label and rating_high_label; ticket_closed_at / project_closed_at become a date-only string formatted with Intl.DateTimeFormat in the already-resolved email locale and in the tenant's timezone when tenant_settings carries one, otherwise UTC (A8, via resolveEffectiveTimeZone); technician_name still sends '' when unassigned because the template hides the row with {{#if}}; buildRatingButtonsHtml is rewritten to emit the same tile-table markup so a tenant-customized copy that still uses {{rating_buttons_html}} renders in the new style; every existing variable name is still populated"
+  },
+  {
+    "id": "F007",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target item 6"
+    ],
+    "implemented": true,
+    "description": "packages/notifications/src/lib/templateVariables/seed.ts registers rating_options (array), rating_low_label and rating_high_label for SURVEY_TICKET_CLOSED, and corrects the notes on rating_buttons_html (no longer in the stock body, still populated for customized copies), ticket_closed_at (localized date-only, not ISO) and rating_links_text (text part only). rating_buttons_html stays in RAW_HTML_PATHS"
+  },
+  {
+    "id": "F008",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part A - Target item 7"
+    ],
+    "implemented": true,
+    "description": "A re-upsert migration in the shape of 20260907200000_add_project_survey_email_template.cjs re-runs upsertEmailCategoriesAndSubtypes + upsertEmailTemplate for both SURVEY_TICKET_CLOSED and SURVEY_PROJECT_CLOSED, so every tenant picks up the new stock rows on deploy; down() is a no-op comment because the previous bodies are not recoverable from the module"
+  },
+  {
+    "id": "F009",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part C",
+      "A4"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/lib/negativeRating.ts: negativeRatingThreshold(scale) = Math.floor(scale * 2 / 5) (1 of 3, 2 of 5, 4 of 10) and isNegativeRating(rating, scale). Integer math only, so it cannot disagree with the SQL form"
+  },
+  {
+    "id": "F010",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part C",
+      "A4"
+    ],
+    "implemented": true,
+    "description": "Migration adding survey_responses.rating_scale (integer, default 5, NOT NULL after backfill), backfilled with one UPDATE per (tenant, template_id) pair using the template's literal scale - never a column reference and never one statement per response (Citus). submitSurveyResponse writes rating_scale from the invitation's template"
+  },
+  {
+    "id": "F011",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part C"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/actions/surveyResponseActions.ts drops NEGATIVE_RATING_THRESHOLD and uses isNegativeRating(rating, template.ratingScale) for the SURVEY_NEGATIVE_RESPONSE gate and the CSAT_ALERT_TRIGGERED gate, with negativeRatingThreshold(scale) as the payload's threshold instead of the constant 2"
+  },
+  {
+    "id": "F012",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part C",
+      "A4"
+    ],
+    "implemented": true,
+    "description": "SurveyAnalyticsService replaces both NEGATIVE_RATING_THRESHOLD comparisons (L68 dashboard count, L173 top-issues list) with sr.rating <= (sr.rating_scale * 2) / 5 using Postgres integer division; ResponseMetrics' card label becomes 'Negative Responses (bottom 40% of scale)' with translations in all 9 shipped locales plus the pseudo-locales"
+  },
+  {
+    "id": "F013",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part D item 1"
+    ],
+    "implemented": true,
+    "description": "appendDebug and its appendFileSync import are deleted from server/src/services/surveyService.ts along with all 13 call sites, so a send no longer writes the contact's email address to a local survey-debug.log; the logger.info/logger.error calls that already cover the same steps stay"
+  },
+  {
+    "id": "F014",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part D item 2"
+    ],
+    "implemented": true,
+    "description": "TemplateForm no longer holds a copy of the rating type, scale or per-score labels at all - the form owns them and the designer edits them - so the reset effect that overwrote saved custom labels on mount is gone rather than guarded, and the migration carries the stored labels into the form (operator note D.2 allows either route)"
+  },
+  {
+    "id": "F015",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "Part D item 3"
+    ],
+    "implemented": true,
+    "description": "SurveyResponsePage labels the comment box with invitation.template.commentPrompt (already delivered by the token service), falling back to the translated 'Additional comments (optional)' when the template's prompt is empty"
+  },
+  {
+    "id": "F016",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A3"
+    ],
+    "implemented": true,
+    "description": "classifyTenantTemplate gains supersededSystemRows: stock rows the template used to ship. A tenant row equal to any of them - raw or with the applied palette substituted, subject included, through the same equalsBrandedStock comparison the split-source case uses - classifies as branded, so the next apply rebuilds it from the new stock; a row the tenant edited still reads as customized. packages/email/src/branding/supersededSurveyStock.ts is the frozen port of the pre-redesign survey builders producing those 18 rows, and emailBrandingActions passes them into both the status read and the apply plan"
+  },
+  {
+    "id": "F017",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B1"
+    ],
+    "implemented": true,
+    "description": "New package packages/forms (@alga-psa/forms) holding formSchema.ts, formVisibility.ts, formValidation.ts and the pure submission-validation helpers moved out of server/src/lib/service-requests; the three server files become re-export shims so every existing import and test stands unchanged"
+  },
+  {
+    "id": "F018",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B1",
+      "A5"
+    ],
+    "implemented": true,
+    "description": "A5: formatCalendarDate, isCalendarDate and resolveLocale move from packages/tickets/src/lib/titleTokens down to @alga-psa/core and tickets re-exports them, so @alga-psa/forms never depends on @alga-psa/tickets A5: the helpers now live in `@alga-psa/core/calendarDate` beside `formatLocalizedCalendarDate`, not in the package index, because the index already exports a different `formatCalendarDate` from `lib/dateTimeUtils`; `@alga-psa/tickets/lib/titleTokens` re-exports them so every existing import stands."
+  },
+  {
+    "id": "F019",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B1"
+    ],
+    "implemented": true,
+    "description": "The renderer moves to server/src/components/forms/FormRenderer.tsx; ServiceRequestFormRenderer.tsx stays as a thin wrapper keeping its exact name and props so service-request callers and tests are untouched"
+  },
+  {
+    "id": "F020",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B1"
+    ],
+    "implemented": true,
+    "description": "The builder moves to server/src/components/forms/builder/* behind a FormBuilderHost adapter (persist / validate / publish callbacks, palette entries, per-element constraints, token catalog, inspector extensions); the files under msp/service-requests/form-builder/ become wrappers wiring the existing service-request actions, and the existing builder tests pass unchanged The namespace the designer reads its copy from travels in a small React context (`builder/i18n.ts`) rather than through every pane's props, and the host's `adoptElements`/`externalVisibilityConfig` keep the EE form-behavior config out of the shared layer."
+  },
+  {
+    "id": "F021",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B4",
+      "A6"
+    ],
+    "implemented": true,
+    "description": "settings.appearance { accent, pageBackground, cardBackground, text } in the shared schema: optional #rgb/#rrggbb, validated and lowercased in normalizeFormSettings. A6: absent values emit no color styles at all so the host's theming (client-portal dark mode included) is untouched; pageBackground is honoured only where the form owns the page; the builder host declares which appearance controls it shows, so service requests do not offer one that does nothing. Button text is chosen by relative luminance and the builder warns under 4.5:1 for accent-on-card"
+  },
+  {
+    "id": "F022",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B2"
+    ],
+    "implemented": true,
+    "description": "Numeric visibility operators at-most / at-least added through one exported operator table shared by parse, validate, the evaluator and the builder rules UI (folds the LEVERAGE visibility-operator-list marker), so a rating value can gate follow-up questions"
+  },
+  {
+    "id": "F023",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B2"
+    ],
+    "implemented": true,
+    "description": "A 'rating' field type in @alga-psa/ui/form-fields: kind input, number value, control rendering the tiles from ratingMarks.ts, configuration on field.rating { type, scale, labels }; normalization and validation in @alga-psa/forms; an inspector that edits type (stars/numbers/emojis), scale (3/5/10), labels and the question text Reached from the palette's Choices group; the question text is the element's label, as for every other input. `ratingChoices` in `@alga-psa/ui/form-fields` is what both the control and the inspector's label editor iterate."
+  },
+  {
+    "id": "F024",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B2"
+    ],
+    "implemented": true,
+    "description": "Survey rating invariants enforced twice, so the UI never offers what the schema refuses: validateSurveyFormSchema (exactly one rating element, required, no visibleWhen, not hideable, reorderable to any position) and the builder host, which (a) drops the 'rating' palette entry while the form already holds one, through FormBuilderHost.paletteEntryAvailable, (b) hides the inspector's duplicate button for a rating element through the new FormElementConstraints.canDuplicate, and (c) marks only the *obligatory* block - the first rating element in form order - as undeletable, so a document that somehow holds two does not trap its author. A refused save shows the action's own message as the notice detail instead of the bare \"Failed to save the form.\""
+  },
+  {
+    "id": "F025",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B7",
+      "A1"
+    ],
+    "implemented": true,
+    "description": "Storage in the service-request manner: survey_templates.form_schema (draft) and current-published pointer, survey_form_versions ((tenant, version_id) composite PK, composite FK to the template, version_number, form_schema_snapshot, published_at/by), survey_invitations.form_version_id pinning the version live at send (A1), survey_responses.answers jsonb + form_version_id; rating and comment stay real columns. Citus rules: tenant in every key and WHERE, composite FKs, literal-value updates, no RLS, no @alga-psa/db import in the migration. The new table is registered in the tenant-table lists it must be in - tenantTableMetadata, the migration metadata, the deletion manifest and the deletion-order literal - so tenantDb can reach it and tenant deletion clears it before the template it snapshots"
+  },
+  {
+    "id": "F026",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B3",
+      "A1",
+      "A2"
+    ],
+    "implemented": true,
+    "description": "A1/A2: the rating element in the published version is canonical and the template's rating_type / rating_scale / rating_labels / prompt_text / comment_prompt / thank_you_text are a projection rewritten in the same transaction as a PUBLISH only - never on a draft save. createSurveyTemplate / updateSurveyTemplate route their rating inputs through the form instead of writing the projected columns, and surveyService, the token service, submit validation and analytics keep reading what they read today"
+  },
+  {
+    "id": "F027",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B8",
+      "A1"
+    ],
+    "implemented": true,
+    "description": "Migration turning every existing template into the default form - rating block (question = prompt_text, type/scale/labels as stored so saved custom labels survive) plus one optional long-text field bound to the comment column with label = comment_prompt, successMessage = thank_you_text - published as version 1; invitations that predate the migration have no form_version_id and resolve to version 1 (A1); createSurveyTemplate starts new templates from the same default"
+  },
+  {
+    "id": "F028",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10",
+      "B9"
+    ],
+    "implemented": true,
+    "description": "A designer route beside msp/surveys/settings for a template's form, wiring the shared builder to survey actions (replace schema, publish); TemplateForm trimmed to name / default / enabled plus a 'Design form' entry; the preview uses the real renderer; the survey palette excludes file upload and dynamic optionSource because the respond page is public and unauthenticated"
+  },
+  {
+    "id": "F029",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B5",
+      "A8"
+    ],
+    "implemented": true,
+    "description": "The public respond page renders the invitation's pinned published schema with the shared renderer using the form's own width and colors, with no page chrome and no tenant logo/name row; display-block placeholders ({{ticket_number}}, {{ticket_subject}}, {{project_number}}, {{project_name}}, {{client_name}}, {{contact_name}}, {{technician_name}}) are resolved server-side from the invitation's subject and inserted as escaped plain text, never HTML (A8)"
+  },
+  {
+    "id": "F030",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B6"
+    ],
+    "implemented": true,
+    "description": "?rating=N pre-selects the rating element wherever it sits; the block shows an info-style notice 'You picked <emoji> <label>. It is not sent yet: press <submit label> to send it.'; the page scrolls the rating block into view on load when prefilled so a block at the bottom is not missed; nothing is saved until Submit"
+  },
+  {
+    "id": "F031",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B9",
+      "A1"
+    ],
+    "implemented": true,
+    "description": "Submit validates answers server-side against the pinned schema reusing the service-request validation from @alga-psa/forms (required, visibility, option membership); the rating answer goes to the rating column, the bound comment to the comment column, everything to answers jsonb with form_version_id; the response's rating_scale and the negative rule use the pinned version's scale (A1), one-shot semantics and event payloads are unchanged, and all new UI goes through t() with kebab-case ids"
+  },
+  {
+    "id": "F032",
+    "commitGroup": "answers-analytics",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "Response detail and the responses list show every answer via describeFormAnswer against the version that was answered, falling back to rating + comment for responses with null answers; SurveyPrintReport and the export include the answers"
+  },
+  {
+    "id": "F033",
+    "commitGroup": "answers-analytics",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "Per-question distribution analytics over choice answers (select, radio, checkbox) for a template's published versions, rendered in the surveys dashboard"
+  },
+  {
+    "id": "F034",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B2",
+      "A2"
+    ],
+    "implemented": true,
+    "description": "createSurveyTemplate resolves the wording a new template starts from in the author's language before parsing: settings.form.defaults.{promptText,commentPrompt,thankYouText} from msp/surveys fill an omitted prompt instead of zod's English constants, and a RatingDefaultLabelResolver reading rating.defaults.<scale>.<score> fills every blank score label. buildDefaultSurveyFormSchema and applySurveyTemplateSettingsToForm both take the resolver, so a scale change through updateSurveyTemplate re-words the labels in the same language. Outside a request scope the translator falls back to the default locale and a missing key to English, never a throw. Without this the labels - now visible under the email's tiles rather than only in title text - would reach a German MSP's clients in English"
+  },
+  {
+    "id": "F035",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "validateSurveyFormForPublishAction translates its own list through getServerTranslation: the pre-flight is not a refusal, so withAuth's messageKey boundary never sees it, and every issue already carries a translated key via describeSurveyFormIssue. A missing locale file degrades to the English default rather than crashing the designer"
+  },
+  {
+    "id": "F036",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "FormBuilderPublishHost.blockedMessage lets a host word its own publish refusal; the survey host supplies settings.form.publishBlocked (\"Fix the questions below, then publish.\", 9 locales plus both pseudo-locales) instead of the designer's default sentence, which sends the author to a service-request definition page a survey template does not have"
+  },
+  {
+    "id": "F037",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B9",
+      "B2"
+    ],
+    "implemented": true,
+    "description": "Submitting a form whose bound comment block carries a visibility condition works: resolveSubmittedSurveyAnswers (packages/surveys/src/lib/surveyAnswers.ts, pure) folds the comment in from its own input only when the schema's own conditions ask for it (visibleFieldKeysForAnswers, @alga-psa/forms), so an empty answer is never injected into an element a condition hid; a comment that arrived for a hidden block is still refused rather than trimmed"
+  },
+  {
+    "id": "F038",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A5",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "A score the tenant never worded is read in the reader's language, not in ours: isStockRatingLabel (packages/ui/src/form-fields/ratingMarks.ts) recognizes our own shipped English wording, normalizeRatingConfig lets a resolver replace it, and both client-facing readers supply one — the invitation email per template-row language through an async LanguageAwareTemplateProcessor.deriveData (ratingDefaultLabelForLocale in packages/surveys/src/lib/ratingLabelLocale.ts), the respond page per page language (localizeSurveyRatingLabels). Author-typed wording and resolver-less reads are unchanged, which keeps the migration's frozen literal equal to buildDefaultSurveyFormSchema"
+  },
+  {
+    "id": "F039",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "Localization is not the caller's data read: packages/ui/src/lib/i18n/serverOnly.ts joins OPAQUE_FILES in the read/permission coverage contracts (its chain reads user_preferences, clients.properties.defaultLocale and tenant_settings only to pick a language and can return nothing but a t), and the 13 read-coverage plus 4 permission-coverage pins whose only violation was that chain are deleted. Also: the designer's left-tab preference survives the engine move (legacy storage key read as a fallback), the question-distribution count has plural forms in all 9 locales, and seed.ts no longer calls rating_scale available-unused now that the compact legend prints it"
+  },
+  {
+    "id": "F040",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11",
+      "B1"
+    ],
+    "implemented": true,
+    "description": "The survey designer route preloads the namespace it reads: ROUTE_NAMESPACES gains '/msp/surveys/settings' carrying msp/service-requests (longest-prefix match covers /msp/surveys/settings/<id>/form), so I18nProvider awaits the designer's pack and preloadLocaleResources embeds it instead of the first paint showing raw keys for the 82 t() calls with no defaultValue — and so ratingDefaultLabelFrom cannot resolve to nothing and store English score labels for a rating block added in that window. SurveyFormBuilder names the namespace through the exported DESIGNER_I18N_NAMESPACE rather than a second literal"
+  },
+  {
+    "id": "F041",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "The template screen asks whether the designer would open before offering it: canDesignSurveyFormAction (packages/surveys/src/actions/surveyFormActions.ts — a question about the caller, reading no tenant data) reports whether the caller holds settings:update, and TemplateForm shows the 'Design form' link only then, a localized line naming who can otherwise, and a disabled control while the answer is in flight. The form actions keep their settings read/update checks — the S20 contract forbids a new action joining the pinned no-check list — so what is fixed is the unconditional offer that refused a non-Admin on a screen that no longer edits the question anywhere else. A probe that cannot answer shows the link, so a transport failure never hides a capability"
+  },
+  {
+    "id": "F042",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "Every value packages/surveys' 'use server' modules export is an async function: describeSurveyFormIssue (surveyFormActions.ts) is no longer exported, because Next builds one Server Actions manifest for the app and a single synchronous export failed it, replacing every MSP route with the 'Server Actions must be async functions' overlay rather than only the designer. Its one caller is collectIssues in the same file and nothing outside imported it"
+  },
+  {
+    "id": "F043",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A4"
+    ],
+    "implemented": true,
+    "description": "The template editor's preview and 'Send test email' render the rating row that matches their sample row: previewConditionPredicate(templateName, sampleData?) (packages/notifications/src/lib/templateSampleData.ts, over getFalseSampleConditions in templateVariables/exampleData.ts) takes the else branch of a {{#if}} on a registry boolean documented as false, so {{#if rating_compact}} no longer previews the compact ten-point row and its '1 = Terrible' legend against five-point sample data. Booleans only, so a text variable with an empty example keeps showing its block; each surface keeps its own answer for everything else"
+  },
+  {
+    "id": "F044",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B5",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "The public respond page speaks one language — the contact's. getSurveyInvitationForToken returns recipientLocale, resolved by the shared resolveSurveyRecipientLocale (packages/surveys/src/lib/surveyRecipientLocale.ts) that surveyService's invitation email now also uses, off the invitation's own client. The page mounts I18nProvider around the designed form and the legacy card with the msp/surveys + common bundles read off disk (preloadLocaleResources now takes an explicit namespace list), and registerSurveyRespondRouteLocale (server/src/lib/surveys/, registered from the root layout beside the public-quote one) makes every server-side string on /surveys/respond/<token> — the title, the 'Survey unavailable' card, the score labels the page re-words, and the refusals submitSurveyResponse returns — resolve that same language instead of the visitor's Accept-Language. One token resolve per request through React cache()"
+  },
+  {
+    "id": "F045",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "The survey form actions return their permission refusal instead of throwing it: surveySettingsRefusal hands back permissionError('…','msp/surveys:errors.form.permission') (new key, 9 locales + pseudo), which withAuth localizes, and the publish pre-flight — which has no error channel — reports the same sentence in the author's language. A thrown non-Error object never reached the browser, so an author who opened the designer without `settings` read a generic transport message in English"
+  },
+  {
+    "id": "F046",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "Operator feedback: the survey trigger's Status list follows the boards named above it. A ticket status belongs to a board, so naming boards narrows the list to their statuses (a status with no board of its own still applies anywhere); with more than one board in play each option carries its board name as a dropdown hint and each chosen chip reads '<status> · <board>', because several boards each have a 'Closed'. A note says the list is scoped (settings.triggerForm.statusesScoped, 9 locales + pseudo). Removing a board drops the statuses only that board offered, and only on an edit the author makes: opening a saved trigger never rewrites its stored conditions"
+  },
+  {
+    "id": "F047",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A4"
+    ],
+    "implemented": true,
+    "description": "The editor preview and 'Send test email' draw the rating row as its whole scale, not one tile. The registry example for rating_options spells out the default five-point scale (one entry per score, each with its own ?rating=N link, marks and labels from ratingMarks' five-point map) and rating_low_label / rating_high_label are that scale's ends; expandEachBlocksForPreview draws one pass per row when an example parses as a JSON array of several objects, keeping {{#unless @first}} separators for rows after the first. Single-entry array examples — every other template's — keep the one-row path-qualifying pass byte for byte"
+  }
+]

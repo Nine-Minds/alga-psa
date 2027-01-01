@@ -297,7 +297,7 @@ describe('TimeEntryEditForm with Contract Line Selection', () => {
     });
 
     // Click the save button
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     // The form should NOT show a validation error for missing contract line
     expect(screen.queryByText('Contract line is required when multiple plans are available')).not.toBeInTheDocument();

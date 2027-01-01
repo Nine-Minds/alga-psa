@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -12,6 +13,9 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
+import { csvFilename, downloadCsv, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
   getDeferredRevenueReport,
   type DeferredRevenueReport as DeferredRevenueReportPayload,
@@ -26,8 +30,14 @@ import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/d
 const isReportActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-function formatCents(cents: number, currency: string, formatCurrency: (value: number, currency: string) => string): string {
-  return formatCurrency(cents / 100, currency);
+/**
+ * The report stores every amount in the currency's minor units, so the scale is
+ * the currency's own exponent — not a blanket ÷100, which printed JPY 10,000 as
+ * ¥100 on screen while the emailed attachment showed ¥10,000. Both now go
+ * through the same minor-unit seam.
+ */
+function formatCents(cents: number, currency: string, money: (minorUnits: number, currency?: string) => string): string {
+  return money(cents, currency);
 }
 
 /** Translated labels for hour-block statuses (HourBlockStatus values). */
@@ -69,41 +79,68 @@ interface ClientCsvRow {
   total: MovementColumns;
 }
 
-function csvValue(value: number | string): string {
-  const string = String(value);
-  if (/[",\n]/.test(string)) {
-    return `"${string.replace(/"/g, '""')}"`;
-  }
-  return string;
+/** Every client in the report, flattened across its currency sections — the CSV's and the print table's rows. */
+export function deferredRevenueCsvRows(report: DeferredRevenueReportPayload | null): ClientCsvRow[] {
+  if (!report) return [];
+  return report.sections.flatMap((section) =>
+    section.clients.map((client) => ({
+      clientId: client.clientId,
+      clientName: client.clientName,
+      currencyCode: client.currencyCode,
+      credits: client.credits,
+      hours: client.hours,
+      total: client.total,
+    })),
+  );
 }
 
-function downloadCsv(filename: string, headers: string[], rows: ClientCsvRow[], columns: CsvColumn[]): void {
-  const lines = [
-    headers.join(','),
-    ...rows.map((row) => columns.map((column) => csvValue(column.value(row))).join(',')),
+function deferredRevenueCsvColumns(t: (key: string, options?: Record<string, unknown>) => string): CsvColumn[] {
+  const columns: CsvColumn[] = [
+    { key: 'client', header: t('deferredRevenue.csv.client', { defaultValue: 'Client' }), value: (row) => row.clientName },
+    { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), value: (row) => row.currencyCode },
   ];
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  for (const label of ['credits.opening', 'credits.issued', 'credits.applied', 'credits.expired', 'credits.adjustments', 'credits.closing'] as const) {
+    columns.push({ key: label, header: label, value: (row) => row.credits[label.split('.')[1] as keyof MovementColumns] });
+  }
+  for (const label of ['hours.opening', 'hours.issued', 'hours.applied', 'hours.expired', 'hours.closing'] as const) {
+    columns.push({ key: label, header: label, value: (row) => row.hours[label.split('.')[1] as keyof MovementColumns] });
+  }
+  columns.push({ key: 'total.closing', header: 'total.closing', value: (row) => row.total.closing });
+  return columns;
 }
+
+/** The month's rollforward as CSV: one row per client and currency, every credit and hour movement. */
+export function buildDeferredRevenueCsv(
+  report: DeferredRevenueReportPayload,
+  month: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): CsvDocument {
+  const rows = deferredRevenueCsvRows(report);
+  const columns = deferredRevenueCsvColumns(t);
+  return {
+    filename: csvFilename(['deferred-revenue', month]),
+    sections: [
+      {
+        title: t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' }),
+        headers: columns.map((column) => column.header),
+        rows: rows.map((row) => columns.map((column) => column.value(row))),
+      },
+    ],
+  };
+}
+
 
 function MovementCells({
   movement,
   currency,
   showAdjustments,
-  formatCurrency,
+  money,
   className,
 }: {
   movement: MovementColumns;
   currency: string;
   showAdjustments: boolean;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
   className?: string;
 }) {
   const cells = [
@@ -120,55 +157,55 @@ function MovementCells({
       {cells.map((value, index) => (
         <td
           key={index}
-          className={`whitespace-nowrap px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))] ${className ?? ''}`}
+          className={`whitespace-nowrap px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))] ${className ?? ''}`}
         >
-          {formatCents(value, currency, formatCurrency)}
+          {formatCents(value, currency, money)}
         </td>
       ))}
     </>
   );
 }
 
-function CreditDetailList({ details, currency, formatCurrency }: { details: CreditDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function CreditDetailList({ details, currency, money }: { details: CreditDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.credits', { defaultValue: 'Credit balances' })}
       </p>
       {details.length === 0 ? (
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
           {t('deferredRevenue.detail.noCredits', { defaultValue: 'No credit entries.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.date', { defaultValue: 'Issued' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.description', { defaultValue: 'Description' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expires', { defaultValue: 'Expires' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.qbo', { defaultValue: 'QBO' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.date', { defaultValue: 'Issued' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.description', { defaultValue: 'Description' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expires', { defaultValue: 'Expires' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.qbo', { defaultValue: 'QBO' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.creditId}>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.issuedDate ? new Date(detail.issuedDate).toLocaleDateString() : '—'}
                   </td>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.description || detail.sourceKind}
                     {detail.invoiceNumber ? <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.invoiceNumber}</span> : null}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.remainingAmount, currency, formatCurrency)}
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    {formatCents(detail.remainingAmount, currency, money)}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.expirationDate ? new Date(detail.expirationDate).toLocaleDateString() : '—'}
                   </td>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.qboReachable ? (
                       <span className="text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.reachable', { defaultValue: 'Synced' })}</span>
                     ) : (
@@ -187,51 +224,51 @@ function CreditDetailList({ details, currency, formatCurrency }: { details: Cred
   );
 }
 
-function BucketDetailList({ details, currency, formatCurrency }: { details: BucketDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function BucketDetailList({ details, currency, money }: { details: BucketDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.buckets', { defaultValue: 'Prepaid bucket hours' })}
       </p>
       {details.length === 0 ? (
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
           {t('deferredRevenue.detail.noBuckets', { defaultValue: 'No prepaid bucket periods.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.line', { defaultValue: 'Line' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.period', { defaultValue: 'Period' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.feeSource', { defaultValue: 'Fee' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.line', { defaultValue: 'Line' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.period', { defaultValue: 'Period' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.feeSource', { defaultValue: 'Fee' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.usageId}>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.contractLineName}
                     <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.serviceName}</span>
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.periodStart} → {detail.periodEnd}
                     {detail.allowRollover ? (
                       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">{t('deferredRevenue.detail.rollover', { defaultValue: 'rollover' })}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.totalMinutes}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.minutesUsed}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.remainingMinutes}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.valueRemaining, currency, formatCurrency)}
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.totalMinutes}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.minutesUsed}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.remainingMinutes}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    {formatCents(detail.valueRemaining, currency, money)}
                   </td>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.notYetBilled ? (
                       <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.detail.notBilled', { defaultValue: 'Not yet billed' })}</span>
                     ) : (
@@ -248,7 +285,7 @@ function BucketDetailList({ details, currency, formatCurrency }: { details: Buck
   );
 }
 
-function HourBlockDetailList({ details, currency, formatCurrency }: { details: HourBlockDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function HourBlockDetailList({ details, currency, money }: { details: HourBlockDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   const { formatDate, formatNumber } = useFormatters();
   const formatHours = (minutes: number) => formatNumber(Math.max(0, minutes) / 60, {
@@ -256,49 +293,49 @@ function HourBlockDetailList({ details, currency, formatCurrency }: { details: H
     maximumFractionDigits: 1,
   });
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.blocks', { defaultValue: 'Prepaid hour blocks' })}
       </p>
       {details.length === 0 ? (
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
           {t('deferredRevenue.detail.noBlocks', { defaultValue: 'No prepaid hour blocks.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table id="dr-hour-block-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.service', { defaultValue: 'Service' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.purchased', { defaultValue: 'Purchased' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expiration', { defaultValue: 'Expiration' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
-                <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.status', { defaultValue: 'Status' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.service', { defaultValue: 'Service' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.purchased', { defaultValue: 'Purchased' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expiration', { defaultValue: 'Expiration' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
+                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.status', { defaultValue: 'Status' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.blockId}>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.serviceName}
                     {detail.contractName ? (
                       <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.contractName}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ? formatDate(detail.purchasedAt) : '—'}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ? formatDate(detail.purchasedAt) : '—'}</td>
+                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.expirationDate ? formatDate(detail.expirationDate) : t('deferredRevenue.detail.never', { defaultValue: 'Never' })}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.totalMinutes)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.valueRemaining, currency, formatCurrency)}
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.totalMinutes)}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
+                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    {formatCents(detail.valueRemaining, currency, money)}
                   </td>
-                  <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">{hourBlockStatusLabel(detail.status, t)}</td>
+                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{hourBlockStatusLabel(detail.status, t)}</td>
                 </tr>
               ))}
             </tbody>
@@ -309,33 +346,33 @@ function HourBlockDetailList({ details, currency, formatCurrency }: { details: H
   );
 }
 
-function SummaryCards({ sections, formatCurrency }: { sections: CurrencySection[]; formatCurrency: (value: number, currency: string) => string }) {
+function SummaryCards({ sections, money }: { sections: CurrencySection[]; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-block md:grid-cols-2 xl:grid-cols-4">
       {sections.map((section) => {
         const delta = section.totals.total.closing - section.totals.total.opening;
         return (
-          <div key={section.currencyCode} className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+          <div key={section.currencyCode} className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
             <p className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.summary.totalLiability', { defaultValue: 'Total prepaid liability' })} · {section.currencyCode}
             </p>
-            <p className="mt-2 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-              {formatCents(section.totals.total.closing, section.currencyCode, formatCurrency)}
+            <p className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+              {formatCents(section.totals.total.closing, section.currencyCode, money)}
             </p>
-            <div className="mt-3 space-y-1 text-sm">
+            <div className="mt-head space-y-fact text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.credits', { defaultValue: 'Credits' })}</span>
-                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.credits.closing, section.currencyCode, formatCurrency)}</span>
+                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.credits.closing, section.currencyCode, money)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.hours', { defaultValue: 'Prepaid hours' })}</span>
-                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.hours.closing, section.currencyCode, formatCurrency)}</span>
+                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.hours.closing, section.currencyCode, money)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.delta', { defaultValue: 'Change vs prior month' })}</span>
                 <span className={`tabular-nums ${delta >= 0 ? 'text-[rgb(var(--color-text-700))]' : 'text-[rgb(var(--color-destructive))]'}`}>
-                  {formatCents(delta, section.currencyCode, formatCurrency)}
+                  {formatCents(delta, section.currencyCode, money)}
                 </span>
               </div>
             </div>
@@ -350,12 +387,12 @@ function DeferredRevenueTable({
   section,
   expandedClients,
   toggleClient,
-  formatCurrency,
+  money,
 }: {
   section: CurrencySection;
   expandedClients: Set<string>;
   toggleClient: (clientId: string) => void;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
 }) {
   const { t } = useTranslation('msp/reports');
   const currency = section.currencyCode;
@@ -365,37 +402,37 @@ function DeferredRevenueTable({
       <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
         <thead className="bg-[rgb(var(--color-border-100))]">
           <tr>
-            <th rowSpan={2} className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">
+            <th rowSpan={2} className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
               {t('deferredRevenue.table.client', { defaultValue: 'Client' })}
             </th>
-            <th colSpan={6} className="border-b border-[rgb(var(--color-border-200))] px-3 py-2 text-center font-medium text-[rgb(var(--color-text-500))]">
+            <th colSpan={6} className="border-b border-[rgb(var(--color-border-200))] px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.table.credits', { defaultValue: 'Credits' })}
             </th>
-            <th colSpan={5} className="border-b border-[rgb(var(--color-border-200))] px-3 py-2 text-center font-medium text-[rgb(var(--color-text-500))]">
+            <th colSpan={5} className="border-b border-[rgb(var(--color-border-200))] px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.table.hours', { defaultValue: 'Prepaid hours' })}
             </th>
-            <th rowSpan={2} className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+            <th rowSpan={2} className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
               {t('deferredRevenue.table.total', { defaultValue: 'Total closing' })}
             </th>
           </tr>
           <tr>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.adjustments', { defaultValue: 'Adj.' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
-            <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.adjustments', { defaultValue: 'Adj.' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
+            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
           {section.clients.length === 0 ? (
             <tr>
-              <td colSpan={13} className="px-4 py-5 text-center text-[rgb(var(--color-text-500))]">
+              <td colSpan={13} className="px-tile-x py-list-row text-center text-[rgb(var(--color-text-500))]">
                 {t('deferredRevenue.table.noClients', { defaultValue: 'No clients with prepaid balances this month.' })}
               </td>
             </tr>
@@ -410,19 +447,19 @@ function DeferredRevenueTable({
                   currency={currency}
                   expanded={expanded}
                   onToggle={() => toggleClient(key)}
-                  formatCurrency={formatCurrency}
+                  money={money}
                 />
               );
             })
           )}
           <tr className="bg-[rgb(var(--color-border-100))]">
-            <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">
+            <td className="px-tile-x py-list-row font-semibold text-[rgb(var(--color-text-900))]">
               {t('deferredRevenue.table.tenantTotal', { defaultValue: 'Tenant total' })}
             </td>
-            <MovementCells movement={section.totals.credits} currency={currency} showAdjustments formatCurrency={formatCurrency} className="font-medium text-[rgb(var(--color-text-900))]" />
-            <MovementCells movement={section.totals.hours} currency={currency} showAdjustments={false} formatCurrency={formatCurrency} className="font-medium text-[rgb(var(--color-text-900))]" />
-            <td className="px-3 py-3 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-              {formatCents(section.totals.total.closing, currency, formatCurrency)}
+            <MovementCells movement={section.totals.credits} currency={currency} showAdjustments money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
+            <MovementCells movement={section.totals.hours} currency={currency} showAdjustments={false} money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
+            <td className="px-3 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+              {formatCents(section.totals.total.closing, currency, money)}
             </td>
           </tr>
         </tbody>
@@ -436,19 +473,19 @@ function ClientRow({
   currency,
   expanded,
   onToggle,
-  formatCurrency,
+  money,
 }: {
   client: CurrencySection['clients'][number];
   currency: string;
   expanded: boolean;
   onToggle: () => void;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
 }) {
   return (
     <>
       <tr className="cursor-pointer hover:bg-[rgb(var(--color-border-50))]" onClick={onToggle}>
-        <td className="px-4 py-3">
-          <div className="flex items-center gap-2">
+        <td className="px-tile-x py-list-row">
+          <div className="flex items-center gap-toolbar">
             {expanded ? (
               <ChevronDown className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
             ) : (
@@ -457,20 +494,20 @@ function ClientRow({
             <span className="font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</span>
           </div>
         </td>
-        <MovementCells movement={client.credits} currency={currency} showAdjustments formatCurrency={formatCurrency} />
-        <MovementCells movement={client.hours} currency={currency} showAdjustments={false} formatCurrency={formatCurrency} />
-        <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
-          {formatCents(client.total.closing, currency, formatCurrency)}
+        <MovementCells movement={client.credits} currency={currency} showAdjustments money={money} />
+        <MovementCells movement={client.hours} currency={currency} showAdjustments={false} money={money} />
+        <td className="whitespace-nowrap px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+          {formatCents(client.total.closing, currency, money)}
         </td>
       </tr>
       {expanded ? (
         <tr>
           <td colSpan={13} className="border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-0">
             <div className="divide-y divide-[rgb(var(--color-border-200))]">
-              <CreditDetailList details={client.creditDetails} currency={currency} formatCurrency={formatCurrency} />
-              <BucketDetailList details={client.bucketDetails} currency={currency} formatCurrency={formatCurrency} />
+              <CreditDetailList details={client.creditDetails} currency={currency} money={money} />
+              <BucketDetailList details={client.bucketDetails} currency={currency} money={money} />
               {client.hourBlockDetails.length > 0 ? (
-                <HourBlockDetailList details={client.hourBlockDetails} currency={currency} formatCurrency={formatCurrency} />
+                <HourBlockDetailList details={client.hourBlockDetails} currency={currency} money={money} />
               ) : null}
             </div>
           </td>
@@ -480,10 +517,15 @@ function ClientRow({
   );
 }
 
-export default function DeferredRevenueReport() {
+export default function DeferredRevenueReport({ month: hostedMonth }: { month?: string | null } = {}) {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency } = useFormatters();
-  const [month, setMonth] = useState<string>(() => defaultReportMonth());
+  const { money } = useCurrencyFormat();
+  // The hub owns the month when it hosts this report (it is in the URL); standalone, the control below
+  // does. Being hosted is the prop being passed at all, not it having a value: a blank month must not
+  // bring back a second picker next to the hub's.
+  const hosted = hostedMonth !== undefined;
+  const [ownMonth, setMonth] = useState<string>(() => defaultReportMonth());
+  const month = hostedMonth || ownMonth;
   const [report, setReport] = useState<DeferredRevenueReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
@@ -523,34 +565,7 @@ export default function DeferredRevenueReport() {
     });
   }, []);
 
-  const csvRows: ClientCsvRow[] = useMemo(() => {
-    if (!report) return [];
-    return report.sections.flatMap((section) =>
-      section.clients.map((client) => ({
-        clientId: client.clientId,
-        clientName: client.clientName,
-        currencyCode: client.currencyCode,
-        credits: client.credits,
-        hours: client.hours,
-        total: client.total,
-      })),
-    );
-  }, [report]);
-
-  const csvColumns: CsvColumn[] = useMemo(() => {
-    const columns: CsvColumn[] = [
-      { key: 'client', header: t('deferredRevenue.csv.client', { defaultValue: 'Client' }), value: (row) => row.clientName },
-      { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), value: (row) => row.currencyCode },
-    ];
-    for (const label of ['credits.opening', 'credits.issued', 'credits.applied', 'credits.expired', 'credits.adjustments', 'credits.closing'] as const) {
-      columns.push({ key: label, header: label, value: (row) => row.credits[label.split('.')[1] as keyof MovementColumns] });
-    }
-    for (const label of ['hours.opening', 'hours.issued', 'hours.applied', 'hours.expired', 'hours.closing'] as const) {
-      columns.push({ key: label, header: label, value: (row) => row.hours[label.split('.')[1] as keyof MovementColumns] });
-    }
-    columns.push({ key: 'total.closing', header: 'total.closing', value: (row) => row.total.closing });
-    return columns;
-  }, [t]);
+  const csvRows: ClientCsvRow[] = useMemo(() => deferredRevenueCsvRows(report), [report]);
 
   const printColumns: PrintableTableColumn<ClientCsvRow>[] = useMemo(() => {
     const label = (key: string, fallback: string) =>
@@ -562,7 +577,7 @@ export default function DeferredRevenueReport() {
         [label('applied', 'Applied'), movement.applied],
         [label('expired', 'Expired'), movement.expired],
       ];
-      if (showAdjustments) defs.push([label('adjustments', 'Adjustments'), movement.adjustments]);
+      if (showAdjustments) defs.push([label('adjustments', 'Adj.'), movement.adjustments]);
       defs.push([label('closing', 'Closing'), movement.closing]);
       return defs;
     };
@@ -573,68 +588,78 @@ export default function DeferredRevenueReport() {
       { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), render: (row) => row.currencyCode },
       ...creditCells.map((header, index): PrintableTableColumn<ClientCsvRow> => ({
         key: `credits.${header}`,
-        header: `Credits ${header}`,
+        header: t('deferredRevenue.printColumns.credits', { defaultValue: 'Credits {{column}}', column: header }),
         render: (row) => {
           const movement = row.credits;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : index === 4 ? movement.adjustments : movement.closing;
-          return formatCents(value, row.currencyCode, formatCurrency);
+          return formatCents(value, row.currencyCode, money);
         },
       })),
       ...hourCells.map((header, index): PrintableTableColumn<ClientCsvRow> => ({
         key: `hours.${header}`,
-        header: `Hours ${header}`,
+        header: t('deferredRevenue.printColumns.hours', { defaultValue: 'Hours {{column}}', column: header }),
         render: (row) => {
           const movement = row.hours;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : movement.closing;
-          return formatCents(value, row.currencyCode, formatCurrency);
+          return formatCents(value, row.currencyCode, money);
         },
       })),
-      { key: 'total', header: label('total', 'Total closing'), render: (row) => formatCents(row.total.closing, row.currencyCode, formatCurrency) },
+      { key: 'total', header: label('total', 'Total closing'), render: (row) => formatCents(row.total.closing, row.currencyCode, money) },
     ];
-  }, [formatCurrency, t]);
+  }, [money, t]);
+
+  const buildCsv = useMemo<(() => CsvDocument) | null>(() => {
+    if (!report || csvRows.length === 0) return null;
+    return () => buildDeferredRevenueCsv(report, month, t);
+  }, [csvRows, month, report, t]);
+
+  useRegisterReportCsv(buildCsv);
 
   const handleCsvDownload = useCallback(() => {
-    const filename = `deferred-revenue-${month}.csv`;
-    downloadCsv(filename, csvColumns.map((column) => column.header), csvRows, csvColumns);
-  }, [csvColumns, csvRows, month]);
+    if (buildCsv) downloadCsv(buildCsv());
+  }, [buildCsv]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' })}
-          </h2>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('deferredRevenue.description', {
-              defaultValue:
-                'Per-client, per-month rollforward of client credit balances and unburned prepaid hours (bucket periods and hour blocks).',
-            })}
-          </p>
+    <div className="space-y-field">
+      {/* Hosted, the hub header already names this report and carries the month, CSV and print, so the
+          whole chrome row steps aside rather than printing the title a second time. */}
+      {hosted ? null : (
+        <div className="flex flex-col gap-field md:flex-row md:items-end md:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+              {t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' })}
+            </h2>
+            <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
+              {t('deferredRevenue.description', {
+                defaultValue:
+                  'Per-client, per-month rollforward of client credit balances and unburned prepaid hours (bucket periods and hour blocks).',
+              })}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {/* The app's month select, not the browser's month input: same control family as every
+                other picker, and a month that cannot be cleared out from under the report. */}
+            <MonthSelect
+              id="deferred-revenue-month"
+              value={month}
+              onChange={setMonth}
+              className="w-[170px]"
+              label={t('deferredRevenue.month', { defaultValue: 'Month' })}
+            />
+            <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!buildCsv}>
+              <Download className="mr-toolbar h-4 w-4" />
+              {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
+            </Button>
+            <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            id="deferred-revenue-month"
-            type="month"
-            value={month}
-            onChange={(event) => {
-              if (event.target.value) setMonth(event.target.value);
-            }}
-            className="h-9 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-900))]"
-          />
-          <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={csvRows.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
-          </Button>
-          <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />
-        </div>
-      </div>
+      )}
 
       {error ? (
         <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>
       ) : !report ? (
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="space-y-block">
+          <div className="grid gap-block md:grid-cols-2 xl:grid-cols-4">
             <Skeleton className="h-28" />
             <Skeleton className="h-28" />
             <Skeleton className="h-28" />
@@ -650,22 +675,22 @@ export default function DeferredRevenueReport() {
             </p>
           ) : null}
           {report.sections.length === 0 ? (
-            <p className="rounded-md border border-[rgb(var(--color-border-200))] px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">
+            <p className="rounded-md border border-[rgb(var(--color-border-200))] px-tile-x py-tile-y text-sm text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.empty', { defaultValue: 'No prepaid liability for this month.' })}
             </p>
           ) : (
             <>
-              <SummaryCards sections={report.sections} formatCurrency={formatCurrency} />
+              <SummaryCards sections={report.sections} money={money} />
               {report.sections.map((section) => (
-                <section key={section.currencyCode} aria-label={`${section.currencyCode} rollforward`}>
-                  <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                <section key={section.currencyCode} aria-label={t('deferredRevenue.table.sectionLabel', { defaultValue: '{{currency}} rollforward', currency: section.currencyCode })}>
+                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-900))]">
                     {t('deferredRevenue.table.currencyHeading', { defaultValue: 'Currency' })}: {section.currencyCode}
                   </h3>
                   <DeferredRevenueTable
                     section={section}
                     expandedClients={expandedClients}
                     toggleClient={toggleClient}
-                    formatCurrency={formatCurrency}
+                    money={money}
                   />
                 </section>
               ))}
@@ -693,7 +718,7 @@ export default function DeferredRevenueReport() {
                           {t('deferredRevenue.summary.totalLiability', { defaultValue: 'Total prepaid liability' })} · {section.currencyCode}
                         </div>
                         <div style={{ fontSize: '15pt', fontWeight: 700, marginTop: '2pt' }}>
-                          {formatCents(section.totals.total.closing, section.currencyCode, formatCurrency)}
+                          {formatCents(section.totals.total.closing, section.currencyCode, money)}
                         </div>
                       </td>
                     ))}

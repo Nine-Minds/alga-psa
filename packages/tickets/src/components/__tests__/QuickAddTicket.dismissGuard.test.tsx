@@ -94,6 +94,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: vi.fn().mockResolvedValue([]),
   getClientLocations: vi.fn().mockResolvedValue([]),
   getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
@@ -291,11 +292,6 @@ vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   default: () => <div data-testid="user-team-picker" />,
 }));
 
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
   DatePicker: () => <div data-testid="date-picker" />,
 }));
@@ -351,7 +347,7 @@ const pressEscape = (target: Element | Document = document) =>
 async function renderOpenDialog() {
   const onOpenChange = vi.fn();
   render(<QuickAddTicket open={true} onOpenChange={onOpenChange} onTicketAdded={vi.fn()} />);
-  const title = await screen.findByPlaceholderText('Ticket Title *');
+  const title = await screen.findByPlaceholderText('Ticket title');
   const description = await screen.findByLabelText('Description editor');
   return { onOpenChange, title: title as HTMLInputElement, description };
 }
@@ -463,7 +459,7 @@ describe('QuickAddTicket never discards typed text without confirmation', () => 
 });
 
 
-describe('QuickAddTicket after a create starts (Create + View reload window)', () => {
+describe('QuickAddTicket after a create starts (Save and open reload window)', () => {
   const createdTicket = { ticket_id: 'ticket-1', title: 'Printer jam', tags: [], attributes: {} };
 
   beforeEach(() => {
@@ -496,7 +492,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
         prefilledClient={{ id: 'client-1', name: 'Acme' }}
       />
     );
-    const title = (await screen.findByPlaceholderText('Ticket Title *')) as HTMLInputElement;
+    const title = (await screen.findByPlaceholderText('Ticket title')) as HTMLInputElement;
     const description = await screen.findByLabelText('Description editor');
     fireEvent.click(await screen.findByRole('button', { name: 'Select Board A' }));
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-a'));
@@ -505,7 +501,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
     return { title, description, onViewCreatedTicket, onTicketAdded, onOpenChange };
   }
 
-  const createViewButton = () => screen.getByRole('button', { name: /Create \+ View Ticket|Adding|Opening/ });
+  const createViewButton = () => screen.getByRole('button', { name: /Save and open|Opening/ });
   const clickCreateView = async () => {
     await waitFor(() => expect((createViewButton() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(createViewButton());
@@ -523,7 +519,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
     expect((event as { returnValue?: unknown }).returnValue).not.toBe('');
   };
 
-  it('does not flag the draft as unsaved while Create + View is in flight, and Escape does not ask', async () => {
+  it('does not flag the draft as unsaved while Save and open is in flight, and Escape does not ask', async () => {
     const { description } = await renderFilledDialog();
     expect(fireBeforeUnload().defaultPrevented).toBe(true);
 
@@ -566,7 +562,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
     await waitFor(() => expect(question()).toBeTruthy());
   });
 
-  it('never creates twice after a successful Create + View (buttons, form submit, Cmd/Ctrl+Enter)', async () => {
+  it('never creates twice after a successful Save and open (buttons, form submit, Cmd/Ctrl+Enter)', async () => {
     const { onViewCreatedTicket, title } = await renderFilledDialog();
     vi.mocked(addTicket).mockResolvedValue(createdTicket as never);
 
@@ -575,9 +571,9 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
     await waitFor(() => expect(screen.getByRole('button', { name: 'Opening ticket…' })).toBeTruthy());
 
     expect((screen.getByRole('button', { name: 'Opening ticket…' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     fireEvent.click(screen.getByRole('button', { name: 'Opening ticket…' }));
     const form = title.closest('form');
     if (form) fireEvent.submit(form);
@@ -656,7 +652,7 @@ describe('QuickAddTicket duplicate mode dismiss guard', () => {
         duplicateFromTicketId={SOURCE_ID}
       />
     );
-    const title = (await screen.findByPlaceholderText('Ticket Title *')) as HTMLInputElement;
+    const title = (await screen.findByPlaceholderText('Ticket title')) as HTMLInputElement;
     await waitFor(() => expect(title).toHaveValue('Onboard new employee'));
     return { onOpenChange, title };
   }
@@ -678,5 +674,56 @@ describe('QuickAddTicket duplicate mode dismiss guard', () => {
 
     await waitFor(() => expect(question()).toBeTruthy());
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuickAddTicket with fields left empty', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getTicketFormDataMock.mockResolvedValue({
+      users: [],
+      boards: [{ board_id: 'board-a', board_name: 'Board A', priority_type: 'custom' }],
+      statuses: [],
+      priorities: [{ priority_id: 'priority-1', priority_name: 'P1', item_type: 'ticket' }],
+      clients: [],
+    });
+    getTicketStatusesMock.mockResolvedValue([]);
+  });
+
+  afterEach(() => cleanup());
+
+  const namedFields = () =>
+    Array.from(document.querySelectorAll('[data-form-error-summary] [data-field-link]')).map((link) => link.textContent);
+
+  it.each(['ticket-quick-add-submit-btn', 'ticket-quick-add-create-open-btn'])(
+    '%s can be pressed and names only the fields on the form at that moment',
+    async (buttonId) => {
+      await renderOpenDialog();
+      const save = document.getElementById(buttonId) as HTMLButtonElement;
+      expect(save.disabled).toBe(false);
+      expect(namedFields()).toEqual([]);
+
+      fireEvent.click(save);
+      await waitFor(() => expect(namedFields()).toEqual(['Title', 'Client', 'Board']));
+      expect(screen.getByText('Enter a title.')).toBeTruthy();
+      expect(addTicket).not.toHaveBeenCalled();
+
+      // The board brings its own fields.
+      fireEvent.click(screen.getByRole('button', { name: 'Select Board A' }));
+      await waitFor(() => expect(namedFields()).toEqual(['Title', 'Client', 'Status']));
+    },
+  );
+
+  it('embedded in another form it draws no form of its own and checks the same', async () => {
+    render(
+      <form>
+        <QuickAddTicket isEmbedded open={true} onOpenChange={vi.fn()} onTicketAdded={vi.fn()} />
+      </form>,
+    );
+    const title = await screen.findByPlaceholderText('Ticket title');
+    expect(title.closest('form')).toBeNull();
+
+    fireEvent.click(document.getElementById('ticket-quick-add-submit-btn')!);
+    await waitFor(() => expect(namedFields()).toEqual(['Title', 'Client', 'Board']));
   });
 });

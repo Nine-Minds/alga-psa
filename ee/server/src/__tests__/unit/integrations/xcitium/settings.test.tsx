@@ -35,6 +35,8 @@ vi.mock('../../../../components/settings/integrations/XcitiumDeviceBrowser', () 
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => <div>Device sync settings</div> }));
+vi.mock('@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings', () => ({
+  RmmAlertAutomationSettings: ({ integrationId, provider }: any) => <div>Alert automation {provider} {integrationId}</div> }));
 import XcitiumIntegrationSettings from '../../../../components/settings/integrations/XcitiumIntegrationSettings';
 const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, isActive: false, mappings: [] };
 beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });
@@ -60,12 +62,22 @@ describe('Xcitium settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create client' }));
     await waitFor(() => expect(h.update).toHaveBeenCalledWith({ mappingId: 'mapping', clientId: 'new-client', assignByOwner: false, expectedClientId: null }));
   });
+  it('offers alert automation only once the integration is connected', async () => {
+    const { unmount } = render(<XcitiumIntegrationSettings />);
+    await screen.findByDisplayValue(data.instanceUrl);
+    expect(screen.queryByText(/Alert automation/)).toBeNull();
+    unmount();
+    h.get.mockResolvedValue({ success: true, data: { ...data, isActive: true, integrationId: 'integration-1' } });
+    render(<XcitiumIntegrationSettings />);
+    expect(await screen.findByText('Alert automation xcitium integration-1')).toBeTruthy();
+    expect(screen.getByText(/Antivirus and EDR detections are not included/)).toBeTruthy();
+  });
   it('loads local settings without automatically testing, discovering, or syncing', async () => {
     render(<XcitiumIntegrationSettings />);
     await screen.findByText('A token is saved. Leave blank to keep it.');
     expect(h.test).not.toHaveBeenCalled(); expect(h.discover).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sync companies' })).toBeEnabled();
   });
   it.each([
     { hasToken: true, isActive: true, visible: true },
@@ -78,7 +90,7 @@ describe('Xcitium settings', () => {
     expect(Boolean(screen.queryByText('Device sync settings'))).toBe(visible);
     if (!hasToken) {
       expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Sync companies' })).toBeDisabled();
     }
   });
   it('saves only the edited configuration and clears the token from the form', async () => {

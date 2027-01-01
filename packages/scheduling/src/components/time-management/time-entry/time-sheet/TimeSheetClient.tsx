@@ -180,7 +180,7 @@ export default function TimeSheetClient({
           onConfirm={confirmReopenForEdits}
           title={t('timeSheetClient.reopen.title', { defaultValue: 'Reopen for edits?' })}
           message={t('timeSheetClient.reopen.message', {
-            defaultValue: 'This will move the time sheet back to Changes Requested so time entries can be edited.'
+            defaultValue: 'This will move the time sheet back to Changes requested so time entries can be edited.'
           })}
           confirmLabel={t('common.actions.reopen', { defaultValue: 'Reopen' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}

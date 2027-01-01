@@ -24,6 +24,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@monaco-editor/react', () => ({
@@ -118,7 +119,7 @@ describe('quote layout editor focus mode', () => {
     );
   });
 
-  it('keeps the whole header row, without card chrome, in focus mode', async () => {
+  it('keeps the whole header row, in focus mode', async () => {
     await renderEditor();
     await userEvent.click(byId('quote-template-editor-focus-toggle'));
 
@@ -128,10 +129,12 @@ describe('quote layout editor focus mode', () => {
     expect(byId('quote-template-editor-close')).not.toBeNull();
     expect(byId('quote-template-editor-save')).not.toBeNull();
 
-    const card = surface().firstElementChild as HTMLElement;
-    expect(card.className).toContain('border-0');
-    expect(card.className).toContain('rounded-none');
-    expect(card.style.boxShadow).toBe('none');
+    // The heading row and the card under it both stay on the padded focus surface.
+    expect(surface().className).toContain('p-card');
+    const heading = surface().firstElementChild as HTMLElement;
+    expect(heading.hasAttribute('data-page-header')).toBe(true);
+    expect(heading.contains(byId('quote-template-editor-close'))).toBe(true);
+    expect(surface().contains(byId('quote-template-name-input'))).toBe(true);
   });
 
   it('still shows a load error in focus mode', async () => {

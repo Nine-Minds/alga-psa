@@ -15,6 +15,7 @@
  */
 import { sharedWorkSeam } from '@alga-psa/shared/utils/sharedWorkSeam';
 import { readCoManagedNativeSchedules } from './nativeScheduleRead';
+import { canReadCoManagedScheduleReminder } from './nativeScheduleReminderRead';
 import { commandCoManagedNativeSchedule } from './nativeScheduleCommand';
 import { readCoManagedNativeAppointmentRequests } from './nativeAppointmentRequest';
 import { declineCoManagedNativeAppointment, rescheduleCoManagedNativeAppointment } from './nativeAppointmentRequestCommand';
@@ -27,6 +28,7 @@ import { readCoManagedInteractionMeeting, admitCoManagedMeetingDocuments, consum
 
 export const coManagedSchedulingProvider = {
   readSchedules: readCoManagedNativeSchedules,
+  canReadScheduleReminder: canReadCoManagedScheduleReminder,
   commandSchedule: commandCoManagedNativeSchedule,
   readAppointmentRequests: readCoManagedNativeAppointmentRequests,
   approveAppointment: approveCoManagedNativeAppointment,

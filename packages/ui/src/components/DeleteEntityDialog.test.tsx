@@ -60,7 +60,7 @@ describe('DeleteEntityDialog', () => {
     expect(getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
-  it('T047: renders Cannot Delete title when canDelete=false', () => {
+  it('T047: renders Cannot delete title when canDelete=false', () => {
     const { getAllByText } = render(
       <DeleteEntityDialog
         {...baseProps}
@@ -75,7 +75,7 @@ describe('DeleteEntityDialog', () => {
       />
     );
 
-    expect(getAllByText('Cannot Delete').length).toBeGreaterThan(0);
+    expect(getAllByText('Cannot delete').length).toBeGreaterThan(0);
   });
 
   it('T048: renders itemized dependency list with counts', () => {
@@ -153,7 +153,7 @@ describe('DeleteEntityDialog', () => {
       />
     );
 
-    expect(getByRole('button', { name: 'Mark as Inactive' })).toBeTruthy();
+    expect(getByRole('button', { name: 'Mark as inactive' })).toBeTruthy();
   });
 
   it('T052: renders secondary alternative as outline button', () => {
@@ -188,7 +188,7 @@ describe('DeleteEntityDialog', () => {
       />
     );
 
-    expect(queryByRole('button', { name: 'Mark as Inactive' })).toBeNull();
+    expect(queryByRole('button', { name: 'Mark as inactive' })).toBeNull();
     expect(queryByRole('button', { name: 'Archive' })).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe('DeleteEntityDialog', () => {
       />
     );
 
-    fireEvent.click(getByRole('button', { name: 'Mark as Inactive' }));
+    fireEvent.click(getByRole('button', { name: 'Mark as inactive' }));
     expect(onAlternativeAction).toHaveBeenCalledWith('deactivate');
   });
 

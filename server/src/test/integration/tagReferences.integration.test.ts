@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant } from '@alga-psa/db';
+import { deleteEntitiesTags, deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -34,10 +35,6 @@ vi.mock('../../../../packages/tags/src/lib/authHelpers', () => ({
   throwPermissionErrorAsync: async (action: string) => {
     throw new Error(`Permission denied: ${action}`);
   },
-}));
-vi.mock('../../lib/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../lib/db')>()),
-  getCurrentTenantId: async () => authMocks.tenant,
 }));
 
 const describeDb = await describeWithDb();
@@ -114,33 +111,35 @@ describeDb('tag_references (DB)', () => {
       expect(await exists(tenantA, litter)).toBe(false);
     });
 
-    it('both tagCleanup modules (deleteEntityTags / deleteEntitiesTags)', async () => {
+    it.each([
+      { name: 'single cleanup', entityCount: 1 },
+      { name: 'bulk cleanup', entityCount: 2 },
+    ])('$name', async ({ entityCount }) => {
       const { replaceTagReferences } = await api();
-      const packageCleanup = await import('../../../../packages/tags/src/lib/tagCleanup');
-      const serverCleanup = await import('../../lib/utils/tagCleanup');
+      const referenced = await newTag(tenantA, `referenced-${uuidv4()}`);
+      const orphan = await newTag(tenantA, `orphan-${uuidv4()}`);
+      const stillMapped = await newTag(tenantA, `mapped-${uuidv4()}`);
+      const entityIds = Array.from({ length: entityCount }, () => uuidv4());
+      const mappings = entityIds.flatMap((tagged_id) =>
+        [referenced, orphan, stillMapped].map((tag_id) => ({
+          tenant: tenantA, mapping_id: uuidv4(), tag_id, tagged_id, tagged_type: 'contact',
+        })),
+      );
+      await db('tag_mappings').insert([
+        ...mappings,
+        { tenant: tenantA, mapping_id: uuidv4(), tag_id: stillMapped, tagged_id: uuidv4(), tagged_type: 'contact' },
+      ]);
+      await db.transaction((trx) => replaceTagReferences(trx, tenantA, TYPE, uuidv4(), [referenced]));
 
-      for (const [label, cleanup] of [['package', packageCleanup], ['server', serverCleanup]] as const) {
-        const kept = await newTag(tenantA, `${label}-kept-${uuidv4()}`);
-        const litter = await newTag(tenantA, `${label}-litter-${uuidv4()}`);
-        const entity = uuidv4();
-        const entity2 = uuidv4();
-        await db('tag_mappings').insert([
-          { tenant: tenantA, mapping_id: uuidv4(), tag_id: kept, tagged_id: entity, tagged_type: 'contact' },
-          { tenant: tenantA, mapping_id: uuidv4(), tag_id: litter, tagged_id: entity, tagged_type: 'contact' },
-          { tenant: tenantA, mapping_id: uuidv4(), tag_id: kept, tagged_id: entity2, tagged_type: 'contact' },
-          { tenant: tenantA, mapping_id: uuidv4(), tag_id: litter, tagged_id: entity2, tagged_type: 'contact' },
-        ]);
-        await db.transaction((trx) => replaceTagReferences(trx, tenantA, TYPE, uuidv4(), [kept]));
-
-        await runWithTenant(tenantA, () => db.transaction((trx) => cleanup.deleteEntityTags(trx, entity, 'contact')));
-        // entity2 still maps both, so nothing is orphaned yet.
-        expect(await exists(tenantA, kept)).toBe(true);
-        expect(await exists(tenantA, litter)).toBe(true);
-
-        await runWithTenant(tenantA, () => db.transaction((trx) => cleanup.deleteEntitiesTags(trx, [entity2], 'contact')));
-        expect(await exists(tenantA, kept)).toBe(true);
-        expect(await exists(tenantA, litter)).toBe(false);
-      }
+      const deleted = await runWithTenant(tenantA, () =>
+        db.transaction((trx) => entityCount === 1
+          ? deleteEntityTags(trx, entityIds[0], 'contact')
+          : deleteEntitiesTags(trx, entityIds, 'contact')),
+      );
+      expect(deleted).toBe(mappings.length);
+      expect(await exists(tenantA, referenced)).toBe(true);
+      expect(await exists(tenantA, stillMapped)).toBe(true);
+      expect(await exists(tenantA, orphan)).toBe(false);
     });
 
     it('the deleteTag orphan branch', async () => {

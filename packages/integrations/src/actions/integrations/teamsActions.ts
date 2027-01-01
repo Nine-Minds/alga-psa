@@ -40,11 +40,23 @@ export type TeamsTestMessageResult =
       detail: string;
       deliveryId: null;
     };
+export type SendTeamsTestChannelCardInput = Parameters<EeTeamsDiagnosticsActions['sendTeamsTestChannelCardImpl']>[2];
+export type TeamsTestChannelCardResult =
+  | Awaited<ReturnType<EeTeamsDiagnosticsActions['sendTeamsTestChannelCardImpl']>>
+  | {
+      status: 'skipped';
+      reason: 'ee_unavailable';
+      detail: string;
+      providerMessageId: null;
+    };
 
 // F054-F056 live-validation results (typed via the EE impls through the /actions facade).
 export type TeamsGraphCredentialValidationResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsGraphCredentialsImpl']>>;
 export type TeamsGraphPermissionsProbeResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['probeTeamsGraphPermissionsImpl']>>;
 export type TeamsBotConnectorValidationResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsBotConnectorImpl']>>;
+export type TeamsChannelBotReadinessResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['validateTeamsChannelBotReadinessImpl']>>;
+export type TeamsDiagnosticChannelsResult = Awaited<ReturnType<EeTeamsDiagnosticsActions['listTeamsDiagnosticChannelsImpl']>>;
+export type TeamsDiagnosticChannel = TeamsDiagnosticChannelsResult['channels'][number];
 
 // F060/F061 observability read pages.
 export type TeamsDeliveriesPage = Awaited<ReturnType<EeTeamsDiagnosticsActions['listTeamsDeliveriesImpl']>>;
@@ -92,7 +104,7 @@ const DEFAULT_EXECUTION_STATE: TeamsIntegrationExecutionState = {
   selectedProfileId: null,
   installStatus: 'not_configured',
   enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
-  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+  allowedActions: [...TEAMS_ALLOWED_ACTIONS],
   appId: null,
   packageMetadata: null,
   defaultMeetingOrganizerUpn: null,
@@ -226,6 +238,12 @@ async function fetchMicrosoftGraphAppToken(params: {
 // a conscious admin decision. Mirrors the EE teamsActions list.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
+// Notification categories that default to disabled for new tenants. `new_ticket`
+// remains opt-in until its settings toggle is exposed and admins consciously
+// choose to receive personal Teams alerts for every newly created ticket.
+// Mirrors the EE teamsActions list.
+const TEAMS_NOTIFICATION_CATEGORIES_OPT_IN: readonly TeamsNotificationCategory[] = ['new_ticket'];
+
 /**
  * For callers that do not surface the bot-connector fields at all. Mirrors the
  * EE twin: never returned to a settings surface, where the status action and
@@ -243,7 +261,9 @@ function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
     enabledCapabilities: TEAMS_CAPABILITIES.filter(
       (capability) => !TEAMS_CAPABILITIES_OPT_IN.includes(capability)
     ) as TeamsCapability[],
-    notificationCategories: [...TEAMS_NOTIFICATION_CATEGORIES] as TeamsNotificationCategory[],
+    notificationCategories: TEAMS_NOTIFICATION_CATEGORIES.filter(
+      (category) => !TEAMS_NOTIFICATION_CATEGORIES_OPT_IN.includes(category)
+    ) as TeamsNotificationCategory[],
     notificationChannels: {} as TeamsNotificationChannels,
     allowedActions: [...TEAMS_ALLOWED_ACTIONS] as TeamsAllowedAction[],
     appId: null as string | null,
@@ -682,6 +702,44 @@ export const sendTeamsTestMessage = withAuth(async (
   return actions.sendTeamsTestMessageImpl(user, { tenant }, input);
 });
 
+export const listTeamsDiagnosticChannels = withAuth(async (
+  user,
+  { tenant },
+  input: Record<string, never> = {}
+): Promise<TeamsDiagnosticChannelsResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: availability.message,
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.listTeamsDiagnosticChannelsImpl(user, { tenant }, input);
+});
+
+export const sendTeamsTestChannelCardAction = withAuth(async (
+  user,
+  { tenant },
+  input: SendTeamsTestChannelCardInput
+): Promise<TeamsTestChannelCardResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'skipped',
+      reason: 'ee_unavailable',
+      detail: availability.message,
+      providerMessageId: null,
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.sendTeamsTestChannelCardImpl(user, { tenant }, input);
+});
+
 // Thin CE-safe delegators to the EE live-validation actions. The availability
 // guard prevents loading the EE implementation when the release feature is off.
 export const validateTeamsGraphCredentials = withAuth(async (
@@ -724,6 +782,38 @@ export const validateTeamsBotConnector = withAuth(async (
 
   const actions = await loadEeTeamsActions();
   return actions.validateTeamsBotConnectorImpl(user, { tenant }, input);
+});
+
+export const validateTeamsChannelBotReadiness = withAuth(async (
+  user,
+  { tenant },
+  input: Record<string, never> = {}
+): Promise<TeamsChannelBotReadinessResult> => {
+  const availability = await getTeamsAvailability({ tenantId: tenant, userId: (user as any)?.user_id });
+  if (availability.enabled === false) {
+    return {
+      status: 'failed',
+      reason: 'feature_disabled',
+      message: availability.message,
+      checks: {
+        integrationActive: false,
+        channelBotEnabled: false,
+        botConnectorConfigured: false,
+        graphChannelDiscoveryGranted: false,
+        hasInstalledChannels: false,
+      },
+      permissions: [
+        { permission: 'Team.ReadBasic.All', granted: false },
+        { permission: 'Channel.ReadBasic.All', granted: false },
+      ],
+      missingPermissions: ['Team.ReadBasic.All', 'Channel.ReadBasic.All'],
+      installedChannelCount: 0,
+      remediationMessages: [availability.message],
+    };
+  }
+
+  const actions = await loadEeTeamsActions();
+  return actions.validateTeamsChannelBotReadinessImpl(user, { tenant }, input);
 });
 
 // F060/F061: delivery + audit log read delegators. Permission gating lives in the EE

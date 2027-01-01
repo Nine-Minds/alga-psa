@@ -35,25 +35,24 @@ const translations = {
       'filters.allPriorities': '__EN All Priorities__',
       'dashboard.filters.dueDate': '__EN Due Date__',
       'filters.category': '__EN Category Filter__',
-      'resetFilters': '__EN Reset__',
-      'quickAdd.dialogTitle': '__EN Quick Add Ticket__',
-      'quickAdd.titlePlaceholder': '__EN Ticket Title *__',
+      'quickAdd.dialogTitle': '__EN New ticket__',
+      'quickAdd.titlePlaceholder': '__EN Ticket Title__',
       'quickAdd.descriptionLabel': '__EN Description__',
       'quickAdd.descriptionPlaceholder': '__EN Description Placeholder__',
-      'quickAdd.clientPlaceholder': '__EN Select Client *__',
+      'quickAdd.clientPlaceholder': '__EN Select Client__',
       'quickAdd.selectContact': '__EN Select contact__',
       'quickAdd.selectLocation': '__EN Select location__',
-      'quickAdd.boardPlaceholder': '__EN Select Board *__',
+      'quickAdd.boardPlaceholder': '__EN Select Board__',
       'quickAdd.assignedTo': '__EN Assigned To__',
       'quickAdd.additionalAgents': '__EN Additional Agents__',
       'quickAdd.selectCategory': '__EN Select category__',
-      'quickAdd.statusPlaceholder': '__EN Select Status *__',
-      'quickAdd.selectPriority': '__EN Select Priority *__',
+      'quickAdd.statusPlaceholder': '__EN Quick Add Select Status__',
+      'quickAdd.selectPriority': '__EN Select Priority__',
       'quickAdd.dueDate': '__EN Due Date Label__',
       'quickAdd.selectDate': '__EN Select date__',
       'actions.cancel': '__EN Cancel__',
       'actions.create': '__EN Create__',
-      'quickAdd.createAndView': '__EN Create + View Ticket__',
+      'quickAdd.saveAndOpen': '__EN Save and open__',
       'bulk.move.dialogTitle': '__EN Move Selected Tickets__',
       'bulk.move.confirm_other': '__EN Move {{count}} tickets__',
       'bulk.move.success_other': '__EN {{count}} tickets moved__',
@@ -72,25 +71,24 @@ const translations = {
       'filters.allPriorities': 'Alle Prioritäten',
       'dashboard.filters.dueDate': 'Fälligkeitsdatum',
       'filters.category': 'Nach Kategorie filtern',
-      'resetFilters': 'Zurücksetzen',
-      'quickAdd.dialogTitle': 'Ticket schnell hinzufügen',
-      'quickAdd.titlePlaceholder': 'Ticket-Titel *',
+      'quickAdd.dialogTitle': 'Neues Ticket',
+      'quickAdd.titlePlaceholder': 'Ticket-Titel',
       'quickAdd.descriptionLabel': 'Beschreibung',
       'quickAdd.descriptionPlaceholder': 'Beschreibung',
-      'quickAdd.clientPlaceholder': 'Kunden auswählen *',
+      'quickAdd.clientPlaceholder': 'Kunden auswählen',
       'quickAdd.selectContact': 'Kontakt auswählen',
       'quickAdd.selectLocation': 'Standort auswählen',
-      'quickAdd.boardPlaceholder': 'Board auswählen *',
+      'quickAdd.boardPlaceholder': 'Board auswählen',
       'quickAdd.assignedTo': 'Zugewiesen an',
       'quickAdd.additionalAgents': 'Zusätzliche Agents',
       'quickAdd.selectCategory': 'Kategorie auswählen',
-      'quickAdd.statusPlaceholder': 'Status auswählen *',
-      'quickAdd.selectPriority': 'Priorität auswählen *',
+      'quickAdd.statusPlaceholder': 'Status für das Ticket auswählen',
+      'quickAdd.selectPriority': 'Priorität auswählen',
       'quickAdd.dueDate': 'Fälligkeitsdatum',
       'quickAdd.selectDate': 'Datum auswählen',
       'actions.cancel': 'Abbrechen',
       'actions.create': 'Erstellen',
-      'quickAdd.createAndView': 'Erstellen + Ticket anzeigen',
+      'quickAdd.saveAndOpen': 'Speichern und öffnen',
       'bulk.move.dialogTitle': 'Ausgewählte Tickets verschieben',
       'bulk.move.confirm_one': '{{count}} Ticket verschieben',
       'bulk.move.confirm_other': '{{count}} Tickets verschieben',
@@ -303,40 +301,39 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketsPageClient', async () => {
 
       return (
         <section data-testid="ticket-dashboard-frame">
-          <h1>{t('dashboard.title', 'Ticketing Dashboard')}</h1>
-          <button type="button">{t('dashboard.addTicket', 'Add Ticket')}</button>
-          <span>{t('dashboard.filters.allAssignees', 'All Assignees')}</span>
-          <span>{t('dashboard.filters.selectStatus', 'Select Status')}</span>
-          <span>{t('dashboard.filters.responseState', 'Response State')}</span>
-          <span>{t('filters.allPriorities', 'All Priorities')}</span>
-          <span>{t('dashboard.filters.dueDate', 'Due Date')}</span>
+          <h1>{t('dashboard.title', 'Ticketing dashboard')}</h1>
+          <button type="button">{t('dashboard.addTicket', 'Add ticket')}</button>
+          <span>{t('dashboard.filters.allAssignees', 'All assignees')}</span>
+          <span>{t('dashboard.filters.selectStatus', 'Select status')}</span>
+          <span>{t('dashboard.filters.responseState', 'Response state')}</span>
+          <span>{t('filters.allPriorities', 'All priorities')}</span>
+          <span>{t('dashboard.filters.dueDate', 'Due date')}</span>
           <span>{t('filters.category', 'Filter by category')}</span>
-          <button type="button">{t('resetFilters', 'Reset')}</button>
-          <div aria-label={t('quickAdd.dialogTitle', 'Quick Add Ticket')}>
-            <h2>{t('quickAdd.dialogTitle', 'Quick Add Ticket')}</h2>
-            <span>{t('quickAdd.titlePlaceholder', 'Ticket Title *')}</span>
+          <div aria-label={t('quickAdd.dialogTitle', 'New ticket')}>
+            <h2>{t('quickAdd.dialogTitle', 'New ticket')}</h2>
+            <span>{t('quickAdd.titlePlaceholder', 'Ticket title')}</span>
             <span>{t('quickAdd.descriptionLabel', 'Description')}</span>
             <span>{t('quickAdd.descriptionPlaceholder', 'Description')}</span>
-            <span>{t('quickAdd.clientPlaceholder', 'Select Client *')}</span>
+            <span>{t('quickAdd.clientPlaceholder', 'Select client')}</span>
             <span>{t('quickAdd.selectContact', 'Select contact')}</span>
             <span>{t('quickAdd.selectLocation', 'Select location')}</span>
-            <span>{t('quickAdd.boardPlaceholder', 'Select Board *')}</span>
-            <span>{t('quickAdd.assignedTo', 'Assigned To')}</span>
-            <span>{t('quickAdd.additionalAgents', 'Additional Agents')}</span>
+            <span>{t('quickAdd.boardPlaceholder', 'Select board')}</span>
+            <span>{t('quickAdd.assignedTo', 'Assigned to')}</span>
+            <span>{t('quickAdd.additionalAgents', 'Additional agents')}</span>
             <span>{t('quickAdd.selectCategory', 'Select category')}</span>
-            <span>{t('quickAdd.statusPlaceholder', 'Select Status *')}</span>
-            <span>{t('quickAdd.selectPriority', 'Select Priority *')}</span>
-            <span>{t('quickAdd.dueDate', 'Due Date')}</span>
+            <span>{t('quickAdd.statusPlaceholder', 'Select status')}</span>
+            <span>{t('quickAdd.selectPriority', 'Select priority')}</span>
+            <span>{t('quickAdd.dueDate', 'Due date')}</span>
             <span>{t('quickAdd.selectDate', 'Select date')}</span>
             <button type="button">{t('actions.cancel', 'Cancel')}</button>
             <button type="button">{t('actions.create', 'Create')}</button>
-            <button type="button">{t('quickAdd.createAndView', 'Create + View Ticket')}</button>
+            <button type="button">{t('quickAdd.saveAndOpen', 'Save and open')}</button>
           </div>
           <div data-testid="bulk-actions">
-            <span>{t('bulk.move.dialogTitle', 'Move Selected Tickets')}</span>
+            <span>{t('bulk.move.dialogTitle', 'Move selected tickets')}</span>
             <span>{t('bulk.move.confirm', { count: 2, defaultValue: 'Move {{count}} tickets' })}</span>
             <span>{t('bulk.move.success', { count: 2, defaultValue: '{{count}} tickets moved' })}</span>
-            <span>{t('bulk.delete.dialogTitle', 'Delete Selected Tickets')}</span>
+            <span>{t('bulk.delete.dialogTitle', 'Delete selected tickets')}</span>
             <span>
               {t('bulk.delete.confirm', {
                 count: 2,
@@ -404,17 +401,15 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('__EN All Priorities__')).toBeInTheDocument();
     expect(screen.getByText('__EN Due Date__')).toBeInTheDocument();
     expect(screen.getByText('__EN Category Filter__')).toBeInTheDocument();
-    expect(screen.getByText('__EN Reset__')).toBeInTheDocument();
 
-    expect(screen.queryByText('Ticketing Dashboard')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Assignees')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Priorities')).not.toBeInTheDocument();
-    expect(screen.queryByText('Due Date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('All assignees')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state')).not.toBeInTheDocument();
+    expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
+    expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
 
   it('T101: /msp/tickets loads the dashboard frame in de with translated title, add button, and filters', async () => {
@@ -428,55 +423,53 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('Alle Prioritäten')).toBeInTheDocument();
     expect(screen.getAllByText('Fälligkeitsdatum').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Nach Kategorie filtern')).toBeInTheDocument();
-    expect(screen.getByText('Zurücksetzen')).toBeInTheDocument();
 
-    expect(screen.queryByText('Ticketing Dashboard')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Assignees')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Priorities')).not.toBeInTheDocument();
-    expect(screen.queryByText('Due Date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('All assignees')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state')).not.toBeInTheDocument();
+    expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
+    expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
 
   it('T102: /msp/tickets renders the quick-add dialog shell in de with translated labels and actions', async () => {
     await renderTicketsList('de');
 
-    expect(await screen.findByText('Ticket schnell hinzufügen')).toBeInTheDocument();
-    expect(screen.getByText('Ticket-Titel *')).toBeInTheDocument();
+    expect(await screen.findByText('Neues Ticket')).toBeInTheDocument();
+    expect(screen.getByText('Ticket-Titel')).toBeInTheDocument();
     expect(screen.getAllByText('Beschreibung').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('Kunden auswählen *')).toBeInTheDocument();
+    expect(screen.getByText('Kunden auswählen')).toBeInTheDocument();
     expect(screen.getByText('Kontakt auswählen')).toBeInTheDocument();
     expect(screen.getByText('Standort auswählen')).toBeInTheDocument();
-    expect(screen.getByText('Board auswählen *')).toBeInTheDocument();
+    expect(screen.getByText('Board auswählen')).toBeInTheDocument();
     expect(screen.getByText('Zugewiesen an')).toBeInTheDocument();
     expect(screen.getByText('Zusätzliche Agents')).toBeInTheDocument();
     expect(screen.getByText('Kategorie auswählen')).toBeInTheDocument();
-    expect(screen.getByText('Status auswählen *')).toBeInTheDocument();
-    expect(screen.getByText('Priorität auswählen *')).toBeInTheDocument();
+    expect(screen.getByText('Status für das Ticket auswählen')).toBeInTheDocument();
+    expect(screen.getByText('Priorität auswählen')).toBeInTheDocument();
     expect(screen.getAllByText('Fälligkeitsdatum').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Datum auswählen')).toBeInTheDocument();
     expect(screen.getByText('Abbrechen')).toBeInTheDocument();
     expect(screen.getByText('Erstellen')).toBeInTheDocument();
-    expect(screen.getByText('Erstellen + Ticket anzeigen')).toBeInTheDocument();
+    expect(screen.getByText('Speichern und öffnen')).toBeInTheDocument();
 
-    expect(screen.queryByText('Quick Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket Title *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Client *')).not.toBeInTheDocument();
+    expect(screen.queryByText('New ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket title')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select client')).not.toBeInTheDocument();
     expect(screen.queryByText('Select contact')).not.toBeInTheDocument();
     expect(screen.queryByText('Select location')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Board *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Assigned To')).not.toBeInTheDocument();
-    expect(screen.queryByText('Additional Agents')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select board')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assigned to')).not.toBeInTheDocument();
+    expect(screen.queryByText('Additional agents')).not.toBeInTheDocument();
     expect(screen.queryByText('Select category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Priority *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select priority')).not.toBeInTheDocument();
     expect(screen.queryByText('Select date')).not.toBeInTheDocument();
     expect(screen.queryByText('Cancel')).not.toBeInTheDocument();
     expect(screen.queryByText('Create')).not.toBeInTheDocument();
-    expect(screen.queryByText('Create + View Ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Save and open')).not.toBeInTheDocument();
   });
 
   it('T107: /msp/tickets renders bulk move/delete dialog and success-copy in de with count interpolation', async () => {
@@ -491,12 +484,12 @@ describe('/msp/tickets i18n integration', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('2 Tickets gelöscht')).toBeInTheDocument();
 
-    expect(screen.queryByText('Move Selected Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Move selected tickets')).not.toBeInTheDocument();
     expect(screen.queryByText('Move 2 tickets')).not.toBeInTheDocument();
     expect(screen.queryByText('2 tickets moved')).not.toBeInTheDocument();
-    expect(screen.queryByText('Delete Selected Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delete selected tickets')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('Are you sure you want to delete these 2 tickets? This action cannot be undone.')
+      screen.queryByText('Are you sure you want to delete these 2 tickets? this action cannot be undone.')
     ).not.toBeInTheDocument();
     expect(screen.queryByText('2 tickets deleted')).not.toBeInTheDocument();
   });

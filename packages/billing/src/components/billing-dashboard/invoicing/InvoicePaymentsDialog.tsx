@@ -51,6 +51,7 @@ const SOURCE_LABEL_DEFAULTS: Record<InvoicePaymentListRow['source'], string> = {
   quickbooks: 'QuickBooks',
   xero: 'Xero',
   gateway: 'Payment provider',
+  algapay: 'AlgaPay',
 };
 
 export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
@@ -226,7 +227,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
           disabled={saving}
         />
 
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`invoice-payments-cancel-reverse-${row.paymentId}`}
             variant="outline"
@@ -247,7 +248,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             onClick={() => { void handleReverse(row); }}
             disabled={saving || !reason.trim() || (row.requiresAlgaOnly && !algaOnly)}
           >
-            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {saving && <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />}
             {t('invoicePayments.actions.confirmReverse', { defaultValue: 'Reverse payment' })}
           </Button>
         </div>
@@ -277,7 +278,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
     >
       <DialogContent>
         {loading ? (
-          <div className="py-10 flex items-center justify-center">
+          <div className="py-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('invoicePayments.loading', { defaultValue: 'Loading payments...' })}
               spinnerProps={{ size: 'md' }}
@@ -286,7 +287,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             />
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-block">
             {error && (
               <Alert variant="destructive" id="invoice-payments-error">
                 <AlertDescription>{error}</AlertDescription>
@@ -300,8 +301,8 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             ) : (
               <ul className="divide-y divide-border" id="invoice-payments-list">
                 {payments.map((row) => (
-                  <li key={row.paymentId} className="py-3 space-y-1" id={`invoice-payments-row-${row.paymentId}`}>
-                    <div className="flex items-start justify-between gap-3">
+                  <li key={row.paymentId} className="py-list-row space-y-1" id={`invoice-payments-row-${row.paymentId}`}>
+                    <div className="flex items-start justify-between gap-toolbar">
                       <div className="text-sm">
                         <div className="font-medium">
                           {formatCurrencyFromMinorUnits(row.amount, locale, currencyCode)}

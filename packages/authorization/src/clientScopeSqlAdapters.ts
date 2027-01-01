@@ -59,6 +59,7 @@ export function createTicketRelationshipSqlAdapter(alias: string = 't'): Relatio
     contactColumn: `${alias}.contact_name_id`,
     billingProfileColumn: `${alias}.billing_profile_id`,
     watchListColumn: `${alias}.attributes`,
+    contactGroupColumn: `${alias}.contact_group_id`,
     teamColumn: `${alias}.assigned_team_id`,
     applyAssignedUsers(query, userIds) {
       const normalized = Array.from(

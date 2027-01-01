@@ -1,3 +1,4 @@
+import { assertPaymentTermAssignment } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
@@ -232,6 +233,9 @@ export const accountDestinationProvider: MappingDestinationProvider = {
     const afterValue = value;
     if (mappingValuesEqual(field.dataType, beforeValue, afterValue)) {
       return { status: 'skipped_no_change', beforeValue, afterValue };
+    }
+    if (field.fieldKey === 'payment_terms') {
+      await assertPaymentTermAssignment(knex, tenant, afterValue, beforeValue);
     }
     if (!dryRun) {
       if (field.fieldKey === 'url') {

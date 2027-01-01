@@ -12,6 +12,6 @@ export function subjectFromServiceContext(context: ServiceContext): IUserWithRol
   return {
     ...(context.user ?? {}),
     user_id: context.userId,
-    ...(context.apiKeyId ? { apiKeyId: context.apiKeyId } : {}),
+    ...(context.apiKeyId ? { apiKeyId: context.apiKeyId, api_key_id: context.apiKeyId } : {}),
   } as IUserWithRoles;
 }

@@ -23,6 +23,7 @@ import {
 } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import { writeServiceCatalogPricing } from './serviceCatalogPricing';
+import { onlyPublishedPriceBookRows } from './priceBooks';
 import { splitServicePricesByEffectiveDate } from '../../models/service';
 
 export type ProductCatalogCoreErrorCode = 'sku_conflict' | 'barcode_conflict' | 'not_found' | 'validation';
@@ -87,6 +88,15 @@ export type ProductCoreInput = Record<string, any> & {
   currency_code?: string;
 };
 
+export interface CreateProductOptions {
+  /**
+   * The product has no catalog price yet. `default_rate` stays NULL, which every price lookup reads
+   * as "no rate" (QuoteItem.create refuses the line, the quote picker asks for a price, the billing
+   * engine finds no catalog rate). The usual 0 would be a price: it would quote and bill at zero.
+   */
+  unpriced?: boolean;
+}
+
 export interface ProductCoreWriteResult<TRow = any> {
   serviceId: string;
   row: TRow;
@@ -124,7 +134,8 @@ export async function findProductBySkuCore(
 export async function createProductCore(
   trx: Knex.Transaction,
   tenant: string,
-  input: ProductCoreInput
+  input: ProductCoreInput,
+  options: CreateProductOptions = {}
 ): Promise<ProductCoreWriteResult> {
   const {
     currency_code: currencyCode,
@@ -135,6 +146,9 @@ export async function createProductCore(
     ...rest
   } = input;
   assertCurrencyShorthand(currencyCode, explicitPrices, rest.default_rate);
+  if (options.unpriced && (rest.default_rate != null || explicitPrices !== undefined || scheduledPrices !== undefined)) {
+    throw new ProductCatalogCoreError('validation', 'An unpriced product cannot carry a price');
+  }
   const prices =
     currencyCode !== undefined
       ? [{ currency_code: currencyCode, rate: Number(rest.default_rate) }]
@@ -152,8 +166,9 @@ export async function createProductCore(
     tenant,
     // service_catalog.default_rate is read as a required number; a missing,
     // null or blank price is stored as 0 (same invariant as the REST schema).
-    default_rate:
-      typeof rest.default_rate === 'string' ? parseFloat(rest.default_rate) || 0 : (rest.default_rate ?? 0),
+    default_rate: options.unpriced
+      ? null
+      : typeof rest.default_rate === 'string' ? parseFloat(rest.default_rate) || 0 : (rest.default_rate ?? 0),
     // Omitted inherits the tenant default; explicit null stays non-taxable.
     tax_rate_id: await resolveCatalogTaxRateIdForCreate(trx, tenant, rest.tax_rate_id, undefined, {
       lock: true,
@@ -173,6 +188,7 @@ export async function createProductCore(
   // validation, display order, default_rate mirror) in this transaction.
   if (prices !== undefined || scheduledPrices !== undefined) {
     const { servicePatch } = await writeServiceCatalogPricing(trx, tenant, created.service_id, {
+      newCatalogItem: true,
       current: prices as any,
       scheduled: scheduledPrices as any,
     });
@@ -224,8 +240,7 @@ export async function updateProductCore(
   // current window (the writer replaces the whole window, so pass the full list).
   let prices = explicitPrices;
   if (currencyCode !== undefined) {
-    const currentRows = await tenantDb(trx, tenant)
-      .table('service_prices')
+    const currentRows = await onlyPublishedPriceBookRows(tenantDb(trx, tenant).table('service_prices'), 'service_prices')
       .where('service_id', serviceId)
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);

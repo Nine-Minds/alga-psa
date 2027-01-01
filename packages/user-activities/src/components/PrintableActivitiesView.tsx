@@ -34,13 +34,13 @@ function getTypeLabel(type: ActivityType, t: TFn) {
     case ActivityType.TICKET:
       return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
     case ActivityType.PROJECT_TASK:
-      return t('table.activityTypes.projectTask', { defaultValue: 'Project Task' });
+      return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
     case ActivityType.SCHEDULE:
       return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
     case ActivityType.WORKFLOW_TASK:
-      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow Task' });
+      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
     case ActivityType.TIME_ENTRY:
-      return t('table.activityTypes.timeEntry', { defaultValue: 'Time Entry' });
+      return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
     case ActivityType.NOTIFICATION:
       return t('table.activityTypes.notification', { defaultValue: 'Notification' });
     default:
@@ -97,7 +97,7 @@ export function PrintableActivitiesView({
     },
     {
       key: 'dueDate',
-      header: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
+      header: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       render: (activity) => formatDate(activity.dueDate) || t('table.values.noDueDate', { defaultValue: 'No due date' }),
       className: 'ua-print-date-column',
     },

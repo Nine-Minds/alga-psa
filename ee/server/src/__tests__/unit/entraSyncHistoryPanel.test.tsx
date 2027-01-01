@@ -34,7 +34,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
         return `Tenant ${vars?.tenant} · ${vars?.status}`;
       }
       if (key === 'integrations.entra.syncHistory.details.stats') {
-        return `created ${vars?.created}, linked ${vars?.linked}, updated ${vars?.updated}, ambiguous ${vars?.ambiguous}, inactivated ${vars?.inactivated}`;
+        return `created ${vars?.created}, linked ${vars?.linked}, updated ${vars?.updated}, ambiguous ${vars?.ambiguous}, inactivated ${vars?.inactivated}, skipped ${vars?.skipped}`;
       }
       if (key === 'integrations.entra.syncHistory.details.summarySkipped') {
         return `Skipped provisioning outcomes: ${vars?.count}`;
@@ -50,6 +50,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       }
       if (key === 'integrations.entra.syncHistory.details.moreFailures') {
         return `and ${vars?.count} more`;
+      }
+      if (/^integrations\.entra\.syncHistory\.(runTypes|statuses)\./.test(key)) {
+        return String(vars?.defaultValue);
       }
       if (key.startsWith('integrations.entra.syncHistory.details.stages.')) {
         return key.split('.').pop() as string;
@@ -110,7 +113,7 @@ describe('EntraSyncHistoryPanel', () => {
 
     render(<EntraSyncHistoryPanel />);
 
-    await screen.findByText('newest-run · completed');
+    await screen.findByText('newest-run · Completed');
     const newest = document.getElementById('entra-sync-run-drilldown-run-newest');
     const middle = document.getElementById('entra-sync-run-drilldown-run-middle');
     const oldest = document.getElementById('entra-sync-run-drilldown-run-old');
@@ -181,16 +184,33 @@ describe('EntraSyncHistoryPanel', () => {
 
     render(<EntraSyncHistoryPanel />);
 
-    await screen.findByText('all-tenants · completed');
+    await screen.findByText('All tenants · Completed');
     const button = document.getElementById('entra-sync-run-drilldown-run-123');
     expect(button).not.toBeNull();
     fireEvent.click(button as HTMLElement);
 
-    await screen.findByText('Tenant managed-123 · completed');
+    await screen.findByText('Tenant managed-123 · Completed');
     expect(screen.getByText('Skipped provisioning outcomes: 2')).toBeInTheDocument();
     expect(
       screen.getByText('created 2, linked 3, updated 1, ambiguous 0, inactivated 4, skipped 2')
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no readable body', async () => { throw new Error('not JSON'); }, 'integrations.entra.syncHistory.errors.loadDetailFailed'],
+    ['a server message', async () => ({ success: false, error: 'Run is locked' }), 'Run is locked'],
+  ])('shows why the drilldown failed when the server answers with %s', async (_case, json, message) => {
+    getEntraSyncRunHistoryMock.mockResolvedValue({
+      success: true,
+      data: { runs: [{ runId: 'run-e', status: 'completed', runType: 'all-tenants', startedAt: '2026-02-20T04:10:00.000Z' }] },
+    });
+    fetchMock.mockResolvedValue({ ok: false, json });
+
+    render(<EntraSyncHistoryPanel />);
+    await screen.findByText('All tenants · Completed');
+    fireEvent.click(document.getElementById('entra-sync-run-drilldown-run-e') as HTMLElement);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
   async function openDrilldown(tenantResult: Record<string, unknown>, summary: Record<string, unknown>) {
@@ -248,9 +268,9 @@ describe('EntraSyncHistoryPanel', () => {
     });
 
     render(<EntraSyncHistoryPanel />);
-    await screen.findByText('all-tenants · completed');
+    await screen.findByText('All tenants · Completed');
     fireEvent.click(document.getElementById('entra-sync-run-drilldown-run-f') as HTMLElement);
-    await screen.findByText('Tenant managed-f · completed');
+    await screen.findByText('Tenant managed-f · Completed');
   }
 
   it('T008: shows "N contacts failed" and the failed users by display name, never by id', async () => {

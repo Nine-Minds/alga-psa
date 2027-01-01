@@ -1,6 +1,8 @@
+import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import type { IClient } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import ClientGridCard from "./ClientGridCard";
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import Pagination from '@alga-psa/ui/components/Pagination';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -17,13 +19,14 @@ interface ClientsGridProps {
     onPageChange: (page: number) => void;
     onPageSizeChange: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
-    allUniqueTags?: ITag[];
+    tagChoices?: SharedTagChoices;
+    tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Loaded out of band; empty until the batch lands. */
     openTicketCounts?: Record<string, number>;
+    /** From the list: opens a client with the way back to this list. */
+    openRecord: (href: string) => void;
 }
-
-type ItemsPerPage = 9 | 18 | 27 | 36;
 
 const ClientsGrid = ({ 
     filteredClients, 
@@ -38,22 +41,24 @@ const ClientsGrid = ({
     onPageChange,
     onPageSizeChange,
     clientTags = {},
-    allUniqueTags = [],
+    tagChoices,
+    tagPermissions,
     onTagsChange,
-    openTicketCounts = {}
+    openTicketCounts = {},
+    openRecord
 }: ClientsGridProps) => {
     const { t } = useTranslation('msp/clients');
     
     const itemsPerPageOptions = [
-        { value: '9', label: t('clientsGrid.itemsPerPage9', { defaultValue: '9 cards/page' }) },
-        { value: '18', label: t('clientsGrid.itemsPerPage18', { defaultValue: '18 cards/page' }) },
-        { value: '27', label: t('clientsGrid.itemsPerPage27', { defaultValue: '27 cards/page' }) },
-        { value: '36', label: t('clientsGrid.itemsPerPage36', { defaultValue: '36 cards/page' }) }
+        { value: '12', label: t('clientsGrid.itemsPerPage12', { defaultValue: '12 cards/page' }) },
+        { value: '24', label: t('clientsGrid.itemsPerPage24', { defaultValue: '24 cards/page' }) },
+        { value: '36', label: t('clientsGrid.itemsPerPage36', { defaultValue: '36 cards/page' }) },
+        { value: '48', label: t('clientsGrid.itemsPerPage48', { defaultValue: '48 cards/page' }) }
     ];
 
     return (
-        <div className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+        <div className="flex flex-col gap-block">
+            <CardColumns>
                 {filteredClients.map((client): React.JSX.Element => (
                     <div key={client.client_id} className="relative">
                         <ClientGridCard
@@ -64,18 +69,20 @@ const ClientsGrid = ({
                             handleDeleteClient={handleDeleteClient}
                             onQuickView={onQuickView}
                             tags={clientTags[client.client_id] || []}
-                            allUniqueTags={allUniqueTags.map(tag => tag.tag_text)}
+                            tagChoices={tagChoices}
+                            tagPermissions={tagPermissions}
                             onTagsChange={onTagsChange}
                             openTicketCount={openTicketCounts[client.client_id]}
+                            openRecord={openRecord}
                         />
                     </div>
                 ))}
-            </div>
+            </CardColumns>
 
             <Pagination
                 id="clients-pagination"
                 totalItems={totalCount}
-                itemsPerPage={pageSize as ItemsPerPage}
+                itemsPerPage={pageSize}
                 currentPage={currentPage}
                 onPageChange={onPageChange}
                 onItemsPerPageChange={onPageSizeChange}

@@ -9,6 +9,13 @@ function readTicketCompositionSource(): string {
 }
 
 describe('MspTicketDetailsContainerClient static contracts', () => {
+  it('composes description uploads for both ticket task entry points', () => {
+    const source = readTicketCompositionSource();
+    const provider = source.slice(source.indexOf('<MspProjectDataSourceProvider>'), source.indexOf('</MspProjectDataSourceProvider>'));
+    expect(provider).toContain('<TicketLinkedTasksBadge');
+    expect(provider).toContain('<CreateTaskFromTicketDialog');
+  });
+
   it('keeps AlgaDesk project-task integrations disabled in component composition', () => {
     const source = readTicketCompositionSource();
 
@@ -23,5 +30,15 @@ describe('MspTicketDetailsContainerClient static contracts', () => {
     expect(source).toContain('disableAttachmentFolderSelection={isAlgaDeskMode}');
     expect(source).toContain('disableAttachmentSharing={isAlgaDeskMode}');
     expect(source).toContain('disableAttachmentLinking={isAlgaDeskMode}');
+  });
+
+  it('builds the associated-assets panel from the live ticket client, hidden in AlgaDesk', () => {
+    const source = readTicketCompositionSource();
+
+    expect(source).toContain('renderAssociatedAssets={isAlgaDeskMode ? undefined : renderAssociatedAssets}');
+    expect(source).toContain('initialAssets={associatedAssetsStream}');
+    expect(source).toContain('id="ticket-details-associated-assets"');
+    expect(source).toContain('entityType="ticket"');
+    expect(source).toContain("from './TicketAssociatedAssets'");
   });
 });

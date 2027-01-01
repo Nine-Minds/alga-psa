@@ -6,7 +6,7 @@ import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecor
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 
 export type AssociationEntityType =
-  | 'client' | 'contact' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity';
+  | 'client' | 'contact' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity' | 'product';
 
 type Policy = {
   permission: [string, 'create' | 'update'];
@@ -40,6 +40,14 @@ export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
   },
   contract: { permission: ['billing', 'update'], table: 'contracts', idColumn: 'contract_id', limitation: 'No separate contract record mutation authorizer exists.' },
   opportunity: { permission: ['opportunity', 'update'], table: 'opportunities', idColumn: 'opportunity_id', limitation: 'No separate opportunity record mutation authorizer exists.' },
+  product: {
+    permission: ['service', 'update'], table: 'service_catalog', idColumn: 'service_id',
+    recordCheck: async (trx, tenant, _user, id) => {
+      const product = await tenantDb(trx, tenant).table('service_catalog')
+        .where({ service_id: id, item_kind: 'product' }).first('service_id');
+      if (!product) throw new EntityAssociationDenied();
+    },
+  },
 };
 
 export class EntityAssociationDenied extends Error {

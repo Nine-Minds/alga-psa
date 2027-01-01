@@ -10,44 +10,17 @@ import {
 } from '@alga-psa/authorization/bundles/service';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../test-utils/recordsImportHarness';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
-const runtime = vi.hoisted(() => ({
-  db: null as any,
-  user: null as any,
-  published: [] as Array<{ eventType: string; payload: any }>,
-}));
-
-vi.mock('@alga-psa/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
-  return {
-    ...actual,
-    withAuth: (action: any) => async (...args: any[]) => {
-      const { runWithTenant } = await import('@alga-psa/db');
-      return runWithTenant(runtime.user.tenant, () =>
-        action(runtime.user, { tenant: runtime.user.tenant }, ...args),
-      );
-    },
-    localizeActionError: async (result: unknown) => result,
-  };
-});
-
-vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
-  hasPermission: vi.fn(async () => true),
-}));
-
-// The contact create command reads RBAC from here; its client-scope step (bundles, kernel) runs for real.
-vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
-  hasPermission: vi.fn(async () => true),
-}));
+const runtime = vi.hoisted(() => ({ db: null as any, published: [] as Array<{ eventType: string; payload: any }> }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return {
     ...actual,
-    createTenantKnex: async () => ({ knex: runtime.db, tenant: runtime.user?.tenant }),
+    createTenantKnex: async (tenant?: string) => ({ knex: runtime.db, tenant }),
   };
 });
 
@@ -65,8 +38,6 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
   };
 });
 
-import { importTickets } from '../../../../packages/tickets/src/actions/ticketImportActions';
-
 describe('CSV ticket import creates name-only contacts through the real contact create command', () => {
   let db: Knex;
   let tenantId: string;
@@ -80,12 +51,16 @@ describe('CSV ticket import creates name-only contacts through the real contact 
 
   beforeAll(async () => {
     db = await createTestDbConnection();
+    useDirectDatabaseEndpoint();
     runtime.db = db;
     tenantId = await createTenant(db, `CSV Name-only Contact ${uuidv4().slice(0, 8)}`);
     clientA = await createClient(db, tenantId, 'Import Client A');
     clientB = await createClient(db, tenantId, 'Import Client B');
     adminId = await createUser(db, tenantId, { first_name: 'CSV', last_name: 'Admin', user_type: 'internal' });
     restrictedId = await createUser(db, tenantId, { first_name: 'Rita', last_name: 'Restricted', user_type: 'internal' });
+    for (const userId of [adminId, restrictedId]) {
+      await grantUserPermissions(db, tenantId, userId, [{ resource: 'ticket', action: 'create' }, { resource: 'contact', action: 'create' }]);
+    }
     boardId = uuidv4();
     await table('boards').insert({ tenant: tenantId, board_id: boardId, board_name: 'Import Board', is_default: true });
     await table('statuses').insert({
@@ -113,37 +88,17 @@ describe('CSV ticket import creates name-only contacts through the real contact 
   }, 180_000);
 
   beforeEach(() => {
+    captureJobs();
     runtime.published.length = 0;
   });
 
-  const row = (title: string, clientId: string, contactName: string, rowNumber: number) => ({
-    title,
-    description: null,
-    status_id: null,
-    priority_id: priorityId,
-    board_id: boardId,
-    category_id: null,
-    subcategory_id: null,
-    client_id: clientId,
-    contact_id: `__create__:${contactName}`,
-    assigned_to: null,
-    assigned_team_id: null,
-    due_date: null,
-    entered_at: null,
-    closed_at: null,
-    is_closed: false,
-    tags: [],
-    rowNumber,
-  });
-
-  const run = (rows: any[]) =>
-    importTickets(rows as any, [], [], [], [], [], boardId) as Promise<any>;
+  const run = (userId: string, rows: Array<Record<string, unknown>>) =>
+    runImport(db, { tenant: tenantId, userId, recordType: 'tickets', rows, options: { boardId } });
 
   it('unrestricted user: the row imports and a name-only contact exists for the row client', async () => {
-    runtime.user = { user_id: adminId, user_type: 'internal', tenant: tenantId };
-    const result = await run([row('Unrestricted ticket', clientA, 'Nameonly Person', 1)]);
+    const result = await run(adminId, [{ title: 'Unrestricted ticket', client_id: clientA, new_contact: 'Nameonly Person' }]);
 
-    expect(result).toMatchObject({ success: true, ticketsCreated: 1, errors: [] });
+    expect(result.counts).toMatchObject({ created: 1, failed: 0 });
     const contact = await table('contacts').where({ full_name: 'Nameonly Person' }).first();
     expect(contact).toMatchObject({ client_id: clientA, is_inactive: false });
     expect(contact.email ?? null).toBeNull();
@@ -152,18 +107,23 @@ describe('CSV ticket import creates name-only contacts through the real contact 
     expect(runtime.published.filter((e) => e.eventType === 'CONTACT_CREATED')).toHaveLength(1);
   });
 
+  it('the same name under another client is another contact', async () => {
+    const rows = [clientA, clientB].map((client_id) => ({ title: 'Namesake', client_id, new_contact: 'Same Name' }));
+    expect((await run(adminId, rows)).counts).toMatchObject({ created: 2, failed: 0 });
+    expect((await table('contacts').where({ full_name: 'Same Name' }).pluck('client_id')).sort()).toEqual([clientA, clientB].sort());
+  });
+
   it('scope-restricted user: client A row creates contact and ticket; client B row is refused with nothing written', async () => {
-    runtime.user = { user_id: restrictedId, user_type: 'internal', tenant: tenantId };
-    const result = await run([
-      row('Scoped in-scope ticket', clientA, 'Scoped In', 1),
-      row('Scoped out-of-scope ticket', clientB, 'Scoped Out', 2),
+    const result = await run(restrictedId, [
+      { title: 'Scoped in-scope ticket', client_id: clientA, new_contact: 'Scoped In' },
+      { title: 'Scoped out-of-scope ticket', client_id: clientB, new_contact: 'Scoped Out' },
     ]);
 
-    expect(result.ticketsCreated).toBe(1);
-    expect(result.ticketsSkipped).toBe(1);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toContain('Row 2');
-    expect(result.errors[0]).not.toContain('Unable to save this import row');
+    // Only the right to see contacts is limited here, so it is the contact that refuses the second row.
+    expect(result.rows.map((row) => [row.outcome, row.messageKey])).toEqual([
+      ['created', 'features/tickets:importDialog.rowCreated'],
+      ['failed', 'common:recordsImport.rowNotPermitted'],
+    ]);
 
     const inScope = await table('contacts').where({ full_name: 'Scoped In' }).first();
     expect(inScope).toMatchObject({ client_id: clientA });

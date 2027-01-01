@@ -15,3 +15,7 @@ type RouteContext = { params: Promise<{ tenantId: string }> };
 export async function GET(_request: NextRequest, _context: RouteContext): Promise<NextResponse> {
   return eeUnavailable();
 }
+
+export async function POST(_request: NextRequest, _context: RouteContext): Promise<NextResponse> {
+  return eeUnavailable();
+}

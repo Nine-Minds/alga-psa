@@ -8,6 +8,8 @@ import {
 } from '@/utils/email/oauthHelpers';
 import { issueGoogleEmailOAuthState } from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
+import { createTenantKnex } from '@/lib/db';
+import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 export async function POST(request: NextRequest) {
@@ -22,6 +24,12 @@ export async function POST(request: NextRequest) {
       capability: 'email_to_ticket',
       allowedProducts: ['psa', 'algadesk'],
     });
+
+    const { knex, tenant } = await createTenantKnex(user.tenant);
+    if (!tenant || tenant !== user.tenant) {
+      return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
+    }
+    await assertProviderMutationAuthority(user, knex);
 
     const body = await request.json();
     const { provider, redirectUri } = body;
@@ -102,6 +110,9 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error: any) {
+    if (error instanceof ProviderMutationForbiddenError) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     if (isProductAccessError(error)) {
       return toProductAccessDeniedResponse(error);
     }

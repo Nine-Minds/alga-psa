@@ -4,7 +4,7 @@
  * transaction and delegates to stopwatchCore; the controller owns authentication and RBAC.
  */
 
-import { BaseService, type ServiceContext } from '@alga-psa/db';
+import { BaseService, withTransaction, type ServiceContext } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import {
   StopwatchConflictError,
@@ -23,6 +23,7 @@ import { timeSheetActionErrorFrom } from '@alga-psa/scheduling/actions/timeSheet
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { buildTicketTimeEntryAddedWorkflowEvent } from './timeEntryWorkflowEvents';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import {
   ConflictError,
   ForbiddenError,
@@ -152,7 +153,7 @@ export class StopwatchApiService extends BaseService<never> {
       return await db.transaction(async (trx) => {
         // The session becomes a time entry: refuse a work item the caller could not log time on (a seat
         // technician's out-of-scope ticket or unshared project), as the log path does.
-        await assertTimeEntryCreateInScope(trx, context.tenant, context.user as IUser, context.userId, {
+        await assertTimeEntryCreateInScope(trx, context.tenant, subjectFromServiceContext(context), context.userId, {
           work_item_type: data.work_item_type,
           work_item_id: data.work_item_id,
         });
@@ -222,8 +223,13 @@ export class StopwatchApiService extends BaseService<never> {
     const db = await this.getDbForContext(context);
     let result;
     try {
-      result = await db.transaction((trx) =>
-        logSession(trx, context.tenant, context.user as IUser, sessionId, data),
+      result = await withTransaction(db, (trx) =>
+        logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
+          ...data,
+          // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.
+          start_time: data.start_time ? new Date(data.start_time).toISOString() : undefined,
+          end_time: data.end_time ? new Date(data.end_time).toISOString() : undefined,
+        }),
       );
     } catch (error) {
       throw mapStopwatchError(error);

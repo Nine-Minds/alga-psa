@@ -47,13 +47,14 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
     const message = error.message;
 
     if (isAuthorizationThrow(error)) {
-      return permissionError(message);
+      const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(message);
+      return permissionError(message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
     }
 
     if (message.startsWith('Document not found')) {
       return actionError('Document not found. It may have been deleted or moved. Please refresh and try again.', 'documents:errors.document.notFound');
     }
-    if (message.startsWith('File not found')) {
+    if (message.startsWith('File not found') || error.name === 'ProductArtifactAccessError') {
       return actionError('The document file is no longer available. Please refresh and try again.', 'documents:errors.document.fileUnavailable');
     }
     if (message.startsWith('Folder not found')) {

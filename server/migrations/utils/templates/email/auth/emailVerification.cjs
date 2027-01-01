@@ -352,6 +352,30 @@ STYLED_COPY.pt = {
   textFooter: 'Este é um email automático de segurança.\n© {{currentYear}} {{tenantClientName}}. Todos os direitos reservados.',
 };
 
+STYLED_COPY.af = {
+  subject: 'Verifieer u e-posadres{{#if registrationClientName}} vir {{registrationClientName}}{{/if}}',
+  headerTitle: 'Verifiëring van u e-posadres',
+  headerSubtitle: 'Bevestig u e-posadres om te begin',
+  greeting: 'Hallo,',
+  intro: 'Welkom! Verifieer u e-posadres om u rekening{{#if registrationClientName}} vir <strong>{{registrationClientName}}</strong>{{/if}} te aktiveer.',
+  whyTitle: '✉️ Waarom is dit belangrik om u e-posadres te verifieer?',
+  why1: '✓ Dit beveilig u rekening en maak rekeningherstel moontlik.',
+  why2: '✓ U kan belangrike kennisgewings en opdaterings ontvang.',
+  why3: '✓ Dit bevestig dat die rekening aan u behoort.',
+  buttonText: 'Verifieer e-posadres',
+  linkInstructions: 'Of kopieer hierdie skakel en plak dit in u blaaier:',
+  warningTitle: '⏰ Beperkte tyd vir verifiëring',
+  warningText: 'Hierdie verifiëringskakel verval oor <strong>{{expirationTime}}</strong>. Voltooi die verifiëring voor dan.',
+  didntRequest: '<strong>Het u nie hierdie e-posboodskap aangevra nie?</strong> U kan dit gerus ignoreer. Ons voeg u e-posadres slegs by ons stelsel as u op die verifiëringskakel hierbo klik.',
+  footer1: 'Dit is ’n outomatiese sekuriteitskennisgewing per e-pos.',
+  footer2: '© {{currentYear}} {{tenantClientName}}. Alle regte voorbehou.',
+  textWhy: '✉️ Waarom is dit belangrik om u e-posadres te verifieer?\n✓ Dit beveilig u rekening en maak rekeningherstel moontlik.\n✓ U kan belangrike kennisgewings en opdaterings ontvang.\n✓ Dit bevestig dat die rekening aan u behoort.',
+  textButton: 'Verifieer e-posadres: {{verificationUrl}}',
+  textWarning: '⏰ Beperkte tyd vir verifiëring\nHierdie verifiëringskakel verval oor {{expirationTime}}. Voltooi die verifiëring voor dan.',
+  textDidntRequest: 'Het u nie hierdie e-posboodskap aangevra nie? U kan dit gerus ignoreer. Ons voeg u e-posadres slegs by ons stelsel as u op die verifiëringskakel hierbo klik.',
+  textFooter: 'Dit is ’n outomatiese sekuriteitskennisgewing per e-pos.\n© {{currentYear}} {{tenantClientName}}. Alle regte voorbehou.',
+};
+
 STYLED_COPY.sv = {
   subject: 'Verifiera din e-postadress{{#if registrationClientName}} för {{registrationClientName}}{{/if}}',
   headerTitle: 'E-postverifiering',
@@ -459,7 +483,7 @@ ${c.textFooter}`;
 function getTemplate() {
   const translations = [];
 
-  // Styled versions for all supported locales (en, fr, es, de, nl, it, pl, pt, sv)
+  // Styled versions for all supported locales (en, fr, es, de, nl, it, pl, pt, af, sv)
   for (const [lang, copy] of Object.entries(STYLED_COPY)) {
     translations.push({
       language: lang,

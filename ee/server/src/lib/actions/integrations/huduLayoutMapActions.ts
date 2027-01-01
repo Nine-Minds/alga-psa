@@ -218,7 +218,17 @@ export const createAssetTypeFromHuduLayout = withHuduSettingsAccess(
   }
 );
 
-/** F205: validate + persist the map (FR11), preserving sibling settings keys. */
+/**
+ * F205: validate + persist the map (FR11), preserving sibling settings keys.
+ *
+ * The incoming map is MERGED over the stored one rather than replacing it. The
+ * card posts one entry per layout it listed, so any layout missing from that
+ * list — a Hudu layout the API did not return, one added after the page loaded,
+ * or (before listAssetLayouts paginated) anything past the 25th — would have
+ * had its assignment silently dropped, quietly turning an excluded or
+ * contact-designated layout back into an imported one. Nothing in this screen
+ * removes an entry; it only ever sets one.
+ */
 export const setHuduAssetLayoutMap = withHuduSettingsAccess(
   'update',
   async (
@@ -232,7 +242,8 @@ export const setHuduAssetLayoutMap = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const persisted = await setHuduAssetLayoutTypeMap(knex, tenant, map);
+      const current = await getHuduAssetLayoutTypeMap(knex, tenant);
+      const persisted = await setHuduAssetLayoutTypeMap(knex, tenant, { ...current, ...map });
 
       logger.info('[HuduLayoutMapActions] layout map saved', { tenant, layouts: Object.keys(persisted).length });
 

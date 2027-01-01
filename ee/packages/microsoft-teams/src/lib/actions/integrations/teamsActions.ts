@@ -6,10 +6,6 @@ import { getMicrosoftProfileReadiness } from './providerReadiness';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../../teams/microsoftEndpoints';
 import {
-  TEAMS_NOTIFICATION_CHANNEL_MODES,
-  type TeamsNotificationChannelMode,
-} from '../../notifications/teamsNotificationDelivery';
-import {
   evictProfileBotCredentials,
   resolveTeamsBotConnectorStatus,
   type TeamsBotConnectorStatus,
@@ -20,10 +16,12 @@ import {
   TEAMS_CAPABILITIES,
   TEAMS_INSTALL_STATUSES,
   TEAMS_NOTIFICATION_CATEGORIES,
+  TEAMS_NOTIFICATION_CHANNEL_MODES,
   type TeamsAllowedAction,
   type TeamsCapability,
   type TeamsInstallStatus,
   type TeamsNotificationCategory,
+  type TeamsNotificationChannelMode,
 } from '../../teams/teamsShared';
 import type {
   TeamsIntegrationExecutionState,
@@ -89,7 +87,7 @@ const DEFAULT_EXECUTION_STATE: TeamsIntegrationExecutionStateWithChannels = {
   selectedProfileId: null,
   installStatus: 'not_configured',
   enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
-  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+  allowedActions: [...TEAMS_ALLOWED_ACTIONS],
   appId: null,
   packageMetadata: null,
   defaultMeetingOrganizerUpn: null,
@@ -170,6 +168,11 @@ function normalizeNullableString(value: unknown): string | null {
 // a conscious admin decision.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
+// Notification categories that default to disabled for new tenants. `new_ticket`
+// remains opt-in until its settings toggle is exposed and admins consciously
+// choose to receive personal Teams alerts for every newly created ticket.
+const TEAMS_NOTIFICATION_CATEGORIES_OPT_IN: readonly TeamsNotificationCategory[] = ['new_ticket'];
+
 /**
  * For callers that do not surface the bot-connector fields at all. Never
  * returned to a settings surface — `getTeamsIntegrationStatusImpl` and the save
@@ -187,7 +190,9 @@ function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
     enabledCapabilities: TEAMS_CAPABILITIES.filter(
       (capability) => !TEAMS_CAPABILITIES_OPT_IN.includes(capability)
     ) as TeamsCapability[],
-    notificationCategories: [...TEAMS_NOTIFICATION_CATEGORIES] as TeamsNotificationCategory[],
+    notificationCategories: TEAMS_NOTIFICATION_CATEGORIES.filter(
+      (category) => !TEAMS_NOTIFICATION_CATEGORIES_OPT_IN.includes(category)
+    ) as TeamsNotificationCategory[],
     notificationChannels: {} as TeamsNotificationChannels,
     allowedActions: [...TEAMS_ALLOWED_ACTIONS] as TeamsAllowedAction[],
     appId: null as string | null,

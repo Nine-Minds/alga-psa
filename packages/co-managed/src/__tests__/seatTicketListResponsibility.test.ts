@@ -3,21 +3,24 @@ import type { Knex } from 'knex';
 
 const released = vi.hoisted(() => vi.fn<(tenant: string) => Promise<boolean>>());
 const authority = vi.hoisted(() => vi.fn());
+const seatSubjects = vi.hoisted(() => vi.fn<(subject: unknown) => boolean>());
 vi.mock('../seatRelease', () => ({ coManagedSeatReleased: released }));
-vi.mock('../seatAuthority', () => ({ coManagedSeatAuthority: authority }));
+vi.mock('../seatAuthority', () => ({ coManagedSeatAuthority: authority, coManagedSeatSubjectsPresent: seatSubjects }));
 
 import { coManagedSeatListResponsibilityProvider as provider } from '../seatTicketListResponsibility';
 
 const subject = { resolverFacts: {} } as never;
 
 describe('MSP ticket list responsibility column and filter gating', () => {
-  beforeEach(() => { vi.clearAllMocks(); released.mockResolvedValue(true); authority.mockReturnValue(null); });
+  beforeEach(() => {
+    vi.clearAllMocks(); released.mockResolvedValue(true); authority.mockReturnValue(null); seatSubjects.mockReturnValue(true);
+  });
 
   it('is offered to MSP staff while the seat shape is released', async () => {
     await expect(provider.offered({ tenant: 't', subject })).resolves.toBe(true);
   });
 
-  it('is not offered when the flag or capability is off: the release verdict is asked, nothing else', async () => {
+  it('is not offered when the capability is off: the release verdict is asked, nothing else', async () => {
     released.mockResolvedValue(false);
     await expect(provider.offered({ tenant: 't', subject })).resolves.toBe(false);
   });
@@ -26,6 +29,19 @@ describe('MSP ticket list responsibility column and filter gating', () => {
     authority.mockReturnValue({ scope: {} });
     await expect(provider.offered({ tenant: 't', subject })).resolves.toBe(false);
     expect(released).not.toHaveBeenCalled();
+  });
+
+  it('is not offered in a tenant that holds no seat subject, and the gate is not asked there either', async () => {
+    seatSubjects.mockReturnValue(false);
+    await expect(provider.offered({ tenant: 't', subject })).resolves.toBe(false);
+    await expect(provider.handoffDirection({ tenant: 't', subject })).resolves.toBeNull();
+    expect(released).not.toHaveBeenCalled();
+  });
+
+  it('offers MSP staff the handoff to client IT, and a seat technician with a scope the handoff to the MSP', async () => {
+    await expect(provider.handoffDirection({ tenant: 't', subject })).resolves.toBe('client_it');
+    authority.mockReturnValue({ scope: {} });
+    await expect(provider.handoffDirection({ tenant: 't', subject })).resolves.toBe('msp');
   });
 
   it('reads nothing for an empty page', async () => {

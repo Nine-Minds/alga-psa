@@ -1,10 +1,10 @@
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
 import { getOpenAssetAssignment } from '@alga-psa/shared/models/assetAssignmentModel';
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
-import { mapXcitiumDevice, getXcitiumOsName } from './mappers';
+import { mapXcitiumDevice, getXcitiumOsName, carryForwardXcitiumHealth, type XcitiumDeviceHealth } from './mappers';
 import { XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
 import { XcitiumApiClient } from './xcitiumApiClient';
 import { xcitiumDeviceSelectionSchema, xcitiumDeviceSelectionsSchema, XCITIUM_IMPORT_BATCH_LIMIT, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
@@ -108,20 +108,37 @@ export async function syncXcitiumDeviceBatch(
   // Fetch and validate complete inventories before opening the write transaction.
   // Bounded workers avoid flooding the API when importing a large selection.
   const software = new Map<number, Awaited<ReturnType<XcitiumApiClient['getSoftwareInventory']>>>();
+  const health = new Map<number, XcitiumDeviceHealth>();
   let softwareFailed = 0;
+  let healthFailed = 0;
   let nextDevice = 0;
   await Promise.all(Array.from({ length: Math.min(4, devices.length) }, async () => {
     while (nextDevice < devices.length) {
       const device = devices[nextDevice++];
       if (device.is_deleted) continue;
+      const identity = { id: device.id, uuid: device.uuid! };
+      const reads: XcitiumDeviceHealth = {};
+      health.set(device.id, reads);
       try {
-        software.set(device.id, await client.getSoftwareInventory({ id: device.id, uuid: device.uuid! }));
+        reads.summary = await client.getDeviceSummary(identity);
+      } catch {
+        // Software and security status are not read for an unverified identity.
+        softwareFailed++; healthFailed++;
+        continue;
+      }
+      try {
+        software.set(device.id, await client.getSoftwareInventory(identity, reads.summary));
       } catch {
         softwareFailed++;
       }
+      try {
+        reads.security = await client.getSecurityStatus(device.id);
+      } catch {
+        healthFailed++;
+      }
     }
   }));
-  return knex.transaction(async trx => {
+  return withTransaction(knex, async trx => {
     const scoped = tenantDb(trx, tenant);
     const current = await scoped.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
@@ -129,7 +146,8 @@ export async function syncXcitiumDeviceBatch(
     let imported = 0;
     let assigned = 0;
     for (const device of devices) {
-      const snapshot = mapXcitiumDevice(device, integration.integration_id);
+      const reads = health.get(device.id) ?? {};
+      const snapshot = mapXcitiumDevice(device, integration.integration_id, reads);
       const existing = await scoped.table('assets').where({ rmm_provider: 'xcitium', rmm_device_id: String(device.id) })
         .first('asset_id', 'asset_type', 'client_id', 'serial_number', 'location');
       if (options.expectedClientId !== undefined && existing && existing.client_id !== current.client_id) {
@@ -140,6 +158,16 @@ export async function syncXcitiumDeviceBatch(
         snapshot.serialNumber ??= existing.serial_number;
         snapshot.location = existing.location;
         if (snapshot.assetType === 'unknown') snapshot.assetType = existing.asset_type;
+      }
+      // Deleted devices are only marked deleted; their extension row is not rewritten.
+      const extensionTable = existing?.asset_type === 'server' ? 'server_assets'
+        : existing?.asset_type === 'workstation' ? 'workstation_assets' : undefined;
+      if (extensionTable && !device.is_deleted && (!reads.summary || !reads.security)) {
+        const stored = await scoped.table(extensionTable).where({ asset_id: existing.asset_id })
+          .first('last_reboot_at', 'antivirus_status', 'system_info');
+        if (stored) {
+          carryForwardXcitiumHealth(snapshot, stored, { summary: !reads.summary, security: !reads.security }, device.is_online === true);
+        }
       }
       const trackAssignment = Boolean(snapshot.extension?.currentUser) && !device.is_deleted
         && current.contact_assignment_mode === 'auto';
@@ -176,7 +204,7 @@ export async function syncXcitiumDeviceBatch(
       .update({ last_synced_at: trx.fn.now(), updated_at: trx.fn.now() });
     await scoped.table('rmm_integrations').where({ integration_id: integration.integration_id })
       .update({ last_sync_at: trx.fn.now(), sync_status: 'completed', sync_error: null, updated_at: trx.fn.now() });
-    return { imported, assigned, softwareFailed };
+    return { imported, assigned, softwareFailed, healthFailed };
   });
 }
 

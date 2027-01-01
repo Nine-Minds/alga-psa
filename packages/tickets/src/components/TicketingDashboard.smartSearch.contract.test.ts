@@ -17,20 +17,17 @@ describe('ticketing dashboard smart search wiring contract', () => {
     expect(source).toContain('smartSearchAvailable?: boolean;');
     expect(source).toContain('smartSearchAvailable = false,');
     expect(source).not.toContain('useSmartSearchAvailability');
-    expect(source).toContain("if (e.key === 'Enter' && smartSearchAvailable && searchQuery.trim().length > 0) {");
-    expect(source).toContain('runSmartSearch(searchQuery);');
+    expect(source).toContain('onEnter: (text) => runSmartSearch(text),');
+    expect(source).toContain('if (!smartSearchAvailable || query.length === 0) {');
+    // Enter must not filter by the text as well.
+    expect(source).toContain('enterApplies: !smartSearchAvailable,');
+    expect(source).toContain('onClick={() => runSmartSearch(searchDraft)}');
     expect(source).toContain('id={`${id}-smart-search-run`}');
-    expect(source).toContain("{smartSearchAvailable && (");
+    expect(source).toContain('afterSearch={smartSearchAvailable && (');
   });
 
   it('keeps the typed text out of the keyword filter while smart mode is active', () => {
-    const emitStart = source.indexOf('// Emit debounced search query changes to the container');
-    const emitEnd = source.indexOf('}, [debouncedSearchQuery]);', emitStart);
-    expect(emitStart).toBeGreaterThanOrEqual(0);
-    expect(emitEnd).toBeGreaterThan(emitStart);
-    const emitEffect = source.slice(emitStart, emitEnd);
-    expect(emitEffect).toContain('if (smartSearch.active) {');
-    expect(emitEffect).toContain('return;');
+    expect(source).toContain('if (!smartSearch.active) update.searchQuery = next.search;');
 
     // Entering smart mode clears any keyword filter the container still holds.
     const runStart = source.indexOf('const runSmartSearch = useCallback(');
@@ -41,7 +38,8 @@ describe('ticketing dashboard smart search wiring contract', () => {
   });
 
   it('scores the chip filters only and offers a rerun when they change', () => {
-    expect(source).toContain("const smartSearchFilters = useMemo((): ITicketListFilters => ({ ...exportFilters, searchQuery: '' }), [exportFilters]);");
+    // Smart search scores the list's own chips, not the live-change focus overlay (that overlay replaces the chips).
+    expect(source).toContain("const smartSearchFilters = useMemo((): ITicketListFilters => ({ ...listFilters, searchQuery: '' }), [listFilters]);");
     expect(source).toContain('const smartSearchFiltersStale = smartSearch.active && smartSearch.filtersKey !== smartSearchFiltersKey;');
     expect(source).toContain('scopeStale={smartSearchFiltersStale}');
     expect(source).toContain('onRerun={rerunSmartSearch}');
@@ -63,9 +61,9 @@ describe('ticketing dashboard smart search wiring contract', () => {
   });
 
   it('leaves smart mode when the box is cleared, on Escape, and on Reset', () => {
-    expect(source).toContain("if (smartSearch.active && searchQuery === '') {");
-    expect(source).toContain("} else if (e.key === 'Escape' && smartSearch.active) {");
-    const resetStart = source.indexOf('const handleResetFilters = useCallback(() => {');
+    expect(source).toContain("if (smartSearch.active && searchDraft === '') {");
+    expect(source).toContain("onEscape: () => { if (smartSearch.active) list.search?.setDraft(''); },");
+    const resetStart = source.indexOf('const handleResetFilters = () => {');
     const resetSlice = source.slice(resetStart, resetStart + 400);
     expect(resetSlice).toContain('exitSmartSearch();');
     const exitStart = source.indexOf('const exitSmartSearch = useCallback(');
@@ -123,7 +121,7 @@ describe('ticketing dashboard smart search wiring contract', () => {
     // Regression: changing a chip (e.g. a board tab) flipped isLoadingMore and
     // replaced the whole body with a spinner, unmounting the panel so it
     // remounted and re-ran its stream with the new scope ("Scored 1").
-    expect(source).toContain('{isLoadingMore && !smartSearch.active ? (');
+    expect(source).toContain('{isLoadingMore && !smartSearch.active && ticketsWithIds.length === 0 ? (');
   });
 
   it('resolves selected rows from streamed smart results, not only the paginated list', () => {

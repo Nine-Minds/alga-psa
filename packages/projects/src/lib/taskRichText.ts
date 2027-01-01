@@ -1,5 +1,6 @@
 import type { PartialBlock } from '@blocknote/core';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
+import { convertMarkdownToBlocks } from '@shared/lib/utils/markdownToBlocks';
 
 const DEFAULT_BLOCK: PartialBlock[] = [
   {
@@ -69,6 +70,12 @@ export function parseTaskRichTextContent(
     } catch {
       // Fall through to plain text handling
     }
+  }
+
+  // Markdown-only writers (REST/workflows) do not carry editor JSON. Recover
+  // standalone images from their projection without changing legacy plain text.
+  if (/^\s*!\[.*?\]\(.*?\)\s*$/m.test(content)) {
+    return convertMarkdownToBlocks(content) as PartialBlock[];
   }
 
   // Plain text: wrap in a paragraph block
@@ -151,8 +158,12 @@ function hasInlineContent(item: any): boolean {
  * Collect one line per block, descending into nested (indented) child blocks so
  * their text is not dropped from the plain-text rendering.
  */
-function collectBlockLines(block: any, lines: string[]): void {
+function collectBlockLines(block: any, lines: string[], includeImages = false): void {
   if (!block) return;
+
+  if (includeImages && block.type === 'image' && block.props?.url) {
+    lines.push(`![${block.props.caption || block.props.name || ''}](${block.props.url})`);
+  }
 
   if (Array.isArray(block.content)) {
     lines.push(block.content.map(extractInlineText).join(''));
@@ -160,7 +171,7 @@ function collectBlockLines(block: any, lines: string[]): void {
 
   if (Array.isArray(block.children)) {
     for (const child of block.children) {
-      collectBlockLines(child, lines);
+      collectBlockLines(child, lines, includeImages);
     }
   }
 }
@@ -168,8 +179,9 @@ function collectBlockLines(block: any, lines: string[]): void {
 /**
  * Extract plain text from a task description for display in cards, lists, and search.
  * Handles both BlockNote JSON and plain text strings.
+ * Exports opt into image captions and URLs; text previews retain their existing projection.
  */
-export function extractTaskDescriptionText(description: string | null | undefined): string {
+export function extractTaskDescriptionText(description: string | null | undefined, includeImages = false): string {
   if (!description) return '';
 
   const trimmed = description.trim();
@@ -182,7 +194,7 @@ export function extractTaskDescriptionText(description: string | null | undefine
 
       const lines: string[] = [];
       for (const block of blocks) {
-        collectBlockLines(block, lines);
+        collectBlockLines(block, lines, includeImages);
       }
       return lines.join('\n').trim();
     } catch {
@@ -190,6 +202,9 @@ export function extractTaskDescriptionText(description: string | null | undefine
     }
   }
 
+  if (!includeImages && /!\[.*?\]\(.*?\)/.test(description)) {
+    return description.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, '').trim();
+  }
   return description;
 }
 

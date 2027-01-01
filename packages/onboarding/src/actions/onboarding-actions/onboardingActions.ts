@@ -737,7 +737,8 @@ export const addClientContact = withAuth(async (
       clientId: data.clientId,
       fullName: data.contactName,
       email: data.contactEmail,
-      jobTitle: data.contactRole
+      jobTitle: data.contactRole,
+      setAsClientDefault: true
     });
 
     await saveTenantOnboardingProgress({

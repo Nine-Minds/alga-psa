@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 type FormData = {
   email: string;
@@ -56,24 +57,24 @@ const MspForgotPassword: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col items-center pt-20 min-h-screen auth-page-surface">
-      <div className="w-full max-w-md p-8 space-y-8 bg-card rounded-lg shadow-lg">
+    <PublicPage align="top" className="auth-page-surface">
+      <div className="p-card space-y-block bg-card rounded-lg shadow-lg">
         <div className="text-center">
           <div className="inline-block align-middle content-center">
             <Image
               src="/images/avatar-purple-background.png"
-              alt={t('forgotPassword.logoAlt', 'AlgaPSA Logo')}
+              alt={t('forgotPassword.logoAlt', 'AlgaPSA logo')}
               width={60}
               height={60}
               className="rounded-full"
             />
           </div>
-          <h2 className="mt-6 text-2xl font-bold text-[rgb(var(--color-text-900))]">{t('forgotPassword.title', 'Forgot password?')}</h2>
-          <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{t('forgotPassword.subtitle', "No worries, we'll send you reset instructions.")}</p>
+          <h2 className="mt-block text-2xl font-bold text-[rgb(var(--color-text-900))]">{t('forgotPassword.title', 'Forgot password?')}</h2>
+          <p className="mt-title text-sm text-[rgb(var(--color-text-600))]">{t('forgotPassword.subtitle', "No worries, we'll send you reset instructions.")}</p>
         </div>
-        <Form.Root className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <Form.Root className="mt-block space-y-field" onSubmit={handleSubmit}>
           <Form.Field name="email">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-head">
               <Label.Root className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="email">
                 {t('forgotPassword.emailLabel', 'Email')}
               </Label.Root>
@@ -110,7 +111,7 @@ const MspForgotPassword: React.FC = () => {
                 type="submit"
                 className="w-full"
               >
-                {t('forgotPassword.sendResetButton', 'Send Reset Link')}
+                {t('forgotPassword.sendResetButton', 'Send reset link')}
               </Button>
             </Form.Submit>
           </div>
@@ -121,7 +122,7 @@ const MspForgotPassword: React.FC = () => {
           </Link>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 };
 

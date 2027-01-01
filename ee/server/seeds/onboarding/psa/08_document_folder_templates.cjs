@@ -79,6 +79,12 @@ const DEFAULTS = [
       { folder_path: '/Assets/Licenses',                 folder_name: 'Licenses',       sort_order: 3,  is_client_visible: false },
     ],
   },
+  {
+    entity_type: 'product',
+    items: [
+      { folder_path: '/Products',                       folder_name: 'Products',       sort_order: 0,  is_client_visible: false },
+    ],
+  },
 ];
 
 exports.seed = async function (knex, tenantId) {

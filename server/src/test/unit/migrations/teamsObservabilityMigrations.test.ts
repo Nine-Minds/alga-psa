@@ -12,6 +12,8 @@ describe('teams observability migrations', () => {
   const auditMigration = readRepoFile('ee/server/migrations/20260524090100_create_teams_audit_events.cjs');
   const conversationsMigration = readRepoFile('ee/server/migrations/20260524090200_create_teams_conversation_references.cjs');
   const featureGateMigration = readRepoFile('ee/server/migrations/20260827090000_replace_teams_addon_delivery_error_code.cjs');
+  const changeStatusAuditMigration = readRepoFile('ee/server/migrations/20261208090000_add_teams_audit_change_status_action.cjs');
+  const validateChangeStatusAuditMigration = readRepoFile('ee/server/migrations/20261208090100_validate_teams_audit_change_status_action.cjs');
 
   it('creates the Teams notification deliveries table with the expected columns and constraints', () => {
     expect(deliveriesMigration).toContain('CREATE TABLE IF NOT EXISTS teams_notification_deliveries');
@@ -96,6 +98,19 @@ describe('teams observability migrations', () => {
     expect(conversationsMigration).toContain('last_activity_at timestamptz NOT NULL');
     expect(conversationsMigration).toContain('CONSTRAINT teams_conversation_references_pk PRIMARY KEY (tenant, microsoft_user_id, conversation_id)');
     expect(conversationsMigration).toContain("create_distributed_table(?, 'tenant', colocate_with => 'teams_integrations')");
+  });
+
+  it('widens teams_audit_events_action_id_check to include change_status using Citus-safe single-subcommand DDL and companion validation', () => {
+    expect(changeStatusAuditMigration).toContain("'change_status'");
+    expect(changeStatusAuditMigration).toContain('teams_audit_events_action_id_check');
+    expect(changeStatusAuditMigration).toContain('DROP CONSTRAINT IF EXISTS');
+    expect(changeStatusAuditMigration).toContain('ADD CONSTRAINT');
+    expect(changeStatusAuditMigration).toContain('NOT VALID');
+    expect(changeStatusAuditMigration).toContain('exports.config = { transaction: false }');
+    expect(changeStatusAuditMigration).not.toMatch(/DROP CONSTRAINT[\s\S]*?,\s*ADD CONSTRAINT/);
+    expect(validateChangeStatusAuditMigration).toContain('VALIDATE CONSTRAINT');
+    expect(validateChangeStatusAuditMigration).toContain('teams_audit_events_action_id_check');
+    expect(validateChangeStatusAuditMigration).toContain('exports.config = { transaction: false }');
   });
 
   it('keeps the observability migrations in the CE migration path without a dead Citus overlay folder', () => {

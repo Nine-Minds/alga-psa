@@ -39,6 +39,14 @@ export interface ProcessRmmAlertEventOptions {
    * again against the event's occurredAt).
    */
   reprocessSuppressed?: boolean;
+  /**
+   * An alert that matched no ticket-creating rule is recorded without a
+   * ticket. For a poller whose conditions only re-fire on a state change that
+   * is terminal: a rule added afterwards would never reach the alert. When a
+   * caller re-offers such an alert deliberately, this lets the live row
+   * re-enter rule evaluation instead of being dropped as a redelivery.
+   */
+  retryUnticketed?: boolean;
 }
 
 export async function processRmmAlertEvent(
@@ -165,7 +173,11 @@ async function processTriggered(
     const linkedTicketGone = existing && duplicateStatuses.includes(existing.status) && existing.ticket_id
       ? await isLinkedTicketClosedOrMissing(db, existing.ticket_id)
       : false;
-    if (existing && duplicateStatuses.includes(existing.status) && !linkedTicketGone) {
+    // A deliberate re-offer of an alert that never got a ticket is not a
+    // redelivery either: it is the only way a rule added after the fact can
+    // still open the ticket.
+    const unticketedRetry = Boolean(options.retryUnticketed) && Boolean(existing) && !existing?.ticket_id;
+    if (existing && duplicateStatuses.includes(existing.status) && !linkedTicketGone && !unticketedRetry) {
       const refresh: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (existing.device_name == null && event.deviceName != null) refresh.device_name = event.deviceName;
       await db.table('rmm_alerts')

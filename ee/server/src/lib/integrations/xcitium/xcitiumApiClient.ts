@@ -1,10 +1,56 @@
 import axios, { type AxiosInstance } from 'axios';
 import { z } from 'zod';
 import { xcitiumDeviceSelectionSchema, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
-import { companySchema, deviceSchema, xcitiumId, XcitiumError, validateXcitiumToken, type XcitiumDevice } from './contracts';
+import { companySchema, deviceSchema, xcitiumId, XcitiumError, validateXcitiumToken, type XcitiumDevice,
+  XCITIUM_COMPONENT_STATES, XCITIUM_MALWARE_STATUSES, XCITIUM_VIRUS_DB_STATES, XCITIUM_SCAN_STATES,
+  type XcitiumDeviceSummary, type XcitiumSecurityStatus } from './contracts';
 
 // Enrollment tokens stay inside this client and are never returned as inventory.
 const remoteDeviceSchema = deviceSchema.extend({ mdm_token: z.string().max(4096).nullish() });
+
+const epochSeconds = z.number().positive().max(8.64e12).optional().catch(undefined);
+const summarySchema = z.object({ $I: z.object({ id: xcitiumId, uuid: xcitiumUuid.optional(),
+  'uuid ': xcitiumUuid.optional(), os: z.object({ type: z.number().int() }),
+  // The summary's `uptime` string has an unverified unit and is never read.
+  is_requires_reboot: z.boolean().optional().catch(undefined),
+  last_reboot: z.object({ time: epochSeconds, reason: z.string().max(4096).optional().catch(undefined) }).optional().catch(undefined),
+}) });
+const statusCode = z.union([z.number().int(), z.string().regex(/^-?\d{1,3}$/).transform(Number)]).optional().catch(undefined);
+const securityStatusSchema = z.object({ $I: z.object({
+  pagination: z.object({ count: z.number().int().nonnegative() }),
+  data: z.array(z.object({
+    av_installation_status: z.boolean().optional().catch(undefined),
+    av_status: statusCode, fw_status: statusCode, containment_status: statusCode,
+    malware_status: statusCode, av_db_state: statusCode, scan_state: statusCode, scan_date: epochSeconds,
+  })).max(1),
+}) });
+const decode = <T extends Record<number, string>>(table: T, code: number | undefined): T[keyof T] | 'unknown' =>
+  code !== undefined && Object.prototype.hasOwnProperty.call(table, code) ? table[code] as T[keyof T] : 'unknown';
+
+const MONITOR_PAGE_SIZE = 100;
+const unixSeconds = z.number().nonnegative().max(8.64e12).nullish();
+const v2Pagination = z.object({ limit: z.number().int().positive(), offset: z.number().int().nonnegative(),
+  count: z.number().int().nonnegative().max(1000) });
+// Verified against a live device on 2026-12-08: status is the string ON or OFF.
+const monitorStatePageSchema = z.object({ $I: z.object({
+  pagination: v2Pagination,
+  data: z.array(z.object({
+    monitoring: z.object({ id: xcitiumId, name: z.string().max(1024).nullish() }),
+    status: z.string().max(32), lastHitTime: unixSeconds, lastUpdateTime: unixSeconds,
+  })).max(MONITOR_PAGE_SIZE),
+}) });
+const monitorDetailPageSchema = z.object({ $I: z.object({
+  data: z.array(z.object({ data: z.string().max(20_000).nullish(), status: z.string().max(32).nullish(), time: unixSeconds })).max(20),
+}) });
+export interface XcitiumMonitorState {
+  monitorId: number;
+  name: string | null;
+  /** Raw vendor state. Only the exact values ON and OFF are understood. */
+  status: string;
+  /** Unix seconds; null when the monitor has never triggered on this device. */
+  lastHitAt: number | null;
+  lastUpdatedAt: number | null;
+}
 
 /** Only known Endpoint Manager host families; never send a token to an arbitrary URL. */
 export function normalizeXcitiumUrl(value: string): string {
@@ -52,31 +98,41 @@ export class XcitiumApiClient {
   }
 
   /** Called only after the company inventory validates this selected identity.
-   * Undefined means unsupported OS; an empty array means verified empty inventory.
+   * Throws unless the v2 summary reports the same ID and UUID. Reboot fields are
+   * optional: a malformed one is dropped without failing the identity check.
    */
-  async getSoftwareInventory(selection: XcitiumDeviceSelection): Promise<Array<{ name: string; version?: string | null; publisher?: string | null }> | undefined> {
+  async getDeviceSummary(selection: XcitiumDeviceSelection): Promise<XcitiumDeviceSummary> {
     const selected = xcitiumDeviceSelectionSchema.parse(selection);
-    const read = async (url: string, data?: unknown) => {
-      try {
-        return (await this.inventoryHttp.request({ method: data ? 'POST' : 'GET', url, data })).data;
-      } catch {
-        throw new XcitiumError('Unable to read Xcitium software inventory. Check the token’s access to the regional v2 API. Existing inventory was preserved.');
-      }
-    };
-    const summary = z.object({ $I: z.object({ id: xcitiumId, uuid: xcitiumUuid.optional(),
-      'uuid ': xcitiumUuid.optional(), os: z.object({ type: z.number().int() }) }) }).safeParse(
-      await read(`/devices/${selected.id}/summary`),
-    );
+    const summary = summarySchema.safeParse(await this.readInventoryApi(`/devices/${selected.id}/summary`, undefined,
+      'Unable to read the Xcitium device summary. Check the token’s access to the regional v2 API. Existing values were preserved.'));
     // The live API spells this field "uuid " (with a trailing space).
     if (!summary.success || summary.data.$I.id !== selected.id
       || (summary.data.$I.uuid ?? summary.data.$I['uuid ']) !== selected.uuid
       || (summary.data.$I.uuid && summary.data.$I['uuid '] && summary.data.$I.uuid !== summary.data.$I['uuid '])) {
+      throw new XcitiumError('Xcitium device identity could not be verified. Existing values were preserved.');
+    }
+    const { os, is_requires_reboot: rebootRequired, last_reboot: lastReboot } = summary.data.$I;
+    const reason = lastReboot?.reason?.trim().slice(0, 500);
+    return { id: selected.id, uuid: selected.uuid, osType: os.type, rebootRequired,
+      lastRebootAt: lastReboot?.time ? new Date(lastReboot.time * 1000).toISOString() : undefined,
+      lastRebootReason: reason || undefined };
+  }
+
+  /** Undefined means unsupported OS; an empty array means verified empty inventory.
+   * Pass the summary already read this sync so the device costs one summary request.
+   */
+  async getSoftwareInventory(selection: XcitiumDeviceSelection, verifiedSummary?: XcitiumDeviceSummary): Promise<Array<{ name: string; version?: string | null; publisher?: string | null }> | undefined> {
+    const selected = xcitiumDeviceSelectionSchema.parse(selection);
+    const summary = verifiedSummary ?? await this.getDeviceSummary(selected);
+    if (summary.id !== selected.id || summary.uuid !== selected.uuid) {
       throw new XcitiumError('Xcitium software inventory device identity could not be verified. Existing inventory was preserved.');
     }
+    const read = (url: string, data: unknown) => this.readInventoryApi(url, data,
+      'Unable to read Xcitium software inventory. Check the token’s access to the regional v2 API. Existing inventory was preserved.');
     // Windows is the verified inventory transport; do not clear other platforms.
-    if (summary.data.$I.os.type !== 3) return undefined;
+    if (summary.osType !== 3) return undefined;
     const rows: Array<{ name: string; version?: string | null; publisher?: string | null }> = [];
-    const seen = new Set<number>();
+    let previousPage: string | undefined;
     let total: number | undefined;
     for (let offset = 0; offset < 20_000; offset += 200) {
       const parsed = z.object({ $I: z.object({
@@ -93,14 +149,105 @@ export class XcitiumApiClient {
         || data.length !== Math.min(200, Math.max(0, total - offset))) {
         throw new XcitiumError('Xcitium returned incomplete or changing software inventory. Existing inventory was preserved.');
       }
-      for (const item of data) {
-        if (seen.has(item.id)) throw new XcitiumError('Xcitium repeated a software entry. Existing inventory was preserved.');
-        seen.add(item.id);
-        rows.push({ name: item.name, version: item.version, publisher: item.vendor });
-      }
+      // `id` is a catalog id and is 0 for most installed software, so rows have
+      // no usable identity. A full page returned twice is the paging failure.
+      const signature = JSON.stringify(data);
+      if (data.length > 0 && signature === previousPage) throw new XcitiumError('Xcitium repeated a software inventory page. Existing inventory was preserved.');
+      previousPage = signature;
+      for (const item of data) rows.push({ name: item.name, version: item.version, publisher: item.vendor });
       if (rows.length === total) return rows;
     }
     throw new XcitiumError('Xcitium software inventory exceeded the supported limit. Existing inventory was preserved.');
+  }
+
+  /** One device's Client Security state. The row carries no device ID, so it is
+   * accepted only when the ID filter matched exactly one device.
+   */
+  async getSecurityStatus(deviceId: number): Promise<XcitiumSecurityStatus> {
+    if (!xcitiumId.safeParse(deviceId).success) throw new XcitiumError('Invalid Xcitium device ID.');
+    const parsed = securityStatusSchema.safeParse(await this.readInventoryApi('/devices/load-with-ccs-details', {
+      $S: { pagination: { limit: 1, offset: 0 }, attributes: { id: { value: [deviceId], type: 'in:enum' } } },
+    }, 'Unable to read Xcitium security status. Check the token’s access to the regional v2 API. Existing values were preserved.'));
+    if (!parsed.success || parsed.data.$I.pagination.count !== 1 || parsed.data.$I.data.length !== 1) {
+      throw new XcitiumError('Xcitium did not return exactly one security status for this device. Existing values were preserved.');
+    }
+    const row = parsed.data.$I.data[0];
+    return {
+      antivirusInstalled: row.av_installation_status,
+      antivirus: decode(XCITIUM_COMPONENT_STATES, row.av_status),
+      firewall: decode(XCITIUM_COMPONENT_STATES, row.fw_status),
+      containment: decode(XCITIUM_COMPONENT_STATES, row.containment_status),
+      malware: decode(XCITIUM_MALWARE_STATUSES, row.malware_status),
+      virusDb: decode(XCITIUM_VIRUS_DB_STATES, row.av_db_state),
+      lastScanState: decode(XCITIUM_SCAN_STATES, row.scan_state),
+      lastScanAt: row.scan_date ? new Date(row.scan_date * 1000).toISOString() : undefined,
+    };
+  }
+
+  private async readInventoryApi(url: string, data: unknown, failure: string): Promise<unknown> {
+    try {
+      return (await this.inventoryHttp.request({ method: data ? 'POST' : 'GET', url, data })).data;
+    } catch {
+      throw new XcitiumError(failure);
+    }
+  }
+
+  /** Every monitor assigned to one device with its current state (v2 `monitors/logs-by-device`).
+   * Throws unless the whole listing validates, so a caller never treats a
+   * partial read as "these monitors recovered".
+   */
+  async listMonitorStates(deviceId: number): Promise<XcitiumMonitorState[]> {
+    if (!xcitiumId.safeParse(deviceId).success) throw new XcitiumError('Invalid Xcitium device ID.');
+    const states: XcitiumMonitorState[] = [];
+    const seen = new Set<number>();
+    let total: number | undefined;
+    for (let offset = 0; offset < 1000; offset += MONITOR_PAGE_SIZE) {
+      const parsed = monitorStatePageSchema.safeParse(await this.readMonitorApi(`/monitors/logs-by-device/${deviceId}`, {
+        $O: { columns: ['monitoring', 'status', 'hitCounters', 'lastHitTime', 'lastUpdateTime'] },
+        $S: { pagination: { limit: MONITOR_PAGE_SIZE, offset } },
+      }));
+      if (!parsed.success) throw new XcitiumError('Xcitium returned invalid monitor data.');
+      const { pagination, data } = parsed.data.$I;
+      total ??= pagination.count;
+      if (pagination.count !== total || pagination.offset !== offset
+        || data.length !== Math.min(MONITOR_PAGE_SIZE, Math.max(0, total - offset))) {
+        throw new XcitiumError('Xcitium returned incomplete or changing monitor data.');
+      }
+      for (const row of data) {
+        if (seen.has(row.monitoring.id)) throw new XcitiumError('Xcitium repeated a monitor while paging.');
+        seen.add(row.monitoring.id);
+        states.push({ monitorId: row.monitoring.id, name: row.monitoring.name ?? null, status: row.status,
+          lastHitAt: row.lastHitTime || null, lastUpdatedAt: row.lastUpdateTime || null });
+      }
+      if (states.length === total) return states;
+    }
+    throw new XcitiumError('Xcitium monitor data exceeded the supported limit.');
+  }
+
+  /** The vendor's description of the latest trigger ("RAM Monitor : Threshold is …").
+   * Best effort: ticket text only, never used to decide an alert's state.
+   */
+  async getMonitorTriggerDetail(deviceId: number, monitorId: number): Promise<string | null> {
+    if (!xcitiumId.safeParse(deviceId).success || !xcitiumId.safeParse(monitorId).success) return null;
+    const parsed = monitorDetailPageSchema.safeParse(await this.readMonitorApi('/monitors/execution-log-details', {
+      $O: { columns: ['data', 'status', 'time'] },
+      $S: { pagination: { limit: 20, offset: 0 }, attributes: { monitorSetId: monitorId, deviceId } },
+    }));
+    if (!parsed.success) return null;
+    const latest = parsed.data.$I.data.filter(entry => entry.status === 'ON' && entry.data?.trim())
+      .sort((a, b) => (b.time ?? 0) - (a.time ?? 0))[0];
+    return latest?.data?.trim().slice(0, 4000) ?? null;
+  }
+
+  private async readMonitorApi(url: string, data: unknown): Promise<unknown> {
+    try {
+      return (await this.inventoryHttp.request({ method: 'POST', url, data })).data;
+    } catch (error) {
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      if (status === 401 || status === 403) throw new XcitiumError('Xcitium rejected the token for monitor data. Check the token’s access to the regional v2 API.');
+      if (status === 429) throw new XcitiumError('Xcitium rate limited this request. Please try again later.');
+      throw new XcitiumError('Unable to read Xcitium monitor data.');
+    }
   }
 
   private async read(path: '/company' | '/device/load' | '/web-rtc/remote-control', params?: Record<string, number>, data?: unknown): Promise<unknown> {

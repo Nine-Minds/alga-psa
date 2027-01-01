@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { MoreVertical, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -19,6 +20,7 @@ import {
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import {
   addServiceRequestAnswerMappingRuleAction,
   getServiceRequestAnswerMappingEditorDataAction,
@@ -35,6 +37,8 @@ import type { ServiceRequestAnswerMappingRuleInput } from '../../../lib/service-
  * is the option set, so an out-of-allowlist target is unrepresentable here.
  * Every table cell and select shows a display label — never a raw id.
  */
+
+const EQUIPMENT_CHECKOUT_KIND = 'equipment_checkout';
 
 export interface AnswerMappingQuestion {
   key: string;
@@ -147,11 +151,13 @@ export function AnswerMappingSection({
   questions,
   t,
   formatDate,
+  onPublished,
 }: {
   definitionId: string;
   questions: AnswerMappingQuestion[];
   t: TFunction;
   formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) => string;
+  onPublished?: () => void;
 }) {
   const [data, setData] = useState<MappingEditorData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -233,9 +239,16 @@ export function AnswerMappingSection({
     [questions]
   );
 
+  // S41 / F066: "Check out to requester" is offered only while `asset-checkout` is on. A rule that
+  // already uses it keeps its label in the table (kindLabel reads the whole catalog).
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const kindOptions: SelectOption[] = useMemo(
-    () => (data?.targetFieldCatalog ?? []).map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
-    [data]
+    () =>
+      (data?.targetFieldCatalog ?? [])
+        .filter((entry) => assetCheckoutEnabled || entry.kind !== EQUIPMENT_CHECKOUT_KIND)
+        .map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
+    [data, assetCheckoutEnabled]
   );
 
   const kindLabel = (kind: string) =>
@@ -374,6 +387,7 @@ export function AnswerMappingSection({
     try {
       const refreshed = await publishServiceRequestAnswerMappingAction(definitionId);
       setData(refreshed as unknown as MappingEditorData);
+      onPublished?.();
       toast.success(t('editor.answerMapping.messages.published'));
     } catch (error) {
       console.error('Failed to publish answer mapping', error);
@@ -396,7 +410,7 @@ export function AnswerMappingSection({
         />
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value: unknown, record) => (
         <Checkbox
@@ -411,21 +425,28 @@ export function AnswerMappingSection({
     {
       title: t('editor.answerMapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string) => questionLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
+      keep: 2,
       render: (value: string) => kindLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.field'),
       dataIndex: 'targetFieldKey',
+      kind: 'text',
+      keep: 1,
       render: (value: string, record) => fieldLabel(record.destinationKind, value),
     },
     {
       title: t('editor.answerMapping.columns.selector'),
       dataIndex: 'ruleId',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (_value: string, record) => selectorSummary(record),
     },
@@ -434,7 +455,7 @@ export function AnswerMappingSection({
       // DataTable keys columns by dataIndex; a second 'ruleId' column would
       // collide with the selector column and render its cell instead.
       dataIndex: 'actions',
-      width: '72px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, record) => (
         <DropdownMenu>
@@ -475,23 +496,20 @@ export function AnswerMappingSection({
   })();
 
   return (
-    <Card id="service-request-editor-answer-mapping" className="p-4 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <Card id="service-request-editor-answer-mapping" className="p-card space-y-field">
+      <div className="flex flex-wrap items-start justify-between gap-toolbar">
         <div>
           <h2 className="text-lg font-semibold">{t('editor.answerMapping.title')}</h2>
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.answerMapping.description')}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
+        <div className="flex items-center gap-toolbar">
+          <CreateButton
             id="service-request-answer-mapping-add-rule"
             variant="outline"
-            className="gap-1.5"
             disabled={questions.length === 0 || loading}
             onClick={() => setForm(emptyForm())}
-          >
-            <Plus className="h-4 w-4" />
-            {t('editor.answerMapping.addRule')}
-          </Button>
+            label={t('editor.answerMapping.addRule')}
+          />
           <Button
             id="service-request-answer-mapping-publish"
             variant="default"
@@ -520,8 +538,8 @@ export function AnswerMappingSection({
           )}
 
           {form && (
-            <div className="rounded border p-3 bg-[rgb(var(--color-border-100))] space-y-3">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-field">
+              <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                 <CustomSelect
                   id="service-request-answer-mapping-question"
                   label={t('editor.answerMapping.fields.question')}
@@ -561,7 +579,7 @@ export function AnswerMappingSection({
               )}
 
               {form.destinationKind === 'asset' && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                   <CustomSelect
                     id="service-request-answer-mapping-asset-strategy"
                     label={t('editor.answerMapping.fields.assetStrategy')}
@@ -604,7 +622,7 @@ export function AnswerMappingSection({
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <Button
                   id="service-request-answer-mapping-save-rule"
                   variant="default"

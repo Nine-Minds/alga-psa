@@ -71,7 +71,7 @@ vi.mock('@alga-psa/ui', () => ({
 
 vi.mock('@alga-psa/ui/context', () => ({
   UnsavedChangesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useStopwatch: () => null,
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useStopwatchElapsedMs: () => 90_000,
   formatStopwatchClock: () => '00:01:30',
   formatStopwatchDuration: () => '1m',
@@ -162,6 +162,8 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({

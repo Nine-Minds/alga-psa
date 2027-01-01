@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   calculateBillingForSelectionInput,
-} from '@alga-psa/billing/actions/invoiceGeneration';
+} from '@alga-psa/billing/lib/billing/calculateBillingForSelectionInputs';
 import {
   buildClientCadenceDueSelectionInput,
 } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';

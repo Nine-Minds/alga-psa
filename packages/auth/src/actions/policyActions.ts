@@ -1,7 +1,7 @@
 'use server'
 
 import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
-import { CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, getRoleAssignmentViolation, isCoManagedSeatRole, isMspPrincipalUserType } from '@alga-psa/types';
+import { getRoleAssignmentViolation, isManagedRoleOwnershipError, ManagedRoleOwnershipError, isMspPrincipalUserType, MANAGED_ROLE_ERROR_LOCALE_KEY } from '@alga-psa/types';
 import { IPermission, IRole, IPolicy, IUserRole, IUserWithRoles, ICondition, DeletionValidationResult } from '@alga-psa/types';
 import { ITicket } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -10,8 +10,10 @@ import { USER_ATTRIBUTES, TICKET_ATTRIBUTES } from '../lib/attributes/EntityAttr
 import { authorizeRoleAssignment, filterRolesVisibleToUser, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '../lib/withAuth';
-import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities } from '../lib/permissionCapabilities';
+import { isManagedRole } from '../lib/managedRoles';
+import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities, omitManagedRoles } from '../lib/permissionCapabilities';
 import { hasPermission } from '../lib/rbac';
+import { assertSecuritySettingsPermission } from '../lib/securitySettingsPermission';
 import { isBuiltInRoleName } from '../lib/policy/builtInRoles';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
@@ -59,6 +61,12 @@ function authActionErrorFrom(error: unknown): AuthActionError | null {
     return error;
   }
 
+  // A capability-owned role: its definition, grants and membership are not general administration.
+  // LEVERAGE: pattern managed-role-error-mapping — each action module maps the guard's refusal to its own error shape (policyActions, users roleActions, userActions)
+  if (isManagedRoleOwnershipError(error)) {
+    return actionError(error.message, MANAGED_ROLE_ERROR_LOCALE_KEY);
+  }
+
   if (error instanceof Error) {
     const message = error.message;
     if (message.startsWith('Permission denied') || message === 'user is not logged in') {
@@ -102,25 +110,6 @@ function authActionErrorFrom(error: unknown): AuthActionError | null {
   }
 
   return null;
-}
-
-/**
- * Roles, permissions and policies are governed by the `security_settings`
- * resource (see preCheckDeletion.ts, which maps the `role` entity to
- * `security_settings`). Every RBAC/ABAC mutation must be gated on the
- * corresponding security_settings permission; without this an authenticated
- * but unprivileged user could create/rename/delete roles or attach arbitrary
- * permissions to a role they already hold and self-escalate to admin.
- */
-async function assertSecuritySettingsPermission(
-  user: IUserWithRoles,
-  action: 'create' | 'read' | 'update' | 'delete',
-  knexConnection?: Knex | Knex.Transaction,
-): Promise<void> {
-  const allowed = await hasPermission(user, 'security_settings', action, knexConnection);
-  if (!allowed) {
-    throw new Error('Permission denied: You do not have permission to manage roles and permissions.');
-  }
 }
 
 function tenantScopedTable(
@@ -206,19 +195,42 @@ function userRoleFloorActionError(
   return actionError(message, `${namespace}.${key}`);
 }
 
-/** The seat role's grants are seat admission's closed list: no administrator edits, renames or deletes it. */
-function seatRoleLockedError(): AuthActionMessageError {
-  return actionError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, 'msp/settings:errors.roles.seatRoleLocked');
-}
-
 // Role actions
 export const createRole = withAuth(async (user, { tenant }, roleName: string, description: string, msp: boolean = true, client: boolean = false): Promise<IRole | AuthActionError> => {
   try {
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
         await assertSecuritySettingsPermission(user, 'create', trx);
+        await lockClientPortalMutations(trx, tenant);
+        const name = typeof roleName === 'string' ? roleName.trim() : '';
+        if (!name) {
+            return actionError('Role name is required.', 'msp/settings:errors.roles.nameRequired');
+        }
+        // Built-in names are reserved: the real MSP Admin is identified by system_role_key, and a
+        // look-alike role must not be creatable (alga-2026-0003730).
+        if (isBuiltInRoleName(name)) {
+            return actionError('Built-in role names are reserved.', 'msp/settings:errors.roles.builtInReserved');
+        }
+        // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
+        const duplicate = await tenantScopedTable(trx, 'roles', tenant)
+            .whereRaw('LOWER(role_name) = ?', [name.toLowerCase()])
+            .andWhere((portals) => {
+                if (msp) portals.orWhere('msp', true);
+                if (client) portals.orWhere('client', true);
+            })
+            // A managed role's identity is refused by the write-admission guard (managedRole message).
+            .whereNull('managed_by')
+            .first();
+        if (duplicate) {
+            return actionError(
+                `A role named "${name}" already exists for this portal.`,
+                'msp/settings:errors.roles.duplicateName',
+                { name }
+            );
+        }
+        // system_role_key is never taken from the caller: custom roles are always keyless.
         const [role] = await tenantScopedTable(trx, 'roles', tenant).insert({
-            role_name: roleName,
+            role_name: name,
             description,
             tenant,
             msp,
@@ -250,9 +262,6 @@ export const updateRole = withAuth(async (
         if (!existing) {
             return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
         }
-        if (isCoManagedSeatRole(existing)) {
-            return seatRoleLockedError();
-        }
 
         const update: Partial<Pick<IRole, 'role_name' | 'description'>> = {};
         const roleName = changes.role_name?.trim();
@@ -260,8 +269,12 @@ export const updateRole = withAuth(async (
             if (!roleName) {
                 return actionError('Role name is required.', 'msp/settings:errors.roles.nameRequired');
             }
-            if (isBuiltInRoleName(existing.role_name)) {
+            if (existing.system_role_key || isBuiltInRoleName(existing.role_name)) {
                 return actionError('Built-in roles cannot be renamed.', 'msp/settings:errors.roles.builtInRename');
+            }
+            // The new name must not be a reserved built-in name either (no look-alike via rename).
+            if (isBuiltInRoleName(roleName)) {
+                return actionError('Built-in role names are reserved.', 'msp/settings:errors.roles.builtInReserved');
             }
             // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
             const duplicate = await tenantScopedTable(trx, 'roles', tenant)
@@ -327,23 +340,24 @@ export const deleteRole = withAuth(async (
       };
     }
 
-    if (isCoManagedSeatRole(role)) {
+    // A capability-owned role has no delete path here; answer before validation, as the guard would refuse the delete.
+    if (isManagedRole(role)) {
       return {
         success: false,
         canDelete: false,
         code: 'PERMISSION_DENIED',
-        message: CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE,
+        message: new ManagedRoleOwnershipError('MANAGED_ROLE_DEFINITION', role.managed_by).message,
         dependencies: [],
         alternatives: []
       };
     }
 
-    if (role.role_name.toLowerCase() === 'admin') {
+    if (role.system_role_key || role.role_name.toLowerCase() === 'admin') {
       return {
         success: false,
         canDelete: false,
         code: 'PERMISSION_DENIED',
-        message: 'Admin roles cannot be deleted',
+        message: role.system_role_key ? 'System roles cannot be deleted' : 'Admin roles cannot be deleted',
         dependencies: [],
         alternatives: []
       };
@@ -378,15 +392,33 @@ export const deleteRole = withAuth(async (
   }
 });
 
+const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp', 'client', 'managed_by', 'system_role_key'] as const;
+
+/**
+ * The roles an administrator may edit or assign by hand: every ordinary role. A capability-owned
+ * role (`managed_by`) is never offered here, served or not; see `getInspectableRoles`.
+ * Privileged roles are not listed to callers who could not hold or assign them.
+ */
 export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
-        const all = await tenantScopedTable(trx, 'roles', tenant)
-            .select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
-        // Privileged roles are not listed to callers who could not hold or assign them.
+        const all = await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
         return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
     });
-    // A role that exists only for a capability is never listed for a tenant not served for it.
+    return omitManagedRoles(roles);
+});
+
+/**
+ * The roles an administrator may inspect: every ordinary role, plus a capability-owned role
+ * (marked by `managed_by`, to be shown read-only) in tenants served for its capability. Never
+ * feed this to a picker or an editable list.
+ */
+export const getInspectableRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
+    const { knex: db } = await createTenantKnex();
+    const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
+        const all = await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+        return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
+    });
     return filterRolesByServedCapabilities(tenant, roles);
 });
 
@@ -406,9 +438,6 @@ export const assignPermissionToRole = withAuth(async (user, { tenant }, roleId: 
 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
-        }
-        if (isCoManagedSeatRole(role)) {
-            return seatRoleLockedError();
         }
 
         // Then insert the role permission
@@ -441,9 +470,6 @@ export const removePermissionFromRole = withAuth(async (user, { tenant }, roleId
 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
-        }
-        if (isCoManagedSeatRole(role)) {
-            return seatRoleLockedError();
         }
 
         await tenantScopedTable(trx, 'role_permissions', tenant)

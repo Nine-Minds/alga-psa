@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateAst } from '@alga-psa/types';
 import { TEMPLATE_AST_VERSION } from '@alga-psa/types';
 
@@ -6,8 +6,13 @@ const mocks = vi.hoisted(() => ({
   findById: vi.fn(),
   download: vi.fn(),
   createProvider: vi.fn(),
+  warn: vi.fn(),
   tenantRows: new Map<string, Record<string, unknown>>(),
   tenantQueries: [] as Array<{ tenant: string; where: Record<string, unknown> }>,
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { warn: mocks.warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
 vi.mock('@alga-psa/storage', () => ({
@@ -157,6 +162,56 @@ describe('inlineDocumentImageUrls', () => {
     expect(out.layout.children[1].content.value).toBe(url);
     expect(out.layout.children[2].src.path).toBe(url);
     expect((ast.layout.children[0] as any).src.value).toBe(url);
+  });
+});
+
+describe('full document addresses', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://app.example.test');
+    vi.stubEnv('APP_URL', '');
+    mocks.findById.mockResolvedValue(file());
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    'https://app.example.test/api/documents/view/aaaa-1111',
+    'https://APP.example.test/api/documents/view/aaaa-1111?t=1',
+    // A proxy may serve https while the setting, or the pasted address, says http.
+    'http://app.example.test/api/documents/view/aaaa-1111',
+    '//app.example.test/api/documents/view/aaaa-1111',
+  ])('replaces the whole of %s', async (url) => {
+    expect(await inlineDocumentImageUrls(`<img src="${url}">`, { knex })).toBe(`<img src="${PNG_URI}">`);
+    expect(await inlineDocumentImageUrl(url, { knex })).toBe(PNG_URI);
+    const ast = { layout: { type: 'image', src: { type: 'literal', value: url } } };
+    expect((await inlineTemplateImageSources(ast, { knex })).layout.src.value).toBe(PNG_URI);
+  });
+
+  it.each([
+    'https://other.example.test/api/documents/view/aaaa-1111',
+    'https://app.example.test.evil.test/api/documents/view/aaaa-1111',
+    'https://app.example.test@evil.test/api/documents/view/aaaa-1111',
+    'https://app.example.test:8443/api/documents/view/aaaa-1111',
+  ])('leaves %s alone: that host names its own file', async (url) => {
+    const html = `<img src="${url}">`;
+    expect(await inlineDocumentImageUrls(html, { knex })).toBe(html);
+    expect(await inlineDocumentImageUrl(url, { knex, unresolved: 'drop' })).toBe(url);
+    expect(mocks.findById).not.toHaveBeenCalled();
+  });
+
+  it('keeps own and foreign addresses of the same file id apart', async () => {
+    const foreign = 'https://other.example.test/api/documents/view/aaaa-1111';
+    const out = await inlineDocumentImageUrls(`<img src="${foreign}"><img src="/api/documents/view/aaaa-1111">`, { knex });
+    expect(out).toBe(`<img src="${foreign}"><img src="${PNG_URI}">`);
+  });
+
+  it.each([
+    ['a missing file', () => mocks.findById.mockResolvedValue(null), 'file not found'],
+    ['a file that is not an image', () => mocks.findById.mockResolvedValue(file({ mime_type: 'application/pdf' })), 'not an image (application/pdf)'],
+    ['an oversized file', () => mocks.findById.mockResolvedValue(file({ file_size: MAX_INLINED_IMAGE_BYTES + 1 })), `larger than ${MAX_INLINED_IMAGE_BYTES} bytes`],
+  ])('logs why %s is not embedded', async (_name, arrange, reason) => {
+    arrange();
+    await inlineDocumentImageUrls('<img src="/api/documents/view/aaaa-1111">', { knex });
+    expect(mocks.warn).toHaveBeenCalledWith(expect.any(String), { fileId: 'aaaa-1111', reason });
   });
 });
 

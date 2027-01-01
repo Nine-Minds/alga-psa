@@ -20,6 +20,13 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
+// The profitability action runs the reports hub's access gate, which needs a real session subject and
+// the tenant's product; these tests call the action with a bare tenant and pin its arithmetic against a
+// real database, so the gate (tested in `packages/reporting`) is stubbed open.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),

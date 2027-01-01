@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageInvoicesByProfile,
+  clientArByCurrency,
   summariseClientAr,
   type ArAgeableInvoice,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
@@ -41,6 +42,22 @@ const invoice = (
 });
 
 describe('T040: aging is bucketed per billing profile', () => {
+  it('keeps credit-only currencies and unattributed balances in their own sections', () => {
+    const invoices = [
+      { ...invoice(DEFAULT_PROFILE, 2500, 0), currency_code: 'USD' },
+      { ...invoice(null, 1500, 20), currency_code: 'EUR' },
+    ];
+    expect(() => ageInvoicesByProfile(invoices, NOW)).toThrow(/currency/);
+    expect(clientArByCurrency(PROFILES, invoices, NOW, 'USD', [
+      { currency_code: 'GBP', billing_profile_id: SITE_PROFILE, total: 500 },
+      { currency_code: 'EUR', billing_profile_id: null, total: 300 },
+    ])).toMatchObject([
+      { currencyCode: 'USD', outstandingTotalCents: 2500, availableCreditCents: 0 },
+      { currencyCode: 'EUR', outstandingTotalCents: 1500, availableCreditCents: 300 },
+      { currencyCode: 'GBP', outstandingTotalCents: 0, availableCreditCents: 500 },
+    ]);
+  });
+
   it('puts each invoice in one bucket of the profile that billed it', () => {
     const aged = ageInvoicesByProfile(
       [

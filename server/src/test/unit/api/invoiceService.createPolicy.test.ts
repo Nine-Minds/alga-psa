@@ -28,6 +28,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         where = w;
         return b;
       },
+      select: () => b,
       first: async () =>
         table === 'clients' && mocks.clients.get(where.client_id as string) === tenant
           ? { client_id: where.client_id }
@@ -42,7 +43,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
   return {
     ...actual,
-    withTransaction: async (_knex: unknown, cb: (trx: unknown) => unknown) => cb({}),
+    withTransaction: async (_knex: unknown, cb: (trx: unknown) => unknown) => cb((table: string) => builder('tenant-1', table)),
     tenantDb: (_trx: unknown, tenant: string) => ({ table: (table: string) => builder(tenant, table) }),
   };
 });
@@ -61,9 +62,15 @@ vi.mock('@alga-psa/billing/actions/invoiceGeneration', async (importOriginal) =>
 
 vi.mock('@alga-psa/billing/lib/billing/invoiceDueDate', async (importOriginal) => {
   const actual: any = await importOriginal();
+  const stubTerms = {
+    dueDate: '2026-02-01', paymentMethod: null, billingProfileId: null, source: 'profile',
+    term: { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } },
+  };
   return {
     ...actual,
-    resolveInvoiceBillingTerms: async () => ({ dueDate: '2026-02-01', paymentMethod: null, billingProfileId: null }),
+    resolveInvoiceBillingTerms: async () => stubTerms,
+    resolveInvoiceDates: async (trx: any, tenant: string, opts: any) =>
+      actual.resolveInvoiceDates(trx, tenant, { ...opts, billingTerms: opts?.billingTerms ?? stubTerms }),
   };
 });
 
@@ -86,6 +93,16 @@ describe('InvoiceService.create is draft-only', () => {
     vi.spyOn(service as any, 'createInvoiceLineItems').mockResolvedValue(undefined);
     vi.spyOn(service as any, 'assertBillingProfileBelongsToClient').mockResolvedValue(undefined);
     vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: 'x' } as any);
+  });
+
+  it('persists the effective rule and distinguishes omitted from manual dates', async () => {
+    await service.create({ client_id: 'client-1', invoice_date: '2026-01-02' } as any, context);
+    expect(mocks.inserted[0]).toMatchObject({
+      due_date: '2026-02-01', due_date_overridden: false, payment_term_id: 'net_30',
+      payment_term_source: 'profile', payment_term_rule: { kind: 'days', days: 30 },
+    });
+    await service.create({ client_id: 'client-1', due_date: '2026-01-02' } as any, context);
+    expect(mocks.inserted[1]).toMatchObject({ due_date: '2026-01-02', due_date_overridden: true });
   });
 
   it.each([

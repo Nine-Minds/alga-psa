@@ -30,6 +30,10 @@
       "import": "./dist/writeAdmission.js",
       "types": "./src/writeAdmission.ts"
     },
+    "./writeOrigin": {
+      "import": "./dist/lib/writeOrigin.js",
+      "types": "./src/lib/writeOrigin.ts"
+    },
     ".": {
       "import": "./dist/index.js",
       "types": "./src/index.ts"

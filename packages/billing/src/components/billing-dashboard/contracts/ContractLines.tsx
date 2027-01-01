@@ -3,13 +3,43 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import dynamic from 'next/dynamic';
+
+const ContractItemMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ContractItemMarketplacePanel: React.ComponentType<{
+              clientContractId: string;
+              contractLineId: string;
+              serviceId: string;
+              configId?: string | null;
+              disabled?: boolean;
+              onApplied?: () => void;
+            }>;
+          }
+        ).ContractItemMarketplacePanel
+    ),
+  { ssr: false }
+);
+import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
-import { IContract, IContractLineServiceRateTier } from '@alga-psa/types';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@alga-psa/ui/components/DropdownMenu';
+import { ChevronDown, ChevronUp, Layers3, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
+import { type BillingCycleType, IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 import { hasContractLineProtectedHistory } from '@alga-psa/billing/actions/contractLineAction';
@@ -20,6 +50,10 @@ import {
   type ContractLineEditMemberDraft,
 } from '@alga-psa/billing/actions/contractLineSaveAction';
 import { isContractLineConflict } from '../../../lib/billing/contractLineConflict';
+import {
+  rateInputValue,
+  resolveInitialRecurringProductRate,
+} from '../../../lib/billing/contractLineRateInput';
 import {
   getDetailedContractLines,
   removeContractLine,
@@ -63,10 +97,11 @@ import {
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
-import { getCurrencySymbol } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { toast } from 'react-hot-toast';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import {
   assignContractLineBillingProfile,
   getClientBillingProfilesForBilling,
@@ -81,12 +116,19 @@ import {
 } from '@shared/billingClients/contractLineTimingRule';
 import { cadenceNamesMatch } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { withBillingCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
 import { hourlyMinutesOrNull, resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
+
+/** The later of today (UTC) and the given calendar date. */
+function laterOfTodayAnd(date: string | null): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return date && date > today ? date : today;
+}
 
 interface ContractLinesProps {
   contract: IContract;
@@ -96,6 +138,14 @@ interface ContractLinesProps {
    * with no owner), location controls are hidden.
    */
   clientId?: string | null;
+  /**
+   * Specific client contract assignment ID (`client_contracts.client_contract_id`).
+   * Null when viewing a shared unassigned contract template so marketplace bindings
+   * and pricing overrides never mutate a shared template across clients.
+   */
+  clientContractId?: string | null;
+  /** Enabled when `marketplace-subscriptions` feature flag is active (off by default). */
+  marketplaceSubscriptionsEnabled?: boolean;
   /**
    * The contract's start date (`YYYY-MM-DD`) for the client this tab is scoped to.
    * With `clientId`, lets Fixed lines say when their first partial period will invoice.
@@ -120,6 +170,8 @@ interface DetailedContractLineMapping {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   created_at: string | Date;
   contract_line_name: string;
+  /** False once the line was removed; absent on template lines. */
+  is_active?: boolean | null;
   billing_frequency: string;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: 'client' | 'contract';
@@ -134,6 +186,8 @@ interface DetailedContractLineMapping {
   invoice_line_subtitle?: string | null;
   /** Step 2 of the charge-attribution chain; overrides the contract's profile. */
   billing_profile_id?: string | null;
+  /** The cycle the line bills on when its billing profile sets one. */
+  profile_billing_cycle?: BillingCycleType | null;
   /** Verbatim invoice line text; falls back to the line name when null. */
   invoice_line_description?: string | null;
   /** Authored line window (half-open), constrained to the client contract. */
@@ -189,6 +243,10 @@ interface ServiceConfiguration {
   bucketConfig?: any; // Add bucketConfig property for merged bucket data
   /** Legacy `contract_line_services.custom_rate`; second link of the engine's member-rate chain. */
   service_line_custom_rate?: number | null;
+  /** A saved unit rate not yet in effect (view mode note). */
+  upcoming_unit_rate?: { rateCents: number; effectiveDate: string };
+  /** Display-only catalog price of a seat-priced member that follows the catalog. */
+  catalog_unit_rate?: { rate_cents: number | null; currency_code: string; as_of: string };
 }
 
 interface PendingServiceAddition {
@@ -197,6 +255,9 @@ interface PendingServiceAddition {
 }
 
 const DRAFT_SERVICE_CONFIG_PREFIX = 'draft-service-config:';
+
+const toMajorAmount = (cents: number | string | null | undefined): number | undefined =>
+  cents == null ? undefined : Number(cents) / 100;
 
 /** The per-service copy of one hourly term, for every Hourly configuration on the line. */
 const hourlyServiceMinutes = (
@@ -209,12 +270,13 @@ const hourlyServiceMinutes = (
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
-const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
+const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, clientContractId = null, marketplaceSubscriptionsEnabled = false, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
   // One schedule fetch for the whole tab; every Fixed row's first-invoice hint reads it.
   // Always loaded (not just for the first-invoice hint): a client-cadence line
   // bills once per CLIENT billing period, so the cycle is what its Frequency
   // cell shows and what the editor stores.
-  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId);
+  const { schedule: clientSchedule, newLineSchedule, isLoading: isClientScheduleLoading } =
+    useClientBillingSchedule(clientId, true, { contractId: contract.contract_id });
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   const { t } = useTranslation('msp/contracts');
 
@@ -231,7 +293,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   // Client cycles include spellings the line-frequency enum does not carry
   // (bi-weekly, semi-annually), so a cycle is never read through the line enum.
@@ -515,10 +577,20 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       }));
   }, [clientLocations, t]);
 
-  const fetchData = async () => {
+  // Locations that don't have a group on this contract yet.
+  const unusedLocationOptions = useMemo(() => {
+    const usedIds = new Set<string | null | undefined>([
+      ...contractLines.map((line) => line.location_id),
+      ...pendingLocationIds,
+    ]);
+    return locationSelectOptions.filter((opt) => !usedIds.has(opt.value));
+  }, [contractLines, locationSelectOptions, pendingLocationIds]);
+
+  /** `keepMounted` reloads behind the current screen; the loading state would unmount an open dialog. */
+  const fetchData = async ({ keepMounted = false } = {}) => {
     if (!contract.contract_id) return;
 
-    setIsLoading(true);
+    if (!keepMounted) setIsLoading(true);
     setError(null);
 
     try {
@@ -536,6 +608,31 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
+  const fetchServicesForLine = (contractLineId: string) => (
+    contract.is_template
+      ? getTemplateLineServicesWithConfigurations(contractLineId)
+      // Saved unit pricing is effective-dated: a contract that has not started
+      // yet is read as of its start, not as of today.
+      : getContractLineServicesWithConfigurations(contractLineId, 'live', laterOfTodayAnd(startDate))
+  );
+
+  /**
+   * Re-read a line's services without the loading state, which would unmount
+   * the panels inside the line. A failed read keeps what is on screen.
+   */
+  const refreshServicesForLine = async (contractLineId: string): Promise<void> => {
+    try {
+      const services = await fetchServicesForLine(contractLineId);
+      if (isReturnedActionError(services)) {
+        setError(getErrorMessage(services));
+        return;
+      }
+      setLineServices(prev => ({ ...prev, [contractLineId]: services }));
+    } catch (err) {
+      console.error(`Error refreshing services for contract line ${contractLineId}:`, err);
+    }
+  };
+
   const loadServicesForLine = async (contractLineId: string, forceReload: boolean = false): Promise<ServiceConfiguration[]> => {
     if (!forceReload && lineServices[contractLineId]) {
       return lineServices[contractLineId]; // Already loaded
@@ -548,10 +645,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     setLoadingServices(prev => ({ ...prev, [contractLineId]: true }));
 
     try {
-      const isTemplate = contract.is_template;
-      const services = isTemplate
-        ? await getTemplateLineServicesWithConfigurations(contractLineId)
-        : await getContractLineServicesWithConfigurations(contractLineId);
+      const services = await fetchServicesForLine(contractLineId);
       if (isReturnedActionError(services)) {
         setError(getErrorMessage(services));
         return [];
@@ -624,14 +718,18 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     // their parent service rather than as independently editable services.
     services.filter(s => s.configuration.configuration_type !== 'Bucket').forEach(serviceConfig => {
       const serviceId = serviceConfig.service.service_id;
+      const isRecurringProduct = serviceConfig.service.item_kind === 'product';
+      const initialBaseRate = serviceConfig.configuration.configuration_type === 'Usage'
+        ? serviceConfig.configuration.custom_rate ?? serviceConfig.typeConfig?.base_rate
+        : isRecurringProduct
+          ? resolveInitialRecurringProductRate(serviceConfig)
+          : serviceConfig.typeConfig?.base_rate;
 
       serviceConfigsData[serviceConfig.configuration.config_id] = {
         quantity: serviceConfig.configuration.quantity ?? 1,
         custom_rate: serviceConfig.configuration.custom_rate,
         hourly_rate: serviceConfig.typeConfig?.hourly_rate,
-        base_rate: serviceConfig.configuration.configuration_type === 'Usage'
-          ? serviceConfig.configuration.custom_rate ?? serviceConfig.typeConfig?.base_rate
-          : serviceConfig.typeConfig?.base_rate,
+        base_rate: initialBaseRate,
         unit_of_measure: serviceConfig.typeConfig?.unit_of_measure,
         measurement_mode: serviceConfig.typeConfig?.measurement_mode ?? 'additive',
         minimum_usage: serviceConfig.typeConfig?.minimum_usage ?? 0,
@@ -688,8 +786,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     if (!contract.contract_id) return;
 
     try {
-      // Refresh the contract lines after presets are added
-      await fetchData();
+      // The add dialog refreshes this list after a refusal too, and must stay
+      // open to show why.
+      await fetchData({ keepMounted: true });
       onContractLinesChanged?.();
     } catch (err) {
       console.error('Error refreshing contract lines:', err);
@@ -795,7 +894,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       setEffectiveBoundary(typeof boundary === 'string' ? boundary : '');
       setRequiresEffectiveBoundary(typeof boundary === 'string');
       const effectiveServices = typeof boundary === 'string' ? await Promise.all(services.map(async service => {
-        if (service.typeConfig?.pricing_basis !== 'unit' && service.configuration.configuration_type !== 'Usage') return service;
+        if (service.typeConfig?.pricing_basis !== 'unit' && service.service.item_kind !== 'product' && service.configuration.configuration_type !== 'Usage') return service;
         const details = await getConfigurationWithDetails(service.configuration.config_id, boundary);
         if (isReturnedActionError(details)) throw new Error(getErrorMessage(details));
         return {...service, configuration: {...service.configuration, ...details.baseConfig}, typeConfig: details.typeConfig, rateTiers: details.rateTiers};
@@ -869,7 +968,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     try {
       const services = lineServices[contractLineId] ?? [];
       const effectiveServices = await Promise.all(services.map(async service => {
-        if (service.typeConfig?.pricing_basis !== 'unit' && service.configuration.configuration_type !== 'Usage') return service;
+        if (service.typeConfig?.pricing_basis !== 'unit' && service.service.item_kind !== 'product' && service.configuration.configuration_type !== 'Usage') return service;
         const details = await getConfigurationWithDetails(service.configuration.config_id, boundary);
         if (isReturnedActionError(details)) throw new Error(getErrorMessage(details));
         return { ...service, configuration: { ...service.configuration, ...details.baseConfig }, typeConfig: details.typeConfig, rateTiers: details.rateTiers };
@@ -1055,7 +1154,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       for (const [configId, editData] of Object.entries(editServiceConfigs)) {
         if (configId.startsWith(DRAFT_SERVICE_CONFIG_PREFIX)) continue; // additions, below
         const serviceConfig = services.find((s) => s.configuration.config_id === configId);
-        if (!serviceConfig || (pricingOnly && serviceConfig.typeConfig?.pricing_basis !== 'unit' && serviceConfig.configuration.configuration_type !== 'Usage')) continue;
+        if (!serviceConfig || (pricingOnly && serviceConfig.typeConfig?.pricing_basis !== 'unit' && serviceConfig.service.item_kind !== 'product' && serviceConfig.configuration.configuration_type !== 'Usage')) continue;
         const configurationType = serviceConfig.configuration.configuration_type;
         const member: ContractLineEditMemberDraft = {
           config_id: configId,
@@ -1090,9 +1189,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             service_id: selection.service.service_id,
             configuration_type: type,
             quantity: editData.quantity ?? selection.quantity,
-            custom_rate: editData.custom_rate ?? selection.customRate,
+            custom_rate: editData.custom_rate !== undefined ? editData.custom_rate : selection.customRate,
             ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate ?? selection.customRate } : {}),
-            ...(type === 'Fixed' ? { base_rate: editData.base_rate ?? selection.customRate } : {}),
+            ...(type === 'Fixed' ? { base_rate: editData.base_rate !== undefined ? editData.base_rate : selection.customRate } : {}),
             ...(type === 'Usage'
               ? {
                   base_rate: editData.base_rate ?? selection.customRate,
@@ -1221,15 +1320,48 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     recurringProductIds,
   );
 
+  /** Read-only unit price of a seat-priced service that follows the catalog. */
+  const renderCatalogUnitRate = (
+    configId: string,
+    { rate_cents, currency_code, as_of }: NonNullable<ServiceConfiguration['catalog_unit_rate']>,
+  ) => {
+    if (rate_cents === null) {
+      return (
+        <span className="text-warning" data-testid={`catalog-unit-rate-missing-${configId}`}>
+          {t('contractLines.pricing.noCatalogPrice', {
+            defaultValue: 'No {{currency}} catalog price on {{date}}',
+            currency: currency_code,
+            date: formatDate(as_of),
+          })}
+        </span>
+      );
+    }
+    return (
+      <>
+        <span data-testid={`catalog-unit-rate-${configId}`}>
+          {formatMinorMoney(rate_cents, currency_code)}
+        </span>{' '}
+        <span className="text-xs text-muted-foreground">
+          ({t('contractLines.pricing.catalog', { defaultValue: 'catalog' })})
+        </span>
+      </>
+    );
+  };
+
   /** Read-only unit price of a recurring product member: price, catalog/override label, cost. */
   const renderRecurringProductRate = (serviceConfig: ServiceConfiguration) => {
     const currencyCode = contract.currency_code;
     const lookup = productCatalogRates[serviceConfig.service.service_id];
     // Exactly the engine's inputs (computeRecurringQuantityCharges): the fixed config's
     // base_rate is not one of them — the engine never reads it for a product member.
+    // A saved override or "use catalog" choice lives in the effective unit-pricing
+    // revision; the configuration columns below only describe the baseline.
+    const pricePolicy = serviceConfig.typeConfig?.price_policy;
     const member = {
-      configuration_custom_rate: serviceConfig.configuration.custom_rate,
-      service_line_custom_rate: serviceConfig.service_line_custom_rate,
+      configuration_custom_rate: pricePolicy
+        ? resolveInitialRecurringProductRate(serviceConfig)
+        : serviceConfig.configuration.custom_rate,
+      service_line_custom_rate: pricePolicy === 'catalog' ? null : serviceConfig.service_line_custom_rate,
       price_rate: lookup?.currency_rate,
       default_rate: lookup?.default_rate,
     };
@@ -1312,82 +1444,73 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="8">
-          <LoadingIndicator
-            layout="stacked"
-            className="py-6 text-muted-foreground"
-            spinnerProps={{ size: 'md' }}
-            text={t('contractLines.loading.contractLines', { defaultValue: 'Loading contract lines' })}
-          />
-        </Box>
-      </Card>
+      <BentoTile id="contract-lines-tile">
+        <LoadingIndicator
+          layout="stacked"
+          className="py-empty text-muted-foreground"
+          spinnerProps={{ size: 'md' }}
+          text={t('contractLines.loading.contractLines', { defaultValue: 'Loading contract lines' })}
+        />
+      </BentoTile>
     );
   }
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-4">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h3 className="text-lg font-medium">
-              {t('contractLines.title', { defaultValue: 'Contract Lines' })}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {isReadOnly
-                ? t('contractLines.description.readOnly', {
-                  defaultValue: 'This system-managed default contract is attribution-only. Contract line authoring is disabled.',
-                })
-                : t('contractLines.description.default', {
-                  defaultValue: 'Manage the contract lines and services for this contract',
-                })}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+    <BentoTile
+      id="contract-lines-tile"
+      icon={<Layers3 className="h-4 w-4" />}
+      title={t('contractLines.title', { defaultValue: 'Contract lines' })}
+    >
+      <div className="space-y-field">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
+          <p className="text-sm text-muted-foreground">
+            {isReadOnly
+              ? t('contractLines.description.readOnly', {
+                defaultValue: 'This system-managed default contract is attribution-only. Contract line authoring is disabled.',
+              })
+              : t('contractLines.description.default', {
+                defaultValue: 'Manage the contract lines and services for this contract',
+              })}
+          </p>
+          <div className="flex flex-wrap items-center gap-toolbar">
             {clientId && locationSelectOptions.length > 0 && (
-              <CustomSelect
-                id="add-location-group-select"
-                value=""
-                placeholder={t('contractLines.location.addLocation', { defaultValue: '+ Add location' })}
-                options={locationSelectOptions.filter((opt) => {
-                  // Only offer locations that aren't already represented as a group.
-                  const usedIds = new Set<string | null>(
-                    contractLines.map((line) => line.location_id ?? null),
-                  );
-                  for (const pending of pendingLocationIds) {
-                    usedIds.add(pending);
-                  }
-                  return !usedIds.has(opt.value);
-                })}
-                onValueChange={(value) => {
-                  if (value && !pendingLocationIds.includes(value)) {
-                    setPendingLocationIds((prev) => [...prev, value]);
-                  }
-                }}
-                disabled={isReadOnly}
-                className="w-[220px]"
-              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <CreateButton
+                    id="add-location-group-select"
+                    variant="outline"
+                    disabled={isReadOnly || unusedLocationOptions.length === 0}
+                    label={t('contractLines.location.addLocation', { defaultValue: 'Add location' })}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
+                  {unusedLocationOptions.map((opt) => (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      id={`add-location-group-${opt.value}`}
+                      onSelect={() => setPendingLocationIds((prev) => [...prev, opt.value])}
+                    >
+                      {opt.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-            <Button
+            <CreateButton
               id="add-contract-line-from-preset-btn"
               variant="outline"
               onClick={() => setShowAddDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from Presets' })}
-            </Button>
-            <Button
+              label={t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
+            />
+            <CreateButton
               id="create-custom-contract-line-btn"
               onClick={() => setShowCreateCustomDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.createCustom', { defaultValue: 'Create Custom' })}
-            </Button>
+              label={t('contractLines.actions.createCustom', { defaultValue: 'Add custom line' })}
+            />
           </div>
         </div>
-
         {error && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
@@ -1409,14 +1532,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         )}
 
         {contractLines.length === 0 && pendingLocationIds.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
+          <div className="text-center py-empty text-muted-foreground">
             <p>{t('contractLines.empty.noneAdded', { defaultValue: 'No contract lines added yet.' })}</p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-help">
               {t('contractLines.empty.selectAbove', { defaultValue: 'Select a contract line above to get started.' })}
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-field">
             {groupedLines.map((group) => {
               const location = group.locationId ? locationsById[group.locationId] : null;
               const headerAddress = formatLocationAddress(location);
@@ -1434,15 +1557,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
               return (
                 <div
                   key={`group-${group.key}`}
-                  className={shouldRenderGrouped ? 'space-y-2' : 'contents'}
+                  className={shouldRenderGrouped ? 'space-y-head' : 'contents'}
                 >
                   {shouldRenderGrouped && (
                     <div
                       id={`contract-line-location-group-${group.key}`}
-                      className="flex items-start justify-between gap-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))]/50 px-4 py-2"
+                      className="flex items-start justify-between gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))]/50 px-card-x py-list-row"
                     >
-                      <div className="flex items-start gap-2 min-w-0">
-                        <MapPin className="h-4 w-4 text-[rgb(var(--color-primary-600))] mt-0.5 shrink-0" />
+                      <div className="flex items-start gap-toolbar min-w-0">
+                        <MapPin className="h-4 w-4 text-[rgb(var(--color-primary-600))] mt-title shrink-0" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-[rgb(var(--color-text-900))] truncate">
                             {headerName}
@@ -1452,7 +1575,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               {headerAddress}
                             </p>
                           )}
-                          <p className="text-xs text-muted-foreground mt-0.5">
+                          <p className="text-xs text-muted-foreground mt-title">
                             {group.lines.length === 1
                               ? t('contractLines.location.lineCountSingle', {
                                 count: group.lines.length,
@@ -1489,16 +1612,18 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   )}
 
                   {group.isPending && group.lines.length === 0 ? (
-                    <div className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] bg-muted/50 p-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] bg-muted/50 p-card text-center text-sm text-muted-foreground">
                       {t('contractLines.location.pendingEmptyHint', {
                         defaultValue:
                           'No contract lines yet for this location. Add a line, then assign it to this location via its Edit panel.',
                       })}
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-head">
                       {group.lines.map((line) => {
               const isExpanded = expandedLines[line.contract_line_id];
+              // The cycle this line bills on while it follows the client's schedule.
+              const lineBillingCycle = line.profile_billing_cycle ?? clientBillingCycle;
               const persistedServices = lineServices[line.contract_line_id] || [];
               // An empty list before the fetch lands is not "no per-service terms".
               const servicesLoaded = lineServices[line.contract_line_id] !== undefined;
@@ -1522,7 +1647,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   className={`border rounded-lg overflow-hidden bg-card ${focusContractLineId === line.contract_line_id ? 'ring-2 ring-primary-500' : ''}`}
                 >
                   {/* Header */}
-                  <div className="flex items-center gap-3 p-4 bg-muted border-b">
+                  <div className="flex items-center gap-block p-card bg-muted border-b">
                     <button
                       type="button"
                       onClick={() => toggleExpand(line.contract_line_id)}
@@ -1545,7 +1670,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         </span>
                         {line.contract_line_name}
                       </div>
-                      <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                      <div className="flex items-center gap-toolbar mt-help text-xs text-muted-foreground">
                         <span>{t('contractLines.columns.type', { defaultValue: 'Type' })}:</span>
                         <Badge
                           variant={
@@ -1563,6 +1688,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         >
                           {formatContractLineType(line.display_kind ?? line.contract_line_type)}
                         </Badge>
+                        {line.is_active === false && (
+                          <Badge variant="default-muted" className="text-xs" data-testid={`contract-line-inactive-${line.contract_line_id}`}>
+                            {t('contractLines.inactive', { defaultValue: 'Inactive' })}
+                          </Badge>
+                        )}
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
@@ -1572,15 +1702,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               none to be unavailable: the stored frequency is
                               shown, as it was before this card. */}
                           {(line.cadence_owner ?? 'client') === 'client' && clientId
-                            ? clientBillingCycle
-                              ? formatClientBillingCycle(clientBillingCycle)
+                            ? lineBillingCycle
+                              ? formatClientBillingCycle(lineBillingCycle)
                               : t('clientCadenceFrequency.scheduleUnavailable', { defaultValue: 'Client schedule unavailable' })
                             : formatBillingFrequency(line.billing_frequency)}
                         </span>
                         {(line.cadence_owner ?? 'client') === 'client'
-                          && clientBillingCycle
+                          && lineBillingCycle
                           && line.billing_frequency
-                          && !cadenceNamesMatch(line.billing_frequency, clientBillingCycle) ? (
+                          && !cadenceNamesMatch(line.billing_frequency, lineBillingCycle) ? (
                           <Badge
                             variant="warning"
                             className="text-xs"
@@ -1589,13 +1719,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             {t('contractLines.frequencyMismatch', {
                               defaultValue: 'Authored {{frequency}} — bills once per {{cycle}} period',
                               frequency: formatClientBillingCycle(line.billing_frequency),
-                              cycle: formatClientBillingCycle(clientBillingCycle),
+                              cycle: formatClientBillingCycle(lineBillingCycle),
                             })}
                           </Badge>
                         ) : null}
                         <span>•</span>
                         <span data-testid={`contract-line-billing-timing-${line.contract_line_id}`}>
-                          {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}:{' '}
+                          {t('billing.labels.timing', { defaultValue: 'Billing timing' })}:{' '}
                           {getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
                         </span>
                         {services.length > 0 && (
@@ -1659,7 +1789,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           return (
                             <>
                               <span>•</span>
-                              <span className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-700))]">
+                              <span className="inline-flex items-center gap-label font-medium text-[rgb(var(--color-primary-700))]">
                                 <Badge variant="secondary">
                                   {t('contractLines.rateProvenance.custom', { defaultValue: 'Custom' })}
                                 </Badge>
@@ -1680,7 +1810,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         {line.location_id && (
                           <>
                             <span>•</span>
-                            <span className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-700))]">
+                            <span className="inline-flex items-center gap-label text-[rgb(var(--color-primary-700))]">
                               <MapPin className="h-3 w-3" />
                               {locationsById[line.location_id]?.location_name
                                 ?? locationsById[line.location_id]?.address_line1
@@ -1692,7 +1822,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                     </div>
 
                     <div
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-toolbar"
                       aria-label={t('contractLines.columns.actions', { defaultValue: 'Actions' })}
                     >
                       <Button
@@ -1703,7 +1833,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           e.stopPropagation();
                           handleEditContractLine(line);
                         }}
-                        className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                        className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                         disabled={isReadOnly}
                       >
                         <Edit className="h-4 w-4 mr-1" />
@@ -1719,7 +1849,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             e.stopPropagation();
                             void openResetConfirmation(line);
                           }}
-                          className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                          className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                           disabled={isReadOnly || isPreparingReset || isResettingLine}
                         >
                           <RotateCcw className="h-4 w-4 mr-1" />
@@ -1739,7 +1869,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           if (!confirmed) return;
                           handleRemoveContractLine(line.contract_line_id);
                         }}
-                        className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         disabled={isReadOnly}
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
@@ -1750,9 +1880,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                   {/* Expanded Content */}
                   {isExpanded && (
-                    <div className="p-4 bg-card border-t">
+                    <div className="p-card bg-card border-t">
                       {isLoadingServices ? (
-                        <div className="flex items-center justify-center py-8 text-muted-foreground">
+                        <div className="flex items-center justify-center py-empty text-muted-foreground">
                           <LoadingIndicator
                             layout="inline"
                             spinnerProps={{ size: 'sm' }}
@@ -1760,13 +1890,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           />
                         </div>
                       ) : (
-                        <div className="space-y-6">
+                        <div className="space-y-block">
                           {/* Contract Line Configuration Section */}
-                          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-4 space-y-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-card space-y-field">
+                            <div className="flex flex-wrap items-start justify-between gap-block">
                               <div>
                                 <p className="font-semibold text-[rgb(var(--color-text-900))]">
-                                  {t('contractLines.configuration.title', { defaultValue: 'Contract Line Configuration' })}
+                                  {t('contractLines.configuration.title', { defaultValue: 'Contract line configuration' })}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {t('contractLines.configuration.description', {
@@ -1775,38 +1905,38 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 </p>
                               </div>
                               {editingLineId === line.contract_line_id ? (
-                                <div className="flex gap-2">
-                                  <Button
-                                    id={`save-line-${line.contract_line_id}`}
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => handleSaveContractLine(line.contract_line_id)}
-                                    className="gap-2"
-                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
-                                  >
-                                    {isSavingLine ? (
-                                      <>
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        {t('common.actions.saving', { defaultValue: 'Saving...' })}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Check className="h-4 w-4" />
-                                        {t('common.actions.save', { defaultValue: 'Save' })}
-                                      </>
-                                    )}
-                                  </Button>
+                                <div className="flex gap-toolbar">
                                   <Button
                                     id={`cancel-line-${line.contract_line_id}`}
                                     type="button"
                                     size="sm"
                                     variant="outline"
                                     onClick={handleCancelEdit}
-                                    className="gap-2"
+                                    className="gap-toolbar"
                                     disabled={isSavingLine}
                                   >
                                     <X className="h-4 w-4" />
                                     {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                  </Button>
+                                  <Button
+                                    id={`save-line-${line.contract_line_id}`}
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => handleSaveContractLine(line.contract_line_id)}
+                                    className="gap-toolbar"
+                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
+                                  >
+                                    {isSavingLine ? (
+                                      <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        {t('common:actions.saving')}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Check className="h-4 w-4" />
+                                        {t('common:actions.save')}
+                                      </>
+                                    )}
                                   </Button>
                                 </div>
                               ) : null}
@@ -1820,7 +1950,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 this picker acts as the group-level selector for this line's
                                 group. */}
                             {clientId && locationSelectOptions.length > 0 && (
-                              <div className="grid gap-4 md:grid-cols-2">
+                              <div className="grid gap-block md:grid-cols-2">
                                 <div className="md:col-span-2">
                                   <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                     {t('contractLines.location.label', { defaultValue: 'Location' })}
@@ -1839,10 +1969,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       placeholder={t('contractLines.location.placeholder', {
                                         defaultValue: 'Select a location',
                                       })}
-                                      className="mt-1"
+                                      className="mt-help"
                                     />
                                   ) : (
-                                    <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                    <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                       {line.location_id && locationsById[line.location_id]
                                         ? (locationsById[line.location_id].location_name
                                             ?? locationsById[line.location_id].address_line1
@@ -1878,10 +2008,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             />
 
                             {/* Billing timing is editable for Fixed lines only (Hourly/Usage always bill in arrears); cadence owner applies to all recurring line types */}
-                            <div className="grid gap-4 md:grid-cols-2">
+                            <div className="grid gap-block md:grid-cols-2">
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
+                                  {t('billing.labels.timing', { defaultValue: 'Billing timing' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id && !pricingOnly ? (
                                   <BillingTimingField
@@ -1893,15 +2023,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       billing_timing: value
                                     })}
                                     hideHelp={isAdvanceTimingAllowedForLineType(line.contract_line_type)}
-                                    className="mt-1"
+                                    className="mt-help"
                                   />
                                 ) : (
-                                  <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                  <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                     {getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
                                   </p>
                                 )}
                                 {line.contract_line_type === 'Fixed' && (
-                                  <div className="mt-2">
+                                  <div className="mt-head">
                                     <ArrearsFirstInvoiceHint
                                       id={`first-invoice-hint-${line.contract_line_id}`}
                                       lineType={line.contract_line_type}
@@ -1916,7 +2046,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           : line.billing_timing || 'arrears'
                                       }
                                       startDate={startDate}
-                                      clientSchedule={clientSchedule}
+                                      clientSchedule={clientSchedule && withBillingCycle(clientSchedule, line.profile_billing_cycle)}
                                       today={new Date()}
                                     />
                                   </div>
@@ -1924,7 +2054,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               </div>
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence Owner' })}
+                                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id && !pricingOnly ? (
                                   <CustomSelect
@@ -1947,17 +2077,17 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         // client there is no cycle to store, so the line keeps the
                                         // frequency it already carries.
                                         billing_frequency: value === 'client'
-                                          ? (clientBillingCycle
+                                          ? (lineBillingCycle
                                             ?? line.billing_frequency
                                             ?? editLineData.billing_frequency)
                                           : (line.billing_frequency ?? editLineData.billing_frequency),
                                       });
                                     }}
                                     options={[...cadenceOwnerOptions]}
-                                    className="mt-1"
+                                    className="mt-help"
                                   />
                                 ) : (
-                                  <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                  <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                     {(line.cadence_owner || 'client') === 'contract'
                                       ? t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' })
                                       : t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' })}
@@ -1969,7 +2099,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     which blaming billing read access would send
                                     the reader after the wrong fix. */}
                                 {editingLineId === line.contract_line_id && clientId && !clientBillingCycle ? (
-                                  <p className="mt-2 text-sm text-muted-foreground" role="status">
+                                  <p className="mt-head text-sm text-muted-foreground" role="status">
                                     {t('clientCadenceFrequency.scheduleUnavailableEditing', {
                                       defaultValue: "The client's billing schedule is unavailable. Cadence changes and frequency mismatch checks need that schedule; you can still edit other fields.",
                                     })}
@@ -1980,7 +2110,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   && ((pricingOnly
                                     ? (line.cadence_owner || 'client')
                                     : (editLineData.cadence_owner || line.cadence_owner || 'client')) === 'client') ? (
-                                  <div className="mt-2">
+                                  <div className="mt-head">
                                     <ClientCadenceClientUnassignedNotice
                                       automationId={`contract-line-client-unassigned-${line.contract_line_id}`}
                                     />
@@ -1999,7 +2129,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : (editLineData.cadence_owner || line.cadence_owner || 'client')) as 'client' | 'contract'}
                                     storedBillingFrequency={line.billing_frequency}
                                     draftBillingFrequency={editLineData.billing_frequency}
-                                    clientBillingCycle={clientBillingCycle}
+                                    clientBillingCycle={lineBillingCycle}
                                     allowContractCadence={!pricingOnly}
                                     onChange={(patch) => setEditLineData({ ...editLineData, ...patch })}
                                   />
@@ -2010,7 +2140,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             {/* Invoice text and authored line window. The invoice
                                 text prints verbatim on the recurring charge; the
                                 dates bound this line inside the contract period. */}
-                            <div className="grid gap-4 md:grid-cols-3">
+                            <div className="grid gap-block md:grid-cols-3">
                               <div className="md:col-span-1">
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                   {t('contractLines.configuration.invoiceText', { defaultValue: 'Invoice line text' })}
@@ -2026,10 +2156,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     placeholder={t('contractLines.configuration.invoiceTextPlaceholder', {
                                       defaultValue: 'Printed on the invoice; defaults to the line name',
                                     })}
-                                    className="mt-1"
+                                    className="mt-help"
                                   />
                                 ) : (
-                                  <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                  <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                     {line.invoice_line_description
                                       || t('contractLines.configuration.invoiceTextDefault', { defaultValue: 'Uses the line name' })}
                                   </p>
@@ -2040,18 +2170,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   {t('contractLines.configuration.startDate', { defaultValue: 'Start date' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id ? (
-                                  <Input
+                                  <DatePicker
                                     id={`line-start-date-${line.contract_line_id}`}
-                                    type="date"
-                                    value={editLineData.start_date ?? ''}
-                                    onChange={(e) => setEditLineData({
+                                    label={t('contractLines.configuration.startDate', { defaultValue: 'Start date' })}
+                                    clearable
+                                    value={dateFromString(editLineData.start_date)}
+                                    onChange={(date) => setEditLineData({
                                       ...editLineData,
-                                      start_date: e.target.value || null,
+                                      start_date: dateToString(date) || null,
                                     })}
-                                    className="mt-1"
+                                    className="mt-help"
                                   />
                                 ) : (
-                                  <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                  <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                     {line.start_date || t('contractLines.configuration.inheritsContract', { defaultValue: 'Contract start' })}
                                   </p>
                                 )}
@@ -2061,18 +2192,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   {t('contractLines.configuration.endDate', { defaultValue: 'End date' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id ? (
-                                  <Input
+                                  <DatePicker
                                     id={`line-end-date-${line.contract_line_id}`}
-                                    type="date"
-                                    value={editLineData.end_date ?? ''}
-                                    onChange={(e) => setEditLineData({
+                                    label={t('contractLines.configuration.endDate', { defaultValue: 'End date' })}
+                                    clearable
+                                    value={dateFromString(editLineData.end_date)}
+                                    onChange={(date) => setEditLineData({
                                       ...editLineData,
-                                      end_date: e.target.value || null,
+                                      end_date: dateToString(date) || null,
                                     })}
-                                    className="mt-1"
+                                    className="mt-help"
                                   />
                                 ) : (
-                                  <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                  <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                     {line.end_date || t('contractLines.configuration.inheritsContractEnd', { defaultValue: 'Contract end' })}
                                   </p>
                                 )}
@@ -2083,7 +2215,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 row's title (the "Invoice line text" above). Fixed lines
                                 only; presentation, not billing data. */}
                             {line.contract_line_type === 'Fixed' && (
-                              <div className="grid gap-4 md:grid-cols-3" id={`invoice-subtitle-group-${line.contract_line_id}`}>
+                              <div className="grid gap-block md:grid-cols-3" id={`invoice-subtitle-group-${line.contract_line_id}`}>
                                 <div>
                                   <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                     {t('contractLines.invoiceText.subtitleLabel', { defaultValue: 'Invoice subtitle' })}
@@ -2096,10 +2228,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         ...editLineData,
                                         invoice_line_subtitle: e.target.value,
                                       })}
-                                      className="mt-1"
+                                      className="mt-help"
                                     />
                                   ) : (
-                                    <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                    <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                       {line.invoice_line_subtitle || '—'}
                                     </p>
                                   )}
@@ -2108,39 +2240,35 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             )}
                             {pricingOnly && editingLineId === line.contract_line_id && (
                               <p className="text-sm text-[rgb(var(--color-text-600))]">
-                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
+                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
                               </p>
                             )}
 
-                            <div className="grid gap-4 md:grid-cols-2">
+                            <div className="grid gap-block md:grid-cols-2">
                               {line.contract_line_type === 'Hourly' && (
                                 <>
                                   <div>
                                     <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                       {t('contractLines.configuration.minimumBillableTime', {
-                                        defaultValue: 'Minimum Billable Time (minutes)',
+                                        defaultValue: 'Minimum billable time (minutes)',
                                       })}
                                     </Label>
                                     {editingLineId === line.contract_line_id && !pricingOnly ? (
-                                      <Input
+                                      <NumericInput
                                         id={`min-billable-${line.contract_line_id}`}
-                                        type="number"
-                                        min="0"
-                                        value={editLineData.minimum_billable_time ?? ''}
-                                        onChange={(e) => setEditLineData({
-                                          ...editLineData,
-                                          minimum_billable_time: e.target.value ? parseInt(e.target.value) : undefined
-                                        })}
                                         placeholder={hourlyMinutesPlaceholder(
                                           line.minimum_billable_time,
                                           hourlyServiceMinutes(services, 'minimum_billable_time'),
                                           servicesLoaded,
                                         )}
-                                        onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                                        className="mt-1"
+                                        className="mt-help"
+                                        maxDecimals={0}
+                                        min={0}
+                                        value={editLineData.minimum_billable_time}
+                                        onChange={(minutes) => setEditLineData({ ...editLineData, minimum_billable_time: minutes })}
                                       />
                                     ) : (
-                                      <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                      <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                         {hourlyMinutesDisplay(
                                           line.minimum_billable_time,
                                           hourlyServiceMinutes(services, 'minimum_billable_time'),
@@ -2153,29 +2281,25 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   <div>
                                     <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                       {t('contractLines.configuration.roundUpToNearest', {
-                                        defaultValue: 'Round Up To Nearest (minutes)',
+                                        defaultValue: 'Round up to nearest (minutes)',
                                       })}
                                     </Label>
                                     {editingLineId === line.contract_line_id && !pricingOnly ? (
-                                      <Input
+                                      <NumericInput
                                         id={`round-up-${line.contract_line_id}`}
-                                        type="number"
-                                        min="0"
-                                        value={editLineData.round_up_to_nearest ?? ''}
-                                        onChange={(e) => setEditLineData({
-                                          ...editLineData,
-                                          round_up_to_nearest: e.target.value ? parseInt(e.target.value) : undefined
-                                        })}
                                         placeholder={hourlyMinutesPlaceholder(
                                           line.round_up_to_nearest,
                                           hourlyServiceMinutes(services, 'round_up_to_nearest'),
                                           servicesLoaded,
                                         )}
-                                        onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                                        className="mt-1"
+                                        className="mt-help"
+                                        maxDecimals={0}
+                                        min={0}
+                                        value={editLineData.round_up_to_nearest}
+                                        onChange={(minutes) => setEditLineData({ ...editLineData, round_up_to_nearest: minutes })}
                                       />
                                     ) : (
-                                      <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                      <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
                                         {hourlyMinutesDisplay(
                                           line.round_up_to_nearest,
                                           hourlyServiceMinutes(services, 'round_up_to_nearest'),
@@ -2190,7 +2314,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                               {/* Fixed contract line - show info message */}
                               {line.contract_line_type === 'Fixed' && !services.some(service => service.service.item_kind === 'product' || service.typeConfig?.pricing_basis === 'unit' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2 space-y-2">
+                                <div className="md:col-span-2 space-y-head">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.fixedInfo', {
                                       defaultValue: 'Fixed contract lines bill a flat recurring fee regardless of individual service rates.',
@@ -2211,16 +2335,16 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 </div>
                               )}
 
-                              {editingLineId === line.contract_line_id && services.some(service => service.typeConfig?.pricing_basis === 'unit' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2">
+                              {editingLineId === line.contract_line_id && services.some(service => service.typeConfig?.pricing_basis === 'unit' || service.service.item_kind === 'product' || service.configuration.configuration_type === 'Usage') && (
+                                <div className="md:col-span-2">
                                   <Label htmlFor={`quantity-effective-${line.contract_line_id}`}>{t('contractLines.services.semanticsEffectiveFrom', {defaultValue: 'Service pricing and measurement changes effective from'})}</Label>
-                                  <Input id={`quantity-effective-${line.contract_line_id}`} type="date" disabled={isSavingLine} value={effectiveBoundary} onChange={event => void handleEffectiveBoundaryChange(line.contract_line_id, event.target.value)} />
+                                  <DatePicker id={`quantity-effective-${line.contract_line_id}`} clearable disabled={isSavingLine} value={dateFromString(effectiveBoundary)} onChange={date => void handleEffectiveBoundaryChange(line.contract_line_id, dateToString(date))} />
                                   <p className="text-sm text-muted-foreground">{t('contractLines.services.prospectiveSemanticsHelp', {defaultValue: 'Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.'})}</p>
                                 </div>
                               )}
                               {/* Usage contract line - show info message */}
                               {line.contract_line_type === 'Usage' && (
-                                <div className="col-span-2">
+                                <div className="md:col-span-2">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.usageInfo', {
                                       defaultValue: 'Usage-based contract lines are configured per service with unit rates.',
@@ -2233,7 +2357,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                           {/* Services List Section */}
                           <div>
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
                               <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                                 {t('contractLines.services.title', {
                                   count: services.filter(s => s.configuration.configuration_type !== 'Bucket').length,
@@ -2241,21 +2365,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 })}
                               </h4>
                               {editingLineId === line.contract_line_id && !pricingOnly && (
-                                <Button
+                                <CreateButton
                                   id={`add-service-${line.contract_line_id}`}
                                   type="button"
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setShowServiceSelectionDialog(true)}
                                   disabled={isSavingLine}
-                                >
-                                  <Plus className="mr-1 h-4 w-4" />
-                                  {t('createCustomLine.addItem', { defaultValue: 'Add Item' })}
-                                </Button>
+                                  label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+                                />
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
-                              <div className="text-center py-8 text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
+                              <div className="text-center p-empty text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
                                 <p className="text-sm">
                                   {t('contractLines.services.empty', {
                                     defaultValue: 'No services configured for this contract line.',
@@ -2263,28 +2385,32 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 </p>
                               </div>
                             ) : (
-                              <div className="space-y-3">
+                              <div className="space-y-field">
                                 {services.filter(s => s.configuration.configuration_type !== 'Bucket').map((serviceConfig, idx) => {
                                   const isUnitPriced = serviceConfig.typeConfig?.pricing_basis === 'unit';
                                   const isRecurringProduct = serviceConfig.service.item_kind === 'product';
-                                  const isEditing = editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || serviceConfig.configuration.configuration_type === 'Usage');
+                                  const isEditing = editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
                                   const editData = editServiceConfigs[configId] || {};
+                                  const productCatalogLookup = isRecurringProduct
+                                    ? productCatalogRates[serviceConfig.service.service_id]
+                                    : undefined;
+                                  const productCatalogCurrencyRate = productCatalogLookup?.currency_rate;
 
                                   return (
                                     <div
                                       key={`${serviceConfig.configuration.config_id}-${idx}`}
-                                      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-4 space-y-4"
+                                      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-card space-y-field"
                                     >
-                                      <div className="flex flex-wrap items-start justify-between gap-3">
-                                        <div className="flex items-center gap-2">
+                                      <div className="flex flex-wrap items-start justify-between gap-block">
+                                        <div className="flex items-center gap-toolbar">
                                           <div>
                                             <p className="font-semibold text-[rgb(var(--color-text-900))]">
                                               {serviceConfig.service.service_name}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                               {t('contractLines.services.typeLabel', {
-                                                defaultValue: '{{type}} Service',
+                                                defaultValue: '{{type}} service',
                                                 type: formatContractLineType(serviceConfig.configuration.configuration_type),
                                               })}
                                             </p>
@@ -2323,7 +2449,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         )}
                                       </div>
 
-                                      <div className="grid gap-4 md:grid-cols-2">
+                                      <div className="grid gap-block md:grid-cols-2">
                                         {/* Quantity - Fixed-style allocations only. Hourly bills time
                                             entries and Usage bills recorded usage_tracking records, so
                                             neither consumes a configured quantity. */}
@@ -2338,23 +2464,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                 : t('contractLines.services.quantity', { defaultValue: 'Quantity' })}
                                             </Label>
                                             {isEditing ? (
-                                              <Input
+                                              <NumericInput
                                                 id={`quantity-${serviceConfig.configuration.config_id}`}
-                                                type="number"
-                                                min={isUnitPriced ? "0" : "1"}
-                                                value={editData.quantity ?? ''}
-                                                onChange={(e) => setEditServiceConfigs({
+                                                className="mt-help"
+                                                maxDecimals={0}
+                                                min={isUnitPriced ? 0 : 1}
+                                                value={editData.quantity}
+                                                onChange={(quantity) => setEditServiceConfigs({
                                                   ...editServiceConfigs,
-                                                  [configId]: {
-                                                    ...editData,
-                                                    quantity: e.target.value ? parseInt(e.target.value) : undefined
-                                                  }
+                                                  [configId]: { ...editData, quantity }
                                                 })}
-                                                onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                                                className="mt-1"
                                               />
                                             ) : (
-                                              <p className="mt-1 text-sm text-[rgb(var(--color-text-800))] font-semibold">
+                                              <p className="mt-help text-sm text-[rgb(var(--color-text-800))] font-semibold">
                                                 {serviceConfig.configuration.quantity ?? 1}
                                               </p>
                                             )}
@@ -2363,56 +2485,97 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                                         {/* Rate field - varies by type */}
                                         <div>
-                                          <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                                          <Label
+                                            htmlFor={isEditing ? `rate-${serviceConfig.configuration.config_id}` : undefined}
+                                            className="text-xs uppercase tracking-wide text-muted-foreground"
+                                          >
                                             {serviceConfig.configuration.configuration_type === 'Hourly'
-                                              ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly Rate' })
+                                              ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly rate' })
+                                              : isRecurringProduct && isEditing
+                                              ? t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })
                                               : serviceConfig.configuration.configuration_type === 'Usage' || isUnitPriced || isRecurringProduct
-                                              ? t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })
+                                              ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
                                               : serviceConfig.typeConfig?.base_rate_basis === 'share'
                                               ? t('contractLines.services.shareOfLineFee', { defaultValue: 'Share of line fee' })
-                                              : t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })}
+                                              : t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
                                           </Label>
                                           {isEditing ? (
-                                            <Input
-                                              leadingAdornment={getCurrencySymbol(contract.currency_code || 'USD')}
-                                              containerClassName="mt-1"
-                                              id={`rate-${serviceConfig.configuration.config_id}`}
-                                              type="number"
-                                              min="0"
-                                              step="0.01"
-                                              value={
-                                                serviceConfig.configuration.configuration_type === 'Hourly'
-                                                  ? (editData.hourly_rate !== undefined ? (editData.hourly_rate / 100).toFixed(2) : '')
-                                                  : (editData.base_rate !== undefined ? (editData.base_rate / 100).toFixed(2) : '')
-                                              }
-                                              onChange={(e) => {
-                                                const cents = e.target.value ? Math.round(parseFloat(e.target.value) * 100) : undefined;
-                                                if (serviceConfig.configuration.configuration_type === 'Hourly') {
-                                                  setEditServiceConfigs({
-                                                    ...editServiceConfigs,
-                                                    [configId]: {
-                                                      ...editData,
-                                                      hourly_rate: cents
-                                                    }
-                                                  });
-                                                } else {
-                                                  setEditServiceConfigs({
-                                                    ...editServiceConfigs,
-                                                    [configId]: {
-                                                      ...editData,
-                                                      base_rate: cents
-                                                    }
-                                                  });
+                                            <>
+                                              <CurrencyInput
+                                                containerClassName="mt-help"
+                                                id={`rate-${serviceConfig.configuration.config_id}`}
+                                                placeholder={
+                                                  isRecurringProduct && productCatalogCurrencyRate != null
+                                                    ? rateInputValue(productCatalogCurrencyRate)
+                                                    : undefined
                                                 }
-                                              }}
-                                              onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                                            />
+                                                currencyCode={contract.currency_code || 'USD'}
+                                                min={0}
+                                                value={toMajorAmount(
+                                                  serviceConfig.configuration.configuration_type === 'Hourly' ? editData.hourly_rate : editData.base_rate
+                                                )}
+                                                onChange={(rate) => {
+                                                  const cents = rate === undefined ? undefined : Math.round(rate * 100);
+                                                  setEditServiceConfigs((prev) => ({
+                                                    ...prev,
+                                                    [configId]: {
+                                                      ...(prev[configId] ?? editData),
+                                                      ...(isRecurringProduct
+                                                        ? { base_rate: cents ?? null, custom_rate: cents ?? null }
+                                                        : serviceConfig.configuration.configuration_type === 'Hourly'
+                                                          ? { hourly_rate: cents }
+                                                          : { base_rate: cents }),
+                                                    },
+                                                  }));
+                                                }}
+                                              />
+                                              {isRecurringProduct && contract.currency_code ? (
+                                                productCatalogCurrencyRate != null ? (
+                                                  <p
+                                                    className="mt-help text-xs text-muted-foreground"
+                                                    data-testid={`recurring-product-edit-catalog-price-${serviceConfig.configuration.config_id}`}
+                                                  >
+                                                    {t('wizardProducts.labels.catalogPriceInCurrency', {
+                                                      defaultValue: 'Catalog price in {{currency}}:',
+                                                      currency: contract.currency_code,
+                                                    })}{' '}
+                                                    {formatMinorMoney(productCatalogCurrencyRate, contract.currency_code)}
+                                                  </p>
+                                                ) : productCatalogLookup && productCatalogCurrencyRate === null && editData.base_rate == null ? (
+                                                  <p
+                                                    className="mt-help text-xs text-warning"
+                                                    data-testid={`recurring-product-edit-missing-price-${serviceConfig.configuration.config_id}`}
+                                                  >
+                                                    {t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
+                                                      defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',
+                                                      currency: contract.currency_code,
+                                                    })}
+                                                  </p>
+                                                ) : null
+                                              ) : null}
+                                            </>
                                           ) : (
-                                            <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
-                                              {isRecurringProduct
-                                                ? renderRecurringProductRate(serviceConfig)
-                                                : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
-                                            </p>
+                                            <>
+                                              <p className="mt-help text-sm text-[rgb(var(--color-text-800))]">
+                                                {isRecurringProduct
+                                                  ? renderRecurringProductRate(serviceConfig)
+                                                  : serviceConfig.catalog_unit_rate
+                                                  ? renderCatalogUnitRate(configId, serviceConfig.catalog_unit_rate)
+                                                  : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
+                                              </p>
+                                              {serviceConfig.upcoming_unit_rate != null && (
+                                                <p
+                                                  className="mt-help text-xs text-muted-foreground"
+                                                  data-testid={`upcoming-unit-rate-${serviceConfig.configuration.config_id}`}
+                                                >
+                                                  {t('contractLines.services.upcomingRate', {
+                                                    defaultValue: '{{rate}} starts {{date}}',
+                                                    rate: formatRate(serviceConfig.upcoming_unit_rate.rateCents),
+                                                    date: formatDate(serviceConfig.upcoming_unit_rate.effectiveDate),
+                                                  })}
+                                                </p>
+                                              )}
+                                            </>
                                           )}
                                         </div>
 
@@ -2420,6 +2583,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       {serviceConfig.configuration.configuration_type === 'Usage' && (
                                         <UsageServiceConfigPanel
                                           idPrefix={`${configId}-`}
+                                          currencyCode={contract.currency_code || 'USD'}
                                           configuration={isEditing ? editData : serviceConfig.typeConfig ?? {}}
                                           rateTiers={isEditing ? editData.rateTiers : serviceConfig.rateTiers}
                                           onConfigurationChange={updates => setEditServiceConfigs(current => ({
@@ -2434,7 +2598,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                                       {/* Bucket Configuration - Hourly and Usage services only */}
                                       {isEditing && !pricingOnly && (serviceConfig.configuration.configuration_type === 'Hourly' || serviceConfig.configuration.configuration_type === 'Usage') && (
-                                        <div className="col-span-2 pt-4 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                                        <div className="col-span-2 pt-field border-t border-dashed border-[rgb(var(--color-border-200))]">
                                           <SwitchWithLabel
                                             label={t('contractLines.bucket.enableTracking', {
                                               defaultValue: 'Enable bucket usage tracking',
@@ -2484,12 +2648,12 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                                       {/* Display bucket configuration in read-only mode */}
                                       {!isEditing && serviceConfig.bucketConfig && (
-                                        <div className="col-span-2 pt-4 border-t border-dashed border-[rgb(var(--color-border-200))]">
-                                          <div className="rounded-md border border-primary-100 bg-primary-50 p-4">
-                                            <p className="text-sm font-medium text-primary-900 mb-2">
-                                              {t('contractLines.bucket.title', { defaultValue: 'Bucket Configuration' })}
+                                        <div className="col-span-2 pt-field border-t border-dashed border-[rgb(var(--color-border-200))]">
+                                          <div className="rounded-md border border-primary-100 bg-primary-50 p-card">
+                                            <p className="text-sm font-medium text-primary-900 mb-head">
+                                              {t('contractLines.bucket.title', { defaultValue: 'Bucket configuration' })}
                                             </p>
-                                            <div className="text-sm text-primary-800 space-y-1">
+                                            <div className="text-sm text-primary-800 space-y-fact">
                                               {serviceConfig.bucketConfig.total_minutes && (
                                                 <p>
                                                   {t('contractLines.bucket.included', {
@@ -2510,7 +2674,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               {serviceConfig.bucketConfig.overage_rate && (
                                                 <p>
                                                   {t('contractLines.bucket.overageRate', {
-                                                    defaultValue: 'Overage Rate: {{rate}} per {{unit}}',
+                                                    defaultValue: 'Overage rate: {{rate}} per {{unit}}',
                                                     rate: formatRate(serviceConfig.bucketConfig.overage_rate),
                                                     unit: serviceConfig.configuration.configuration_type === 'Hourly'
                                                       ? t('contractLines.bucket.hour', { defaultValue: 'hour' })
@@ -2521,7 +2685,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               {serviceConfig.bucketConfig.billing_period && (
                                                 <p>
                                                   {t('contractLines.bucket.billingPeriod', {
-                                                    defaultValue: 'Billing Period: {{period}}',
+                                                    defaultValue: 'Billing period: {{period}}',
                                                     period: formatBillingFrequency(serviceConfig.bucketConfig.billing_period),
                                                   })}
                                                 </p>
@@ -2541,19 +2705,45 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       {serviceConfig.configuration.configuration_type === 'Fixed'
                                         && (serviceConfig.typeConfig?.pricing_basis === 'unit'
                                           || serviceConfig.service.item_kind === 'product') && (
-                                        <details className="pt-2">
+                                        <details className="pt-head">
                                           <summary className="cursor-pointer text-sm font-medium text-[rgb(var(--color-primary-700))]">
                                             {t('contractLines.recurringSchedule.openPanel', {
                                               defaultValue: 'Schedule recurring change & history',
                                             })}
                                           </summary>
-                                          <div className="mt-3">
+                                          <div className="mt-block">
                                             <RecurringUnitSchedulePanel
                                               contractLineId={line.contract_line_id}
                                               serviceId={serviceConfig.service.service_id}
                                               configId={serviceConfig.configuration.config_id}
                                               currencyCode={contract.currency_code || 'USD'}
                                               disabled={isSavingLine}
+                                              onScheduled={() => {
+                                                void refreshServicesForLine(line.contract_line_id);
+                                              }}
+                                            />
+                                          </div>
+                                        </details>
+                                      )}
+
+                                      {marketplaceSubscriptionsEnabled && clientContractId && (
+                                        <details className="pt-head">
+                                          <summary className="cursor-pointer text-sm font-medium text-[rgb(var(--color-primary-700))]">
+                                            {t('contractLines.marketplaceBinding.openPanel', {
+                                              defaultValue: 'Marketplace binding, pricing rules & impact preview',
+                                            })}
+                                          </summary>
+                                          <div className="mt-block">
+                                            <ContractItemMarketplacePanel
+                                              clientContractId={clientContractId}
+                                              contractLineId={line.contract_line_id}
+                                              serviceId={serviceConfig.service.service_id}
+                                              configId={serviceConfig.configuration.config_id}
+                                              disabled={isReadOnly || isSavingLine}
+                                              onApplied={() => {
+                                                void loadServicesForLine(line.contract_line_id, true);
+                                                onContractLinesChanged?.();
+                                              }}
                                             />
                                           </div>
                                         </details>
@@ -2577,7 +2767,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         />
                       ) : (
                       /* Line-level bucket pools (weighted-burn model). Not offered on Prepaid Block lines. */
-                      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-4">
+                      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-card">
                         <BucketPoolEditor
                           contractLineId={line.contract_line_id}
                           lineServices={services
@@ -2609,7 +2799,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             })}
           </div>
         )}
-      </Box>
+      </div>
 
       {!isReadOnly ? (
         <>
@@ -2620,7 +2810,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             onAdd={handleAddContractLines}
             currencyCode={contract.currency_code || 'USD'}
             clientId={clientId}
-            clientBillingCycle={clientBillingCycle}
+            clientBillingCycle={newLineSchedule?.billingCycle ?? null}
             isClientBillingCycleLoading={isClientScheduleLoading}
           />
 
@@ -2656,7 +2846,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         isConfirming={isResettingLine}
         title={t('contractLines.actions.resetToStandard', { defaultValue: 'Reset to standard' })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-text">
             <p>
               {t('contractLines.dialogs.confirmResetRate', {
                 defaultValue: 'Reset this line to the standard catalog rate? The stored custom rate will be removed.',
@@ -2675,7 +2865,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         id="reset-line-rate-to-standard-confirmation"
       />
-    </Card>
+    </BentoTile>
   );
 };
 

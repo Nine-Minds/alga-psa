@@ -72,7 +72,7 @@ const context = {
 };
 
 const CRM_ALL = { clientsCreate: true, clientsUpdate: true, contactsCreate: true, contactsUpdate: true, operationalOnly: false };
-const ASSETS_ALL = { assets: true, assetAudit: true };
+const ASSETS_ALL = { assets: true, assetAudit: true, assetsUpdate: true };
 
 const customTokens = (overrides: Record<string, string> = {}) => ({
   ...CUSTOM_THEME_PRESETS.forest.light,
@@ -116,6 +116,7 @@ describe('MobileCapabilitiesService', () => {
         projects: true,
         assets: true,
         assetAudit: false,
+        assetsUpdate: false,
         clientsCreate: false,
         clientsUpdate: false,
         contactsCreate: false,
@@ -175,6 +176,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities({ ...context, viaPrincipalUserId: 'delegating-user' });
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
     expect(result.features.projects).toBe(true);
   });
 
@@ -190,6 +192,7 @@ describe('MobileCapabilitiesService', () => {
       projects: false,
       assets: false,
       assetAudit: false,
+      assetsUpdate: false,
       dontNotifyCustomerDefault: false,
       ...CRM_ALL,
     });
@@ -207,6 +210,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(true);
     expect(result.features.assetAudit).toBe(true);
+    expect(result.features.assetsUpdate).toBe(true);
     expect(mocks.hasPermission).toHaveBeenCalledWith(user, 'asset', 'read', db);
     expect(mocks.hasPermission).toHaveBeenCalledWith(user, 'asset', 'update', db);
   });
@@ -220,6 +224,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(true);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('T002 leaves assetAudit off when asset read is missing but update is granted', async () => {
@@ -231,6 +236,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('T003 keeps assets and assetAudit off for an AlgaDesk tenant with asset permissions', async () => {
@@ -240,6 +246,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('reads the dont-notify-customer default from the tenant notification settings', async () => {

@@ -13,11 +13,22 @@ const actions = vi.hoisted(() => ({
   updateFormBehaviorConfig: vi.fn().mockResolvedValue({}),
 }));
 
+// S41: the builder and the mapping editor read `asset-checkout`; these specs run with it off (the default).
+const mockAssetCheckoutFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mockAssetCheckoutFlag.enabled, loading: false, error: null, resolved: true }),
+}));
+
 vi.mock('../actions', () => ({
   replaceServiceRequestFormSchemaAction: actions.replaceSchema,
   validateServiceRequestDefinitionForPublishAction: actions.validateForPublish,
   publishServiceRequestDefinitionAction: actions.publish,
   updateServiceRequestFormBehaviorConfigAction: actions.updateFormBehaviorConfig,
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -281,6 +292,40 @@ describe('Form Studio adding and saving', () => {
   });
 });
 
+describe('Form Studio Equipment field (S41, asset-checkout)', () => {
+  afterEach(() => {
+    mockAssetCheckoutFlag.enabled = false;
+  });
+
+  it('does not offer the Equipment element while asset-checkout is off', () => {
+    renderBuilder();
+    expect(document.getElementById('service-request-form-builder-add-email')).not.toBeNull();
+    expect(document.getElementById('service-request-form-builder-add-equipment')).toBeNull();
+  });
+
+  it('offers it, and adds it, while asset-checkout is on', async () => {
+    mockAssetCheckoutFlag.enabled = true;
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(canvasElement('full_name'));
+    await user.click(document.getElementById('service-request-form-builder-add-equipment')!);
+
+    await waitFor(() => expect(actions.replaceSchema).toHaveBeenCalled(), { timeout: 3000 });
+    const [, fields] = actions.replaceSchema.mock.calls.at(-1)!;
+    expect((fields as Array<{ key: string; type: string }>).find((field) => field.type === 'equipment')).toMatchObject({
+      key: 'equipment',
+      type: 'equipment',
+    });
+  });
+
+  it('keeps editing a form that already holds an Equipment field with the flag off', () => {
+    renderBuilder({
+      initialSchema: { fields: [{ key: 'laptop', type: 'equipment', label: 'Laptop', required: true }] },
+    });
+    expect(canvasElement('laptop')).not.toBeNull();
+  });
+});
+
 describe('Form Studio opening a definition', () => {
   it('adopts a legacy rule onto its element without counting that as an edit', async () => {
     const user = userEvent.setup();
@@ -529,5 +574,34 @@ describe('Form Studio publish', () => {
     expect(
       document.getElementById('service-request-form-builder-notice-detail')
     ).toHaveTextContent('Pick a category first');
+  });
+});
+
+describe('Form Studio date limits', () => {
+  const savedLimits = () =>
+    actions.replaceSchema.mock.calls.at(-1)?.[1].find((field: { key: string }) => field.key === 'start')?.validation;
+
+  it('stores a limit as yyyy-MM-dd, and an emptied one as no limit', async () => {
+    const user = userEvent.setup();
+    renderBuilder({
+      initialSchema: {
+        fields: [{ key: 'start', type: 'date', label: 'First day', validation: { maxDate: '2027-06-30' } }],
+      },
+    });
+    await user.click(canvasElement('start'));
+
+    const earliest = document.getElementById('service-request-form-builder-rule-minDate') as HTMLInputElement;
+    const latest = document.getElementById('service-request-form-builder-rule-maxDate') as HTMLInputElement;
+    expect(earliest.type).toBe('text');
+    expect(latest).toHaveValue('06/30/2027');
+
+    await user.click(earliest);
+    await user.keyboard('02/01/2026{Enter}');
+    await waitFor(() => expect(savedLimits()).toMatchObject({ minDate: '2026-02-01', maxDate: '2027-06-30' }), { timeout: 3000 });
+
+    await user.clear(latest);
+    await user.tab();
+    await waitFor(() => expect(savedLimits()?.maxDate || '').toBe(''), { timeout: 3000 });
+    expect(savedLimits().minDate).toBe('2026-02-01');
   });
 });

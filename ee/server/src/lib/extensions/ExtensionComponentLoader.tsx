@@ -12,8 +12,14 @@ export type ExtensionsProps = {};
 
 // Dynamic import will resolve to either the EE component or fall back gracefully
 // based on the webpack alias configuration (@ee points to ee/server/src or empty)
+// The list inside the "Manage" tab, where the page already has its edge and its title.
 export const DynamicExtensionsComponent = dynamic<ExtensionsProps>(
-  () => import('@product/settings-extensions/entry').then(mod => mod.Extensions as ComponentType<ExtensionsProps>),
+  () => import('@product/settings-extensions/entry').then(mod => {
+    const Extensions = mod.Extensions as ComponentType<{ embedded?: boolean }>;
+    return function ExtensionsInTab() {
+      return <Extensions embedded />;
+    };
+  }),
   { 
     ssr: false,
     loading: () => <div>Loading extensions...</div>

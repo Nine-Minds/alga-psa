@@ -30,6 +30,10 @@ beforeEach(() => {
       let values = [...(rows[table] ?? [])];
       const query: any = {
         where(filter: Record<string, unknown> | Function) { if (typeof filter === 'function') { values = values.filter((row) => !row.is_from_itil_standard); return query; } values = values.filter((row) => Object.entries(filter).every(([key, value]) => row[key] === value)); return query; },
+        whereIn(column: string, allowed: unknown[]) { values = values.filter((row) => allowed.includes(row[column])); return query; },
+        async distinct(column: string) {
+          return Array.from(new Set(values.map((row) => row[column])), (value) => ({ [column]: value }));
+        },
         whereRaw(sql: string) { if (/coalesce/i.test(sql)) values = values.filter((row) => !row.is_from_itil_standard); return query; },
         select() { return query; }, orderBy() { return query; },
         first() { return Promise.resolve(values[0]); }, update: mock.update,
@@ -64,7 +68,7 @@ describe('board configuration server boundary', () => {
     { defaultSubcategoryId: 'child-b' }, { categoryMapping: { Support: { categoryId: 'ca' } } },
     { categoryMapping: { Support: { categoryId: 'cb', subcategoryId: 'ca' } } }, { boardId: 'missing' },
   ])('rejects stale/crafted choices before persistence: %j', async (patch) => {
-    await expect(saveMigrationConfiguration('job', { tickets: { ...configuration(), ...patch } })).rejects.toThrow();
+    await expect(saveMigrationConfiguration('job', { tickets: { ...configuration(), ...patch } })).rejects.toThrow(/^BOARD_/);
     expect(mock.update).not.toHaveBeenCalled();
   });
   it('preflight blocks a saved cross-board selection even if it bypassed save', async () => {

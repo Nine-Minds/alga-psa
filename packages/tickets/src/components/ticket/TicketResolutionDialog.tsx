@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { PartialBlock } from "@blocknote/core";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
@@ -52,6 +53,7 @@ interface TicketResolutionDialogProps {
   currentUserId?: string | null;
   statusOptions: { value: string; label: string }[];
   isSubmitting?: boolean;
+  warning?: string | null;
   /** Ticket client, used to suggest its contacts in Cc/Bcc. */
   clientId?: string | null;
   /**
@@ -94,6 +96,7 @@ export default function TicketResolutionDialog({
   currentUserId,
   statusOptions,
   isSubmitting = false,
+  warning,
   clientId,
   allowEmailRecipients = false,
   onClose,
@@ -195,7 +198,7 @@ export default function TicketResolutionDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id={`${id}-cancel`}
         type="button"
@@ -240,8 +243,13 @@ export default function TicketResolutionDialog({
         footer={footer}
       >
         <DialogContent>
-          <form id={formId} className="space-y-4" onSubmit={handleSubmit}>
-            <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
+          {warning && (
+            <Alert id={`${id}-open-email-warning`} variant="warning">
+              <AlertDescription>{warning}</AlertDescription>
+            </Alert>
+          )}
+          <form id={formId} className="space-y-field" onSubmit={handleSubmit}>
+            <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
               {t(
                 "info.closeTicketResolutionPrompt",
                 "Choose a close status. Add a resolution, or leave it blank to close without one.",
@@ -250,7 +258,7 @@ export default function TicketResolutionDialog({
             {/* Two columns: the status picker and the Internal switch each need
                 well under a full line, and the dialog stays short enough to
                 read without scrolling. */}
-            <div className="grid grid-cols-1 items-start gap-x-3 gap-y-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-x-field gap-y-field sm:grid-cols-2">
               <CustomSelect
                 id={`${id}-status`}
                 label={t("conversation.closeStatus", "Close status")}
@@ -271,7 +279,7 @@ export default function TicketResolutionDialog({
                 />
               ) : (
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Switch
                       id={`${id}-internal-toggle`}
                       checked={isInternal}
@@ -279,10 +287,10 @@ export default function TicketResolutionDialog({
                       disabled={isSubmitting}
                     />
                     <Label htmlFor={`${id}-internal-toggle`}>
-                      {t("info.markResolutionInternal", "Mark as Internal")}
+                      {t("info.markResolutionInternal", "Mark as internal")}
                     </Label>
                   </div>
-                  <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+                  <p className="mt-help text-xs text-[rgb(var(--color-text-600))]">
                     {t(
                       "info.markResolutionInternalHelper",
                       "An internal resolution stays out of the client portal and is left out of the close email.",
@@ -309,7 +317,7 @@ export default function TicketResolutionDialog({
                 fallback={
                   <RichTextEditorSkeleton
                     height="200px"
-                    title={t("conversation.commentEditor", "Comment Editor")}
+                    title={t("conversation.commentEditor", "Comment editor")}
                   />
                 }
               >
@@ -354,15 +362,15 @@ export default function TicketResolutionDialog({
         onCancel={uploadSession.keepDraftClipboardImages}
         title={t(
           "conversation.clipboardDraftCancelTitle",
-          "Pasted Images Detected",
+          "Pasted images detected",
         )}
         message={t(
           "conversation.clipboardDraftCancelMessage",
           "This draft includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?",
         )}
-        confirmLabel={t("conversation.deleteUploadedImages", "Delete Images")}
-        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep Images")}
-        cancelLabel={t("common.continueEditing", "Continue Editing")}
+        confirmLabel={t("conversation.deleteUploadedImages", "Delete images")}
+        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep images")}
+        cancelLabel={t("common.continueEditing", "Continue editing")}
         isConfirming={uploadSession.isDeletingDraftImages}
       />
     </>

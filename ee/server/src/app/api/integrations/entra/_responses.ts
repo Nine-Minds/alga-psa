@@ -23,6 +23,18 @@ export function badRequest(error: string): NextResponse {
   );
 }
 
+export function conflict(error: string, code?: string, data?: unknown): NextResponse {
+  return NextResponse.json(
+    {
+      success: false,
+      error,
+      ...(code ? { code } : {}),
+      ...(data !== undefined ? { data } : {}),
+    },
+    { status: 409 }
+  );
+}
+
 export async function parseJsonBody(request: Request): Promise<Record<string, unknown>> {
   try {
     return await request.json();

@@ -26,4 +26,15 @@ describe('NextAuth client portal SSO contract', () => {
     expect(source).toContain('store.delete(CLIENT_PORTAL_SSO_RESOLUTION_COOKIE);');
     expect(source).toContain('await clearClientPortalSsoStateCookies();');
   });
+
+  it('F033/F035: ensureOAuthAccountLink scopes forward-link guard to Microsoft, blocks unbound client sign-in, and preserves clientId/contactId through signIn and jwt', () => {
+    expect(source).toContain("normalizedProvider === 'microsoft' &&");
+    expect(source).toContain("typeof registry.listOAuthAccountLinksForUser === 'function'");
+    expect(source).toContain("console.warn('[oauth] user already linked to a different provider account'");
+    expect(source).toContain("if (normalizedProvider === 'microsoft' && user.user_type === 'client')");
+    expect(source).toContain('clientId: user.clientId,');
+    expect(source).toContain('contactId: user.contactId,');
+    expect(source).toContain('token.clientId = extendedUser.clientId;');
+    expect(source).toContain('token.contactId = extendedUser.contactId;');
+  });
 });

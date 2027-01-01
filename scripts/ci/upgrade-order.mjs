@@ -32,6 +32,7 @@ import knex from 'knex';
 
 import { assertN1, snapshotSchema } from '../lib/n1-schema.mjs';
 import { classifySmokeFailure, environmentMessages } from '../lib/smoke-failure.mjs';
+import { prepareReleaseNodeModules } from '../lib/upgrade-release-deps.mjs';
 import { prepareUpgradeSchema } from '../lib/upgrade-schema-source.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -240,7 +241,8 @@ async function runSmoke({ work, baseSha, pr, database }) {
   const release = path.join(work, 'release');
   fs.mkdirSync(release);
   execFileSync('sh', ['-c', `git archive ${baseSha} | tar -x -C ${JSON.stringify(release)}`], { cwd: root, maxBuffer: 1 << 28 });
-  fs.symlinkSync(path.join(root, 'node_modules'), path.join(release, 'node_modules'));
+  const deps = prepareReleaseNodeModules({ releaseDir: release, rootDir: root });
+  if (deps.mode === 'install') log(`installed baseline dependencies for ${baseSha} (package-lock.json differs from HEAD)`);
   const missing = list.tests.filter((t) => !fs.existsSync(path.join(release, t)));
   if (missing.length) throw new GateError(`smoke list names tests that do not exist at ${baseSha} (config error, not a compatibility failure): ${missing.join(', ')}`);
   log(`smoke: ${list.tests.length} baseline suites against the PR schema`);

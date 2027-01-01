@@ -3,7 +3,7 @@
 import { Card } from "@alga-psa/ui/components/Card";
 import { Input } from "@alga-psa/ui/components/Input";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
-import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { useState, useEffect } from 'react';
 import { getClientProfile, updateClientProfile, type IClientProfile } from "@alga-psa/client-portal/actions";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -23,7 +23,6 @@ const isReturnedActionError = (
 
 export default function ProfileSection() {
   const { t: tProfile } = useTranslation('client-portal');
-  const { t: tCommon } = useTranslation('common');
   const [profile, setProfile] = useState<IClientProfile>({
     name: '',
     email: '',
@@ -152,16 +151,16 @@ export default function ProfileSection() {
   };
 
   if (isLoading) {
-    return <div className="text-center py-8">{tProfile('profile.messages.loading', 'Loading profile...')}</div>;
+    return <div className="text-center py-empty">{tProfile('profile.messages.loading', 'Loading profile...')}</div>;
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      <Card className="p-6">
-        <div className="space-y-6">
+      <Card className="p-card">
+        <div className="space-y-field">
           <div>
-            <label htmlFor="name" className="block text-sm font-medium mb-1">
-              {tProfile('clientSettings.fields.clientName', 'Client Name')} *
+            <label htmlFor="name" className="block text-sm font-medium mb-label">
+              {tProfile('clientSettings.fields.clientName', 'Client name')} *
             </label>
             <Input
               id="name"
@@ -175,13 +174,13 @@ export default function ProfileSection() {
               className={validationErrors.name ? 'border-red-500' : ''}
             />
             {validationErrors.name && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.name}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.name}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-1">
-              {tProfile('profile.fields.email', 'Email Address')} *
+            <label htmlFor="email" className="block text-sm font-medium mb-label">
+              {tProfile('profile.fields.email', 'Email address')} *
             </label>
             <Input
               id="email"
@@ -196,13 +195,13 @@ export default function ProfileSection() {
               className={validationErrors.email ? 'border-red-500' : ''}
             />
             {validationErrors.email && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.email}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.email}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="phone" className="block text-sm font-medium mb-1">
-              {tProfile('profile.fields.phone', 'Phone Number')}
+            <label htmlFor="phone" className="block text-sm font-medium mb-label">
+              {tProfile('profile.fields.phone', 'Phone number')}
             </label>
             <Input
               id="phone"
@@ -216,12 +215,12 @@ export default function ProfileSection() {
               className={validationErrors.phone ? 'border-red-500' : ''}
             />
             {validationErrors.phone && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.phone}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.phone}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="address" className="block text-sm font-medium mb-1">
+            <label htmlFor="address" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.address', 'Address')}
             </label>
             <Input
@@ -236,12 +235,12 @@ export default function ProfileSection() {
               className={validationErrors.address ? 'border-red-500' : ''}
             />
             {validationErrors.address && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.address}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.address}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium mb-1">
+            <label htmlFor="notes" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.notes', 'Notes')}
             </label>
             <TextArea
@@ -260,17 +259,7 @@ export default function ProfileSection() {
             <p className="text-sm text-green-500">{successMessage}</p>
           )}
 
-          <div className="flex justify-end">
-            <Button
-              id="save-profile-button"
-              type="submit"
-              disabled={isSaving}
-            >
-              {isSaving
-                ? tCommon('status.saving', 'Saving...')
-                : tProfile('profile.actions.save', 'Save Changes')}
-            </Button>
-          </div>
+          <FormActions id="profile" saveId="save-profile-button" mode="edit" isSaving={isSaving} />
         </div>
       </Card>
     </form>

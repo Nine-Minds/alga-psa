@@ -31,7 +31,7 @@ describe('BillingTimingField', () => {
 
   it.each(['Hourly', 'Usage'])('%s lines show read-only "In Arrears" with the help line', (lineType) => {
     render(<BillingTimingField lineType={lineType} value="advance" onChange={vi.fn()} id="t" />);
-    expect(screen.getByText('In Arrears')).toBeInTheDocument();
+    expect(screen.getByText('In arrears')).toBeInTheDocument();
     expect(screen.getByText(HELP)).toBeInTheDocument();
     expect(screen.queryByTestId('t')).not.toBeInTheDocument();
   });
@@ -66,13 +66,13 @@ describe('BillingTimingField', () => {
     expect(screen.getByTestId('t')).toHaveAttribute('data-value', 'arrears');
     fireEvent.click(screen.getByText(/Use contract default/));
     expect(onInherit).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText(/In Advance/));
+    fireEvent.click(screen.getByText(/In advance/));
     expect(onChange).toHaveBeenCalledWith('advance');
   });
 
   it('hourly lines stay read-only even with allowInherit', () => {
     render(<BillingTimingField lineType="Hourly" value={undefined} onChange={vi.fn()} allowInherit id="t" />);
-    expect(screen.getByText('In Arrears')).toBeInTheDocument();
+    expect(screen.getByText('In arrears')).toBeInTheDocument();
     expect(screen.queryByTestId('t')).not.toBeInTheDocument();
   });
 });

@@ -29,7 +29,9 @@ export async function getExperimentalFeaturesForTenant(
   const features: ExperimentalFeatures = raw && typeof raw === 'object'
     ? { aiAssistant: (raw as Record<string, unknown>).aiAssistant === true }
     : { ...DEFAULT_EXPERIMENTAL_FEATURES };
-  if (!(await featureFlags.isEnabled(AI_ASSISTANT_ACTIVATION_FLAG, {
+  // The feature needs both the stored setting and the rollout flag, so a tenant that has not enabled it
+  // never pays for the (possibly remote) flag evaluation.
+  if (features.aiAssistant && !(await featureFlags.isEnabled(AI_ASSISTANT_ACTIVATION_FLAG, {
     tenantId: tenant,
     userId: user?.user_id,
   }))) features.aiAssistant = false;

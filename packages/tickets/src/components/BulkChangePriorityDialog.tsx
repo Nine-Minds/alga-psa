@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
@@ -58,17 +58,17 @@ export default function BulkChangePriorityDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.priority.dialogTitle', 'Change Priority for Selected Tickets')}
+      title={t('bulk.priority.dialogTitle', 'Change priority for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.priority.failedHeading', 'Priority could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -78,10 +78,10 @@ export default function BulkChangePriorityDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('bulk.priority.message', 'Set the priority for {{count}} selected ticket(s):', { count: ticketCount })}
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <PrioritySelect
             id={`${idPrefix}-picker`}
             options={options}
@@ -91,7 +91,7 @@ export default function BulkChangePriorityDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
@@ -99,7 +99,7 @@ export default function BulkChangePriorityDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -108,10 +108,10 @@ export default function BulkChangePriorityDialog({
               ? t('bulk.priority.submitting', 'Updating...')
               : t('bulk.priority.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

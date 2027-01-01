@@ -42,6 +42,17 @@ function balancedPartition(sorted, total, weights) {
   return shards.map(shard => shard.sort());
 }
 
+// The producer records the entire inventory as well as its own partition.
+// Local runs without a matrix keep the original unpartitioned selection.
+export function planTestPartition(candidates, shard) {
+  if (shard === undefined) return { files: candidates, selection: { mode: 'full', filters: [] } };
+  if (!/^[1-9]\d*\/[1-9]\d*$/.test(shard)) throw new Error('Invalid test shard');
+  const [index, total] = shard.split('/').map(Number);
+  const allFiles = [...candidates].sort();
+  return { files: partitionTestFiles(allFiles, index, total),
+    selection: { mode: 'partition', shard: { index, total }, allFiles, filters: [] } };
+}
+
 export function reconcileTestShards({ shards, suite, revision, mode, total, jobResult = 'success', weights = null }) {
   const failures = [];
   // Uploaded JSON is not guaranteed to have the producer's types. Reject its

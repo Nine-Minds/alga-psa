@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -230,7 +233,7 @@ export function SalesOrderDetail({
     setUnitSearch('');
     setCandidates([]);
     setSelectedUnits(new Set());
-    if (line.is_serialized) {
+    if (line.track_stock && line.is_serialized) {
       setCandidatesLoading(true);
       try {
         const units = await listFulfillmentCandidateUnits(line.so_line_id);
@@ -266,7 +269,7 @@ export function SalesOrderDetail({
     if (!fulfillLine || busy) return;
     const line = fulfillLine;
     let input: Parameters<FulfillAndInvoiceFn>[1];
-    if (line.is_serialized) {
+    if (line.track_stock && line.is_serialized) {
       if (selectedUnits.size === 0) {
         toast.error(t('salesOrders.selectUnit', 'Select at least one unit.'));
         return;
@@ -284,7 +287,10 @@ export function SalesOrderDetail({
         toast.error(t('salesOrders.onlyRemaining', 'Only {{remaining}} remaining on this line.', { remaining }));
         return;
       }
-      input = { quantity: qty, ...(fulfillLocation ? { location_id: fulfillLocation } : {}) };
+      input = {
+        quantity: qty,
+        ...(line.track_stock && fulfillLocation ? { location_id: fulfillLocation } : {}),
+      };
     }
 
     setBusy(`fulfill:${line.so_line_id}`);
@@ -540,16 +546,16 @@ export function SalesOrderDetail({
     <Dialog
       isOpen={soId !== null}
       onClose={onClose}
-      title={so ? t('salesOrders.detailTitle', 'Sales Order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales Order')}
+      title={so ? t('salesOrders.detailTitle', 'Sales order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales order')}
       id="sales-order-detail-dialog"
       className="max-w-4xl"
     >
-      <div className="space-y-4 p-1" id="sales-order-detail">
+      <div className="space-y-block" id="sales-order-detail">
         {loading && !so && <p className="text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>}
         {so && (
           <>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-toolbar">
                 {statusVariant && (
                   <Badge variant={statusVariant} size="sm">
                     {statusLabel(so.status)}
@@ -578,7 +584,7 @@ export function SalesOrderDetail({
                   )}
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {so.status === 'confirmed' && (
                   <Button
                     id="so-detail-reopen"
@@ -623,13 +629,13 @@ export function SalesOrderDetail({
             <table className="w-full text-sm" id="so-detail-lines">
               <thead>
                 <tr className="text-left text-gray-500 border-b">
-                  <th className="py-2 pr-2 font-medium">{t('salesOrders.lineColumns.product', 'Product')}</th>
-                  <th className="py-2 px-2 font-medium text-right">{t('salesOrders.lineColumns.ordered', 'Ordered')}</th>
-                  <th className="py-2 px-2 font-medium text-right">{t('salesOrders.lineColumns.fulfilled', 'Fulfilled')}</th>
-                  <th className="py-2 px-2 font-medium text-right">{t('salesOrders.lineColumns.invoiced', 'Invoiced')}</th>
-                  <th className="py-2 px-2 font-medium text-right">{t('salesOrders.lineColumns.unitPrice', 'Unit price')}</th>
-                  <th className="py-2 px-2 font-medium">{t('salesOrders.lineColumns.availability', 'Availability')}</th>
-                  <th className="py-2 pl-2" />
+                  <th className="py-list-row pr-2 font-medium">{t('salesOrders.lineColumns.product', 'Product')}</th>
+                  <th className="py-list-row px-2 font-medium text-right">{t('salesOrders.lineColumns.ordered', 'Ordered')}</th>
+                  <th className="py-list-row px-2 font-medium text-right">{t('salesOrders.lineColumns.fulfilled', 'Fulfilled')}</th>
+                  <th className="py-list-row px-2 font-medium text-right">{t('salesOrders.lineColumns.invoiced', 'Invoiced')}</th>
+                  <th className="py-list-row px-2 font-medium text-right">{t('salesOrders.lineColumns.unitPrice', 'Unit price')}</th>
+                  <th className="py-list-row px-2 font-medium">{t('salesOrders.lineColumns.availability', 'Availability')}</th>
+                  <th className="py-list-row pl-2" />
                 </tr>
               </thead>
               <tbody>
@@ -638,7 +644,7 @@ export function SalesOrderDetail({
                   const remaining = remainingOf(line);
                   return (
                     <tr key={line.so_line_id} className="border-b last:border-0 align-middle">
-                      <td className="py-2 pr-2">
+                      <td className="py-list-row pr-2">
                         <div className="font-medium">{line.service_name || line.service_id}</div>
                         <div className="text-xs text-gray-500">
                           {line.sku || ''}
@@ -649,13 +655,13 @@ export function SalesOrderDetail({
                           )}
                         </div>
                       </td>
-                      <td className="py-2 px-2 text-right tabular-nums">{Number(line.quantity_ordered)}</td>
-                      <td className="py-2 px-2 text-right tabular-nums">{Number(line.quantity_fulfilled ?? 0)}</td>
-                      <td className="py-2 px-2 text-right tabular-nums">{Number(line.quantity_invoiced ?? 0)}</td>
-                      <td className="py-2 px-2 text-right tabular-nums">
+                      <td className="py-list-row px-2 text-right tabular-nums">{Number(line.quantity_ordered)}</td>
+                      <td className="py-list-row px-2 text-right tabular-nums">{Number(line.quantity_fulfilled ?? 0)}</td>
+                      <td className="py-list-row px-2 text-right tabular-nums">{Number(line.quantity_invoiced ?? 0)}</td>
+                      <td className="py-list-row px-2 text-right tabular-nums">
                         {line.unit_price == null ? t('common.emptyValue', '—') : money(line.unit_price, so.currency_code)}
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-list-row px-2">
                         {bo?.backordered ? (
                           <Badge variant="error" size="sm">
                             {t('salesOrders.backorderBadge', 'Backorder {{shortfall}}', { shortfall: bo.shortfall })}
@@ -666,7 +672,7 @@ export function SalesOrderDetail({
                           <span className="text-xs text-gray-400">{t('common.emptyValue', '—')}</span>
                         )}
                       </td>
-                      <td className="py-2 pl-2 text-right">
+                      <td className="py-list-row pl-2 text-right">
                         {line.fulfillment_type === 'drop_ship' && remaining > 0 && (line.drop_ship_po_number ? canFulfill : canProcure) && (
                           line.drop_ship_po_number ? (
                             <div className="inline-flex flex-col items-end gap-0.5">
@@ -683,15 +689,14 @@ export function SalesOrderDetail({
                             </div>
                           ) : (
                             // No vendor PO yet — confirming would dead-end, so offer creation instead.
-                            <Button
+                            <CreateButton
                               id={`so-line-create-dropship-po-${line.so_line_id}`}
                               variant="outline"
                               size="sm"
                               disabled={busy !== null}
                               onClick={() => openCreatePo(line)}
-                            >
-                              {t('salesOrders.actions.createDropShipPo', 'Create drop-ship PO')}
-                            </Button>
+                              label={t('salesOrders.actions.createDropShipPo', 'Add drop-ship PO')}
+                            />
                           )
                         )}
                         {line.track_stock && (
@@ -704,7 +709,7 @@ export function SalesOrderDetail({
                             {t('salesOrders.actions.printLabel', 'Print label')}
                           </Button>
                         )}
-                        {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && line.track_stock && (
+                        {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && (
                           <Button
                             id={`so-line-fulfill-${line.so_line_id}`}
                             size="sm"
@@ -727,16 +732,16 @@ export function SalesOrderDetail({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-gray-500 border-b">
-                      <th className="py-2 pr-2 font-medium">{t('salesOrders.invoiceColumns.invoice', 'Invoice')}</th>
-                      <th className="py-2 px-2 font-medium">{t('common.status', 'Status')}</th>
-                      <th className="py-2 px-2 font-medium text-right">{t('salesOrders.invoiceColumns.amount', 'Amount')}</th>
-                      <th className="py-2 pl-2 font-medium">{t('salesOrders.invoiceColumns.created', 'Created')}</th>
+                      <th className="py-list-row pr-2 font-medium">{t('salesOrders.invoiceColumns.invoice', 'Invoice')}</th>
+                      <th className="py-list-row px-2 font-medium">{t('common.status', 'Status')}</th>
+                      <th className="py-list-row px-2 font-medium text-right">{t('salesOrders.invoiceColumns.amount', 'Amount')}</th>
+                      <th className="py-list-row pl-2 font-medium">{t('salesOrders.invoiceColumns.created', 'Created')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {invoices.map((inv) => (
                       <tr key={inv.invoice_id} className="border-b last:border-0">
-                        <td className="py-2 pr-2">
+                        <td className="py-list-row pr-2">
                           <a
                             id={`so-detail-invoice-${inv.invoice_id}`}
                             href={`/msp/invoices/${inv.invoice_id}`}
@@ -745,11 +750,11 @@ export function SalesOrderDetail({
                             {inv.invoice_number || inv.invoice_id}
                           </a>
                         </td>
-                        <td className="py-2 px-2">{inv.status || t('common.emptyValue', '—')}</td>
-                        <td className="py-2 px-2 text-right tabular-nums">
+                        <td className="py-list-row px-2">{inv.status || t('common.emptyValue', '—')}</td>
+                        <td className="py-list-row px-2 text-right tabular-nums">
                           {inv.total_amount == null ? t('common.emptyValue', '—') : money(inv.total_amount, inv.currency_code || so.currency_code)}
                         </td>
-                        <td className="py-2 pl-2 text-gray-500">
+                        <td className="py-list-row pl-2 text-gray-500">
                           {inv.created_at ? new Date(inv.created_at).toLocaleDateString() : t('common.emptyValue', '—')}
                         </td>
                       </tr>
@@ -761,11 +766,11 @@ export function SalesOrderDetail({
           </>
         )}
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button id="so-detail-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
 
       {/* Product labels for an outgoing line. The "For" line is off in every shipped template; a tenant
@@ -797,7 +802,7 @@ export function SalesOrderDetail({
         id="so-fulfill-dialog"
       >
         {fulfillLine && (
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             <p className="text-sm text-gray-500">
               {t('salesOrders.fulfillDialog.remaining', '{{remaining}} of {{ordered}} remaining.', {
                 remaining: remainingOf(fulfillLine),
@@ -805,13 +810,13 @@ export function SalesOrderDetail({
               })}
             </p>
 
-            {fulfillLine.is_serialized ? (
+            {fulfillLine.track_stock && fulfillLine.is_serialized ? (
               <div className="space-y-2">
                 {fulfillLine.creates_asset_on_delivery && (
                   <div>
                     <label
                       htmlFor="so-fulfill-asset-ownership"
-                      className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                      className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
                     >
                       {t('salesOrders.fulfillDialog.assetOwnership', 'Asset ownership')}
                     </label>
@@ -832,7 +837,7 @@ export function SalesOrderDetail({
                   value={unitSearch}
                   onChange={(e) => setUnitSearch(e.target.value)}
                   onClear={() => setUnitSearch('')}
-                  className="w-full h-9 text-sm"
+                  className="w-full text-sm"
                 />
                 {candidatesLoading && (
                   <p className="text-sm text-gray-500">{t('salesOrders.fulfillDialog.loadingUnits', 'Loading units…')}</p>
@@ -840,19 +845,19 @@ export function SalesOrderDetail({
                 {!candidatesLoading && filteredCandidates.length === 0 && (
                   <p className="text-sm text-gray-500">{t('salesOrders.fulfillDialog.noUnits', 'No available units.')}</p>
                 )}
-                <div className="max-h-64 overflow-y-auto space-y-1" id="so-fulfill-unit-list">
+                <div className="max-h-64 overflow-y-auto space-y-fact" id="so-fulfill-unit-list">
                   {filteredCandidates.map((u) => (
                     <label
                       key={u.unit_id}
-                      className="flex items-center gap-2 rounded border px-2 py-1.5 text-sm cursor-pointer"
+                      className="flex items-center gap-toolbar rounded border px-2 py-1.5 text-sm cursor-pointer"
                     >
                       <Checkbox
                         id={`so-fulfill-unit-${u.unit_id}`}
                         checked={selectedUnits.has(u.unit_id)}
                         onChange={() => toggleUnit(u.unit_id)}
                       />
-                      <span className="font-mono">{u.serial_number || u.unit_id}</span>
-                      {u.mac_address && <span className="text-xs text-gray-500 font-mono">{u.mac_address}</span>}
+                      <span className="font-identifier">{u.serial_number || u.unit_id}</span>
+                      {u.mac_address && <span className="text-xs text-gray-500 font-identifier">{u.mac_address}</span>}
                       <span className="text-xs text-gray-500 ml-auto">{u.location_name || ''}</span>
                       {u.allocated_to_this_line && (
                         <Badge variant="success" size="sm">
@@ -885,30 +890,38 @@ export function SalesOrderDetail({
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                <Input
+              <div className="space-y-field">
+                <NumericInput
                   id="so-fulfill-quantity"
                   label={t('common.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={remainingOf(fulfillLine)}
-                  value={fulfillQty}
-                  onChange={(e) => setFulfillQty(e.target.value)}
+                  value={textToNumber(fulfillQty)}
+                  onChange={(value) => setFulfillQty(numberToText(value))}
                 />
-                <CustomSelect
-                  id="so-fulfill-location"
-                  label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}
-                  options={locationOptions}
-                  value={fulfillLocation}
-                  onValueChange={setFulfillLocation}
-                />
-                <p className="text-xs text-gray-500">
-                  {t('salesOrders.fulfillDialog.shortStockNote', 'Short stock warns but never blocks — consistent with materials auto-bill.')}
-                </p>
+                {fulfillLine.track_stock ? (
+                  <>
+                    <CustomSelect
+                      id="so-fulfill-location"
+                      label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}
+                      options={locationOptions}
+                      value={fulfillLocation}
+                      onValueChange={setFulfillLocation}
+                    />
+                    <p className="text-xs text-gray-500">
+                      {t('salesOrders.fulfillDialog.shortStockNote', 'Short stock warns but never blocks — consistent with materials auto-bill.')}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('salesOrders.fulfillDialog.nonStockNote', 'This item does not track inventory, so no stock is consumed.')}
+                  </p>
+                )}
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button id="so-fulfill-cancel" variant="outline" onClick={() => setFulfillLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -917,7 +930,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.fulfilling', 'Fulfilling…')
                   : t('salesOrders.actions.fulfill', 'Fulfill')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
@@ -936,7 +949,7 @@ export function SalesOrderDetail({
         id="so-dropship-dialog"
       >
         {dropShipLine && (
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             {dropShipLine.is_serialized ? (
               <div className="space-y-2">
                 <p className="text-sm text-gray-500">
@@ -981,14 +994,13 @@ export function SalesOrderDetail({
                     </div>
                   </div>
                 ))}
-                <Button
+                <CreateButton
                   id="so-dropship-add-serial"
                   variant="outline"
                   size="sm"
                   onClick={() => setSerialRows((rows) => [...rows, { serial_number: '', mac_address: '' }])}
-                >
-                  {t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
-                </Button>
+                  label={t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
+                />
               </div>
             ) : (
               <p className="text-sm text-gray-500">
@@ -998,7 +1010,7 @@ export function SalesOrderDetail({
               </p>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button id="so-dropship-cancel" variant="outline" onClick={() => setDropShipLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -1007,7 +1019,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.confirming', 'Confirming…')
                   : t('salesOrders.actions.confirmShipment', 'Confirm shipment')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
@@ -1026,7 +1038,7 @@ export function SalesOrderDetail({
         id="so-create-dropship-po-dialog"
       >
         {createPoLine && (
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             <p className="text-sm text-gray-500">
               {t('salesOrders.createPoDialog.note', 'Orders the line\'s full quantity ({{quantity}}) from the vendor, shipped straight to the client. Once the vendor ships, use "Confirm shipment" to mark the line fulfilled.', {
                 quantity: Number(createPoLine.quantity_ordered),
@@ -1040,7 +1052,7 @@ export function SalesOrderDetail({
               onValueChange={setCreatePoVendorId}
               options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
             />
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button id="so-create-dropship-po-cancel" variant="outline" onClick={() => setCreatePoLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -1049,7 +1061,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.creating', 'Creating…')
                   : t('salesOrders.actions.createPo', 'Create PO')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

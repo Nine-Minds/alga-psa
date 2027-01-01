@@ -70,6 +70,12 @@ const LOCALIZED = {
     intro: 'Um novo ticket foi registrado no quadro <strong>{{ticket.board}}</strong> para <strong>{{ticket.clientName}}</strong>. Você está recebendo esta mensagem por causa de uma regra de notificação deste quadro.',
     textHeader: 'Novo ticket em {{ticket.board}} para {{ticket.clientName}}',
   },
+  af: {
+    subject: 'Nuwe ondersteuningskaartjie op {{ticket.board}} • {{ticket.title}} ({{ticket.priority}})',
+    headerLabel: 'Nuwe ondersteuningskaartjie op die bord',
+    intro: '’n Nuwe ondersteuningskaartjie is op die bord <strong>{{ticket.board}}</strong> vir <strong>{{ticket.clientName}}</strong> aangeteken. U ontvang hierdie boodskap weens ’n kennisgewingreël vir hierdie bord.',
+    textHeader: 'Nuwe ondersteuningskaartjie op {{ticket.board}} vir {{ticket.clientName}}',
+  },
   sv: {
     subject: 'Nytt ärende på {{ticket.board}} • {{ticket.title}} ({{ticket.priority}})',
     headerLabel: 'Nytt ärende på tavlan',

@@ -38,6 +38,10 @@ const TEMPLATES = [
         title: 'Estoque baixo em {{locationName}}',
         message: '{{productCount}} produto(s) em {{locationName}} estão no ponto de reposição ou abaixo dele: {{summary}}',
       },
+      af: {
+        title: 'Lae voorraad by {{locationName}}',
+        message: 'Aantal produkte by {{locationName}} met voorraad op of onder die herbestelpunt: {{productCount}}. {{summary}}',
+      },
       sv: {
         title: 'Lågt lagerbestånd på {{locationName}}',
         message: 'Produkter på {{locationName}} med lagersaldo vid eller under beställningspunkten ({{productCount}}): {{summary}}',
@@ -79,6 +83,10 @@ const TEMPLATES = [
       pt: {
         title: 'Pedido de compra {{poNumber}} recebido',
         message: '{{receivedLineCount}} linha(s) recebida(s) de {{vendorName}}.',
+      },
+      af: {
+        title: 'Aankoopbestelling {{poNumber}} ontvang',
+        message: 'Aantal bestelreëls wat van {{vendorName}} ontvang is: {{receivedLineCount}}.',
       },
       sv: {
         title: 'Inköpsorder {{poNumber}} mottagen',

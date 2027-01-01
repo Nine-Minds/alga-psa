@@ -19,6 +19,10 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: (db: Knex, fn: (trx: Knex) => unknown) => fn(db),
   resolveEffectiveTimeZone: async () => 'UTC',
 }));
+// The ghost-ticket client narrowing this dashboard's tile applies is exercised by its own report/action
+// tests; this file is about vendor-return authorization, so the dependency is a no-op (nothing narrows)
+// rather than a hand-rolled fake of bundle/authorization-subject resolution.
+vi.mock('@alga-psa/inventory/lib/ghostUsageScope', () => ({ ghostTicketNarrowing: async () => undefined }));
 vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
   createAssetReadContext: async () => ({}),
   filterReadableAssets: mocks.filterReadableAssets,

@@ -356,7 +356,8 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
 
       const comment = await service.addComment(sheet.id, createTimeSheetCommentSchema.parse({ comment: 'FYI' }), ctx);
 
-      expect(await commentsFor(sheet.id)).toMatchObject([{ comment: 'FYI', user_id: context.userId, is_approver: true }]);
+      // Even for a caller holding time_sheet:approve, a comment on one's own sheet is not an approver's.
+      expect(await commentsFor(sheet.id)).toMatchObject([{ comment: 'FYI', user_id: context.userId, is_approver: false }]);
       const parsed = timeSheetCommentResponseSchema.parse(wire(comment));
       expect(parsed.comment).toBe('FYI');
       expect(parsed.user?.user_id).toBe(context.userId);

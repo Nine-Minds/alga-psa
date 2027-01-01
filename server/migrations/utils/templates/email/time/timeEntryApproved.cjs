@@ -123,6 +123,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Lançamento de horas aprovado';
+SUBJECTS.af = 'Tydinskrywing goedgekeur';
 SUBJECTS.sv = 'Tidpost godkänd';
 COPY.pt = {
   headerLabel: 'Lançamento de horas aprovado',
@@ -137,6 +138,20 @@ COPY.pt = {
   textHeader: 'Lançamento de horas aprovado',
   textIntro: 'Seu lançamento de horas foi aprovado:',
   textView: 'Ver lançamento de horas em',
+};
+COPY.af = {
+  headerLabel: 'Tydinskrywing goedgekeur',
+  intro: 'U tydinskrywing is goedgekeur.',
+  date: 'Datum',
+  duration: 'Tydsduur',
+  project: 'Projek',
+  task: 'Taak',
+  approvedBy: 'Goedgekeur deur',
+  viewButton: 'Bekyk tydinskrywing',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Tydinskrywing goedgekeur',
+  textIntro: 'U tydinskrywing is goedgekeur:',
+  textView: 'Bekyk die tydinskrywing hier',
 };
 COPY.sv = {
   headerLabel: 'Tidpost godkänd',

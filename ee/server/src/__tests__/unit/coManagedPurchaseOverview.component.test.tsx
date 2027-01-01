@@ -99,7 +99,7 @@ describe('purchase-only co-managed overview', () => {
     expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
     expect(setup).toHaveClass('inline-flex', 'border');
     expect(refresh).toHaveClass('border');
-    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3');
+    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-toolbar');
     expect(setup.parentElement).toContainElement(keep);
     expect(setup.parentElement).toContainElement(refresh);
   });
@@ -174,9 +174,20 @@ describe('purchase-only co-managed overview', () => {
         .mockResolvedValueOnce({ rejected: true, errorCode: 'EMAIL_IN_USE' });
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a Seat trial');
+      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a seat trial');
       fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('already belongs to a user account'));
+    });
+
+    it('tells an unverified billing customer that retrying will not help, with a support link', async () => {
+      mocks.offer.mockResolvedValue({ price: { unitAmount: 1149, currency: 'EUR' }, intake: false, canStart: false, canPurchase: true,
+        clientId: 'pilot-client', pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
+      mocks.reviewSeat.mockResolvedValue({ rejected: true, errorCode: 'billing_customer_unverified' });
+      renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep this seat' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Trying again will not help');
+      expect(screen.getByRole('link', { name: 'Contact Nine Minds support' })).toHaveAttribute('id', 'client-seat-trial-billing-support-link');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Could not complete this action');
     });
 
     it('keeps the generic message for an error nobody named', async () => {
@@ -214,7 +225,7 @@ it('shows and clears the authorized return link on the French Account page', asy
   }
 });
 
-function Probe({ onValue }: { onValue: (value: unknown) => void }) { onValue(useCoManagedPurchaseNavigation()); return null; }
+function Probe({ onValue, seed }: { onValue: (value: unknown) => void; seed?: PromiseLike<boolean | null> }) { onValue(useCoManagedPurchaseNavigation(seed)); return null; }
 
 describe('navigation contribution', () => {
   it('contributes the overview root only, with no permission requirement and no archive row', async () => {
@@ -247,5 +258,28 @@ describe('navigation contribution', () => {
     expect(value).not.toBeNull();
     await act(async () => { resolveSecond(true); });
     expect(value).not.toBeNull();
+  });
+
+  it('uses the shell seed without a browser read, and asks only when the seed is missing or an access refresh arrives', async () => {
+    let value: any = null;
+    render(<Probe seed={Promise.resolve(true)} onValue={(v) => { value = v; }} />);
+    await waitFor(() => expect(value).not.toBeNull());
+    expect(mocks.discovery).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new Event(CO_MANAGED_ACCESS_CHANGED)); });
+    await waitFor(() => expect(mocks.discovery).toHaveBeenCalledTimes(1));
+  });
+
+  it('a seeded false is final, and a failed seed falls back to the browser read', async () => {
+    let value: any = 'unset';
+    const closed = render(<Probe seed={Promise.resolve(false)} onValue={(v) => { value = v; }} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(value).toBeNull();
+    expect(mocks.discovery).not.toHaveBeenCalled();
+    closed.unmount();
+
+    value = null;
+    render(<Probe seed={Promise.resolve(null)} onValue={(v) => { value = v; }} />);
+    await waitFor(() => expect(mocks.discovery).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(value).not.toBeNull());
   });
 });

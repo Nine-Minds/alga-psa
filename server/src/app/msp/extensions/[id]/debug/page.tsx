@@ -304,7 +304,7 @@ export default function ExtensionDebugPage({
         setSseAvailable(false);
         setStreamMode('polling');
         setError(
-          'SSE connection failed. Falling back to polling mode. Click "Start stream" to continue with polling.'
+          t('debug.sseFallback', { defaultValue: 'SSE connection failed. Falling back to polling mode. Click "Start stream" to continue with polling.' })
         );
       };
 
@@ -337,7 +337,7 @@ export default function ExtensionDebugPage({
     } catch (err: any) {
       setConnecting(false);
       setConnected(false);
-      setError(`Failed to open debug stream: ${err?.message || String(err)}`);
+      setError(t('debug.openFailed', { defaultValue: 'Failed to open debug stream: {{error}}', error: err?.message || String(err) }));
       if (esRef.current) {
         esRef.current.close();
         esRef.current = null;
@@ -356,22 +356,20 @@ export default function ExtensionDebugPage({
   };
 
   return (
-    <div className="flex flex-col gap-4 h-full p-4">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-1 flex-col gap-field">
+      <div className="flex flex-col gap-fact">
         <h1 className="text-xl font-semibold text-slate-900">
-          Extension Debug Console
+          {t('debug.title', { defaultValue: 'Extension debug console' })}
         </h1>
         <p className="text-sm text-slate-600">
-          Live stdout/stderr and structured logs streamed from the runner for this
-          extension. Use filters below to scope by tenant, install, or a specific
-          request flow.
+          {t('debug.description', { defaultValue: 'Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by tenant, install, or a specific request flow.' })}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-field">
         <div className="flex flex-col">
           <label className="text-xs font-medium text-slate-600">
-            Extension ID
+            {t('debug.extensionId', { defaultValue: 'Extension ID' })}
           </label>
           <input
             className="px-2 py-1 text-xs rounded border border-slate-200 bg-slate-50 text-slate-700"
@@ -382,7 +380,7 @@ export default function ExtensionDebugPage({
 
         <div className="flex flex-col">
           <label className="text-xs font-medium text-slate-600">
-            Install ID (optional, client-side filter)
+            {t('debug.installIdLabel', { defaultValue: 'Install ID (optional, client-side filter)' })}
           </label>
           <input
             className="px-2 py-1 text-xs rounded border border-slate-200"
@@ -394,7 +392,7 @@ export default function ExtensionDebugPage({
 
         <div className="flex flex-col">
           <label className="text-xs font-medium text-slate-600">
-            Tenant ID (optional, admin override)
+            {t('debug.tenantIdLabel', { defaultValue: 'Tenant ID (optional, admin override)' })}
           </label>
           <input
             className="px-2 py-1 text-xs rounded border border-slate-200"
@@ -406,7 +404,7 @@ export default function ExtensionDebugPage({
 
         <div className="flex flex-col min-w-[200px]">
           <label className="text-xs font-medium text-slate-600">
-            Request ID (optional, client-side filter)
+            {t('debug.requestIdLabel', { defaultValue: 'Request ID (optional, client-side filter)' })}
           </label>
           <input
             className="px-2 py-1 text-xs rounded border border-slate-200"
@@ -416,18 +414,20 @@ export default function ExtensionDebugPage({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <select
             value={streamMode}
             onChange={(e) => setStreamMode(e.target.value as StreamMode)}
             disabled={connecting || connected}
             className="px-2 py-1.5 text-xs rounded border border-slate-200 bg-white"
-            title={!sseAvailable ? 'SSE unavailable - using polling' : 'Select connection mode'}
+            title={!sseAvailable
+              ? t('debug.sseUnavailable', { defaultValue: 'SSE unavailable - using polling' })
+              : t('debug.selectMode', { defaultValue: 'Select connection mode' })}
           >
             <option value="sse" disabled={!sseAvailable}>
-              SSE {!sseAvailable && '(unavailable)'}
+              {sseAvailable ? 'SSE' : t('debug.sseUnavailableOption', { defaultValue: 'SSE (unavailable)' })}
             </option>
-            <option value="polling">Polling</option>
+            <option value="polling">{t('debug.polling', { defaultValue: 'Polling' })}</option>
           </select>
           <button
             type="button"
@@ -443,7 +443,9 @@ export default function ExtensionDebugPage({
               }
               shadow-sm transition-colors`}
           >
-            {connecting ? 'Connecting…' : 'Start stream'}
+            {connecting
+              ? t('debug.connecting', { defaultValue: 'Connecting…' })
+              : t('debug.startStream', { defaultValue: 'Start stream' })}
           </button>
           <button
             type="button"
@@ -451,7 +453,7 @@ export default function ExtensionDebugPage({
             disabled={!connected && !connecting}
             className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/30 transition-colors"
           >
-            Stop
+            {t('debug.stop', { defaultValue: 'Stop' })}
           </button>
           <button
             type="button"
@@ -461,11 +463,11 @@ export default function ExtensionDebugPage({
             }}
             className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 transition-colors"
           >
-            Clear
+            {t('debug.clear', { defaultValue: 'Clear' })}
           </button>
         </div>
 
-        <div className="flex items-center gap-3 ml-auto text-xs text-slate-600">
+        <div className="flex items-center gap-field ml-auto text-xs text-slate-600">
           <Checkbox
             id="show-stdout"
             checked={showStdout}
@@ -482,13 +484,13 @@ export default function ExtensionDebugPage({
             id="show-logs"
             checked={showLogs}
             onChange={(e) => setShowLogs(e.target.checked)}
-            label="logs"
+            label={t('debug.showLogs', { defaultValue: 'logs' })}
           />
           <Checkbox
             id="auto-scroll"
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
-            label="auto-scroll"
+            label={t('debug.autoScroll', { defaultValue: 'auto-scroll' })}
           />
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] ${
@@ -509,10 +511,12 @@ export default function ExtensionDebugPage({
               }`}
             />
             {connected
-              ? `${streamMode === 'polling' ? 'polling' : 'connected'}`
+              ? streamMode === 'polling'
+                ? t('debug.status.polling', { defaultValue: 'polling' })
+                : t('debug.status.connected', { defaultValue: 'connected' })
               : connecting
-              ? 'connecting'
-              : 'idle'}
+              ? t('debug.status.connecting', { defaultValue: 'connecting' })
+              : t('debug.status.idle', { defaultValue: 'idle' })}
           </span>
         </div>
       </div>
@@ -525,17 +529,15 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs font-mono"
+        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
       >
         {filteredEvents.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center gap-1 text-slate-400">
+          <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">
             <div className="text-[11px]">
-              No debug events yet. Start the stream and invoke your extension.
+              {t('debug.empty', { defaultValue: 'No debug events yet. Start the stream and invoke your extension.' })}
             </div>
             <div className="text-[10px] max-w-md text-center">
-              Ensure the runner debug stream is enabled and that your extension
-              logs via the provided logging APIs (alga.log) or stderr for
-              errors.
+              {t('debug.emptyHelp', { defaultValue: 'Ensure the runner debug stream is enabled and that your extension logs via the provided logging APIs (alga.log) or stderr for errors.' })}
             </div>
           </div>
         ) : (
@@ -560,42 +562,42 @@ export default function ExtensionDebugPage({
                   key={e.__id}
                   className={`px-2 py-1.5 flex flex-col gap-0.5 border-l-2 ${className}`}
                 >
-                  <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                  <div className="flex items-center gap-toolbar text-[10px] text-slate-500">
                     {ts && <span className="tabular-nums">{ts}</span>}
                     <span className="px-1 py-0.5 rounded bg-slate-900/5 text-slate-700 text-[9px] uppercase tracking-wide">
                       {label}
                     </span>
                     {reqId && (
                       <span className="truncate text-[9px] text-slate-500">
-                        req:{' '}
-                        <span className="font-semibold text-slate-700">
+                        {t('debug.event.request', { defaultValue: 'req:' })}{' '}
+                        <span className="font-identifier font-semibold text-slate-700">
                           {reqId}
                         </span>
                       </span>
                     )}
                     {e.tenantId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
-                        tenant:{' '}
-                        <span className="font-medium text-slate-700">
+                        {t('debug.event.tenant', { defaultValue: 'tenant:' })}{' '}
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.tenantId}
                         </span>
                       </span>
                     )}
                     {e.installId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
-                        install:{' '}
-                        <span className="font-medium text-slate-700">
+                        {t('debug.event.install', { defaultValue: 'install:' })}{' '}
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.installId}
                         </span>
                       </span>
                     )}
                     {e.truncated && (
                       <span className="ml-1 text-[8px] text-amber-700">
-                        [truncated]
+                        {t('debug.event.truncated', { defaultValue: '[truncated]' })}
                       </span>
                     )}
                   </div>
-                  <div className="whitespace-pre-wrap break-words text-[10px] text-slate-800">
+                  <div className="whitespace-pre-wrap break-words font-code text-[10px] text-slate-800">
                     {msg}
                   </div>
                 </li>
@@ -607,28 +609,20 @@ export default function ExtensionDebugPage({
 
       <div className="mt-2 text-[10px] text-slate-500 space-y-1">
         <div className="font-semibold text-slate-600">
-          How to use this console
+          {t('debug.help.title', { defaultValue: 'How to use this console' })}
         </div>
         <ul className="list-disc list-inside space-y-0.5">
           <li>
-            Start the extension runner with the debug stream enabled and service
-            token configured so `/api/ext-debug/stream` can subscribe. If you see
-            a connection error above, verify `RUNNER_BASE_URL` (or the configured
-            runner endpoint) is reachable from this server.
+            {t('debug.help.runner', { defaultValue: 'Start the extension runner with the debug stream enabled and service token configured so `/api/ext-debug/stream` can subscribe. If you see a connection error above, verify `RUNNER_BASE_URL` (or the configured runner endpoint) is reachable from this server.' })}
           </li>
           <li>
-            Use extension logging helpers (e.g. `alga.log`) rather than printing
-            secrets; logs flow into this view when allowed.
+            {t('debug.help.logging', { defaultValue: 'Use extension logging helpers (e.g. `alga.log`) rather than printing secrets; logs flow into this view when allowed.' })}
           </li>
           <li>
-            To follow a specific request flow, copy its request ID (e.g.
-            `x-request-id` or `context.request_id`) into the Request ID filter
-            and restart the stream.
+            {t('debug.help.requestFlow', { defaultValue: 'To follow a specific request flow, copy its request ID (e.g. `x-request-id` or `context.request_id`) into the Request ID filter and restart the stream.' })}
           </li>
           <li>
-            This console only shows logs for the caller's tenant context as
-            enforced on the server; cross-tenant access is not possible from
-            this UI.
+            {t('debug.help.scope', { defaultValue: "This console only shows logs for the caller's tenant context as enforced on the server; cross-tenant access is not possible from this UI." })}
           </li>
         </ul>
       </div>

@@ -23,6 +23,7 @@
  */
 import {
   ALWAYS_INCLUDED_KEYS_BY_ENTITY,
+  WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
   WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY,
 } from './payloadFields';
 
@@ -49,12 +50,12 @@ export const EVENT_FILTER_DESCRIPTIONS = {
     + 'absent or empty part is not a restriction. Filters are evaluated against the full event payload, before '
     + 'the per-subscriber payload_fields allowlist, so narrowing the delivered payload never widens the filter.',
   entityTypes:
-    'Deliver only for these payload entities (ticket, project, client, contact, client_location, quote). An '
+    'Deliver only for these payload entities (ticket, project, client, contact, client_location, quote, asset, checkout). An '
     + 'entity that none of the subscribed event_types produces is rejected with 400, since such a filter could '
     + 'never match.',
   entityIds:
     'Deliver only when the event names one of these ids: the record itself or, where the event declares one, '
-    + 'its parent (a contact or client location event also matches its client_id, a quote event its client_id).',
+    + 'its parent (a contact, client location, quote, asset or checkout event also matches its client_id).',
   conditions:
     'Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the '
     + 'first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later '
@@ -65,8 +66,9 @@ export const EVENT_FILTER_DESCRIPTIONS = {
     + 'on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or '
     + 'string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, '
     + 'in/not_in test membership of the supplied array by strict equality. A value whose type the operator '
-    + 'cannot use is rejected with 400. The opt-in payload sections `comments`, `phases` and `task_counts` are '
-    + 'hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several '
+    + 'cannot use is rejected with 400. The opt-in payload sections `comments`, `phases`, `task_counts`, and '
+    + 'opt-in commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, '
+    + '`vendor_id`) are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several '
     + 'entities a condition therefore also blocks the entities whose payload has no such field.',
   conditionField:
     'Dot-path into the event `data` payload. The first segment must be a payload field of a subscribed entity.',
@@ -272,7 +274,12 @@ export async function matchesEventFilter(
  * while conditions run, so a condition on them could never match and is
  * rejected instead of silently swallowing every event.
  */
-export const NON_FILTERABLE_PAYLOAD_FIELDS: readonly string[] = ['comments', 'phases', 'task_counts'];
+export const NON_FILTERABLE_PAYLOAD_FIELDS: readonly string[] = [
+  'comments',
+  'phases',
+  'task_counts',
+  ...WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+];
 
 /**
  * Top-level payload keys a `conditions[].field` may start with for the given

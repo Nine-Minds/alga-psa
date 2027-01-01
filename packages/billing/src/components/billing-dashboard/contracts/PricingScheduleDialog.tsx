@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -65,7 +67,7 @@ export function PricingScheduleDialog({
   onSave
 }: PricingScheduleDialogProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol, fractionDigits, money } = useCurrencyFormat();
+  const { fractionDigits, money } = useCurrencyFormat();
   const rateFractionDigits = fractionDigits(currencyCode);
   const rateMinorUnitFactor = 10 ** rateFractionDigits;
   const [effectiveDate, setEffectiveDate] = useState<Date | undefined>(
@@ -268,11 +270,11 @@ export function PricingScheduleDialog({
       isOpen={true}
       onClose={onClose}
       title={schedule
-        ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit Pricing Schedule' })
-        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add Pricing Schedule' })}
+        ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit pricing schedule' })
+        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add pricing schedule' })}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="cancel-pricing-schedule-btn"
             type="button"
@@ -289,16 +291,16 @@ export function PricingScheduleDialog({
             disabled={isSaving || !canSave}
           >
             {isSaving
-              ? t('pricingSchedules.dialog.actions.saving', { defaultValue: 'Saving...' })
+              ? t('common:actions.saving')
               : schedule
-                ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update Schedule' })
-                : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add Schedule' })}
+                ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update schedule' })
+                : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add schedule' })}
           </Button>
         </div>
       )}
     >
       <DialogContent>
-        <form id="pricing-schedule-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="pricing-schedule-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -334,7 +336,7 @@ export function PricingScheduleDialog({
                   : t('pricingSchedules.dialog.fields.appliesToPlaceholder', {
                     defaultValue: 'Select a fixed-fee line',
                   })}
-                className="mt-1 w-full"
+                className="mt-label w-full"
               />
               {isWholeContract && (
                 <Alert variant="warning" className="mt-1">
@@ -361,13 +363,13 @@ export function PricingScheduleDialog({
 
           <div>
             <Label htmlFor="effective-date">
-              {t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective Date' })} *
+              {t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective date' })} *
             </Label>
             <DatePicker
               id="effective-date"
               value={effectiveDate}
               onChange={setEffectiveDate}
-              className="mt-1 w-full"
+              className="mt-label w-full"
             />
           </div>
 
@@ -386,19 +388,17 @@ export function PricingScheduleDialog({
           </div>
 
           {useDuration && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="duration-value">
                   {t('pricingSchedules.dialog.fields.duration', { defaultValue: 'Duration' })} *
                 </Label>
-                <Input
+                <NumericInput
                   id="duration-value"
-                  type="number"
-                  min="1"
-                  value={durationValue}
-                  onChange={(e) => setDurationValue(e.target.value)}
-                  placeholder={t('pricingSchedules.dialog.fields.durationPlaceholder', { defaultValue: 'e.g., 6' })}
-                  className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  maxDecimals={0}
+                  min={1}
+                  value={textToNumber(durationValue)}
+                  onChange={(value) => setDurationValue(numberToText(value))}
                 />
               </div>
               <div>
@@ -449,12 +449,12 @@ export function PricingScheduleDialog({
 
               {hasEndDate && (
                 <div>
-                  <Label htmlFor="end-date">{t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End Date' })}</Label>
+                  <Label htmlFor="end-date">{t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End date' })}</Label>
                   <DatePicker
                     id="end-date"
                     value={endDate}
                     onChange={setEndDate}
-                    className="mt-1 w-full"
+                    className="mt-label w-full"
                   />
                 </div>
               )}
@@ -495,24 +495,17 @@ export function PricingScheduleDialog({
                       defaultValue: 'What this line bills in every billing period the schedule covers, replacing its usual fee.',
                     })}
               </p>
-              <div className="relative mt-1">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                  {symbol(currencyCode)}
-                </span>
-                <Input
-                  id="custom-rate"
-                  type="number"
-                  min="0"
-                  step={String(1 / rateMinorUnitFactor)}
-                  value={customRate}
-                  onChange={(e) => {
-                    userEditedRateRef.current = true;
-                    setCustomRate(e.target.value);
-                  }}
-                  className="pl-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder={(0).toFixed(rateFractionDigits)}
-                />
-              </div>
+              <CurrencyInput
+                id="custom-rate"
+                currencyCode={currencyCode}
+                min={0}
+                containerClassName="mt-1"
+                value={textToNumber(customRate)}
+                onChange={(rate) => {
+                  userEditedRateRef.current = true;
+                  setCustomRate(numberToText(rate));
+                }}
+              />
             </div>
           )}
 

@@ -15,6 +15,11 @@ const preferences = vi.hoisted(() => ({
 }));
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: (...args: unknown[]) => preferences.getCurrentUser(...args),
   getUserPreference: (...args: unknown[]) => preferences.getUserPreference(...args),
@@ -123,10 +128,12 @@ describe('document layout editor focus mode', () => {
     expect(byId('document-template-editor-close')).not.toBeNull();
     expect(byId('document-template-editor-save')).not.toBeNull();
 
-    const card = surface().firstElementChild as HTMLElement;
-    expect(card.className).toContain('border-0');
-    expect(card.className).toContain('rounded-none');
-    expect(card.style.boxShadow).toBe('none');
+    // The heading row and the card under it both stay on the padded focus surface.
+    expect(surface().className).toContain('p-card');
+    const heading = surface().firstElementChild as HTMLElement;
+    expect(heading.hasAttribute('data-page-header')).toBe(true);
+    expect(heading.contains(byId('document-template-editor-close'))).toBe(true);
+    expect(surface().contains(byId('document-template-name-input'))).toBe(true);
   });
 
   it('changes the label class and hidden fields from the popover in focus mode', async () => {

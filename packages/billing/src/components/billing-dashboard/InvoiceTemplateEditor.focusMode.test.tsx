@@ -117,7 +117,7 @@ describe('invoice layout editor focus mode', () => {
     expect(surface()!.getAttribute('data-focus-mode')).toBe('off');
   });
 
-  it('keeps the whole header row, without card chrome, in focus mode', async () => {
+  it('keeps the whole header row, in focus mode', async () => {
     await renderEditor();
     await userEvent.click(document.getElementById('invoice-template-editor-focus-toggle')!);
 
@@ -126,10 +126,12 @@ describe('invoice layout editor focus mode', () => {
     expect(document.getElementById('cancel-template-edit-button')).not.toBeNull();
     expect(document.getElementById('save-template-button')).not.toBeNull();
 
-    const card = surface()!.firstElementChild as HTMLElement;
-    expect(card.className).toContain('border-0');
-    expect(card.className).toContain('rounded-none');
-    expect(card.style.boxShadow).toBe('none');
+    // The heading row and the card under it both stay on the padded focus surface.
+    expect(surface()!.className).toContain('p-card');
+    const heading = surface()!.firstElementChild as HTMLElement;
+    expect(heading.hasAttribute('data-page-header')).toBe(true);
+    expect(heading.contains(document.getElementById('cancel-template-edit-button'))).toBe(true);
+    expect(surface()!.contains(document.getElementById('templateName'))).toBe(true);
     expect(document.querySelector('[data-testid="visual-workspace-mock"]')!.getAttribute('data-fill-height')).toBe(
       'on'
     );

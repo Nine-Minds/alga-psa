@@ -25,6 +25,10 @@ const hoisted = vi.hoisted(() => ({
   dialogTarget: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({
     openDrawer: hoisted.openDrawer,
@@ -92,7 +96,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options }: any) => (
-    <select id={id} aria-label={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
+    <select id={id} aria-label={id} value={value ?? 'all'} onChange={(event) => onValueChange(event.target.value)}>
       {(options ?? []).map((option: { value: string; label: string }) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -118,6 +122,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -152,6 +160,9 @@ beforeEach(() => {
     { contactId: 'contact-b', state: 'pending', expiresAt: '2099-01-02T00:00:00.000Z', emailConflict: false },
   ]);
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientContactsList bulk portal invitations', () => {
   it('invites the ticked contacts and nothing else', async () => {
@@ -203,7 +214,7 @@ describe('ClientContactsList bulk portal invitations', () => {
     await screen.findByTestId('row-contact-a');
     await screen.findByText('Invitation expired');
 
-    fireEvent.change(screen.getByLabelText('contact-invitation-state-filter'), {
+    fireEvent.change(screen.getByLabelText('client-contacts-filter-invitation'), {
       target: { value: 'expired' },
     });
     await waitFor(() => expect(screen.queryByTestId('row-contact-b')).not.toBeInTheDocument());
@@ -224,7 +235,7 @@ describe('ClientContactsList bulk portal invitations', () => {
     await screen.findByTestId('row-contact-a');
     await screen.findByText('Invitation expired');
 
-    fireEvent.change(screen.getByLabelText('contact-invitation-state-filter'), {
+    fireEvent.change(screen.getByLabelText('client-contacts-filter-invitation'), {
       target: { value: 'open' },
     });
     fireEvent.click(await screen.findByText('Resend expired or pending'));
@@ -348,7 +359,7 @@ describe('ClientContactsList bulk portal invitations', () => {
     // A refusal is not "nobody was invited", so the column, the filter and the
     // resend affordance all stay away rather than reporting a state we lack.
     expect(screen.queryByText('Not invited')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('contact-invitation-state-filter')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('client-contacts-filter-invitation')).not.toBeInTheDocument();
     expect(screen.queryByText('Resend expired')).not.toBeInTheDocument();
   });
 

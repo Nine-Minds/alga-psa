@@ -532,7 +532,8 @@ async function dispatchSearchIndexEvent(
 ): Promise<void> {
   const { knex } = await createTenantKnex(tenant);
 
-  if (isDeleteEvent(event.eventType)) {
+  // Schedule deletion events can remove an occurrence while retaining the master.
+  if (isDeleteEvent(event.eventType) && event.eventType !== 'SCHEDULE_ENTRY_DELETED') {
     for (const indexer of indexers) {
       const objectId = extractObjectId(event, indexer.objectType);
       if (!objectId) {

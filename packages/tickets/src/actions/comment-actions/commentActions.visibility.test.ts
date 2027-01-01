@@ -38,6 +38,9 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('../../lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: h.authorize }));
+vi.mock('../../lib/commentTimeEntryLinks', () => ({
+  attachCommentTimeEntries: async (_trx: unknown, _tenant: string, _user: unknown, _ticketId: string, comments: unknown[]) => comments,
+}));
 vi.mock('../../models/comment', () => ({ default: { getAllbyTicketId: h.getAll, get: h.get } }));
 // Heavy transitive imports irrelevant to the read path.
 vi.mock('@alga-psa/shared/lib/ticketCommentAttachments', () => ({ persistCommentPublication: vi.fn() }));
