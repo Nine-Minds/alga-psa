@@ -751,6 +751,8 @@
           "portalSelectable": "Gebruikers van het klantenportaal kunnen deze status selecteren"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Heropeningsbeleid toepassen op e-mailgesprekken",
+          "emailConversationsHelp": "Geldt alleen als gesloten tickets bij inkomende antwoorden worden heropend.",
           "enabledLabel": "Gesloten tickets heropenen bij inkomende antwoorden",
           "enabledHelp": "Van toepassing op antwoorden in threads die overeenkomen met reeds gesloten tickets op dit bord.",
           "cutoffHoursLabel": "Heropeningsgrens (uren)",
