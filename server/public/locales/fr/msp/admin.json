@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Nom d'utilisateur",
@@ -253,7 +252,7 @@
         "unknownBoard": "Tableau inconnu"
       },
       "actions": {
-        "add": "Ajouter",
+        "add": "Ajouter un expéditeur",
         "verify": "Vérifier",
         "delete": "Supprimer"
       },
@@ -321,7 +320,7 @@
       "description": "Configurez les valeurs par défaut pour les tickets créés à partir du traitement des e-mails"
     },
     "actions": {
-      "addDefaults": "Ajouter des valeurs par défaut"
+      "addDefaults": "Nouvelles valeurs par défaut"
     },
     "form": {
       "editTitle": "Modifier les valeurs par défaut du ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Fonctionnement",
+      "description": "Quand ces valeurs par défaut s'appliquent à un ticket.",
       "items": {
         "providerReference": "• Chaque fournisseur de messagerie peut référencer une configuration de valeurs par défaut de ticket",
         "requiredValues": "• Lorsqu'un e-mail crée un ticket, ces valeurs par défaut fournissent les champs obligatoires",
@@ -383,7 +383,8 @@
       "clientPortfolio": "enregistrements pour le portefeuille client du principal",
       "selectedClients": "enregistrements dans les portées client sélectionnées",
       "sameTeam": "enregistrements appartenant à la même équipe",
-      "selectedBoards": "enregistrements dans les tableaux sélectionnés"
+      "selectedBoards": "enregistrements dans les tableaux sélectionnés",
+      "sameVisibilityGroup": "enregistrements des contacts qui partagent un groupe de contacts avec la personne qui consulte"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloque l'auto-approbation",
@@ -645,6 +646,7 @@
         "unsupportedAction": "Le simulateur prend en charge les vérifications Lire, Créer, Modifier, Supprimer et Approuver. Choisissez l’une de ces actions et réessayez.",
         "unsupportedResource": "Ce type d'enregistrement n'est pas encore disponible dans le simulateur. Choisissez un type d'enregistrement pris en charge et réessayez.",
         "clientTicketNotSupported": "Les vérifications de tickets pour les utilisateurs clients ne sont pas encore disponibles dans le simulateur, car la visibilité du tableau de tickets n'est pas incluse. Essayez avec un utilisateur interne, ou vérifiez l'accès aux tickets client dans l'application.",
+        "serviceRequestNotSupported": "Les vérifications des demandes de service ne sont pas encore disponibles dans le simulateur, car les groupes de contacts et les liens hiérarchiques ne sont pas pris en compte. Vérifiez l'accès dans le portail client.",
         "syntheticRecordRequired": "Ce type d’enregistrement n’a pas d’enregistrements stockés à choisir. Utilisez un scénario d’enregistrement synthétique et réessayez."
       },
       "saveBaseline": "Impossible de modifier le statut fermé du bundle."
@@ -660,7 +662,8 @@
       "client": "Clients",
       "contact": "Contacts",
       "interaction": "Interactions",
-      "schedule_entry": "Entrées de planning"
+      "schedule_entry": "Entrées de planning",
+      "service_request_submission": "Demandes de service"
     },
     "actions": {
       "read": "Lire",
@@ -699,10 +702,8 @@
       "startDate": "Date de début",
       "endDate": "Date de fin",
       "status": "Statut",
-      "recipient": "Destinataire",
-      "recipientPlaceholder": "Rechercher un e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket n°…",
+      "recipientPlaceholder": "Rechercher par destinataire…",
+      "ticket": "Numéro de ticket",
       "statusOptions": {
         "all": "Tous",
         "sent": "Envoyé",

@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wybierz grupy nadrzędne lub pojedyncze wiersze, aby kontrolować generowanie faktur.",
       "filterPlaceholder": "Filtruj wiersze gotowe do wystawienia faktury",
       "dateRange": "Okno faktury",
-      "search": "Szukaj",
       "groupedPreviewUnavailable": "Podgląd obsługuje zaznaczenia grupowe; bezpośrednie „Generuj z podglądu” pozostaje tylko pojedynczym wyborem.",
       "selectionHintCombined": "1 faktura, jeśli wybrano opcję nadrzędną",
       "selectionHintSeparate": "Wybierz elementy indywidualnie",
@@ -342,12 +341,10 @@
       "notYetDue": "Jeszcze nie wymagalne"
     },
     "filters": {
-      "title": "Filtry",
       "windowOpen": "Okno otwarte",
       "charge": "Rodzaj",
       "currency": "Waluta",
-      "any": "dowolne",
-      "clear": "Wyczyść",
+      "any": "Dowolne",
       "countSummary": "{{groups}} grup(y) · {{obligations}} pozycj(e)"
     },
     "lateTime": {
@@ -461,6 +458,7 @@
       "INVALID_QUANTITY": "Ilość musi być większa od zera.",
       "priceRequired": "Ta pozycja nie ma ceny katalogowej. Wprowadź stawkę przed zapisaniem.",
       "NO_TAX_RATE": "Nie znaleziono aktywnej stawki podatku dla regionu {{region}} w dniu {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Nie można zastosować domyślnej stawki podatku do tego klienta. Sprawdź domyślną stawkę i ustawienia podatkowe klienta, a następnie spróbuj ponownie.",
       "DISCOUNT_TARGET_NOT_FOUND": "Nie znaleziono usługi {{serviceId}} dla tego rabatu.",
       "INVALID_PAYMENT_TERM": "Ten termin płatności jest niedostępny. Odśwież stronę i wybierz aktywny termin.",
       "INVOICE_NUMBER_CONFLICT": "Ten numer faktury jest już używany.",
@@ -712,7 +710,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Powtarzające się okresy świadczenia usług",
     "description": "Przejrzyj okresy obowiązywania faktury okresowej dla pozycji umowy klienta, rozwiąż problemy, dlaczego prace są wymagane lub nie, i sprawdź historię rozliczeń powiązaną z wierszami szczegółów faktury.",
     "fields": {
       "scheduleSelect": "Wybierz harmonogram",
@@ -858,12 +855,9 @@
     }
   },
   "billingCycles": {
-    "title": "Cykle rozliczeniowe",
-    "tooltip": "Skonfiguruj harmonogramy rozliczeń klientów i przeglądaj okna fakturowania tworzone dla usług cyklicznych z częstotliwością obsługi klienta.",
-    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
+    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Profil rozliczeniowy może mieć własny cykl; ta lista pokazuje cykl, w którym rozliczany jest domyślny profil klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
-    "search": "Szukaj",
     "loading": "Ładowanie cykli rozliczeniowych",
     "errors": {
       "loadFailed": "Nie udało się pobrać danych. Spróbuj ponownie później."
@@ -1030,6 +1024,7 @@
         "invoice-voided": "Ta faktura została anulowana, więc nie ma linku do płatności.",
         "invoice-paid": "Ta faktura jest już opłacona, więc nie ma linku do płatności.",
         "invoice-not-finalized": "Ta faktura nie została jeszcze sfinalizowana, więc nie ma linku do płatności.",
+        "invoice-number-pending": "Ta faktura czeka na numer faktury z Xero. Wyeksportuj ją do Xero, zanim udostępnisz link do płatności.",
         "credit-note": "Nota kredytowa nie ma nic do zapłaty, więc nie ma linku do płatności.",
         "nothing-due": "Ta faktura nie ma salda do zapłaty, więc nie ma linku do płatności.",
         "offline-payment-method": "Ta faktura jest rozliczana metodą, której nie płaci się online, więc nie ma linku do płatności.",
@@ -1180,7 +1175,6 @@
     }
   },
   "templates": {
-    "title": "Układy faktur",
     "columns": {
       "templateName": "Nazwa szablonu",
       "type": "Typ",
@@ -1198,7 +1192,7 @@
       "setDefault": "Ustaw jako domyślny",
       "delete": "Usuń",
       "openMenu": "Otwórz menu",
-      "create": "Utwórz nowy układ"
+      "create": "Nowy układ"
     },
     "loading": "Ładowanie układów faktur",
     "values": {
@@ -1373,7 +1367,11 @@
       "notConfigured": "Dla tego klienta nie skonfigurowano żadnego adresu e-mail.",
       "billingProfile": "Profil rozliczeniowy",
       "billingProfileNamed": "Profil rozliczeniowy: {{name}}",
-      "billingProfileDefault": "domyślny profil klienta"
+      "billingProfileDefault": "domyślny profil klienta",
+      "onlyCopies_one": "Brak głównego odbiorcy. Kopię ma otrzymać {{count}} osoba, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_few": "Brak głównego odbiorcy. Kopie mają otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_many": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osób, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_other": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego."
     },
     "fields": {
       "due": "Termin",
@@ -1496,7 +1494,6 @@
       "descriptionOptional": "Opis (optional)"
     },
     "placeholders": {
-      "amount": "Wpisz kwotę",
       "prepaymentDescription": "Przedpłata na przyszłe usługi"
     },
     "errors": {
@@ -1526,7 +1523,6 @@
     }
   },
   "hub": {
-    "title": "Fakturowanie",
     "tabs": {
       "generate": "Spowodować",
       "drafts": "Wersje robocze",
@@ -1549,7 +1545,8 @@
       "viewInQuickBooks": "Wyświetl w QuickBooks",
       "viewInXero": "Wyświetl w Xero",
       "xeroNumberPrefix": "Nr Xero "
-    }
+    },
+    "numberPending": "Numer oczekuje na Xero"
   },
   "templateManager": {
     "title": "Menedżer szablonów faktur",
@@ -2023,7 +2020,7 @@
         "defaultLabel": "Załącznik",
         "title": "Tytuł",
         "items": "Elementy",
-        "add": "Dodaj",
+        "add": "Dodaj załącznik",
         "empty": "Nie zdefiniowano załączników."
       },
       "media": {
@@ -3480,10 +3477,10 @@
       "pipeline": {
         "title": "Potok transformacji",
         "description": "Operacje są wykonywane od góry do dołu.",
-        "addFilter": "+ Filtr",
-        "addSort": "+ Sortowanie",
-        "addGroup": "+ Grupa",
-        "addAggregate": "+ Agregacja",
+        "addFilter": "Dodaj filtr",
+        "addSort": "Dodaj sortowanie",
+        "addGroup": "Dodaj grupę",
+        "addAggregate": "Dodaj agregację",
         "empty": "Dodaj operacje, aby zbudować potok transformacji.",
         "moveUp": "Przenieś {{operation}} wyżej",
         "moveDown": "Przenieś {{operation}} niżej",
@@ -3502,13 +3499,13 @@
         "sortKey": "Klucz sortowania {{index}}",
         "remove": "Usuń",
         "direction": "Kierunek",
-        "addSortKey": "+ Klucz sortowania",
+        "addSortKey": "Dodaj klucz sortowania",
         "groupField": "Pole grupowania",
         "groupLabel": "Etykieta (opcjonalna)",
         "aggregation": "Agregacja {{index}}",
         "outputId": "Identyfikator wyjścia",
         "operation": "Operacja",
-        "addAggregation": "+ Agregacja"
+        "addAggregation": "Dodaj agregację"
       },
       "output": {
         "title": "Podgląd danych wyjściowych",
@@ -3620,7 +3617,7 @@
       },
       "columns": {
         "title": "Kolumny tabeli",
-        "add": "+ Kolumna",
+        "add": "Dodaj kolumnę",
         "quickAdd": "Szybkie dodawanie:",
         "newColumnHeader": "Nowa kolumna",
         "empty": "Nie zdefiniowano kolumn. Dodaj co najmniej jedną kolumnę.",
@@ -3634,13 +3631,13 @@
         "type": "Typ",
         "width": "Szerokość",
         "stackedLines": "Wiersze skumulowane",
-        "addLine": "+ Wiersz",
+        "addLine": "Dodaj wiersz",
         "clearLines": "Pojedynczy wiersz",
         "stackedLinesHint": "Każdy niepusty wiersz jest wyświetlany w osobnym wierszu. Gdy wszystkie wiersze są puste, wyświetlany jest klucz powiązania kolumny podany powyżej.",
         "removeLine": "Usuń wiersz {{index}}",
         "valueLabels": "Brzmienie wartości",
-        "addKnownValues": "+ Znane wartości",
-        "addValueLabel": "+ Wartość",
+        "addKnownValues": "Dodaj znane wartości",
+        "addValueLabel": "Dodaj wartość",
         "valueLabelsHint": "Wybierz słowa drukowane dla wartości, np. true → Wliczone. Pusta etykieta nic nie drukuje.",
         "valueLabelKey": "Wartość",
         "valueLabelKeyPlaceholder": "true",
@@ -3744,7 +3741,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Układy dokumentu: {{type}}",
-    "description": "Projektuj układy służące do generowania plików PDF i podglądów dla dokumentów typu „{{type}}”.",
     "availableLayouts": "Dostępne układy",
     "actions": {
       "newLayout": "Nowy układ",
@@ -3908,6 +3904,7 @@
       "emailNotConfigured": "E-mail nie jest skonfigurowany. Skonfiguruj ustawienia e-mail w Ustawieniach przed wysłaniem faktur.",
       "schedulePdfFailed": "Nie udało się rozpocząć generowania plików PDF faktur. Spróbuj ponownie.",
       "scheduleEmailFailed": "Nie udało się rozpocząć wysyłania faktur e-mailem. Spróbuj ponownie.",
+      "invoiceNumberPending": "Ta faktura czeka na numer faktury z Xero. Wyeksportuj ją do Xero lub poczekaj na następną synchronizację, zanim ją wyślesz.",
       "recipientFailed": "Nie udało się wczytać informacji o odbiorcy tej faktury.",
       "sendFailed": "Nie udało się wysłać faktury e-mailem. Spróbuj ponownie."
     },

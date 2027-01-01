@@ -58,6 +58,7 @@ vi.mock('../../../../../packages/scheduling/src/actions/ticketLookupActions', ()
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? _key,
@@ -77,6 +78,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ children, isOpen }: any) => (isOpen ? <div>{children}</div> : null),
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Card', () => ({

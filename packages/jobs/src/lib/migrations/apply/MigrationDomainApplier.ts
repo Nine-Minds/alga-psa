@@ -1,9 +1,11 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { assetOrigin, assetOriginFields, billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { nativeQuoteSnapshot } from '../quoteSnapshot';
+import { workspaceId } from '../workspaceExport';
 import { clientInvoiceLayout } from '../layoutChoices';
 import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
-import { isAligned, restoreDefaults, restoreMatchedRoleGrants } from './seededRowMatching';
+import { isAligned, replaceMarketplacePricing, restoreDefaults, restoreMatchedRoleGrants } from './seededRowMatching';
 import { restoreTenantSettings } from '../workspaceSettings';
 import { nativeJson } from './workspaceAppliers';
 import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
@@ -218,7 +220,10 @@ export class MigrationDomainApplier {
         await withTransaction(this.knex, trx => restoreDefaults(trx, context));
         await this.finalizeTenantBillingDefaults(context);
       }
-      if (context.admittedBy) await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
+      if (context.admittedBy) {
+        await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
+        await withTransaction(this.knex, trx => replaceMarketplacePricing(trx, context));
+      }
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
       if (targetPolicies?.transfer) {
@@ -549,6 +554,8 @@ export class MigrationDomainApplier {
             // Settings of a tenant are not a column of it; `restoreTenantSettings` writes them.
             if (native) update[native] = nativeJson(JSON.stringify(await nativeJsonDocument(trx, context, column, payload[column])), (await context.columns(trx, mapping.table))[native]?.type);
           }
+          // All four columns at once: the database takes no part of a snapshot.
+          if (entity === 'quote_decisions') Object.assign(update, await nativeQuoteSnapshot(trx, context, payload, workspaceId));
           if (entity === 'financial_transactions' && context.targetPolicies?.transfer) {
             update.metadata = await nativeCreditProvenance(trx, context, payload.extension_json);
           }

@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { ListTodo } from 'lucide-react';
 import type { IProject, ProjectStatus } from '@alga-psa/types';
 import { getProjects, getProjectDetails } from '../actions/projectActions';
 import type { IProjectPhase } from '@alga-psa/types';
@@ -215,8 +214,8 @@ export default function CreateTaskFromTicketDialog({
       <ActionTrigger
         id="create-task-from-ticket-button"
         onClick={() => setOpen(true)}
-        icon={<ListTodo />}
-        label={t('dialogs.createTaskFromTicket.button', 'Create task')}
+        create
+        label={t('dialogs.createTaskFromTicket.button', 'Add task')}
       />
 
       <Dialog
@@ -225,7 +224,7 @@ export default function CreateTaskFromTicketDialog({
         title={t('dialogs.createTaskFromTicket.title', 'Create task from ticket')}
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="create-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
               {t('common:actions.cancel', 'Cancel')}
             </Button>
@@ -239,9 +238,9 @@ export default function CreateTaskFromTicketDialog({
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.createTaskFromTicket.projectLabel', 'Project')}
             </label>
             <SearchableSelect
@@ -259,7 +258,7 @@ export default function CreateTaskFromTicketDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')}
             </label>
             <SearchableSelect
@@ -274,7 +273,7 @@ export default function CreateTaskFromTicketDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.createTaskFromTicket.statusLabel', 'Status')}
             </label>
             <SearchableSelect

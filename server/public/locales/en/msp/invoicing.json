@@ -14,7 +14,6 @@
       "selectAllExplanation": "Select parent groups or individual rows to control invoice generation.",
       "filterPlaceholder": "Filter by client",
       "dateRange": "Invoice window",
-      "search": "Apply",
       "groupedPreviewUnavailable": "Preview supports grouped selections; direct \"Generate from preview\" remains single-selection only.",
       "selectionHintCombined": "1 invoice if parent selected",
       "selectionHintSeparate": "Select items individually",
@@ -322,12 +321,10 @@
       "notYetDue": "Not yet due"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Window open",
       "charge": "Charge",
       "currency": "Currency",
-      "any": "any",
-      "clear": "Clear",
+      "any": "Any",
       "countSummary": "{{groups}} group(s) · {{obligations}} line item(s)"
     },
     "lateTime": {
@@ -441,6 +438,7 @@
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
       "priceRequired": "This item has no catalog price. Enter a rate before saving.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "The default tax rate cannot be applied to this client. Review the default tax rate and the client's tax settings, then try again.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
       "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
@@ -682,7 +680,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Recurring service periods",
     "description": "Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.",
     "fields": {
       "scheduleSelect": "Choose a schedule",
@@ -828,12 +825,9 @@
     }
   },
   "billingCycles": {
-    "title": "Billing cycles",
-    "tooltip": "Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.",
-    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
+    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client's default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
-    "search": "Search",
     "loading": "Loading billing cycles",
     "errors": {
       "loadFailed": "Failed to fetch data. Please try again later."
@@ -1000,6 +994,7 @@
         "invoice-voided": "This invoice has been voided, so it has no payment link.",
         "invoice-paid": "This invoice is already paid, so it has no payment link.",
         "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "invoice-number-pending": "This invoice is waiting for its invoice number from Xero. Export it to Xero before sharing a payment link.",
         "credit-note": "A credit note has nothing to pay, so it has no payment link.",
         "nothing-due": "This invoice has no balance due, so it has no payment link.",
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
@@ -1150,7 +1145,6 @@
     }
   },
   "templates": {
-    "title": "Invoice layouts",
     "columns": {
       "templateName": "Template name",
       "type": "Type",
@@ -1168,7 +1162,7 @@
       "setDefault": "Set as default",
       "delete": "Delete",
       "openMenu": "Open menu",
-      "create": "Create new layout"
+      "create": "New layout"
     },
     "loading": "Loading invoice layouts",
     "values": {
@@ -1327,7 +1321,9 @@
       "notConfigured": "No email address is configured for this client.",
       "billingProfile": "Billing profile",
       "billingProfileNamed": "Billing profile: {{name}}",
-      "billingProfileDefault": "the client's default profile"
+      "billingProfileDefault": "the client's default profile",
+      "onlyCopies_one": "No main recipient. {{count}} person is set to get a copy, but the invoice needs a billing contact or billing email first.",
+      "onlyCopies_other": "No main recipient. {{count}} people are set to get copies, but the invoice needs a billing contact or billing email first."
     },
     "fields": {
       "due": "Due",
@@ -1442,7 +1438,6 @@
       "descriptionOptional": "Description (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "prepaymentDescription": "Prepayment for future services"
     },
     "errors": {
@@ -1472,7 +1467,6 @@
     }
   },
   "hub": {
-    "title": "Invoicing",
     "tabs": {
       "generate": "Generate",
       "drafts": "Drafts",
@@ -1495,7 +1489,8 @@
       "viewInQuickBooks": "View in QuickBooks",
       "viewInXero": "View in Xero",
       "xeroNumberPrefix": "Xero #"
-    }
+    },
+    "numberPending": "Number pending from Xero"
   },
   "templateManager": {
     "title": "Invoice template manager",
@@ -1969,7 +1964,7 @@
         "defaultLabel": "Attachment",
         "title": "Title",
         "items": "Items",
-        "add": "Add",
+        "add": "Add attachment",
         "empty": "No attachments defined."
       },
       "media": {
@@ -3426,10 +3421,10 @@
       "pipeline": {
         "title": "Transform pipeline",
         "description": "Operations run top to bottom.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sort",
-        "addGroup": "+ Group",
-        "addAggregate": "+ Aggregate",
+        "addFilter": "Add filter",
+        "addSort": "Add sort",
+        "addGroup": "Add group",
+        "addAggregate": "Add aggregate",
         "empty": "Add operations to build the transform pipeline.",
         "moveUp": "Move {{operation}} up",
         "moveDown": "Move {{operation}} down",
@@ -3448,13 +3443,13 @@
         "sortKey": "Sort key {{index}}",
         "remove": "Remove",
         "direction": "Direction",
-        "addSortKey": "+ Sort key",
+        "addSortKey": "Add sort key",
         "groupField": "Group field",
         "groupLabel": "Label (optional)",
         "aggregation": "Aggregation {{index}}",
         "outputId": "Output ID",
         "operation": "Operation",
-        "addAggregation": "+ Aggregation"
+        "addAggregation": "Add aggregation"
       },
       "output": {
         "title": "Output preview",
@@ -3564,7 +3559,7 @@
       },
       "columns": {
         "title": "Table columns",
-        "add": "+ Column",
+        "add": "Add column",
         "quickAdd": "Quick add:",
         "newColumnHeader": "New Column",
         "empty": "No columns defined. Add at least one column.",
@@ -3578,13 +3573,13 @@
         "type": "Type",
         "width": "Width",
         "stackedLines": "Stacked lines",
-        "addLine": "+ Line",
+        "addLine": "Add line",
         "clearLines": "Single line",
         "stackedLinesHint": "Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.",
         "removeLine": "Remove line {{index}}",
         "valueLabels": "Value wording",
-        "addKnownValues": "+ Known values",
-        "addValueLabel": "+ Value",
+        "addKnownValues": "Add known values",
+        "addValueLabel": "Add value",
         "valueLabelsHint": "Choose the words printed for a value, such as true → Included. An empty label prints nothing.",
         "valueLabelKey": "Value",
         "valueLabelKeyPlaceholder": "true",
@@ -3688,7 +3683,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "{{type}} layouts",
-    "description": "Design the layouts used to render {{type}} PDFs and previews.",
     "availableLayouts": "Available layouts",
     "actions": {
       "newLayout": "New layout",
@@ -3852,6 +3846,7 @@
       "emailNotConfigured": "Email is not configured. Please configure email settings in Settings before sending invoices.",
       "schedulePdfFailed": "Failed to start invoice PDF generation. Please try again.",
       "scheduleEmailFailed": "Failed to start invoice email sending. Please try again.",
+      "invoiceNumberPending": "This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.",
       "recipientFailed": "Failed to load recipient information for this invoice.",
       "sendFailed": "Failed to send invoice email. Please try again."
     },

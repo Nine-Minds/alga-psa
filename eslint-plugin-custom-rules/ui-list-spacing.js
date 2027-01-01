@@ -1,0 +1,63 @@
+import { createRatchetRule } from "./ui-chrome-ratchet.js";
+
+// The page selects itself: whoever renders the list page frame follows the list page rules.
+const LIST_PAGE = /<ListPage[\s>]/;
+export const isListPage = (context) => LIST_PAGE.test(context.sourceCode.text);
+
+const AMOUNT = String.raw`(?:\d*\.?\d+|\[[^\]\s]+\])`;
+const RAW_CLASS = new RegExp(
+  "^" +
+    // Variants, the important mark and a minus sign: `sm:hover:`, `[&>div]:`, `!`, `-`.
+    String.raw`(?:(?:[\w/@-]+(?:\[[^\]\s]*\])?|\[[^\]\s]*\]):)*!?-?` +
+    "(?:" +
+    [
+      String.raw`(?:m|p)[xytrbles]?-${AMOUNT}`,
+      String.raw`gap(?:-[xy])?-${AMOUNT}`,
+      String.raw`space-[xy]-${AMOUNT}`,
+      // Control heights only: h-3 to h-6 are icon sizes, h-14 and more are not controls.
+      String.raw`(?:min-)?h-(?:[7-9]|1[0-2]|\[[\d.]+px\])`,
+    ].join("|") +
+    ")$",
+);
+const ZERO = /-(?:0+(?:\.0+)?|\[0(?:px|rem)?\])$/;
+
+/** The raw spacing and control height classes in a class string, with their offsets. */
+export function rawSpacingClasses(text) {
+  return [...text.matchAll(/\S+/g)]
+    .filter(([name]) => RAW_CLASS.test(name) && !ZERO.test(name))
+    .map((match) => ({ name: match[0], index: match.index }));
+}
+
+/** Visitors that call `add` for each raw class in a `className` or a `cn()` call that `applies(node)` accepts. */
+export function classVisitors(context, add, applies = () => true) {
+  const source = context.sourceCode;
+  const seen = new Set();
+
+  const addClasses = (node) => {
+    if (!applies(node)) return;
+    // Blank the quotes, backticks and `${` `}` around the string, so offsets stay the same.
+    const text = source.getText(node).replace(/^["'`}]|(?:["'`]|\$\{)$/g, (edge) => " ".repeat(edge.length));
+    for (const { name, index } of rawSpacingClasses(text)) {
+      const start = node.range[0] + index;
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const range = [start, start + name.length];
+      add({ range, loc: { start: source.getLocFromIndex(range[0]), end: source.getLocFromIndex(range[1]) } });
+    }
+  };
+
+  return {
+    "JSXAttribute[name.name=/[cC]lassName$/] Literal": addClasses,
+    "JSXAttribute[name.name=/[cC]lassName$/] TemplateElement": addClasses,
+    "CallExpression[callee.name=/^(cn|clsx)$/] Literal": addClasses,
+    "CallExpression[callee.name=/^(cn|clsx)$/] TemplateElement": addClasses,
+  };
+}
+
+export default createRatchetRule({
+  name: "ui-list-spacing",
+  description: "Disallow new raw spacing and control heights on list pages",
+  pattern: "Raw spacing or control height class on a list page",
+  sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing)",
+  visitors: (context, add) => (isListPage(context) ? classVisitors(context, add) : {}),
+});

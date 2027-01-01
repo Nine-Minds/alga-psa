@@ -44,14 +44,14 @@ export function AssetTypeBreakdownCard({
   }
 
   return (
-    <Card className="p-4" {...withDataAutomationId({ id: 'asset-type-breakdown' })}>
+    <Card className="p-card" {...withDataAutomationId({ id: 'asset-type-breakdown' })}>
       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
         {t('assetTypeBreakdown.title', { defaultValue: 'Assets by type' })}
       </p>
       {counts === null ? (
-        <div className="mt-3 h-8 w-full animate-pulse rounded skeleton-fill" />
+        <div className="mt-head h-8 w-full animate-pulse rounded skeleton-fill" />
       ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-block flex flex-wrap gap-toolbar">
           {items.map(([slug, count]) => {
             const isActive = activeTypes.includes(slug);
             return (
@@ -61,7 +61,7 @@ export function AssetTypeBreakdownCard({
                 id={`asset-type-breakdown-${slug}`}
                 onClick={onSelectType ? () => onSelectType(slug) : undefined}
                 disabled={!onSelectType}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${
+                className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1 text-sm transition-colors ${
                   isActive
                     ? 'border-primary-300 bg-primary-50 text-primary-700'
                     : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'

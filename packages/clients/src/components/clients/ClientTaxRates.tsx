@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITaxRate, IClientTaxRate } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types';
 import { getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
@@ -139,7 +140,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                 ) : defaultTaxRateDetails ? (
                     isEditing ? (
                         // Editing Mode
-                        <div className="space-y-4">
+                        <div className="space-y-field">
                             <CustomSelect
                                 value={selectedRateToChange}
                                 onValueChange={setSelectedRateToChange}
@@ -147,11 +148,15 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                 placeholder={t('clientTaxRates.selectNewDefaultRate', { defaultValue: 'Select new default rate' })}
                                 disabled={isSavingChange}
                             />
-                            <div className="flex justify-end gap-2">
+                            <div className="flex justify-end gap-toolbar">
                                 {/* Removed DrawerTrigger wrapper */}
-                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                                </Button>
+                                <CreateButton
+                                  id="create-new-tax-rate-button-editing"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setIsCreateDrawerOpen(true)}
+                                  label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                                />
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
                                     {t('clientTaxRates.cancel', { defaultValue: 'Cancel' })}
                                 </Button>
@@ -167,7 +172,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         </div>
                     ) : (
                         // Display Mode
-                        <div className="space-y-2">
+                        <div className="space-y-fact">
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.region', { defaultValue: 'Region:' })}</span>
                                 <span className="ml-2 text-sm">{regionName}</span>
@@ -184,9 +189,9 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                     )
                 ) : (
                     // Assigning Mode
-                    <div className="space-y-4">
-                        <p className="mb-4">{t('clientTaxRates.noDefaultAssigned', { defaultValue: 'No default tax rate assigned.' })}</p>
-                        <div className="flex items-center gap-4">
+                    <div className="space-y-field">
+                        <p className="mb-block">{t('clientTaxRates.noDefaultAssigned', { defaultValue: 'No default tax rate assigned.' })}</p>
+                        <div className="flex items-center gap-toolbar">
                             <div className="flex-1">
                                 <CustomSelect
                                     value={selectedRateToAdd}
@@ -207,21 +212,26 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         </div>
                         <div className="flex justify-start">
                              {/* Removed DrawerTrigger wrapper */}
-                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                            </Button>
+                            <CreateButton
+                              id="create-new-tax-rate-button-assigning"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIsCreateDrawerOpen(true)}
+                              label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                            />
                         </div>
                     </div>
                 )}
             </CardContent>
 
             {/* Drawer for Creating New Tax Rate */}
-            <Drawer isOpen={isCreateDrawerOpen} onClose={() => setIsCreateDrawerOpen(false)} id="create-tax-rate-drawer">
-                 {/* Use standard elements for header */}
-                 <div className="p-4 border-b"> {/* Added padding and border */}
-                    <h2 className="text-lg font-semibold">{t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create new tax rate' })}</h2>
-                    <p className="text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
-                 </div>
+            <Drawer
+                isOpen={isCreateDrawerOpen}
+                onClose={() => setIsCreateDrawerOpen(false)}
+                id="create-tax-rate-drawer"
+                title={t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create new tax rate' })}
+            >
+                <p className="mb-block text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
                 <TaxRateCreateForm onSuccess={handleCreateSuccess} onError={handleCreateError} onCancel={() => setIsCreateDrawerOpen(false)} />
             </Drawer>
         </Card>

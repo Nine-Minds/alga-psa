@@ -171,9 +171,10 @@ export const PREVIEW_LOCALES: ReadonlyArray<SupportedLocale> = [];
  * users who already selected them keep working, and so we can continue
  * iterating on them, but they won't appear as new selections.
  *
+ * Empty today: 'af' was withheld here and promoted once its packs were complete.
  * Keep server/src/middleware/i18nConfig.ts in sync.
  */
-export const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = ['af'];
+export const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = [];
 
 /**
  * Filter non-production locales from a list. Use this for any user-facing
@@ -202,6 +203,7 @@ export const ROUTE_NAMESPACES = {
   '/teams/auth/popup-complete': ['common', 'msp/integrations'],
   '/teams/tab': ['common', 'msp/integrations'],
   '/client-portal': ['common', 'client-portal'],
+  '/client-portal/dashboard': ['common', 'client-portal', 'client-portal/service-requests'],
   '/client-portal/tickets': ['common', 'client-portal', 'features/tickets'],
   '/client-portal/projects': ['common', 'client-portal', 'features/projects'],
   '/client-portal/billing': ['common', 'client-portal', 'features/billing'],

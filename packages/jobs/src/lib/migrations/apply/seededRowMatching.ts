@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_212_TABLES, workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { ownRows } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { isReplaceable, stillTheSame } from '../tenantImportReplacements';
@@ -21,9 +21,9 @@ import type { AppliedTarget } from './entityAppliers';
  * when the package has no such record. Otherwise the first of them would take the row, and the
  * second could not be written beside it.
  *
- * Products, vendors and stock locations are records somebody made, so one is written over only when
- * the admin agreed to it by name (`tenantImportReplacements`). Any other that is in the way makes its
- * packaged record fail, and the import stops until it is renamed.
+ * Products, vendors, stock locations and supplier offers are records somebody made, so one is written
+ * over only when the admin agreed to it by name (`tenantImportReplacements`). Any other that is in the
+ * way makes its packaged record fail, and the import stops until it is renamed.
  *
  * Clients, contacts and teams are never matched. People are matched by email, and the
  * account they are matched to is left exactly as it is.
@@ -33,7 +33,7 @@ import type { AppliedTarget } from './entityAppliers';
 export const SET_ASIDE = 'set_aside';
 /** Outcome warnings of a tenant admin's import; the final screen lists them. */
 export const IMPORT_NOTE = 'TENANT_IMPORT';
-export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'TICKET_RENUMBERED' | 'PROJECT_RENUMBERED' | 'ASSET_PREFIX_TAKEN' | 'FOLDER_LEFT_OUT' | 'TIME_SHEET_KEPT' | 'SET_ASIDE';
+export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'TICKET_RENUMBERED' | 'PROJECT_RENUMBERED' | 'ASSET_PREFIX_TAKEN' | 'FOLDER_LEFT_OUT' | 'TIME_SHEET_KEPT' | 'PRODUCT_PRICING_REPLACED' | 'OFFER_COSTS_REPLACED' | 'SET_ASIDE';
 export const importNote = (code: ImportNoteCode, subject: string): string => `${IMPORT_NOTE}:${code}:${subject}`;
 
 type Row = Record<string, any>;
@@ -118,6 +118,8 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
     && existing.audience === packaged.audience },
   invoice_custom_fields: { ...byName('name'), aligned: true },
   attribute_definitions: { aligned: true, same: (existing, packaged) => existing.attribute_name === packaged.attribute_name },
+  marketplace_offer_costs: { aligned: true, same: (existing, packaged) => existing.supplier_offer_id === packaged.supplier_offer_id && existing.source_kind === packaged.source_kind
+    && existing.content_fingerprint === packaged.content_fingerprint },
 };
 const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
 
@@ -164,10 +166,10 @@ const setAside = (id: string, subject: string): AppliedTarget =>
 /**
  * The row a packaged record is mapped to, or null to create it. `native` is the row about to
  * be written, with its references resolved, and `payload` the record it was made of; a clash that needs another position or no default
- * flag is settled on it.
+ * flag is settled on it. `notes` takes what the admin has to know about a record that is created.
  */
 export async function matchSeededRow(
-  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, id: string, native: Row, payload: Row,
+  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, id: string, native: Row, payload: Row, notes: string[],
 ): Promise<AppliedTarget | null> {
   const own = tenantDb(trx, context.tenant);
   const { table, key } = WORKSPACE_MAPPING[entity];
@@ -232,6 +234,18 @@ export async function matchSeededRow(
       await row().update({ sequence: native.sequence });
       return matched(native.composite_tax_id);
     }
+    case 'marketplace_pricing_policies': {
+      // Another policy, whatever its key: contracts are priced by the one they came with.
+      const packaged = native.policy_key;
+      for (let next = 2; await own.table(table).where({ policy_key: native.policy_key }).first(key); next++) native.policy_key = `${packaged}-${next}`;
+      return null;
+    }
+    case 'marketplace_pricing_assignments':
+      // Two active rules of one product cannot start on the same day. `replaceMarketplacePricing` does the rest.
+      if (native.scope_kind === 'product' && native.status === 'active' && await switchOffProductRules(trx, context, native.service_id)) {
+        notes.push(importNote('PRODUCT_PRICING_REPLACED', (await own.table('service_catalog').where({ service_id: native.service_id }).first('service_name')).service_name));
+      }
+      return null;
     case 'service_policies':
     case 'business_calendars':
       // Kept apart from the destination's own; only one of them can be the default.
@@ -415,6 +429,41 @@ export async function settleCoreClash(trx: Knex.Transaction, context: ApplierCon
     return [importNote('CONTACT_EMAIL_TAKEN', address)];
   }
   return [];
+}
+
+/** The active rules a product had here before the import. */
+const switchOffProductRules = (trx: Knex.Transaction, context: ApplierContext, product: string): Promise<number> =>
+  Promise.resolve(tenantDb(trx, context.tenant).table('marketplace_pricing_policy_assignments').where({ scope_kind: 'product', status: 'active', service_id: product })
+    .whereNotIn('assignment_id', mappedTargets(trx, context, 'marketplace_pricing_assignments')).update({ status: 'inactive' }));
+
+/**
+ * A product that was here takes the source's marketplace pricing whole, as it takes its prices: its rules, its
+ * supplier offers and their costs. A second offer or cost beside them would leave open what a restored rule
+ * calculates from, and the charge would be held back from the invoice. Nothing is deleted: a rule is switched off, an
+ * offer is unlinked from the product, and a cost no longer counts. A package without marketplace pricing changes none of it.
+ * The admin agreed to each product and offer (`tenantImportReplacements`).
+ */
+export async function replaceMarketplacePricing(trx: Knex.Transaction, context: ApplierContext): Promise<void> {
+  const own = tenantDb(trx, context.tenant), job = { migration_job_id: context.migrationJobId };
+  if (!await own.table('migration_staged_records').where(job).whereIn('entity_type', [...AMP_212_TABLES]).first('package_record_id')) return;
+  const matched = async (entity: AmpWorkspaceEntity): Promise<Row[]> => {
+    const { table, key } = WORKSPACE_MAPPING[entity], rows: Row[] = [];
+    for (const row of await own.table(table).whereIn(key, mappedTargets(trx, context, entity))) if (await context.wasThereBefore(trx, table, row[key])) rows.push(row);
+    return rows;
+  };
+  const note = (table: string, id: string, code: ImportNoteCode, subject: string) => own.table('migration_record_outcomes')
+    .where({ ...job, target_entity_type: table, target_entity_id: id }).update({ warnings: trx.raw('warnings::jsonb || ?::jsonb', [JSON.stringify([importNote(code, subject)])]) });
+  for (const { service_id, service_name } of await matched('services')) {
+    const rules = await switchOffProductRules(trx, context, service_id);
+    const offers = await own.table('marketplace_supplier_offers').where({ service_id, mapping_status: 'mapped' })
+      .whereNotIn('supplier_offer_id', mappedTargets(trx, context, 'marketplace_supplier_offers')).update({ service_id: null, mapping_status: 'unmapped' });
+    if (rules || offers) await note('service_catalog', service_id, 'PRODUCT_PRICING_REPLACED', service_name);
+  }
+  for (const { supplier_offer_id, offer_name } of await matched('marketplace_supplier_offers')) {
+    const costs = await own.table('marketplace_offer_costs').where({ supplier_offer_id, status: 'active' })
+      .whereNotIn('cost_entry_id', mappedTargets(trx, context, 'marketplace_offer_costs')).update({ status: 'superseded' });
+    if (costs) await note('marketplace_supplier_offers', supplier_offer_id, 'OFFER_COSTS_REPLACED', offer_name);
+  }
 }
 
 /**

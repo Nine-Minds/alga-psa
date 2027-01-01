@@ -2590,6 +2590,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
+      "hh",
+      "Kit: {{kit}}",
       "AlgaPay",
       "true",
       ".",

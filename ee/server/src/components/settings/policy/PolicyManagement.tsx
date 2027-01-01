@@ -1,15 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -88,6 +91,7 @@ const TEMPLATE_SUMMARY_KEYS: Record<string, string> = {
   selected_clients: 'policyManagement.templateSummaries.selectedClients',
   same_team: 'policyManagement.templateSummaries.sameTeam',
   selected_boards: 'policyManagement.templateSummaries.selectedBoards',
+  same_visibility_group: 'policyManagement.templateSummaries.sameVisibilityGroup',
 };
 
 const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {
@@ -240,8 +244,13 @@ export default function PolicyManagement() {
   const summarizeRule = useMemo(() => makeSummarizeRule(t), [t]);
   const hasBundleLibrary = useTierFeature(TIER_FEATURES.ADVANCED_AUTHORIZATION_BUNDLES);
   const [entries, setEntries] = useState<AuthorizationBundleLibraryEntry[]>([]);
-  const [search, setSearch] = useState('');
-  const [includeArchived, setIncludeArchived] = useState(false);
+  const list = useListController({
+    id: 'authorization-bundles',
+    search: { placeholder: t('policyManagement.library.searchPlaceholder') },
+    filters: [toggleFilter({ key: 'showArchived', name: t('policyManagement.library.showArchived') })],
+    address: { prefix: 'policies.' },
+  });
+  const { search, values: { showArchived: includeArchived } } = list.query;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyBundleId, setBusyBundleId] = useState<string | null>(null);
@@ -282,20 +291,9 @@ export default function PolicyManagement() {
   const [newBundleName, setNewBundleName] = useState('');
   const [newBundleDescription, setNewBundleDescription] = useState('');
   const [creatingBundle, setCreatingBundle] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [allUsers, setAllUsers] = useState<IUserWithRoles[]>([]);
   const [allTeams, setAllTeams] = useState<ITeam[]>([]);
   const [pickerDataLoaded, setPickerDataLoaded] = useState(false);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, includeArchived]);
 
   useEffect(() => {
     if (!hasBundleLibrary) return;
@@ -405,6 +403,7 @@ export default function PolicyManagement() {
         ? 'simulator'
         : null;
 
+  const latestLoad = useRef(0);
   const fetchEntries = useCallback(async () => {
     if (!hasBundleLibrary) {
       setEntries([]);
@@ -412,6 +411,7 @@ export default function PolicyManagement() {
       return;
     }
 
+    const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -419,11 +419,14 @@ export default function PolicyManagement() {
         search: search.trim() || undefined,
         includeArchived,
       });
+      // The search or the switch changed meanwhile; the newer load fills the list.
+      if (load !== latestLoad.current) return;
       setEntries(nextEntries);
     } catch (fetchError) {
+      if (load !== latestLoad.current) return;
       setError(fetchError instanceof Error ? fetchError.message : t('policyManagement.errors.loadBundles'));
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, [hasBundleLibrary, search, includeArchived, t]);
 
@@ -478,11 +481,7 @@ export default function PolicyManagement() {
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void fetchEntries();
-    }, 250);
-
-    return () => window.clearTimeout(timeout);
+    void fetchEntries();
   }, [fetchEntries]);
 
   useEffect(() => {
@@ -842,7 +841,8 @@ export default function PolicyManagement() {
       return;
     }
 
-    if (!useSyntheticRecord && !simulatorRecordId) {
+    // Service requests have no record to pick and cannot be simulated; the action says so.
+    if (!useSyntheticRecord && !simulatorRecordId && simulatorResourceType !== 'service_request_submission') {
       setError(t('policyManagement.errors.selectRecord'));
       return;
     }
@@ -875,6 +875,8 @@ export default function PolicyManagement() {
           synthetic_record_required: 'policyManagement.errors.simulator.syntheticRecordRequired',
           unsupported_ticket_client_principal_simulation:
             'policyManagement.errors.simulator.clientTicketNotSupported',
+          unsupported_service_request_simulation:
+            'policyManagement.errors.simulator.serviceRequestNotSupported',
         };
         const translationKey = simulatorErrorKey[result.error.code];
         setError(translationKey ? t(translationKey) : result.error.message);
@@ -928,8 +930,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.bundle'),
       dataIndex: 'name',
-      width: '36%',
-      minWidth: '260px',
+      kind: 'name',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -965,8 +966,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
-      width: '12%',
-      minWidth: '100px',
+      kind: 'status',
+      keep: 1,
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -981,8 +982,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
-      width: '12%',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 4,
       render: (_, entry) => (
         entry.isSystem
           ? t('policyManagement.library.typeLabels.system')
@@ -992,21 +993,21 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
-      width: '12%',
-      minWidth: '120px',
+      kind: 'number',
+      keep: 2,
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
-      width: '20%',
-      minWidth: '150px',
+      kind: 'date',
+      keep: 3,
       render: (value) => formatDate(value as string),
     },
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
-      width: '8%',
-      minWidth: '80px',
+      kind: 'actions',
+      keep: 'always',
       headerClassName: 'text-right',
       cellClassName: 'text-right',
       sortable: false,
@@ -1140,25 +1141,7 @@ export default function PolicyManagement() {
             title={t('policyManagement.library.title')}
             description={t('policyManagement.library.description')}
           >
-            <SettingsRow>
-              <SearchInput
-                id="authorization-bundle-search-input"
-                containerClassName="p-0"
-                className="w-80"
-                placeholder={t('policyManagement.library.searchPlaceholder')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onClear={() => setSearch('')}
-              />
-              <div className="flex min-h-control items-center">
-                <Switch
-                  id="authorization-bundle-toggle-archived-button"
-                  checked={includeArchived}
-                  onCheckedChange={setIncludeArchived}
-                  label={t('policyManagement.library.showArchived')}
-                />
-              </div>
-            </SettingsRow>
+            <ListFilterToolbar controller={list} />
             {loading && entries.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('policyManagement.library.loading')}
@@ -1173,17 +1156,12 @@ export default function PolicyManagement() {
                 data={entries}
                 columns={policyColumns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
                 onRowClick={(entry) => openWorkspace(entry.bundleId, 'editor')}
               />
             )}
             <SettingsRow>
-              <Button id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)}>
-                {t('policyManagement.hero.newBundle')}
-              </Button>
+              <CreateButton id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)} label={t('policyManagement.hero.newBundle')} />
               <Button
                 id="authorization-bundle-seed-starters-button"
                 variant="outline"
@@ -1558,9 +1536,8 @@ export default function PolicyManagement() {
                                   clientTypeFilter={clientScopeTypeFilter}
                                   onClientTypeFilterChange={setClientScopeTypeFilter}
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
-                                  className="w-full"
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1572,9 +1549,8 @@ export default function PolicyManagement() {
                                       pendingClientId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addClientScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addClientScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedClientIds.length === 0 ? (
@@ -1616,7 +1592,7 @@ export default function PolicyManagement() {
                                   onValueChange={(value) => updateRuleDraft(section.resourceType, { pendingBoardId: value })}
                                   placeholder={t('policyManagement.editor.scopes.selectBoard')}
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-board-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1628,9 +1604,8 @@ export default function PolicyManagement() {
                                       pendingBoardId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addBoardScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addBoardScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedBoardIds.length === 0 ? (
@@ -1996,7 +1971,7 @@ export default function PolicyManagement() {
         title={t('policyManagement.createDialog.title')}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="authorization-bundle-create-cancel"
               variant="outline"

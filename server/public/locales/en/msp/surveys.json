@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Customer satisfaction surveys",
-    "description": "Monitor response quality, analyse satisfaction trends, and follow up on feedback.",
-    "badge": "Satisfaction insights",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Responses",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "All templates",
-        "allTechnicians": "All technicians",
-        "allClients": "All clients"
+        "allTechnicians": "All technicians"
       },
       "actions": {
-        "apply": "Apply",
         "reset": "Reset"
       }
     },
     "page": {
-      "filterTitle": "Filter responses",
       "loading": "Refreshing responses...",
       "error": "Unable to load survey responses. Please try again.",
       "pageSizeOptions": {

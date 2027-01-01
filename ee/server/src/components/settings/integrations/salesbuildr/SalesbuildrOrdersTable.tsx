@@ -8,9 +8,9 @@ import type { SalesbuildrOrderRow } from '@alga-psa/ee-salesbuildr/lib/inbound';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -112,7 +112,7 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
 
   const columns: ColumnDefinition<SalesbuildrOrderRow>[] = [
     {
-      title: t('integrations.salesbuildr.orders.columns.order'), dataIndex: 'number', sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.order'), dataIndex: 'number', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">
@@ -124,9 +124,9 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
         </div>
       ),
     },
-    { title: t('integrations.salesbuildr.orders.columns.received'), dataIndex: 'receivedAt', sortable: false, render: (_value, row) => formatTime(row.receivedAt) },
+    { title: t('integrations.salesbuildr.orders.columns.received'), dataIndex: 'receivedAt', kind: 'date', keep: 2, sortable: false, render: (_value, row) => formatTime(row.receivedAt) },
     {
-      title: t('integrations.salesbuildr.orders.columns.status'), dataIndex: 'status', sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.status'), dataIndex: 'status', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => (
         <div className="space-y-1">
           <Badge variant={STATUS_VARIANT[row.status]}>{t(`integrations.salesbuildr.orders.statuses.${row.status}`)}</Badge>
@@ -136,7 +136,9 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
       ),
     },
     {
-      title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', kind: 'actions', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '230px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {['attention', 'failed', 'ignored'].includes(row.status) && (
@@ -155,42 +157,41 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
   ];
 
   return (
-    <Card id="salesbuildr-orders-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.salesbuildr.orders.title')}</CardTitle>
-        <CardDescription>{t('integrations.salesbuildr.orders.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && <Alert variant="destructive" id="salesbuildr-orders-error"><AlertDescription>{error}</AlertDescription></Alert>}
-        <p id="salesbuildr-orders-counts" className="text-sm text-muted-foreground">
-          {t('integrations.salesbuildr.orders.counts', { imported: summary.imported, waiting: summary.waiting, attention: summary.attention })}
+    <SettingsSection
+      id="salesbuildr-orders-card"
+      title={t('integrations.salesbuildr.orders.title')}
+      description={t('integrations.salesbuildr.orders.description')}
+      wide
+    >
+      {error && <Alert variant="destructive" id="salesbuildr-orders-error"><AlertDescription>{error}</AlertDescription></Alert>}
+      <p id="salesbuildr-orders-counts" className="text-sm text-muted-foreground">
+        {t('integrations.salesbuildr.orders.counts', { imported: summary.imported, waiting: summary.waiting, attention: summary.attention })}
+      </p>
+      {summary.lastImported && (
+        <p id="salesbuildr-orders-last" className="text-sm text-muted-foreground">
+          {t('integrations.salesbuildr.orders.lastImported', {
+            order: [summary.lastImported.number, summary.lastImported.title].filter(Boolean).join(' · '), time: formatTime(summary.lastImported.at),
+          })}
         </p>
-        {summary.lastImported && (
-          <p id="salesbuildr-orders-last" className="text-sm text-muted-foreground">
-            {t('integrations.salesbuildr.orders.lastImported', {
-              order: [summary.lastImported.number, summary.lastImported.title].filter(Boolean).join(' · '), time: formatTime(summary.lastImported.at),
-            })}
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <Switch id="salesbuildr-orders-attention" checked={attentionOnly} onCheckedChange={(checked) => { setAttentionOnly(checked); setPage(1); }} />
-          <Label htmlFor="salesbuildr-orders-attention">{t('integrations.salesbuildr.orders.attentionOnly')}</Label>
-        </div>
-        {data && data.rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.orders.empty')}</p>
-        ) : data && (
-          <DataTable
-            id="salesbuildr-orders"
-            data={data.rows}
-            columns={columns}
-            pagination
-            currentPage={page}
-            pageSize={PAGE_SIZE}
-            totalItems={data.total}
-            onPageChange={setPage}
-          />
-        )}
-      </CardContent>
-    </Card>
+      )}
+      <div className="flex items-center gap-3">
+        <Switch id="salesbuildr-orders-attention" checked={attentionOnly} onCheckedChange={(checked) => { setAttentionOnly(checked); setPage(1); }} />
+        <Label htmlFor="salesbuildr-orders-attention">{t('integrations.salesbuildr.orders.attentionOnly')}</Label>
+      </div>
+      {data && data.rows.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.orders.empty')}</p>
+      ) : data && (
+        <DataTable
+          id="salesbuildr-orders"
+          data={data.rows}
+          columns={columns}
+          pagination
+          currentPage={page}
+          pageSize={PAGE_SIZE}
+          totalItems={data.total}
+          onPageChange={setPage}
+        />
+      )}
+    </SettingsSection>
   );
 }

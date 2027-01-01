@@ -7,9 +7,9 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -36,6 +36,9 @@ import {
   listVendors,
   type DeadUnitOwedRow,
 } from '../actions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const STATUS_VARIANT: Record<string, 'secondary' | 'info' | 'warning' | 'success' | 'error'> = {
   dead_unit_owed: 'warning',
@@ -110,8 +113,6 @@ export function RmaManager({
   const pathname = usePathname();
   const rmaIdParam = searchParams?.get('rmaId') ?? null;
   const { t } = useTranslation('features/inventory');
-  const statusParam = searchParams?.get('status') ?? '';
-  const statusFilter = RMA_STATUS_FILTERS.has(statusParam) ? statusParam : '';
   const assetIdParam = searchParams?.get('assetId') ?? null;
   const [tab, setTab] = useState<RmaTab>('all');
   const [claimOpen, setClaimOpen] = useState(false);
@@ -416,12 +417,24 @@ export function RmaManager({
     return product ? `${product} · ${identifier}` : identifier;
   };
 
-  const visibleCases = React.useMemo(
-    () => cases.filter((rma) =>
-      (!statusFilter || rma.status === statusFilter) &&
-      (tab === 'all' || TAB_STATUSES[tab].has(rma.status))),
-    [cases, statusFilter, tab],
-  );
+  const list = useListController({
+    id: 'rma',
+    filters: [
+      {
+        ...selectFilter({
+          key: 'status',
+          name: t('stockUnits.filter.status', 'Status'),
+          all: '',
+          options: [{ value: '', label: '' }, ...[...RMA_STATUS_FILTERS].map((status) => ({ value: status, label: statusLabel(status) }))],
+        }),
+        // Only links from the dashboard name one status; on the page the tabs narrow the list.
+        linkOnly: true,
+      },
+    ],
+    rows: cases,
+    match: (rma, { values }) =>
+      (!values.status || rma.status === values.status) && (tab === 'all' || TAB_STATUSES[tab].has(rma.status)),
+  });
 
   const openRmaDetail = (rmaId: string) => {
     const next = new URLSearchParams(searchParams?.toString() ?? '');
@@ -443,29 +456,30 @@ export function RmaManager({
     }
   };
 
-  const clearStatusFilter = () => {
-    router.push('/msp/inventory/rma');
-  };
-
   const caseColumns: ColumnDefinition<IRmaCase>[] = [
     {
       title: t('rma.columns.rmaNumber', 'RMA #'),
       dataIndex: 'rma_reference',
+      kind: 'identifier',
       render: (_: any, rec: IRmaCase) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', render: (v: any) => typeLabel(v) },
+    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', kind: 'text', keep: 7, render: (v: any) => typeLabel(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (v: any, rec: IRmaCase) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{caseStatusLabel(rec)}</Badge>,
     },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', render: (_: any, rec: IRmaCase) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 4, render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', kind: 'text', keep: 5, render: (_: any, rec: IRmaCase) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 2, render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', kind: 'identifier', keep: 8, render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.returnBy', 'Return by'),
       dataIndex: 'return_by',
+      kind: 'date',
+      keep: 3,
       render: (_: any, rec: IRmaCase) => {
         if (!rec.return_by) return t('common.emptyValue', '—');
         const day = fromYmd(calendarYmd(rec.return_by as string | Date | null));
@@ -475,6 +489,8 @@ export function RmaManager({
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      kind: 'number',
+      keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_: any, rec: IRmaCase) =>
@@ -494,9 +510,12 @@ export function RmaManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'rma_id',
-      width: '230px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '450px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`rma-open-detail-${rec.rma_id}`}
             variant="outline"
@@ -507,7 +526,7 @@ export function RmaManager({
           </Button>
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`receive-return-${rec.rma_id}`}
             variant="outline"
@@ -535,14 +554,17 @@ export function RmaManager({
     {
       title: t('rma.columns.rmaNumber', 'RMA #'),
       dataIndex: 'rma_reference',
+      kind: 'identifier',
       render: (_: any, rec: DeadUnitOwedRow) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', kind: 'text', keep: 5, render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 6, render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 1, render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      kind: 'number',
+      keep: 2,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_: any, rec: DeadUnitOwedRow) => money(rec.returned_unit_cost, rec.returned_unit_cost_currency),
@@ -550,11 +572,15 @@ export function RmaManager({
     {
       title: t('rma.columns.dueDate', 'Due date'),
       dataIndex: 'dead_unit_due_date',
+      kind: 'date',
+      keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('rma.columns.daysRemaining', 'Days remaining'),
       dataIndex: 'days_remaining',
+      kind: 'number',
+      keep: 4,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (v: any) => (v === null || v === undefined ? t('common.emptyValue', '—') : v),
@@ -562,18 +588,24 @@ export function RmaManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="rma-page">
-      <PageHeader
+    <ListPage edge="shell" id="rma-page">
+      <ListPageHeading
         title={t('rma.title', 'RMA')}
         actions={
-          <>
-            <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
-              {t('rma.warranty.claim.title', 'New warranty claim')}
-            </Button>
-            <Button id="rma-add-button" onClick={openCreate}>
-              {t('rma.openRma', 'Open RMA')}
-            </Button>
-          </>
+          <ListPageActions
+            id="rma"
+            secondary={[{
+              id: 'rma-new-warranty-claim-button',
+              create: true,
+              label: t('rma.warranty.claim.title', 'New warranty claim'),
+              onSelect: () => { setClaimAssetId(null); setClaimOpen(true); },
+            }]}
+            primary={
+              <Button id="rma-add-button" onClick={openCreate}>
+                {t('rma.openRma', 'Open RMA')}
+              </Button>
+            }
+          />
         }
       />
 
@@ -589,26 +621,17 @@ export function RmaManager({
         ]}
       />
 
-      {statusFilter && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-          <span className="text-sm text-amber-900">
-            {t('rma.filters.statusActive', 'Showing {{status}} RMA cases.', { status: statusLabel(statusFilter) })}
-          </span>
-          <Button id="rma-clear-status-filter" variant="link" size="sm" onClick={clearStatusFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
+      {list.isFiltered && <ListFilterToolbar controller={list} className="mb-block" />}
 
-      <DataTable id="rma-cases-table" data={visibleCases} columns={caseColumns} />
+      <DataTable id="rma-cases-table" data={list.rows} columns={caseColumns} {...list.paging} />
 
-      <div className="space-y-2">
+      <div className="space-y-head pt-block">
         <h2 className="text-lg font-semibold">{t('rma.deadUnitsOwed', 'Dead units owed')}</h2>
         <DataTable id="rma-dead-owed-table" data={deadOwed} columns={deadColumns} />
       </div>
 
       <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} title={t('rma.openRma', 'Open RMA')} id="rma-open-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-type"
             label={t('rma.fields.rmaType', 'RMA type')}
@@ -629,14 +652,14 @@ export function RmaManager({
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -646,7 +669,7 @@ export function RmaManager({
         title={t('rma.receiveReturn', 'Receive return')}
         id="rma-receive-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-receive-location"
             label={t('rma.fields.location', 'Location')}
@@ -656,14 +679,14 @@ export function RmaManager({
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
             onValueChange={(v: string) => setReceiveLocation(v)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-receive-cancel" variant="outline" onClick={() => setReceiveCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-receive-save" onClick={saveReceiveReturn} disabled={actioning}>
               {actioning ? t('rma.receiving', 'Receiving…') : t('rma.receiveReturn', 'Receive return')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -673,7 +696,7 @@ export function RmaManager({
         title={t('rma.sendToVendor', 'Send to vendor')}
         id="rma-vendor-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-vendor"
             label={t('rma.fields.vendor', 'Vendor')}
@@ -689,14 +712,14 @@ export function RmaManager({
             value={vendorRef}
             onChange={(e) => setVendorRef(e.target.value)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-vendor-cancel" variant="outline" onClick={() => setVendorCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-vendor-save" onClick={saveSendToVendor} disabled={actioning}>
               {actioning ? t('rma.sending', 'Sending…') : t('rma.sendToVendor', 'Send to vendor')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -721,8 +744,8 @@ export function RmaManager({
       >
         {rmaUnavailable && <RecordUnavailable id="rma-dialog-unavailable" />}
         {!rmaUnavailable && rmaDetail && isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               <div>
                 <div className="text-xs text-gray-500">{t('rma.columns.type', 'Type')}</div>
                 <div>{typeLabel(rmaDetail.rma_type)}</div>
@@ -753,8 +776,8 @@ export function RmaManager({
           </div>
         )}
         {!rmaUnavailable && rmaDetail && !isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               {([
                 [t('rma.columns.type', 'Type'), typeLabel(rmaDetail.rma_type)],
                 [t('common.status', 'Status'), caseStatusLabel(rmaDetail)],
@@ -779,7 +802,7 @@ export function RmaManager({
                 <div>{rmaDetail.reason}</div>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <DialogFooter>
               {rmaDetail.returned_unit_id && (
                 <Button id="rma-detail-view-unit" variant="outline" size="sm" onClick={() => router.push(recordPath('stock_unit', rmaDetail.returned_unit_id as string))}>
                   {t('rma.detail.viewUnit', 'View unit')}
@@ -800,10 +823,10 @@ export function RmaManager({
                   {t('rma.sendToVendor', 'Send to vendor')}
                 </Button>
               )}
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

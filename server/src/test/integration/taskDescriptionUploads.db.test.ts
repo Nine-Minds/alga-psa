@@ -172,7 +172,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
     // Workflow authorization looks up the actor’s direct reports on migrated databases.
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.uuid('contact_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -241,7 +241,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.text('state'); t.timestamp('expires_at');
     });
     await db.schema.createTable('comment_threads', t => {
-      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
+      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by', 'conversation_id']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });

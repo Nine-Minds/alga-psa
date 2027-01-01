@@ -15,6 +15,7 @@ function builder(row: any, updates: any[] = []) {
   const chain: any = {
     where: () => chain,
     whereNull: () => chain,
+    whereRaw: () => chain,
     select: () => chain,
     first: async () => row,
     update: async (data: any) => { updates.push(data); return 1; },
@@ -28,6 +29,7 @@ function makeConn(rows: Record<string, any>, updates: any[] = []) {
     return builder(rows[name], updates);
   };
   conn.fn = { now: () => 'now()' };
+  conn.raw = (sql: string) => sql;
   return conn;
 }
 

@@ -2,6 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal dashboard actions intentionally compose ticket visibility helpers to keep dashboard counts and recent activity aligned with canonical client portal ticket visibility rules. */
 
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -12,7 +13,16 @@ import {
   applyTicketVisibilityFilter,
 } from '@alga-psa/tickets/lib';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
-import { applyAssetVisibilityFilter, applyProjectVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import {
+  applyAssetVisibilityFilter,
+  applyProjectVisibilityFilter,
+} from '@alga-psa/authorization/portal/visibility';
+import {
+  countReadableServiceRequests,
+  createServiceRequestReadScope,
+  selectReadableServiceRequests,
+  type ServiceRequestAuthorizationRow,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
@@ -26,7 +36,7 @@ export interface DashboardMetrics {
   pendingInvoices: number;
   activeAssets: number;
   /**
-   * Total service request submissions for this client. The execution_status
+   * Total readable service request submissions for this client. The execution_status
    * column flips from 'pending' → 'succeeded' almost immediately on the default
    * provider, so a "pending only" count would almost always read 0; total is
    * the more useful at-a-glance number.
@@ -49,9 +59,10 @@ export interface RecentActivity {
    * Untranslated noun for the activity (ticket title, invoice number, asset
    * name, project name, etc.). The client builds the localized title via
    * i18next using `dashboard.activity.titles.<type>` with `{ name }`
-   * interpolation — keeping the action locale-agnostic.
+   * interpolation — keeping the action locale-agnostic. The name can be
+   * withheld for service requests.
    */
-  name: string;
+  name?: string;
   /** @deprecated Pre-localized title kept for backwards compatibility; new clients should use `name`. */
   title: string;
   timestamp: string;
@@ -98,10 +109,10 @@ type RecentProjectActivityRow = {
   timestamp: string | Date;
 };
 
-type RecentServiceRequestActivityRow = {
-  name: string;
-  status: string;
-  timestamp: string | Date;
+type RecentServiceRequestActivityRow = ServiceRequestAuthorizationRow & {
+  request_name?: string | null;
+  execution_status?: string | null;
+  created_at?: string | Date;
 };
 
 type RecentAppointmentActivityRow = {
@@ -213,6 +224,7 @@ export const getDashboardMetrics = withAuth(async (
 
       const clientId = contact.client_id;
       const visibility = await getClientContactVisibilityContext(trx, tenant, userContactId);
+      const readScope = await createServiceRequestReadScope(trx, tenant, user, { contactVisibility: visibility });
       // The portal billing surfaces use this same check (client-billing-metrics,
       // client-billing-segments), so the invoice tile follows it.
       const canReadBilling = await hasClientBillingReadPermission(trx, user, tenant);
@@ -222,7 +234,7 @@ export const getDashboardMetrics = withAuth(async (
           [projectCount],
           [invoiceCount],
           [assetCount],
-          [serviceRequestCount],
+          serviceRequests,
         ] = await Promise.all([
         // Get open tickets count (only for roles granted ticket:read)
         canReadTickets
@@ -233,7 +245,7 @@ export const getDashboardMetrics = withAuth(async (
                   'is_closed': false
                 }),
               visibility,
-              { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes' }
+              { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes', contactGroupColumn: 'tickets.contact_group_id' }
             ).count('ticket_id as count') as unknown as Promise<Array<{ count: string }>>
           : Promise.resolve([{ count: '0' }]),
 
@@ -283,12 +295,11 @@ export const getDashboardMetrics = withAuth(async (
             .count('* as count') as unknown as Promise<Array<{ count: string }>>;
         })(),
 
-        // Total service request submissions for this client (any status).
-        scopedDb.table('service_request_submissions')
-          .where({
-            'client_id': clientId,
-          })
-          .count('* as count') as unknown as Promise<Array<{ count: string }>>,
+        // Total visible service request submissions for this client (any status).
+        countReadableServiceRequests(
+          trx, readScope, scopedDb.table('service_request_submissions').where({ client_id: clientId }),
+          'service_request_submissions'
+        ),
       ]);
 
       return {
@@ -296,7 +307,7 @@ export const getDashboardMetrics = withAuth(async (
         activeProjects: Number(projectCount.count || 0),
         pendingInvoices: Number(invoiceCount.count || 0),
         activeAssets: Number(assetCount.count || 0),
-        serviceRequests: Number(serviceRequestCount.count || 0),
+        serviceRequests,
       };
     });
 
@@ -349,6 +360,7 @@ export const getRecentActivity = withAuth(async (
 
       const clientId = contact.client_id;
       const visibility = await getClientContactVisibilityContext(trx, tenant, userContactId);
+      const readScope = await createServiceRequestReadScope(trx, tenant, user, { contactVisibility: visibility });
       // The portal billing surfaces use this same check (client-billing-metrics,
       // client-billing-segments), so invoice and quote activity follows it.
       const canReadBilling = await hasClientBillingReadPermission(trx, user, tenant);
@@ -381,6 +393,7 @@ export const getRecentActivity = withAuth(async (
             this.whereNull('ct.is_internal')
               .orWhere('ct.is_internal', false);
           })
+          .whereRaw('?', [mainStreamThreadSql(trx, 'ct')])
           // Scheduled/canceled comments are an MSP-only draft state and must not
           // surface their note as a client activity excerpt before publication.
           // Null-tolerant so tickets without any comment (left join) are kept,
@@ -390,7 +403,7 @@ export const getRecentActivity = withAuth(async (
               .orWhere('comments.publish_state', 'published');
           })
           .modify((queryBuilder: Knex.QueryBuilder) => {
-            applyTicketVisibilityFilter(queryBuilder, visibility, { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes' });
+            applyTicketVisibilityFilter(queryBuilder, visibility, { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes', contactGroupColumn: 'tickets.contact_group_id' });
           })
           .orderBy('tickets.updated_at', 'desc')
           .limit(3);
@@ -416,6 +429,8 @@ export const getRecentActivity = withAuth(async (
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charge_details as iid', 'ic.item_id', 'iid.item_id', { type: 'left' });
         invoices = await invoicesQuery
           .whereNotNull('inv.finalized_at')
+          // Still waiting for its accounting-system number: not client-facing yet.
+          .where('inv.invoice_number_source', '<>', 'pending_external')
           .where({
             'inv.client_id': clientId
           })
@@ -467,16 +482,20 @@ export const getRecentActivity = withAuth(async (
             .limit(3)
         : [];
 
-      // Recent service request submissions.
-      const serviceRequests = await scopedDb.table('service_request_submissions')
-        .where({ client_id: clientId })
-        .select([
-          'request_name as name',
-          'execution_status as status',
-          'created_at as timestamp',
-        ])
-        .orderBy('created_at', 'desc')
-        .limit(3);
+      // Recent visible service request submissions.
+      const serviceRequestQuery = scopedDb.table('service_request_submissions')
+        .where({ client_id: clientId });
+      const serviceRequests = await selectReadableServiceRequests<RecentServiceRequestActivityRow>(
+        trx, readScope, serviceRequestQuery, {
+          columns: [
+            'submission_id', 'client_id', 'contact_id', 'submitted_by_user_id', 'requester_user_id',
+            'request_name', 'execution_status', 'created_at',
+          ],
+          newestFirst: true,
+          limit: 3,
+        },
+        'service_request_submissions'
+      );
 
       // Recent appointment requests (status transitions).
       const appointmentsQuery = scopedDb.table('appointment_requests as ar');
@@ -498,7 +517,7 @@ export const getRecentActivity = withAuth(async (
         assetActivities: assetActivities as RecentAssetActivityRow[],
         quotes: quotes as RecentQuoteActivityRow[],
         projects: projects as RecentProjectActivityRow[],
-        serviceRequests: serviceRequests as RecentServiceRequestActivityRow[],
+        serviceRequests,
         appointments: appointments as RecentAppointmentActivityRow[],
       };
     });
@@ -550,16 +569,16 @@ export const getRecentActivity = withAuth(async (
         timestamp: p.timestamp instanceof Date ? p.timestamp.toISOString() : p.timestamp,
         description: p.description ?? '',
       })),
-      ...result.serviceRequests.map((s): RecentActivity => ({
+      ...result.serviceRequests.flatMap((s): RecentActivity[] => s.created_at ? [{
         type: 'service_request',
-        name: s.name,
-        title: `Service request: ${s.name}`,
-        status: s.status,
-        timestamp: s.timestamp instanceof Date ? s.timestamp.toISOString() : s.timestamp,
+        ...(s.request_name != null && { name: s.request_name }),
+        title: s.request_name ? `Service request: ${s.request_name}` : 'Service request',
+        status: s.execution_status ?? undefined,
+        timestamp: s.created_at instanceof Date ? s.created_at.toISOString() : s.created_at,
         // Raw execution error text is internal; the dashboard shows a translated
         // generic description instead (see ClientDashboard).
         description: '',
-      })),
+      }] : []),
       ...result.appointments.map((a): RecentActivity => ({
         type: 'appointment',
         name: a.name || '',
@@ -575,7 +594,8 @@ export const getRecentActivity = withAuth(async (
         description: a.status === 'declined' ? (a.declined_reason || '') : '',
       })),
     ]
-      .filter((entry) => entry.name) // drop rows with no display name
+      // A service request can remain readable with its name redacted.
+      .filter((entry) => entry.name || entry.type === 'service_request')
       .sort((a, b) =>
         new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       )

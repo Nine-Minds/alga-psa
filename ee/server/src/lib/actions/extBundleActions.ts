@@ -18,6 +18,7 @@ import * as fzstd from "fzstd";
 import * as tarStream from "tar-stream";
 import { getS3Client, getBundleBucket } from "../storage/s3-client";
 import { createTenantKnex } from '@/lib/db/index';
+import { isClientUserType } from '@alga-psa/types';
 import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import {
   hashSha256Stream,
@@ -90,7 +91,7 @@ const BASE_PREFIX = "sha256/";
 
 /** Bundles are published by staff holding extension:write, never by client-portal users. */
 async function assertCanPublish(user: IUserWithRoles, tenant: string): Promise<void> {
-  if (user.user_type !== 'client') {
+  if (!isClientUserType(user.user_type)) {
     const { knex } = await createTenantKnex(tenant);
     if (await hasPermission(user, 'extension', 'write', knex)) return;
   }

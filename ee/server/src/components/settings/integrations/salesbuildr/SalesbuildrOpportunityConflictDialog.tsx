@@ -12,6 +12,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getSalesbuildrOpportunityConflict, resolveSalesbuildrOpportunityConflict } from '../../../../lib/actions/integrations/salesbuildrActions';
 
@@ -119,19 +120,19 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
       onClose={onClose}
       title={t('integrations.salesbuildr.conflict.title', { name })}
       footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id="salesbuildr-conflict-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>
           <Button id="salesbuildr-conflict-apply" disabled={busy || !complete} onClick={() => void apply()}>{t('integrations.salesbuildr.conflict.apply')}</Button>
         </div>
       )}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           {error && <Alert variant="destructive" id="salesbuildr-conflict-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          {!view && !error && <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.conflict.loading')}</p>}
+          {!view && !error && <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.conflict.loading')}</p>}
           {view && (
             <>
-              <div className="space-y-1 text-sm">
+              <div className="space-y-fact text-sm">
                 <p>
                   <Link href={`/msp/opportunities/${view.opportunityId}`} target="_blank" className="text-primary-500 hover:underline">{view.opportunityNumber} · {view.title}</Link>
                   {view.clientName && <span className="ml-2 text-muted-foreground">{view.clientName}</span>}
@@ -149,9 +150,8 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                 const { item, needsChoice, block } = entry;
                 const label = t(`integrations.salesbuildr.conflict.items.${item}`);
                 return (
-                  <section key={item} id={`salesbuildr-conflict-row-${item}`} className={`space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4 ${needsChoice ? '' : 'text-muted-foreground'}`}>
-                    <h3 className="text-sm font-medium">{label}</h3>
-                    <div className="grid gap-3 text-sm md:grid-cols-2">
+                  <SettingsSection key={item} id={`salesbuildr-conflict-row-${item}`} title={label} description={t(`integrations.salesbuildr.conflict.itemDescriptions.${item}`)} className={needsChoice ? undefined : 'text-muted-foreground'}>
+                    <div className="grid gap-block text-sm md:grid-cols-2">
                       <div><div className="text-xs text-muted-foreground">AlgaPSA</div>{describeSide(item, view.alga, true)}</div>
                       <div><div className="text-xs text-muted-foreground">Salesbuildr</div>{describeSide(item, view.remote, false)}</div>
                     </div>
@@ -172,7 +172,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                       />
                     ) : <p className="text-xs">{t('integrations.salesbuildr.conflict.nothingToDecide')}</p>}
                     {item === 'progress' && losing && (
-                      <div className="space-y-3">
+                      <div className="space-y-field">
                         <CustomSelect
                           id="salesbuildr-conflict-loss-reason"
                           label={tOpportunity('opportunities.loseDialog.reason')}
@@ -190,7 +190,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                         />
                       </div>
                     )}
-                  </section>
+                  </SettingsSection>
                 );
               })}
               <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.conflict.applyHelp')}</p>

@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Geen toegang tot boekhoudingsintegrasies nie",
           "description": "U het nie toestemming om boekhoudingsintegrasies te bekyk of op te stel nie. Vra ’n administrateur om toegang."
-        }
+        },
+        "title": "Boekhoudingsintegrasies"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,10 @@
             "info": "Ter inligting",
             "warning": "Waarskuwing"
           },
-          "title": "Verg aandag"
+          "title": "Verg aandag",
+          "description": "Wat die sinchronisasie tans keer of beperk, die dringendste eerste, elk met die stap wat dit regstel.",
+          "reviewQueueDetailConflict": "Hul e-pos behoort reeds aan ’n kontak by ’n ander kliënt, daarom is hulle oorgeslaan en niks is gekoppel of geskep nie. Gaan elkeen na en verwerp dit dan.",
+          "reviewQueueDetailMixed": "Sommige deel een Microsoft-e-pos met verskeie kontakte. Ander gebruik ’n e-pos wat reeds aan ’n kontak by ’n ander kliënt behoort. Niks gebeur met hulle totdat u kies nie."
         },
         "clients": {
           "columns": {
@@ -803,7 +807,9 @@
           "syncFinished": "Sinchronisasie vir {{client}} is voltooi.",
           "syncing": "Sinchroniseer tans…",
           "syncTrackingFailed": "Sinchronisasie het begin, maar hierdie bladsy kon dit nie tot die einde volg nie. Verfris om die jongste resultaat te sien.",
-          "syncWorkerUnavailable": "Sinchronisasie is in die tou, maar niks verwerk tans die agtergrondtou nie. Dit sal uitgevoer word sodra die werkproses weer beskikbaar is. As dit steeds vashaak, herbegin die diens temporal-worker."
+          "syncWorkerUnavailable": "Sinchronisasie is in die tou, maar niks verwerk tans die agtergrondtou nie. Dit sal uitgevoer word sodra die werkproses weer beskikbaar is. As dit steeds vashaak, herbegin die diens temporal-worker.",
+          "title": "Gekarteerde kliënte",
+          "description": "Die kliënte wat met Microsoft Entra sinchroniseer en hoe hul laaste sinchronisasie verloop het. Sinchroniseer ’n kliënt nou, kyk vooraf na die veranderinge of ontkoppel dit."
         },
         "connection": {
           "changeAction": "Verander verbinding",
@@ -815,7 +821,9 @@
           "rotate": "Vervang aanmeldbewys",
           "validate": "Toets verbinding",
           "validated": "Die verbinding werk.",
-          "validating": "Toets tans…"
+          "validating": "Toets tans…",
+          "detailsDescription": "Hoe AlgaPSA Microsoft bereik en aan watter huurder dit gekoppel is.",
+          "permissionsDescription": "Wat hierdie verbinding in Microsoft mag lees, en wat dit nooit kan verander nie."
         },
         "errors": {
           "loadFailed": "Kon nie hierdie skerm laai nie. Die inligting daarop is dalk onvolledig.",
@@ -852,7 +860,10 @@
             "all": "Alle uitvoerings",
             "manual": "Handmatig",
             "scheduled": "Geskeduleer"
-          }
+          },
+          "title": "Sinchronisasiegeskiedenis",
+          "description": "Elke sinchronisasie-uitvoering en wat dit verander het. Filtreer die lys en voer dit as CSV uit.",
+          "previewsHidden": "Voorskoue versteek"
         },
         "lastRun": {
           "columns": {
@@ -893,7 +904,8 @@
             "unknown": "Laaste uitvoering: {{time}}."
           },
           "title": "Laaste sinchronisasie",
-          "unavailable": "Kon nie die uitvoeringsgeskiedenis lees nie."
+          "unavailable": "Kon nie die uitvoeringsgeskiedenis lees nie.",
+          "description": "Wat die jongste sinchronisasie vir elke kliënt gedoen het: kontakpersone geskep, gekoppel, verander en onaktief gemaak."
         },
         "lead": "Gekarteerde kliënte: {{clients}} · gekoppel via {{method}}",
         "overwrites": {
@@ -901,7 +913,8 @@
           "inactivateOff": "Gedeaktiveerde Microsoft-rekeninge bly onveranderd.",
           "inactivateOn": "Gedeaktiveerde Microsoft-rekeninge word as onaktief gemerk.",
           "none": "Niks word oorskryf nie.",
-          "title": "Wat oorskryf mag word"
+          "title": "Wat oorskryf mag word",
+          "description": "Die kontakpersoonvelde wat ’n sinchronisasie met die waardes van Microsoft mag vervang. Verander dit op die oortjie Veldreëls."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +943,8 @@
           "saveFailed": "Kon nie die skedule stoor nie.",
           "saved": "Skedule gestoor.",
           "savedPending": "Instelling gestoor. Die skedule word bygewerk wanneer die werkproses die instellings weer vergelyk en toepas.",
-          "title": "Outomatiese sinchronisasie"
+          "title": "Outomatiese sinchronisasie",
+          "overviewDescription": "Of alle gekarteerde kliënte volgens ’n skedule sinchroniseer, en hoe dikwels. Verander dit op die oortjie Sinchronisasie en skedule."
         },
         "sideRail": {
           "runs": "Word {{cadence}} uitgevoer",
@@ -963,7 +977,7 @@
         "empty": "Bevestig eers ’n kartering van ’n huurder na ’n kliënt. Daar is nog niks om te toets nie.",
         "errors": {
           "loadMappings": "Kon nie die gekarteerde kliënte laai nie.",
-          "preflightFailed": "Kon nie die voorskou voltooi nie.",
+          "preflightFailed": "Kon nie die voorskou voltooi nie. Voer diagnostiek uit om u Entra-verbinding na te gaan.",
           "syncFailed": "Kon nie sinchronisasie begin nie."
         },
         "gateNote": "Sinchroniseer eers een kliënt. Die res word beskikbaar sodra dié uitvoering voltooi is.",
@@ -995,6 +1009,14 @@
           "noChange": {
             "description": "Reeds gekoppel. Geen data wat volgens u reëls gesinchroniseer word, het verander nie.",
             "label": "Geen verandering"
+          },
+          "conflict": {
+            "description": "Die e-pos behoort reeds aan ’n kontak by ’n ander kliënt (of by geen een nie), daarom sal die sinchronisering dit nie koppel nie. Hierdie beland in die hersieningtou.",
+            "label": "E-pos by ’n ander kliënt"
+          },
+          "dismissed": {
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en die hersieningsitem is reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie.",
+            "label": "Vroeër afgewys"
           }
         },
         "checkAgain": "Kontroleer weer",
@@ -1084,13 +1106,18 @@
             "label": "Onveranderd",
             "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
           },
+          "dismissed": {
+            "label": "Vroeër afgewys",
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en ’n operateur het die hersieningsitem reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie."
+          },
           "ambiguous": {
             "label": "Besluit nodig",
             "description": "Identiteite teruggehou vir hersiening weens veelvuldige ooreenstemmende kontakte of oorvleuelende kliëntreëls."
           },
           "ownershipConflictBadge": "Eienaarskapskonflik",
           "localAmbiguousBadge": "Veelvuldige ooreenstemmende kontakte",
-          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd."
+          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd.",
+          "emailOwnedBadge": "E-pos by ’n ander kliënt"
         },
         "transfers": {
           "sourceDeactivate": "Bron ({{client}}): kontak sal as onaktief gemerk word.",
@@ -1176,7 +1203,8 @@
           "conflicts": "Eienaarskapskonflikte ({{count}})",
           "access": "Onopgeloste toegang ({{count}})",
           "incomplete": "Onvolledige rekonsiliasies ({{count}})",
-          "matches": "Kontakpassings ({{count}})"
+          "matches": "Kontakpassings ({{count}})",
+          "emailOwned": "E-pos by ’n ander kliënt ({{count}})"
         },
         "sections": {
           "ownershipConflicts": {
@@ -1192,6 +1220,10 @@
           },
           "ambiguousMatches": {
             "title": "Dubbelsinnige kontakpassings ({{count}})"
+          },
+          "emailOwned": {
+            "description": "Die sinchronisering het hierdie gebruikers oorgeslaan omdat hul e-pos reeds aan ’n kontak by ’n ander kliënt, of by geen kliënt nie, behoort. Niks is geskep of gekoppel nie. Verwerp ’n item sodra u dit hanteer het; ’n verwerpte item kom nie terug nie.",
+            "title": "E-pos gehou deur ’n ander kliënt ({{count}})"
           }
         },
         "ownershipConflict": {
@@ -1252,6 +1284,18 @@
             "coManagedSeat": "Rekonsiliasie van mede-bestuurde sitplek",
             "pendingLinkPromotion": "Hangende aktivering van kontakkoppeling"
           }
+        },
+        "description": "Microsoft-gebruikers wat die sinchronisasie nie met sekerheid by een kontakpersoon kon pas nie. Koppel elkeen aan ’n bestaande kontakpersoon, skep ’n nuwe een of wys dit af.",
+        "owner": {
+          "additionalNote": "Die adres is ’n bykomende e-pos van daardie kontak.",
+          "at": "Gehou deur {{name}} by {{client}}",
+          "hidden": "Gehou deur ’n kontak by ’n ander kliënt wat u nie kan sien nie.",
+          "inactiveNote": "Daardie kontak is onaktief.",
+          "noClient": "Gehou deur {{name}} (geen kliënt)"
+        },
+        "reason": {
+          "emailOwnedByOtherClient": "E-pos behoort aan ’n ander kliënt",
+          "multipleEmailMatches": "Verskeie kontakte stem ooreen"
         }
       },
       "settings": {
@@ -1445,7 +1489,8 @@
           "empty": "Geen huurders is tans as oorgeslaan gemerk nie.",
           "noPrimaryDomain": "Geen primêre domein nie",
           "remap": "Karteer weer",
-          "title": "Oorgeslane huurders"
+          "title": "Oorgeslane huurders",
+          "description": "Microsoft-huurders wat u gekies het om nie aan ’n kliënt te karteer nie. Hulle bly buite elke sinchronisasie totdat u hulle weer karteer."
         },
         "status": {
           "connectionHealth": "Verbindingstoestand",
@@ -1497,7 +1542,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Voeg toepassingsregistrasie by",
+          "addButton": "Nuwe toepassingsregistrasie",
           "bindFailed": "Kon nie die gekose Microsoft-toepassing vir Entra stoor nie.",
           "emptyBody": "’n Direkte verbinding gebruik u eie Microsoft-toepassingsregistrasie. Registreer ’n toepassing vir veelvuldige huurders in u vennoothuurder, voeg die Entra-herleiding-URI by en verleen as administrateur toestemming vir ManagedTenants.Read.All en Directory.Read.All.",
           "label": "Microsoft-toepassingsregistrasie",
@@ -1637,7 +1682,9 @@
           "summarySkipped": "Voorsieningsresultate oorgeslaan: {{count}}",
           "tenantHeader": "Huurder {{tenant}} · {{status}}",
           "unknownTenant": "onbekend",
-          "userUnknown": "onbekende gebruiker"
+          "userUnknown": "onbekende gebruiker",
+          "summaryConflict": "Oorgeslaan, e-pos behoort aan ’n ander kliënt: {{count}}",
+          "summaryDismissed": "Oorgeslaan, reeds in die hersieningstou verwerp: {{count}}"
         },
         "empty": "Geen sinchronisasie-uitvoerings is nog gevind nie.",
         "errors": {
@@ -1722,7 +1769,8 @@
           "modeDisabled": "Gedeaktiveer",
           "modeInherit": "Erf die MSP-werkruimte se verstek",
           "modeWorkflowManaged": "Deur werkvloei bestuur",
-          "noGroupSelected": "Geen groep gekies nie"
+          "noGroupSelected": "Geen groep gekies nie",
+          "selectedGroupUnresolved": "Gestoorde sekuriteitsgroep"
         },
         "reasons": {
           "exactDomain": "Presiese domeinpassing",
@@ -1736,7 +1784,8 @@
           "skipped": "Oorgeslaan",
           "unmatched": "Geen passing nie"
         },
-        "title": "Voorskou van huurderkarterings"
+        "title": "Voorskou van huurderkarterings",
+        "unnamedDirectory": "Naamlose gids"
       },
       "userImportFilter": {
         "title": "Invoerfilter",
@@ -1782,7 +1831,134 @@
         "description": "Microsoft Entra-integrasie is in AlgaPSA Pro beskikbaar.",
         "notice": "Integrasie met Microsoft Entra identity is ’n Pro-funksie."
       },
-      "loading": "Laai Microsoft Entra-integrasie…"
+      "loading": "Laai Microsoft Entra-integrasie…",
+      "sharedDirectory": {
+        "editorTitle": "Bestuur kliënte vir {{directory}}",
+        "clientCountBadge": "{{count}} kliënte",
+        "clientRowHeading": "Kliënt {{number}}",
+        "multiClientRuleHint": "Wanneer meer as een kliënt hierdie gids deel, moet elke kliëntry minstens een positiewe selektor definieer (sekuriteits- of Microsoft 365-groep, e-posdomein of UPN-agtervoegsel). Maatskappyname en departemente vernou daardie passings opsioneel.",
+        "previewStaleNotice": "Reëls het sedert die laaste voorskou verander. Voer die voorskou weer uit om bygewerkte resultate te sien.",
+        "unnamedDirectory": "Naamlose gids",
+        "unnamedContact": "Naamlose kontak",
+        "unnamedGroup": "Naamlose groep",
+        "inactiveLabel": "onaktief",
+        "pendingBadge": "Hangende versoening",
+        "moreContacts": "+{{count}} meer kontakte",
+        "badges": {
+          "saved": "Gestoor",
+          "draft": "Konsep",
+          "selectorRequired": "Positiewe selektor vereis"
+        },
+        "actions": {
+          "manageClients": "Bestuur kliënte",
+          "manageClientsCount": "Bestuur kliënte ({{count}})",
+          "addClient": "Voeg kliënt by",
+          "add": "Voeg by",
+          "removeDraft": "Verwyder",
+          "unmapClient": "Ontkoppel",
+          "removeValue": "Verwyder {{value}}",
+          "previewChanges": "Voorskou veranderinge",
+          "previewing": "Laai voorskou...",
+          "saveDirectoryMappings": "Stoor gidskoppelings",
+          "reloadLatest": "Herlaai jongste",
+          "remap": "Herkoppel"
+        },
+        "sections": {
+          "positiveSelectors": "Positiewe selektors (pas enige)",
+          "narrowingSelectors": "Opsionele vernouing (moet ook pas)",
+          "portalPolicy": "Kliënteportaalbeleid"
+        },
+        "fields": {
+          "groupsLabel": "Sekuriteits- en Microsoft 365-groepe",
+          "groupsPlaceholder": "Voeg ’n gidsgroep by...",
+          "emailDomainsLabel": "E-posdomeine",
+          "emailDomainsHint": "Pas by die domeingedeelte van e-pos- of instaanadresse (volle domein, bv. contoso.com).",
+          "upnSuffixesLabel": "UPN-agtervoegsels",
+          "upnSuffixesHint": "Pas by die domeingedeelte van userPrincipalName (apart van e-posdomeine).",
+          "companyNamesLabel": "Maatskappyname (opsionele vernouing)",
+          "departmentsLabel": "Departemente (opsionele vernouing)",
+          "companyNamesPlaceholder": "bv. Contoso",
+          "departmentsPlaceholder": "bv. Finansies"
+        },
+        "groupKinds": {
+          "security": "Sekuriteit",
+          "microsoft365": "Microsoft 365-groep",
+          "securityMicrosoft365": "Sekuriteit en Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Uitgeslote kontakte",
+          "inherit": "Erf gidsverstek",
+          "deactivate": "Deaktiveer uitgeslote kontakte",
+          "keepActive": "Hou uitgeslote kontakte aktief"
+        },
+        "portal": {
+          "membershipModeLabel": "Groepslidmaatskapomvang",
+          "membershipTransitive": "Transitief (sluit geneste groepe in)",
+          "membershipDirect": "Slegs direkte lede",
+          "workflowTargetLabel": "Werkvloeiteiken",
+          "workflowTargetPlaceholder": "Werkvloei-identifiseerder of teikensleutel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 groep",
+          "groupMany": "{{count}} groepe",
+          "emailDomains": "E-pos: {{values}}",
+          "upnSuffixes": "UPN-agtervoegsel: {{values}}",
+          "companyNames": "Maatskappy: {{values}}",
+          "departments": "Departement: {{values}}"
+        },
+        "feedback": {
+          "saved": "Gedeelde gidskliëntkoppelings gestoor.",
+          "unmapped": "Kliëntkoppeling ontkoppel.",
+          "remapped": "{{client}} herkoppel."
+        },
+        "errors": {
+          "atLeastOneClient": "Voeg minstens een kliënt by voordat u voortgaan.",
+          "missingClient": "Kies ’n kliënt vir elke ry voordat u voortgaan.",
+          "duplicateClient": "{{client}} is reeds in ’n ander ry van hierdie gids gekoppel.",
+          "missingPositiveSelector": "{{client}} vereis minstens een sekuriteits-/Microsoft 365-groep, e-posdomein of UPN-agtervoegsel.",
+          "pendingReconciliation": "Een of meer gekoppelde kontakte voltooi steeds versoening. Wag totdat versoening klaar is en probeer weer."
+        },
+        "reconciliation": {
+          "transferTitle": "Dra skakels oor na teikenkliënt",
+          "transferDescription": "Skuif Entra-skakels en herevalueer kontakte en kliënteportaaltoegang onder die teikenkliënt.",
+          "deactivateTitle": "Deaktiveer skakels en kontakte",
+          "deactivateDescription": "Deaktiveer geraakte Entra-skakels en kontakte, en herroep kliënteportaalsessies en mede-bestuurde lisensies.",
+          "retainTitle": "Behou kontakte en stel skakels vry",
+          "retainDescription": "Hou bestaande kontakte aktief as onbestuurde rekords en stel hul Entra-skakels vry."
+        },
+        "unmap": {
+          "title": "Ontkoppel {{client}}",
+          "inspecting": "Kontroleer gekoppelde kontakte...",
+          "inspectFailed": "Kon nie geraakte kontakte vir hierdie koppeling ondersoek nie.",
+          "noAffectedLinks": "Geen aktiewe Entra-gekoppelde kontakte is aan hierdie kliëntkoppeling verbonde nie.",
+          "affectedCount": "{{count}} Entra-gekoppelde kontakte sal geraak word.",
+          "chooseStrategy": "Kies hoe gekoppelde kontakte hanteer moet word",
+          "siblingNotice": "Ander kliëntkoppelings in hierdie gids en hul partisiereëls bly onaangeraak, en geen vertrek uit die brongids word afgelei nie.",
+          "confirm": "Ontkoppel kliënt",
+          "confirming": "Ontkoppel tans..."
+        },
+        "remap": {
+          "title": "Herkoppel {{client}}",
+          "inspecting": "Kontroleer gekoppelde kontakte...",
+          "inspectFailed": "Kon nie geraakte kontakte vir hierdie koppeling ondersoek nie.",
+          "targetClientLabel": "Teikenkliënt",
+          "noAffectedLinks": "Geen aktiewe Entra-gekoppelde kontakte benodig versoening vir hierdie herkoppeling nie.",
+          "affectedCount": "{{count}} Entra-gekoppelde kontakte sal geraak word.",
+          "chooseStrategy": "Kies hoe gekoppelde kontakte versoen moet word",
+          "siblingNotice": "Ander kliëntkoppelings in hierdie gids en hul partisiereëls bly onaangeraak.",
+          "confirm": "Herkoppel kliënt",
+          "confirming": "Herkoppel tans...",
+          "failed": "Kon nie kliëntkoppeling herkoppel nie.",
+          "ambiguousTitle": "Oordrag geblokkeer deur {{count}} dubbelsinnige teikenkontakte",
+          "ambiguousHint": "Los die duplikaat-teikenkontakte op of kies eerder deaktiveer of behou.",
+          "ambiguousCandidates": "Passende teikenkontakte: {{candidates}}",
+          "errors": {
+            "sameClient": "Kies ’n ander teikenkliënt.",
+            "alreadyMappedSibling": "Hierdie kliënt is reeds aan hierdie gids gekoppel."
+          }
+        },
+        "clientRowDescription": "Kies watter van hierdie gids se gebruikers en groepe aan hierdie kliënt behoort en hoe hul portaaltoegang bestuur word."
+      }
     },
     "google": {
       "settings": {
@@ -2334,13 +2510,16 @@
         "callbackUri": "Terugroep-URI vir posbus",
         "complete": {
           "consentDone": "U Microsoft 365-administrateur het dit goedgekeur. U kan nou ’n posbus koppel.",
+          "consentDoneCalendar": "Goedgekeur deur u Microsoft 365-administrateur. U kan nou ’n posbus of ’n kalender koppel.",
           "consentPending": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse gekoppel kan word.",
+          "consentPendingCalendar": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse en kalenders gekoppel kan word.",
           "profileCreated": "Microsoft-e-posprofiel geskep",
           "ready": "Microsoft is gereed",
           "waiting": "Wag op goedkeuring deur ’n administrateur"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-toepassing is gereed vir posbusmagtiging.",
+          "confirmedDescriptionCalendar": "Die Microsoft-toepassing is gereed vir posbus- en kalendermagtiging.",
           "confirmedTitle": "Administrateurstoestemming bevestig",
           "approvalLink": "Goedkeuringskakel",
           "url": "URL vir administrateurstoestemming",
@@ -2348,6 +2527,7 @@
         },
         "copied": "{{label}} gekopieer",
         "description": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse afsonderlik koppel.",
+        "descriptionCalendar": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse en kalenders afsonderlik koppel.",
         "errors": {
           "automated": "Kon nie die outomatiese skepping van die Microsoft-toepassing begin nie.",
           "generic": "Die opstelling van Microsoft-e-pos is nie voltooi nie.",
@@ -2408,6 +2588,11 @@
           "description": "Koppel Microsoft 365 met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie.",
           "readyDescription": "Die Microsoft-toepassing is goedgekeur en gereed vir posbusaanmelding.",
           "connectAction": "Koppel ’n posbus →",
+          "suppliedTitle": "Microsoft is gereed om te koppel",
+          "suppliedReadyDescriptionCalendar": "Die Microsoft-toepassing wat AlgaPSA verskaf, is goedgekeur. U kan Outlook-posbusse en -kalenders daarmee koppel.",
+          "connectCalendarAction": "Koppel ’n kalender →",
+          "approveCalendarAction": "Keur kalendertoegang goed",
+          "approveCalendarHint": "Gebruik “Keur kalendertoegang goed” as u Microsoft-administrateur hierdie toepassing goedgekeur het voordat kalender ingesluit is.",
           "unavailableTitle": "Die platform se Microsoft-aanmeldbewyse is onbeskikbaar",
           "unavailableDescription": "Hierdie installasie vereis ’n toepassing wat u organisasie onderhou. Gebruik die gevorderde opstelling hier onder om een by te voeg."
         },
@@ -2507,7 +2692,6 @@
           "capabilitiesHelp": "Slegs gemerkte dienste mag hierdie Microsoft-toepassing gebruik."
         },
         "empty": {
-          "createButton": "Skep Microsoft-toepassing",
           "descriptionCe": "Skep ’n Microsoft-toepassingsregistrasie vir Outlook-e-pos.",
           "descriptionEe": "Skep ’n Microsoft-toepassingsregistrasie en kies dan watter dienste dit mag gebruik.",
           "title": "Nog geen Microsoft-toepassings nie"
@@ -2563,7 +2747,7 @@
           "setDefault": "Stel as verstek in",
           "storedSecret": "Gestoorde geheim",
           "teamsAppIdUri": "Toepassings-ID-URI vir Teams",
-          "tenantIdLabel": "Microsoft-huurder-ID:",
+          "tenantIdLabel": "Microsoft-huurder-ID",
           "updating": "Werk tans by…",
           "enabledCapabilities": "Dienste wat hierdie toepassing ondersteun",
           "noEnabledCapabilities": "Geen dienste geaktiveer nie"
@@ -3680,7 +3864,7 @@
           "devices": "Toestelle",
           "devicesDescription": "Sinchroniseer Datto-toestelle met Alga-bates vir vestigings waar outomatiese sinchronisasie aan is.",
           "alerts": "Waarskuwings",
-          "alertsDescription": "Waarskuwings word volgens die skedule onder “Waarskuwingsoutomatisering” hier onder nagegaan. Kies “Sinchroniseer waarskuwings” om oop waarskuwings nou te gaan haal.",
+          "alertsDescription": "Waarskuwings word volgens die skedule onder “Navrae oor waarskuwings” hier onder nagegaan. Kies “Sinchroniseer waarskuwings” om oop waarskuwings nou te gaan haal.",
           "webhooks": "Webhook (opsionele vinnige roete)",
           "webhooksDescription": "Alga doen altyd periodieke navrae om waarskuwings op te spoor. Voeg ’n webhook-antwoordaksie by u Datto-moniteringsbeleide om waarskuwings binne sekondes te ontvang. Gebruik die URL, pasgemaakte kopveld en sjabloon vir boodskapinhoud hier onder.",
           "assetActions": "Bate-aksies",
@@ -3980,7 +4164,7 @@
           "labelPlaceholder": "Byvoorbeeld: Acme se netwerkstruktuur",
           "keyField": "API-sleutel",
           "addKey": "Voeg sleutel by",
-          "addAnother": "Voeg nog ’n sleutel by",
+          "addAnother": "Voeg sleutel by",
           "cancel": "Kanselleer",
           "replaceKey": "Vervang sleutel",
           "replaceTitle": "Vervang sleutel: {{label}}",
@@ -4436,7 +4620,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Voeg by",
+          "add": "Voeg domein by",
           "refresh": "Verfris",
           "request": "Versoek",
           "resetChallenge": "Stel verifikasie-uitdaging terug",
@@ -4745,7 +4929,11 @@
             "botProfileManifest": "Genereer die Teams-toepassingspakket opnuut sodat die bot-ID ooreenstem met die Microsoft-profiel wat vir Teams gekies is.",
             "userLinkage": "Koppel u Microsoft-rekening in u profielinstellings.",
             "conversationReference": "Maak die AlgaPSA-bot in Teams oop en stuur eers enige boodskap aan die bot. Probeer dan weer.",
-            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer."
+            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer.",
+            "transcriptAccess": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop en skakel \"Microsoft Graph access\" aan.",
+            "speakerAttribution": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop, kies Configure en skakel \"Include speaker attribution\" aan.",
+            "transcriptConsent": "Gee administrateurtoestemming vir OnlineMeetingTranscript.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na.",
+            "recordingConsent": "Gee administrateurtoestemming vir OnlineMeetingRecording.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid en toetskaart vir ondersteuningskaartjies",
@@ -4788,6 +4976,13 @@
               "eeUnavailable": "Microsoft Teams-integrasie is slegs in Enterprise Edition beskikbaar.",
               "skipped": "Die toetskaart vir die ondersteuningskaartjie in Teams is oorgeslaan."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weier vergaderingtranskripsies omdat \"Microsoft Graph access\" in die Teams-administrasiesentrum afgeskakel is. Opnames word steeds gestoor.",
+            "speakerAttributionDisabled": "Vergaderingtranskripsies word sonder sprekersname gestoor omdat \"Include speaker attribution\" in die Teams-administrasiesentrum afgeskakel is.",
+            "transcriptPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingtranskripsies.",
+            "recordingPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingopnames.",
+            "affected": "Vergaderings geraak in die afgelope 7 dae: {{total}}."
           }
         },
         "meetings": {
@@ -4926,8 +5121,7 @@
           "filter": {
             "surfaceLabel": "Koppelvlak",
             "surfaceAll": "Alle koppelvlakke",
-            "actionLabel": "Aksie-ID",
-            "actionPlaceholder": "bv. assign_ticket"
+            "actionLabel": "Aksie-ID"
           },
           "surface": {
             "bot": "Bot",
@@ -5005,7 +5199,54 @@
           "title": "Teams-toepassingspakket is verouderd",
           "warning": "U Teams-toepassingspakket is verouderd. Genereer dit opnuut en laai dit weer op.",
           "regenerate": "Genereer pakket opnuut",
-          "regenerating": "Genereer opnuut..."
+          "regenerating": "Genereer opnuut...",
+          "brandingWarning": "Die toepassing se handelsmerk het verander nadat die laaste pakket gegenereer is. Genereer die pakket opnuut en laai dit weer na Teams op, anders wys Teams steeds die ou naam, ikoon en kleur."
+        },
+        "branding": {
+          "title": "Toepassinghandelsmerk",
+          "description": "Wys die Teams-toepassing onder u eie naam, ikoon en kleur. Die uitgewer en die skakels na privaatheid en bepalings bly AlgaPSA.",
+          "enabled": {
+            "label": "Gebruik my handelsmerk",
+            "help": "Wanneer dit af is, wys Teams AlgaPSA. U waardes word behou.",
+            "notConfigured": "Stoor eers die Teams-opstelling hierbo."
+          },
+          "name": {
+            "label": "Toepassingsnaam",
+            "help": "{{used}} van {{max}} karakters. Word gebruik vir die toepassing, sy oortjie en die bot se tekste."
+          },
+          "color": {
+            "label": "Aksentkleur",
+            "help": "Teams kan dit agter die ikoon wys."
+          },
+          "icon": {
+            "label": "Ikoon",
+            "help": "’n Vierkantige prent van minstens 192 x 192 pixels lyk die beste. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Huurderlogo",
+            "upload": "Opgelaaide prent",
+            "default": "AlgaPSA-ikoon",
+            "choose": "Kies prent",
+            "unavailable": "Die gestoorde ikoon kan nie gelees word nie, dus gebruik die pakket die AlgaPSA-ikoon. Kies die ikoon weer.",
+            "outlineFallback": "Teams benodig ook ’n klein wit ikoon op ’n deursigtige agtergrond. Dit kan nie van hierdie prent gemaak word nie, dus word ’n eenvoudige spraakborrel daar gebruik. ’n Logo met ’n deursigtige agtergrond vermy dit."
+          },
+          "preview": {
+            "label": "Voorskou",
+            "icon": "Toepassingsikoon",
+            "outline": "Klein toepassingsikoon"
+          },
+          "reset": "Stel terug na huurderhandelsmerk",
+          "save": "Stoor handelsmerk",
+          "saved": "Teams-handelsmerk gestoor.",
+          "errors": {
+            "load": "Kon nie die Teams-handelsmerk laai nie.",
+            "save": "Kon nie die Teams-handelsmerk stoor nie.",
+            "icon": "Kon nie die prent lees nie.",
+            "nameRequired": "Voer ’n naam in.",
+            "nameTooLong": "Teams laat hoogstens {{max}} karakters toe. Verkort die naam.",
+            "color": "Voer ’n kleur in as #RRGGBB.",
+            "iconTooLarge": "Die prent is te groot. Gebruik een van hoogstens 5 MB.",
+            "iconUnsupported": "Hierdie lêer kan nie gebruik word nie. Kies ’n PNG-, JPEG-, GIF-, WebP- of SVG-prent.",
+            "iconMissing": "U huurderhandelsmerk het nie meer ’n logo nie. Kies ’n ander ikoon."
+          }
         }
       },
       "unavailable": {
@@ -5272,11 +5513,37 @@
           "targetPending": "hangende",
           "failedPermanentDescription": "’n Permanente fout het tydens opruiming by die verskaffer voorgekom. U kan weer probeer of afhandeling afdwing om die gestoorde aanmeldbewyse te verwyder en die aksie in die ouditlogboek aan te teken."
         },
-        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor."
+        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor.",
+        "invoiceNumbering": {
+          "label": "Laat Xero fakturanommers toeken",
+          "hint": "Nuwe fakture neem die volgende nommer uit hierdie Xero-organisasie. Totdat 'n faktuur uitgevoer is, wys dit 'n voorlopige nommer en kan dit nie aan die kliënt gestuur word nie. Fakture wat reeds in Xero is, behou hul nommers.",
+          "prefixHint": "Voorlopige nommers kom uit billing settings → Numbering. Gebruik 'n voorvoegsel wat Xero nooit gebruik nie, sodat 'n voorlopige nommer nie bots met 'n nommer wat Xero toeken nie.",
+          "enabledMessage": "Fakture wat van nou af gefinaliseer word, sal hul nommer van Xero kry.",
+          "disabledMessage": "Fakture wat van nou af gefinaliseer word, sal die nommer behou wat Alga toeken.",
+          "error": "Kon nie die faktuurnommermodus opdateer nie."
+        },
+        "ownApp": {
+          "description": "AlgaPSA koppel deur ’n Xero-toepassing wat aan u besigheid behoort. Stel dit een keer op en klik dan op “Koppel Xero”.",
+          "stepsTitle": "Stel u Xero-toepassing op",
+          "stepCreate": "Meld aan by die Xero-ontwikkelaarsportaal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Maak die Xero-ontwikkelaarsportaal oop",
+          "stepRedirect": "Voer u maatskappy se webwerf en die herleiding-URI hieronder in en skep dan die toepassing.",
+          "stepCredentials": "Maak die toepassing se “Configuration”-bladsy oop, kopieer die kliënt-ID en genereer ’n kliëntgeheim. Xero wys die geheim net een keer.",
+          "stepSave": "Plak albei waardes in die velde hieronder en stoor dit.",
+          "redirectUriCopied": "Herleiding-URI gekopieer",
+          "redirectUriCopyFailed": "Die herleiding-URI kon nie gekopieer word nie."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-toepassing",
+          "optionDescription": "U kan ook sonder u eie toepassing koppel. Xero beperk hoeveel organisasies aan die gedeelde toepassing gekoppel kan word en kan dus die verbinding weier.",
+          "connect": "Koppel met die gedeelde toepassing",
+          "connectedTitle": "Die gedeelde AlgaPSA-toepassing word gebruik",
+          "connectedDescription": "Om na u eie Xero-toepassing oor te skakel, ontkoppel eers Xero en voer dan u aanmeldbewyse hier in. Die nuwe verbinding behou nie u huidige karterings nie."
+        }
       }
     },
     "stripe": {
-      "title": "Stripe Payments",
+      "title": "Stripe-betalings",
       "description": "Aanvaar kredietkaartbetalings vir u fakture",
       "connected": {
         "title": "Stripe gekoppel",
@@ -5345,7 +5612,8 @@
         "configure": "Stel op",
         "selectedAction": "Gekies",
         "currentIntegration": "Telefonieverskaffer",
-        "changeIntegration": "Kies ’n ander integrasie"
+        "changeIntegration": "Kies ’n ander integrasie",
+        "title": "Telefonieverskaffers"
       },
       "providers": {
         "teamsPhone": {
@@ -5373,7 +5641,7 @@
           "missingScopes": "Verleen die vereiste Zoom Phone-toegangsbestekke.",
           "requestFailed": "Die versoek het misluk. Probeer weer.",
           "permission": "U het toestemming nodig om stelselinstellings te bestuur.",
-          "heading": "Zoom Phone · Bediener-na-bediener-OAuth"
+          "connectionDescription": "Die bediener-na-bediener-OAuth-toepassing wat AlgaPSA met u Zoom-rekening verbind, en of gepaste oproepe en stemboodskappe ondersteuningskaartjies skep."
         },
         "threecx": {
           "label": "3CX",
@@ -5405,7 +5673,8 @@
             "lastChecked": "Laas gekontroleer",
             "notConnectedHint": "Koppel die PBX-API hier bo om hierdie funksie te gebruik.",
             "usersBlocked": "Die 3CX-API-toepassing se rol kan nie gebruikers lees nie. Verleen die nodige regte onder 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "Die 3CX-API-toepassing se rol kan nie kontakpersone bestuur nie. Verleen die nodige regte onder 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "Die 3CX-API-toepassing se rol kan nie kontakpersone bestuur nie. Verleen die nodige regte onder 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Verbind AlgaPSA met 3CX se Call Control- en Configuration-API’s. Opspringvensters, klik-om-te-bel, die invoer van oproepgeskiedenis en telefoonboeksinchronisasie benodig hierdie verbinding."
           },
           "extensions": {
             "title": "Bynommers",
@@ -5417,7 +5686,8 @@
             "pbxUser": "PBX-gebruiker",
             "algaUser": "AlgaPSA-gebruiker",
             "unmapped": "Ongekarteer",
-            "auto": "volgens e-posadres gepas"
+            "auto": "volgens e-posadres gepas",
+            "description": "Pas elke 3CX-bynommer by ’n AlgaPSA-gebruiker, sodat ’n oproep op daardie bynommer vir daardie gebruiker gewys en aangeteken word. Bynommers word waar moontlik volgens e-pos gepas."
           },
           "cdr": {
             "title": "Invoer van oproepgeskiedenis",
@@ -5455,7 +5725,8 @@
             "email": "E-pos",
             "number": "Telefoonnommer",
             "cancel": "Kanselleer",
-            "save": "Skep kontakpersoon"
+            "save": "Skep kontakpersoon",
+            "description": "Kontakpersone wat vanuit die 3CX-toepassing bygevoeg is en nog nie ’n kliënt of e-posadres het nie. Kies ’n kliënt, voltooi die kontakpersoon of wys dit af."
           }
         },
         "yeastar": {
@@ -5478,7 +5749,8 @@
             "lastChecked": "Laas gekontroleer",
             "notConnectedHint": "Koppel die PBX-API hier bo om hierdie funksie te gebruik.",
             "unreachable": "AlgaPSA kon nie die PBX-adres bereik nie. Oproepe word steeds via die webhook aangeteken, maar ons bedieners moet die PBX kan bereik vir opnames, bynommerkartering en klik-om-te-bel.",
-            "refused": "Die PBX het hierdie aanmeldbewyse geweier. Gaan die API-toepassing se “Client ID” en “Client Secret” na."
+            "refused": "Die PBX het hierdie aanmeldbewyse geweier. Gaan die API-toepassing se “Client ID” en “Client Secret” na.",
+            "description": "Verbind AlgaPSA met u Yeastar-PBX. Opnames, die lys bynommers en klik-om-te-bel benodig hierdie verbinding."
           },
           "webhook": {
             "title": "Stuur webhook-gebeurtenisse",
@@ -5490,7 +5762,8 @@
             "notVerified": "Nog nie geverifieer nie",
             "verifiedAt": "Geverifieer",
             "awaiting": "Wag vir die eerste ondertekende gebeurtenis van die PBX.",
-            "callStatusMonitor": "Om ’n kaart te wys wanneer die telefoon lui, moet “Call Status Monitor” op die PBX-hooflyne geaktiveer wees. Daarsonder word oproepe steeds aangeteken wanneer hulle eindig, maar niemand sien die kaart vir die inkomende oproep nie."
+            "callStatusMonitor": "Om ’n kaart te wys wanneer die telefoon lui, moet “Call Status Monitor” op die PBX-hooflyne geaktiveer wees. Daarsonder word oproepe steeds aangeteken wanneer hulle eindig, maar niemand sien die kaart vir die inkomende oproep nie.",
+            "description": "Laat die PBX AlgaPSA in kennis stel wanneer ’n oproep lui en wanneer dit eindig, sodat oproepe aangeteken word en die tegnikus kan sien wie bel."
           },
           "extensions": {
             "title": "Bynommers",
@@ -5502,7 +5775,8 @@
             "pbxUser": "PBX-gebruiker",
             "algaUser": "AlgaPSA-gebruiker",
             "unmapped": "Ongekarteer",
-            "auto": "volgens e-posadres gepas"
+            "auto": "volgens e-posadres gepas",
+            "description": "Pas elke Yeastar-bynommer by ’n AlgaPSA-gebruiker, sodat ’n oproep op daardie bynommer vir daardie gebruiker gewys en aangeteken word."
           }
         }
       },
@@ -5985,6 +6259,10 @@
           "remote_refused": "Salesbuildr het nie die AlgaPSA-waarde aanvaar nie.",
           "close_gate": "AlgaPSA kon nie die verkoopsgeleentheid as gewen merk nie.",
           "changed_again": "Die verkoopsgeleentheid het verander nadat dit gewys of besluit is. Gaan die waardes na en kies weer."
+        },
+        "itemDescriptions": {
+          "progress": "Waar die geleentheid aan elke kant staan.",
+          "value": "Wat die geleentheid aan elke kant werd is."
         }
       },
       "closeRefusals": {
@@ -5995,6 +6273,11 @@
         "title": "Verkoopsgeleentheid uit Salesbuildr",
         "nextAction": "Hersien die verkoopsgeleentheid uit Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Stel op",
+      "overview": "Oorsig",
+      "connection": "Verbinding"
     }
   },
   "errors": {

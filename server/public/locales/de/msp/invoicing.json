@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wählen Sie übergeordnete Gruppen oder einzelne Zeilen aus, um die Rechnungserstellung zu steuern.",
       "filterPlaceholder": "Filtern Sie rechnungsfertige Zeilen",
       "dateRange": "Rechnungsfenster",
-      "search": "Suchen",
       "groupedPreviewUnavailable": "Die Vorschau unterstützt gruppierte Auswahlen. Direktes „Generieren aus Vorschau“ bleibt nur Einzelauswahl.",
       "selectionHintCombined": "1 Rechnung, wenn Eltern ausgewählt wurden",
       "selectionHintSeparate": "Wählen Sie Elemente einzeln aus",
@@ -322,12 +321,10 @@
       "notYetDue": "Noch nicht fällig"
     },
     "filters": {
-      "title": "Filter",
       "windowOpen": "Fenster offen",
       "charge": "Leistung",
       "currency": "Währung",
-      "any": "alle",
-      "clear": "Zurücksetzen",
+      "any": "Alle",
       "countSummary": "{{groups}} Gruppe(n) · {{obligations}} Posten"
     },
     "lateTime": {
@@ -441,6 +438,7 @@
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
       "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
+      "INVALID_DEFAULT_TAX_RATE": "Der Standardsteuersatz kann nicht auf diesen Kunden angewendet werden. Prüfen Sie den Standardsteuersatz und die Steuereinstellungen des Kunden und versuchen Sie es erneut.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
       "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",
       "INVOICE_NUMBER_CONFLICT": "Diese Rechnungsnummer wird bereits verwendet.",
@@ -682,7 +680,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Wiederkehrende Servicezeiträume",
     "description": "Überprüfen Sie wiederkehrende Rechnungsdeckungsfenster für eine Kundenvertragsposition, ermitteln Sie, warum Arbeiten fällig sind oder nicht, und überprüfen Sie den mit Rechnungsdetailzeilen verknüpften Rechnungsverlauf.",
     "fields": {
       "scheduleSelect": "Wählen Sie einen Zeitplan",
@@ -828,12 +825,9 @@
     }
   },
   "billingCycles": {
-    "title": "Abrechnungszyklen",
-    "tooltip": "Konfigurieren Sie Kundenabrechnungspläne und zeigen Sie eine Vorschau der Rechnungsfenster an, die sie für wiederkehrende Dienste im Kundenrhythmus erstellen.",
-    "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
+    "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Ein Abrechnungsprofil kann einen eigenen Zyklus haben; diese Liste zeigt den Zyklus, nach dem das Standardprofil des Kunden abgerechnet wird. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
     "searchPlaceholder": "Kunden suchen...",
     "dateRange": "Datumsbereich des Abrechnungszyklus",
-    "search": "Suchen",
     "loading": "Abrechnungszyklen werden geladen",
     "errors": {
       "loadFailed": "Daten konnten nicht abgerufen werden. Bitte versuchen Sie es später noch einmal."
@@ -1000,6 +994,7 @@
         "invoice-voided": "Diese Rechnung wurde storniert und hat daher keinen Zahlungslink.",
         "invoice-paid": "Diese Rechnung ist bereits bezahlt und hat daher keinen Zahlungslink.",
         "invoice-not-finalized": "Diese Rechnung wurde noch nicht finalisiert und hat daher keinen Zahlungslink.",
+        "invoice-number-pending": "Diese Rechnung wartet noch auf ihre Rechnungsnummer von Xero. Exportieren Sie sie nach Xero, bevor Sie einen Zahlungslink teilen.",
         "credit-note": "Für eine Gutschrift ist nichts zu zahlen, daher gibt es keinen Zahlungslink.",
         "nothing-due": "Diese Rechnung hat keinen offenen Betrag und daher keinen Zahlungslink.",
         "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",
@@ -1150,7 +1145,6 @@
     }
   },
   "templates": {
-    "title": "Rechnungslayouts",
     "columns": {
       "templateName": "Vorlagenname",
       "type": "Typ",
@@ -1168,7 +1162,7 @@
       "setDefault": "Als Standard festlegen",
       "delete": "Löschen",
       "openMenu": "Menü öffnen",
-      "create": "Neues Layout erstellen"
+      "create": "Neues Layout"
     },
     "loading": "Laden von Rechnungslayouts",
     "values": {
@@ -1327,7 +1321,9 @@
       "notConfigured": "Für diesen Client ist keine E-Mail-Adresse konfiguriert.",
       "billingProfile": "Abrechnungsprofil",
       "billingProfileNamed": "Abrechnungsprofil: {{name}}",
-      "billingProfileDefault": "das Standardprofil des Kunden"
+      "billingProfileDefault": "das Standardprofil des Kunden",
+      "onlyCopies_one": "Kein Hauptempfänger. {{count}} Person soll eine Kopie erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich.",
+      "onlyCopies_other": "Kein Hauptempfänger. {{count}} Personen sollen Kopien erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich."
     },
     "fields": {
       "due": "Fällig",
@@ -1442,7 +1438,6 @@
       "descriptionOptional": "Beschreibung (optional)"
     },
     "placeholders": {
-      "amount": "Betrag eingeben",
       "prepaymentDescription": "Vorauszahlung für zukünftige Dienstleistungen"
     },
     "errors": {
@@ -1472,7 +1467,6 @@
     }
   },
   "hub": {
-    "title": "Rechnungsstellung",
     "tabs": {
       "generate": "Erzeugen",
       "drafts": "Entwürfe",
@@ -1495,7 +1489,8 @@
       "viewInQuickBooks": "In QuickBooks anzeigen",
       "viewInXero": "In Xero anzeigen",
       "xeroNumberPrefix": "Xero-Nr. "
-    }
+    },
+    "numberPending": "Nummer von Xero ausstehend"
   },
   "templateManager": {
     "title": "Rechnungsvorlagen-Manager",
@@ -1969,7 +1964,7 @@
         "defaultLabel": "Anhang",
         "title": "Titel",
         "items": "Einträge",
-        "add": "Hinzufügen",
+        "add": "Anhang hinzufügen",
         "empty": "Keine Anhänge definiert."
       },
       "media": {
@@ -3426,10 +3421,10 @@
       "pipeline": {
         "title": "Transformationspipeline",
         "description": "Vorgänge werden von oben nach unten ausgeführt.",
-        "addFilter": "+ Filter hinzufügen",
-        "addSort": "+ Sortierung",
-        "addGroup": "+ Gruppe",
-        "addAggregate": "+ Aggregation",
+        "addFilter": "Filter hinzufügen",
+        "addSort": "Sortierung hinzufügen",
+        "addGroup": "Gruppe hinzufügen",
+        "addAggregate": "Aggregation hinzufügen",
         "empty": "Fügen Sie Vorgänge hinzu, um die Transformationspipeline zu erstellen.",
         "moveUp": "{{operation}} nach oben verschieben",
         "moveDown": "{{operation}} nach unten verschieben",
@@ -3448,13 +3443,13 @@
         "sortKey": "Sortierschlüssel {{index}}",
         "remove": "Entfernen",
         "direction": "Richtung",
-        "addSortKey": "+ Sortierschlüssel",
+        "addSortKey": "Sortierschlüssel hinzufügen",
         "groupField": "Gruppierungsfeld",
         "groupLabel": "Bezeichnung (optional)",
         "aggregation": "Aggregat {{index}}",
         "outputId": "Ausgabe-ID",
         "operation": "Vorgang",
-        "addAggregation": "+ Aggregat hinzufügen"
+        "addAggregation": "Aggregat hinzufügen"
       },
       "output": {
         "title": "Ausgabevorschau",
@@ -3564,7 +3559,7 @@
       },
       "columns": {
         "title": "Tabellenspalten",
-        "add": "+ Spalte",
+        "add": "Spalte hinzufügen",
         "quickAdd": "Schnell hinzufügen:",
         "newColumnHeader": "Neue Spalte",
         "empty": "Keine Spalten definiert. Fügen Sie mindestens eine Spalte hinzu.",
@@ -3578,13 +3573,13 @@
         "type": "Typ",
         "width": "Breite",
         "stackedLines": "Gestapelte Zeilen",
-        "addLine": "+ Zeile",
+        "addLine": "Zeile hinzufügen",
         "clearLines": "Einzelne Zeile",
         "stackedLinesHint": "Jede nicht leere Zeile wird in einer eigenen Zeile dargestellt. Wenn alle Zeilen leer sind, wird der oben stehende Bindungsschlüssel der Spalte angezeigt.",
         "removeLine": "Zeile {{index}} entfernen",
         "valueLabels": "Wortlaut für Werte",
-        "addKnownValues": "+ Bekannte Werte",
-        "addValueLabel": "+ Wert",
+        "addKnownValues": "Bekannte Werte hinzufügen",
+        "addValueLabel": "Wert hinzufügen",
         "valueLabelsHint": "Legen Sie fest, welcher Text für einen Wert gedruckt wird, z. B. true → Enthalten. Eine leere Bezeichnung druckt nichts.",
         "valueLabelKey": "Wert",
         "valueLabelKeyPlaceholder": "true",
@@ -3688,7 +3683,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouts für {{type}}",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von {{type}}-PDFs und -Vorschauen verwendet werden.",
     "availableLayouts": "Verfügbare Layouts",
     "actions": {
       "newLayout": "Neues Layout",
@@ -3852,6 +3846,7 @@
       "emailNotConfigured": "E-Mail ist nicht konfiguriert. Bitte konfigurieren Sie die E-Mail-Einstellungen unter „Einstellungen“, bevor Sie Rechnungen versenden.",
       "schedulePdfFailed": "Die PDF-Erstellung für Rechnungen konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
       "scheduleEmailFailed": "Der Versand der Rechnungs-E-Mails konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+      "invoiceNumberPending": "Diese Rechnung wartet auf ihre Rechnungsnummer von Xero. Exportieren Sie sie nach Xero oder warten Sie auf die nächste Synchronisierung, bevor Sie sie versenden.",
       "recipientFailed": "Die Empfängerinformationen für diese Rechnung konnten nicht geladen werden.",
       "sendFailed": "Die Rechnungs-E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
     },

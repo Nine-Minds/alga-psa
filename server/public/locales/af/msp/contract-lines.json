@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Hoeveelheid"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/uur",
       "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
       "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Beveel ’n urepoel aan",
       "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
       "roundUpToNearestLabel": "Interval vir afronding na bo (minute)",
@@ -343,10 +341,6 @@
         "overageRatePerUnit": "Oorskrydingstarief per {{unit}}",
         "totalInBucket": "Totale aantal {{units}} in die poel"
       },
-      "placeholders": {
-        "overageRate": "Voer oorskrydingstarief in",
-        "totalHours": "Voer totale aantal ure in"
-      },
       "tooltips": {
         "allowRollover": "As u dit kies, kan ongebruikte {{units}} uit een tydperk in die volgende tydperk gebruik word.",
         "overageRatePerUnit": "Die tarief vir elke {{unit}} wat bo die ingeslote hoeveelheid gebruik word (bv. $).",
@@ -383,7 +377,6 @@
         "roundUpToNearest": "Tydinskrywings word volgens die ingestelde interval (bv. 15 minute) na bo afgerond. Stel die interval op 1 of 0 om afronding te deaktiveer."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Voeg nuwe tarief by",
         "heading": "Tariewe per gebruikerstipe",
         "options": {
           "administrator": "Administrateur",
@@ -445,7 +438,6 @@
         "unitOfMeasure": "Maateenheid"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Kies eenheid"
       },
       "requiredFieldHint": "Dui ’n verpligte veld aan.",
@@ -455,11 +447,18 @@
         "unitOfMeasure": "bv. GB, gebruiker, toestel."
       },
       "catalogUnitPrecedence": "Die maateenheid in die katalogus geniet voorrang bo die eenheid in hierdie verbruiksopstelling."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Voer ’n hoeveelheid van nul of meer in.",
+      "blankUnitRate": "Laat die eenheidstarief leeg om die katalogusprys in die kliënt se geldeenheid te gebruik.",
+      "priceRemovalTitle": "Pryse in ander geldeenhede uitvee?",
+      "priceRemovalMessage": "As jy verander hoe hierdie diens geprys word, word sy gestoorde pryse in die volgende geldeenhede uitgevee: {{currencies}}.",
+      "priceRemovalConfirm": "Vee pryse uit en stoor"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Voeg kontrakreël by"
+      "addContractLine": "Nuwe kontrakreël"
     },
     "columns": {
       "actions": "Aksies",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Voeg voorafinstelling by"
+      "addContractLinePreset": "Nuwe voorafinstelling"
     },
     "columns": {
       "actions": "Aksies",
@@ -519,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Soek voorafinstellings vir kontrakreëls",
       "type": {
-        "allTypes": "Alle tipes",
-        "selectTypePlaceholder": "Kies tipe"
+        "allTypes": "Alle tipes"
       }
     },
-    "heading": "Voorafinstellings vir kontrakreëls",
     "loading": "Laai voorafinstellings vir kontrakreëls...",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Die voorafinstelling vir kontrakreëls is suksesvol geskrap."
@@ -590,7 +587,6 @@
         "heading": "Basiese besonderhede van die voorafinstelling",
         "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
         "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
-        "minutesPlaceholder": "bv. 15",
         "nameLabel": "Naam van die voorafinstelling *",
         "namePlaceholder": "bv. Ondersteuning volgens tyd en materiaal",
         "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
@@ -726,7 +722,6 @@
       },
       "loadingServices": "Laai dienste...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Voer tarief in",
         "metadata": "Dienstipe: {{type}} | Metode: {{method}}",
         "noCurrencyPrice": "Geen prys in {{currency}} nie",
         "rateDetail": "Tarief: {{symbol}}{{amount}}",
@@ -820,9 +815,10 @@
       "missingField": "’n Verpligte veld vir die kontrakreël ontbreek.",
       "missingFieldNamed": "’n Verpligte veld vir die kontrakreël ontbreek: {{field}}.",
       "advanceTimingNotAllowed": "Slegs kontrakreëls met ’n vaste fooi kan vooruit gefaktureer word. Kontrakreëls wat op ure of verbruik gebaseer is, word altyd eers gefaktureer nadat die werk gedoen is.",
-      "clientCadenceFrequencyNotAllowed": "Hierdie reël volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sal geïgnoreer word. Bepaal die reël se prys per tydperk ({{cycle}}) of skakel oor na die kontrak se eie skedule om teen die frekwensie “{{frequency}}” te faktureer.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Die kliënt se faktureringskedule is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander die kliënt se faktureringskedule.",
-      "clientCadenceFrequencyUnsupported": "U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Die kliënt se faktureringskedule is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander die kliënt se faktureringskedule.",
+      "bundledServiceRateNotAllowed": "“{{service}}” is deel van ’n bondel met ’n vaste fooi en kan dus nie sy eie pasgemaakte tarief hê nie. Die prys van ’n bondel word op die kontrakreël gestel. Op ’n bestaande reël voer u dit in die diens se veld “Eenheidstarief” in.",
+      "clientCadenceFrequencyNotAllowed": "Hierdie reël se faktureringsiklus is {{cycle}}. Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sal geïgnoreer word. Bepaal die reël se prys per tydperk ({{cycle}}) of skakel oor na die kontrak se eie skedule om teen die frekwensie “{{frequency}}” te faktureer.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Hierdie reël se faktureringsiklus is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander daardie faktureringsiklus.",
+      "clientCadenceFrequencyUnsupported": "U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Hierdie reël se faktureringsiklus is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander daardie faktureringsiklus.",
       "versionConflict": "Iemand anders het hierdie kontrakreël gewysig sedert u dit begin wysig het. Herlaai die reël en pas u wysiging weer toe."
     },
     "templateLine": {
@@ -847,7 +843,12 @@
       "notAllowed": "Een van die waardes vir die diens word nie toegelaat nie. Gaan die vorm na en probeer weer.",
       "addedOnce": "U kan ’n diens net een keer byvoeg terwyl u ’n kontrakreël wysig.",
       "removedOnce": "U kan ’n diens net een keer verwyder terwyl u ’n kontrakreël wysig.",
-      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie."
+      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie.",
+      "unitQuantityInvalid": "Die hoeveelheid vir “{{service}}” moet nul of meer wees.",
+      "unitQuantityNotWhole": "Die herhalende hoeveelheid vir “{{service}}” moet ’n heelgetal wees.",
+      "unitRateInvalid": "Voer ’n geldige eenheidstarief vir “{{service}}” in.",
+      "pricingBasisInvalid": "Kies “Bondelprys” of “Herhalende gebruikersplekke/eenhede”.",
+      "unitRateZero": "Voer 'n prys hoër as nul vir \"{{service}}\" in, of laat dit leeg om die katalogusprys te gebruik."
     },
     "configuration": {
       "unavailable": "Die gekose diensopstelling is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",

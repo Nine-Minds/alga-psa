@@ -124,7 +124,7 @@ describe('client ticket form visibility restrictions', () => {
     getClientContactVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-2', 'board-3'],
     });
 
@@ -146,7 +146,7 @@ describe('client ticket form visibility restrictions', () => {
     getClientContactVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-7', 'board-9'],
     });
 
@@ -166,7 +166,7 @@ describe('client ticket form visibility restrictions', () => {
     getClientContactVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-active', 'board-inactive'],
     });
 
@@ -181,7 +181,7 @@ describe('client ticket form visibility restrictions', () => {
     getClientContactVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: [],
     });
 
@@ -200,7 +200,7 @@ describe('client ticket form visibility restrictions', () => {
     getClientContactVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 

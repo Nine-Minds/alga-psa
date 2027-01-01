@@ -19,7 +19,7 @@ function ExtensionsLoadingState() {
   const { t } = useTranslation('msp/extensions');
 
   return (
-    <div className="flex items-center justify-center py-8">
+    <div className="flex items-center justify-center p-card">
       <LoadingIndicator
         layout="stacked"
         text={t('settings.loading.extensions', { defaultValue: 'Loading extensions...' })}
@@ -33,7 +33,7 @@ function InstallerLoadingState() {
   const { t } = useTranslation('msp/extensions');
 
   return (
-    <div className="flex items-center justify-center py-8">
+    <div className="flex items-center justify-center p-card">
       <LoadingIndicator
         layout="stacked"
         text={t('settings.loading.installer', { defaultValue: 'Loading installer...' })}
@@ -47,7 +47,7 @@ function ExtensionsUnavailableState() {
   const { t } = useTranslation('msp/extensions');
 
   return (
-    <div className="text-center py-8 text-muted-foreground">
+    <div className="text-center p-card text-muted-foreground">
       {t('communityEdition.listUnavailable', { defaultValue: 'Extensions not available in this edition' })}
     </div>
   );

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -44,6 +44,7 @@ vi.mock('@alga-psa/jobs/runner', () => ({ getJobRunner: async () => runner }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_noStore: vi.fn() }));
 
 import { getUserWithRoles, runWithTenant } from '@alga-psa/db';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { publishEvent, publishNonCatalogWorkflowEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ticketDueDateSource } from '@alga-psa/jobs/lib/dateTriggers/sources/ticketDueDate';
@@ -51,6 +52,7 @@ import { autoCloseTicketsHandler } from '@alga-psa/jobs/handlers/autoCloseTicket
 import { createDateTriggerScanHandler } from '@alga-psa/jobs/handlers/dateTriggerScanHandler';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { MigrationDomainApplier } from '@alga-psa/jobs/lib/migrations/apply/MigrationDomainApplier';
 import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
@@ -65,6 +67,7 @@ import { DUE, seedRecordDetails, type RecordDetailIds } from '../../../test-util
 import { signUp, type Edition, type Workspace } from '../../../test-utils/signedUpWorkspace';
 import { launchDateTriggeredWorkflows } from '@alga-psa/workflows/lib/dateTriggerLauncher';
 import { slaTimerHandler } from '../jobs/handlers/slaTimerHandler';
+import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import { createMigrationJob } from './migrationJobCreation';
 import { confirmTenantImport, getTenantImport, startTenantImport } from './tenantImportActions';
 
@@ -115,13 +118,43 @@ async function exportPackage(source: Workspace) {
   return { record, bytes, path };
 }
 
-async function work(): Promise<void> {
+async function work(beforeApply?: (migrationJobId: string) => Promise<unknown>): Promise<void> {
   while (scheduled.length) {
     const { name, data } = scheduled.shift()!;
     const id = (await db('migration_jobs').where({ migration_job_id: data.migrationJobId }).first('job_id')).job_id ?? randomUUID();
     if (name === 'migration_prepare') await handleMigrationPrepareJob(id, data as any);
-    else await handleMigrationApplyJob({ id, data } as any, {});
+    else { await beforeApply?.(data.migrationJobId); await handleMigrationApplyJob({ id, data } as any, {}); }
   }
+}
+
+/** The co-managed customer admin's download. Its admission is the handler's; this is the package it serves. */
+async function exportCoManagedPackage(source: Workspace) {
+  signIn(source);
+  const result = await new AmpExportService(db, source.tenant).exportWorkspace(), path = join(directory, `${randomUUID()}.amp`);
+  try { await copyFile(result.path, path); } finally { await result.dispose(); }
+  return { record: undefined, bytes: await readFile(path), path };
+}
+
+/** The installation operator's workspace import, which is how a co-managed download is restored. */
+async function restoreCoManagedPackage({ path }: { path: string }, name: string, change?: (migrationJobId: string) => Promise<unknown>) {
+  const targetTenant = randomUUID(), apply = MigrationDomainApplier.prototype.applyJob;
+  if (change) vi.spyOn(MigrationDomainApplier.prototype, 'applyJob').mockImplementationOnce(async function (this: MigrationDomainApplier, ...args) {
+    await change(args[0]);
+    return apply.apply(this, args);
+  });
+  const result = await new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name, email: 'owner@example.invalid' });
+  expect(result.state).toBe('completed');
+  return targetTenant;
+}
+
+/** A tenant's own export, restored into a tenant signed up for it. */
+async function restoreOwnPackage({ bytes }: { bytes: Buffer }, name: string, change?: (migrationJobId: string) => Promise<unknown>) {
+  const target = await signUp(db, 'community', name);
+  const { migrationJobId, review } = await uploadPackage(target, bytes);
+  expect(review.state, JSON.stringify([review.blockers, review.found])).toBe('ready');
+  expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+  await work(change);
+  return target.tenant;
 }
 
 /** Settings > Import/Export > Imports, up to the review. */
@@ -199,13 +232,17 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],
   ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind', conversation_threads: 'conversation_id' }],
-  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency' }],
+  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency', contacts: 'portal_visibility_group_id' }],
 ];
-/** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
+/**
+ * Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, which service account wrote a record,
+ * and the board option for email conversations, which are declared as a whole and stay at the source.
+ */
 const LEFT_BEHIND_ENTERPRISE: Readonly<Record<string, string>> = {
   organizations: 'entra_tenant_id entra_primary_domain', contacts: `entra_object_id entra_sync_source last_entra_sync_at entra_user_principal_name entra_account_enabled entra_sync_status
     entra_sync_status_reason`,
   tickets: 'title_index entered_via_principal_id', ticket_comments: 'note_index created_via_principal_id', documents: 'content_index', workspaces: 'service_principal_limit',
+  work_boards: 'inbound_reply_reopen_email_conversations_enabled',
   work_items: 'created_via_principal_id', time_sheets: 'approved_via_principal_id', calendar_entries: 'created_via_principal_id', interactions: 'created_via_principal_id', work_activity: 'via_principal_user_id',
 };
 
@@ -214,12 +251,22 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const source = await signUp(db, edition, 'Orchard IT');
     await finishTicketing(source);
     const id = await seedRecordDetails(db, { tenant: source.tenant, user: source.admin, file: store });
+    const hasAudience = await db.schema.hasColumn('documents', 'audience');
+    if (hasAudience) {
+      await rows('documents', source.tenant, { document_id: id.guide }).update({
+        is_client_visible: true, audience: 'requester',
+      });
+      await db('document_folders').insert([
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Shared guides', folder_path: '/Shared guides', is_client_visible: true, audience: 'requester' },
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Internal guides', folder_path: '/Internal guides', is_client_visible: false, audience: 'organization_private' },
+      ]);
+    }
     const { record, bytes, path } = await exportPackage(source);
 
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.13.0');
       for (const table of AMP_210_TABLES) expect(record.rowCounts[table], table).toBeGreaterThan(0);
       const empty = Object.entries({ ...AMP_210_COLUMNS, ...Object.fromEntries(AMP_210_TABLES.map(table => [table, Object.keys(workspaceFields(table))])) })
         .flatMap(([entity, fields]) => fields.filter(field => !reader.allRows(entity as AmpTable).some(row => row[field] != null)).map(field => `${entity}.${field}`));
@@ -249,6 +296,16 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(held).toBe(true);
     expect(report!.adjustments).toEqual({});
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    if (hasAudience) {
+      expect(await rows('documents', target.tenant, { document_name: 'Cleaning a screen' }).first())
+        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+      expect(await rows('documents', target.tenant, { document_name: 'Client notes' }).first())
+        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+      expect(await rows('document_folders', target.tenant, { folder_path: '/Shared guides' }).first())
+        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+      expect(await rows('document_folders', target.tenant, { folder_path: '/Internal guides' }).first())
+        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+    }
 
     // Field by field. Two things differ on purpose: a running clock is paused, and a default that is here stays the default.
     const before = await details(source.tenant, false, id), after = await details(target.tenant, true, id);
@@ -297,6 +354,85 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event.eventType)).toEqual(['CLIENT_ANNIVERSARY_UPCOMING']);
     for (const table of ['workflow_runs', 'internal_notifications', 'notification_logs', 'email_sending_logs']) expect(await rows(table, target.tenant), table).toEqual([]);
     expect(scheduled).toEqual([]);
+  });
+
+  it('says that a board which keeps its tickets from the default contact group arrives sharing them', async () => {
+    const source = await signUp(db, 'community', 'Private desk IT');
+    await finishTicketing(source);
+    const boards = ({ entity }: { entity?: string }) => entity === 'work_boards';
+    expect((await exportPackage(source)).record.exclusions.filter(boards)).toEqual([]);
+
+    await rows('boards', source.tenant).update({ use_client_default_contact_group: false });
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'work_boards', fields: 'contact_group_sharing' });
+    expect(record.exclusions.filter(boards)).toEqual([said]);
+    const { review } = await uploadPackage(await signUp(db, 'community', 'Private desk IT, moved'), bytes);
+    expect(review.gaps.filter(boards)).toEqual([said]);
+  });
+
+  it.each([
+    { from: 'the tenant-owner export', exportFrom: exportPackage, restore: restoreOwnPackage, namesOwners: true },
+    { from: 'the co-managed export', exportFrom: exportCoManagedPackage, restore: restoreCoManagedPackage, namesOwners: false },
+  ])('restores who may read each document and folder of $from, and never widens it', async ({ exportFrom, restore, namesOwners }) => {
+    const source = await signUp(db, 'community', 'Shared desk IT');
+    await finishTicketing(source);
+    const add = async (name: string, audience: string, is_client_visible = audience === 'requester') => {
+      await rows('documents', source.tenant).insert({ tenant: source.tenant, document_id: randomUUID(), document_name: name, user_id: source.admin, created_by: source.admin, audience, is_client_visible });
+      await rows('document_folders', source.tenant).insert({ tenant: source.tenant, folder_id: randomUUID(), folder_path: `/${name}`, folder_name: name, audience, is_client_visible });
+    };
+    const read = async (path: string) => {
+      const reader = new AmpSqliteReader(path);
+      try {
+        return { version: reader.manifestRows()[0].format_version, columns: reader.columnNames('documents'), folderColumns: reader.columnNames('document_folders'),
+          ownedFolders: reader.allRows('document_folders').filter(row => row.target_type != null || row.target_id != null) };
+      } finally { reader.close(); }
+    };
+    let arrivedIn = '';
+    const arrive = async (exported: { bytes: Buffer; path: string }, name: string, change?: (migrationJobId: string) => Promise<unknown>) => {
+      arrivedIn = await restore(exported, name, change);
+      expect((await rows('migration_record_outcomes', arrivedIn, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+      const found = async (table: string, label: string) => Object.fromEntries((await rows(table, arrivedIn).where(label, 'like', 'Audience %'))
+        .map(row => [row[label], [row.audience, row.is_client_visible]]));
+      const documents = await found('documents', 'document_name');
+      expect(await found('document_folders', 'folder_name')).toEqual(documents);
+      return documents;
+    };
+
+    await add('Audience clients', 'requester');
+    await add('Audience team', 'organization_private');
+    // The client flag was changed after the audience was stored. The flag is what clients are held to.
+    await add('Audience shown later', 'organization_private', true);
+    await add('Audience hidden later', 'requester', false);
+    const plain = { 'Audience clients': ['requester', true], 'Audience team': ['organization_private', false],
+      'Audience shown later': ['requester', true], 'Audience hidden later': ['organization_private', false] };
+    // Nothing here needs the field, so this is the package an older export writes: without it.
+    const older = await exportFrom(source), olderFile = await read(older.path);
+    expect(olderFile.version).toBe('2.13.0');
+    expect([...olderFile.columns, ...olderFile.folderColumns]).not.toContain('audience');
+    expect(await arrive(older, 'Shared desk IT, from an older package')).toEqual(plain);
+
+    await add('Audience client IT', 'shared_it');
+    // Two folders of one path: the workspace's own, and one that belongs to a client's record.
+    const owner = await rows('clients', source.tenant).first();
+    const twice = { tenant: source.tenant, folder_path: '/Twice', folder_name: 'Twice' };
+    await rows('document_folders', source.tenant).insert([
+      { ...twice, folder_id: randomUUID(), audience: 'requester', is_client_visible: true },
+      { ...twice, folder_id: randomUUID(), audience: 'shared_it', is_client_visible: false, entity_type: 'client', entity_id: owner.client_id },
+    ]);
+    const exported = await exportFrom(source), { record } = exported, file = await read(exported.path);
+    expect(file.version).toBe('2.15.0');
+    expect(record?.exclusions.filter(({ entity }) => entity === 'documents' || entity === 'document_folders') ?? []).toEqual([]);
+    // Only the tenant's own export says whose a folder is: no `target_type` or `target_id` otherwise.
+    expect(file.ownedFolders.length > 0).toBe(namesOwners);
+    expect(await arrive(exported, 'Shared desk IT, moved')).toEqual({ ...plain, 'Audience client IT': ['shared_it', false] });
+    // A package that does not name the owners combines the two folders, under the narrower audience.
+    expect((await rows('document_folders', arrivedIn, { folder_name: 'Twice' })).map(row => [row.audience, row.is_client_visible]).sort())
+      .toEqual(namesOwners ? [['requester', true], ['shared_it', false]] : [['shared_it', false]]);
+
+    // Validation refuses an unknown value. Should one get past it, the record arrives private, whatever its client flag says.
+    const unknown = (migrationJobId: string) => db('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['documents', 'document_folders'])
+      .update({ payload: db.raw(`payload::jsonb || '{"audience": "everyone"}'::jsonb`) });
+    expect(new Set(Object.values(await arrive(exported, 'Shared desk IT, altered', unknown)).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(['organization_private', false])]));
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.

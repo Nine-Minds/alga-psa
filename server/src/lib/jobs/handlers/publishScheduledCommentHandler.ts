@@ -1,3 +1,5 @@
+import { reconcileConversationMessageEvents } from '@alga-psa/conversations/server';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { cleanupCommentAttachmentDrafts } from './cleanupCommentAttachmentDrafts';
 import { dispatchCommentPublication, resolveCommentAuthorDisplay } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +29,7 @@ function asSchedulingWrite<T>(comment: any, publish: () => Promise<T>): Promise<
 async function dispatchScheduledCommentNotification(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNull('scheduled_publish_dispatched_at').first();
   if (!comment || comment.deleted_at) return;
   // Without a tenant the column holds only the origin of the scheduling write.
@@ -54,6 +57,7 @@ async function dispatchScheduledCommentNotification(knex: any, tenantId: string,
 async function dispatchScheduledResponseStateEvent(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNotNull('scheduled_response_event_id').whereNull('scheduled_response_dispatched_at').first();
   if (!comment) return;
   await asSchedulingWrite(comment, () => publishWorkflowEvent({
@@ -135,6 +139,23 @@ export async function publishScheduledCommentHandler(data: PublishScheduledComme
 /** Re-arms persisted future schedules and immediately catches up overdue rows. */
 export async function reconcileScheduledCommentPublications(rearmFutureSchedules = true, tenantId?: string): Promise<void> {
   const root = await getConnection(null);
+  try {
+    await reconcileConversationMessageEvents(root, tenantId);
+  } catch {
+    console.error('Conversation workflow event recovery failed', { tenantId });
+  }
+  try {
+    const { reconcileConversationNotifications } = await import('../../notifications/conversationNotificationDelivery');
+    await reconcileConversationNotifications(root, tenantId);
+  } catch {
+    console.error('Conversation notification recovery failed', { tenantId });
+  }
+  try {
+    const { recoverEmailConversationSends } = await import('@enterprise/lib/conversations/recoverEmailConversationSends');
+    await recoverEmailConversationSends(root, tenantId);
+  } catch {
+    console.error('Email conversation send recovery failed', { tenantId });
+  }
   const scope = (query: any) => { if (tenantId) query.where('tenant', tenantId); };
   const rows = await root('comments').modify(scope).where({ publish_state: 'scheduled' }).whereNull('deleted_at')
     .select('tenant', 'comment_id', 'ticket_id', 'scheduled_publish_at', 'schedule_job_id');

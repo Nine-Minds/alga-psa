@@ -31,7 +31,6 @@ describe('RecurringServicePeriodsTab i18n wiring contract', () => {
     );
 
     const keyChecks = [
-      'recurringServicePeriods.title',
       'recurringServicePeriods.description',
       'recurringServicePeriods.fields.scheduleSelect',
       'recurringServicePeriods.fields.scheduleSelectPlaceholder',

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ISlaPolicy } from '../types';
 import { getSlaPolicies, deleteSlaPolicy, setDefaultSlaPolicy, getSlaPolicyUsage } from '../actions';
 import { MoreVertical } from 'lucide-react';
@@ -153,18 +154,20 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'policy_name',
-      minWidth: '180px',
+      kind: 'name',
     },
     {
       title: t('sla.policyList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
-      minWidth: '220px',
+      kind: 'longText',
+      keep: 2,
       render: (value) => value || '-',
     },
     {
       title: t('sla.policyList.defaultLabel', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 1,
       render: (value) => (
         value ? (
           <Badge variant="primary">{t('sla.policyList.defaultLabel', { defaultValue: 'Default' })}</Badge>
@@ -174,14 +177,15 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'sla_policy_id',
-      minWidth: '90px',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id={`sla-policy-actions-menu-${record.sla_policy_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('sla.policyList.actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -228,7 +232,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.policyList.loading', { defaultValue: 'Loading SLA policies...' })}
@@ -249,9 +253,9 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         </Alert>
       )}
       {policies.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
-          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "New policy" to create your first policy.' })}
+        </p>
       ) : (
         <DataTable
           id="sla-policies-table"
@@ -266,16 +270,15 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         />
       )}
       <SettingsRow>
-        <Button
+        <CreateButton
           id="add-sla-policy-button"
           onClick={() => {
             if (onAddPolicy) {
               onAddPolicy();
             }
           }}
-        >
-          {t('sla.policyList.addPolicy', { defaultValue: 'Add policy' })}
-        </Button>
+          label={t('sla.policyList.addPolicy', { defaultValue: 'New policy' })}
+        />
       </SettingsRow>
 
       <ConfirmationDialog
@@ -291,7 +294,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
               name: policyToDelete?.policy_name ?? ''
             })}
             {policyToDelete?.is_default && (
-              <Alert variant="warning" className="mt-3">
+              <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   {t('sla.policyList.delete.defaultWarning', { defaultValue: 'This is the default policy. You may want to set another policy as default first.' })}
                 </AlertDescription>
@@ -301,7 +304,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
               <p className="mt-2 text-sm text-muted-foreground">{t('sla.policyList.delete.checkingUsage', { defaultValue: 'Checking usage...' })}</p>
             )}
             {policyUsage && (policyUsage.boards.length > 0 || policyUsage.clients.length > 0 || policyUsage.ticketCount > 0) && (
-              <Alert variant="warning" className="mt-3">
+              <Alert variant="warning" className="mt-block">
                 <AlertTitle>{t('sla.policyList.delete.inUseTitle', { defaultValue: 'This policy is currently in use' })}</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc list-inside space-y-0.5 mt-1">
