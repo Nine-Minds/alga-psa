@@ -730,6 +730,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Die eenheidskoste by hierdie verskaffer mag nie negatief wees nie.",
+      "currencyRequired": "Kies ’n geldeenheid vir hierdie pryslysinskrywing.",
       "duplicate": "Hierdie verskaffersaanbod bestaan reeds. Verfris en wysig die bestaande aanbod.",
       "recordInvalid": "Die gekose verskaffer of produk is nie meer geldig nie. Verfris en probeer weer.",
       "vendorAndProductRequired": "Kies ’n verskaffer en ’n produk voordat u die aanbod stoor."

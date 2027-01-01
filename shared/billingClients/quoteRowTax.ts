@@ -19,6 +19,7 @@ import {
   rowGrossAmount,
   type ComputeQuoteTotalsResult,
 } from '@alga-psa/core';
+import { resolveQuoteItemTaxRegion } from '../lib/quotes/quoteItemTaxRegion';
 import { calculateTaxForAmount, noTaxRateMessage } from './taxEngine';
 import { toQuoteTaxDate, type UnresolvedQuoteTaxBlocker } from './quoteTaxResolution';
 
@@ -123,9 +124,11 @@ export async function resolveQuoteRowTaxes(
         .filter((id): id is string => typeof id === 'string' && id.length > 0)
     )
   );
+  // Only the quote's client may supply a location region.
   const locationRegionMap = new Map<string, string | null>();
-  if (distinctLocationIds.length > 0) {
+  if (quote.client_id && distinctLocationIds.length > 0) {
     const locationRows = await db.table('client_locations')
+      .where({ client_id: quote.client_id })
       .whereIn('location_id', distinctLocationIds)
       .select('location_id', 'region_code');
     for (const row of locationRows) {
@@ -143,12 +146,9 @@ export async function resolveQuoteRowTaxes(
 
   for (const item of items) {
     const isDiscount = item.is_discount === true;
-    // Preserve manual override: if tax_region was explicitly set on the item, keep it.
-    // Otherwise fall back to the item's location.region_code, then to the client default.
-    const locationRegionCode = item.location_id
-      ? (locationRegionMap.get(item.location_id) ?? null)
-      : null;
-    const taxRegion = item.tax_region ?? locationRegionCode ?? client?.region_code ?? null;
+    // A manual override wins over the location and client regions, unless the
+    // line names a location the client does not own.
+    const taxRegion = resolveQuoteItemTaxRegion(item, locationRegionMap, client?.region_code);
 
     const resolvedTotalPrice = isDiscount
       ? (discountAmountById.get(item.quote_item_id) ?? 0)

@@ -21,9 +21,11 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
  * number is permanent, so re-finalizing after an unfinalize never downgrades it.
  * `pending_external` is kept only while a live Xero invoice mapping exists, i.e.
  * Xero really has the invoice and owes its number. A draft marked
- * `pending_external` ahead of a delegated-tax export that never reached Xero has
- * no mapping, so it is decided afresh from the current setting (the mark is
- * stale and must not hold the invoice for a number that may never come). Both
+ * `pending_external` ahead of a delegated-tax export that has no mapping is
+ * decided afresh from the current setting, so a stale mark does not hold the
+ * invoice for a number that may never come. A missing mapping does not prove
+ * Xero never received the invoice (a create's reply can be lost), so the export
+ * path looks the invoice up in Xero before acting on an `alga` answer. Both
  * checks come before any setting or integration lookup.
  *
  * `pending_external` only when the invoice type exports to Xero (not a

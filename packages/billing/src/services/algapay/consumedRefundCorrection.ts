@@ -106,8 +106,8 @@ export async function postConsumedRefundCorrection(
     updated_at: now,
   });
 
-  // The consumed effect links to the transaction/application. The transaction
-  // links to the credit note (the effect's note column is reserved for issuance).
+  // The effect's credit_note_invoice_id is reserved for issuance, so the spent
+  // note has its own column. The transaction metadata names it too.
   const [effect] = await ledger.effects().insert({
     adjustment_id,
     leg_id: attempt.leg_id,
@@ -116,6 +116,7 @@ export async function postConsumedRefundCorrection(
     effect_kind: 'consumed_adjustment',
     transaction_id: transaction.transaction_id,
     credit_allocation_id: allocation.allocation_id,
+    consumed_credit_note_invoice_id: note.invoice_id,
     amount_minor: amount,
     posted_at: now,
   });

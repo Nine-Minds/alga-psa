@@ -54,7 +54,7 @@ import { createClientLocation } from '../../../../../test-utils/testDataFactory'
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../../../packages/billing/src/models/quoteItem';
 import { resolveQuoteDraftTax } from '../../../../../../packages/billing/src/services/quoteCalculationService';
-import { updateQuote, updateQuoteItem } from '../../../../../../packages/billing/src/actions/quoteActions';
+import { saveQuoteWithItems, updateQuote } from '../../../../../../packages/billing/src/actions/quoteActions';
 import { QuoteService } from '@/lib/api/services/QuoteService';
 
 process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
@@ -140,8 +140,8 @@ describe('Quote tax follows the client on a client change', () => {
     return { id, locationId };
   }
 
-  /** A draft for client A, its lines sited at A's location as the editor leaves them. */
-  async function createDraft(lines: LineSpec[] = [{}]) {
+  /** A draft for client A. Pass `siteId` to site its lines, as the editor does. */
+  async function createDraft(lines: LineSpec[] = [{}], siteId: string | null = null) {
     const quote = await Quote.create(db(), tenant(), {
       client_id: clientA.id, title: 'Client change quote', quote_date: QUOTE_DATE,
       valid_until: '2099-01-01T00:00:00.000Z', subtotal: 0, discount_total: 0, tax: 0,
@@ -152,7 +152,7 @@ describe('Quote tax follows the client on a client change', () => {
       const item = await QuoteItem.create(db(), tenant(), {
         quote_id: quote.quote_id, description: `Line ${index + 1}`, quantity: 1, unit_price: 10000,
         is_optional: false, is_selected: true, is_recurring: false, is_taxable: true,
-        location_id: line.is_discount ? null : clientA.locationId, display_order: index + 1,
+        location_id: line.is_discount ? null : siteId, display_order: index + 1,
         created_by: context.userId, ...line,
       } as any);
       itemIds.push(item.quote_item_id);
@@ -276,7 +276,7 @@ describe('Quote tax follows the client on a client change', () => {
         old_client_id: clientA.id,
         new_client_id: clientB.id,
         tax_area_changes: result.tax_area_changes,
-        cleared_locations: [{ quote_item_id: itemIds[0], location_id: clientA.locationId }],
+        cleared_locations: [],
       });
     });
 
@@ -334,12 +334,12 @@ describe('Quote tax follows the client on a client change', () => {
       expect((await preview(quoteId, clientA.id)).tax_area_changes).toBeUndefined();
     });
 
-    it('case 10: a location cleared before the change ends the same as case 1', async () => {
-      const { quoteId, itemIds } = await createDraft();
-      await db()('quote_items').where({ tenant: tenant(), quote_item_id: itemIds[0] }).update({ location_id: null });
-      const result = await changeClient(quoteId, clientB);
-      expect(await stored(quoteId)).toMatchObject({ tax: 500, total_amount: 10500, lines: [{ region: 'CA' }] });
-      expect(result.tax_area_changes.changed).toEqual([{ quote_item_id: itemIds[0], from: 'NY', to: 'CA' }]);
+    it('case 10: a header-only change is refused while a line sits at the old client', async () => {
+      const { quoteId } = await createDraft([{}], clientA.locationId);
+      const before = await stored(quoteId);
+      await expect(save(quoteId, { client_id: clientB.id }))
+        .rejects.toThrow('Quote item location_id must belong to the quote client');
+      expect(await stored(quoteId)).toEqual(before);
     });
 
     it.each(['pending_approval', 'approved', 'sent', 'accepted', 'rejected', 'expired', 'converted', 'cancelled', 'superseded', 'archived'])(
@@ -358,8 +358,9 @@ describe('Quote tax follows the client on a client change', () => {
 
         expect(await snapshot()).toEqual(before);
         expect((await preview(quoteId, clientB.id)).tax_area_changes).toBeUndefined();
-        // Sending the client it already has is not a change.
-        await expect(save(quoteId, { client_id: clientA.id })).resolves.toBeTruthy();
+        // Past draft no header write is accepted, not even the client it already has.
+        await expect(save(quoteId, { client_id: clientA.id })).rejects.toThrow(REFUSAL);
+        expect(await snapshot()).toEqual(before);
       },
     );
   });
@@ -383,24 +384,25 @@ describe('Quote tax follows the client on a client change', () => {
     });
   });
 
-  /** The editor's save: the header first, then each saved line with the location it chose. */
+  /** The editor's single save: the header and each saved line with the location it chose. */
   async function editorSave(quoteId: string, clientId: string, locationId: string) {
     const rows = await storedRows(quoteId);
-    const result = await PATHS.action(quoteId, { client_id: clientId });
-    const kept = new Set(result.tax_area_changes?.kept.map((entry: any) => entry.quote_item_id));
-    for (const row of rows) {
-      const updated = await updateQuoteItem(row.quote_item_id, {
-        tax_region: result.tax_area_changes && !kept.has(row.quote_item_id) ? null : row.tax_region,
-        location_id: row.is_discount ? null : locationId,
-      } as any);
-      expect(updated).toHaveProperty('quote_item_id');
-    }
+    const result = await saveQuoteWithItems(quoteId, {
+      quote: { client_id: clientId },
+      items: rows.map((row: any) => ({
+        local_id: row.quote_item_id, quote_item_id: row.quote_item_id,
+        description: row.description, quantity: Number(row.quantity), unit_price: Number(row.unit_price),
+        tax_region: row.tax_region, location_id: locationId,
+      })),
+      removed_item_ids: [],
+    } as any) as any;
+    expect(result).toHaveProperty('quote_id', quoteId);
     return result;
   }
 
   it("case 8: the editor's save uses the new default location's area and matches the preview", async () => {
     const branch = await addClient('Branch office', 'CA', { locationArea: 'TX' });
-    const { quoteId, itemIds } = await createDraft();
+    const { quoteId, itemIds } = await createDraft([{}], clientA.locationId);
     const before = await preview(quoteId, branch.id, branch.locationId);
     expect(before.tax_area_changes?.changed).toEqual([{ quote_item_id: itemIds[0], from: 'NY', to: 'TX' }]);
 
@@ -415,7 +417,7 @@ describe('Quote tax follows the client on a client change', () => {
   it('a new client in the same area, sited elsewhere, does not keep the old area', async () => {
     // Both clients are NY, so the header save reports nothing; the new default location is CA.
     const sameArea = await addClient('Same area', 'NY', { locationArea: 'CA' });
-    const { quoteId, itemIds } = await createDraft();
+    const { quoteId, itemIds } = await createDraft([{}], clientA.locationId);
     const before = await preview(quoteId, sameArea.id, sameArea.locationId);
     expect(before.tax_area_changes).toEqual({
       changed: [{ quote_item_id: itemIds[0], from: 'NY', to: 'CA' }], kept: [],
@@ -428,14 +430,11 @@ describe('Quote tax follows the client on a client change', () => {
     expect(await stored(quoteId)).toMatchObject({ tax: 500, total_amount: 10500, lines: [{ region: 'CA' }] });
   });
 
-  it('a draft sent with its new client in the same call still reports the changes', async () => {
-    const { quoteId, itemIds } = await createDraft();
-    const result = await PATHS.action(quoteId, { client_id: clientB.id, status: 'sent' });
-    expect(result.status).toBe('sent');
-    expect(result.tax_area_changes).toEqual({
-      changed: [{ quote_item_id: itemIds[0], from: 'NY', to: 'CA' }], kept: [],
-    });
-    expect(await stored(quoteId)).toMatchObject({ tax: 500, total_amount: 10500 });
+  it('a client change cannot carry a status change past the send checks', async () => {
+    const { quoteId } = await createDraft();
+    const unchanged = await stored(quoteId);
+    await expect(PATHS.action(quoteId, { client_id: clientB.id, status: 'sent' })).rejects.toThrow('invalid values');
+    expect(await stored(quoteId)).toEqual(unchanged);
   });
 
   it("clearing the client releases the old client's areas, so the next client's apply", async () => {
@@ -463,7 +462,9 @@ describe('Quote tax follows the client on a client change', () => {
 
   it("counts every location of the old client, and keeps a location the new client owns", async () => {
     await createClientLocation(db(), clientA.id, tenant(), { region_code: 'TX' });
-    const { quoteId, itemIds } = await createDraft([{ tax_region: 'TX', location_id: clientB.locationId }]);
+    const { quoteId, itemIds } = await createDraft([{ tax_region: 'TX' }]);
+    // A line writer refuses another client's site, so seed this stored row directly.
+    await db()('quote_items').where({ tenant: tenant(), quote_item_id: itemIds[0] }).update({ location_id: clientB.locationId });
     const result = await PATHS.model(quoteId, { client_id: clientB.id });
     expect((result as any).tax_area_changes.changed).toEqual([{ quote_item_id: itemIds[0], from: 'TX', to: 'CA' }]);
     expect(await stored(quoteId)).toMatchObject({ lines: [{ region: 'CA', location: clientB.locationId }] });

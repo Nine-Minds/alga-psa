@@ -5,6 +5,9 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
+import { TicketDataSourceProvider } from '../TicketDataSourceContext';
+import { composeTicketDataSource, type TicketDataSource } from '../../../lib/ticketDataSource';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 const {
@@ -22,7 +25,15 @@ const {
   toastErrorMock: vi.fn(),
   getDocumentsMock: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
+  checkTicketClosure: vi.fn().mockResolvedValue({
+    wouldClose: true, allowed: false, failures: [{ rule: 'required_fields', message: 'Ticket not found' }], canOverride: false,
+  }),
+  getTicketAutoCloseState: vi.fn().mockResolvedValue(null),
+}));
+
 let conversationProps: any;
+let batchSaveResult: Promise<boolean> | undefined;
 
 let ticketInfoDirtyFields: string[] = [];
 let ticketPropertiesDirtyFields: string[] = [];
@@ -369,13 +380,16 @@ vi.mock('../bento/TicketBentoLayout', () => ({
         {additionalAgents.map(agent => agent.additional_user_id).join(',')}
       </div>
       <button data-testid="clear-assignee" onClick={() => onSelectChange?.('assigned_to', null)} />
-      <button data-testid="clear-assignee-batch" onClick={() => onBatchSelectChange?.({ assigned_to: null })} />
+      <button data-testid="clear-assignee-batch" onClick={() => { batchSaveResult = onBatchSelectChange?.({ assigned_to: null }); }} />
       <button data-testid="clear-assignee-suppressed" onClick={() => onBatchSelectChange?.({ assigned_to: null }, { suppressContactNotifications: true })} />
       <button
         type="button"
         data-testid="change-priority"
         onClick={() => onBatchSelectChange?.({ priority_id: 'priority-2' })}
       />
+      <button type="button" onClick={() => onBatchSelectChange?.({ status_id: 'status-2', category_id: 'category-1' })}>
+        Save status changes
+      </button>
       {heroMeta}
     </>
   ),
@@ -471,8 +485,8 @@ const enabledBoard = {
 // Full-page mount uses the Grid (bento) layout; its batch "Save Changes" is the repro path.
 const gridLayoutBootstrap = { ...entryLayoutBootstrap, layoutPreference: { layout: 'grid', timelineOrder: 'asc' } } as typeof entryLayoutBootstrap;
 
-function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof TicketDetails>> = {}) {
-  return render(
+function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof TicketDetails>> = {}, source?: TicketDataSource) {
+  const details = (
     <TicketDetails
       bootstrap={gridLayoutBootstrap}
       initialTicket={baseTicket}
@@ -489,6 +503,7 @@ function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof Tic
       {...extraProps}
     />
   );
+  return render(source ? <TicketDataSourceProvider dataSource={source}>{details}</TicketDataSourceProvider> : details);
 }
 
 describe('TicketDetails "Updated … by" after a local save without a currentUser prop', () => {
@@ -605,6 +620,35 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
     expect(screen.getByTestId('ticket-updated-at')).toHaveTextContent(/by Old Updater$/);
   });
 
+  it('shows the refusal when a save with notifications turned off is denied', async () => {
+    const { updateTicket } = await import('../../../actions/ticketActions');
+    vi.mocked(updateTicket).mockResolvedValueOnce({ permissionError: 'Permission denied: Cannot access ticket' } as any);
+    toastErrorMock.mockClear();
+    await act(async () => {
+      renderTicketDetails({ initialTicket: { ...baseTicket, assigned_to: 'explicit-user' } });
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-assignee-suppressed')); });
+
+    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', 'explicit-user');
+  });
+
+  it.each([
+    ['refused', { permissionError: 'Permission denied: Cannot access ticket' }, false],
+    ['saved', 'success', true],
+  ])('tells the form a drawer save was %s, so it only claims success when it was saved', async (_outcome, reply, saved) => {
+    const { updateTicket } = await import('../../../actions/ticketActions');
+    vi.mocked(updateTicket).mockResolvedValueOnce(reply as any);
+    toastErrorMock.mockClear();
+    await act(async () => {
+      renderTicketDetails({ initialTicket: { ...baseTicket, assigned_to: 'explicit-user' } });
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-assignee-batch')); });
+
+    expect(await batchSaveResult).toBe(saved);
+    expect(toastErrorMock).toHaveBeenCalledTimes(saved ? 0 : 1);
+  });
+
   it('uses the session user when the session resolves after the first render (no stale null actor)', async () => {
     const sessionUser = { user: { id: 'user-1', name: 'Sam Session', email: 'sam@example.com' } };
     sessionRef.current = null;
@@ -635,5 +679,34 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
 
     await act(async () => { fireEvent.click(screen.getByTestId('change-priority')); });
     expect(screen.getByTestId('ticket-updated-at')).toHaveTextContent(/by Sam Session$/);
+  });
+});
+
+describe('TicketDetails batch status save with a bound data source', () => {
+  afterEach(cleanup);
+
+  it.each([
+    { wouldClose: false, allowed: true, persists: true },
+    { wouldClose: true, allowed: true, persists: true },
+    { wouldClose: true, allowed: false, persists: false },
+  ])('honors the bound preflight and saves only when allowed ($wouldClose, $allowed)', async ({ wouldClose, allowed, persists }) => {
+    const { checkTicketClosure } = await import('../../../actions/close-rules/closeRuleActions');
+    vi.mocked(checkTicketClosure).mockClear();
+    const boundCheck = vi.fn().mockResolvedValue({ wouldClose, allowed, failures: [], canOverride: false });
+    const save = vi.fn().mockResolvedValue(true);
+    const source = composeTicketDataSource(nativeTicketDataSource, {
+      closeRules: { checkTicketClosure: boundCheck },
+    });
+    await act(async () => { renderTicketDetails({ onBatchTicketUpdate: save }, source); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save status changes' })); });
+
+    expect(boundCheck).toHaveBeenCalledWith(baseTicket.ticket_id, 'status-2', { category_id: 'category-1' });
+    expect(checkTicketClosure).not.toHaveBeenCalled();
+    if (persists) {
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0]).toEqual({ status_id: 'status-2', category_id: 'category-1' });
+    } else {
+      expect(save).not.toHaveBeenCalled();
+    }
   });
 });

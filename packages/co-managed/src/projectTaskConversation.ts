@@ -1,3 +1,4 @@
+import { projectCoManagedConversationAuthor } from './sharedWorkProjection';
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -184,7 +185,7 @@ export async function getCoManagedProjectTaskConversation(db: Knex, inputActor: 
     const items: CoManagedTaskConversationItem[] = rows.slice(0, 25).map(row => ({ storeTenant: row.store_tenant, commentId: row.comment_id, threadId: row.thread_id, parentCommentId: row.parent_comment_id,
       canReply: row.deleted_at == null && row.root_deleted_at == null && !hideRevision, audience: row.audience, createdAt: row.created_at_exact, updatedAt: row.updated_at_exact, deleted: row.deleted_at != null, revision: hideRevision ? null : row.revision,
       note: row.deleted_at ? null : row.note, markdown: row.deleted_at ? null : row.markdown,
-      ...(hideAuthor ? {} : { author: { tenant: row.actor_tenant, kind: (row.actor_kind === 'contact' ? 'contact' : 'user') as 'user' | 'contact', id: row.actor_id, displayName: row.actor_display_name, organizationName: row.actor_organization_name, referenceId: row.actor_reference_id } }) }));
+      ...(hideAuthor ? {} : { author: projectCoManagedConversationAuthor(redactedFields, { tenant: row.actor_tenant, kind: (row.actor_kind === 'contact' ? 'contact' : 'user') as 'user' | 'contact', id: row.actor_id, displayName: row.actor_display_name, organizationName: row.actor_organization_name, referenceId: row.actor_reference_id }) }) }));
     const last = items.at(-1);
     return { resource, items, nextBefore: rows.length > 25 && last ? { createdAt: last.createdAt, storeTenant: last.storeTenant, commentId: last.commentId } : null };
   });

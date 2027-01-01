@@ -1661,6 +1661,26 @@
   },
   {
     "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/UpdateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/UpdateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
     "pointer": "/components/schemas/InvoiceSelectorBody/required",
     "reason": "Billing profiles over REST (alga-2026-0003868): invoice preview/generate now take either selector_input or selector_inputs, so neither can be listed as required. Every body with selector_input is still accepted; exactly-one is enforced by the endpoint."
   },

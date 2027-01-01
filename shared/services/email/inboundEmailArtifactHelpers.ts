@@ -255,6 +255,26 @@ export function extractEmbeddedImageAttachments(input: {
   return { attachments: result, warnings };
 }
 
+/** The files a reply carries: its attachments and the images embedded in its body,
+ * under the ids the artifact importer uses. Nameless parts are never imported. */
+export function listInboundEmailFiles(emailData: {
+  id: string; attachments?: Array<any>; body?: { html?: string };
+}): Array<{ id: string; name: string }> {
+  const attachments = Array.isArray(emailData.attachments) ? emailData.attachments : [];
+  let embedded: Array<{ id: string; name: string }> = [];
+  if (emailData.body?.html) {
+    try {
+      embedded = extractEmbeddedImageAttachments({
+        emailId: emailData.id, html: emailData.body.html, attachments, maxBytes: MAX_ATTACHMENT_BYTES,
+      }).attachments;
+    } catch {
+      // The importer skips a body it cannot read in the same way.
+    }
+  }
+  return [...attachments, ...embedded].flatMap((file) =>
+    file.name ? [{ id: String(file.id), name: String(file.name) }] : []);
+}
+
 export function buildOriginalEmailFileName(messageId: string): string {
   const normalized = messageIdForFileName(messageId);
   return sanitizeGeneratedFileName(

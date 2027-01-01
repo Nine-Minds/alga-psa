@@ -32955,7 +32955,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Delete invoice",
     "summary": "Delete invoice",
-    "description": "Deletes one invoice using ApiBaseController.delete().",
+    "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
     "tags": [
       "Invoices"
     ],
@@ -46318,6 +46318,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "enable_live_ticket_timer": {
           "type": "boolean",
           "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
+        },
+        "inbound_reply_reopen_email_conversations_enabled": {
+          "type": "boolean",
+          "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
         },
         "client_portal_visible": {
           "type": "boolean"
@@ -77678,14 +77682,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
         },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
-        },
         "internal_notes": {
           "type": [
             "string",
@@ -78681,7 +78677,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -78779,14 +78775,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
-        },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
         },
         "internal_notes": {
           "type": [
@@ -79178,7 +79166,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines. Needs billing:create, billing:read and billing:update.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -80278,7 +80266,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/resend",
     "displayName": "Resend quote",
     "summary": "Resend quote",
-    "description": "Resends quote via resend().",
+    "description": "Resends quote via resend(). Only a sent quote can be resent; any other status returns 409.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -84901,7 +84889,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/link",
     "displayName": "Link quote",
     "summary": "Link quote",
-    "description": "Links a same-client quote and applies quote lifecycle evidence.",
+    "description": "Links a same-client quote and applies quote lifecycle evidence. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -84964,7 +84952,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/unlink",
     "displayName": "Unlink quote",
     "summary": "Unlink quote",
-    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values.",
+    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -92224,7 +92212,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}",
     "displayName": "Create or update a vendor price list entry",
     "summary": "Create or update a vendor price list entry",
-    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency uses the tenant default currency, and its other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
+    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency takes the vendor's price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry's other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
     "tags": [
       "Inventory v1"
     ],

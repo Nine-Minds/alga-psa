@@ -9,6 +9,7 @@ import {
   createContactForEntraUser,
   linkExistingMatchedContact,
   previewLinkedContactChange,
+  previewEmailOwnershipForCreate,
   queueAmbiguousContactMatch,
   reactivateExcludedEntraContact,
   reactivateDisabledSharedMailboxContact,
@@ -22,6 +23,7 @@ import {
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
   queueEntraPortalConflict,
+  settleEntraEmailConflicts,
   type EntraPortalConflictType,
 } from '../reconciliationQueueService';
 import {
@@ -88,6 +90,10 @@ export type EntraSyncPreviewBucket =
   | 'create'
   | 'link'
   | 'needs_decision'
+  /** The email already belongs to a contact at another client (or at none): queued for review, not created or linked. */
+  | 'conflict'
+  /** Same as `conflict`, but an operator already dismissed the review item: the sync skips it and queues nothing. */
+  | 'dismissed'
   | 'no_change'
   | 'mark_inactive';
 
@@ -571,9 +577,19 @@ async function syncOneEntraUser(
 
   ctx.progress.stage = 'create';
   if (dryRun) {
-    counters.increment('created');
-    issues.push(...phoneNoticeIssues(user, 'create', null));
-    preview?.push(describeUser(user, 'create'));
+    const ownership = await previewEmailOwnershipForCreate(input.tenantId, input.clientId, userWithEntitlement);
+    if (ownership.kind === 'conflict') {
+      // Counted and bucketed as the real run will: a dismissed identity is skipped, not re-queued.
+      counters.increment(ownership.dismissed ? 'dismissed' : 'conflict');
+      preview?.push(describeUser(user, ownership.dismissed ? 'dismissed' : 'conflict'));
+    } else if (ownership.kind === 'same_client_owner') {
+      counters.increment('linked');
+      preview?.push(describeUser(user, 'link'));
+    } else {
+      counters.increment('created');
+      issues.push(...phoneNoticeIssues(user, 'create', null));
+      preview?.push(describeUser(user, 'create'));
+    }
   } else {
     const createdContact = await createContactForEntraUser(
       input.tenantId,
@@ -582,6 +598,12 @@ async function syncOneEntraUser(
       input.fieldSyncConfig,
       linkGuard
     );
+    if (createdContact.action === 'conflict') {
+      // Queued for an operator (or already dismissed by one): no contact, link or portal user.
+      // Counted so the run report shows the skip, then on to the next user.
+      counters.increment(createdContact.dismissed ? 'dismissed' : 'conflict');
+      return;
+    }
     ctx.progress.contactNameId = createdContact.contactNameId;
     if (createdContact.action === 'linked') {
       counters.increment('linked');
@@ -720,6 +742,8 @@ export async function executeEntraSync(
         }
       : undefined;
 
+  // Identities this run linked (or created) at the client: their email-conflict items are settled below.
+  const settledIdentities: Array<{ entraTenantId: string; entraObjectId: string; contactNameId: string }> = [];
   for (const user of input.users) {
     const progress: { stage: EntraSyncUserIssueStage; contactNameId: string | null } = {
       stage: 'match',
@@ -738,6 +762,13 @@ export async function executeEntraSync(
         userTransition,
         snapshotFreshness,
       });
+      if (!dryRun && progress.contactNameId) {
+        settledIdentities.push({
+          entraTenantId: user.entraTenantId,
+          entraObjectId: user.entraObjectId,
+          contactNameId: progress.contactNameId,
+        });
+      }
       if (dryRun && userTransition?.kind === 'join') {
         legacyPreviewCandidates.push({
           triggerKind: 'join',
@@ -771,6 +802,23 @@ export async function executeEntraSync(
         entraObjectId: user.entraObjectId,
         stage: progress.stage,
         error: message,
+      });
+    }
+  }
+
+  if (settledIdentities.length > 0) {
+    try {
+      await settleEntraEmailConflicts({
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        identities: settledIdentities,
+      });
+    } catch (error) {
+      // Housekeeping only: the contacts are linked; a stale item is left for the operator to dismiss.
+      logger.warn('Entra sync: could not settle email-conflict review items', {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        error: error instanceof Error ? error.message : String(error),
       });
     }
   }
