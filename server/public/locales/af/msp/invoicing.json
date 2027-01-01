@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Geformateerde beskrywing van ondersteuningskaartjie",
         "description": "Gestruktureerde beskrywing van die ondersteuningskaartjie vir geformateerde tekselemente op volbladwerkvelle vir kliënte."
+      },
+      "label_ownershipNote": {
+        "label": "Eienaarskapnota",
+        "description": "Datapad: {{path}}"
       }
     },
     "canvas": {
@@ -3833,7 +3837,8 @@
       "missingFieldNamed": "’n Verpligte faktuurveld ontbreek: {{field}}.",
       "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
       "deleteNotDraft": "Slegs konsepfakture kan geskrap word. Verklaar die faktuur eerder nietig.",
-      "deleteHasPayments": "Fakture met aangetekende betalings kan nie geskrap word nie."
+      "deleteHasPayments": "Fakture met aangetekende betalings kan nie geskrap word nie.",
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetaling of -terugsending op rekord. Dit kan nie oopgemaak of uitgevee word nie."
     },
     "billingCycle": {
       "notFoundRefresh": "Die faktureringsiklus is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
@@ -3881,7 +3886,9 @@
       "paymentsRecordedMixed": "Keer die betalings op hierdie faktuur ({{sources}}) om voordat u dit nietig verklaar.",
       "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar.",
       "activeAttemptReservation": "’n AlgaPay-invorderingspoging is vir hierdie faktuur aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur nietig verklaar.",
-      "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar."
+      "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar.",
+      "linkedRefundNote": "Hierdie kredietnota teken 'n AlgaPay-terugbetalingsregstelling aan. Dit kan nie nietig verklaar, uitgevee, oopgemaak of verander word nie.",
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",

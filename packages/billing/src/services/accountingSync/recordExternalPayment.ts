@@ -31,6 +31,7 @@ import {
  */
 
 import { computeBalanceDue, deriveInvoiceStatus } from '../../lib/balanceDue';
+import { isLinkedAdjustmentPayment, LINKED_PAYMENT_MESSAGE } from '../../lib/algapayLinkedRecords';
 import { loadReversedPaymentIds, reversalReferenceFor } from '../../lib/payments/paymentSources';
 export { computeBalanceDue };
 export { reversalReferenceFor };
@@ -131,6 +132,8 @@ export interface ExternalPaymentResult {
   totalPaid?: number;
   clientId?: string;
   error?: string;
+  /** A refusal that retrying cannot clear; sync callers record it as an exception. */
+  errorCode?: 'linked_adjustment_payment';
   /** True when this provider reference was already landed for the invoice. */
   alreadyRecorded?: boolean;
   /** Present when `deferPostCommitEffects: true` and a new payment row was inserted. */
@@ -606,7 +609,7 @@ export async function reverseExternalPayment(
 
   const algaPayEnabled = input.collectionEnabled ??
     (!knex.isTransaction && await isAlgaPayFlagEnabled({ tenantId }).catch(() => false));
-  const { paymentId, newStatus, totalPaid, alreadyRecorded, blockedError } = await knex.transaction(async (trx) => {
+  const { paymentId, newStatus, totalPaid, alreadyRecorded, blockedError, errorCode } = await knex.transaction(async (trx) => {
     const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
       .forUpdate()
@@ -647,6 +650,20 @@ export async function reverseExternalPayment(
       input.skipAlgaPayDelegationGuard === true ||
       input.provider.trim().toLowerCase() === 'algapay';
     let reversalDelegated = false;
+    const targetPaymentId = input.reversedPaymentRowId ??
+      input.transactionMetadata?.reversed_payment_row ??
+      input.paymentMetadata?.reversed_payment_id;
+    if (!isAlgaPayOrigin && typeof targetPaymentId === 'string' &&
+      await isLinkedAdjustmentPayment(trx, tenantId, targetPaymentId)) {
+      return {
+        paymentId: undefined,
+        newStatus: effectiveInvoice.status,
+        totalPaid: await sumPayments(trx, tenantId, input.invoiceId),
+        alreadyRecorded: false,
+        blockedError: LINKED_PAYMENT_MESSAGE,
+        errorCode: 'linked_adjustment_payment' as const,
+      };
+    }
     if (!isAlgaPayOrigin) {
       const currentPaid = await sumPayments(trx, tenantId, input.invoiceId);
       const projectedPaid = currentPaid - Math.abs(input.amount);
@@ -739,6 +756,7 @@ export async function reverseExternalPayment(
       success: false,
       paymentRecorded: false,
       error: blockedError,
+      ...(errorCode ? { errorCode } : {}),
     };
   }
 
