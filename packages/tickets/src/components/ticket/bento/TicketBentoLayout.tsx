@@ -85,7 +85,7 @@ export interface TicketBentoLayoutProps {
   agentOptions: { value: string; label: string }[];
   /** Seat technicians of the ticket's own client (MSP viewer, live arrangement): the assignee picker's Client IT group. */
   clientItUserIds?: readonly string[];
-  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
+  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<unknown> | void;
   /** Coalesced multi-field hero save; forwarded to BentoHero. */
   onBatchSelectChange?: (
     changes: Record<string, unknown>,
