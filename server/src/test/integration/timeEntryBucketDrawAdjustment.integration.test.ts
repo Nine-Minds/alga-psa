@@ -380,7 +380,6 @@ describe('time-entry edit/reassignment resolves weighted draws per record side (
       billable_duration: params.billableDuration,
       notes: 'weighted draw adjustment test',
       user_id: userId,
-      approval_status: 'DRAFT',
       service_id: params.serviceId,
       contract_line_id: params.contractLineId,
     };

@@ -2,7 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { requireOutboundEmailAdmin } from '../../lib/mspOutboundEmailAccess';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { generateMicrosoftAuthUrl, generateGoogleAuthUrl, generateNonce, type OAuthState } from '../../utils/email/oauthHelpers';
 import {
@@ -15,6 +15,8 @@ import {
   type MicrosoftEmailOAuthPurpose,
 } from '../../utils/email/microsoftEmailOAuthState';
 import { MICROSOFT_MULTI_TENANT_AUTHORITY, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
+import { issueGoogleEmailOAuthState } from '../../utils/email/googleEmailOAuthState';
+import { resolveGoogleEmailRedirectUri } from '../../utils/email/googleEmailRedirectUri';
 import { storeMicrosoftEmailOAuthNonce } from '../../utils/email/microsoftEmailOAuthStateStore';
 import { getMicrosoftEmailSetupMetadataInternal } from '../integrations/microsoftActions';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
@@ -38,22 +40,23 @@ export const initiateEmailOAuth = withAuth(async (
 ): Promise<{ success: true; authUrl: string; state: string } | { success: false; error: string; errorCode?: string }> => {
 
   try {
-    // RBAC: validate permission based on intent (create vs update)
-    const isUpdate = !!params.providerId;
-    const resource = 'system_settings';
-    const action = isUpdate ? 'update' : 'create';
-    const permitted = await hasPermission(user as any, resource, action);
-    if (!permitted) {
+    // Same rule as the other mailbox mutations and both OAuth callbacks:
+    // an internal user with ticket_settings:update.
+    const { knex } = await createTenantKnex();
+    if ((user as any).user_type !== 'internal' || !(await requireOutboundEmailAdmin(user as any, knex)).allowed) {
       return { success: false, error: 'Forbidden: insufficient permissions' };
+    }
+
+    if (params.provider === 'google' && !params.providerId) {
+      return { success: false, error: 'providerId is required for Google' };
     }
 
     // If providerId is specified, ensure it belongs to the caller's tenant
     if (params.providerId) {
-      const { knex } = await createTenantKnex();
       const exists = await tenantDb(knex, tenant).table('email_providers')
         .where({ id: params.providerId })
         .first();
-      if (!exists) {
+      if (!exists || (params.provider === 'google' && exists.provider_type !== 'google')) {
         return { success: false, error: 'Invalid providerId for tenant' };
       }
     }
@@ -67,6 +70,12 @@ export const initiateEmailOAuth = withAuth(async (
     let msTenantAuthority: string = MICROSOFT_MULTI_TENANT_AUTHORITY;
 
     if (provider === 'google') {
+      const redirect = await resolveGoogleEmailRedirectUri(redirectUri);
+      if (redirect.refusal) {
+        return { success: false, error: redirect.refusal };
+      }
+      effectiveRedirectUri = redirect.redirectUri;
+
       // Google is always tenant-owned (CE and EE): do not fall back to app-level secrets.
       try {
         clientId = (await resolveGoogleMailboxOAuthClient({ tenant })).clientId;
@@ -142,10 +151,20 @@ export const initiateEmailOAuth = withAuth(async (
 
       authUrl = generateMicrosoftAuthUrl(clientId, effectiveRedirectUri, state, undefined as any, msTenantAuthority, signed.token);
       returnedState = signed.token;
+    } else if (provider === 'google') {
+      // Signed, expiring, single-use state bound to tenant, initiating user,
+      // provider record, OAuth client and redirect URI.
+      const signedState = await issueGoogleEmailOAuthState({
+        tenant,
+        userId: user.user_id,
+        providerId,
+        clientId,
+        redirectUri: effectiveRedirectUri,
+      });
+      authUrl = generateGoogleAuthUrl(clientId, state.redirectUri, state, undefined, signedState);
+      returnedState = signedState;
     } else {
-      authUrl = provider === 'microsoft'
-        ? generateMicrosoftAuthUrl(clientId, state.redirectUri, state, undefined as any, msTenantAuthority)
-        : generateGoogleAuthUrl(clientId, state.redirectUri, state);
+      authUrl = generateMicrosoftAuthUrl(clientId, state.redirectUri, state, undefined as any, msTenantAuthority);
     }
 
     return { success: true, authUrl, state: returnedState };

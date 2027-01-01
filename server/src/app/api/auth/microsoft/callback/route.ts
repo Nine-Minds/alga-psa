@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
+import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '../../../../../lib/email/providerMutationAuthority';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex, runWithTenant } from '../../../../../lib/db';
@@ -107,63 +109,27 @@ export async function GET(request: NextRequest) {
     const state = searchParams.get('state');
     const error = searchParams.get('error');
 
-    // Helper: return a safe HTML page that posts a base64-encoded payload to the opener and closes
-    const respondWithPostMessage = (payload: any) => {
-      const encoded = Buffer.from(JSON.stringify(payload)).toString('base64');
-      const html = `<!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Microsoft OAuth Callback</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif; padding: 24px; }
-            .container { max-width: 640px; margin: 0 auto; }
-            .status { margin-top: 12px; color: #444; }
-            pre { background: #f6f8fa; padding: 12px; overflow: auto; border-radius: 6px; }
-            .ok { color: #0a7f2e; }
-            .err { color: #b00020; }
-            button { margin-top: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h3>Microsoft OAuth ${payload.success ? 'Success' : 'Error'}</h3>
-            <div id="status" class="status">Completing sign-in…</div>
-            <div id="details-wrap" style="display:none">
-              <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>
-              <pre id="details"></pre>
-              <button onclick="window.close()">Close window</button>
-            </div>
-          </div>
-          <script>
-            (function(){
-              try {
-                var payload = JSON.parse(atob('${encoded}'));
-                var target = window.opener || window.parent;
-                if (target && target !== window) {
-                  target.postMessage(payload, '*');
-                }
-              } catch (e) { /* ignore */ }
-              try { window.close(); } catch (_) {}
-              // If the window didn't close (popup blockers), show details for the user
-              setTimeout(function(){
-                if (!window.closed) {
-                  document.getElementById('status').textContent = 'You can close this window.';
-                  var wrap = document.getElementById('details-wrap');
-                  var pre = document.getElementById('details');
-                  wrap.style.display = 'block';
-                  try { pre.textContent = JSON.stringify(JSON.parse(atob('${encoded}')), null, 2); } catch(_) { pre.textContent = 'Unable to display details.'; }
-                }
-              }, 100);
-            })();
-          </script>
-          <noscript>
-            <div class="status">JavaScript is required to complete sign-in. Please close this window.</div>
-          </noscript>
-        </body>
-      </html>`;
-      return new NextResponse(html, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    // Post a status-only payload to this origin (never "*"). Credentials are
+    // stored server-side and never sent to the browser.
+    const respondWithPostMessage = (message: OAuthOpenerStatusInput) =>
+      new NextResponse(
+        renderOpenerCallbackPage({ title: 'Microsoft OAuth Callback', message }),
+        { status: 200, headers: { 'Content-Type': 'text/html' } }
+      );
+
+    // Same rule as the other mailbox mutations. Every write below is gated on it.
+    const mayMutateProvider = async (
+      user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
+      tenant: string
+    ): Promise<boolean> => {
+      const { knex } = await createTenantKnex(tenant);
+      try {
+        await assertProviderMutationAuthority(user, knex);
+        return true;
+      } catch (authorityError) {
+        if (!(authorityError instanceof ProviderMutationForbiddenError)) throw authorityError;
+        return false;
+      }
     };
 
     const persistProviderError = async (stateData: CallbackStateContext, errorCode: string, description?: string | null) => {
@@ -174,6 +140,10 @@ export async function GET(request: NextRequest) {
       const sessionUser = await getCurrentUser();
       if (!sessionUser?.tenant || sessionUser.tenant !== stateData.tenant) {
         console.error('[MS OAuth] Skipping provider error persistence because session tenant does not match state tenant');
+        return;
+      }
+
+      if (!(await mayMutateProvider(sessionUser, stateData.tenant))) {
         return;
       }
 
@@ -192,12 +162,10 @@ export async function GET(request: NextRequest) {
     };
 
     const respondWithOAuthFailure = (failure: NormalizedMicrosoftOAuthFailure) => respondWithPostMessage({
-      type: 'oauth-callback',
       provider: 'microsoft',
       success: false,
       error: failure.code,
       errorDescription: failure.message,
-      support: failure.support,
     });
 
     // Handle OAuth errors. Microsoft rejected the authorization before any
@@ -223,7 +191,6 @@ export async function GET(request: NextRequest) {
       if (state && !errorPayload) {
         console.error('[MS OAuth] OAuth error callback rejected: unsigned or tampered state');
         return respondWithPostMessage({
-          type: 'oauth-callback',
           provider: 'microsoft',
           success: false,
           error: MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE,
@@ -308,7 +275,6 @@ export async function GET(request: NextRequest) {
     // Validate required parameters
     if (!code || !state) {
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: 'missing_parameters',
@@ -336,7 +302,6 @@ export async function GET(request: NextRequest) {
         // fall through to invalid_state
       }
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: expired ? MICROSOFT_EMAIL_ISSUER_ERRORS.EXPIRED_STATE : MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE,
@@ -350,7 +315,6 @@ export async function GET(request: NextRequest) {
     const consumed = await consumeMicrosoftEmailOAuthNonce(signedPayload.nonce);
     if (!consumed) {
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: MICROSOFT_EMAIL_ISSUER_ERRORS.REPLAYED_STATE,
@@ -379,7 +343,6 @@ export async function GET(request: NextRequest) {
         stateTenant: stateContext.tenant,
       });
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: 'tenant_mismatch',
@@ -401,7 +364,6 @@ export async function GET(request: NextRequest) {
         } catch {
           console.error('[MS OAuth] Failed to load state provider for verification');
           return respondWithPostMessage({
-            type: 'oauth-callback',
             provider: 'microsoft',
             success: false,
             error: MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE,
@@ -426,7 +388,6 @@ export async function GET(request: NextRequest) {
         // state-integrity failures, not provider failures, and writing an
         // error status would take a working mailbox offline.
         return respondWithPostMessage({
-          type: 'oauth-callback',
           provider: 'microsoft',
           success: false,
           error: guard.code,
@@ -435,6 +396,18 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Re-check authorization before any exchange or write. A denial leaves the
+    // existing connection untouched.
+    if (!(await mayMutateProvider(sessionUser, stateContext.tenant!))) {
+      return respondWithPostMessage({
+        provider: 'microsoft',
+        success: false,
+        error: 'forbidden',
+        errorDescription: 'You do not have permission to configure email providers.',
+      });
+    }
+
+    // Get OAuth client credentials
     const secretProvider = await getSecretProviderInstance();
     let clientId: string | null = null;
     let clientSecret: string | null = null;
@@ -462,7 +435,6 @@ export async function GET(request: NextRequest) {
         console.warn('[MS OAuth] Failed to persist issuer revalidation error');
       }
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: code,
@@ -488,7 +460,6 @@ export async function GET(request: NextRequest) {
         console.warn('[MS OAuth] Failed to persist configuration error');
       }
       return respondWithPostMessage({
-        type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: 'configuration_error',
@@ -826,7 +797,6 @@ export async function GET(request: NextRequest) {
           console.warn('[MS OAuth Callback] Could not store callback-time diagnostics');
         }
         return respondWithPostMessage({
-          type: 'oauth-callback',
           provider: 'microsoft',
           success: false,
           error: MICROSOFT_EMAIL_ISSUER_ERRORS.CALLBACK_PERSISTENCE_FAILED,
@@ -837,41 +807,22 @@ export async function GET(request: NextRequest) {
 
     // The opener only needs the result. Credentials stay on the server.
     return respondWithPostMessage({
-      type: 'oauth-callback',
       provider: 'microsoft',
       success: true,
-      data: {
-        expiresAt: expiresAt.toISOString(),
-      }
+      providerId: stateContext.providerId,
     });
   } catch {
     console.error('[MS OAuth] Unexpected error in Microsoft OAuth callback');
     return new NextResponse(
-      (() => {
-        const encoded = Buffer.from(JSON.stringify({
-          type: 'oauth-callback',
+      renderOpenerCallbackPage({
+        title: 'Microsoft OAuth Callback',
+        message: {
           provider: 'microsoft',
           success: false,
           error: 'unexpected_error',
-          errorDescription: 'Microsoft authorization failed. Please try again.'
-        })).toString('base64');
-        return `<!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8" />
-            <title>Microsoft OAuth Callback</title>
-          </head>
-          <body>
-            <script>
-              (function(){
-                try { var payload = JSON.parse(atob('${encoded}')); (window.opener||window.parent).postMessage(payload, '*'); } catch(_) {}
-                try { window.close(); } catch(_) {}
-                setTimeout(function(){ if(!window.closed){ document.body.innerHTML = '<p>Authorization failed. You can close this window.</p>'; } }, 100);
-              })();
-            </script>
-          </body>
-        </html>`;
-      })(),
+          errorDescription: 'Microsoft authorization failed. Please try again.',
+        },
+      }),
       { status: 200, headers: { 'Content-Type': 'text/html' } }
     );
   }

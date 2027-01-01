@@ -68,6 +68,11 @@ vi.mock('@alga-psa/db', () => ({
     }),
   })),
   algapayTables: () => ({
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
     invoiceDelegations: () => {
       const first = async () => {
         if (mocks.failDelegationLookup) throw new Error('Initial delegation lookup failed');

@@ -284,7 +284,9 @@
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
           "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
-          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}",
+          "awaiting_payment": "Service-Anfrage wartet auf Zahlung: {{name}}",
+          "unpaid": "Service-Anfrage nicht bezahlt: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",
