@@ -284,7 +284,7 @@ describe('permission catalog synchronization integration', () => {
   }, HOOK_TIMEOUT);
 
   it('refreshes the rmm:execute_command description without restoring removed grants or inserting rows', async () => {
-    const migration = require(path.resolve(permissionsDir, '../../20261228130000_refresh_rmm_execute_command_description.cjs'));
+    const migration = require(path.resolve(permissionsDir, '../../20270101123521_refresh_rmm_execute_command_description.cjs'));
     const key = { resource: 'rmm', action: 'execute_command', msp: true, client: false };
     const expected = catalog.ACTIVE_PERMISSIONS.find(
       (entry: any) => entry.resource === key.resource && entry.action === key.action,

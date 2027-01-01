@@ -275,6 +275,6 @@ The source-pinned offline EE build exited 0 after generating 78 static pages and
 
 - Tactical webhook info: a tenant with no `rmm_integrations` row was told it lacked permission. The action now returns `code: forbidden | not_configured | unavailable`, and the panel words each one and reloads after a save or connection test.
 - Authorization still runs before the missing-row answer. With no row, the kernel is asked about a nil integration id and a null client, so narrowed callers stay refused. No secret is read or written.
-- `rmm:execute_command` description and the permission reference no longer say Datto only. `20261228130000_refresh_rmm_execute_command_description.cjs` updates existing rows only; default grants are unchanged (open question 1 stands).
+- `rmm:execute_command` description and the permission reference no longer say Datto only. `20270101123521_refresh_rmm_execute_command_description.cjs` updates existing rows only; default grants are unchanged (open question 1 stands).
 - Results: asset RMM authorization DB suite 33/33 and permission catalog sync 10/10 on a throwaway Postgres; catalog unit tests 118/118; integrations settings components 253/253; Tactical server units 52/52; EE RMM units 21/21; server (14 GiB) and EE (12 GiB) typechecks, `test:i18n` and `lint:migrations` pass.
 - The first EE typecheck failed with TS2307 on `@alga-psa/ee-email-conversations`: this checkout's `node_modules` had no link for that workspace package. It passed with a temporary link, since removed.
