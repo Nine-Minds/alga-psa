@@ -26,6 +26,7 @@ class PickerQuery {
   where() { return this; }
   modify() { return this; }
   distinct() { return this; }
+  pluck(column: string) { return Promise.resolve(this.state.rows.map((row) => row[column])); }
 
   whereILike(column: string, value: string) {
     this.state.searches.push({ column, value });
@@ -88,7 +89,9 @@ vi.mock('@alga-psa/db', () => ({
     return fn(currentTrx);
   },
   tenantDb: () => ({
-    table: (table: string) => new PickerQuery(table === 'service_prices' ? { ...currentState, rows: [] } : currentState),
+    table: (table: string) => new PickerQuery(
+      ['service_prices', 'product_inventory_settings'].includes(table) ? { ...currentState, rows: [] } : currentState,
+    ),
     tenantJoin: (query: unknown) => query,
   }),
 }));
@@ -169,6 +172,7 @@ describe('searchServiceCatalogForPicker authorization and cost masking', () => {
       expect(result.items[0].cost).toBeNull();
       expect(result.items[0].cost_currency).toBeNull();
       expect(result.items[0].default_rate).toBe(1500);
+      if (options.currency_code) expect(result.items[0].currency_rate).toBe(1500);
     }
     expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', undefined);
   });

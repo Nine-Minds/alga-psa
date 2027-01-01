@@ -16,11 +16,13 @@ const mocks = vi.hoisted(() => ({
 let currentServiceId: string | undefined;
 let systemManagedContract = false;
 
-const makeBuilder = (table: string) => {
+const makeBuilder = (tableExpression: string) => {
+  const [table] = tableExpression.split(' as ');
   const builder: any = {};
   builder.where = vi.fn((criteria: Record<string, unknown>) => {
-    if (typeof criteria.service_id === 'string') {
-      currentServiceId = criteria.service_id;
+    const serviceId = criteria.service_id ?? criteria['service.service_id'];
+    if (typeof serviceId === 'string') {
+      currentServiceId = serviceId;
     }
     return builder;
   });
@@ -66,6 +68,7 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => mocks.createTenantKnex(...args),
   tenantDb: (connection: any) => ({
     table: (table: string) => connection(table),
+    tenantJoin: (builder: unknown) => builder,
   }),
   withTransaction: (...args: unknown[]) => mocks.withTransaction(...args),
 }));
