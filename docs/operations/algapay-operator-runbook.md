@@ -202,7 +202,20 @@ If a success is also pending against that failed refund, the failure has to be c
 
 If AlgaPay later reports the failed refund as succeeded, AlgaPSA posts it and opens a late-payment review. An outside refund on the same settlement posts once a complete snapshot lists the late success as `succeeded` under its own IDs, on a separate row. The late-payment review stays open and still blocks new adjustments. A refund that shares an ID with the late success, or was ever reported under its refund ID, stays held.
 
-AlgaPSA keeps holding when the snapshot omits the failed refund, because a missing record does not prove failure. The AlgaPay v1 contract does not say whether snapshot history lists failed refunds. If AlgaPay omits them, these outside refunds stay held with no automatic exit, and Finance closing the review does not release them. Escalate such a hold to AlgaPay to confirm what its snapshot reports.
+AlgaPSA keeps holding when the snapshot omits the failed refund, because a missing record does not prove failure. The AlgaPay v1 contract does not say whether snapshot history lists failed refunds. If AlgaPay omits them, these outside refunds stay unposted with no automatic exit, and Finance closing the review does not release them. The invoice still shows that money as paid during this time and has no outside-refund hold, so check AlgaPay for the real position. Escalate such a hold to AlgaPay to confirm what its snapshot reports.
+
+**When an outside refund posts, and what Finance sees.** Two kinds of review are involved, and closing one does not close the other.
+
+| Stage | Posted? | Review Finance sees | Collection hold from the outside refund |
+| --- | --- | --- | --- |
+| The refund could still be an Alga refund, including a failed one not yet listed by a snapshot | No | The refund identity review (`identity` kind), when one applies | Not started |
+| AlgaPSA establishes that no Alga command made it, and posts it | Yes, once | An `other` item, "Refund made outside Alga" (`external_refund:<transaction_id>`) | Starts with the posting, if `alga-pay` is on |
+
+A refund with no such uncertainty posts at once from its event or snapshot row, and goes straight to the second stage. The second stage applies the same way whether the refund posts directly, from a snapshot that releases an identity hold, or after being held from an event: see "Refunds made outside Alga" below. The posting and its review are written in one transaction, so neither exists without the other. The identity review that a snapshot verifies is resolved by that verification. A late-payment review stays open.
+
+After a lost acknowledgment, replaying the command settles only that command's own refund. Any other refund held with it waits for a complete snapshot. A command that had not been sent stays unsent (`refund_reconciliation_required`) while the outside refund is unclassified, until a complete snapshot lists that refund.
+
+**A failed Alga refund followed by an outside refund reported by event** does not post from the event. The event carries no proof about the failed refund, and unfamiliar IDs could be that same refund succeeding late. Until a complete snapshot arrives, the refund is not in the AR ledger, the identity review is the item to work, and no "Refund made outside Alga" item or hold exists. Both begin when it posts.
 
 A conflicting observation can put several settlements under review. Matched financial evidence resolves the part of the review it covers and preserves the detection history. A linked settlement whose candidate commands were all still unsent can resume once the observation is accounted for. A settlement with a possible payment stays held until evidence covers it. Staff closure alone does not supply that proof.
 
@@ -221,6 +234,33 @@ Quarantined conflicts appear in `algapay_reconciliation_discrepancies` and the B
 3. Take the appropriate financial action manually (issue a permissioned refund via `refundAlgaPayPaymentAction` if the customer double-paid, apply a credit memo, or reconcile in accounting).
 4. Record the resolution note via `resolveAlgaPayReviewDiscrepancyAction` (appends to immutable discrepancy `history` with actor and timestamp).
 5. If an invoice delegation still carries an unresolved outside-settlement mismatch blocking authority renewal, record acknowledgement via `acknowledgeAlgaPayDelegationReconciliationAction` after confirming AR matches reality.
+
+#### Refunds made outside Alga
+
+A refund issued in AlgaPay, not from Alga, appears once it is posted as an `other` item whose detail starts "Refund made outside Alga". It is posted at once unless it could still be a refund Alga requested, in which case it waits as described under "Uncertain adjustment refunds" and no item or hold exists yet. The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. Releasing an agreed repayment is refused as `reconciliation_required`, and a release already queued but not yet sent is parked as `repayment_release_reconciliation_required`; request it again once the item is resolved. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.
+
+To classify and release:
+
+1. Confirm why the refund was issued.
+2. If the client still owes the amount, change nothing on the invoice.
+3. If the client does not owe it, correct the invoice or apply credit so the balance is right.
+4. Resolve the item with a note saying which you did. Resolving releases this refund's hold only; an invoice with two such refunds stays held until both are resolved. Replaying the same refund does not bring the hold back. Resolving it leaves any refund identity or late-payment review open, with its own restrictions on new adjustments, and resolving or verifying those leaves this item and its hold in place.
+
+After release, if AlgaPay still reports the payment request as paid, a status refresh marks the delegation `reconciliation_required` with `remote_already_settled`, and AlgaPay-hosted collection stays unavailable until that is reconciled.
+
+Resolving needs `alga-pay` enabled. Holds survive the flag being turned off.
+
+**Refunds requested in Alga.** A refund is recognised as Alga's by the IDs AlgaPay returns when it acknowledges the command. If the refund arrives before that acknowledgement, one dispatched, unacknowledged command with the same source payment, payment ID, amount and currency claims one matching refund, which is posted without a hold. The claim is settled when the command's outcome is known:
+
+- Acknowledged with that refund: nothing is held.
+- Acknowledged with a different refund: the claimed one gets a review item and is held.
+- Ended as `failed` or `cancelled` without an acknowledgement, for any reason (rejection, 404, missing grant or capability, publish gate, conflict): the claimed refund is held, in the same transaction as the status change. It may be the refund Alga asked for if AlgaPay's response was lost. If the command is later retried and acknowledged with it, that review item resolves itself.
+
+A claimed refund stays unheld while its command has no outcome and remains `pending` or `in_flight`: transient errors still being retried (there is no attempt limit), a connection that is offline, disconnected, revoked, rejecting credentials, writer-fenced or transferring, or outbound dispatch not running. A dashboard refund that looks exactly like such a command's refund is therefore collectible during that time. To find claims, check `metadata->>'legacy_refund_command_id'` in `algapay_transaction_identities` and compare the command's status in `algapay_command_outbox`.
+
+Claims are only made while `alga-pay` is on, but they are settled regardless of the flag. A refund claimed with the flag on can gain a review item and hold after the flag is turned off; it can be resolved once the flag is on again.
+
+A `reversal_mismatch` item saying that reversals, refund credit and outstanding refunds exceeded the original payment means the source is over-committed. An entitlement counts once: a failed one that was released, or whose refund later succeeded, is no longer outstanding, unless a retry may already have reached AlgaPay. Issued refund credit always counts. Credit already issued or used is not changed, new refunds and adjustments on that source are refused, and requests already accepted can still execute. Review pending adjustment legs and refund commands on that payment.
 
 ## 4. Installation replacement and writer transfer
 

@@ -129,6 +129,19 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
     expect(screen.getByText('New Hire Onboarding')).toBeInTheDocument();
   });
 
+  it.each([
+    ['awaiting_payment', 'Waiting for payment', 'submittedBanner.awaitingPaymentBody'],
+    ['unpaid', 'Not paid', 'submittedBanner.unpaidBody'],
+  ])('explains an order that is %s', async (status, label, noteKey) => {
+    getMyServiceRequestSubmissionDetailActionMock.mockResolvedValue(buildDetail({ execution_status: status }));
+
+    await renderDetailPage();
+
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(screen.getByText(t(noteKey))).toBeInTheDocument();
+    expect(screen.queryByText(t('myRequests.statuses.succeeded'))).not.toBeInTheDocument();
+  });
+
   it('renders a translated status badge, attachment names and no internal data', async () => {
     const namedId = '11111111-1111-4111-8111-111111111111';
     getMyServiceRequestSubmissionDetailActionMock.mockResolvedValue(

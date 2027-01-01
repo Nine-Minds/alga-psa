@@ -57,6 +57,14 @@ function contradictoryReversal(
   return reversal;
 }
 
+/**
+ * Whether an entitlement without a successful effect is still committed. A release
+ * or a cash payout ends it, unless a successor may already have reached AlgaPay.
+ */
+export function isEntitlementOutstanding(state: { released: boolean; paid: boolean; cashUncertain: boolean }) {
+  return !state.released && (!state.paid || state.cashUncertain);
+}
+
 export async function readAdjustmentCommitments(
   trx: Knex.Transaction, tenant: string, invoiceId: string, clientId: string, profileId: string,
   currency: string, sources: readonly SettlementSource[], reversals: ReadonlyMap<string, PostedReversal>,
@@ -213,7 +221,7 @@ export async function readAdjustmentCommitments(
             ? reversals.get(cash.reversal_payment_id ?? '') : movements.get(attempt.attempt_id),
         });
       }
-      if (success || (!released && (!paid || cashUncertain))) commitments.push({
+      if (success || isEntitlementOutstanding({ released, paid, cashUncertain })) commitments.push({
         id: success?.effect_id ?? leg.leg_id, source, amount, restoresReceivable: mode === 'repayment',
         kind: cash ? 'reversal' : issuance ? 'issued_credit' : 'reservation',
       });

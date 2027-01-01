@@ -1,6 +1,7 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { rereadProviderInvoice } from '../lib/tax-provider/calculateAfterCommit';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -12,7 +13,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { TenantEmailService } from '@alga-psa/email';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
+import type { TemplateAst, IInvoice, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
 import Quote, { type QuoteListOptions } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import QuoteItem, { type QuoteItemCreateOptions } from '../models/quoteItem';
@@ -2485,9 +2486,25 @@ async function withQuoteConversionActionErrors<T>(work: () => Promise<T>): Promi
   }
 }
 
+/** The converted invoice as it stands after the tax attempt that ran on commit. */
+async function readConvertedInvoice<T extends { invoice: IInvoice }>(knex: Knex, tenant: string, result: T): Promise<T> {
+  const { invoice_id: invoiceId } = result.invoice;
+  const invoice = await rereadProviderInvoice(knex, tenant, invoiceId, result.invoice, async () => {
+    const db = tenantDb(knex, tenant);
+    const where = { invoice_id: invoiceId };
+    return {
+      ...(await db.table('invoices').where(where).first()),
+      invoice_charges: await db.table('invoice_charges').where(where),
+    } as IInvoice;
+  });
+  return { ...result, invoice };
+}
+
 async function runActionQuoteConversion<T extends { quote: IQuote }>(
   user: BillingAuthUser, tenant: string, quoteId: string,
   convert: (trx: Knex.Transaction, actorUserId: string | null) => Promise<T>,
+  // Runs once the conversion has committed, and only on a result the caller may see.
+  afterCommit?: (knex: Knex, result: T) => Promise<T>,
 ): Promise<T | { converted: true } | QuoteConversionActionError> {
   if (user.user_type === 'client') {
     return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
@@ -2499,7 +2516,7 @@ async function runActionQuoteConversion<T extends { quote: IQuote }>(
     if (updateDenied) return updateDenied;
 
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx) => {
+    const outcome = await withTransaction(knex, async (trx): Promise<T | { converted: true }> => {
       const authorize = await quoteActionAuthorizer(trx, tenant, user);
       const { authorization } = await lockQuoteCommand(trx, tenant, quoteId, 'convert',
         (_conn, action, record) => authorize(action, record));
@@ -2512,6 +2529,7 @@ async function runActionQuoteConversion<T extends { quote: IQuote }>(
       }
       return result;
     });
+    return afterCommit && 'quote' in outcome ? afterCommit(knex, outcome as T) : outcome;
   });
 }
 
@@ -2527,11 +2545,13 @@ export const convertQuoteToSalesOrder = withAuth(async (user, { tenant }, quoteI
 
 export const convertQuoteToInvoice = withAuth(async (user, { tenant }, quoteId: string) =>
   runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
-    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor)));
+    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor),
+    (knex, result) => readConvertedInvoice(knex, tenant, result)));
 
 export const convertQuoteToBoth = withAuth(async (user, { tenant }, quoteId: string) =>
   runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
-    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor)));
+    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor),
+    (knex, result) => readConvertedInvoice(knex, tenant, result)));
 
 export const getQuoteConversionPreview = withAuth(async (
   user,

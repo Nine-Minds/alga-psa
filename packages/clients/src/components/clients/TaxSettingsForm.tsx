@@ -22,6 +22,10 @@ import {
   getEffectiveTaxSourceForClientAsync,
 } from '../../lib/billingHelpers';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+
+const isReturnedActionError = (value: unknown) =>
+  isActionMessageError(value) || isActionPermissionError(value);
 
 interface TaxSettingsFormProps {
   clientId: string;
@@ -57,6 +61,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
         if (!settings) {
           try {
             const defaultSettings = await createDefaultTaxSettingsAsync(clientId);
+            if (isReturnedActionError(defaultSettings)) {
+              setError(getErrorMessage(defaultSettings));
+              setLoading(false);
+              return;
+            }
             setTaxSettings(defaultSettings);
             setOriginalSettings(JSON.parse(JSON.stringify(defaultSettings)));
             setSuccessMessage(t('taxSettingsForm.defaultCreatedSuccess', { defaultValue: 'Default tax settings created successfully' }));
@@ -94,6 +103,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
     try {
       setLoading(true);
       const defaultSettings = await createDefaultTaxSettingsAsync(clientId);
+      if (isReturnedActionError(defaultSettings)) {
+        setError(getErrorMessage(defaultSettings));
+        setLoading(false);
+        return;
+      }
       setTaxSettings(defaultSettings);
       setError(null);
       setSuccessMessage(t('taxSettingsForm.defaultCreatedSuccess', { defaultValue: 'Default tax settings created successfully' }));
@@ -147,6 +161,17 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
   const settingsDirty = !!taxSettings && !!originalSettings && JSON.stringify(taxSettings) !== JSON.stringify(originalSettings);
   const hasChanges = exemptDirty || settingsDirty;
 
+  const revertExemptStatus = () => {
+    setIsTaxExempt(originalTaxExempt);
+    setTaxExemptionCertificate(originalCertificate);
+  };
+
+  const revertTaxSettings = () => {
+    if (originalSettings) {
+      setTaxSettings(JSON.parse(JSON.stringify(originalSettings)));
+    }
+  };
+
   const handleSubmit = async () => {
     if (!taxSettings) return;
 
@@ -161,6 +186,12 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           isTaxExempt,
           isTaxExempt ? taxExemptionCertificate : ''
         );
+        if (isReturnedActionError(exemptResult)) {
+          setError(getErrorMessage(exemptResult));
+          revertExemptStatus();
+          revertTaxSettings();
+          return;
+        }
         setIsTaxExempt(exemptResult.is_tax_exempt);
         setOriginalTaxExempt(exemptResult.is_tax_exempt);
         const savedCertificate = exemptResult.tax_exemption_certificate ?? '';
@@ -170,6 +201,12 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
 
       if (settingsDirty) {
         const result = await updateClientTaxSettingsAsync(clientId, taxSettings);
+        if (isReturnedActionError(result)) {
+          // The exempt status is a separate write that may already have saved.
+          setError(getErrorMessage(result));
+          revertTaxSettings();
+          return;
+        }
         if (result) {
           setTaxSettings(result);
           setOriginalSettings(JSON.parse(JSON.stringify(result)));
@@ -180,11 +217,8 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
     } catch (err) {
       console.error('Failed to update tax settings:', err);
       setError(t('taxSettingsForm.saveError', { defaultValue: 'Failed to update tax settings' }));
-      setIsTaxExempt(originalTaxExempt);
-      setTaxExemptionCertificate(originalCertificate);
-      if (originalSettings) {
-        setTaxSettings(JSON.parse(JSON.stringify(originalSettings)));
-      }
+      revertExemptStatus();
+      revertTaxSettings();
     } finally {
       setIsSubmitting(false);
     }
