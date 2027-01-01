@@ -94,7 +94,7 @@ describe('StripePaymentProvider against repository emulator', () => {
     expect(stamped?.paymentMethods[0].metadata).toMatchObject(stamp);
     expect(classifyImport({ rows: [{ rowId: 'again', target, customerId: legacy!.id }], customers: [stamped!], alga: {
       ...alga,
-      mappings: [{ clientId: 'client_review', billingProfileId: 'profile_review', customerId: legacy!.id, accountId: 'acct_review_4089' }],
+      mappings: [{ clientId: 'client_review', billingProfileId: 'profile_review', customerId: legacy!.id }],
       paymentMethods: [{ paymentMethodId: 'local-pm', externalPaymentMethodId: 'pm_review4089legacy', clientId: 'client_review', billingProfileId: 'profile_review', isDefault: true, isDeleted: false, status: 'active' }],
     } }).rows[0].action).toBe('already-imported');
   });
