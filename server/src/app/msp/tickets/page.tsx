@@ -1,4 +1,5 @@
-import { decodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
+import { readTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 import { getConsolidatedTicketListData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions, getUserPreference } from '@alga-psa/user-composition/actions';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
@@ -105,6 +106,19 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // Await searchParams as required in Next.js 15
     const params = await searchParams;
 
+    const searchString = new URLSearchParams(
+      Object.entries(params ?? {}).flatMap(([key, value]): [string, string][] => {
+        if (value === undefined) return [];
+        return Array.isArray(value) ? value.map(item => [key, item]) : [[key, value]];
+      })
+    ).toString();
+
+    const population = readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter);
+    if (population.invalidReportLink) {
+      const { t } = await getServerTranslation(undefined, 'features/tickets');
+      return <p role="alert">{t('filters.invalidReportLink', 'This report link is invalid. Open the report to get a new link.')}</p>;
+    }
+
     // Parse pagination parameters
     const page = params?.page && typeof params.page === 'string' ? parseInt(params.page, 10) : 1;
     // Read whether or not the URL overrides it: the list's preference hook is
@@ -191,11 +205,6 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
       filtersFromURL.tags = normalizeTags(params.tags);
     }
-    if (params?.where && typeof params.where === 'string') {
-      // Same v1 form the container writes; malformed or unknown-version values are dropped.
-      const decoded = decodeTicketWhere(params.where);
-      if (decoded.where) filtersFromURL.where = decoded.where;
-    }
     if (params?.assignedToIds && typeof params.assignedToIds === 'string') {
       // The CSV comes straight off the URL; only well-formed assignee ids may
       // reach ticketListFiltersSchema (uuid array) or the list query throws.
@@ -264,12 +273,6 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       }
     }
 
-    // A legacy `?clientId=` is a v2 filter: fold it into the client.id `where` row (the explicit
-    // row wins), so old links open with the client selected in "Any of" mode.
-    const foldedFromURL = foldLegacyClientId(filtersFromURL);
-    delete filtersFromURL.clientId;
-    if (foldedFromURL.where) filtersFromURL.where = foldedFromURL.where;
-
     // ── Board memory, resolved before first paint ──────────────────────────
     //
     // The remembered board tab used to be restored by a client effect that fired
@@ -282,12 +285,13 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // A URL that names a board still wins outright, and a URL carrying filter
     // intent still outranks the board's stored view: a shared link is about
     // *these tickets*, not about the board's usual way of looking at them.
-    const searchString = new URLSearchParams(
-      Object.entries(params ?? {}).flatMap(([key, value]): [string, string][] => {
-        if (value === undefined) return [];
-        return Array.isArray(value) ? value.map(item => [key, item]) : [[key, value]];
-      })
-    ).toString();
+    const hasPopulation = Boolean(population.reportScope || population.quickStat);
+    Object.assign(filtersFromURL, population);
+    // A legacy `?clientId=` is a v2 filter: fold it into the client.id `where` row (the explicit
+    // row wins), so old links open with the client selected in "Any of" mode.
+    const foldedFromURL = foldLegacyClientId(filtersFromURL);
+    delete filtersFromURL.clientId;
+    if (foldedFromURL.where) filtersFromURL.where = foldedFromURL.where;
 
     // ── The opening named view, resolved before first paint ────────────────
     //
@@ -308,7 +312,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
         ? (viewsResult as ListViewCollection<TicketListViewFilters>)
         : { views: [], defaultViewId: null, canShare: false };
 
-    const requestedViewId = typeof params?.[LIST_VIEW_URL_PARAM] === 'string'
+    const requestedViewId = !hasPopulation && typeof params?.[LIST_VIEW_URL_PARAM] === 'string'
       ? (params[LIST_VIEW_URL_PARAM] as string).trim()
       : '';
     const resolvedViewId = requestedViewId
@@ -356,7 +360,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // list is fetched with are decided.
     const [displaySettings, rememberedBoardId] = await Promise.all([
       getTicketingDisplaySettings(),
-      hasBoardFilterParam(searchString)
+      (hasPopulation || hasBoardFilterParam(searchString))
         ? Promise.resolve(null)
         : getUserPreference(user!.user_id, TICKETS_LAST_ACTIVE_BOARD_SETTING).catch(() => null),
     ]);
@@ -422,6 +426,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
     // Create full filter object for data fetching
     const fetchFilters: ITicketListFilters = {
+      reportScope: initialFilters.reportScope,
+      reportWhere: initialFilters.reportWhere,
+      quickStat: initialFilters.quickStat,
       boardId: initialFilters.boardId || undefined,
       boardIds: initialFilters.boardIds || undefined,
       excludeBoardIds: initialFilters.excludeBoardIds || undefined,
@@ -453,7 +460,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
     // Fetch consolidated data for the ticket list with initial filters and pagination
     const [consolidatedData, teams, userPermissions] = await Promise.all([
-      getConsolidatedTicketListData(fetchFilters, page, pageSize),
+      getConsolidatedTicketListData(fetchFilters, page, pageSize, true),
       getTeams().catch(() => []),
       getCurrentUserPermissions().catch(() => [] as string[])
     ]);
@@ -532,10 +539,14 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       loaded: true,
     };
 
+    const canOpenReports = await loadAccessibleReports().then(reports => reports.length > 0).catch(() => false);
+
     return (
       <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] pb-page-edge">
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
+          showTicketStats
+          canOpenReports={canOpenReports}
           initialFormOptions={consolidatedData.options}
           currentUser={projectUserForTicketPage(user!)}
           initialFilters={initialFilters}
@@ -552,7 +563,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
           initialAppliedListView={viewResolvedHere ? appliedView : undefined}
           initialPageSizePreference={storedPageSize}
           initialLastActiveBoardPreference={
-            hasBoardFilterParam(searchString)
+            (hasPopulation || hasBoardFilterParam(searchString))
               ? undefined
               : (typeof rememberedBoardId === 'string' ? rememberedBoardId : null)
           }

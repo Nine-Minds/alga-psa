@@ -190,7 +190,7 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const { setClientTemplateAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
     const before = await stored();
     actor.user = editor;
-    await expect(setClientTemplateAsync(clientId, randomUUID())).rejects.toThrow(/billing/i);
+    await expect(setClientTemplateAsync(clientId, randomUUID())).resolves.toMatchObject({ permissionError: expect.stringMatching(/billing/i) });
     expect((await stored()).invoice_template_id).toEqual(before.invoice_template_id);
     actor.user = billingEditor;
     await expect(setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
@@ -203,7 +203,7 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(before.billing_cycle).toBe('monthly');
     const change = { clientId, billingCycle: 'quarterly' as const, anchor: { dayOfMonth: 1, monthOfYear: 1 } };
     actor.user = editor;
-    await expect(updateClientBillingScheduleAsync(change)).rejects.toThrow(/billing/i);
+    await expect(updateClientBillingScheduleAsync(change)).resolves.toMatchObject({ permissionError: expect.stringMatching(/billing/i) });
     expect((await stored()).billing_cycle).toBe('monthly');
     actor.user = billingEditor;
     await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual({ success: true });
@@ -320,9 +320,9 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const c = await billedClient('portal');
     const before = await row(c.id);
     actor.user = await portalAdmin(c);
-    await expect(setClientTemplateAsync(c.id, await seedTemplate())).rejects.toThrow(/billing/i);
+    await expect(setClientTemplateAsync(c.id, await seedTemplate())).resolves.toMatchObject({ permissionError: expect.stringMatching(/billing/i) });
     await expect(updateClientBillingScheduleAsync({ clientId: c.id, billingCycle: 'quarterly', anchor: { dayOfMonth: 1, monthOfYear: 1 } }))
-      .rejects.toThrow(/billing/i);
+      .resolves.toMatchObject({ permissionError: expect.stringMatching(/billing/i) });
     expect(await row(c.id)).toEqual(before);
   });
 

@@ -14,6 +14,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { getConnection } from '@/lib/db/db'
 
 import { TaxService } from '@alga-psa/billing/services/taxService'
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit'
 import { NumberingService } from '@shared/services/numberingService'
 import {
   calculateAndDistributeTax,
@@ -155,7 +156,20 @@ export async function createManualInvoice(
       }
     })
 
-    return { success: true, invoice: result }
+    const taxAttempt = await calculateTaxAfterCommit(knex, ctx.tenantId, invoiceId)
+    const invoice = await rereadAfterTaxAttempt(taxAttempt, result, async () => {
+      const saved = await tenantDb(knex, ctx.tenantId).table('invoices')
+        .where({ invoice_id: invoiceId })
+        .first(['subtotal', 'tax', 'total_amount'])
+      return {
+        ...result,
+        subtotal: Number(saved.subtotal ?? 0),
+        tax: Number(saved.tax ?? 0),
+        total: Number(saved.total_amount ?? 0),
+      }
+    })
+
+    return { success: true, invoice }
   } catch (error: any) {
     const message = error?.message ? String(error.message) : 'Internal error'
 

@@ -144,6 +144,7 @@
       "timeByUser": "Tyd per gebruiker",
       "billableHoursByService": "Faktureerbare ure per diens",
       "entriesByWorkType": "Inskrywings volgens tipe werk",
+      "ticketEntriesDrillDown": "Die getal by Ondersteuningskaartjie wys tydinskrywings. Maak dit oop om elke kaartjie wat u mag lees een keer te sien.",
       "contractRevenue": "Kontrakinkomste",
       "upcomingRenewals": "Komende hernuwings",
       "bucketUsage": "Verbruik uit urepoele",
@@ -1020,6 +1021,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} oorskry",
+    "measuredTickets": "{{count}} gemeet",
     "title": "SLA-oortredingskoers",
     "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, elkeen gemeet teen die ondersteuningskaartjies waarvan die horlosie werklik geloop het.",
     "notMeasured": "Nie gemeet nie",

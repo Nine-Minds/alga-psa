@@ -389,7 +389,9 @@ it.each(['unrestricted', 'no permission', 'outside scope', 'within scope'] as co
       expect(refreshed).toMatchObject({ projects: [expect.objectContaining({ project_id: projectId })] });
       const tags = 'metadata' in refreshed ? refreshed.metadata.projectTags[projectId] ?? [] : [];
       expect(tags).toEqual(Array.isArray(initial) ? initial : []);
-      if (access === 'unrestricted' || access === 'within scope') expect(tags).toContainEqual(expect.objectContaining({ tag_id: mappingId, tag_text: tagText }));
+      if (access === 'unrestricted' || access === 'within scope') expect(tags).toContainEqual(expect.objectContaining({
+        tag_id: mappingId, definition_tag_id: definitionId, tag_text: tagText,
+      }));
       else {
         expect(JSON.stringify(refreshed)).not.toContain(mappingId);
         expect(JSON.stringify(refreshed)).not.toContain(tagText);

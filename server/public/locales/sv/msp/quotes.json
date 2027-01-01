@@ -390,6 +390,7 @@
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
       "changeLayout": "Ändra",
+      "savedTotalReason": "Sparad totalsumma: {{amount}}. När du sparar räknas offerten om med nuvarande rader och momssatser.",
       "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan.",
       "hidden": "Dold"
     },

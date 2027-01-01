@@ -16,15 +16,25 @@ export interface UseQuoteDraftTaxParams {
   currencyCode?: string | null;
   /** Skip the server call (e.g. while the form is still loading). */
   enabled?: boolean;
+  /**
+   * What the figures are for. A result or error is only returned to the scope
+   * that asked for it, and changing scope asks again.
+   */
+  scope?: string;
 }
 
 export interface UseQuoteDraftTaxState {
   /** The engine's last result; null until the first one arrives. Never client-computed. */
   result: QuoteDraftTaxResult | null;
-  /** True from an edit until its response lands; `result` still holds the previous figures. */
+  /**
+   * True from an edit until its response lands, the render of the edit included.
+   * While true, `result` and `error` still belong to earlier input.
+   */
   isLoading: boolean;
   error: string | null;
 }
+
+const IDLE: UseQuoteDraftTaxState = { result: null, isLoading: false, error: null };
 
 /**
  * The editor's tax and totals, asked of the server's tax engine whenever the
@@ -39,8 +49,10 @@ export function useQuoteDraftTax({
   quoteDate,
   currencyCode,
   enabled = true,
+  scope = '',
 }: UseQuoteDraftTaxParams): UseQuoteDraftTaxState {
-  const [state, setState] = useState<UseQuoteDraftTaxState>({ result: null, isLoading: false, error: null });
+  // `settledKey` is the input the last response answered.
+  const [state, setState] = useState<UseQuoteDraftTaxState & { scope: string; settledKey?: string }>({ ...IDLE, scope });
   const latestRequest = useRef(0);
 
   const input = useMemo<QuoteDraftTaxInput>(
@@ -56,29 +68,38 @@ export function useQuoteDraftTax({
   const inputKey = useMemo(() => JSON.stringify(input), [input]);
 
   useEffect(() => {
-    if (!enabled) return;
+    // Also supersedes a request already on its way.
     const requestId = ++latestRequest.current;
-    setState((current) => ({ ...current, isLoading: true }));
+    if (!enabled) {
+      setState({ ...IDLE, scope });
+      return;
+    }
+    setState((current) => ({ ...(current.scope === scope ? current : IDLE), scope, isLoading: true }));
     const handle = setTimeout(async () => {
       try {
         const response = await calculateQuoteDraftTax(JSON.parse(inputKey) as QuoteDraftTaxInput);
         if (requestId !== latestRequest.current) return;
         if (isActionPermissionError(response) || isActionMessageError(response)) {
-          setState((current) => ({ ...current, isLoading: false, error: 'Failed to calculate tax' }));
+          setState((current) => ({ ...current, isLoading: false, error: 'Failed to calculate tax', settledKey: inputKey }));
           return;
         }
-        setState({ result: response, isLoading: false, error: null });
+        setState({ result: response, isLoading: false, error: null, scope, settledKey: inputKey });
       } catch (error) {
         if (requestId !== latestRequest.current) return;
         setState((current) => ({
           ...current,
           isLoading: false,
+          settledKey: inputKey,
           error: error instanceof Error ? error.message : 'Failed to calculate tax',
         }));
       }
     }, QUOTE_DRAFT_TAX_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [inputKey, enabled]);
+  }, [inputKey, enabled, scope]);
 
-  return state;
+  // The effect has not caught up on the render that turns it off or changes scope.
+  if (!enabled) return IDLE;
+  if (state.scope !== scope) return { ...IDLE, isLoading: true };
+  // The effect also runs after the render that changes the input.
+  return { result: state.result, isLoading: state.isLoading || state.settledKey !== inputKey, error: state.error };
 }

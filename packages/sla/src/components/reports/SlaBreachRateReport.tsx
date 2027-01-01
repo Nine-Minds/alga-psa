@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -41,23 +42,36 @@ const DEFAULT_RANGE_DAYS = 30;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
+function RateCell({ outcome, t, interactive = false }: { outcome: SlaBreachOutcome; t: Translate; interactive?: boolean }) {
   const { formatNumber } = useFormatters();
-  if (outcome.breachRate === null) {
+  if (outcome.breachRate === null && !(interactive && outcome.links)) {
     return (
       <span className="text-[rgb(var(--color-text-500))]">
         {t('slaBreach.notMeasured', { defaultValue: 'Not measured' })}
       </span>
     );
   }
+  const rate = outcome.breachRate === null ? t('slaBreach.notMeasured', { defaultValue: 'Not measured' }) : t('slaBreach.ratePercent', {
+    defaultValue: '{{rate}}%',
+    rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  });
   return (
     <span className="tabular-nums">
-      {t('slaBreach.ratePercent', {
-        defaultValue: '{{rate}}%',
-        rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-      })}
+      {interactive && outcome.links && outcome.breachRate !== null
+        ? <SlaReportTicketLink href={outcome.links.measured}>{rate}</SlaReportTicketLink>
+        : rate}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
-        {t('slaBreach.ofTickets', {
+        {interactive && outcome.links ? (
+          <>
+            <SlaReportTicketLink href={outcome.links.breached}>
+              {t('slaBreach.breachedTickets', { defaultValue: '{{count}} breached', count: outcome.breached })}
+            </SlaReportTicketLink>
+            {' / '}
+            <SlaReportTicketLink href={outcome.links.measured}>
+              {t('slaBreach.measuredTickets', { defaultValue: '{{count}} measured', count: outcome.total })}
+            </SlaReportTicketLink>
+          </>
+        ) : t('slaBreach.ofTickets', {
           defaultValue: '({{breached}} of {{total}})',
           breached: outcome.breached,
           total: outcome.total,
@@ -178,6 +192,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   // The window is the hub's, which also carries the title, Print and Export CSV — so this report draws
@@ -195,11 +210,12 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
     let cancelled = false;
     setReport(null);
     setError(null);
+    setNoAccess(null);
     setExpanded(new Set());
     getSlaBreachRateReport({ dimension, range })
       .then((data) => {
         if (isReportActionError(data)) {
-          if (!cancelled) setError(getErrorMessage(data));
+          if (!cancelled) (isActionPermissionError(data) ? setNoAccess : setError)(getErrorMessage(data));
           return;
         }
         if (!cancelled) setReport(data as SlaBreachRateReportPayload);
@@ -283,6 +299,15 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
 
   const emptyMessage = t('slaBreach.empty.noRows', { defaultValue: 'No SLA outcomes recorded in this window.' });
 
+  // A reader the access rules refuse gets a sentence, not the styling of a fault.
+  if (noAccess) {
+    return (
+      <p id="sla-breach-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-block">
       <div className="flex flex-col gap-toolbar md:flex-row md:items-end md:justify-between">
@@ -318,10 +343,6 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         </p>
       ) : !report ? (
         <Skeleton className="h-72" />
-      ) : report.rows.length === 0 ? (
-        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-tile-x py-tile-y text-sm text-[rgb(var(--color-text-500))]">
-          {emptyMessage}
-        </p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-[rgb(var(--color-border-200))]">
           <table id="sla-breach-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
@@ -342,6 +363,11 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
+              {report.rows.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-tile-x py-tile-y text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</td>
+                </tr>
+              )}
               {report.rows.map((row) => {
                 const key = row.dimensionId ?? 'none';
                 const isExpanded = expanded.has(key);
@@ -367,13 +393,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                         </button>
                       </td>
                       <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                        {row.ticketCount}
+                        <SlaReportTicketLink href={row.href}>{row.ticketCount}</SlaReportTicketLink>
                       </td>
                       <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
-                        <RateCell outcome={row.response} t={t} />
+                        <RateCell outcome={row.response} t={t} interactive />
                       </td>
                       <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
-                        <RateCell outcome={row.resolution} t={t} />
+                        <RateCell outcome={row.resolution} t={t} interactive />
                       </td>
                     </tr>
                     {isExpanded ? (
@@ -389,13 +415,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               <tr className="bg-[rgb(var(--color-border-100))]">
                 <td className="px-tile-x py-list-row font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
                 <td className="px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
-                  {report.totals.ticketCount}
+                  <SlaReportTicketLink href={report.totals.href}>{report.totals.ticketCount}</SlaReportTicketLink>
                 </td>
                 <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
-                  <RateCell outcome={report.totals.response} t={t} />
+                  <RateCell outcome={report.totals.response} t={t} interactive />
                 </td>
                 <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
-                  <RateCell outcome={report.totals.resolution} t={t} />
+                  <RateCell outcome={report.totals.resolution} t={t} interactive />
                 </td>
               </tr>
             </tbody>
