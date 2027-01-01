@@ -312,6 +312,61 @@ describe('ticket.status_age date trigger integration', () => {
     });
   });
 
+  // Decision C: the status-age timer skips the same automated rows auto-close skips.
+  const automatedRows: Array<[string, Record<string, unknown>]> = [
+    ['an inbound-webhook row', { inbound_webhook_slug: 'crm-sync', inbound_webhook_delivery_id: 'delivery-1' }],
+    ['a bundle-propagation row', { bundle_propagation: true }],
+    ['a time-entry auto-assign row', { trigger: 'time_entry_auto_assign' }],
+  ];
+  for (const [label, details] of automatedRows) {
+    it(`with requireNoActivity, ${label} does not move the clock`, async () => {
+      await withScenario(async ({ trx, tenant, userId, board, status, ticket, workflow, scan, runs }) => {
+        const b = await board('Support');
+        const waiting = await status(b, 'Waiting for client');
+        const t = await ticket(b, waiting, '2026-09-01T09:00:00.000Z');
+        const quiet = await workflow({ statusName: 'Waiting for client', days: 7, requireNoActivity: true });
+        // Written through the real helper. Actor is a user (or the API), as these writers record it, so only the details mark it automated.
+        await writeTicketActivity(trx, {
+          tenant, ticketId: t, eventType: TICKET_ACTIVITY_EVENT.UPDATED, entityType: TICKET_ACTIVITY_ENTITY.TICKET,
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: userId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.API, occurredAt: '2026-09-05T10:00:00Z', details,
+          changes: { priority_id: { old: 'a', new: 'b' } },
+        });
+        await scan('2026-09-09T12:00:00Z'); // 09-01 + 7 days = 09-08: the row must not have pushed it to 09-12
+        const rows = await runs(quiet);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].trigger_fire_key).toContain(':2026-09-01T09:00:00.000Z:');
+      });
+    });
+  }
+
+  it('with requireNoActivity, a UI edit and a REST edit by a person do move the clock; a row whose details is JSON null counts too', async () => {
+    for (const source of [TICKET_ACTIVITY_SOURCE.UI, TICKET_ACTIVITY_SOURCE.API]) {
+      await withScenario(async ({ trx, tenant, userId, board, status, ticket, workflow, scan, runs }) => {
+        const b = await board('Support');
+        const waiting = await status(b, 'Waiting for client');
+        const t = await ticket(b, waiting, '2026-09-01T09:00:00.000Z');
+        const quiet = await workflow({ statusName: 'Waiting for client', days: 7, requireNoActivity: true });
+        await writeTicketActivity(trx, {
+          tenant, ticketId: t, eventType: TICKET_ACTIVITY_EVENT.UPDATED, entityType: TICKET_ACTIVITY_ENTITY.TICKET,
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: userId ?? null },
+          source, occurredAt: '2026-09-05T10:00:00Z', changes: { priority_id: { old: 'a', new: 'b' } },
+        });
+        await scan('2026-09-09T12:00:00Z'); // anchor moves to 09-05, due 09-12
+        expect(await runs(quiet)).toHaveLength(0);
+      });
+    }
+    await withScenario(async ({ trx, tenant, board, status, ticket, workflow, scan, runs }) => {
+      const b = await board('Support');
+      const waiting = await status(b, 'Waiting for client');
+      const t = await ticket(b, waiting, '2026-09-01T09:00:00.000Z');
+      const quiet = await workflow({ statusName: 'Waiting for client', days: 7, requireNoActivity: true });
+      await trx('ticket_audit_logs').insert({ tenant, ticket_id: t, event_type: 'TICKET_UPDATED', entity_type: 'ticket', actor_type: 'user', source: 'ui', details: trx.raw("'null'::jsonb"), occurred_at: '2026-09-05T10:00:00Z' });
+      await scan('2026-09-09T12:00:00Z');
+      expect(await runs(quiet)).toHaveLength(0);
+    });
+  });
+
   it('skips a published workflow whose params are missing', async () => {
     await withScenario(async ({ board, status, ticket, workflow, scan, runs }) => {
       const b = await board('Support');

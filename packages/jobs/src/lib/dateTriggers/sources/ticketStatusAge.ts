@@ -1,7 +1,7 @@
 import { mainStreamCommentCondition } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { TICKET_WATCHER_ACTIVITY_EVENTS } from '@alga-psa/shared/lib/ticketActivity/types';
+import { TICKET_WATCHER_ACTIVITY_EVENTS, automatedTicketActivitySql } from '@alga-psa/shared/lib/ticketActivity/types';
 import { Temporal } from '@js-temporal/polyfill';
 import type { DateOccurrence, DateTriggerScanContext, DateTriggerSource } from '../types';
 
@@ -21,7 +21,8 @@ type StatusAgeParams = {
  * which would keep an idle ticket "active" forever.
  *
  * Rule: activity is what a person, contact or integration did. Excluded, for the same reason:
- *  - system-actor audit rows and the auto-close warning;
+ *  - the rows auto-close also skips (`automatedTicketActivitySql`: system/workflow actors, inbound
+ *    webhooks, bundle propagation, time-entry auto-assign) and the auto-close warning;
  *  - anything a workflow did. Comments carry `metadata.source = 'workflow'` (written by
  *    `tickets.add_comment`; deliberately not `is_system_generated`, which would also make the comment
  *    uneditable and change its author rendering), and audit rows carry actor_type or source 'workflow'.
@@ -34,7 +35,7 @@ const LAST_ACTIVITY_SQL = `GREATEST(
      AND ${mainStreamCommentCondition('c')}),
   (SELECT MAX(l.occurred_at) FROM ticket_audit_logs l
      WHERE l.tenant = t.tenant AND l.ticket_id = t.ticket_id
-       AND l.actor_type NOT IN ('system', 'workflow') AND l.source IS DISTINCT FROM 'workflow'
+       AND NOT ${automatedTicketActivitySql('l')}
        AND l.event_type <> 'TICKET_AUTO_CLOSE_WARNING_SENT'
        AND l.event_type NOT IN (${TICKET_WATCHER_ACTIVITY_EVENTS.map((event) => `'${event}'`).join(', ')}))
 )`;

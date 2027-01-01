@@ -76,6 +76,10 @@ async function loadSuggestions(
     .where('ticket_audit_logs.actor_user_id', userId)
     // Managing watchers is not billable work.
     .whereNotIn('ticket_audit_logs.event_type', [...TICKET_WATCHER_ACTIVITY_EVENTS])
+    // Rows the system wrote in the person's name (bundle propagation, the user-deactivation sweep) are not their work.
+    // NULL-safe: rows with NULL details, or without these keys, still count.
+    .whereRaw(`coalesce((ticket_audit_logs.details->>'bundle_propagation')::boolean, false) = false`)
+    .whereRaw(`coalesce(ticket_audit_logs.details->>'trigger', '') <> 'user_deactivation'`)
     .where('ticket_audit_logs.occurred_at', '>=', fromInstant)
     .where('ticket_audit_logs.occurred_at', '<', toInstant)
     .orderBy('ticket_audit_logs.occurred_at', 'asc')
