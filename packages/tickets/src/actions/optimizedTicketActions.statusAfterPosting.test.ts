@@ -125,10 +125,6 @@ vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: () => ({
     publish: vi.fn(),
   }),
-  getRedisClient: vi.fn(async () => ({
-    publish: publishRedisMock,
-    disconnect: disconnectRedisMock,
-  })),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 
