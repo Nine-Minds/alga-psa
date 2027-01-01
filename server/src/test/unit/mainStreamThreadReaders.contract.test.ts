@@ -336,6 +336,8 @@ const EXEMPT_READERS: Allowance[] = [
     ONE_QUERY),
   allow('shared/lib/ticketCommentAttachments.ts', 'applyPublicCommentAttachmentFilter', 2, 1,
     ONE_QUERY),
+  allow('shared/lib/staffDocumentReadSql.ts', 'applyStaffDocumentReadSql', 3, 1,
+    'One main-stream predicate covers the ticket comment and its thread. The other read is a project-task thread (ticket_id IS NULL), which comment_threads_conversation_ticket_check keeps out of conversations.'),
   allow('shared/lib/ticketActivity/readTicketActivity.ts', 'mainStreamActivitySql', 2, 1,
     ONE_QUERY),
   allow('shared/lib/ticketCommentAttachments.ts', 'canReadCommentAttachment', 2, 1,
