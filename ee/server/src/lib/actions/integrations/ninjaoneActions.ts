@@ -7,6 +7,7 @@
  * These actions handle connection status, organization sync, and integration settings.
  */
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
@@ -782,7 +783,21 @@ export const updateNinjaOneOrganizationMapping = withAdvancedAssetsAccess(async 
       const db = tenantDb(trx, tenant);
       const existing = await db.table('rmm_organization_mappings')
         .where('mapping_id', mappingId)
-        .first('client_id', 'integration_id', 'external_organization_id');
+        .forUpdate().first('client_id', 'integration_id', 'external_organization_id');
+      if (!existing) throw new RmmOrganizationMappingNotFoundError();
+      const requestedClientId = 'company_id' in updates ? updates.company_id ?? null : undefined;
+      const requestedContactId = updates.default_contact_id;
+      const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+        mapping: existing,
+        provider: 'ninjaone',
+        nextClientId: requestedClientId,
+        contactId: requestedContactId,
+        billingProfileId: updates.billing_profile_id,
+      });
+      if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+        dbUpdates.default_contact_id = null;
+      }
+
 
       // FR-F1: validated against the client the mapping ends up on, and
       // cleared by a client change whatever else the patch carries.
@@ -800,6 +815,7 @@ export const updateNinjaOneOrganizationMapping = withAdvancedAssetsAccess(async 
       const nextClientId = dbUpdates.client_id as string | null | undefined;
       if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
         await moveRmmOrganizationAssets(trx, tenant, {
+          authorizedAssetIds,
           integrationId: String(existing.integration_id),
           provider: 'ninjaone',
           externalOrganizationId: String(existing.external_organization_id),
@@ -813,6 +829,7 @@ export const updateNinjaOneOrganizationMapping = withAdvancedAssetsAccess(async 
 
     return { success: true };
   } catch (error) {
+    if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
     const errorMessage = ninjaOneActionErrorMessage(error, 'Unable to update the NinjaOne organization mapping.');
     logger.error('[NinjaOneActions] Error updating organization mapping:', extractErrorInfo(error));
     return { success: false, error: errorMessage };
@@ -1057,16 +1074,16 @@ export const getNinjaOneRemoteAccessUrl = withAdvancedAssetsAccess(async (user, 
     }
 
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
-
-    // Get the asset to find the RMM device ID
-    const asset = await db.table('assets')
-      .where('asset_id', assetId)
-      .first();
-
-    if (!asset || !(await isRmmAssetAccessible(user, tenant, asset, 'update'))) {
-      throw new Error('Asset not found');
-    }
+    const asset = await withTransaction(knex, async (trx) => {
+      const row = await tenantDb(trx, tenant).table('assets').where('asset_id', assetId).first();
+      if (!row || !(await isRmmAssetAccessible(trx, user, tenant, row, 'update'))) {
+        throw new Error('Asset not found');
+      }
+      if (!await hasPermission(user, 'rmm', 'execute_command', trx)) {
+        throw new Error('Insufficient permissions to execute RMM commands');
+      }
+      return row;
+    });
 
     if (asset.rmm_provider !== 'ninjaone' || !asset.rmm_device_id) {
       throw new Error('Asset is not managed by NinjaOne');

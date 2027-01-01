@@ -282,7 +282,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
   { resource: 'service_summary_report', action: 'read', msp: false, client: true, description: 'See the Service summary report in the client portal', products: ['psa'], defaultGrants: {} },
 
-  { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on devices from every RMM provider. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
   { resource: 'sales_order', action: 'create', msp: true, client: false, description: 'Create sales orders', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
   { resource: 'sales_order', action: 'delete', msp: true, client: false, description: 'Delete sales orders', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },

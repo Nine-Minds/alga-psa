@@ -3686,9 +3686,15 @@
           "payloadTemplate": "Dataladingsjabloon",
           "secret": "Kopveldgeheim",
           "secretCopied": "Webhook-geheim na die knipbord gekopieer.",
-          "unavailable": "Webhook-inligting is onbeskikbaar. (Leestoestemming vir instellings word vereis.)",
+          "unavailable": "Webhook-inligting vereis toestemming om die Tactical-integrasie te bestuur.",
+          "rotate": "Roteer webhook-geheim",
+          "rotateImpact": "Waarskuwings sal geweier word totdat u die gedeelde geheim in Tactical bywerk.",
+          "rotateConfirm": "Roteer geheim",
+          "rotateFailed": "Webhook-rotasie het misluk",
           "url": "Webhook-URL",
-          "urlCopied": "Webhook-URL na die knipbord gekopieer."
+          "urlCopied": "Webhook-URL na die knipbord gekopieer.",
+          "notConfigured": "Stoor u Tactical RMM-konfigurasie om die webhook-URL en geheim te kry.",
+          "loadFailed": "Webhook-inligting kon nie gelaai word nie. Die geheimberging is dalk nie beskikbaar nie. Probeer oor ’n rukkie weer."
         },
         "mappings": {
           "org": "Tactical-organisasie",

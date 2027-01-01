@@ -3663,9 +3663,15 @@
           "payloadTemplate": "Payload-Vorlage",
           "secret": "Header-Secret",
           "secretCopied": "Webhook-Secret in die Zwischenablage kopiert.",
-          "unavailable": "Webhook-Informationen nicht verfügbar. (Benötigt Leseberechtigung für Einstellungen.)",
+          "unavailable": "Für Webhook-Informationen ist die Berechtigung zur Verwaltung der Tactical-Integration erforderlich.",
+          "rotate": "Webhook-Geheimnis rotieren",
+          "rotateImpact": "Warnmeldungen werden abgelehnt, bis Sie das gemeinsame Geheimnis in Tactical aktualisieren.",
+          "rotateConfirm": "Geheimnis rotieren",
+          "rotateFailed": "Webhook-Rotation fehlgeschlagen",
           "url": "Webhook-URL",
-          "urlCopied": "Webhook-URL in die Zwischenablage kopiert."
+          "urlCopied": "Webhook-URL in die Zwischenablage kopiert.",
+          "notConfigured": "Speichern Sie Ihre Tactical-RMM-Konfiguration, um die Webhook-URL und das Geheimnis zu erhalten.",
+          "loadFailed": "Die Webhook-Informationen konnten nicht geladen werden. Der Geheimnisspeicher ist möglicherweise nicht verfügbar. Versuchen Sie es gleich noch einmal."
         },
         "mappings": {
           "org": "Tactical-Organisation",

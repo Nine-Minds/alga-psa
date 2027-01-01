@@ -253,7 +253,8 @@ describe('RMM device sync — handler against a real database', () => {
     await rmmDeviceSyncHandler('job-local', data());
 
     // No incremental yet, so the cursor falls back to last_full_sync_at.
-    const [{ since }] = sync.mock.calls[0];
+    const [{ since, execution }] = sync.mock.calls[0];
+    expect(execution).toEqual({ kind: 'scheduled' });
     expect(since.toISOString()).toBe(LAST_FULL_SYNC);
 
     const row = await admin('rmm_integrations').where({ tenant: TENANT, integration_id: integrationId }).first();

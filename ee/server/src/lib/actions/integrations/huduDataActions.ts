@@ -4,13 +4,9 @@
  * Hudu reference-data server actions (EE-only): per-mapped-company assets /
  * articles / asset-password lists (F060–F066) and the on-demand password
  * reveal (F067/F068). Gating mirrors huduActions (withHuduSettingsAccess):
- * EE tier and `system_settings` RBAC. All actions — including reveal — use the
- * READ gate: PRD flow 4 makes
- * viewing/revealing credentials a Technician flow, and the compensating
- * control for reveal is the mandatory fail-closed audit, not a stricter gate.
- *
- * SECURITY (NFR1): list payloads are value-stripped (allowlist) BEFORE they
- * touch the cache or the wire; reveal is a single live GET whose value is
+ * EE tier and system settings RBAC. Reveals also use credential vault
+ * admission, record authorization and auditing. List reads may reuse the cache;
+ * reveal is a single live GET whose value is
  * returned transiently — never cached, persisted (DB/Vault), or logged — and
  * every successful reveal writes an audit row first (no audit ⇒ no value).
  * NFR4: every fetch is per-mapped-company and unmapped clients short-circuit
@@ -31,7 +27,8 @@ import type { HuduErrorKind } from '../../integrations/hudu/huduClient';
 import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
 import { resolveHuduCompanyIdForClient as resolveHuduCompanyIdForClientRow } from '../../integrations/hudu/companyMapping';
 import { toHuduAssetPasswordSummary } from '../../integrations/hudu/referenceData';
-import { writeHuduPasswordRevealAudit } from '../../integrations/hudu/revealAudit';
+import { revealHuduCredentialForClient } from '../credentials/credentialActions';
+import { huduActionErrorMessage } from './huduActionErrors';
 import {
   fetchCompanyList,
   fetchHuduCompanyAssets,
@@ -48,7 +45,6 @@ import type {
   HuduAssetPassword,
   HuduAssetPasswordSummary,
 } from '../../integrations/hudu/contracts';
-import { huduActionErrorMessage } from './huduActionErrors';
 
 // NB: HuduLinkedItem / HuduCompanyDataResult / HuduCompanyFetchOptions are NOT
 // re-exported here — a `'use server'` module may only export async actions, and
@@ -179,65 +175,26 @@ export const getHuduCompanyPasswords = withHuduSettingsAccess(
  */
 export const revealHuduPassword = withHuduSettingsAccess(
   'read',
-  async (
-    user,
-    { tenant },
-    clientId: string,
-    huduPasswordId: string | number
-  ): Promise<HuduRevealPasswordResult> => {
-    try {
-      const { knex } = await createTenantKnex(tenant);
-
-      const huduCompanyId = await resolveHuduCompanyIdForClientRow(knex, tenant, clientId);
-      if (!huduCompanyId) {
-        return { state: 'unmapped' };
-      }
-
-      const client = await createHuduClient(tenant);
-      let record: HuduAssetPassword;
-      try {
-        record = await client.getAssetPassword(Number(huduPasswordId));
-      } catch (error) {
-        if (error instanceof HuduRequestError) {
-          if (error.hudu.kind === 'no_password_access') return { state: 'no_password_access' };
-          if (error.hudu.kind === 'not_found') return { state: 'not_found' };
-        }
-        throw error;
-      }
-
-      if (String(record.company_id) !== String(huduCompanyId)) {
+  async (_user, _context, clientId: string, huduPasswordId: string | number): Promise<HuduRevealPasswordResult> => {
+    const result = await revealHuduCredentialForClient(clientId, huduPasswordId);
+    switch (result.state) {
+      case 'ok':
+        return { state: 'ok', value: result.password ?? '' };
+      case 'no_access':
+        return { state: 'no_password_access' };
+      case 'not_found':
         return { state: 'not_found' };
-      }
-
-      await writeHuduPasswordRevealAudit(knex, tenant, {
-        userId: user.user_id,
-        clientId,
-        huduPasswordId,
-        huduCompanyId,
-      });
-
-      logger.info('[HuduDataActions] password revealed', {
-        tenant,
-        clientId,
-        huduPasswordId: String(huduPasswordId),
-        huduCompanyId,
-      });
-
-      return { state: 'ok', value: record.password ?? '' };
-    } catch (error) {
-      logger.error('[HuduDataActions] revealHuduPassword failed', {
-        tenant,
-        clientId,
-        huduPasswordId: String(huduPasswordId),
-        error: toErrorMessage(error),
-      });
-      return error instanceof HuduRequestError
-        ? {
-            state: 'error',
-            error: huduActionErrorMessage(error, 'Unable to reveal the Hudu password. Please try again.'),
-            errorKind: error.hudu.kind
-          }
-        : { state: 'error', error: huduActionErrorMessage(error, 'Unable to reveal the Hudu password. Please try again.') };
+      default:
+        return {
+          state: 'error',
+          error: huduActionErrorMessage(
+            result.errorKind
+              ? new HuduRequestError({ kind: result.errorKind as HuduErrorKind, message: '' })
+              : undefined,
+            'Unable to reveal the Hudu password. Please try again.'
+          ),
+          ...(result.errorKind ? { errorKind: result.errorKind as HuduErrorKind } : {}),
+        };
     }
   }
 );

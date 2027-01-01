@@ -7,6 +7,7 @@
  * the sync finishes, which for a large estate can take minutes.
  */
 import { NextRequest } from 'next/server';
+import { TierAccessError } from '@alga-psa/licensing';
 import { rmmSyncTriggerSchema } from '@/lib/api/schemas/rmmIntegrationSchemas';
 import { hasPermission } from '@/lib/auth/rbac';
 import { createTenantKnex } from '@/lib/db';
@@ -50,10 +51,12 @@ export async function POST(
         knex,
         tenant!,
         provider as never,
-        parsed.data.syncType
+        parsed.data.syncType,
+        { ...req.context.user, apiKeyId: req.context.apiKeyId }
       );
       return createSuccessResponse(result);
     } catch (error) {
+      if (provider === 'unifi' && error instanceof TierAccessError) throw new ForbiddenError(error.message);
       if (error instanceof RmmIntegrationNotFoundError) {
         throw new NotFoundError(error.message);
       }

@@ -3663,9 +3663,15 @@
           "payloadTemplate": "Modello di payload",
           "secret": "Segreto intestazione",
           "secretCopied": "Segreto del webhook copiato negli appunti.",
-          "unavailable": "Informazioni sul webhook non disponibili. (Richiede permesso di lettura delle impostazioni.)",
+          "unavailable": "Per visualizzare le informazioni sul webhook serve l’autorizzazione a gestire l’integrazione Tactical.",
+          "rotate": "Ruota il segreto del webhook",
+          "rotateImpact": "Gli avvisi verranno rifiutati finché non aggiorni il segreto condiviso in Tactical.",
+          "rotateConfirm": "Ruota il segreto",
+          "rotateFailed": "Rotazione del segreto del webhook non riuscita",
           "url": "URL del webhook",
-          "urlCopied": "URL del webhook copiato negli appunti."
+          "urlCopied": "URL del webhook copiato negli appunti.",
+          "notConfigured": "Salva la configurazione di Tactical RMM per ottenere l'URL e il segreto del webhook.",
+          "loadFailed": "Impossibile caricare le informazioni del webhook. L'archivio dei segreti potrebbe non essere disponibile. Riprova tra poco."
         },
         "mappings": {
           "org": "Organizzazione Tactical",

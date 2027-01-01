@@ -186,14 +186,14 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   }, [locationAssignments, sourceClientId, targetClientId]);
 
   const loadPreview = useCallback(async () => {
-    if (!sourceClientId || !targetClientId) return;
+    if (!sourceClientId || !targetClientId) return false;
     setIsLoadingPreview(true);
     try {
       const result = await previewClientMerge({ sourceClientId, targetClientId });
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
         setPreview(null);
-        return;
+        return false;
       }
       setPreview(result);
       // The suggestions are the starting point for every per-row decision, so
@@ -226,9 +226,11 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         // applying it could only fail.
         !mapping.targetAlreadyMapped,
       ])));
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
       setPreview(null);
+      return false;
     } finally {
       setIsLoadingPreview(false);
     }
@@ -308,8 +310,8 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
 
   const handleNext = async () => {
     if (step === 'select') {
-      await loadPreview();
-      setStep('contacts');
+      // A refused dry run stays here: every later step would describe a client it could not read.
+      if (await loadPreview()) setStep('contacts');
       return;
     }
     // Leaving the Contacts step, the chosen location sets go through the engine's own guard before

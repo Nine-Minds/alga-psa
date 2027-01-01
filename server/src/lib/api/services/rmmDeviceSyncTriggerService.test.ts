@@ -36,6 +36,7 @@ const {
   RmmProviderNotSchedulableError,
 } = await import('./rmmDeviceSyncTriggerService');
 
+const actor = { user_id: 'user-1', user_type: 'internal' as const, apiKeyId: 'key-1' };
 const knex = { fn: { now: () => new Date('2026-08-16T12:00:00.000Z') } } as never;
 
 describe('triggerRmmDeviceSync', () => {
@@ -52,15 +53,16 @@ describe('triggerRmmDeviceSync', () => {
   });
 
   it('resumes an incremental run from the same cursor the schedule uses', async () => {
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor);
 
-    const [{ since }] = strategy.syncDevicesIncremental.mock.calls[0];
+    const [{ since, execution }] = strategy.syncDevicesIncremental.mock.calls[0];
+    expect(execution).toEqual({ kind: 'on-demand', actor });
     expect(since.toISOString()).toBe('2026-08-16T10:00:00.000Z');
   });
 
   it('falls back to the last full sync when no incremental has run', async () => {
     integrationRow.current!.last_incremental_sync_at = null;
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor);
 
     const [{ since }] = strategy.syncDevicesIncremental.mock.calls[0];
     expect(since.toISOString()).toBe('2026-08-01T00:00:00.000Z');
@@ -70,14 +72,14 @@ describe('triggerRmmDeviceSync', () => {
     // Every strategy filters on the device's own last-seen with an inclusive
     // lower bound, so an epoch cursor admits everything — one code path for
     // both sync types, and no second implementation to drift.
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full', actor);
 
     const [{ since }] = strategy.syncDevicesIncremental.mock.calls[0];
     expect(since.getTime()).toBe(0);
   });
 
   it('advances the cursor and clears the error on success', async () => {
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor);
 
     const patch = updateSpy.mock.calls.at(-1)?.[0];
     expect(patch).toMatchObject({ sync_status: 'completed', sync_error: null });
@@ -85,10 +87,10 @@ describe('triggerRmmDeviceSync', () => {
   });
 
   it('stamps last_full_sync_at only on a full run', async () => {
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor);
     expect(updateSpy.mock.calls.at(-1)?.[0]).not.toHaveProperty('last_full_sync_at');
 
-    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full');
+    await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full', actor);
     expect(updateSpy.mock.calls.at(-1)?.[0]).toHaveProperty('last_full_sync_at');
   });
 
@@ -97,7 +99,7 @@ describe('triggerRmmDeviceSync', () => {
     strategy.syncDevicesIncremental.mockRejectedValue(new Error('provider 503'));
 
     await expect(
-      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental')
+      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor)
     ).rejects.toThrow('provider 503');
 
     expect(updateSpy).not.toHaveBeenCalled();
@@ -107,7 +109,7 @@ describe('triggerRmmDeviceSync', () => {
     getStrategy.mockReturnValue(undefined as never);
 
     await expect(
-      triggerRmmDeviceSync(knex, 'tenant-1', 'huntress' as never, 'full')
+      triggerRmmDeviceSync(knex, 'tenant-1', 'huntress' as never, 'full', actor)
     ).rejects.toBeInstanceOf(RmmProviderNotSchedulableError);
   });
 
@@ -115,7 +117,7 @@ describe('triggerRmmDeviceSync', () => {
     integrationRow.current = null;
 
     await expect(
-      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full')
+      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full', actor)
     ).rejects.toBeInstanceOf(RmmIntegrationNotFoundError);
   });
 
@@ -123,13 +125,13 @@ describe('triggerRmmDeviceSync', () => {
     integrationRow.current!.is_active = false;
 
     await expect(
-      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full')
+      triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'full', actor)
     ).rejects.toBeInstanceOf(RmmIntegrationInactiveError);
     expect(strategy.syncDevicesIncremental).not.toHaveBeenCalled();
   });
 
   it('reports what the strategy processed', async () => {
-    const result = await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental');
+    const result = await triggerRmmDeviceSync(knex, 'tenant-1', 'ninjaone' as never, 'incremental', actor);
     expect(result).toMatchObject({ provider: 'ninjaone', syncType: 'incremental', devicesProcessed: 9 });
   });
 });

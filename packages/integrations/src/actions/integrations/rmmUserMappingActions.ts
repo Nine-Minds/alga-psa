@@ -5,8 +5,8 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { tenantDb } from '@alga-psa/db';
-import { createAssetReadContext, isAssetActionAllowed, isAssetReadAllowed } from '@alga-psa/authorization/assetReadAuthorization';
-import { countRmmOrganizationAssets as countOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
+import { createRmmMappingAuthorization } from '../../lib/rmm/mappingAuthorization';
+import { findRmmOrganizationAssetIds } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 import {
   listSignedInUsersForOrganization,
   mapSignedInUserToContact,
@@ -24,13 +24,14 @@ async function resolveMapping(
   knex: Parameters<typeof tenantDb>[0],
   tenant: string,
   mappingId: string
-): Promise<{ integrationId: string; externalOrganizationId: string; provider: string } | null> {
+): Promise<{ integrationId: string; externalOrganizationId: string; provider: string; clientId: string | null } | null> {
   const db = tenantDb(knex, tenant);
   const mapping = await db.table('rmm_organization_mappings')
     .where({ mapping_id: mappingId })
-    .first<{ integration_id: string; external_organization_id: string }>(
+    .first<{ integration_id: string; external_organization_id: string; client_id: string | null }>(
       'integration_id',
-      'external_organization_id'
+      'external_organization_id',
+      'client_id'
     );
   if (!mapping?.integration_id) return null;
 
@@ -43,6 +44,7 @@ async function resolveMapping(
     integrationId: String(mapping.integration_id),
     externalOrganizationId: String(mapping.external_organization_id),
     provider: integration.provider,
+    clientId: mapping.client_id,
   };
 }
 
@@ -60,15 +62,28 @@ export const listRmmSignedInUsers = withAuth(async (
     return { success: false, error: 'Forbidden' };
   }
 
+  if (!await hasPermission(user, 'asset', 'read')) return { success: false, error: 'Forbidden' };
   const { knex } = await createTenantKnex();
-  const resolved = await resolveMapping(knex, tenant, input.mappingId);
-  if (!resolved) return { success: false, error: 'Mapping not found' };
-
-  const users = await listSignedInUsersForOrganization(knex, tenant, {
-    integrationId: resolved.integrationId,
-    externalOrganizationId: resolved.externalOrganizationId,
+  return withTransaction(knex, async (trx) => {
+    const resolved = await resolveMapping(trx, tenant, input.mappingId);
+    const auth = createRmmMappingAuthorization(trx, tenant, user);
+    if (!resolved || !await auth.permitsIntegration('read', resolved.integrationId, resolved.clientId)) {
+      return { success: false, error: 'Mapping not found' };
+    }
+    const users = await listSignedInUsersForOrganization(trx, tenant, {
+      ...resolved,
+      authorize: async ({ clientId, assetIds }) => {
+        if (!await auth.permitsIntegration('read', resolved.integrationId, clientId)) {
+          throw new RmmUserMappingAuthorizationError();
+        }
+        return {
+          assetIds: await auth.visibleAssets(assetIds),
+          permitsContact: (id) => auth.permitsContact(id, clientId),
+        };
+      },
+    });
+    return { success: true, users };
   });
-  return { success: true, users };
 });
 
 export const mapRmmSignedInUserToContact = withAuth(async (
@@ -93,12 +108,12 @@ export const mapRmmSignedInUserToContact = withAuth(async (
 
   try {
     const { knex } = await createTenantKnex();
-    const resolved = await resolveMapping(knex, tenant, input.mappingId);
-    if (!resolved) return { success: false, error: 'Mapping not found' };
-
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // LEVERAGE: pattern rmm-action-record-authorization — the asset details action builds the same policy bridge.
-      let authorizationContextPromise: ReturnType<typeof createAssetReadContext> | undefined;
+      const resolved = await resolveMapping(trx, tenant, input.mappingId);
+      const mappingAuth = createRmmMappingAuthorization(trx, tenant, user);
+      if (!resolved || !await mappingAuth.permitsIntegration('update', resolved.integrationId, resolved.clientId)) {
+        throw new Error('Mapping not found');
+      }
       const authorize = async ({ assetIds, contactId, integrationId }: RmmUserMappingAuthorizationRequest) => {
         const db = tenantDb(trx, tenant);
         const [integration, assetRows, contact] = await Promise.all([
@@ -117,26 +132,11 @@ export const mapRmmSignedInUserToContact = withAuth(async (
           (contactId && (!contact?.contact_name_id || !contact.client_id))) {
           throw new RmmUserMappingAuthorizationError();
         }
-        if (contactId && !await hasPermission(user as any, 'contact', 'read', trx as Knex)) {
-          throw new RmmUserMappingAuthorizationError();
+        for (const asset of assetRows) {
+          if (!await mappingAuth.permitsAsset(asset, 'update')) throw new RmmUserMappingAuthorizationError();
         }
-
-        const context = await (authorizationContextPromise ??= createAssetReadContext(trx, tenant, user as any));
-        const assetAllowed = await Promise.all(assetRows.map(async (asset) =>
-          await isAssetReadAllowed(trx, tenant, context, asset) &&
-          await isAssetActionAllowed(trx, tenant, context, asset, 'update')
-        ));
-        if (assetAllowed.some((allowed) => !allowed)) throw new RmmUserMappingAuthorizationError();
-
-        if (contactId && contact) {
-          const decision = await context.authorizationKernel.authorizeResource({
-            subject: context.subject,
-            resource: { type: 'contact', action: 'read', id: contactId },
-            record: { id: contactId, clientId: contact.client_id },
-            requestCache: context.requestCache,
-            knex: trx as Knex,
-          });
-          if (!decision.allowed) throw new RmmUserMappingAuthorizationError();
+        if (contact && !await mappingAuth.permitsContactRecord(contact)) {
+          throw new RmmUserMappingAuthorizationError();
         }
 
         const clientIds = new Set<string>();
@@ -148,14 +148,9 @@ export const mapRmmSignedInUserToContact = withAuth(async (
           for (const organization of organizations) if (organization.client_id) clientIds.add(organization.client_id);
         }
         for (const clientId of clientIds.size ? [...clientIds] : [null]) {
-          const decision = await context.authorizationKernel.authorizeResource({
-            subject: context.subject,
-            resource: { type: 'rmm_integration', action: 'update', id: integrationId },
-            record: { id: integrationId, clientId },
-            requestCache: context.requestCache,
-            knex: trx as Knex,
-          });
-          if (!decision.allowed) throw new RmmUserMappingAuthorizationError();
+          if (!await mappingAuth.permits('rmm_integration', 'update', integrationId, clientId)) {
+            throw new RmmUserMappingAuthorizationError();
+          }
         }
       };
 
@@ -189,15 +184,17 @@ export const countRmmOrganizationAssets = withAuth(async (
     return { success: false, error: 'Forbidden' };
   }
 
+  if (!await hasPermission(user, 'asset', 'read')) return { success: false, error: 'Forbidden' };
   const { knex } = await createTenantKnex();
-  const resolved = await resolveMapping(knex, tenant, input.mappingId);
-  if (!resolved) return { success: false, error: 'Mapping not found' };
-
-  const count = await countOrganizationAssets(knex, tenant, {
-    provider: resolved.provider,
-    externalOrganizationId: resolved.externalOrganizationId,
+  return withTransaction(knex, async (trx) => {
+    const resolved = await resolveMapping(trx, tenant, input.mappingId);
+    const auth = createRmmMappingAuthorization(trx, tenant, user);
+    if (!resolved || !await auth.permitsIntegration('read', resolved.integrationId, resolved.clientId)) {
+      return { success: false, error: 'Mapping not found' };
+    }
+    const ids = await findRmmOrganizationAssetIds(trx, tenant, resolved);
+    return { success: true, count: (await auth.visibleAssets(ids)).length };
   });
-  return { success: true, count };
 });
 
 /**
@@ -216,13 +213,16 @@ export const listRmmOrganizationBillingProfiles = withAuth(async (
   if (!input.clientId) return { success: true, profiles: [] };
 
   const { knex } = await createTenantKnex();
-  const profiles = await withTransaction(knex, async (trx: Knex.Transaction) =>
-    tenantDb(trx, tenant).table('client_billing_profiles')
+  return withTransaction(knex, async (trx) => {
+    const auth = createRmmMappingAuthorization(trx, tenant, user);
+    if (!await auth.permits('client', 'read', input.clientId, input.clientId)) {
+      return { success: false, error: 'Client not found' };
+    }
+    const profiles = await tenantDb(trx, tenant).table('client_billing_profiles')
       .where({ client_id: input.clientId, is_active: true })
       .orderBy('is_default', 'desc')
       .orderBy('name', 'asc')
-      .select<Array<{ billing_profile_id: string; name: string }>>('billing_profile_id', 'name')
-  );
-
-  return { success: true, profiles };
+      .select<Array<{ billing_profile_id: string; name: string }>>('billing_profile_id', 'name');
+    return { success: true, profiles };
+  });
 });

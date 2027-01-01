@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Row = Record<string, any>;
 let tables: Record<string, Row[]> = {};
 let permissionGranted = true;
+let readPermissionGranted = true;
 let executeCommandGranted = true;
 const adapterCalls: Array<{ op: string; ref: any }> = [];
 let remoteUrl = 'https://remote.example/x';
@@ -10,8 +11,8 @@ let remoteUrl = 'https://remote.example/x';
 vi.mock('@alga-psa/auth', () => ({
   getApiKeyUserOverride: () => undefined,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: 'tenant_1' }, ...args),
-  hasPermission: vi.fn(async (_user: any, resource: string) =>
-    resource === 'rmm' ? executeCommandGranted : permissionGranted),
+  hasPermission: vi.fn(async (_user: any, resource: string, action: string) =>
+    resource === 'rmm' ? executeCommandGranted : permissionGranted && (action !== 'read' || readPermissionGranted)),
 }));
 
 vi.mock('@alga-psa/db', () => {
@@ -42,6 +43,7 @@ vi.mock('@alga-psa/db', () => {
   knex.raw = (sql: string) => ({ __raw: sql });
   return {
     createTenantKnex: vi.fn(async () => ({ knex, tenant: 'tenant_1' })),
+    withTransaction: async (conn: unknown, callback: (trx: unknown) => unknown) => callback(conn),
     tenantDb: (_conn: any, _tenant: string) => ({ table: (t: string) => new QB(t) }),
   };
 });
@@ -54,7 +56,7 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowi
 
 vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
   resolveRmmAssetDeviceActions: vi.fn(async (provider: string) =>
-    provider === 'tacticalrmm' || provider === 'datto' || provider === 'xcitium' || provider === 'action1'
+    provider === 'ninjaone' || provider === 'tacticalrmm' || provider === 'datto' || provider === 'xcitium' || provider === 'action1'
       ? {
           runScript: async (ref: any, scriptId: string) => {
             adapterCalls.push({ op: `runScript:${scriptId}`, ref });
@@ -72,6 +74,8 @@ vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
   ),
 }));
 
+import { resolveRmmAssetDeviceActions } from '@alga-psa/integrations/lib/rmm/assetDeviceActions';
+
 const workstation = {
   asset_id: 'asset_1', asset_type: 'workstation', client_id: 'client_1', name: 'pc-1',
   rmm_provider: 'tacticalrmm', rmm_device_id: 'AGENT-1', agent_status: 'online',
@@ -81,12 +85,14 @@ const workstation = {
 describe('asset RMM actions (provider dispatch)', () => {
   beforeEach(() => {
     permissionGranted = true;
+    readPermissionGranted = true;
     executeCommandGranted = true;
     adapterCalls.length = 0;
     remoteUrl = 'https://remote.example/x';
     tables = {
       assets: [
         workstation,
+        { ...workstation, asset_id: 'asset_ninja', rmm_provider: 'ninjaone' },
         { asset_id: 'asset_lvl', asset_type: 'workstation', client_id: 'client_1', name: 'lvl-1', rmm_provider: 'levelio', rmm_device_id: 'dev-9', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_manual', asset_type: 'workstation', client_id: 'client_1', name: 'manual', rmm_provider: null, rmm_device_id: null, agent_status: null, last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_xcitium', asset_type: 'server', client_id: 'client_1', name: 'xc-1', rmm_provider: 'xcitium', rmm_device_id: '969', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
@@ -144,6 +150,15 @@ describe('asset RMM actions (provider dispatch)', () => {
     expect(adapterCalls).toEqual([]);
   });
 
+  it('refuses refresh and commands before adapter resolution when the coarse read permission is absent', async () => {
+    const { refreshAssetRmmData, triggerRmmReboot } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+    readPermissionGranted = false;
+    vi.mocked(resolveRmmAssetDeviceActions).mockClear();
+    await expect(refreshAssetRmmData('asset_1')).rejects.toThrow('Cannot read assets');
+    await expect(triggerRmmReboot('asset_1')).rejects.toThrow('Cannot read assets');
+    expect(resolveRmmAssetDeviceActions).not.toHaveBeenCalled();
+  });
+
   it('dispatches datto assets to the adapter and gates reboot/script on rmm execute_command', async () => {
     const { triggerRmmReboot, triggerRmmScript } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
     expect(await triggerRmmReboot('asset_datto')).toEqual({ success: true, message: 'Reboot command sent to dt-1' });
@@ -153,28 +168,47 @@ describe('asset RMM actions (provider dispatch)', () => {
 
     adapterCalls.length = 0;
     executeCommandGranted = false;
+    vi.mocked(resolveRmmAssetDeviceActions).mockClear();
     expect(await triggerRmmReboot('asset_datto')).toEqual({ success: false, message: 'Permission denied: Cannot execute RMM commands' });
     expect(await triggerRmmScript('asset_datto', 'comp-1')).toMatchObject({ success: false, message: 'Permission denied: Cannot execute RMM commands' });
     expect(adapterCalls).toEqual([]);
 
-    // Other providers keep the asset-update gate only.
-    expect(await triggerRmmReboot('asset_1')).toMatchObject({ success: true });
+    for (const id of ['asset_1', 'asset_ninja', 'asset_action1', 'asset_xcitium']) {
+      expect(await triggerRmmReboot(id)).toMatchObject({ success: false });
+      expect(await triggerRmmScript(id, 'script')).toMatchObject({ success: false });
+    }
+    expect(adapterCalls).toEqual([]);
+    expect(resolveRmmAssetDeviceActions).not.toHaveBeenCalled();
+    const { refreshAssetRmmData } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+    await expect(refreshAssetRmmData('asset_1')).resolves.toMatchObject({ current_user: 'robin' });
   });
 
-  it.each(['asset_datto', 'asset_xcitium', 'asset_action1'])('gates remote access to %s on rmm execute_command', async assetId => {
+  it.each(['asset_datto', 'asset_xcitium', 'asset_action1', 'asset_1', 'asset_ninja'])('gates remote access to %s on rmm execute_command', async assetId => {
     const { getAssetRemoteControlTypes, getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
     expect(await getAssetRemoteControlTypes(assetId)).toEqual(['splashtop']);
     expect(await getAssetRemoteControlUrl(assetId, 'splashtop')).toBe('https://remote.example/x');
 
     adapterCalls.length = 0;
     executeCommandGranted = false;
+    vi.mocked(resolveRmmAssetDeviceActions).mockClear();
     expect(await getAssetRemoteControlTypes(assetId)).toEqual([]);
     await expect(getAssetRemoteControlUrl(assetId, 'splashtop')).rejects.toThrow('Permission denied: Cannot execute RMM commands');
     expect(adapterCalls).toEqual([]);
+    expect(resolveRmmAssetDeviceActions).not.toHaveBeenCalled();
 
-    // Other providers keep the asset-update gate only.
-    expect(await getAssetRemoteControlTypes('asset_1')).toEqual(['splashtop']);
-    expect(await getAssetRemoteControlUrl('asset_1', 'splashtop')).toBe('https://remote.example/x');
+
+  });
+
+  it('uses the command and refresh gates for asset-page availability without resolving a provider', async () => {
+    const { canUseAssetRmmOperation } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+    vi.mocked(resolveRmmAssetDeviceActions).mockClear();
+    expect(await canUseAssetRmmOperation('asset_1', 'rmm_command')).toBe(true);
+    executeCommandGranted = false;
+    expect(await canUseAssetRmmOperation('asset_1', 'rmm_command')).toBe(false);
+    expect(await canUseAssetRmmOperation('asset_1', 'rmm_refresh')).toBe(true);
+    expect(await canUseAssetRmmOperation('missing', 'rmm_command')).toBe(false);
+    expect(await canUseAssetRmmOperation('missing', 'rmm_refresh')).toBe(false);
+    expect(resolveRmmAssetDeviceActions).not.toHaveBeenCalled();
   });
 
   it('hands an unknown provider type to the adapter and returns its https or app-launch URL', async () => {

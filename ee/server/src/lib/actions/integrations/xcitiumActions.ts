@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -8,7 +9,6 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createAssetReadContext, isAssetClientActionAllowed, isAssetClientReadAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, validateXcitiumToken } from '../../integrations/xcitium/contracts';
 import { normalizeXcitiumUrl } from '../../integrations/xcitium/xcitiumApiClient';
@@ -20,7 +20,10 @@ function action<A extends unknown[], R>(permission: 'read' | 'update', handler: 
     await assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS);
     if (!await hasPermission(user, 'system_settings', permission)) return { success: false, error: 'Forbidden' };
     try { return { success: true, data: await handler(user, tenant, ...args) }; }
-    catch (error) { return { success: false, error: xcitiumErrorMessage(error) }; }
+    catch (error) {
+      if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
+      return { success: false, error: xcitiumErrorMessage(error) };
+    }
   });
 }
 
@@ -103,14 +106,12 @@ export const updateXcitiumMapping = action('update', async (user, tenant, input:
     if (!integration) throw new XcitiumError('Xcitium is not configured.');
     const mapping = await db.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
-    if (!mapping) throw new XcitiumError('Company mapping not found.');
+    if (!mapping) throw new RmmOrganizationMappingNotFoundError();
+    const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+      mapping, provider: 'xcitium', nextClientId: clientId,
+    });
     if (parsed.data.expectedClientId !== undefined && mapping.client_id !== parsed.data.expectedClientId) {
       throw new XcitiumError('The company mapping changed. Reload settings before changing its client.');
-    }
-    if (clientId) {
-      if (!await db.table('clients').where({ client_id: clientId }).first('client_id')) throw new XcitiumError('Client not found.');
-      const clientScope = await createClientScopeContext(trx, tenant, user);
-      if (!await clientScope.permits('client', clientId)) throw new XcitiumError('Permission denied: Cannot map this client.');
     }
     const clientChanged = clientId !== mapping.client_id;
     if (clientChanged && !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot move assets.');
@@ -119,6 +120,7 @@ export const updateXcitiumMapping = action('update', async (user, tenant, input:
       ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}), updated_at: trx.fn.now(),
     });
     if (clientChanged && clientId) await moveRmmOrganizationAssets(trx, tenant, {
+      authorizedAssetIds,
       integrationId: integration.integration_id, provider: 'xcitium',
       externalOrganizationId: mapping.external_organization_id, newClientId: clientId, actorUserId: user.user_id,
     });

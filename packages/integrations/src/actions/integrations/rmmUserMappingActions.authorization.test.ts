@@ -46,8 +46,10 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('@alga-psa/auth', () => ({
+  getApiKeyUserOverride: () => undefined,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1', user_type: 'internal', roles: [] }, { tenant: 'tenant-1' }, ...args),
-  hasPermission: vi.fn(async () => true),
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    !h.state.deniedCoarsePermissions.has(`${resource}:${action}`)),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
@@ -70,7 +72,6 @@ vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
       })),
     },
   })),
-  isAssetReadAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string }) => !h.state.deniedAssets.has(asset.asset_id)),
   isAssetActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string }) => !h.state.deniedAssets.has(asset.asset_id)),
 }));
 vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({ countRmmOrganizationAssets: vi.fn() }));

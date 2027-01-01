@@ -120,6 +120,16 @@ vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOrig
 vi.mock('@ee/lib/integrations/hudu/companyMapping', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   resolveHuduCompanyIdForClient: resolveCompanyIdMock,
+  resolveClientIdForHuduCompany: async () => CLIENT_1,
+}));
+vi.mock('@ee/lib/credentials/credentialAuthorization', () => ({
+  createCredentialAuthorizationContext: async () => ({}),
+  authorizeCredentialRecord: async () => true,
+}));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
+  createTenantKnex: createTenantKnexMock,
+  withTransaction: async (db: unknown, fn: (trx: unknown) => unknown) => fn(db),
 }));
 
 // Keep HuduRequestError real; fake the factory (data actions) + the class
@@ -675,7 +685,7 @@ describe('T114: actions re-resolve the mapping per call — a cleared mapping is
 
     const result = await revealHuduPassword(CLIENT_1, 42);
 
-    expect(result).toEqual({ state: 'unmapped' });
+    expect(result).toEqual({ state: 'not_found' });
     expect(getAssetPasswordMock).not.toHaveBeenCalled();
     expect(revealAuditMock).not.toHaveBeenCalled();
   });

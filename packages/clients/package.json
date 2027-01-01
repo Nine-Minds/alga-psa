@@ -73,6 +73,10 @@
       "types": "./src/lib/clientMergeEngine.ts",
       "import": "./src/lib/clientMergeEngine.ts"
     },
+    "./lib/clientMergeRmmAuthorization": {
+      "types": "./src/lib/clientMergeRmmAuthorization.ts",
+      "import": "./src/lib/clientMergeRmmAuthorization.ts"
+    },
     "./lib/clientMergePlan": {
       "types": "./src/lib/clientMergePlan.ts",
       "import": "./src/lib/clientMergePlan.ts"

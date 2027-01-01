@@ -1,0 +1,128 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration (real migrated schema, real authorization kernel) with a READ-narrowed fixture: a bundle that narrows asset:read (and therefore update, since update implies read) to one client. For an asset owned by an excluded client, getAssetRmmData, refreshAssetRmmData, triggerRmmReboot, triggerRmmScript, getAssetRemoteControlTypes and getAssetRemoteControlUrl all deny with the same \"Asset not found\"-shaped error as a missing UUID and the provider adapter mock records ZERO calls; the same user on an in-scope asset succeeds. In particular getAssetRmmData is asserted denied for the excluded asset because READ is narrowed (not merely update). Fails without the shared gate.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F007"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: with rmm:execute_command denied, reboot, script and remote-control are refused for tacticalrmm, ninjaone and datto fixtures with no adapter call, getAssetRemoteControlTypes returns [], while refreshAssetRmmData still succeeds with asset:update alone; with rmm:execute_command granted but asset record update denied, commands are still refused (both gates required). Updates the existing dispatch test that asserted non-Datto providers skip the permission.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F006",
+      "F008"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Route-level: GET/POST /api/v1/assets/{id}/rmm/{remote-control,reboot,script,refresh} called with an API key narrowed away from the asset's client returns the non-disclosing 4xx and no provider call; key-specific narrowing (apiKeyId) is honored, not only the key owner's user rules.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F003",
+      "F004",
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed integration: updateTacticalRmmOrganizationMapping with a client-scoped caller who retains coarse system_settings:update is denied when (a) the mapping's existing client is out of scope, (b) the destination client is out of scope, (c) the contact/billing profile belongs to another client, or (d) ONE asset of the organization is update-denied; in every case the whole transaction rolls back (assets.client_id, assignee, group membership, billing_profile_id, location and the mapping row unchanged, no asset_history rows). An authorized full-scope caller still moves all assets.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F010"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit/DB with an explicit per-provider call-site table (kept in SCRATCHPAD.md and mirrored as a data table in the test file) listing, for every caller of moveRmmOrganizationAssets (NinjaOne, Datto incl. siteClientProvisioning, Level, Tanium, Huntress, client merge, shared ingestion), which path it took: 'authorizer' or 'unreachable-by-client-scoped-caller (evidence)'. A guard test scans the source for every moveRmmOrganizationAssets call site and FAILS if a site is missing from the table. For each 'authorizer' row, a behavioral test with a denying authorizer asserts the move is not executed and DB state is unchanged. For each 'unreachable' row, an executable assertion drives the provider's entry action with a client-scoped / non-MSP / settings-only principal and asserts it is rejected by the global-only gate before any move (so the row fails if that gate is removed). Also: moveRmmOrganizationAssets refuses to run without an approved asset set.",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F018"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration: listRmmSignedInUsers and countRmmOrganizationAssets for an out-of-scope mapping id (and for a caller lacking asset:read) return Forbidden/not-found without reading current_user telemetry; for a partially in-scope organization, usernames and device counts include only authorized assets and contact ids/names are withheld for contacts the caller cannot read; listTacticalRmmOrganizationMappings omits out-of-scope mappings. Also pins the mandatory authorization callback: listSignedInUsersForOrganization is called with a throwing authorize callback and the test asserts the error propagates and the current_user column is never read (query spy sees no current_user selection); a type-level assertion (e.g. a ts-expect-error or tsd-style check) shows the function does not compile when the authorize argument is omitted, and a runtime guard rejects a missing/non-function callback, so a later caller cannot bypass the gate.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F014"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Unit + route: getTacticalRmmWebhookInfo with only system_settings:read returns Forbidden, never reads or creates the tenant webhook secret (secret provider mock sees no get/set); with system_settings:update plus integration update authorization it returns the secret; the rotate action replaces the stored secret and the public /api/webhooks/tacticalrmm route accepts the new value and rejects the old one with 401; settings UI shows no secret to a read-only viewer. Negative cases for the 'global update authorization' half: a caller who holds system_settings:update but is client-scoped or whose bundle lacks global update authorization on the Tactical RMM integration is denied by getTacticalRmmWebhookInfo and by the rotate action, with the secret provider mock seeing no get, no set and no rotate, and the stored secret unchanged; only system_settings:update together with global integration update authorization is allowed. The fleet-wide repair (F023) is covered by T013.",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Table-driven unit over EVERY exported Huntress action: a client-type principal and a default client Admin (settings:update but no system_settings) are rejected with no DB or secret access; an MSP user with only system_settings:read can call status/mappings/routing-options but is refused connect, settings, disconnect, mapping update, sync and poll-now; system_settings:update succeeds. Asserts the secret deletion path in disconnect is unreachable by client admins. Also asserts the Huntress status/mappings responses expose raw sync_error text and tenant-wide counts only to callers holding system_settings:read (a caller below that gets a rejection with no sync_error in the payload), and that updateHuntressOrganizationMapping with a client change invokes the shared mapping authorizer before moving assets.",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit with Hudu client mock: revealHuduPassword with only system_settings:read (no credential:reveal) returns Forbidden and the Hudu client is never called; with credential:reveal but a bundle excluding the client returns not_found indistinguishable from unmapped; with credential:reveal and scope it returns the value, writes exactly one reveal audit row, and goes through the same code path as revealCredential (spy on HuduCredentialSource.reveal).",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Unit with co-managed admission provider registered: HuduCredentialSource.create, update and remove for read_only and pending_acceptance lifecycle states throw the CO_MANAGED_* lifecycle error BEFORE createHuduClient/createAssetPassword/updateAssetPassword/deleteAssetPassword are invoked (mocks record zero calls) and createCredential/updateCredential/deleteCredential surface CO_MANAGED_READ_ONLY / CO_MANAGED_NOT_ACTIVE; an active workspace still mutates and audits.",
+    "implemented": true,
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit + route: for a tenant without ADVANCED_ASSETS, uniFiDeviceSyncStrategy.syncDevicesIncremental rejects before createUniFiClient/runUniFiFullSync, POST /api/v1/integrations/rmm/unifi/sync returns the entitlement denial, and the scheduled alert fetcher/reconciliation does nothing; an entitled tenant syncs normally. The entitlement denial is a skipped/failed-with-reason outcome: the job handler records the reason and does NOT re-enqueue or retry indefinitely (assert retry/attempt count stays at one for a non-entitled tenant), and the process does not crash.",
+    "implemented": true,
+    "featureIds": [
+      "F021",
+      "F022"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed integration (real kernel) with an UPDATE-ONLY-narrowed fixture, pinning the read-versus-update split: a bundle that allows asset:read on every client but narrows asset:update to one client (caller holds coarse asset:read, asset:update and rmm:execute_command). For an asset of the excluded client: getAssetRmmData SUCCEEDS (read allowed, cached telemetry returned), while refreshAssetRmmData, triggerRmmReboot, triggerRmmScript, getAssetRemoteControlTypes (returns []) and getAssetRemoteControlUrl are all denied with the \"Asset not found\"-shaped error and the provider adapter mock records ZERO calls. The same user on the in-scope asset can run every command. Fails if commands are authorized with read only, or if telemetry requires update.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F007"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Rotation deliverable (F023, F016), DB/secret-provider-backed with an in-memory tenant secret provider seeded with three tenants (two with a stored TACTICAL_WEBHOOK_SECRET, one with a Tactical integration row but no stored secret) plus one tenant with no Tactical integration: (a) dry-run mode of scripts/rotate-tactical-webhook-secrets.ts reports the tenants it would change and performs ZERO secret-provider writes; (b) apply mode in rotate mode replaces every stored secret with a new distinct value, and POST /api/webhooks/tacticalrmm returns 401 for each tenant's old value and 200/accepted for the new one; (c) apply mode in invalidate mode deletes the stored secrets and the route returns 401 for every previously issued value; (d) a rerun is idempotent (no error, no duplicate side effect), a tenant whose secret-provider write throws is reported as failed while the remaining tenants are still rotated, and the tenant without a Tactical integration is untouched; (e) captured stdout/stderr and logs never contain any old or new secret value; (f) the rotate server action itself (F016) replaces the secret and invalidates the old one, with the same denial for a caller lacking global integration update authorization; (g) a doc-contract assertion that docs/runbooks/tactical-rmm-webhook-secret-rotation.md exists and names the script path, the dry-run and apply commands, the Tactical-side re-paste step, verification and rollback sections, so the repair cannot regress to prose-only. Fails on main where neither the script, the runbook nor the rotate action exists.",
+    "implemented": true,
+    "featureIds": [
+      "F023",
+      "F016"
+    ]
+  }
+]

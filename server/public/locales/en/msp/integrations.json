@@ -3686,9 +3686,15 @@
           "payloadTemplate": "Payload template",
           "secret": "Header secret",
           "secretCopied": "Webhook secret copied to clipboard.",
-          "unavailable": "Webhook information unavailable. (Requires settings read permission.)",
+          "unavailable": "Webhook information requires permission to manage the Tactical integration.",
+          "rotate": "Rotate webhook secret",
+          "rotateImpact": "Alerts will be rejected until you update the shared secret in Tactical.",
+          "rotateConfirm": "Rotate secret",
+          "rotateFailed": "Webhook rotation failed",
           "url": "Webhook URL",
-          "urlCopied": "Webhook URL copied to clipboard."
+          "urlCopied": "Webhook URL copied to clipboard.",
+          "notConfigured": "Save your Tactical RMM configuration to get the webhook URL and secret.",
+          "loadFailed": "Webhook information could not be loaded. The secret storage may be unavailable. Try again in a moment."
         },
         "mappings": {
           "org": "Tactical organization",

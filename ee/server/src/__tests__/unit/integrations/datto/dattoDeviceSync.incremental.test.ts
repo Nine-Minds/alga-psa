@@ -53,6 +53,10 @@ vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({
   }),
 }));
 
+vi.mock('@ee/lib/integrations/datto/siteClientProvisioning', () => ({
+  provisionClientsForNewDattoSitesIfEnabled: vi.fn(async () => null),
+}));
+
 vi.mock('@ee/lib/integrations/datto/softwareIngest', () => ({
   runDattoRmmSoftwareIngest: (args: any) => softwareIngest(args),
 }));
@@ -270,7 +274,7 @@ describe('dattoRmmDeviceSyncStrategy', () => {
     fakeClient = client;
 
     await expect(
-      dattoRmmDeviceSyncStrategy.syncDevicesIncremental({ tenantId: TENANT, integrationId: 'integration_1', since: SINCE })
+      dattoRmmDeviceSyncStrategy.syncDevicesIncremental({ tenantId: TENANT, integrationId: 'integration_1', since: SINCE, execution: { kind: 'scheduled' } })
     ).resolves.toEqual({ devicesProcessed: 1 });
   });
 
@@ -278,7 +282,7 @@ describe('dattoRmmDeviceSyncStrategy', () => {
     fakeClient = null; // no credentials -> the engine returns success: false
 
     await expect(
-      dattoRmmDeviceSyncStrategy.syncDevicesIncremental({ tenantId: TENANT, integrationId: 'integration_1', since: SINCE })
+      dattoRmmDeviceSyncStrategy.syncDevicesIncremental({ tenantId: TENANT, integrationId: 'integration_1', since: SINCE, execution: { kind: 'scheduled' } })
     ).rejects.toThrow(/Datto RMM incremental device sync failed: .*credentials are not configured/i);
   });
 });

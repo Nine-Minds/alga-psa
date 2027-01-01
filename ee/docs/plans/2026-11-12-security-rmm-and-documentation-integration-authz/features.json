@@ -1,0 +1,381 @@
+[
+  {
+    "id": "F001",
+    "description": "getAssetRemoteControlUrl returns a provider remote-control URL only when the caller passes the per-record asset decision (read plus update) for that asset; a client-scoped operator supplying another client's asset UUID is denied before the provider is called",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/assetRmmActions.ts#getAssetRemoteControlUrl",
+    "sourceCardId": "018e7152-bf1c-5dc8-8bf8-1f7d0d6d3e41",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:232-249 (getAssetRemoteControlUrl); resolveDevice :56-74; route server/src/app/api/v1/assets/[id]/rmm/remote-control/route.ts",
+    "suggestedFix": "Create a shared RMM asset-record gate that loads asset_id and client_id, builds createAssetReadContext, and requires isAssetActionAllowed(..., 'update') before resolving or invoking the provider. Use that gate consistently for remote control, reboot, script execution, refresh, and RMM-data reads.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F002",
+    "description": "loadManagedAsset/resolveDevice are replaced by one transaction-taking authorization boundary that loads asset_id and client_id, evaluates the caller's asset read or update action, and only then resolves or calls the external provider; read authorization applies to cached RMM data (getAssetRmmData) and update authorization to every command and remote-session action",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/assetRmmActions.ts#loadManagedAsset",
+    "sourceCardId": "164e79aa-85bf-5e0a-b5e6-0996530749b5",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:43-50 (loadManagedAsset); getAssetRmmData :110-160; refresh/reboot/script/remote-control :162-249",
+    "suggestedFix": "Replace loadManagedAsset/resolveDevice with one transaction-taking authorization boundary that loads asset_id and client_id, evaluates the caller's asset read or update action, and only then resolves or calls the external provider. Apply read authorization to cached data and update authorization to every command and remote-session action.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F003",
+    "description": "resolveDevice never returns provider coordinates (rmm_provider, rmm_device_id) to a caller who lacks the action-specific asset record decision: read for telemetry, read AND update for commands; all RMM routes under /api/v1/assets/[id]/rmm/* inherit this",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/assetRmmActions.ts#resolveDevice",
+    "sourceCardId": "f76fd508-485e-5636-a2ff-55a1dff6794e",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:56-74 (resolveDevice); routes server/src/app/api/v1/assets/[id]/rmm/{reboot,script,remote-control,refresh}/route.ts",
+    "suggestedFix": "Create one shared RMM asset resolver that requires the action-specific asset record decision (read for telemetry and both read/update for commands) before exposing provider identifiers or invoking provider actions.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F004",
+    "description": "triggerRmmScript (and the reboot path) execute only after device resolution has passed the shared asset read-plus-update authorization decision; an operator with coarse asset:update but a denied record-level update decision cannot run scripts or reboot an off-scope asset",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/assetRmmActions.ts#triggerRmmScript",
+    "sourceCardId": "9c177372-9362-5c16-b2ce-e161ae34ca36",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:170-211 (triggerRmmReboot, triggerRmmScript); resolveDevice :56-74",
+    "suggestedFix": "Make device resolution require the shared asset read-plus-update authorization decision before returning provider coordinates, and use that guard for every RMM command action.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F005",
+    "description": "canExecuteCommands requires rmm:execute_command for every provider (not only Datto) before reboot, script execution, or remote-control session creation; refresh stays under asset:update",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/assetRmmActions.ts#canExecuteCommands",
+    "sourceCardId": "85cf81c1-5487-5b2a-94ce-194b045c707c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:82-103 (canExecuteCommands); reboot :170-189, script :191-211, remote control :232-249; existing test server/src/test/unit/assets/assetRmmActions.dispatch.test.ts (asserts other providers keep the asset-update gate only)",
+    "suggestedFix": "Require rmm:execute_command for every provider before reboot, script execution, or remote-control session creation. Keep refresh operations under asset:update, and ensure the UI availability check uses the same provider-independent command authorization.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F006",
+    "description": "getAssetRemoteControlTypes (the UI availability probe) uses the same provider-independent command authorization AND the same asset-record gate, so the UI never offers a button the action would refuse and never leaks device capability for out-of-scope assets",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "85cf81c1-5487-5b2a-94ce-194b045c707c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/assetRmmActions.ts:213-230 (getAssetRemoteControlTypes)",
+    "suggestedFix": "Ensure the UI availability check uses the same provider-independent command authorization (rmm:execute_command for every provider) and the shared asset-record gate; return an empty list when either would refuse.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F007",
+    "description": "Shared RMM asset-record gate helper exists (transaction-taking, loads asset_id/client_id/rmm fields, builds createAssetReadContext from @alga-psa/authorization/assetReadAuthorization, evaluates isAssetActionAllowed for read or update, returns a not-found-shaped denial so UUIDs cannot be probed) and is the single entry used by every function in assetRmmActions.ts",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach > A. RMM asset-record gate and command permission"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "164e79aa-85bf-5e0a-b5e6-0996530749b5",
+    "category": "authz",
+    "severity": "high",
+    "location": "new helper beside packages/integrations/src/actions/integrations/assetRmmActions.ts (e.g. packages/integrations/src/lib/rmm/); reuse packages/authorization/src/assetReadAuthorization.ts (createAssetReadContext, isAssetActionAllowed)",
+    "suggestedFix": "Introduce the shared helper described in the PRD; do not re-implement kernel evaluation inline. Preserve the verified API-key principal (apiKeyId) on the AssetAuthUser so key-specific bundle narrowing applies to REST callers.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F008",
+    "description": "Existing dispatch tests and any UI callers of the RMM actions are updated for the new denial semantics (non-Datto providers now require rmm:execute_command; denied records look like \"Asset not found\")",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. RMM asset-record gate and command permission"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "85cf81c1-5487-5b2a-94ce-194b045c707c",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/test/unit/assets/assetRmmActions.dispatch.test.ts; packages/integrations/src/actions/integrations/assetRmmActions.remoteControl.test.ts; asset page RMM panel",
+    "suggestedFix": "Rewrite the assertions that say other providers keep the asset-update gate only; add executeCommandGranted=false cases for tacticalrmm and ninjaone fixtures.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F009",
+    "description": "updateTacticalRmmOrganizationMapping authorizes, inside the transaction and before any write, the existing integration/client scope, the destination client and referenced contact/billing profile, and requires read plus update authorization for every asset returned by findRmmOrganizationAssetIds; any denial aborts the entire move and leaves assets, assignees, group membership, billing profile and location untouched",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. RMM organization mappings and signed-in users",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts#updateTacticalRmmOrganizationMapping",
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts:681-749 (updateTacticalRmmOrganizationMapping); shared/rmm/moveRmmOrganizationAssets.ts:71-155 (moveRmmOrganizationAssets, findRmmOrganizationAssetIds)",
+    "suggestedFix": "Introduce a shared RMM organization-mapping mutation authorizer used by provider actions. Inside the transaction and before any write, authorize the existing integration/client scope, the destination client and referenced contact/profile, and require read plus update authorization for every asset returned by findRmmOrganizationAssetIds; abort the entire move on any denial.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F010",
+    "description": "Shared RMM organization-mapping mutation authorizer exists (transaction-taking; evaluates rmm_integration:update for the mapping's existing and destination client, contact and billing-profile ownership, and asset read+update for every asset in the organization) and is callable by every provider's mapping action",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach > B. RMM organization mappings and signed-in users"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "authz",
+    "severity": "high",
+    "location": "new shared helper (shared/rmm or packages/integrations/src/lib/rmm); pattern already present in rmmUserMappingActions.ts authorize callback :86-143 (LEVERAGE: rmm-action-record-authorization)",
+    "suggestedFix": "Extract the authorize callback already built in mapRmmSignedInUserToContact into the shared authorizer rather than writing a second near-duplicate; moveRmmOrganizationAssets must not run unless the authorizer approved the full asset set in the same transaction.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F011",
+    "description": "Other providers that call moveRmmOrganizationAssets on a client change (NinjaOne, Datto, Level, Tanium, Huntress, client merge) route their mapping mutation through the same authorizer or are shown (with evidence) to be already MSP-global-only; the outcome for each provider is recorded in an explicit per-provider call-site table (provider, call site file:line, path taken: authorizer or unreachable-by-client-scoped-caller with evidence) and enforced by test T005, so a provider closed by evidence is still covered by an executable assertion",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. RMM organization mappings and signed-in users",
+      "Shared mechanism"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/integrations/{ninjaoneActions,dattoRmmActions,levelIoActions,taniumActions,huntressActions}.ts; ee/server/src/lib/integrations/datto/siteClientProvisioning.ts; packages/clients/src/lib/clientMergeEngine.ts; shared/rmm/sharedAssetIngestionService.ts",
+    "suggestedFix": "The finding says the authorizer is \"used by provider actions\"; apply it wherever an action can change an organization mapping's client. Confirm each call site and either adopt the authorizer or record why it cannot be reached by a client-scoped caller.",
+    "verifyFirst": true,
+    "kind": "supporting"
+  },
+  {
+    "id": "F012",
+    "description": "listTacticalRmmOrganizationMappings no longer returns every mapping (mapping ids, client names, contact and billing-profile ids) to a caller who lacks read access to the mapped client's scope",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. RMM organization mappings and signed-in users"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "f2734bba-2f78-50c2-bf2c-07c1e0b8da67",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts:621-679 (listTacticalRmmOrganizationMappings)",
+    "suggestedFix": "The mapping enumeration is the source of mapping ids used in both the tactical mapping-update and signed-in-user findings; filter or deny it with the same record-scope decision so out-of-scope mapping ids cannot be discovered.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F013",
+    "description": "listRmmSignedInUsers (and listSignedInUsersForOrganization) require coarse asset:read, authorize the resolved RMM integration in the mapping's client scope, authorize or filter every asset before reading current_user, and authorize matched contacts before returning contact ids or names; the shared listing core takes a required (non-optional) authorize callback, enforced by type and by a runtime guard, and a throwing callback prevents current_user from being read",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. RMM organization mappings and signed-in users",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/rmmUserMappingActions.ts#listRmmSignedInUsers",
+    "sourceCardId": "f2734bba-2f78-50c2-bf2c-07c1e0b8da67",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/rmmUserMappingActions.ts:54-70 (listRmmSignedInUsers); shared/rmm/signedInUserMappings.ts:413-481 (listSignedInUsersForOrganization)",
+    "suggestedFix": "Make the shared listing core require a mandatory authorization callback, as the PR now does for suggestions and mutations. Require coarse asset:read, authorize the resolved RMM integration in the mapping's client scope, authorize or filter every asset before reading current_user, and authorize matched contacts before returning their identifiers or names.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F014",
+    "description": "countRmmOrganizationAssets and other sibling reads in rmmUserMappingActions.ts that resolve a caller-supplied mapping id apply the same mapping record-scope check",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. RMM organization mappings and signed-in users"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "f2734bba-2f78-50c2-bf2c-07c1e0b8da67",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/rmmUserMappingActions.ts:175-210 (countRmmOrganizationAssets) and remaining resolveMapping callers",
+    "suggestedFix": "Any action that calls resolveMapping on a caller-supplied mappingId after only a coarse settings check has the same shape as the listing finding; route them through the mapping authorizer too (count is an information leak about out-of-scope asset totals).",
+    "verifyFirst": true,
+    "kind": "supporting"
+  },
+  {
+    "id": "F015",
+    "description": "getTacticalRmmWebhookInfo no longer returns (or creates) the tenant webhook secret to a read-only settings caller: retrieval/generation requires a dedicated secret-management permission or system_settings:update plus global update authorization for the Tactical RMM integration, and a read-only caller never receives the existing secret; a caller holding system_settings:update who is client-scoped or lacks global update authorization on the Tactical RMM integration is also denied, with no secret get, set or rotate",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Tactical webhook secret"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts#getTacticalRmmWebhookInfo",
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts:752-812 (getTacticalRmmWebhookInfo); public consumer server/src/app/api/webhooks/tacticalrmm/route.ts:35-52; UI packages/integrations/src/components/settings/integrations/TacticalRmmIntegrationSettings.tsx:143",
+    "suggestedFix": "Restrict retrieval or generation of this secret to a dedicated secret-management permission or system_settings:update plus global update authorization for the Tactical RMM integration. Do not return the existing secret to read-only callers, and rotate tenant webhook secrets that may already have been disclosed under the old permission.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F016",
+    "description": "Tenant Tactical webhook secrets that may already have been disclosed under the old permission can be rotated on demand: an explicit rotate server action (same restricted permission and the same global-integration-update denial as retrieval) replaces the stored TACTICAL_WEBHOOK_SECRET and the public webhook route rejects the old value from then on; the fleet-wide repair for already-disclosed secrets is a separate deliverable, F023",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Tactical webhook secret"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/integrations/tacticalRmmActions.ts (new rotate action next to getTacticalRmmWebhookInfo); TACTICAL_WEBHOOK_SECRET in packages/integrations/src/lib/rmm/tacticalrmm/shared.ts; webhook route",
+    "suggestedFix": "Rotate tenant webhook secrets that may already have been disclosed under the old permission. Secrets live in the tenant secret provider rather than the DB, so ship an explicit rotation action (this feature) plus the fleet-wide rotation deliverable F023 (runbook file and executable rotation step); make the settings UI show masked state for read-only users and the one-time value only after an authorized generate/rotate.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  },
+  {
+    "id": "F017",
+    "description": "withHuntressAccess rejects non-MSP principals for every handler and every handler declares an explicit MSP-only permission: system_settings:read for status, organization mappings and routing options; system_settings:update for connect, settings, disconnect, mapping and polling mutations (client users and default client Admins can no longer read or reconfigure Huntress)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > D. Huntress access"
+    ],
+    "fingerprint": "ee/server/src/lib/actions/integrations/huntressActions.ts#withHuntressAccess",
+    "sourceCardId": "79417265-c34d-5833-a4a5-3132d68c270a",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/integrations/huntressActions.ts:75-93 (withHuntressAccess, requireSettingsUpdatePermission); handlers connectHuntress :110, getHuntressConnectionStatus :205, updateHuntressSettings :275, disconnectHuntressIntegration :335, syncHuntressOrganizationMappings :357, getHuntressOrganizationMappings :386, updateHuntressOrganizationMapping :402, getHuntressRoutingOptions :486, runHuntressPollNow :508",
+    "suggestedFix": "Make withHuntressAccess reject non-MSP principals and require an explicit MSP-only permission for every handler. Use system_settings:read for status, mappings and routing options, and system_settings:update for connection, settings, mapping and polling mutations.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F018",
+    "description": "Huntress organization-mapping update (client change path) also passes the shared RMM mapping authorizer when it moves assets, and raw sync_error text is not returned to callers below system_settings:read; the withholding of raw sync_error and the mapping-authorizer call are asserted explicitly in T008",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > D. Huntress access",
+      "Per-area fix approach > B. RMM organization mappings and signed-in users"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "79417265-c34d-5833-a4a5-3132d68c270a",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/integrations/huntressActions.ts:205-257, 402-484",
+    "suggestedFix": "Follow-on from the access fix: status exposes raw sync_error and tenant-wide counts; ensure only callers holding system_settings:read reach them, and reuse the shared mapping authorizer for the client-changing mapping mutation.",
+    "verifyFirst": true,
+    "kind": "supporting"
+  },
+  {
+    "id": "F019",
+    "description": "revealHuduPassword no longer implements its own reveal: it delegates through the unified credential reveal service using a constructed Hudu credential id, requires credential:reveal, and applies the same authorization-kernel client scope before fetching plaintext, using the shared reveal path so auditing and authorization cannot diverge; a user with only system_settings:read, or whose credential bundle excludes the client, receives no plaintext",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > E. Hudu reveal and writes"
+    ],
+    "fingerprint": "ee/server/src/lib/actions/integrations/huduDataActions.ts#revealHuduPassword",
+    "sourceCardId": "75833b34-0c17-525e-afa1-0cd3cc76c0ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/integrations/huduDataActions.ts:73-90, 180-240 (withHuduSettingsAccess, revealHuduPassword); UI ee/server/src/components/integrations/hudu/HuduClientPasswordsTab.tsx:96; unified path ee/server/src/lib/actions/credentials/credentialActions.ts (revealCredential) and ee/server/src/lib/credentials/huduSource.ts:361-370 (HuduCredentialSource.reveal, resolveHuduRecordClientId)",
+    "suggestedFix": "Remove the duplicated reveal implementation and delegate through the unified credential reveal service using a constructed Hudu credential ID. Require credential:reveal and apply the same authorization-kernel client scope before fetching plaintext; use the shared reveal path so auditing and authorization cannot diverge again.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F020",
+    "description": "HuduCredentialSource.create, update and remove run credential write admission (credentials operational resource) immediately before every external Hudu mutator (createAssetPassword, updateAssetPassword, deleteAssetPassword), before any irreversible network request, so read_only and pending_acceptance co-managed workspaces never mutate Hudu",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > E. Hudu reveal and writes"
+    ],
+    "fingerprint": "ee/server/src/lib/credentials/huduSource.ts#HuduCredentialSource",
+    "sourceCardId": "33c76d6d-4b45-55b2-8503-beced53beff6",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/credentials/huduSource.ts:445-463 (create), 475-518 (update), 520-546 (remove); admission catalog packages/db/src/lib/operationalWriteTables.ts:58-61; admission API packages/licensing/src/lib/co-managed-lifecycle.ts (assertCoManagedOperationalWrite / withCoManagedOperationalTransaction); action mapping ee/server/src/lib/actions/credentials/credentialActions.ts:273-292",
+    "suggestedFix": "Run credential write admission immediately before every external Hudu mutator, before any irreversible network request. Centralize this in the Hudu credential source or a shared external-mutation boundary, using the credentials operational resource, and add behavioral tests proving all three Hudu mutators are untouched for read_only and pending_acceptance workspaces.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F021",
+    "description": "uniFiDeviceSyncStrategy.syncDevicesIncremental begins with assertTenantTierAccess(input.tenantId, TIER_FEATURES.ADVANCED_ASSETS) (as the Tanium engine does) before loading credentials or running the sync, so the generic API route POST /api/v1/integrations/rmm/unifi/sync and recurring schedules stop for tenants without the entitlement; a denied tenant produces a skipped/failed-with-reason run that is not retried indefinitely and does not crash the job",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. UniFi entitlement"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/unifi/sync/deviceSyncStrategy.ts#uniFiDeviceSyncStrategy",
+    "sourceCardId": "6dc0028c-df46-5358-9b49-6e5c44bb27e0",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/sync/deviceSyncStrategy.ts:12-40 (uniFiDeviceSyncStrategy.syncDevicesIncremental); route server/src/app/api/v1/integrations/rmm/[provider]/sync/route.ts; server/src/lib/api/services/rmmDeviceSyncTriggerService.ts; packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts:65-66,365-373; Tanium reference ee/server/src/lib/integrations/tanium/sync/deviceSyncEngine.ts:244; interactive gate ee/server/src/lib/actions/integrations/uniFiActions.ts:87",
+    "suggestedFix": "Enforce the entitlement inside every sessionless UniFi execution entry point. At minimum, begin syncDevicesIncremental with assertTenantTierAccess(input.tenantId, TIER_FEATURES.ADVANCED_ASSETS) as the Tanium engine does; apply the same tenant-level gate to scheduled UniFi alert polling, or centralize provider capability entitlements in the job/API dispatch layer.",
+    "verifyFirst": false,
+    "kind": "finding"
+  },
+  {
+    "id": "F022",
+    "description": "Scheduled UniFi alert polling/reconciliation (unifiAlertFetcher) applies the same tenant-level ADVANCED_ASSETS gate, or the entitlement is centralized in the job/API dispatch layer so every RMM provider capability entitlement is checked in one place",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. UniFi entitlement"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "6dc0028c-df46-5358-9b49-6e5c44bb27e0",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/integrations/unifi/alerts/reconciliationFetcher.ts; packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts:52,100-113",
+    "suggestedFix": "Apply the same tenant-level gate to scheduled UniFi alert polling, or centralize provider capability entitlements in the job/API dispatch layer. Prefer the dispatch-layer option if the evidence shows other sessionless providers share the gap.",
+    "verifyFirst": true,
+    "kind": "supporting"
+  },
+  {
+    "id": "F023",
+    "description": "Fleet-wide rotation of already-disclosed Tactical webhook secrets is delivered as concrete artifacts, not prose: (a) a runbook at docs/runbooks/tactical-rmm-webhook-secret-rotation.md (who may run it, pre-checks, the exact command, how each tenant admin re-pastes the new secret into the Tactical-side webhook, verification, rollback, and the expected alert gap) AND (b) an executable one-time rotation step, scripts/rotate-tactical-webhook-secrets.ts, that enumerates every tenant with a Tactical RMM integration or a stored TACTICAL_WEBHOOK_SECRET and, through the tenant secret provider, replaces each stored secret with a fresh random value (default mode rotate) or deletes it (mode invalidate); dry-run is the default and writes nothing, an explicit flag applies it, reruns are idempotent, per-tenant failures are reported without aborting the fleet, and no secret value is ever printed or logged; after it runs, the public webhook route returns 401 for every previously issued value (including when no secret is stored, which already fails closed)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Tactical webhook secret",
+      "Acceptance Criteria (Definition of Done)"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "143b0d3a-7ec6-5d4f-a8ca-756d50e1a64d",
+    "category": "secrets",
+    "severity": "high",
+    "location": "new docs/runbooks/tactical-rmm-webhook-secret-rotation.md; new scripts/rotate-tactical-webhook-secrets.ts (uses the tenant secret provider and the TACTICAL_WEBHOOK_SECRET key from packages/integrations/src/lib/rmm/tacticalrmm/shared.ts); webhook route server/src/app/api/webhooks/tacticalrmm/route.ts:35-52",
+    "suggestedFix": "The source finding requires rotating tenant webhook secrets that may already have been disclosed under the old permission. Because the secrets live in the tenant secret provider (a SQL migration cannot touch them), the deliverable is a runbook file under docs/runbooks/ plus an executable rotation script with dry-run and apply modes, covering every tenant that holds a stored secret; shipping only the new restricted permission or only prose in the plan does not satisfy the finding.",
+    "verifyFirst": false,
+    "kind": "supporting"
+  }
+]

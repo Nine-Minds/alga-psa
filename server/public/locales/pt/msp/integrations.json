@@ -3686,9 +3686,15 @@
           "payloadTemplate": "Modelo de carga útil",
           "secret": "Segredo do cabeçalho",
           "secretCopied": "Segredo do webhook copiado para a área de transferência.",
-          "unavailable": "Informações do webhook indisponíveis. (Requer permissão de leitura de configurações.)",
+          "unavailable": "Para ver as informações do webhook, é necessário ter permissão para gerenciar a integração do Tactical.",
+          "rotate": "Rotacionar o segredo do webhook",
+          "rotateImpact": "Os alertas serão rejeitados até que você atualize o segredo compartilhado no Tactical.",
+          "rotateConfirm": "Rotacionar o segredo",
+          "rotateFailed": "Falha ao rotacionar o segredo do webhook",
           "url": "URL do webhook",
-          "urlCopied": "URL do webhook copiado para a área de transferência."
+          "urlCopied": "URL do webhook copiado para a área de transferência.",
+          "notConfigured": "Salve a configuração do Tactical RMM para obter a URL e o segredo do webhook.",
+          "loadFailed": "Não foi possível carregar as informações do webhook. O armazenamento de segredos pode estar indisponível. Tente novamente em instantes."
         },
         "mappings": {
           "org": "Organização Tática",

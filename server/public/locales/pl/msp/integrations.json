@@ -3675,9 +3675,15 @@
           "payloadTemplate": "Szablon payloadu",
           "secret": "Secret nagłówka",
           "secretCopied": "Skopiowano secret webhooka do schowka.",
-          "unavailable": "Informacje o webhooku niedostępne. (Wymaga uprawnień do odczytu ustawień.)",
+          "unavailable": "Aby wyświetlić informacje o webhooku, musisz mieć uprawnienia do zarządzania integracją Tactical.",
+          "rotate": "Zmień sekret webhooka",
+          "rotateImpact": "Alerty będą odrzucane, dopóki nie zaktualizujesz współdzielonego sekretu w Tactical.",
+          "rotateConfirm": "Zmień sekret",
+          "rotateFailed": "Nie udało się zmienić sekretu webhooka",
           "url": "URL webhooka",
-          "urlCopied": "Skopiowano URL webhooka do schowka."
+          "urlCopied": "Skopiowano URL webhooka do schowka.",
+          "notConfigured": "Zapisz konfigurację Tactical RMM, aby uzyskać adres URL i sekret webhooka.",
+          "loadFailed": "Nie udało się wczytać informacji o webhooku. Magazyn sekretów może być niedostępny. Spróbuj ponownie za chwilę."
         },
         "mappings": {
           "org": "Organizacja Tactical",

@@ -13,6 +13,7 @@
  * epoch cursor admits everything — the same sweep a full sync performs.
  */
 import type { Knex } from 'knex';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import type { RmmProvider } from '@alga-psa/types';
 
@@ -69,7 +70,8 @@ export async function triggerRmmDeviceSync(
   knex: Knex,
   tenant: string,
   provider: RmmProvider,
-  syncType: RmmSyncType
+  syncType: RmmSyncType,
+  actor: AssetAuthUser
 ): Promise<RmmDeviceSyncTriggerResult> {
   // Imported lazily: @alga-psa/jobs pulls the job runtime, which an API route
   // should not load merely to serve a status request.
@@ -94,6 +96,7 @@ export async function triggerRmmDeviceSync(
     tenantId: tenant,
     integrationId: String(row.integration_id),
     since,
+    execution: { kind: 'on-demand', actor },
   });
 
   // Advance the cursor only on success — the strategies throw on provider

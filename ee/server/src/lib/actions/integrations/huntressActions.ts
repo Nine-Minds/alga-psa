@@ -5,6 +5,7 @@
  * organization mappings, and manual poll trigger.
  */
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import { revalidatePath } from 'next/cache';
 import type { Knex } from 'knex';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
@@ -16,7 +17,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import { TIER_FEATURES } from '@alga-psa/types';
+import { isMspPrincipalUserType, TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex } from '@/lib/db';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import {
@@ -73,19 +74,16 @@ function huntressActionErrorMessage(error: unknown, fallback: string): string {
 // Huntress visibility in the UI is EE-gated (requiresEnterprise); server
 // actions enforce tier + permissions only.
 function withHuntressAccess<TArgs extends unknown[], TResult>(
+  permission: 'read' | 'update',
   handler: (user: any, context: { tenant: string }, ...args: TArgs) => Promise<TResult>
 ) {
   return withAuth(async (user, context, ...args: TArgs): Promise<TResult> => {
+    if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'system_settings', permission)) {
+      throw new Error('Forbidden');
+    }
     await assertTierAccess(TIER_FEATURES.INTEGRATIONS);
     return handler(user, context as { tenant: string }, ...args);
   });
-}
-
-async function requireSettingsUpdatePermission(user: any): Promise<void> {
-  const allowed = await hasPermission(user, 'settings', 'update');
-  if (!allowed) {
-    throw new Error('You do not have permission to manage integrations');
-  }
 }
 
 async function getIntegrationRow(knex: any, tenant: string) {
@@ -108,12 +106,12 @@ export interface HuntressConnectionStatus {
 }
 
 export const connectHuntress = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
     input: { apiKey: string; apiSecret: string; baseUrl?: string }
   ): Promise<{ success: boolean; error?: string; accountName?: string }> => {
-    await requireSettingsUpdatePermission(user);
 
     const apiKey = input.apiKey?.trim();
     const apiSecret = input.apiSecret?.trim();
@@ -203,6 +201,7 @@ export const connectHuntress = withHuntressAccess(
 );
 
 export const getHuntressConnectionStatus = withHuntressAccess(
+  'read',
   async (_user, { tenant }): Promise<HuntressConnectionStatus> => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -273,12 +272,12 @@ export interface HuntressSettingsUpdate {
 }
 
 export const updateHuntressSettings = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
     updates: HuntressSettingsUpdate
   ): Promise<{ success: boolean; error?: string; routing_config_complete?: boolean }> => {
-    await requireSettingsUpdatePermission(user);
 
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -333,8 +332,8 @@ export const updateHuntressSettings = withHuntressAccess(
 );
 
 export const disconnectHuntressIntegration = withHuntressAccess(
+  'update',
   async (user, { tenant }): Promise<{ success: boolean; error?: string }> => {
-    await requireSettingsUpdatePermission(user);
 
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -355,11 +354,11 @@ export const disconnectHuntressIntegration = withHuntressAccess(
 );
 
 export const syncHuntressOrganizationMappings = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant }
   ): Promise<{ success: boolean; error?: string; created?: number; autoMatched?: number }> => {
-    await requireSettingsUpdatePermission(user);
 
     const { knex } = await createTenantKnex();
     const row = await getIntegrationRow(knex, tenant);
@@ -384,6 +383,7 @@ export const syncHuntressOrganizationMappings = withHuntressAccess(
 );
 
 export const getHuntressOrganizationMappings = withHuntressAccess(
+  'read',
   async (_user, { tenant }): Promise<RmmOrganizationMapping[]> => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -400,6 +400,7 @@ export const getHuntressOrganizationMappings = withHuntressAccess(
 );
 
 export const updateHuntressOrganizationMapping = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
@@ -414,25 +415,10 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
       billing_profile_id?: string | null;
     }
   ): Promise<{ success: boolean; error?: string }> => {
-    await requireSettingsUpdatePermission(user);
 
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
-    const mapping = await db.table('rmm_organization_mappings')
-      .where({ mapping_id: mappingId })
-      .first();
-    if (!mapping) return { success: false, error: 'Mapping not found' };
-
-    const changes: Record<string, unknown> = { updated_at: knex.fn.now() };
-    if (updates.client_id !== undefined) {
-      changes.client_id = updates.client_id;
-      // A manual choice supersedes any auto-match flag.
-      const metadata =
-        typeof mapping.metadata === 'string'
-          ? JSON.parse(mapping.metadata || '{}')
-          : mapping.metadata ?? {};
-      changes.metadata = JSON.stringify({ ...metadata, auto_matched: false });
-    }
+    const changes: Record<string, unknown> = {};
+    if (updates.client_id !== undefined) changes.client_id = updates.client_id;
     if (updates.auto_create_tickets !== undefined) {
       changes.auto_create_tickets = updates.auto_create_tickets;
     }
@@ -447,36 +433,60 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
     }
     // FR-G4: a client change moves the organization's assets in the same
     // transaction as the mapping update, so the two can never disagree.
-    await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const trxDb = tenantDb(trx, tenant);
-      const existing = await trxDb.table('rmm_organization_mappings')
-        .where({ mapping_id: mappingId })
-        .first('client_id', 'integration_id', 'external_organization_id');
-
-      // FR-F1: validated against the client the mapping ends up on, and
-      // cleared by a client change whatever else the patch carries.
-      const billingProfileId = await resolveMappingBillingProfileId(trx, tenant, {
-        existingClientId: existing?.client_id ?? null,
-        nextClientId: updates.client_id,
-        billingProfileId: updates.billing_profile_id,
-      });
-      if (typeof billingProfileId !== 'undefined') changes.billing_profile_id = billingProfileId;
-
-      await trxDb.table('rmm_organization_mappings')
-        .where({ mapping_id: mappingId })
-        .update({ ...changes, updated_at: trx.fn.now() });
-
-      const nextClientId = changes.client_id as string | null | undefined;
-      if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
-        await moveRmmOrganizationAssets(trx, tenant, {
-          integrationId: String(existing.integration_id),
+    try {
+      await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const trxDb = tenantDb(trx, tenant);
+        const existing = await trxDb.table('rmm_organization_mappings')
+          .where({ mapping_id: mappingId })
+          .forUpdate().first('client_id', 'integration_id', 'external_organization_id', 'metadata');
+        if (!existing) throw new RmmOrganizationMappingNotFoundError();
+        const requestedClientId = updates.client_id;
+        if (requestedClientId !== undefined) {
+          const metadata = typeof existing.metadata === 'string' ? JSON.parse(existing.metadata) : existing.metadata;
+          changes.metadata = JSON.stringify({ ...metadata, auto_matched: false });
+        }
+        const requestedContactId = updates.default_contact_id;
+        const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+          mapping: existing,
           provider: 'huntress',
-          externalOrganizationId: String(existing.external_organization_id),
-          newClientId: String(nextClientId),
-          actorUserId: (user as { user_id?: string }).user_id ?? null,
+          nextClientId: requestedClientId,
+          contactId: requestedContactId,
+          billingProfileId: updates.billing_profile_id,
         });
-      }
-    });
+        if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+          changes.default_contact_id = null;
+        }
+
+
+        // FR-F1: validated against the client the mapping ends up on, and
+        // cleared by a client change whatever else the patch carries.
+        const billingProfileId = await resolveMappingBillingProfileId(trx, tenant, {
+          existingClientId: existing?.client_id ?? null,
+          nextClientId: updates.client_id,
+          billingProfileId: updates.billing_profile_id,
+        });
+        if (typeof billingProfileId !== 'undefined') changes.billing_profile_id = billingProfileId;
+
+        await trxDb.table('rmm_organization_mappings')
+          .where({ mapping_id: mappingId })
+          .update({ ...changes, updated_at: trx.fn.now() });
+
+        const nextClientId = changes.client_id as string | null | undefined;
+        if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
+          await moveRmmOrganizationAssets(trx, tenant, {
+            authorizedAssetIds,
+            integrationId: String(existing.integration_id),
+            provider: 'huntress',
+            externalOrganizationId: String(existing.external_organization_id),
+            newClientId: String(nextClientId),
+            actorUserId: (user as { user_id?: string }).user_id ?? null,
+          });
+        }
+      });
+    } catch (error) {
+      if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
+      throw error;
+    }
 
     revalidatePath(SETTINGS_PATH);
     return { success: true };
@@ -484,6 +494,7 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
 );
 
 export const getHuntressRoutingOptions = withHuntressAccess(
+  'read',
   async (_user, { tenant }) => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -508,8 +519,8 @@ export const getHuntressRoutingOptions = withHuntressAccess(
 );
 
 export const runHuntressPollNow = withHuntressAccess(
+  'update',
   async (user, { tenant }): Promise<HuntressPollResult & { error?: string }> => {
-    await requireSettingsUpdatePermission(user);
 
     const { knex } = await createTenantKnex();
     const row = await getIntegrationRow(knex, tenant);

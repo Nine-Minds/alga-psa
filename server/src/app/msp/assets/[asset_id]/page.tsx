@@ -1,3 +1,4 @@
+import { canUseAssetRmmOperation } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
 import { cache } from 'react';
 import { getAssetDetailBundle, getAssetSurfaceAccess } from '@alga-psa/assets/actions/assetActions';
 import { assetActionErrorFrom, assetActionErrorMessage } from '@alga-psa/assets/actions/assetActionErrors';
@@ -62,6 +63,19 @@ export default async function AssetPage({ params }: Props) {
       return <div>{t('assetListErrors.assetNotFound')}</div>;
     }
 
+    const surfaceAccess = await getAssetSurfaceAccess();
+    if (bundle.asset.rmm_provider) {
+      const operations = (['rmm_command', 'rmm_refresh'] as const)
+        .filter((operation) => !surfaceAccess.closedOperations.includes(operation));
+      const allowed = await Promise.all(operations.map((operation) =>
+        canUseAssetRmmOperation(bundle.asset.asset_id, operation)
+      ));
+      surfaceAccess.closedOperations = [
+        ...surfaceAccess.closedOperations,
+        ...operations.filter((_, index) => !allowed[index]),
+      ];
+    }
+
     return (
       <AIChatContextBoundary
         value={{
@@ -76,7 +90,7 @@ export default async function AssetPage({ params }: Props) {
           },
         }}
       >
-        <MspAssetDetailClient assetId={resolvedParams.asset_id} surfaceAccess={await getAssetSurfaceAccess()} />
+        <MspAssetDetailClient assetId={resolvedParams.asset_id} surfaceAccess={surfaceAccess} />
       </AIChatContextBoundary>
     );
   } catch (error) {

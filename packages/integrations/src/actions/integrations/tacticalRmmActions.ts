@@ -1,7 +1,10 @@
 'use server';
 
+import { isMspPrincipalUserType } from '@alga-psa/types';
+import { createTacticalWebhookSecret } from '../../lib/rmm/tacticalrmm/webhookSecret';
+import { authorizeRmmMappingUpdate, createRmmMappingAuthorization, RmmOrganizationMappingNotFoundError } from '../../lib/rmm/mappingAuthorization';
 import axios, { AxiosError } from 'axios';
-import { randomBytes } from 'crypto';
+
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
@@ -42,6 +45,9 @@ import {
 } from '../../lib/rmm/tacticalrmm/deviceSync';
 
 const PROVIDER = 'tacticalrmm' as const;
+
+/** Stands in for the integration id when authorizing against a tenant that has no Tactical row. */
+const NO_INTEGRATION_ID = '00000000-0000-0000-0000-000000000000';
 
 function maskSecret(value: string): string {
   if (!value) return '';
@@ -642,37 +648,48 @@ export const listTacticalRmmOrganizationMappings = withAuth(async (
 
   try {
     const { knex } = await createTenantKnex();
-    const integration = await tenantScopedTable(knex, 'rmm_integrations', tenant)
-      .where({ provider: PROVIDER })
-      .first(['integration_id']);
+    return await withTransaction(knex, async (trx) => {
+      const integration = await tenantScopedTable(trx, 'rmm_integrations', tenant)
+        .where({ provider: PROVIDER })
+        .first(['integration_id']);
 
-    if (!integration?.integration_id) {
-      return { success: true, mappings: [] };
-    }
+      if (!integration?.integration_id) {
+        return { success: true, mappings: [] };
+      }
 
-    const db = tenantDb(knex, tenant);
-    const rowsQuery = db.table('rmm_organization_mappings as rom');
-    db.tenantJoin(rowsQuery, 'clients as c', 'c.client_id', 'rom.client_id', { type: 'left' });
+      const db = tenantDb(trx, tenant);
+      const rowsQuery = db.table('rmm_organization_mappings as rom');
+      db.tenantJoin(rowsQuery, 'clients as c', 'c.client_id', 'rom.client_id', { type: 'left' });
 
-    const rows = await rowsQuery
-      .where({
-        'rom.integration_id': integration.integration_id,
-      })
-      .select([
-        'rom.mapping_id',
-        'rom.external_organization_id',
-        'rom.external_organization_name',
-        'rom.client_id',
-        'rom.default_contact_id',
-        'rom.contact_assignment_mode',
-        'rom.billing_profile_id',
-        'rom.auto_sync_assets',
-        'rom.metadata',
-        knex.raw('c.client_name as company_name'),
-      ])
-      .orderBy('rom.external_organization_name', 'asc');
+      const rows = await rowsQuery
+        .where({
+          'rom.integration_id': integration.integration_id,
+        })
+        .select([
+          'rom.mapping_id',
+          'rom.external_organization_id',
+          'rom.external_organization_name',
+          'rom.client_id',
+          'rom.default_contact_id',
+          'rom.contact_assignment_mode',
+          'rom.billing_profile_id',
+          'rom.auto_sync_assets',
+          'rom.metadata',
+          trx.raw('c.client_name as company_name'),
+        ])
+        .orderBy('rom.external_organization_name', 'asc');
 
-    return { success: true, mappings: rows as any };
+      const auth = createRmmMappingAuthorization(trx, tenant, user);
+      const mappings: typeof rows = [];
+      for (const row of rows) {
+        if (!await auth.permitsIntegration('read', integration.integration_id, row.client_id)) continue;
+        if (row.default_contact_id && (!row.client_id || !await auth.permitsContact(row.default_contact_id, row.client_id))) {
+          row.default_contact_id = null;
+        }
+        mappings.push(row);
+      }
+      return { success: true, mappings };
+    });
   } catch (err) {
     return { success: false, error: axiosErrorToMessage(err) };
   }
@@ -716,7 +733,21 @@ export const updateTacticalRmmOrganizationMapping = withAuth(async (
     await withTransaction(knex, async (trx: Knex.Transaction) => {
       const existing = await tenantScopedTable(trx, 'rmm_organization_mappings', tenant)
         .where({ mapping_id: input.mappingId })
-        .first(['client_id', 'integration_id', 'external_organization_id']);
+        .forUpdate().first(['client_id', 'integration_id', 'external_organization_id']);
+      if (!existing) throw new RmmOrganizationMappingNotFoundError();
+      const requestedClientId = input.clientId;
+      const requestedContactId = input.defaultContactId;
+      const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+        mapping: existing,
+        provider: PROVIDER,
+        nextClientId: requestedClientId,
+        contactId: requestedContactId,
+        billingProfileId: input.billingProfileId,
+      });
+      if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+        patch.default_contact_id = null;
+      }
+
 
       // FR-F1: validated against the client the mapping ends up on, and
       // cleared by a client change whatever else the patch carries.
@@ -734,6 +765,7 @@ export const updateTacticalRmmOrganizationMapping = withAuth(async (
       const nextClientId = typeof patch.client_id === 'undefined' ? undefined : patch.client_id;
       if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
         await moveRmmOrganizationAssets(trx, tenant, {
+          authorizedAssetIds,
           integrationId: String(existing.integration_id),
           provider: PROVIDER,
           externalOrganizationId: String(existing.external_organization_id),
@@ -745,62 +777,95 @@ export const updateTacticalRmmOrganizationMapping = withAuth(async (
 
     return { success: true };
   } catch (err) {
+    if (err instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: err.message };
     return { success: false, error: axiosErrorToMessage(err) };
   }
 });
 
-export const getTacticalRmmWebhookInfo = withAuth(async (
-  user,
-  { tenant }
-): Promise<{
-  success: boolean;
-  error?: string;
-  webhook?: {
-    url: string;
-    headerName: string;
-    secret: string;
-    payloadTemplate: string;
-  };
-}> => {
-  const permitted = await hasPermission(user as any, 'system_settings', 'read');
-  if (!permitted) return { success: false, error: 'Forbidden' };
-
-  try {
-    const secretProvider = await getSecretProviderInstance();
-    let secret = await secretProvider.getTenantSecret(tenant, TACTICAL_WEBHOOK_SECRET);
-    if (!secret) {
-      secret = randomBytes(24).toString('hex');
-      await secretProvider.setTenantSecret(tenant, TACTICAL_WEBHOOK_SECRET, secret);
+function tacticalWebhookInfo(rotate: boolean) {
+  return withAuth(async (
+    user,
+    { tenant }
+  ): Promise<{
+    success: boolean;
+    error?: string;
+    /** Why there is no webhook. The settings panel words each case itself. */
+    code?: 'forbidden' | 'not_configured' | 'unavailable';
+    webhook?: {
+      url: string;
+      headerName: string;
+      secret: string;
+      payloadTemplate: string;
+    };
+  }> => {
+    const forbidden = { success: false, error: 'Forbidden', code: 'forbidden' } as const;
+    if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'system_settings', 'update')) {
+      return forbidden;
     }
 
-    const baseUrl = getWebhookBaseUrl();
-    const cleanBaseUrl = baseUrl.replace(/\/$/, '');
-    const url = `${cleanBaseUrl}/api/webhooks/tacticalrmm?tenant=${encodeURIComponent(tenant)}`;
+    try {
+      const { knex } = await createTenantKnex();
+      const outcome = await withTransaction(knex, async (trx) => {
+        // Serialize generation and explicit rotation for this integration.
+        const integration = await tenantDb(trx, tenant).table('rmm_integrations')
+          .where({ provider: PROVIDER }).forUpdate().first('integration_id');
+        const auth = createRmmMappingAuthorization(trx, tenant, user);
+        const { subject } = await auth.context();
+        // Authorization comes before the missing-row answer: a scoped caller is refused either way.
+        // With no row, the placeholder id matches no record-selecting rule, so narrowed callers fail.
+        const integrationId = integration?.integration_id ?? NO_INTEGRATION_ID;
+        if (subject.clientId || !await auth.permitsIntegration('update', integrationId, null)) {
+          return { code: 'forbidden' as const };
+        }
+        if (!integration) return { code: 'not_configured' as const };
 
-    const payloadTemplate = JSON.stringify({
-      agent_id: '<TACTICAL_AGENT_ID>',
-      alert_id: '<ALERT_ID_OPTIONAL>',
-      event: 'trigger|resolve',
-      severity: 'critical|major|moderate|minor|none',
-      message: '<ALERT_MESSAGE>',
-      alert_time: '<ISO_TIMESTAMP>',
-      client_id: '<TACTICAL_CLIENT_ID_OPTIONAL>',
-      site_id: '<TACTICAL_SITE_ID_OPTIONAL>',
-    }, null, 2);
+        const provider = await getSecretProviderInstance();
+        if (!rotate) {
+          const current = await provider.getTenantSecret(tenant, TACTICAL_WEBHOOK_SECRET);
+          if (current) return { secret: current };
+        }
+        const replacement = createTacticalWebhookSecret();
+        await provider.setTenantSecret(tenant, TACTICAL_WEBHOOK_SECRET, replacement);
+        return { secret: replacement };
+      });
+      if (outcome.code === 'forbidden') return forbidden;
+      if (outcome.code === 'not_configured') {
+        return { success: false, error: 'Tactical RMM is not configured.', code: outcome.code };
+      }
+      const { secret } = outcome;
 
-    return {
-      success: true,
-      webhook: {
-        url,
-        headerName: TACTICAL_WEBHOOK_HEADER_NAME,
-        secret,
-        payloadTemplate,
-      },
-    };
-  } catch (err) {
-    return { success: false, error: axiosErrorToMessage(err) };
-  }
-});
+      const baseUrl = getWebhookBaseUrl();
+      const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+      const url = `${cleanBaseUrl}/api/webhooks/tacticalrmm?tenant=${encodeURIComponent(tenant)}`;
+
+      const payloadTemplate = JSON.stringify({
+        agent_id: '<TACTICAL_AGENT_ID>',
+        alert_id: '<ALERT_ID_OPTIONAL>',
+        event: 'trigger|resolve',
+        severity: 'critical|major|moderate|minor|none',
+        message: '<ALERT_MESSAGE>',
+        alert_time: '<ISO_TIMESTAMP>',
+        client_id: '<TACTICAL_CLIENT_ID_OPTIONAL>',
+        site_id: '<TACTICAL_SITE_ID_OPTIONAL>',
+      }, null, 2);
+
+      return {
+        success: true,
+        webhook: {
+          url,
+          headerName: TACTICAL_WEBHOOK_HEADER_NAME,
+          secret,
+          payloadTemplate,
+        },
+      };
+    } catch {
+      return { success: false, error: 'Webhook secret storage is unavailable.', code: 'unavailable' };
+    }
+  });
+}
+
+export const getTacticalRmmWebhookInfo = tacticalWebhookInfo(false);
+export const rotateTacticalRmmWebhookSecret = tacticalWebhookInfo(true);
 
 function mapTacticalSeverity(input: any): 'critical' | 'major' | 'moderate' | 'minor' | 'none' {
   const raw = String(input || '').toLowerCase();

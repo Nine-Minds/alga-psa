@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  deniedPermissions: [] as string[], allowed: true, mapping: undefined as any, mappings: [] as any[],
+  deniedPermissions: [] as string[], allowed: true, scopeAllowed: true, mapping: undefined as any, mappings: [] as any[],
   existing: undefined as any, secrets: {} as Record<string, string | null>,
   version: '2026-12-01 09:00:00.123456+00', updateCount: 1,
   writes: [] as any[], filters: [] as any[], locks: [] as unknown[][],
@@ -11,19 +11,31 @@ const h = vi.hoisted(() => ({
   registerFetcher: vi.fn(), reconcileAlerts: vi.fn(),
 }));
 
-vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: any) => handler,
+  getApiKeyUserOverride: () => undefined,
+  hasPermission: async (_user: unknown, resource: string, operation: string) =>
+    h.allowed && !h.deniedPermissions.includes(`${resource}:${operation}`),
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async (_user: unknown, resource: string, operation: string) =>
     h.allowed && !h.deniedPermissions.includes(`${resource}:${operation}`),
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: h.tier }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({ getTenantSecret: h.getSecret, setTenantSecret: h.setSecret }) }));
-vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({ moveRmmOrganizationAssets: h.move }));
+vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({
+  moveRmmOrganizationAssets: h.move,
+  findRmmOrganizationAssetIds: async () => [],
+}));
 // The client/asset-scope kernel is infrastructure; these tests cover this
 // module's own hasPermission boundary, not the kernel's scope narrowing.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ permits: async () => h.allowed }) }));
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
-  createAssetReadContext: async () => ({}),
+  createAssetReadContext: async () => ({
+    subject: {}, requestCache: {},
+    authorizationKernel: { authorizeResource: async () => ({ allowed: h.allowed && h.scopeAllowed }) },
+  }),
+  isAssetActionAllowed: async () => h.allowed,
   isAssetClientReadAllowed: async () => h.allowed,
   isAssetClientActionAllowed: async () => h.allowed,
 }));
@@ -102,7 +114,7 @@ const UUID_C = '33333333-3333-4333-8333-333333333333';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.allowed = true; h.deniedPermissions = []; h.mapping = undefined; h.mappings = []; h.existing = undefined;
+  h.allowed = true; h.scopeAllowed = true; h.deniedPermissions = []; h.mapping = undefined; h.mappings = []; h.existing = undefined;
   h.updateCount = 1; h.writes = []; h.filters = []; h.locks = [];
   h.secrets = { action1_client_id: 'STORED-CLIENT-ID', action1_client_secret: 'STORED-CLIENT-SECRET' };
   h.getSecret.mockImplementation(async (_tenant: string, name: string) => h.secrets[name] ?? null);
@@ -269,6 +281,18 @@ describe('Action1 organization mapping and sync', () => {
     h.mapping = { mapping_id: UUID_A, client_id: UUID_B };
     expect(await invoke(updateAction1Mapping, { mappingId: UUID_A, clientId: null, assignByUser: false, expectedClientId: null }))
       .toMatchObject({ success: false, error: expect.stringContaining('mapping changed') });
+    expect(h.writes).toEqual([]);
+    expect(h.move).not.toHaveBeenCalled();
+  });
+  it('answers a mapping outside the caller scope like a missing one and writes nothing', async () => {
+    h.existing = { integration_id: 'integration-1' };
+    h.scopeAllowed = false;
+    h.mapping = { mapping_id: UUID_A, client_id: UUID_B, external_organization_id: 'org-1' };
+    const input = { mappingId: UUID_A, clientId: UUID_C, assignByUser: false };
+    const excluded = await invoke(updateAction1Mapping, input);
+    h.mapping = undefined;
+    expect(excluded).toEqual({ success: false, error: 'Mapping not found' });
+    expect(await invoke(updateAction1Mapping, input)).toEqual(excluded);
     expect(h.writes).toEqual([]);
     expect(h.move).not.toHaveBeenCalled();
   });

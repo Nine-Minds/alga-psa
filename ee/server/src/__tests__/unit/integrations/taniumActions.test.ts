@@ -198,7 +198,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => fn,
 }));
 
-vi.mock('@alga-psa/types', () => ({
+vi.mock('@alga-psa/types', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/types')),
   TIER_FEATURES: {
     ADVANCED_ASSETS: 'ADVANCED_ASSETS',
   },

@@ -1,3 +1,5 @@
+import { assertTenantTierAccess } from '@alga-psa/licensing';
+import { TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { createUniFiClient } from '../unifiApiClient';
 import { runUniFiFullSync } from './syncEngine';
@@ -15,6 +17,7 @@ export const uniFiDeviceSyncStrategy = {
     integrationId: string;
     since: Date;
   }): Promise<{ devicesProcessed: number }> {
+    await assertTenantTierAccess(input.tenantId, TIER_FEATURES.ADVANCED_ASSETS);
     const { knex } = await createTenantKnex();
     const row = await tenantDb(knex, input.tenantId)
       .table('rmm_integrations')

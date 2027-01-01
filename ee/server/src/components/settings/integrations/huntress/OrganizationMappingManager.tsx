@@ -92,7 +92,10 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
   const handleSync = () => {
     startTransition(async () => {
       const result = await syncHuntressOrganizationMappings();
-      if (!result.success) setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.sync', { defaultValue: 'Sync failed' })));
+      if (!result.success) {
+        setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.sync', { defaultValue: 'Sync failed' })));
+        return;
+      }
       await load();
       onMappingChanged?.();
     });
@@ -107,7 +110,10 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
         client_id: clientId,
         default_contact_id: null,
       });
-      if (!result.success) setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateMapping', { defaultValue: 'Failed to update mapping' })));
+      if (!result.success) {
+        setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateMapping', { defaultValue: 'Failed to update mapping' })));
+        return;
+      }
       await load();
       onMappingChanged?.();
     });
@@ -118,7 +124,10 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       const result = await updateHuntressOrganizationMapping(mappingId, {
         default_contact_id: contactId || null,
       });
-      if (!result.success) setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateContact', { defaultValue: 'Failed to update default contact' })));
+      if (!result.success) {
+        setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateContact', { defaultValue: 'Failed to update default contact' })));
+        return;
+      }
       await load();
       onMappingChanged?.();
     });
@@ -131,6 +140,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       });
       if (!result.success) {
         setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.peopleMode.updateFailed', { defaultValue: 'Failed to update the people mode' })));
+        return;
       }
       await load();
       onMappingChanged?.();
@@ -145,6 +155,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       });
       if (!result.success) {
         setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.billingProfile.updateFailed', { defaultValue: 'Failed to update the billing profile' })));
+        return;
       }
       await load();
       onMappingChanged?.();
@@ -158,7 +169,10 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       const result = await updateHuntressOrganizationMapping(mappingId, {
         auto_create_tickets: enabled,
       });
-      if (!result.success) setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateMapping', { defaultValue: 'Failed to update mapping' })));
+      if (!result.success) {
+        setError(rmmMappingErrorMessage(t, result.error, t('integrations.rmm.huntress.errors.updateMapping', { defaultValue: 'Failed to update mapping' })));
+        return;
+      }
       await load();
       onMappingChanged?.();
     });

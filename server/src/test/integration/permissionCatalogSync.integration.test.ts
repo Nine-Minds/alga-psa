@@ -282,4 +282,41 @@ describe('permission catalog synchronization integration', () => {
       expect(identities.has(catalog.permissionIdentity(entry))).toBe(true);
     }
   }, HOOK_TIMEOUT);
+
+  it('refreshes the rmm:execute_command description without restoring removed grants or inserting rows', async () => {
+    const migration = require(path.resolve(permissionsDir, '../../20270101123521_refresh_rmm_execute_command_description.cjs'));
+    const key = { resource: 'rmm', action: 'execute_command', msp: true, client: false };
+    const expected = catalog.ACTIVE_PERMISSIONS.find(
+      (entry: any) => entry.resource === key.resource && entry.action === key.action,
+    ).description;
+    const tenantId = await provisionTenant('psa');
+    const withoutRow = await provisionTenant('psa');
+    await syncPermissionCatalog(ctx.db, tenantId, 'psa');
+
+    const permission = () => table(tenantId, 'permissions').where(key).first('permission_id', 'description');
+    const { permission_id: permissionId } = (await permission()) as any;
+    await table(tenantId, 'permissions').where(key).update({ description: 'Datto only' });
+    // The admin takes remote command access away from MSP Admin on purpose.
+    const adminGrant = { role_id: await roleId(tenantId, 'Admin', true), permission_id: permissionId };
+    expect(await table(tenantId, 'role_permissions').where(adminGrant).del()).toBe(1);
+    const before = [await counts(tenantId), await counts(withoutRow)];
+    const unrelated = () => table(tenantId, 'permissions').whereNot({ permission_id: permissionId })
+      .orderBy('permission_id').select('permission_id', 'description');
+    const untouched = await unrelated();
+
+    await migration.up(ctx.db);
+    expect(expected).toContain('every RMM provider');
+    expect(((await permission()) as any).description).toBe(expected);
+    expect(await unrelated()).toEqual(untouched);
+
+    // xmin changes whenever a row is rewritten, so an unchanged value means no write.
+    const version = () => table(tenantId, 'permissions').where(key).first(ctx.db.raw('xmin::text as version'));
+    const firstRun = await version();
+    await migration.up(ctx.db);
+    expect(await version()).toEqual(firstRun);
+
+    expect(await table(tenantId, 'role_permissions').where(adminGrant)).toEqual([]);
+    expect([await counts(tenantId), await counts(withoutRow)]).toEqual(before);
+    expect(await table(withoutRow, 'permissions').where(key)).toEqual([]);
+  }, HOOK_TIMEOUT);
 });

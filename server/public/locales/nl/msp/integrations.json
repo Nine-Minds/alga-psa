@@ -3663,9 +3663,15 @@
           "payloadTemplate": "Payload-sjabloon",
           "secret": "Header-secret",
           "secretCopied": "Webhook-secret naar klembord gekopieerd.",
-          "unavailable": "Webhook-informatie niet beschikbaar. (Vereist leesrechten voor instellingen.)",
+          "unavailable": "Voor webhook-informatie is toestemming nodig om de Tactical-integratie te beheren.",
+          "rotate": "Webhookgeheim roteren",
+          "rotateImpact": "Meldingen worden geweigerd totdat u het gedeelde geheim in Tactical bijwerkt.",
+          "rotateConfirm": "Geheim roteren",
+          "rotateFailed": "Rotatie van het webhookgeheim is mislukt",
           "url": "Webhook-URL",
-          "urlCopied": "Webhook-URL naar klembord gekopieerd."
+          "urlCopied": "Webhook-URL naar klembord gekopieerd.",
+          "notConfigured": "Sla uw Tactical RMM-configuratie op om de webhook-URL en het geheim te krijgen.",
+          "loadFailed": "De webhookgegevens konden niet worden geladen. De opslag voor geheimen is mogelijk niet beschikbaar. Probeer het zo meteen opnieuw."
         },
         "mappings": {
           "org": "Tactical-organisatie",

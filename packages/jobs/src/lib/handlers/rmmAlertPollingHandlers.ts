@@ -42,6 +42,7 @@ import {
 import { buildRmmAlertPipelineDeps } from '@alga-psa/integrations/lib/rmm/alerts/pipelineDeps';
 import { tacticalRmmAlertFetcher } from '@alga-psa/integrations/lib/rmm/tacticalrmm/alertFetcher';
 import type { Knex } from 'knex';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import type { IJobRunner } from '../jobs/interfaces';
 
 export const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
@@ -272,6 +273,10 @@ export async function rmmAlertReconciliationHandler(
       { tenantId: data.tenantId, integrationId: data.integrationId, provider: data.provider }
     );
   } catch (error) {
+    if (data.provider === 'unifi' && error instanceof Error && error.name === 'TierAccessError') {
+      logger.info('[RmmAlertReconciliationJob] Skipping: tenant entitlement required', data);
+      return;
+    }
     const reconnectRequired = await isReconnectRequiredFailure(error, () =>
       tenantScopedTable(adminKnex, 'rmm_integrations', data.tenantId)
         .where({ integration_id: data.integrationId })
@@ -301,13 +306,16 @@ export async function rmmAlertReconciliationHandler(
  * stays free of per-provider dependencies — several live under ee/ and must
  * not be reachable from a CE build.
  */
+export interface RmmDeviceSyncInput {
+  tenantId: string;
+  integrationId: string;
+  since: Date;
+  execution: { kind: 'scheduled' } | { kind: 'on-demand'; actor: AssetAuthUser };
+}
+
 export interface RmmDeviceSyncStrategy {
   /** Sync devices changed since `since`. Returns how many rows it touched. */
-  syncDevicesIncremental(input: {
-    tenantId: string;
-    integrationId: string;
-    since: Date;
-  }): Promise<{ devicesProcessed: number }>;
+  syncDevicesIncremental(input: RmmDeviceSyncInput): Promise<{ devicesProcessed: number }>;
 }
 
 const deviceSyncStrategies = new Map<string, RmmDeviceSyncStrategy>();
@@ -477,6 +485,7 @@ export async function rmmDeviceSyncHandler(
       tenantId: data.tenantId,
       integrationId: data.integrationId,
       since,
+      execution: { kind: 'scheduled' },
     });
 
     await tenantScopedTable(adminKnex, 'rmm_integrations', data.tenantId)
@@ -509,6 +518,7 @@ export async function rmmDeviceSyncHandler(
     // integration is an expected state, not a job failure: return so the
     // message is acked instead of redelivered. The re-read is needed because
     // the Temporal adapter loses the error type.
+    if (data.provider === 'unifi' && error instanceof Error && error.name === 'TierAccessError') return;
     const reconnectRequired = await isReconnectRequiredFailure(error, () =>
       tenantScopedTable(adminKnex, 'rmm_integrations', data.tenantId)
         .where({ integration_id: data.integrationId })

@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import { randomBytes } from 'crypto';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -548,6 +549,7 @@ export const syncDattoRmmSites = withAdvancedAssetsAccess(async (user, { tenant 
     if (!(await hasPermission(user as any, 'client', 'create'))) return result;
     const outcome = await provisionClientsForNewDattoSitesIfEnabled({
       tenant,
+      actor: user,
       newSiteUids: result.created_site_uids,
       actorUserId,
     });
@@ -675,31 +677,25 @@ export const updateDattoRmmSiteMapping = withAdvancedAssetsAccess(async (
       const existing = integration?.integration_id
         ? await tenantScopedTable(trx, 'rmm_organization_mappings', tenant)
             .where({ mapping_id: mappingId, integration_id: integration.integration_id })
-            .first(['client_id', 'integration_id', 'external_organization_id', 'default_contact_id'])
+            .forUpdate().first(['client_id', 'integration_id', 'external_organization_id', 'default_contact_id'])
         : undefined;
-      if (!existing) return 'Mapping not found';
+      if (!existing) throw new RmmOrganizationMappingNotFoundError();
+      const requestedClientId = patch.client_id;
+      const requestedContactId = patch.default_contact_id;
+      const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+        mapping: existing,
+        provider: PROVIDER,
+        nextClientId: requestedClientId,
+        contactId: requestedContactId,
+        billingProfileId: input.billingProfileId,
+      });
+      if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+        patch.default_contact_id = null;
+      }
+
 
       const clientChanged = typeof patch.client_id !== 'undefined'
         && String(existing.client_id ?? '') !== String(patch.client_id ?? '');
-      if (patch.client_id) {
-        const client = await tenantScopedTable(trx, 'clients', tenant)
-          .where({ client_id: patch.client_id })
-          .first(['client_id']);
-        if (!client) return 'Client not found';
-      }
-      // The default contact must belong to the client the site ends up on; a
-      // client change drops one that was not re-chosen alongside it.
-      const nextClientId = clientChanged ? patch.client_id : existing.client_id;
-      if (clientChanged && typeof patch.default_contact_id === 'undefined') patch.default_contact_id = null;
-      if (patch.default_contact_id) {
-        const contact = await tenantScopedTable(trx, 'contacts', tenant)
-          .where({ contact_name_id: patch.default_contact_id })
-          .first(['client_id']);
-        if (!contact || !nextClientId || String(contact.client_id) !== String(nextClientId)) {
-          return 'Contact does not belong to this client';
-        }
-      }
-
       // Validated against the client the mapping ends up on, and cleared by a
       // client change whatever else the patch carries.
       const billingProfileId = await resolveMappingBillingProfileId(trx, tenant, {
@@ -715,6 +711,7 @@ export const updateDattoRmmSiteMapping = withAdvancedAssetsAccess(async (
 
       if (clientChanged && patch.client_id) {
         await moveRmmOrganizationAssets(trx, tenant, {
+          authorizedAssetIds,
           integrationId: String(existing.integration_id),
           provider: PROVIDER,
           externalOrganizationId: String(existing.external_organization_id),
@@ -736,6 +733,7 @@ export const updateDattoRmmSiteMapping = withAdvancedAssetsAccess(async (
  * translates them); the rest are logged and reported generically.
  */
 function mappingUpdateErrorMessage(err: unknown, context: { tenant: string; mappingId: string }): string {
+  if (err instanceof RmmOrganizationMappingNotFoundError) return err.message;
   if (err instanceof Error && err.message === ASSET_BILLING_PROFILE_UNAVAILABLE) return ASSET_BILLING_PROFILE_UNAVAILABLE;
   // A client or contact deleted after the page loaded.
   if ((err as { code?: string } | null)?.code === '23503') return 'Client not found';
@@ -765,6 +763,7 @@ export const createClientsForDattoRmmSites = withAdvancedAssetsAccess(async (
   try {
     return await provisionClientsForDattoSites({
       tenant,
+      actor: user,
       actorUserId: (user as any)?.user_id as string | undefined,
       mappingIds: Array.isArray(mappingIds) ? mappingIds.map(String) : undefined,
     });

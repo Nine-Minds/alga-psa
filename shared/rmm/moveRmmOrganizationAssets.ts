@@ -27,6 +27,7 @@ export interface MoveRmmOrganizationAssetsArgs {
   provider: string;
   externalOrganizationId: string;
   newClientId: string;
+  authorizedAssetIds: readonly string[];
   actorUserId?: string | null;
 }
 
@@ -68,7 +69,8 @@ export async function moveRmmOrganizationAssets(
   tenant: string,
   args: MoveRmmOrganizationAssetsArgs
 ): Promise<{ moved: number; assetIds: string[] }> {
-  const assetIds = await findRmmOrganizationAssetIds(trx, tenant, args);
+  if (!Array.isArray(args.authorizedAssetIds)) throw new Error('RMM asset move requires an approved asset set');
+  const assetIds = [...new Set(args.authorizedAssetIds)];
   const moved: string[] = [];
 
   for (const assetId of assetIds) {

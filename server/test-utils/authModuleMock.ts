@@ -87,6 +87,7 @@ export function createAuthModuleMock() {
     return runWithTenant(tenant, fn);
   };
   return {
+    getApiKeyUserOverride: () => undefined,
     getSession,
     getCurrentUser,
     hasPermission,

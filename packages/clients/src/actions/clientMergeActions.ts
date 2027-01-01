@@ -1,8 +1,9 @@
 'use server'
 
 import { Knex } from 'knex';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { getApiKeyUserOverride, withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientMergedPayload } from '@alga-psa/workflow-streams';
@@ -13,6 +14,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { assertMspPermission, getAnalyticsAsync } from '../lib/authHelpers';
+import { CLIENT_MERGE_RMM_DENIED, canMergeClientRmmRecords } from '../lib/clientMergeRmmAuthorization';
 import {
   ClientMergeBlockedError,
   applyExternalRemaps,
@@ -73,6 +75,18 @@ async function assertCanMerge(user: any): Promise<void> {
   await assertMspPermission(user, 'client', 'delete', 'Permission denied: Cannot merge clients');
 }
 
+async function assertCanMergeRmmRecords(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: AssetAuthUser,
+  sourceClientId: string
+): Promise<void> {
+  const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
+  if (!await canMergeClientRmmRecords(trx, tenant, { ...user, apiKeyId }, sourceClientId)) {
+    throw new Error(CLIENT_MERGE_RMM_DENIED);
+  }
+}
+
 /** Both clients have to be ones this user may work with, as over REST. */
 async function assertClientsInScope(
   trx: Knex.Transaction,
@@ -108,6 +122,7 @@ export const previewClientMerge = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertClientsInScope(trx, tenant, user, input);
+      await assertCanMergeRmmRecords(trx, tenant, user, input.sourceClientId);
       return previewClientMergeInternal(trx, tenant, input);
     });
   } catch (error) {
@@ -127,6 +142,7 @@ export const mergeClientIntoParent = withAuth(async (
     const { knex } = await createTenantKnex();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertClientsInScope(trx, tenant, user, input);
+      await assertCanMergeRmmRecords(trx, tenant, user, input.sourceClientId);
       return executeClientMerge(trx, tenant, user.user_id, input);
     });
 

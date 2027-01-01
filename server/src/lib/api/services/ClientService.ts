@@ -100,6 +100,8 @@ import {
   type ClientMergePreview,
   type ClientMergeResult,
 } from '@alga-psa/clients/lib/clientMergeEngine';
+import { CLIENT_MERGE_RMM_DENIED, canMergeClientRmmRecords } from '@alga-psa/clients/lib/clientMergeRmmAuthorization';
+import { findUserByIdForApi } from '@alga-psa/users/actions';
 import { findClientDefaultContactGroup, listClientDefaultContactGroupIds } from '@alga-psa/shared/models/clientDefaultContactGroup';
 import { mergeClientWebsiteUpdate } from '@alga-psa/clients/lib/clientWebsiteUpdate';
 
@@ -359,6 +361,17 @@ export class ClientService extends BaseService<IClient> {
     if (!(await scope.permits('client', clientId))) {
       throw new NotFoundError('Client not found');
     }
+  }
+
+  /** The web merge's RMM check, for the caller and for the principal it acts through, if any. */
+  private async assertCanMergeRmmRecords(trx: Knex.Transaction, sourceClientId: string, context: ServiceContext): Promise<void> {
+    const principal = context.viaPrincipalUserId
+      ? await findUserByIdForApi(context.viaPrincipalUserId, context.tenant)
+      : undefined;
+    const allowed = principal !== null
+      && await canMergeClientRmmRecords(trx, context.tenant, subjectFromServiceContext(context), sourceClientId)
+      && (!principal || await canMergeClientRmmRecords(trx, context.tenant, principal, sourceClientId));
+    if (!allowed) throw new ForbiddenError(CLIENT_MERGE_RMM_DENIED);
   }
 
   /**
@@ -1395,6 +1408,7 @@ export class ClientService extends BaseService<IClient> {
     return withTransaction(knex, async (trx) => {
       await this.assertClientInScope(trx, sourceClientId, context);
       await this.assertClientInScope(trx, clientId, context);
+      await this.assertCanMergeRmmRecords(trx, sourceClientId, context);
       return previewClientMerge(trx, context.tenant, {
         sourceClientId,
         targetClientId: clientId,
@@ -1430,6 +1444,7 @@ export class ClientService extends BaseService<IClient> {
       result = await withTransaction(knex, async (trx) => {
         await this.assertClientInScope(trx, input.sourceClientId, context);
         await this.assertClientInScope(trx, clientId, context);
+        await this.assertCanMergeRmmRecords(trx, input.sourceClientId, context);
         return executeClientMerge(trx, context.tenant, context.userId ?? null, {
           sourceClientId: input.sourceClientId,
           targetClientId: clientId,
