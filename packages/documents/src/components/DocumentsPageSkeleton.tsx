@@ -61,7 +61,8 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
 }
 
 /**
- * DocumentsGridSkeleton - A skeleton loading component for the documents grid
+ * DocumentsGridSkeleton - The skeleton cards of the documents grid. Put them in the
+ * `CardColumns` of the grid they stand in for, so nothing moves when it loads.
  */
 export function DocumentsGridSkeleton({
   count = 6
@@ -69,13 +70,13 @@ export function DocumentsGridSkeleton({
   count?: number
 }): React.JSX.Element {
   return (
-    <CardColumns>
+    <>
       {Array.from({ length: count }).map((_, index) => (
         <div key={`skeleton-${index}`}>
           <DocumentSkeletonCard id={`document-skeleton-${index}`} />
         </div>
       ))}
-    </CardColumns>
+    </>
   );
 }
 
@@ -150,7 +151,9 @@ export default function DocumentsPageSkeleton(): React.JSX.Element {
         {/* Skeleton for documents content */}
         <div className="flex-1">
           <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card">
-            <DocumentsGridSkeleton />
+            <CardColumns wide>
+              <DocumentsGridSkeleton />
+            </CardColumns>
           </div>
         </div>
       </div>

@@ -39,6 +39,15 @@ describe('CardColumns', () => {
     expect(renderToStaticMarkup(<CardColumns>{cards(6)}</CardColumns>)).toBe(container.innerHTML);
   });
 
+  it('takes its width from its parent in Chromium, however long a card title is', () => {
+    const { container } = render(<CardColumns>{cards(2)}</CardColumns>);
+    expect(chromiumStyle(container.firstElementChild!, 1440).contain).toBe('inline-size');
+    // Firefox and Safari have `minmax(0, 1fr)` columns and need nothing.
+    const places: string[] = [];
+    css.walkDecls('contain', (decl) => { places.push((decl.parent!.parent as AtRule).params ?? ''); });
+    expect(places).toEqual([expect.stringContaining('break-before: column')]);
+  });
+
   it.each([
     [390, 1, false], [767, 1, false], [768, 2, false], [1023, 2, false], [1024, 3, false], [1279, 3, false], [1280, 4, false], [1440, 4, false],
     [390, 1, true], [768, 2, true], [1024, 2, true], [1440, 2, true],

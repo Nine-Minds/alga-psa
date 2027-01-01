@@ -1874,7 +1874,9 @@ const Documents = ({
             {/* Document Display */}
             <div className="flex-1 overflow-y-auto p-card">
               {isLoading ? (
-                <DocumentsGridSkeleton />
+                <CardColumns wide>
+                  <DocumentsGridSkeleton />
+                </CardColumns>
               ) : error ? (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -1926,7 +1928,7 @@ const Documents = ({
                     />
                   ) : (
                     documentsToDisplay.length > 0 ? (
-                      <CardColumns>
+                      <CardColumns wide>
                         {renderDocumentCards()}
                       </CardColumns>
                     ) : (
@@ -2146,7 +2148,9 @@ const Documents = ({
             )}
 
             {isLoading ? (
-              <DocumentsGridSkeleton />
+              <CardColumns>
+                <DocumentsGridSkeleton />
+              </CardColumns>
             ) : documentsToDisplay.length > 0 ? (
               <CardColumns>
                 {renderDocumentCards()}

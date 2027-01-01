@@ -9,6 +9,8 @@ export function measurePage() {
   const GAP = 8;
   /** Further apart than this, two controls are not neighbours. */
   const NEAR = 24;
+  /** On a narrower window the open side menu leaves no room for the page. */
+  const WIDE = 1024;
   // Drawings with measures of their own, editors, and groups that are one control.
   const OWN_MEASURES = '.rbc-calendar, .bn-editor, .bn-container, .react-flow, [data-calendar], [role="tablist"], [role="menu"], [role="listbox"], [role="group"], [role="radiogroup"], nav, aside';
 
@@ -65,6 +67,14 @@ export function measurePage() {
     // The bar of the shell. A page has headings inside `main`, not above it. On a phone it may wrap.
     const topBar = main && all('header').find((element) => !main.contains(element) && /--ui-topbar-height|min-h-topbar/.test(element.outerHTML));
     if (topBar && !near(box(topBar).height, TOP_BAR) && !(window.innerWidth < 768 && box(topBar).height > TOP_BAR)) report('top bar height', px(box(topBar).height), topBar);
+    // `main` itself never scrolls in the MSP app: the box inside it does, and an area with a menu of its own has
+    // one more. All of them hold the heading. A table or a board scrolls in a box without it, and may.
+    const pageBoxes = new Set(main ? [main, ...main.children] : [document.scrollingElement]);
+    for (let box = main && all('h1, h2', main)[0]; box && box !== main; box = box.parentElement) {
+      if (getComputedStyle(box).overflowX !== 'visible') pageBoxes.add(box);
+    }
+    const extra = Math.max(...[...pageBoxes].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth));
+    if (window.innerWidth >= WIDE && extra > 1) report('page wider than the window', `${px(extra)} more`, main ?? document.body);
   }
 
   // What lies over the page (a popover, a pinned footer, the toggle on the edge of a panel) is a layer of its own.

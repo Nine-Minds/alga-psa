@@ -374,7 +374,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
           {/* Header row with upload and toggle */}
           <div className="flex items-center gap-toolbar">
             <Button
-              id="task-documents-toggle"
+              id={`task-documents-toggle-${taskId}`}
               onClick={() => documents.length > 0 && setExpanded(!expanded)}
               disabled={loading || documents.length === 0}
               variant="ghost"
@@ -398,11 +398,11 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               disabled={uploading}
             />
             <Button
-              id="task-documents-upload"
+              id={`task-documents-upload-${taskId}`}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               variant="ghost"
-              size="icon-xs"
+              size="icon"
               title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload document')}
             >
               {uploading ? (

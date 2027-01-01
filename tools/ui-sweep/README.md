@@ -7,6 +7,7 @@ It reports, at 1440 px:
 
 - a default button or field that is not 34 px high
 - content closer to the side menu than the page edge, and a top bar that is not 55 px
+- a page wider than the window, so that it scrolls sideways or is cut off (from 1024 px up; not behind a dialog)
 - neighbouring controls less than 8 px apart, or with different heights or tops
 - a measure of the side menu that differs between the MSP app and the client portal
 

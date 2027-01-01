@@ -86,12 +86,16 @@ async function signIn(area) {
 /** A page with sixty tabs and buttons needs its time. */
 const ROUTE_TIMEOUT = 20 * 60_000;
 
+const neverIdle = new Set();
 const neverStill = new Set();
 
 async function settle(page) {
-  await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
-  // A page that still shows its placeholders has nothing to measure yet. Some never stop: asked once.
+  // A list can say "nothing found" for ten seconds and show its records then, so the requests have to end.
+  // Some pages never stop asking, or never lose their placeholders: waited for once.
   const { pathname } = new URL(page.url());
+  await page
+    .waitForLoadState('networkidle', { timeout: neverIdle.has(pathname) ? 6_000 : 30_000 })
+    .catch(() => neverIdle.add(pathname));
   if (!neverStill.has(pathname)) {
     await page
       .waitForFunction(() => !document.querySelector('main .animate-pulse, main .animate-spin'), null, { timeout: 15_000 })

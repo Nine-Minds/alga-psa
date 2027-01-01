@@ -30,6 +30,8 @@
    split a flex column, so it is kept out by its own system font name. */
 @supports (break-before: column) and (not (display: grid-lanes)) and (not (font: -apple-system-body)) {
   .card-columns {
+    /* Without it N columns are at least N times as wide as the longest word of a card. */
+    contain: inline-size;
     column-count: var(--card-columns);
     column-gap: var(--ui-space-block);
   }

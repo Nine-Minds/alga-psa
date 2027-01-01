@@ -1022,8 +1022,9 @@ moved to `LIST_ROW_DENSITY_CLASSES` in `ListToolbar`, beside the filter band's.
 **What a user sees.** Icon and label of a button stand 8 px apart everywhere, where about 210 had 4. Icon
 buttons are 34, 24 or 16 px, so a table row with a row menu is 40 px high instead of 48. Text areas open
 at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badges of one size. Controls
-that touched stand 8 px apart. Cards of different heights leave no holes. In 25 files the action of a card
-stands at the right end of its heading, where it stood centred under it.
+that touched stand 8 px apart. Cards of different heights leave no holes. Documents folder view: two columns
+of cards. In 25 files the action of a card stands at the right end of its heading, where it stood centred
+under it.
 
 The sweep does not see a button while it is busy. Read from the code, 19 buttons in 13 files held a
 spinner of 24 or 40 px, and most grew while they worked; all hold the 16 px one now. On filled buttons
@@ -1042,8 +1043,29 @@ button on them, 367 more views.
 | 1024 px, light | 230 | 0 |
 | 390 px, light, side menu closed | 230 | 0 |
 
-The two routes without a measure, `/msp/co-management/customer-tickets/[relationshipId]/[ticketId]` and
-`/msp/co-management/tasks/[customerTenant]/[relationshipId]/[taskId]`, only send the visitor on, and need a
+These four runs did not compare the width of a page with the window, and they measured after six seconds
+even when a list was still loading. So they missed that the Documents page was 640 px wider than the window
+at 1440 px: in Chromium, `CardColumns` was as wide as its columns times the longest title. The tool now
+reports "page wider than the window" from 1024 px up and waits up to 30 seconds for the requests to end.
+
+A second sweep on 2027-01-01, on the seeded database of the development app at 1440 px in light, with both:
+
+| What was opened | Measured | Wider than the window |
+|---|---|---|
+| Routes | 212 of 232; the other 20 had no record | 0. Documents was 640 px wider before the fix |
+| Tabs and views of a side menu, without "New" and "Add" | 139 | 0 |
+
+It found no older page that is too wide. 1024 px and the dark theme were not run again. It did find these:
+
+| Page | What | Value | Now |
+|---|---|---|---|
+| Portal project, documents of a task | Upload beside the button that opens the list | 24 and 34 high | 34 |
+| Settings, Entra, connection | "Import" beside a select in a table row | 24 and 34 high | Open |
+| Ticket page | Name of an asset, a link in a sentence, beside "Remove" | 20 and 34 high | Left: text beside a button |
+| Maintenance, month at a glance | Days of a small calendar | 1 apart | Left: as before this card |
+
+The two routes the first four runs did not measure, `/msp/co-management/customer-tickets/[relationshipId]/[ticketId]`
+and `/msp/co-management/tasks/[customerTenant]/[relationshipId]/[taskId]`, only send the visitor on, and need a
 second company to do so.
 
 Pages that differed, all fixed:
