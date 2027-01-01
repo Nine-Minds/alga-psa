@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -119,7 +118,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
         />
       }
     >
-      <Form id="ticket-conversation-share-form" onSubmit={() => void prepare()}>
+      <Form error={error && t(`sharing.${error}`)} id="ticket-conversation-share-form" onSubmit={() => void prepare()}>
         <FormField label={t('sharing.destination')}>
           <CustomSelect id={`${id}-destination`} value={destination} disabled={busy} placeholder={t('sharing.chooseDestination')}
             options={destinations.map(({ conversationId, label }) => ({ value: conversationId ?? MAIN_STREAM, label }))}
@@ -140,7 +139,6 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
             ))}
           </fieldset>
         )}
-        {error && <Alert variant="destructive"><AlertDescription>{t(`sharing.${error}`)}</AlertDescription></Alert>}
         {confirm && <p role="status" className="text-sm">{t('sharing.replaceSavedMessage')}</p>}
       </Form>
     </Dialog>

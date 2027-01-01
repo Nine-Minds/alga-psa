@@ -3627,14 +3627,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         />
 
                         {resolution?.action === 'rename' && (
-                          <Input
-                            value={resolution.newName || ''}
-                            onChange={(e) => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { ...resolution, newName: e.target.value }
-                            })}
-                            className="ml-6"
-                          />
+                          <FormField label={t('common:form.label.name', 'Name')}>
+                            <Input
+                              value={resolution.newName || ''}
+                              onChange={(e) => setConflictResolutions({
+                                ...conflictResolutions,
+                                [itemId]: { ...resolution, newName: e.target.value }
+                              })}
+                            />
+                          </FormField>
                         )}
                       </div>
                     </div>

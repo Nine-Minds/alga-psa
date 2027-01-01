@@ -80,7 +80,6 @@ import BatchDuplicateTicketDialog from "./BatchDuplicateTicketDialog";
 import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from "@alga-psa/ui/components/Input";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
-import { Label } from "@alga-psa/ui/components/Label";
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
 import { ExternalLink, Printer, Trash2, Copy, Users, MoreHorizontal, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@alga-psa/ui/components/DropdownMenu';
@@ -5468,8 +5467,7 @@ const handleClose = () => {
                     ) : null}
                     {isAllFieldsDrawerOpen ? (
                         <div id={`${id}-all-fields-extras`} className="mt-field pt-field border-t border-[rgb(var(--color-border-200))] grid grid-cols-1 sm:grid-cols-2 gap-field">
-                            <div>
-                                <Label htmlFor={`${id}-all-fields-contact-select`}>{t('properties.contact', 'Contact')}</Label>
+                            <FormField label={t('properties.contact', 'Contact')}>
                                 <CustomSelect
                                     id={`${id}-all-fields-contact-select`}
                                     value={ticket.contact_name_id ?? 'none'}
@@ -5486,9 +5484,8 @@ const handleClose = () => {
                                     className="!w-full"
                                     disabled={dataSource.screen.readOnly === true}
                                 />
-                            </div>
-                            <div>
-                                <Label htmlFor={`${id}-all-fields-location-select`}>{t('fields.location', 'Location')}</Label>
+                            </FormField>
+                            <FormField label={t('fields.location', 'Location')}>
                                 <CustomSelect
                                     id={`${id}-all-fields-location-select`}
                                     value={ticket.location_id ?? 'none'}
@@ -5507,7 +5504,7 @@ const handleClose = () => {
                                     className="!w-full"
                                     disabled={dataSource.screen.readOnly === true}
                                 />
-                            </div>
+                            </FormField>
                         </div>
                     ) : null}
                 </div>
