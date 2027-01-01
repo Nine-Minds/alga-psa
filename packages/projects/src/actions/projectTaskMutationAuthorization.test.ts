@@ -203,6 +203,18 @@ describe('task mutations enforce effective project update authorization before p
     expect(state.persistedNewTaskPhase).toBeNull();
   });
 
+  it.each(['wbs_code', 'project_tasks.wbs_code', 'tasks.*.wbs_code'])('addTaskToPhase explains a creation refused because %s numbering is read-restricted', async (field) => {
+    state.readDecision = { allowed: true, redactedFields: [field] };
+    const result = await mutations[1][1]();
+    expect(result).toEqual({
+      permissionError: 'You don’t have permission to create tasks in this project because task numbering is restricted. Contact your administrator for access.',
+      messageKey: 'projects:errors.permissions.createTaskNumbering',
+    });
+    expect(state.writes).toEqual([]);
+    expect(state.persistedNewTaskPhase).toBeNull();
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
   it('updateTaskWithChecklist blocks its persisted updated_at write when that field is redacted', async () => {
     state.decision = { allowed: true, redactedFields: ['project_tasks.updated_at'] };
     await mutations[0][1]();

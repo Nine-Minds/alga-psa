@@ -15,6 +15,7 @@
   "errors": {
     "permissions": {
       "moveTaskNumbering": "Vous ne pouvez pas déplacer cette tâche, car l’accès à la numérotation des phases est restreint. Contactez votre administrateur pour obtenir l’accès.",
+      "createTaskNumbering": "Vous ne pouvez pas créer de tâches dans ce projet, car l’accès à la numérotation des tâches est restreint. Contactez votre administrateur pour obtenir l’accès.",
       "descriptionImages": "Accès refusé : vous ne pouvez pas utiliser ces images dans la description de la tâche.",
       "createProject": "Autorisation refusée : impossible de créer le projet",
       "readProject": "Autorisation refusée : impossible de lire le projet",

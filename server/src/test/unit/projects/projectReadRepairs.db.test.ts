@@ -889,7 +889,10 @@ describe('project read repair on PostgreSQL', () => {
 
     expect(await tasks()).toEqual(beforeTasks);
     expect(await checklist()).toEqual(beforeChecklist);
-    expect(response).toMatchObject({ permissionError: expect.stringMatching(/^Permission denied:/) });
+    expect(response).toEqual({
+      permissionError: 'You don’t have permission to create tasks in this project because task numbering is restricted. Contact your administrator for access.',
+      messageKey: 'projects:errors.permissions.createTaskNumbering',
+    });
     expect(registerAfterCommit).not.toHaveBeenCalled();
   });
 

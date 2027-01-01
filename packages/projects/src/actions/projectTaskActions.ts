@@ -83,7 +83,7 @@ import {
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
 import { coManagedProjectFamilyMask, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
 import { loadAuthorizedProjectTasks, projectTaskHiddenFields } from '../lib/projectTaskReadProjection';
-import { MOVE_TASK_NUMBERING_PERMISSION_KEY } from '../lib/projectTaskMoveErrors';
+import { CREATE_TASK_NUMBERING_PERMISSION_KEY, MOVE_TASK_NUMBERING_PERMISSION_KEY } from '../lib/projectTaskMoveErrors';
 import { projectTaskRelatedReadMask } from '../lib/projectTaskRelatedRead';
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
 import { projectFamilyRow } from '../lib/projectFamilyProjection';
@@ -945,6 +945,13 @@ export const addTaskToPhase = withAuth(async (
                 if (!canRead) return null;
                 const [task] = await loadAuthorizedProjectTasks(trx, tenant, projectId, access.redactedFields, [descriptionSession.committed_task_id]);
                 return task ?? null;
+            }
+            // Every new task receives a generated WBS code; a reader who cannot see task numbering cannot create one.
+            if (projectTaskHiddenFields(access.redactedFields).has('wbs_code')) {
+                return permissionError(
+                    'You don’t have permission to create tasks in this project because task numbering is restricted. Contact your administrator for access.',
+                    CREATE_TASK_NUMBERING_PERMISSION_KEY,
+                );
             }
             const statusHidden = !canRead || projectStatusesHidden(access.redactedFields);
             const statuses = await ProjectModel.getProjectTaskStatuses(trx, tenant, projectId, phaseId);

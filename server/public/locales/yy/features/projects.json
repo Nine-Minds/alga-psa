@@ -173,6 +173,7 @@
     "statusPlaceholder": "〖Şḗŀḗƈŧ şŧȧŧŭş ······〗",
     "contactLabel": "〖Ƈȯƞŧȧƈŧ ···〗",
     "contactPlaceholder": "〖Şḗŀḗƈŧ ƈȯƞŧȧƈŧ ······〗",
+    "clientChangeRequiresContactAccess": "〖Ƈħȧƞɠīƞɠ ŧħḗ ƈŀīḗƞŧ řḗʠŭīřḗş ȧƈƈḗşş ŧȯ ŧħḗ ƥřȯĵḗƈŧ ƈȯƞŧȧƈŧ. ························〗",
     "budgetedHoursLabel": "〖Ɓŭḓɠḗŧḗḓ ħȯŭřş ······〗",
     "tagsLabel": "〖Ŧȧɠş ··〗",
     "startDatePlaceholder": "〖Şḗŀḗƈŧ şŧȧřŧ ḓȧŧḗ ·······〗",
@@ -190,8 +191,7 @@
     "serviceLabel": "〖Ḓḗƒȧŭŀŧ şḗřṽīƈḗ (ƒȯř ŧīḿḗ ḗƞŧřīḗş) ··············〗",
     "noService": "〖Ƞȯ şḗřṽīƈḗ ····〗",
     "servicePlaceholder": "〖Şḗŀḗƈŧ ḓḗƒȧŭŀŧ şḗřṽīƈḗ ·········〗",
-    "serviceHelp": "〖Ŭşḗḓ ƒȯř ŧīḿḗ ḗƞŧřīḗş ȯƞ ŧħīş ƥřȯĵḗƈŧ ẇħḗƞ ƞḗīŧħḗř ŧħḗ ŧȧşķ ƞȯř īŧş ƥħȧşḗ şḗŧş ȧ şḗřṽīƈḗ. ····································〗",
-    "clientChangeRequiresContactAccess": "〖Changing the client requires access to the project contact. ········〗"
+    "serviceHelp": "〖Ŭşḗḓ ƒȯř ŧīḿḗ ḗƞŧřīḗş ȯƞ ŧħīş ƥřȯĵḗƈŧ ẇħḗƞ ƞḗīŧħḗř ŧħḗ ŧȧşķ ƞȯř īŧş ƥħȧşḗ şḗŧş ȧ şḗřṽīƈḗ. ····································〗"
   },
   "projectDetail": {
     "permissionDenied": "〖Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ŧħīş ƥřȯĵḗƈŧ. ····················〗",
@@ -200,6 +200,7 @@
     "searchTasksPlaceholder": "〖Şḗȧřƈħ ŧȧşķş... ······〗",
     "caseSensitive": "〖Ƈȧşḗ şḗƞşīŧīṽḗ ······〗",
     "wholeWord": "〖Ẇħȯŀḗ ẇȯřḓ ····〗",
+    "statusHidden": "〖Şŧȧŧŭş ħīḓḓḗƞ ······〗",
     "selectPhaseToViewKanban": "〖Ƥŀḗȧşḗ şḗŀḗƈŧ ȯř ƈřḗȧŧḗ ȧ ƥħȧşḗ ŧȯ ṽīḗẇ ŧħḗ Ķȧƞƀȧƞ ƀȯȧřḓ. ·······················〗",
     "selectPhaseToAddCard": "〖Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ƈȧřḓ. ··················〗",
     "selectPhaseToAddTask": "〖Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ŧȧşķ. ··················〗",
@@ -312,8 +313,7 @@
     "taskDuplicateLoadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧȧşķ ḓḗŧȧīŀş ƒȯř ḓŭƥŀīƈȧŧīȯƞ. ··················〗",
     "taskDuplicateFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓŭƥŀīƈȧŧḗ ŧȧşķ. ··········〗",
     "taskDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ. ·········〗",
-    "primaryAssigneeFilter": "〖Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ ·········〗",
-    "statusHidden": "〖Status hidden ········〗"
+    "primaryAssigneeFilter": "〖Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ ·········〗"
   },
   "taskForm": {
     "addTitle": "〖Ȧḓḓ ƞḗẇ ŧȧşķ ·····〗",
