@@ -2409,8 +2409,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   const isEditing = !isLegacyBucketMember && !serviceConfig.configuration_missing && editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
                                   const editData = editServiceConfigs[configId] || {};
+                                  // Untouched, the editor opens at the rate the display shows and billing
+                                  // uses: the stored override, else the inherited effective rate. Only the
+                                  // user's own change enters editData, so an untouched inherited rate is
+                                  // never saved back as an override.
                                   const hourlyRate = editData.hourly_rate === undefined
-                                    ? serviceConfig.typeConfig?.hourly_rate ?? readStoredHourlyRate(serviceConfig.configuration.custom_rate)
+                                    ? serviceConfig.typeConfig?.hourly_rate
+                                      ?? readStoredHourlyRate(serviceConfig.configuration.custom_rate)
+                                      ?? (contract.is_template ? null : serviceConfig.effective_hourly_rate ?? null)
                                     : editData.hourly_rate;
                                   const productCatalogLookup = isRecurringProduct
                                     ? productCatalogRates[serviceConfig.service.service_id]

@@ -1807,6 +1807,241 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(await history()).toEqual(historicalUsage);
   });
 
+  describe("board-review corrections compared on display, preview and the live bill", () => {
+    const sumOf = (amounts: number[]) => amounts.reduce((total, amount) => total + amount, 0);
+    const invoiceNet = async (trx: Knex, params: {
+      contractId: string; contractLineId: string; windowStart: string; windowEnd: string;
+    }) => {
+      const invoice = await generateInvoiceForNormalizedSelectionInputs({
+        user: { user_id: context.userId, user_type: "internal", tenant: context.tenantId } as never,
+        tenant: context.tenantId,
+        knex: trx,
+        normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
+          clientId: context.clientId, contractId: params.contractId, contractLineId: params.contractLineId,
+          windowStart: params.windowStart, windowEnd: params.windowEnd,
+        })],
+      });
+      expect(invoice).not.toBeNull();
+      const charges = await trx("invoice_charges")
+        .where({ tenant: context.tenantId, invoice_id: invoice!.invoice_id }).whereNot({ is_discount: true })
+        .select("net_amount");
+      return sumOf(charges.map((charge) => Number(charge.net_amount)));
+    };
+
+    it("bills, previews and shows the same hourly rate on a legacy Fixed line (saved, then cleared across USD 125 and 150)", async () => {
+      const { db, tenantId: tenant } = context;
+      const fixture = await seedSimulatorFixture(context, false);
+      await repairMemberships(db, tenant);
+      const lineId = fixture.lines.fixed;
+      const serviceId = fixture.services.hourly;
+      const config = { tenant, config_id: fixture.configs.hourly };
+      await db("contract_line_services")
+        .where({ tenant, contract_line_id: fixture.lines.hourly, service_id: serviceId })
+        .update({ contract_line_id: lineId });
+      await db("contract_line_service_configuration").where(config).update({ contract_line_id: lineId, custom_rate: 7500 });
+      await db("contract_line_service_hourly_configs").where(config).update({ hourly_rate: 10000 });
+      await db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ cadence_owner: "contract" });
+      await db("service_prices").insert([
+        { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-01-15", rate: 12500 },
+        { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-02-15", rate: 15000 },
+      ]);
+      await seedHistoricalActivity(context, fixture);
+      for (const workDate of ["2025-01-20", "2025-02-20"]) {
+        await db("time_entries").where({ tenant, contract_line_id: fixture.lines.hourly, work_date: workDate })
+          .update({ contract_line_id: lineId, billable_duration: 180, end_time: `${workDate}T12:00:00Z` });
+      }
+      const periods = [
+        { start: "2025-01-15", end: "2025-02-15", windowStart: "2025-02-15T00:00:00Z", windowEnd: "2025-03-15T00:00:00Z" },
+        { start: "2025-02-15", end: "2025-03-15", windowStart: "2025-03-15T00:00:00Z", windowEnd: "2025-04-15T00:00:00Z" },
+      ];
+      await insertSupportedRows(db, "recurring_service_periods", periods.map((period) => ({
+        tenant, record_id: uuidv4(), schedule_key: `rate-parity:${lineId}`,
+        period_key: `${period.start}:${period.end}`, revision: 1, obligation_id: lineId,
+        charge_family: "fixed", cadence_owner: "contract", due_position: "arrears", lifecycle_state: "generated",
+        service_period_start: period.start, service_period_end: period.end,
+        invoice_window_start: period.windowStart.slice(0, 10), invoice_window_end: period.windowEnd.slice(0, 10),
+        provenance_kind: "generated", source_rule_version: "rate-parity-v1", reason_code: "initial_materialization",
+        source_run_key: "rate-parity", created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      })));
+
+      for (const [edit, rates] of [["saved", [10000, 10000]], ["cleared", [12500, 15000]]] as const) {
+        const trx = await (db as Knex.Transaction).transaction();
+        try {
+          if (edit === "cleared") {
+            await trx("contract_line_service_configuration").where(config).update({ custom_rate: null });
+            await trx("contract_line_service_hourly_configs").where(config).update({ hourly_rate: null, hourly_rate_explicit_zero: false });
+          }
+          const scenario = await snapshotContractToScenario(trx, tenant, {
+            contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+          });
+          scenario.lines = scenario.lines.filter((line) => line.key === lineId);
+          scenario.horizon = { start_date: "2025-01-15", period_count: 3 };
+          scenario.assumptions[assumptionKey(lineId, serviceId)] = { flat: 3 };
+          const simulated = await simulateContractScenario(trx, tenant, scenario);
+
+          for (const [index, period] of periods.entries()) {
+            const rate = rates[index];
+            // Overview and Lines read the rate as of the period they are looking at.
+            actionDatabase = trx;
+            vi.useFakeTimers({ toFake: ["Date"] });
+            vi.setSystemTime(new Date(`${period.start}T12:00:00Z`));
+            try {
+              const displayed = await runWithTenant(tenant, async () => ({
+                lines: await getContractLineServicesWithConfigurations(lineId, "live"),
+                overview: await getContractOverview(fixture.contractId),
+              }));
+              if (!Array.isArray(displayed.lines) || !("contractLines" in displayed.overview)) throw new Error("display read failed");
+              expect(displayed.lines.find(({ service }) => service.service_id === serviceId)!.effective_hourly_rate, `${edit} Lines ${index}`).toBe(rate);
+              expect(displayed.overview.contractLines.find((entry) => entry.contract_line_id === lineId)!
+                .services.find((entry) => entry.service_id === serviceId)!.custom_rate, `${edit} Overview ${index}`).toBe(rate);
+            } finally {
+              vi.useRealTimers();
+              actionDatabase = undefined;
+            }
+
+            const previewed = simulated.periods[index + 1];
+            expect(previewed.lines.find((charge) => charge.service_id === serviceId && charge.charge_type === "time"))
+              .toMatchObject({ quantity: 3, unit_price: rate, net_amount: rate * 3 });
+            const billed = await invoiceNet(trx, {
+              contractId: fixture.contractId, contractLineId: lineId,
+              windowStart: period.windowStart, windowEnd: period.windowEnd,
+            });
+            expect(billed, `${edit} invoice ${index}`).toBe(previewed.subtotal);
+            expect(billed).toBe(10000 + rate * 3);
+          }
+        } finally {
+          await trx.rollback();
+        }
+      }
+    }, 240_000);
+
+    it.each([
+      ["authored row sorts first", "00000000-0000-4000-8000-000000000001", "ffffffff-ffff-4fff-bfff-fffffffffffe"],
+      ["authored row sorts last", "ffffffff-ffff-4fff-bfff-fffffffffffe", "00000000-0000-4000-8000-000000000001"],
+    ])("shows, edits, previews and bills the authored Usage row beside a pool-only row (%s)", async (_order, authoredId, poolOnlyId) => {
+      const { db, tenantId: tenant, clientId } = context;
+      await repairMemberships(db, tenant);
+      const start = "2025-01-15";
+      await ensureClientBillingSettingsRow(db, { tenant, clientId });
+      await db("clients").where({ tenant, client_id: clientId }).update({ billing_cycle: "monthly", is_tax_exempt: true });
+      await db("client_billing_settings").where({ tenant, client_id: clientId }).update({ billing_cycle_anchor_day_of_month: 15 });
+      const ordinary = await createPricedService(context, "Ordinary usage", "usage", 200, undefined, "GB");
+      const covered = await createPricedService(context, "Covered usage", "usage", 400, undefined, "GB");
+      const { contractId, clientContractId, contractLineId: lineId } = await createFixedPlanAssignment(context, ordinary, {
+        planName: "Usage row preference", startDate: start, cadenceOwner: "contract",
+      });
+      await db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ contract_line_type: "Usage" });
+      const ordinaryConfig = await convertLineConfiguration(context, lineId, ordinary, "Usage");
+      await db("contract_line_service_usage_config").insert({ tenant, config_id: ordinaryConfig, unit_of_measure: "GB", base_rate: 200 });
+      const identity = { tenant, contract_line_id: lineId, service_id: covered };
+      await db("contract_line_services").insert(identity);
+      // One authored configuration at 450 and one pool-only row, in the order under test.
+      await db("contract_line_service_configuration").insert([
+        { ...identity, config_id: authoredId, configuration_type: "Usage", usage_pool_only: false, custom_rate: 450 },
+        { ...identity, config_id: poolOnlyId, configuration_type: "Usage", usage_pool_only: true },
+      ]);
+      await db("contract_line_service_usage_config").insert([
+        { tenant, config_id: authoredId, unit_of_measure: "GB", base_rate: 450 },
+        { tenant, config_id: poolOnlyId, unit_of_measure: "GB" },
+      ]);
+      const poolId = uuidv4();
+      await db("contract_line_buckets").insert({
+        tenant, bucket_id: poolId, contract_line_id: lineId, bucket_name: "Usage allowance",
+        total_minutes: 2, overage_rate: 100, allow_rollover: false, billing_period: "monthly", covers_all_services: false,
+      });
+      await db("contract_line_bucket_services").insert({ ...identity, bucket_id: poolId, burn_multiplier: 1 });
+      const activity = { contract_line_id: lineId, service_id: covered, usage_date: "2025-01-20", quantity: 5 };
+      await insertSupportedRows(db, "usage_tracking", [
+        { ...activity, tenant, usage_id: uuidv4(), client_id: clientId, invoiced: false },
+        { ...activity, tenant, usage_id: uuidv4(), client_id: clientId, invoiced: false, service_id: ordinary, quantity: 4 },
+      ]);
+      await db.transaction(async (trx) => {
+        expect(await adjustQuantityDraw(trx, tenant, clientId, activity, 1)).toBe(5);
+      });
+      await persistScenarioServicePeriods(context, await snapshotContractToScenario(db, tenant, { contractId, clientContractId }));
+
+      const configRate = async (configId: string) => Number((await db("contract_line_service_usage_config")
+        .where({ tenant, config_id: configId }).first()).base_rate ?? 0);
+      // The ordinary service, the pool overage and the covered service at the authored rate.
+      const totalAt = (rate: number) => 800 + 300 + 5 * rate;
+      const compare = async (stage: string, rate: number) => {
+        const scenario = await snapshotContractToScenario(db, tenant, { contractId, clientContractId });
+        scenario.lines = scenario.lines.filter((line) => line.key === lineId);
+        scenario.horizon = { start_date: `${start}T00:00:00Z`, period_count: 2 };
+        scenario.assumptions[assumptionKey(lineId, ordinary)] = { flat: 0, overrides: { 1: 4 } };
+        scenario.assumptions[assumptionKey(lineId, covered)] = { flat: 0, overrides: { 1: 5 } };
+        const simulated = await simulateContractScenario(db, tenant, scenario);
+        const previewed = simulated.periods.flatMap((period) => period.lines)
+          .filter((charge) => charge.charge_type === "usage" && charge.service_id === covered);
+        expect(previewed.map((charge) => [charge.unit_price, charge.net_amount]), stage).toEqual([[rate, 5 * rate]]);
+        const trx = await (db as Knex.Transaction).transaction();
+        try {
+          const billed = await invoiceNet(trx, {
+            contractId, contractLineId: lineId, windowStart: "2025-02-15T00:00:00Z", windowEnd: "2025-03-15T00:00:00Z",
+          });
+          expect(billed, stage).toBe(totalAt(rate));
+          expect(simulated.periods.reduce((sum, period) => sum + period.subtotal, 0), stage).toBe(billed);
+        } finally {
+          await trx.rollback();
+        }
+      };
+
+      const read = async () => {
+        actionDatabase = db;
+        try {
+          const displayed = await runWithTenant(tenant, async () => ({
+            lines: await getContractLineServicesWithConfigurations(lineId, "live"),
+            overview: await getContractOverview(contractId),
+          }));
+          if (!Array.isArray(displayed.lines) || !("contractLines" in displayed.overview)) throw new Error("display read failed");
+          return {
+            lines: displayed.lines.find((entry) => entry.service.service_id === covered)!,
+            overview: displayed.overview.contractLines.find((entry) => entry.contract_line_id === lineId)!
+              .services.find((entry) => entry.service_id === covered)!,
+          };
+        } finally {
+          actionDatabase = undefined;
+        }
+      };
+
+      // Display: both screens show the authored row, not the pool-only one.
+      const shown = await read();
+      expect(shown.lines.configuration).toMatchObject({ config_id: authoredId, usage_pool_only: false });
+      expect(shown.overview.config_id).toBe(authoredId);
+      await compare("before the edit", 450);
+
+      // The Lines editor saves to the row it displayed, and only that row.
+      actionDatabase = db;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${start}T12:00:00Z`));
+      try {
+        const version = await runWithTenant(tenant, () => getContractLineEditVersion(lineId));
+        const result = await runWithTenant(tenant, () => saveContractLineEdit(lineId, {
+          line: {}, expected_version: version as string, effective_boundary: start,
+          members: [{
+            config_id: shown.lines.configuration.config_id, service_id: covered, base_rate: 500,
+            measurement_mode: "additive", minimum_usage: 0, enable_tiered_pricing: false, unit_of_measure: "GB", rateTiers: [],
+          }],
+          added_service_ids: [], removed_service_ids: [], removed_config_ids: [], bucket_overlays: [],
+        }));
+        expect(result).toMatchObject({ status: "saved" });
+      } finally {
+        vi.useRealTimers();
+        actionDatabase = undefined;
+      }
+      // A Usage rate is saved as a dated revision on the row the editor showed. The pool-only row gets none.
+      const revisions = await db("usage_measurement_revisions").where({ tenant })
+        .whereIn("config_id", [authoredId, poolOnlyId]).select("config_id");
+      expect([...new Set(revisions.map((row) => row.config_id))]).toEqual([authoredId]);
+      const rows = await db("contract_line_service_configuration").where(identity).select("config_id", "custom_rate");
+      expect(rows.find((row) => row.config_id === poolOnlyId)!.custom_rate).toBeNull();
+      expect(await configRate(poolOnlyId)).toBe(0);
+      const reopened = await read();
+      expect(reopened.lines.configuration).toMatchObject({ config_id: authoredId, usage_pool_only: false });
+      await compare("after the edit", 500);
+    }, 240_000);
+  });
+
   describe("with a configured contract", () => {
   beforeEach(async () => {
     fixture = await seedSimulatorFixture(context);

@@ -439,7 +439,42 @@ describe('hourly terms shown on a template-cloned contract line', () => {
 
     expect(await screen.findByText(formatCurrencyFromMinorUnits(13700, 'en-US', 'USD'))).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    await waitFor(() => expect((document.getElementById('rate-config-support') as HTMLInputElement).value).toBe(''));
+    // Reopened, the editor opens at the inherited rate the display shows, in the contract currency.
+    await waitFor(() => expect((document.getElementById('rate-config-support') as HTMLInputElement).value).toBe('137.00'));
+  });
+
+  it.each([
+    { label: 'a stored $100 override', typeRate: 10000, baseRate: 7500, effective: 10000, text: '100.00' },
+    { label: 'both overrides cleared (inherited published price)', typeRate: null, baseRate: null, effective: 12500, text: '125.00' },
+  ])('opens a legacy Fixed line Hourly service at the displayed rate with $label and saves an untouched value unchanged', async ({ typeRate, baseRate, effective, text }) => {
+    const configured = hourlyService({ minimum: 0, roundUp: 0 });
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      ...(await actionMocks.getDetailedContractLines())[0], contract_line_type: 'Fixed',
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+      ...configured,
+      configuration: { ...configured.configuration, custom_rate: baseRate },
+      typeConfig: { ...configured.typeConfig, hourly_rate: typeRate },
+      effective_hourly_rate: effective,
+    }]);
+    actionMocks.saveContractLineEdit.mockResolvedValue({ status: 'saved', version: 'v2' });
+
+    renderContractLines('USD');
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+    expect(await screen.findByText(formatCurrencyFromMinorUnits(effective, 'en-US', 'USD'))).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(document.getElementById('rate-config-support')).not.toBeNull());
+    const field = document.getElementById('rate-config-support') as HTMLInputElement;
+    // The editor agrees with the display.
+    expect(field.value).toBe(text);
+
+    // Focusing and leaving the field without typing must not turn an inherited rate into an override.
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    fireEvent.click(document.getElementById('save-line-line-1')!);
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
+    const draft = actionMocks.saveContractLineEdit.mock.calls.at(-1)![1];
+    expect(draft.members[0]).not.toHaveProperty('hourly_rate');
   });
 
   it('states no minimum and no rounding for a template authored with 0/0', async () => {
