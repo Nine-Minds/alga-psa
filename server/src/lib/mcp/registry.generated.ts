@@ -48609,10 +48609,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "type": "string"
               },
               "createdAt": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "updatedAt": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -48841,10 +48847,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string"
             },
             "createdAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "updatedAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -49038,10 +49050,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string"
             },
             "createdAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "updatedAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -49241,10 +49259,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string"
             },
             "createdAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "updatedAt": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [

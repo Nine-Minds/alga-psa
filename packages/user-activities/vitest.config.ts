@@ -2,7 +2,6 @@ import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
-import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 export default defineConfig({
   test: {
