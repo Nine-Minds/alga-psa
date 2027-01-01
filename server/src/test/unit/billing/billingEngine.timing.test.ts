@@ -722,10 +722,11 @@ describe("BillingEngine billing timing", () => {
     expect(result).toEqual(persistedSelections);
     expect(
       (engine as any).getClientContractLinesForBillingPeriod,
-    ).toHaveBeenCalledWith("client-1", {
-      startDate: "2025-02-01",
-      endDate: "2025-03-01",
-    });
+    ).toHaveBeenCalledWith(
+      "client-1",
+      { startDate: "2025-02-01", endDate: "2025-03-01" },
+      { includeEndedWithDueArrears: true },
+    );
     expect(loadPersistedSelections).toHaveBeenCalledWith(
       {
         startDate: "2025-02-01",
@@ -780,10 +781,11 @@ describe("BillingEngine billing timing", () => {
     expect(getClientContractLinesAndCycle).not.toHaveBeenCalled();
     expect(
       (engine as any).getClientContractLinesForBillingPeriod,
-    ).toHaveBeenCalledWith("client-1", {
-      startDate: "2025-02-01",
-      endDate: "2025-03-01",
-    });
+    ).toHaveBeenCalledWith(
+      "client-1",
+      { startDate: "2025-02-01", endDate: "2025-03-01" },
+      { includeEndedWithDueArrears: true },
+    );
     expect(getBillingCycle).not.toHaveBeenCalled();
   });
 

@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Periodo di fatturazione ricorrente"
+    },
+    "endedContractHold": {
+      "title": "In sospeso: ultimi periodi dei contratti terminati",
+      "description": "Questi contratti sono terminati prima che l’ultimo periodo fosse fatturato. Sblocca un periodo per includerlo nella normale generazione delle fatture, oppure lascialo non fatturato.",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contratto",
+        "period": "Periodo",
+        "estimate": "Stima al netto delle imposte",
+        "actions": "Azioni"
+      },
+      "calculatedAtGeneration": "Calcolato alla generazione",
+      "release": "Sblocca",
+      "leaveUnbilled": "Non fatturare",
+      "confirm": {
+        "title": "Non fatturare questo periodo?",
+        "message": "{{client}}, {{period}} non verrà fatturato. Non potrai annullare da qui."
+      },
+      "errors": {
+        "load": "Impossibile caricare i periodi in sospeso dei contratti terminati. Aggiorna la pagina.",
+        "save": "Impossibile salvare la decisione. Riprova.",
+        "notHeld": "Questo periodo non è più in sospeso. Aggiorna l’elenco.",
+        "inactive": "Questo contratto o questa riga di contratto è disattivato, quindi il periodo non può essere fatturato. Attivalo prima."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Generato dalla cadenza della sorgente",
       "backfill_materialization": "Generato durante il riempimento",
       "hourly_usage_arrears_repair": "Passato alla fatturazione posticipata (le linee a ore e a consumo si fatturano in via posticipata)",
-      "stranded_advance_catch_up": "Recupero del tempo registrato dopo l’emissione di una fattura anticipata"
+      "stranded_advance_catch_up": "Recupero del tempo registrato dopo l’emissione di una fattura anticipata",
+      "ended_contract_period_held": "In sospeso: il contratto era terminato",
+      "ended_contract_period_released": "Sbloccato dopo la sospensione",
+      "ended_contract_period_left_unbilled": "Non fatturato dopo la fine del contratto"
     },
     "governanceActions": {
       "view": "visualizzazione",

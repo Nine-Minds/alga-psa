@@ -247,6 +247,9 @@ export const RECURRING_SERVICE_PERIOD_PROVENANCE_REASON_CODES = {
     'stranded_advance_catch_up',
     'contract_line_inactive',
     'contract_line_fee_discarded',
+    'ended_contract_period_held',
+    'ended_contract_period_released',
+    'ended_contract_period_left_unbilled',
   ],
 } as const satisfies Record<RecurringServicePeriodProvenanceKind, readonly string[]>;
 

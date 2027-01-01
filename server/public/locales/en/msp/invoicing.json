@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Recurring invoice window"
+    },
+    "endedContractHold": {
+      "title": "On hold: final periods of ended contracts",
+      "description": "These contracts ended before their last period was invoiced. Release a period to include it in normal invoice generation, or leave it unbilled.",
+      "columns": {
+        "client": "Client",
+        "contract": "Contract",
+        "period": "Period",
+        "estimate": "Estimate before tax",
+        "actions": "Actions"
+      },
+      "calculatedAtGeneration": "Calculated at generation",
+      "release": "Release",
+      "leaveUnbilled": "Leave unbilled",
+      "confirm": {
+        "title": "Leave this period unbilled?",
+        "message": "{{client}}, {{period}} will not be invoiced. You cannot undo this here."
+      },
+      "errors": {
+        "load": "Failed to load the held periods of ended contracts. Please refresh the page.",
+        "save": "Failed to save the decision. Please try again.",
+        "notHeld": "This period is no longer on hold. Refresh the list.",
+        "inactive": "This contract or contract line is switched off, so the period cannot be invoiced. Activate it first."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Generated from source cadence",
       "backfill_materialization": "Generated during backfill",
       "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
-      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued"
+      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued",
+      "ended_contract_period_held": "Held: contract had ended",
+      "ended_contract_period_released": "Released after hold",
+      "ended_contract_period_left_unbilled": "Left unbilled after contract ended"
     },
     "governanceActions": {
       "view": "view",

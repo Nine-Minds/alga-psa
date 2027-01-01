@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Zeitfenster für wiederkehrende Rechnungen"
+    },
+    "endedContractHold": {
+      "title": "Zurückgehalten: letzte Zeiträume beendeter Verträge",
+      "description": "Diese Verträge endeten, bevor ihr letzter Zeitraum abgerechnet wurde. Geben Sie einen Zeitraum frei, um ihn in die normale Rechnungserstellung aufzunehmen, oder lassen Sie ihn unberechnet.",
+      "columns": {
+        "client": "Kunde",
+        "contract": "Vertrag",
+        "period": "Zeitraum",
+        "estimate": "Schätzung ohne Steuer",
+        "actions": "Aktionen"
+      },
+      "calculatedAtGeneration": "Wird bei der Erstellung berechnet",
+      "release": "Freigeben",
+      "leaveUnbilled": "Nicht berechnen",
+      "confirm": {
+        "title": "Diesen Zeitraum nicht berechnen?",
+        "message": "{{client}}, {{period}} wird nicht abgerechnet. Dies kann hier nicht rückgängig gemacht werden."
+      },
+      "errors": {
+        "load": "Die zurückgehaltenen Zeiträume beendeter Verträge konnten nicht geladen werden. Bitte laden Sie die Seite neu.",
+        "save": "Die Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+        "notHeld": "Dieser Zeitraum wird nicht mehr zurückgehalten. Aktualisieren Sie die Liste.",
+        "inactive": "Dieser Vertrag oder diese Vertragsposition ist deaktiviert, daher kann der Zeitraum nicht abgerechnet werden. Aktivieren Sie sie zuerst."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Generiert aus der Quellkadenz",
       "backfill_materialization": "Wird während des Backfills generiert",
       "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (Stunden- und Nutzungslinien werden nachträglich abgerechnet)",
-      "stranded_advance_catch_up": "Nachberechnung für Zeit, die nach Ausstellung einer Vorausrechnung erfasst wurde"
+      "stranded_advance_catch_up": "Nachberechnung für Zeit, die nach Ausstellung einer Vorausrechnung erfasst wurde",
+      "ended_contract_period_held": "Zurückgehalten: Vertrag war beendet",
+      "ended_contract_period_released": "Nach Zurückhaltung freigegeben",
+      "ended_contract_period_left_unbilled": "Nach Vertragsende nicht berechnet"
     },
     "governanceActions": {
       "view": "Sicht",

@@ -87,6 +87,10 @@ function createBuilder(rows: Row[]) {
         clauses.push({ type: 'or', predicate: (row) => applyOperator(row, column, operator, value) });
         return nested;
       },
+      orWhereIn: (column: string, values: any[]) => {
+        clauses.push({ type: 'or', predicate: (row) => values.includes(row[normalizeColumn(column)]) });
+        return nested;
+      },
       whereNull: (column: string) => {
         clauses.push({ type: 'and', predicate: (row) => row[normalizeColumn(column)] == null });
         return nested;

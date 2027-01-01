@@ -26,6 +26,11 @@ import {
   loadBilledClientCadenceRecurringPeriods,
   type BilledClientCadenceRecurringPeriodRow,
 } from './billedClientCadenceRecurringPeriods';
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+  NOT_AN_ENDED_CONTRACT_HOLD_SQL,
+} from './endedContractHoldReasons';
 import { isBillingPeriodOf, loadLineCycleOverrides } from './billingProfileCadence';
 import { lockTenantBilling } from './billingMutationLock';
 import {
@@ -892,7 +897,8 @@ export async function retireFutureClientCadenceRowsForLine(
       obligation_id: params.contractLineId,
       cadence_owner: 'client',
     })
-    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed']);
+    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed'])
+    .whereRaw(NOT_AN_ENDED_CONTRACT_HOLD_SQL, [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_LEFT_UNBILLED]);
   // Only a real retirement is a billing mutation.
   if (!(await query.clone().first('record_id'))) return;
   await lockTenantBilling(trx, params.tenant);

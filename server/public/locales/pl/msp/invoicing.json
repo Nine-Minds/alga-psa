@@ -384,6 +384,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Okres faktury cyklicznej"
+    },
+    "endedContractHold": {
+      "title": "Wstrzymane: ostatnie okresy zakończonych umów",
+      "description": "Te umowy zakończyły się przed zafakturowaniem ostatniego okresu. Zwolnij okres, aby uwzględnić go w zwykłym generowaniu faktur, lub pozostaw go niezafakturowany.",
+      "columns": {
+        "client": "Klient",
+        "contract": "Umowa",
+        "period": "Okres",
+        "estimate": "Szacunek bez podatku",
+        "actions": "Działania"
+      },
+      "calculatedAtGeneration": "Obliczane przy generowaniu",
+      "release": "Zwolnij",
+      "leaveUnbilled": "Nie fakturuj",
+      "confirm": {
+        "title": "Nie fakturować tego okresu?",
+        "message": "{{client}}, {{period}} nie zostanie zafakturowany. Nie można tego tutaj cofnąć."
+      },
+      "errors": {
+        "load": "Nie udało się wczytać wstrzymanych okresów zakończonych umów. Odśwież stronę.",
+        "save": "Nie udało się zapisać decyzji. Spróbuj ponownie.",
+        "notHeld": "Ten okres nie jest już wstrzymany. Odśwież listę.",
+        "inactive": "Ta umowa lub pozycja umowy jest wyłączona, więc okresu nie można zafakturować. Najpierw ją aktywuj."
+      }
     }
   },
   "manualInvoices": {
@@ -809,7 +833,10 @@
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
       "backfill_materialization": "Wygenerowane podczas uzupełniania",
       "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na zużyciu są rozliczane z dołu)",
-      "stranded_advance_catch_up": "Wyrównanie za czas zarejestrowany po wystawieniu faktury z góry"
+      "stranded_advance_catch_up": "Wyrównanie za czas zarejestrowany po wystawieniu faktury z góry",
+      "ended_contract_period_held": "Wstrzymane: umowa się zakończyła",
+      "ended_contract_period_released": "Zwolnione po wstrzymaniu",
+      "ended_contract_period_left_unbilled": "Niezafakturowane po zakończeniu umowy"
     },
     "governanceActions": {
       "view": "pogląd",

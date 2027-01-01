@@ -1,3 +1,4 @@
+import { ENDED_CONTRACT_PERIOD_HELD } from "@alga-psa/shared/billingClients/endedContractHoldReasons";
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -440,6 +441,13 @@ const selectActivePricingSchedule = (
       const bDate = normalizeScheduleDate(b.effective_date) ?? "";
       return bDate < aDate ? -1 : bDate > aDate ? 1 : 0;
     })[0];
+};
+
+/** A contract line as loaded for one invoice window. */
+type LoadedContractLine = IClientContractLine & {
+  /** Its assignment ended before the window; see getClientContractLinesForBillingPeriod. */
+  loaded_for_final_arrears?: boolean;
+  assignment_end_date?: string;
 };
 
 export class BillingEngine {
@@ -1450,6 +1458,7 @@ export class BillingEngine {
         await this.getClientContractLinesForBillingPeriod(
           clientId,
           billingPeriod,
+          { includeEndedWithDueArrears: true },
         );
       const persistedSelections =
         await this.loadPersistedRecurringTimingSelections(
@@ -1467,9 +1476,23 @@ export class BillingEngine {
     });
   }
 
+  /** Restricts a period query to the rows that are due, or (to estimate them) held. */
+  private whereDuePeriods<TQuery extends Knex.QueryBuilder>(query: TQuery, held: boolean): TQuery {
+    if (held) {
+      return query.where({
+        lifecycle_state: "skipped",
+        reason_code: ENDED_CONTRACT_PERIOD_HELD,
+      }) as TQuery;
+    }
+    return query.whereIn("lifecycle_state", [
+      ...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
+    ]) as TQuery;
+  }
+
   private async loadPersistedRecurringTimingSelections(
     billingPeriod: IBillingPeriod,
     clientContractLines: IClientContractLine[],
+    options: { heldPeriods?: boolean } = {},
   ): Promise<RecurringChargeTimingSelections | null> {
     await this.initKnex();
     if (!this.tenant) {
@@ -1487,12 +1510,11 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant);
-    const dueRows = await db
-      .table("recurring_service_periods")
+    const dueRows = await this.whereDuePeriods(
+      db.table("recurring_service_periods"),
+      options.heldPeriods === true,
+    )
       .whereIn("obligation_id", eligibleLineIds)
-      .whereIn("lifecycle_state", [
-        ...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
-      ])
       .where("invoice_window_start", billingPeriod.startDate)
       .where("invoice_window_end", billingPeriod.endDate)
       .whereNull("invoice_charge_detail_id")
@@ -1512,7 +1534,18 @@ export class BillingEngine {
         "timing_metadata",
       );
 
-    if (dueRows.length === 0) {
+    // A line loaded only for its final arrears period owes that and nothing
+    // else: an advance row still standing after the end date is not billable.
+    const endedLineIds = new Set(
+      clientContractLines
+        .filter((line) => (line as LoadedContractLine).loaded_for_final_arrears)
+        .map((line) => line.client_contract_line_id),
+    );
+    const billableRows = dueRows.filter(
+      (row) => row.due_position === "arrears" || !endedLineIds.has(row.obligation_id),
+    );
+
+    if (billableRows.length === 0) {
       const existingMaterializedRow = await db
         .table("recurring_service_periods")
         .whereIn("obligation_id", eligibleLineIds)
@@ -1523,7 +1556,7 @@ export class BillingEngine {
     }
 
     return this.buildRecurringTimingSelectionsFromPersistedRecords(
-      dueRows.map((row) => ({
+      billableRows.map((row) => ({
         recordId: row.record_id,
         timingMetadata: row.timing_metadata ?? undefined,
         sourceObligation: {
@@ -1728,6 +1761,7 @@ export class BillingEngine {
       clientContractLines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        { includeEndedWithDueArrears: true },
       );
     } else {
       const plansResult = await this.getClientContractLinesAndCycle(
@@ -1759,6 +1793,33 @@ export class BillingEngine {
 
       clientContractLines = loadedContractLines;
       cycle = billingCycle;
+    }
+
+    // An ended line takes part in this invoice only if its period was selected.
+    // Filtered before the currency guard, so that an old contract can neither
+    // block nor add to another contract's invoice. Pending mid-period true-ups
+    // still see every line whose assignment reaches this window.
+    let adjustmentLines = clientContractLines;
+    if (
+      !options.projectTarget &&
+      options.recurringTimingSelectionSource === "persisted"
+    ) {
+      const selectedLineIds = new Set(
+        Object.keys(options.recurringTimingSelections ?? {}),
+      );
+      const loadedLines = clientContractLines as LoadedContractLine[];
+      // `end_date` is the last covered day of assignment and line together.
+      clientContractLines = loadedLines.filter(
+        (line) =>
+          !line.end_date ||
+          line.end_date >= billingPeriod.startDate ||
+          selectedLineIds.has(line.client_contract_line_id),
+      );
+      adjustmentLines = loadedLines.filter(
+        (line) =>
+          !line.loaded_for_final_arrears ||
+          selectedLineIds.has(line.client_contract_line_id),
+      );
     }
 
     // The mixed-currency guard applies **per invoice**, and once profiles bill
@@ -1902,7 +1963,7 @@ export class BillingEngine {
     const prepaidBlockIssuanceIds =
       options.prepaidBlockSelection?.issuanceIds ?? [];
     if (
-      clientContractLines.length === 0 &&
+      adjustmentLines.length === 0 &&
       !nonContractSelection?.include &&
       prepaidBlockIssuanceIds.length === 0
     ) {
@@ -2083,7 +2144,7 @@ export class BillingEngine {
         billingPeriod,
         client,
         billingCurrency,
-        clientContractLines,
+        adjustmentLines,
       );
       totalCharges = totalCharges.concat(contractChangeCharges);
     }
@@ -3898,9 +3959,20 @@ export class BillingEngine {
     };
   }
 
+  /**
+   * Contract lines of the client that are in force during `billingPeriod`.
+   *
+   * `includeEndedWithDueArrears` is for callers working from persisted service
+   * periods, where `billingPeriod` is an invoice window. An arrears period is
+   * invoiced in the window after it, so the last period of an ended contract
+   * comes due in a window the contract no longer reaches. Such a line is loaded
+   * too, marked `loaded_for_final_arrears`, if it has a due, uninvoiced arrears
+   * period for exactly this window.
+   */
   private async getClientContractLinesForBillingPeriod(
     clientId: string,
     billingPeriod: IBillingPeriod,
+    options: { includeEndedWithDueArrears?: boolean; heldPeriods?: boolean } = {},
   ): Promise<IClientContractLine[]> {
     await this.initKnex();
     if (!this.tenant) {
@@ -3927,6 +3999,23 @@ export class BillingEngine {
       `[BillingEngine] Loading contract lines for client ${clientId}, period: ${billingPeriod.startDate} to ${billingPeriod.endDate}`,
     );
 
+    // First service day of each line's due arrears period in this window.
+    const dueArrearsStarts = new Map<string, string>();
+    if (options.includeEndedWithDueArrears) {
+      const rows = await this.whereDuePeriods(
+        db.table("recurring_service_periods"),
+        options.heldPeriods === true,
+      )
+        .where({ due_position: "arrears" })
+        .where("invoice_window_start", billingPeriod.startDate)
+        .where("invoice_window_end", billingPeriod.endDate)
+        .whereNull("invoice_charge_detail_id")
+        .select("obligation_id", "service_period_start");
+      for (const row of rows) {
+        dueArrearsStarts.set(row.obligation_id, toISODate(toPlainDate(row.service_period_start)));
+      }
+    }
+
     // Query contract lines via client-owned client_contracts -> contracts -> contract_lines.
     // template_contract_id is provenance for draft/review flows only; live billing must
     // read the cloned lines from cc.contract_id.
@@ -3949,6 +4038,7 @@ export class BillingEngine {
     // default contracts are not excluded: they carry ad-hoc time.
     whereLiveRecurringContractLine(clientContractLinesQuery, { excludeSystemManagedDefault: false }, { cc: "cc", ct: "c", cl: "cl" });
 
+    const dueArrearsLineIds = [...dueArrearsStarts.keys()];
     const clientContractLines = await clientContractLinesQuery
       .where({
         "cc.client_id": clientId,
@@ -3960,6 +4050,9 @@ export class BillingEngine {
         this.where("cc.end_date", ">=", billingPeriod.startDate).orWhereNull(
           "cc.end_date",
         );
+        if (dueArrearsLineIds.length > 0) {
+          this.orWhereIn("cl.contract_line_id", dueArrearsLineIds);
+        }
       })
       .select(
         // Map to IClientContractLine interface
@@ -4019,6 +4112,11 @@ export class BillingEngine {
         { start_date: plan.start_date, end_date: plan.end_date },
         { start_date: plan.line_start_date, end_date: plan.line_end_date },
       );
+      // Only the opt-in above can load an assignment that ended before the window.
+      if (plan.end_date && toISODate(toPlainDate(plan.end_date)) < billingPeriod.startDate) {
+        plan.loaded_for_final_arrears = true;
+        plan.assignment_end_date = toISODate(toPlainDate(plan.end_date));
+      }
       plan.start_date = billingWindow.anchorStart;
       plan.end_date = billingWindow.inclusiveEnd;
       plan.coverage_start_date = billingWindow.coverageStart;
@@ -4051,7 +4149,33 @@ export class BillingEngine {
       plan.enable_proration = plan.enable_proration ?? false;
     });
 
-    return clientContractLines;
+    return this.dedupeFinalArrearsLines(clientContractLines, dueArrearsStarts);
+  }
+
+  /**
+   * A contract line is billed once per window. An ended assignment of a line
+   * that is also loaded through a current one adds nothing, of several ended
+   * ones the latest is kept, and none may bill a period that starts after it ended.
+   */
+  private dedupeFinalArrearsLines(
+    lines: LoadedContractLine[],
+    dueArrearsStarts: ReadonlyMap<string, string>,
+  ): LoadedContractLine[] {
+    const current = lines.filter((line) => !line.loaded_for_final_arrears);
+    const taken = new Set(current.map((line) => line.client_contract_line_id));
+    const ended = lines
+      .filter((line) => line.loaded_for_final_arrears)
+      .sort((a, b) => b.assignment_end_date!.localeCompare(a.assignment_end_date!))
+      .filter((line) => {
+        const lineId = line.client_contract_line_id;
+        const dueStart = dueArrearsStarts.get(lineId);
+        if (taken.has(lineId) || !dueStart || !line.end_date || dueStart > line.end_date) {
+          return false;
+        }
+        taken.add(lineId);
+        return true;
+      });
+    return [...current, ...ended];
   }
 
   private async getClientContractLinesAndCycle(
@@ -4255,6 +4379,8 @@ export class BillingEngine {
     invoiceWindowStart: ISO8601String,
     invoiceWindowEnd: ISO8601String,
     session?: FixedChargePreviewSession,
+    /** `heldPeriods`: price the held final periods of ended contracts instead of the due ones. */
+    options: { heldPeriods?: boolean } = {},
   ): Promise<Map<string, number>> {
     const result = new Map<string, number>();
     const warnPreviewFailure = (
@@ -4287,6 +4413,7 @@ export class BillingEngine {
       lines = await this.getClientContractLinesForBillingPeriod(
         clientId,
         billingPeriod,
+        { includeEndedWithDueArrears: true, heldPeriods: options.heldPeriods },
       );
     } catch (error) {
       warnPreviewFailure("contract-line load", error);
@@ -4297,6 +4424,7 @@ export class BillingEngine {
       persistedSelections = await this.loadPersistedRecurringTimingSelections(
         billingPeriod,
         lines,
+        { heldPeriods: options.heldPeriods },
       );
     } catch (error) {
       warnPreviewFailure("persisted-timing load", error);
@@ -6692,7 +6820,7 @@ export class BillingEngine {
       .select('*');
     for (const period of periods) {
       const billingPeriod = { tenant: this.tenant!, startDate: toISODate(toPlainDate(period.invoice_window_start)), endDate: toISODate(toPlainDate(period.invoice_window_end)) };
-      const lines = await this.getClientContractLinesForBillingPeriod(clientId, billingPeriod);
+      const lines = await this.getClientContractLinesForBillingPeriod(clientId, billingPeriod, { includeEndedWithDueArrears: true });
       if (!lines.some(line => line.contract_line_id === lineId && line.is_active)) continue;
       const coveredStart = toISODate(toPlainDate(period.activity_window_start ?? period.service_period_start));
       const coveredEnd = toISODate(toPlainDate(period.activity_window_end ?? period.service_period_end).subtract({days: 1}));

@@ -51,6 +51,7 @@ import {
 import { normalizeInvoiceScopeValue, recurringInvoiceScopeKey } from '../../lib/billing/recurringInvoiceScopeKey';
 import { InactiveLineWorkNotices } from './InactiveLineWorkNotices';
 import { LateHourlyTimeNotices } from './LateHourlyTimeNotices';
+import { EndedContractHeldPeriods } from './EndedContractHeldPeriods';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -869,6 +870,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   // Server-side pagination state for "Ready to Invoice"
   const [periods, setPeriods] = useState<ReadyPeriod[]>([]);
   const [materializationGaps, setMaterializationGaps] = useState<IRecurringDueWorkMaterializationGap[]>([]);
+  // Releasing a held final period makes it due, so the ready list reloads.
+  const [releasedPeriodCount, setReleasedPeriodCount] = useState(0);
   const [lateHourlyTime, setLateHourlyTime] = useState<Array<ILateHourlyTimeNotice | IInactiveLineWorkNotice>>([]);
   const [totalPeriods, setTotalPeriods] = useState(0);
 
@@ -1018,7 +1021,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     return () => {
       isMounted = false;
     };
-  }, [currentReadyPage, pageSize, period, clientName, refreshTrigger]);
+  }, [currentReadyPage, pageSize, period, clientName, refreshTrigger, releasedPeriodCount]);
 
   // Late-time notices are tenant-wide and independent of paging and filters: load on mount and
   // after a generation refreshes the list (refreshTrigger), so the panel clears once the time has billed.
@@ -2459,6 +2462,10 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             </Alert>
           )}
 
+          <EndedContractHeldPeriods
+            refreshTrigger={refreshTrigger}
+            onReleased={() => setReleasedPeriodCount((count) => count + 1)}
+          />
           <LateHourlyTimeNotices
             notices={lateHourlyTime.filter((notice): notice is ILateHourlyTimeNotice => notice.disposition !== 'line_inactive')}
           />

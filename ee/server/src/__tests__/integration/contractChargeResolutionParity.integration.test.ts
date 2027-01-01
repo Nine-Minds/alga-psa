@@ -195,6 +195,21 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(simulator).toEqual(engine);
   }, 120_000);
 
+  // Fixtures invoice 2025-01-15..02-15 in the 2025-02-15 window, which a
+  // contract ending on the period's last day no longer reaches.
+  it("hourly and usage lines bill their final period after the contract ended", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [150], usageQuantities: [3] });
+    await context
+      .db("client_contracts")
+      .where({ tenant: context.tenantId, client_contract_id: contract.clientContractId })
+      .update({ end_date: "2025-02-14" });
+
+    const { engine, simulator } = await compare(context, contract, { hourlyHours: 2.5 });
+
+    expect(engine.map((line) => line.kind)).toEqual(expect.arrayContaining(["hourly", "usage"]));
+    expect(simulator).toEqual(engine);
+  }, 120_000);
+
   it("hourly + usage with a tiered usage config match the engine", async () => {
     const contract = await seedParityContract(context, {
       // One entry / one record: the engine prices each time entry and each
@@ -1166,21 +1181,56 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     240_000,
   );
 
-  // Real billing loads a contract's lines only while its end date reaches the
-  // invoice window, so an arrears contract's last part-period is never invoiced.
-  // The simulator shows it. If billing starts invoicing it, make this a parity test.
-  it("an arrears contract's final part-period: the simulator prorates it, real billing refuses it", async () => {
-    const contract = await seedDatedContract(context, {
-      timing: "arrears",
-      contractStart: "2025-11-01",
-      contractEnd: "2026-01-15",
-    });
-    await expect(billWindow(context, contract, "2026-02-01")).rejects.toThrow("No active contract lines");
-    for (const params of openings(context, contract)) {
-      // 15 of January's 31 days.
-      expect(netsOf(await simulatedDated(context, params, "2026-02-01"))).toEqual([2_422, 4_839]);
-    }
-  }, 180_000);
+  // An arrears period is invoiced in the window after it, so the last period of an
+  // ended contract is due in a window its end date no longer reaches.
+  it.each(
+    (["client", "contract"] as const).flatMap((cadence) =>
+      [true, false].flatMap((prorate) =>
+        [
+          // 15 of January's 31 days; without proration the whole period is owed.
+          { ending: "mid-period", contractEnd: "2026-01-15", expected: prorate ? [2_422, 4_839] : [5_002, 10_000] },
+          { ending: "last day of the period", contractEnd: "2026-01-31", expected: [5_002, 10_000] },
+        ].map((end) => ({ cadence, prorate, ...end })),
+      ),
+    ),
+  )(
+    "an arrears contract's final period, $cadence cadence, proration $prorate, ending $ending, matches the invoice",
+    async ({ cadence, prorate, contractEnd, expected }) => {
+      const contract = await seedDatedContract(context, {
+        cadence,
+        prorate,
+        timing: "arrears",
+        contractStart: "2025-11-01",
+        contractEnd,
+      });
+      const invoice = await billWindow(context, contract, "2026-02-01");
+      expect(netsOf(invoice.lines)).toEqual(expected);
+      for (const params of openings(context, contract)) {
+        expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+      }
+    },
+    240_000,
+  );
+
+  it.each((["client", "contract"] as const).flatMap((cadence) => [true, false].map((prorate) => ({ cadence, prorate }))))(
+    "per-unit, licence and mixed bundle lines bill their final arrears period like the simulator, $cadence cadence, proration $prorate",
+    async ({ cadence, prorate }) => {
+      const contract = await seedDatedContract(context, {
+        cadence,
+        prorate,
+        timing: "arrears",
+        members: ["perUnit", "licence", "mixed"],
+        contractStart: "2025-11-01",
+        contractEnd: "2026-01-15",
+      });
+      const invoice = await billWindow(context, contract, "2026-02-01");
+      expect(invoice.lines.length).toBeGreaterThanOrEqual(3);
+      for (const params of openings(context, contract)) {
+        expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+      }
+    },
+    240_000,
+  );
 
   it("a line start and a line end inside the period match the invoice, with the end day excluded", async () => {
     const contract = await seedDatedContract(context, {

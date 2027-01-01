@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Período de faturamento recorrente"
+    },
+    "endedContractHold": {
+      "title": "Em espera: últimos períodos de contratos encerrados",
+      "description": "Estes contratos terminaram antes de o último período ser faturado. Libere um período para incluí-lo na geração normal de faturas ou deixe-o sem faturar.",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contrato",
+        "period": "Período",
+        "estimate": "Estimativa sem impostos",
+        "actions": "Ações"
+      },
+      "calculatedAtGeneration": "Calculado na geração",
+      "release": "Liberar",
+      "leaveUnbilled": "Não faturar",
+      "confirm": {
+        "title": "Não faturar este período?",
+        "message": "{{client}}, {{period}} não será faturado. Não é possível desfazer aqui."
+      },
+      "errors": {
+        "load": "Falha ao carregar os períodos em espera de contratos encerrados. Atualize a página.",
+        "save": "Falha ao salvar a decisão. Tente novamente.",
+        "notHeld": "Este período não está mais em espera. Atualize a lista.",
+        "inactive": "Este contrato ou linha de contrato está desativado, portanto o período não pode ser faturado. Ative-o primeiro."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Gerado a partir da cadência de origem",
       "backfill_materialization": "Gerado durante o preenchimento",
       "hourly_usage_arrears_repair": "Movido para faturamento postecipado (linhas por hora e por uso são faturadas após o período)",
-      "stranded_advance_catch_up": "Acerto do tempo registrado após a emissão de uma fatura antecipada"
+      "stranded_advance_catch_up": "Acerto do tempo registrado após a emissão de uma fatura antecipada",
+      "ended_contract_period_held": "Em espera: o contrato havia terminado",
+      "ended_contract_period_released": "Liberado após a espera",
+      "ended_contract_period_left_unbilled": "Não faturado após o fim do contrato"
     },
     "governanceActions": {
       "view": "visualizar",

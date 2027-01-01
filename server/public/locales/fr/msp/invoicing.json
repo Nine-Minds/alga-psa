@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Période de facturation récurrente"
+    },
+    "endedContractHold": {
+      "title": "En attente : dernières périodes des contrats terminés",
+      "description": "Ces contrats ont pris fin avant la facturation de leur dernière période. Libérez une période pour l’inclure dans la génération normale des factures, ou laissez-la non facturée.",
+      "columns": {
+        "client": "Client",
+        "contract": "Contrat",
+        "period": "Période",
+        "estimate": "Estimation hors taxes",
+        "actions": "Actions"
+      },
+      "calculatedAtGeneration": "Calculé à la génération",
+      "release": "Libérer",
+      "leaveUnbilled": "Ne pas facturer",
+      "confirm": {
+        "title": "Ne pas facturer cette période ?",
+        "message": "{{client}}, {{period}} ne sera pas facturé. Vous ne pourrez pas annuler ici."
+      },
+      "errors": {
+        "load": "Impossible de charger les périodes en attente des contrats terminés. Actualisez la page.",
+        "save": "Impossible d’enregistrer la décision. Veuillez réessayer.",
+        "notHeld": "Cette période n’est plus en attente. Actualisez la liste.",
+        "inactive": "Ce contrat ou cette ligne de contrat est désactivé, la période ne peut donc pas être facturée. Activez-le d’abord."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Généré à partir de la cadence source",
       "backfill_materialization": "Généré lors du remplissage",
       "hourly_usage_arrears_repair": "Passé à la facturation à terme échu (les lignes horaires et à l’usage sont facturées à terme échu)",
-      "stranded_advance_catch_up": "Rattrapage du temps saisi après l’émission d’une facture anticipée"
+      "stranded_advance_catch_up": "Rattrapage du temps saisi après l’émission d’une facture anticipée",
+      "ended_contract_period_held": "En attente : le contrat était terminé",
+      "ended_contract_period_released": "Libérée après mise en attente",
+      "ended_contract_period_left_unbilled": "Non facturée après la fin du contrat"
     },
     "governanceActions": {
       "view": "voir",

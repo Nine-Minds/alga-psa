@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Tydperk vir herhalende fakture"
+    },
+    "endedContractHold": {
+      "title": "Teruggehou: finale tydperke van beëindigde kontrakte",
+      "description": "Hierdie kontrakte het geëindig voordat hul laaste tydperk gefaktureer is. Stel ’n tydperk vry om dit by normale faktuurskepping in te sluit, of laat dit ongefaktureer.",
+      "columns": {
+        "client": "Kliënt",
+        "contract": "Kontrak",
+        "period": "Tydperk",
+        "estimate": "Skatting voor belasting",
+        "actions": "Aksies"
+      },
+      "calculatedAtGeneration": "Bereken tydens skepping",
+      "release": "Stel vry",
+      "leaveUnbilled": "Laat ongefaktureer",
+      "confirm": {
+        "title": "Laat hierdie tydperk ongefaktureer?",
+        "message": "{{client}}, {{period}} sal nie gefaktureer word nie. Jy kan dit nie hier ongedaan maak nie."
+      },
+      "errors": {
+        "load": "Kon nie die teruggehoue tydperke van beëindigde kontrakte laai nie. Verfris die bladsy.",
+        "save": "Kon nie die besluit stoor nie. Probeer asseblief weer.",
+        "notHeld": "Hierdie tydperk word nie meer teruggehou nie. Verfris die lys.",
+        "inactive": "Hierdie kontrak of kontraklyn is afgeskakel, dus kan die tydperk nie gefaktureer word nie. Aktiveer dit eers."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
       "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
       "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",
-      "stranded_advance_catch_up": "Inhaalperiode vir tyd wat aangeteken is nadat ’n vooruitfaktuur uitgereik is"
+      "stranded_advance_catch_up": "Inhaalperiode vir tyd wat aangeteken is nadat ’n vooruitfaktuur uitgereik is",
+      "ended_contract_period_held": "Teruggehou: kontrak het geëindig",
+      "ended_contract_period_released": "Vrygestel ná terughouding",
+      "ended_contract_period_left_unbilled": "Nie gefaktureer ná kontrakeinde nie"
     },
     "governanceActions": {
       "view": "bekyk",

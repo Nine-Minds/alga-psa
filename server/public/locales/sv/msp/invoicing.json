@@ -364,6 +364,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Period för återkommande faktura"
+    },
+    "endedContractHold": {
+      "title": "Pausade: sista perioderna för avslutade avtal",
+      "description": "Dessa avtal upphörde innan den sista perioden hade fakturerats. Släpp en period för att ta med den i den vanliga faktureringen, eller lämna den ofakturerad.",
+      "columns": {
+        "client": "Kund",
+        "contract": "Avtal",
+        "period": "Period",
+        "estimate": "Uppskattning före moms",
+        "actions": "Åtgärder"
+      },
+      "calculatedAtGeneration": "Beräknas vid fakturering",
+      "release": "Släpp",
+      "leaveUnbilled": "Fakturera inte",
+      "confirm": {
+        "title": "Lämna perioden ofakturerad?",
+        "message": "{{client}}, {{period}} kommer inte att faktureras. Du kan inte ångra detta här."
+      },
+      "errors": {
+        "load": "Det gick inte att läsa in de pausade perioderna för avslutade avtal. Uppdatera sidan.",
+        "save": "Det gick inte att spara beslutet. Försök igen.",
+        "notHeld": "Perioden är inte längre pausad. Uppdatera listan.",
+        "inactive": "Avtalet eller avtalsraden är avstängd, så perioden kan inte faktureras. Aktivera den först."
+      }
     }
   },
   "manualInvoices": {
@@ -779,7 +803,10 @@
       "initial_materialization": "Skapad utifrån källans intervall",
       "backfill_materialization": "Skapad vid efterhandskomplettering",
       "hourly_usage_arrears_repair": "Flyttad till efterskottsfakturering (tim- och förbrukningsrader faktureras i efterskott)",
-      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats"
+      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats",
+      "ended_contract_period_held": "Pausad: avtalet hade upphört",
+      "ended_contract_period_released": "Släppt efter paus",
+      "ended_contract_period_left_unbilled": "Ofakturerad efter att avtalet upphört"
     },
     "governanceActions": {
       "view": "visa",

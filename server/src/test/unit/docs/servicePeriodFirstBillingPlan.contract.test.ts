@@ -201,6 +201,10 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2027-0003958: the held final periods of ended contracts, their hold
+  // migration, and the DB suites that prove when a final period is billed.
+  'server/migrations/20270101120000_hold_ended_contract_final_periods.cjs',
+  'shared/billingClients/endedContractHold.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
   // engine can settle prorated coverage.
   'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',

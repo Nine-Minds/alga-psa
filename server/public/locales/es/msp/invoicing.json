@@ -401,6 +401,30 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Período de facturación recurrente"
+    },
+    "endedContractHold": {
+      "title": "En espera: últimos periodos de contratos finalizados",
+      "description": "Estos contratos finalizaron antes de que se facturara su último periodo. Libere un periodo para incluirlo en la generación normal de facturas o déjelo sin facturar.",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contrato",
+        "period": "Periodo",
+        "estimate": "Estimación sin impuestos",
+        "actions": "Acciones"
+      },
+      "calculatedAtGeneration": "Se calcula al generar",
+      "release": "Liberar",
+      "leaveUnbilled": "Dejar sin facturar",
+      "confirm": {
+        "title": "¿Dejar este periodo sin facturar?",
+        "message": "{{client}}, {{period}} no se facturará. No podrá deshacerlo aquí."
+      },
+      "errors": {
+        "load": "No se pudieron cargar los periodos en espera de contratos finalizados. Actualice la página.",
+        "save": "No se pudo guardar la decisión. Inténtelo de nuevo.",
+        "notHeld": "Este periodo ya no está en espera. Actualice la lista.",
+        "inactive": "Este contrato o línea de contrato está desactivado, por lo que el periodo no se puede facturar. Actívelo primero."
+      }
     }
   },
   "manualInvoices": {
@@ -816,7 +840,10 @@
       "initial_materialization": "Generado a partir de la cadencia fuente",
       "backfill_materialization": "Generado durante el relleno",
       "hourly_usage_arrears_repair": "Cambiado a facturación vencida (las líneas por hora y por uso se facturan a período vencido)",
-      "stranded_advance_catch_up": "Regularización del tiempo registrado después de emitir una factura anticipada"
+      "stranded_advance_catch_up": "Regularización del tiempo registrado después de emitir una factura anticipada",
+      "ended_contract_period_held": "En espera: el contrato había finalizado",
+      "ended_contract_period_released": "Liberado tras la espera",
+      "ended_contract_period_left_unbilled": "Sin facturar tras finalizar el contrato"
     },
     "governanceActions": {
       "view": "vista",
