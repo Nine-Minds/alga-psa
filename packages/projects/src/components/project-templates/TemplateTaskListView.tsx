@@ -666,7 +666,7 @@ export default function TemplateTaskListView({
                               }
                             }}
                           >
-                            <td className="py-list-row" colSpan={visibleColumnCount}>
+                            <td className="px-cell-x py-list-row" colSpan={visibleColumnCount}>
                               <div className="flex items-center gap-toolbar pl-indent">
                                 {isStatusExpanded ? (
                                   <ChevronDown className="h-3.5 w-3.5 text-gray-400" />

@@ -267,7 +267,7 @@ export function ExternalTaxBatchImportDashboard() {
         {/* Summary Card */}
         <div className="flex items-center justify-between p-tile bg-muted/50 rounded-lg">
           <div className="flex items-center gap-block">
-            <div className="p-inset bg-amber-100 rounded-full">
+            <div className="p-toolbar bg-amber-100 rounded-full">
               <Clock className="h-5 w-5 text-amber-600" />
             </div>
             <div>

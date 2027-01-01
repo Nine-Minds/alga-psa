@@ -213,10 +213,10 @@ export function UnitHistoryDialog({
           {detail.movements.length === 0 ? (
             <p className="text-sm text-gray-500">{t('stockUnits.noMovements', 'No movements yet')}</p>
           ) : (
-            <div className="space-y-block border-l border-gray-200 pl-inset-x">
+            <div className="space-y-block border-l border-gray-200 pl-indent">
               {detail.movements.map((movement) => (
                 <div key={movement.movement_id} className="relative">
-                  <div className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-gray-400" />
+                  <div className="absolute -left-[24.5px] top-1.5 h-2 w-2 rounded-full bg-gray-400" />
                   <div className="flex flex-wrap items-baseline justify-between gap-toolbar">
                     <div className="text-sm font-medium">{movement.movement_type}</div>
                     <div className="tabular-nums text-xs text-gray-500">

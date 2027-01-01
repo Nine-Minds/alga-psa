@@ -1126,7 +1126,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('phaseTaskCount', '({{count}} tasks)', { count: phase.tasks.length })}</span>
                     </Button>
                     {isExpanded && (
-                      <div className="px-inset-x pb-head">
+                      <div className="px-tile-x pb-head">
                         {phase.tasks.slice(0, MAX_LISTED_TASKS_PER_PHASE).map((task, index) => (
                           <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-toolbar py-fact pl-indent text-sm">
                             <span className="text-[rgb(var(--color-text-400))]">•</span>

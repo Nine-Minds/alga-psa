@@ -102,7 +102,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
 
   return (
     <div className="flex items-center gap-block p-inset rounded-lg bg-muted/40 border border-border/50">
-      <div className={`p-inset rounded-full bg-background ${iconClasses[variant]}`}>
+      <div className={`p-toolbar rounded-full bg-background ${iconClasses[variant]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div>

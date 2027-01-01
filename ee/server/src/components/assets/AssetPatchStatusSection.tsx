@@ -221,7 +221,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
             {/* Failed Patches */}
             {patchData.failedPatches > 0 && (
               <div className="flex items-start gap-block">
-                <div className="p-inset rounded-lg bg-red-500/15">
+                <div className="p-toolbar rounded-lg bg-red-500/15">
                   <AlertCircle className="h-4 w-4 text-red-600" />
                 </div>
                 <div>
@@ -234,7 +234,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
             {/* Last Scan */}
             <div className="flex items-start gap-block">
-              <div className="p-inset rounded-lg bg-gray-500/15">
+              <div className="p-toolbar rounded-lg bg-gray-500/15">
                 <Clock className="h-4 w-4 text-gray-600" />
               </div>
               <div>

@@ -484,7 +484,7 @@ export function AssetTimeline({
               })}
         </BentoTileEmpty>
       ) : (
-        <ul className="relative pl-indent">
+        <ul className="relative">
           <span
             className="absolute left-[7px] top-2 bottom-2 w-px bg-[rgb(var(--color-border-200))]"
             aria-hidden="true"
@@ -492,36 +492,38 @@ export function AssetTimeline({
           {visible.map((event) => {
             const Icon = event.icon;
             return (
-              <li key={event.id} className="relative pb-block last:pb-0 min-w-0">
+              <li key={event.id} className="relative flex gap-toolbar pb-block last:pb-0 min-w-0">
                 <span
-                  className="absolute -left-6 top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
+                  className="mt-title flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                   aria-hidden="true"
                 >
                   <Icon className={`h-2.5 w-2.5 ${BENTO_TONE_TEXT[event.tone]}`} />
                 </span>
-                <div className="flex items-baseline gap-toolbar min-w-0">
-                  {event.href ? (
-                    <a
-                      id={`${id}-link-${event.id}`}
-                      href={event.href}
-                      className="text-sm font-medium text-[rgb(var(--color-primary-600))] truncate min-w-0 hover:underline"
-                    >
-                      {event.title}
-                    </a>
-                  ) : (
-                    <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate min-w-0">
-                      {event.title}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-toolbar min-w-0">
+                    {event.href ? (
+                      <a
+                        id={`${id}-link-${event.id}`}
+                        href={event.href}
+                        className="text-sm font-medium text-[rgb(var(--color-primary-600))] truncate min-w-0 hover:underline"
+                      >
+                        {event.title}
+                      </a>
+                    ) : (
+                      <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate min-w-0">
+                        {event.title}
+                      </span>
+                    )}
+                    <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
+                      {formatEventAge(event.at, now, t, i18n?.language)}
                     </span>
-                  )}
-                  <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
-                    {formatEventAge(event.at, now, t, i18n?.language)}
-                  </span>
                 </div>
                 {event.detail || event.actor ? (
                   <div className="text-xs text-[rgb(var(--color-text-500))] truncate">
                     {[event.detail, event.actor].filter(Boolean).join(' · ')}
                   </div>
                 ) : null}
+                </div>
               </li>
             );
           })}

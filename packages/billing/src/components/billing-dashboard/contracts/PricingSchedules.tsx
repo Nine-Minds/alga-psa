@@ -331,16 +331,16 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                   </h4>
                   <div className="relative">
                     {/* Timeline line */}
-                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[rgb(var(--color-border-300))]" style={{ left: '10px' }}></div>
+                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[rgb(var(--color-border-300))]" style={{ left: '9px' }}></div>
 
                     {/* Timeline items */}
                     <div className="space-y-field">
                       {schedules.map((schedule, index) => (
-                        <div key={schedule.schedule_id} className="relative pl-indent">
+                        <div key={schedule.schedule_id} className="relative flex gap-toolbar">
                           {/* Timeline dot */}
-                          <div className="absolute w-5 h-5 rounded-full bg-blue-500 border-4 border-white" style={{ left: '1px', top: '1px' }}></div>
+                          <div className="w-5 h-5 shrink-0 rounded-full bg-blue-500 border-4 border-white"></div>
 
-                          <div className="bg-card p-card rounded border shadow-sm">
+                          <div className="min-w-0 flex-1 bg-card p-card rounded border shadow-sm">
                             <div className="flex justify-between items-start mb-head">
                               <div>
                                 <div className="text-sm font-medium">

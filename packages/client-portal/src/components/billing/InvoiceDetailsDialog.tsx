@@ -385,7 +385,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             data-automation-id={`invoice-line-item-${keyPrefix}-${idx}-component-${componentIdx}`}
             className="text-sm text-muted-foreground"
           >
-            <td className="px-cell-x py-list-row pl-cell-x">{renderBundleCell(cells.description, true)}</td>
+            <td className="px-cell-x py-list-row"><div className="pl-indent">{renderBundleCell(cells.description, true)}</div></td>
             <td className="px-cell-x py-list-row">{renderBundleCell(cells.quantity, false)}</td>
             <td className="px-cell-x py-list-row">{renderBundleCell(cells.unitPrice, false)}</td>
             <td className="px-cell-x py-list-row">{renderBundleCell(cells.total, false)}</td>

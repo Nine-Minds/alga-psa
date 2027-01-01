@@ -159,7 +159,7 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
             Under 18rem of card width the actions take their own line (~126px of
             name instead); wider cards keep the original single row. */}
         <div className="@container flex items-start gap-block">
-          <div className="flex-shrink-0 p-inset bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-toolbar bg-muted rounded-lg">
             {getDocumentIcon(document.mime_type)}
           </div>
           <div className="flex flex-1 min-w-0 flex-col gap-fact @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">

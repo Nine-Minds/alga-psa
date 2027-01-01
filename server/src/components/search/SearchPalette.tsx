@@ -208,8 +208,11 @@ export default function SearchPalette({
     <div className="px-tile-x py-list-row">
       {commandPalette}
       <Command shouldFilter={false} className="relative">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-icon" aria-hidden="true" />
+        <div
+          className="flex h-nav-item items-center gap-toolbar rounded-md border border-sidebar-text/20 bg-sidebar-text/5 px-inset-x focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-500/30"
+          onClick={() => inputRef.current?.focus()}
+        >
+          <Search className="h-4 w-4 shrink-0 text-sidebar-icon" aria-hidden="true" />
           <Command.Input
             ref={inputRef}
             id="app-search-input"
@@ -223,7 +226,7 @@ export default function SearchPalette({
             onValueChange={handleQueryChange}
             onKeyDown={handleInputKeyDown}
             placeholder={t('search.placeholder')}
-            className="app-sidebar-search-input h-nav-item w-full rounded-md border border-sidebar-text/20 bg-sidebar-text/5 py-list-row pl-indent pr-inset-x text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
+            className="app-sidebar-search-input h-full min-w-0 flex-1 bg-transparent text-sm text-sidebar-text outline-none"
           />
         </div>
         {isOpen && (

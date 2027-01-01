@@ -82,7 +82,7 @@ export default function KBReviewDashboard({
         <Card>
           <CardContent>
             <div className="flex items-center gap-block">
-              <div className="p-inset rounded-full bg-yellow-100 dark:bg-yellow-900/40">
+              <div className="p-field rounded-full bg-yellow-100 dark:bg-yellow-900/40">
                 <Clock className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
               </div>
               <div>
@@ -98,7 +98,7 @@ export default function KBReviewDashboard({
         <Card>
           <CardContent>
             <div className="flex items-center gap-block">
-              <div className="p-inset rounded-full bg-orange-100 dark:bg-orange-900/40">
+              <div className="p-field rounded-full bg-orange-100 dark:bg-orange-900/40">
                 <AlertCircle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
               </div>
               <div>

@@ -59,7 +59,7 @@ export default function PortalSwitchPrompt({
       <Card>
         <CardHeader className="text-center">
           <div className="flex justify-center mb-head">
-            <div className="rounded-full bg-warning/15 p-inset">
+            <div className="rounded-full bg-warning/15 p-field">
               <AlertCircle className="h-8 w-8 text-warning" />
             </div>
           </div>

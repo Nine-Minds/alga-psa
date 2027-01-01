@@ -846,11 +846,9 @@ const CategoriesSettings = (): React.JSX.Element => {
                         return (
                         <div 
                           key={category.id} 
-                          className={`flex items-center space-x-toolbar p-inset hover:bg-muted/30 border-b ${
-                            isSubcategory ? 'pl-indent' : ''
-                          }`}
+                          className="flex items-center space-x-toolbar p-inset hover:bg-muted/30 border-b"
                         >
-                          <div className="w-8">
+                          <div className={isSubcategory ? 'ml-indent w-8' : 'w-8'}>
                             <Checkbox
                               id={`select-category-${category.id}-checkbox`}
                               checked={selectedImportCategories.includes(category.id)}

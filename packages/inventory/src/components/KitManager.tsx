@@ -470,7 +470,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   }`}
                 >
                   <div className="flex min-w-0 items-start gap-block">
-                    <div className="chip-primary mt-title rounded-md p-inset">
+                    <div className="chip-primary mt-title rounded-md p-toolbar">
                       <Boxes className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">

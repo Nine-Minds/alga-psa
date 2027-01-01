@@ -987,7 +987,7 @@ export function FormBuilder({
               variant={notice.tone === 'success' ? 'success' : 'destructive'}
               className="shrink-0 rounded-none border-x-0 border-t-0 py-list-row pr-toolbar shadow-none"
             >
-              <AlertDescription className="flex items-center gap-toolbar pl-indent">
+              <AlertDescription className="flex items-center gap-toolbar">
                 <span className="min-w-0 flex-1">
                   {notice.message}
                   {notice.detail ? (

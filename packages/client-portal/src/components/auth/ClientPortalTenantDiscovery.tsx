@@ -69,7 +69,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
         <Card className="bg-white shadow-xl">
           <CardHeader className="space-y-fact">
             <div className="flex justify-center mb-head">
-              <div className="bg-success/10 rounded-full p-inset">
+              <div className="bg-success/10 rounded-full p-field">
                 <Mail className="w-8 h-8 text-success" />
               </div>
             </div>

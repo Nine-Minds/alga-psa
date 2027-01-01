@@ -1312,7 +1312,7 @@ export function BentoTimelineTile({
         <div
           role="group"
           aria-label={t('bento.timeline.replyVisibility', 'Reply visibility')}
-          className="inline-flex items-center gap-toolbar rounded-lg bg-[rgb(var(--color-border-100))] p-title text-xs font-medium"
+          className="inline-flex items-center gap-title rounded-lg bg-[rgb(var(--color-border-100))] p-title text-xs font-medium"
         >
           {(
             [

@@ -640,7 +640,7 @@ function MetricCard({ id, icon, label, value, helper }: MetricCardProps) {
   return (
     <Card className="p-card" {...withDataAutomationId({ id })}>
       <div className="flex items-center gap-block">
-        <div className="rounded-lg bg-gray-100 p-inset text-gray-600">{icon}</div>
+        <div className="rounded-lg bg-gray-100 p-toolbar text-gray-600">{icon}</div>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
           <p className="text-lg font-semibold text-gray-900">{value}</p>

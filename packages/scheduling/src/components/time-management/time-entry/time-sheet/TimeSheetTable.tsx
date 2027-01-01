@@ -418,51 +418,52 @@ export function TimeSheetTable({
                                         data-automation-id={`work-item-${workItem.work_item_id}`}
                                         data-automation-type="work-item-cell"
                                     >
-                                        <div className="flex flex-col pr-inset-x">
-                                            <span className="break-words whitespace-normal text-sm">
-                                                {workItem.type === 'ticket'
-                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
-                                                    : workItem.name
-                                                }
-                                            </span>
-                                            {workItem.type === 'project_task' && workItem.project_name && workItem.phase_name && (
-                                                <div className="text-xs text-gray-500 mt-title">
-                                                    {workItem.project_name} • {workItem.phase_name}
-                                                </div>
-                                            )}
-                                            {workItem.type === 'interaction' && workItem.client_name && (
-                                                <div className="text-xs text-gray-500 mt-title">
-                                                    {workItem.client_name}
-                                                    {workItem.contact_name && ` • ${workItem.contact_name}`}
-                                                </div>
-                                            )}
-                                            <div className="flex flex-wrap items-center gap-toolbar mt-fact">
-                                                <Badge className={` w-max ${
-                                                    workItem.type === 'ticket'
-                                                        ? 'chip-primary'
-                                                        : workItem.type === 'project_task'
-                                                            ? 'chip-secondary'
-                                                            : workItem.type === 'interaction'
-                                                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
-                                                }`}>
-                                                    {formatWorkItemType(workItem.type)}
-                                                </Badge>
-                                                {workItem.type === 'ticket' && workItem.master_ticket_id && (
-                                                    <Badge className="chip-primary w-max border-transparent">
-                                                        {workItem.master_ticket_number
-                                                            ? t('timeSheetTable.bundledTo', { defaultValue: 'Bundled → {{ticketNumber}}', ticketNumber: workItem.master_ticket_number })
-                                                            : t('timeSheetTable.bundled', { defaultValue: 'Bundled' })}
-                                                    </Badge>
+                                        <div className="flex items-center gap-toolbar">
+                                            <div className="flex min-w-0 flex-1 flex-col">
+                                                <span className="break-words whitespace-normal text-sm">
+                                                    {workItem.type === 'ticket'
+                                                        ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
+                                                        : workItem.name
+                                                    }
+                                                </span>
+                                                {workItem.type === 'project_task' && workItem.project_name && workItem.phase_name && (
+                                                    <div className="text-xs text-gray-500 mt-title">
+                                                        {workItem.project_name} • {workItem.phase_name}
+                                                    </div>
                                                 )}
-                                            </div>
+                                                {workItem.type === 'interaction' && workItem.client_name && (
+                                                    <div className="text-xs text-gray-500 mt-title">
+                                                        {workItem.client_name}
+                                                        {workItem.contact_name && ` • ${workItem.contact_name}`}
+                                                    </div>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-toolbar mt-fact">
+                                                    <Badge className={` w-max ${
+                                                        workItem.type === 'ticket'
+                                                            ? 'chip-primary'
+                                                            : workItem.type === 'project_task'
+                                                                ? 'chip-secondary'
+                                                                : workItem.type === 'interaction'
+                                                                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                                                                    : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
+                                                    }`}>
+                                                        {formatWorkItemType(workItem.type)}
+                                                    </Badge>
+                                                    {workItem.type === 'ticket' && workItem.master_ticket_id && (
+                                                        <Badge className="chip-primary w-max border-transparent">
+                                                            {workItem.master_ticket_number
+                                                                ? t('timeSheetTable.bundledTo', { defaultValue: 'Bundled → {{ticketNumber}}', ticketNumber: workItem.master_ticket_number })
+                                                                : t('timeSheetTable.bundled', { defaultValue: 'Bundled' })}
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                         </div>
                                         {isEditable && (
                                             <Button
                                                 id={`delete-workitem-${workItem.work_item_id}`}
                                                 variant="icon"
                                                 size="icon-xs"
-                                                className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 hover:opacity-100"
+                                                className="opacity-0 group-hover:opacity-100 hover:opacity-100"
                                                 title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete work item' })}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
@@ -473,6 +474,7 @@ export function TimeSheetTable({
                                                 <Trash className="h-4 w-4 text-gray-400 hover:text-red-500" />
                                             </Button>
                                         )}
+                                        </div>
                                     </td>
                                         {visibleDates.map((date): React.JSX.Element => {
                                             const dateKey = formatISO(date, { representation: 'date' });

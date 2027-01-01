@@ -208,11 +208,13 @@ const QuickStartCard = ({
         <p className="text-[11px] font-semibold tracking-[0.2em] text-slate-500">
           {t('onboarding.stepLabel', { defaultValue: 'STEP {{index}}', index })}
         </p>
-        <Badge variant={status.variant} size="sm" className="uppercase">
-          {status.label}
-        </Badge>
-        {/* The Hide button lies over this corner of the card. */}
-        <span aria-hidden className="w-16 shrink-0" />
+        <div className="flex items-center gap-toolbar">
+          <Badge variant={status.variant} size="sm" className="uppercase">
+            {status.label}
+          </Badge>
+          {/* The Hide button lies over this corner of the card. */}
+          <span aria-hidden className="w-[4.5rem] shrink-0" />
+        </div>
       </div>
 
       <div className="mt-block flex items-start gap-toolbar">

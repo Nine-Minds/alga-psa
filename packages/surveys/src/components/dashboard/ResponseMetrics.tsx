@@ -76,7 +76,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         <Card key={key} className="border-border-200 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium text-text-600">{label}</CardTitle>
-            <span className={`rounded-lg p-inset ${background} shadow-sm`}>
+            <span className={`rounded-lg p-toolbar ${background} shadow-sm`}>
               <Icon className={`h-5 w-5 ${tone}`} />
             </span>
           </CardHeader>

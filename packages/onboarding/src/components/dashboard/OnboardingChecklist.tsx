@@ -139,7 +139,7 @@ function StepItem({ step, onCtaClick }: StepItemProps) {
   return (
     <div className="rounded-lg border border-border bg-[rgb(var(--color-card))] p-card card-elevated">
       <div className="flex items-start gap-block">
-        <div className="rounded-full bg-primary-50 p-inset">
+        <div className="rounded-full bg-primary-50 p-toolbar">
           <Icon className="h-5 w-5 text-primary-700" />
         </div>
         <div className="flex-1 space-y-head">

@@ -375,7 +375,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Swapped-nav header: the mode's own name, then the way back out. */}
       {isSubMode && (
         <div
-          className={`px-inset-x pb-head transition-all duration-200 ease-out ${
+          className={`px-toolbar pb-head transition-all duration-200 ease-out ${
             isTransitioning
               ? transitionDirection === 'out'
                 ? 'opacity-0 translate-x-[-10px]'
@@ -387,7 +387,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <h2
               id="sidebar-mode-title"
               data-automation-id="sidebar-mode-title"
-              className="px-inset-x pt-fact pb-head text-base font-semibold text-sidebar-text truncate"
+              className="px-toolbar pt-fact pb-head text-base font-semibold text-sidebar-text truncate"
             >
               {modeTitle}
             </h2>

@@ -75,7 +75,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
 
   const filterStateControl = onFilterStateChange ? (
     <div
-      className="flex items-center gap-toolbar rounded-md bg-gray-100 dark:bg-[rgb(var(--color-border-100))] p-title"
+      className="flex items-center gap-title rounded-md bg-gray-100 dark:bg-[rgb(var(--color-border-100))] p-title"
       onMouseDown={(e) => e.preventDefault()}
     >
       {filterStateOptions.map((opt) => (

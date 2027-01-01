@@ -97,7 +97,7 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
       <DialogContent>
         <div>
             <div className="flex justify-center mb-head">
-              <div className="bg-[rgb(var(--color-primary-100))] p-inset rounded-full">
+              <div className="bg-[rgb(var(--color-primary-100))] p-field rounded-full">
                 <Lock className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
               </div>
             </div>

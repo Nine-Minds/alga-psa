@@ -2175,7 +2175,7 @@ function SummaryTile({ id, title, helper, value, icon, isLoading }: SummaryTileP
   return (
     <Card className="p-tile" {...withDataAutomationId({ id })}>
       <div className="flex items-center gap-block">
-        <div className="rounded-lg bg-gray-100 p-inset text-gray-700">
+        <div className="rounded-lg bg-gray-100 p-toolbar text-gray-700">
           {icon}
         </div>
         <div>

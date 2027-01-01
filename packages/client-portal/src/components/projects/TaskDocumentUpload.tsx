@@ -318,22 +318,21 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
           className="relative max-w-7xl max-h-[90vh] w-full mx-tile-x"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Close button */}
-          <button
-            className="absolute top-4 right-4 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-inset"
-            onClick={() => setShowPreviewModal(false)}
-          >
-            <X className="w-6 h-6" />
-          </button>
-
-          {/* Download button in modal */}
-          <button
-            className="absolute top-4 right-16 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-inset"
-            onClick={(e) => handleDownload(previewDocument, e)}
-            title={t('download', 'Download')}
-          >
-            <Download className="w-6 h-6" />
-          </button>
+          <div className="absolute top-4 right-4 z-10 flex gap-toolbar">
+            <button
+              className="rounded-full bg-black bg-opacity-50 p-toolbar text-white hover:text-gray-300"
+              onClick={(e) => handleDownload(previewDocument, e)}
+              title={t('download', 'Download')}
+            >
+              <Download className="w-6 h-6" />
+            </button>
+            <button
+              className="rounded-full bg-black bg-opacity-50 p-toolbar text-white hover:text-gray-300"
+              onClick={() => setShowPreviewModal(false)}
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
 
           {/* Content based on type */}
           {previewDocument.mime_type?.startsWith('image/') && (

@@ -38,7 +38,7 @@ const STAR_SIZE_CLASSES = {
 export function RatingDisplay({ rating, type, scale, size = 'md', className }: RatingDisplayProps) {
   if (type === 'stars') {
     return (
-      <div className={cn('flex items-center justify-center gap-toolbar flex-wrap', className)}>
+      <div className={cn('flex items-center justify-center gap-title flex-wrap', className)}>
         {Array.from({ length: scale }, (_, index) => {
           const starRating = index + 1;
           const isFilled = starRating <= rating;

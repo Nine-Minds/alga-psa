@@ -30,7 +30,7 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.questionDistributions.title', { defaultValue: 'Answers by question' })}
         </CardTitle>
-        <div className="rounded-lg bg-primary-500/10 p-inset shadow-sm">
+        <div className="rounded-lg bg-primary-500/10 p-toolbar shadow-sm">
           <ListChecks className="h-4 w-4 text-primary-500" />
         </div>
       </CardHeader>
