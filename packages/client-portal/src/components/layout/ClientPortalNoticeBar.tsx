@@ -72,9 +72,9 @@ export function ClientPortalNoticeBar({ notices }: ClientPortalNoticeBarProps) {
             key={notice.notice_id}
             id={`client-portal-notice-${notice.notice_id}`}
             variant={NOTICE_ALERT_VARIANT[notice.severity]}
-            className="rounded-none border-x-0 border-t-0 px-4 py-2 shadow-none [&>svg]:top-2.5"
+            className="rounded-none border-x-0 border-t-0 px-card-x py-list-row shadow-none [&>svg]:top-2.5"
           >
-            <AlertDescription className="flex min-h-7 items-center justify-between gap-4">
+            <AlertDescription className="flex min-h-control-xs items-center justify-between gap-toolbar">
               <span className="min-w-0">
                 <span className="sr-only">
                   {t(`notices.severity.${notice.severity}`, { defaultValue: notice.severity })}:{' '}
@@ -112,7 +112,7 @@ export function ClientPortalNoticeBar({ notices }: ClientPortalNoticeBarProps) {
         );
       })}
       {overflow > 0 ? (
-        <div className="flex justify-end border-b border-[rgb(var(--color-border-200))] px-4 py-1">
+        <div className="flex justify-end border-b border-[rgb(var(--color-border-200))] px-card-x py-fact">
           <Button
             id="client-portal-notice-toggle-button"
             type="button"
