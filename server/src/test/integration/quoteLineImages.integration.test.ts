@@ -561,8 +561,9 @@ describe('what a client sees', () => {
     actAs('portal');
     const liveImages = await portal.getClientQuoteImages(quoteId) as Record<string, string>;
     expect(liveImages[lineId]).toMatch(/^data:image\/jpeg;base64,/);
+    const shown = await portal.getClientQuoteById(quoteId) as { total_amount: number };
     const result = action === 'accept'
-      ? await portal.acceptClientQuote(quoteId)
+      ? await portal.acceptClientQuote(quoteId, [], Number(shown.total_amount))
       : await portal.rejectClientQuote(quoteId, 'Decision-time comment');
     const status = action === 'accept' ? 'accepted' : 'rejected';
     expect(result).toMatchObject({ status });

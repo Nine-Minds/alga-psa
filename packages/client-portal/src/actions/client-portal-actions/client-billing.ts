@@ -72,6 +72,15 @@ export type ClientBillingActionError =
 
 export type ClientBillingActionResult<T> = T | ClientBillingActionError;
 
+/** An accept refused because the total is not the one the client was shown. The quote is still open. */
+export type ClientQuoteTotalChanged = {
+  status: 'changed';
+  /** The open quote, with line taxes at today's rates and the MSP's stored selection. */
+  quote: ClientQuoteDetail;
+  /** Totals for the selection the client submitted. */
+  totals: Pick<ClientQuoteDetail, 'subtotal' | 'discount_total' | 'tax' | 'total_amount'>;
+};
+
 /**
  * Whole-day difference between two YYYY-MM-DD calendar dates (`to` minus
  * `from`). Computed via Date.UTC on the calendar components so it is host-
@@ -173,7 +182,7 @@ async function getAuthorizedClientQuote(
 }
 
 /** Maps a non-`decided` service result back to the portal's existing error shapes. */
-function quoteDecisionErrorFor(result: Exclude<QuoteDecisionResult, { status: 'decided' }>): ClientBillingActionError {
+function quoteDecisionErrorFor(result: Exclude<QuoteDecisionResult, { status: 'decided' | 'total_changed' }>): ClientBillingActionError {
   switch (result.status) {
     case 'forbidden':
       return result.reason === 'no_billing_permission'
@@ -563,6 +572,36 @@ async function projectClientDecidedQuote(trx: Knex.Transaction, tenant: string, 
     : projectClientQuoteDetail(quote);
 }
 
+/** The quote as the portal shows it. The caller has already authorized the user for it. */
+async function loadClientQuoteDetail(
+  trx: Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+): Promise<ClientQuoteDetail | null> {
+  const quote = await Quote.getById(trx, tenant, quoteId);
+  if (!quote) return null;
+
+  // Read-only: resolved per-row tax and the exact rate behind it, so the
+  // portal can preview optional-item toggles locally with the same math as
+  // the server (including discounts before tax). Only needed while the
+  // client can still change selections.
+  if (quote.status === 'sent' && quote.quote_items?.length) {
+    const taxByItemId = await resolveQuoteItemTaxesIfIncluded(trx, tenant, quoteId);
+    quote.quote_items = quote.quote_items.map((item) => {
+      const rowTax = taxByItemId.get(item.quote_item_id);
+      return rowTax
+        ? {
+            ...item,
+            tax_amount_if_included: rowTax.taxAmount,
+            tax_rate_if_included: rowTax.taxPercentage,
+          }
+        : item;
+    });
+  }
+
+  return projectClientDecidedQuote(trx, tenant, quote);
+}
+
 export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
@@ -599,30 +638,9 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         }
       }
 
-      const updatedQuote = await Quote.getById(trx, tenant, quoteId);
-      if (!updatedQuote) {
-        return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
-      }
-
-      // Read-only: resolved per-row tax and the exact rate behind it, so the
-      // portal can preview optional-item toggles locally with the same math as
-      // the server (including discounts before tax). Only needed while the
-      // client can still change selections.
-      if (updatedQuote.status === 'sent' && updatedQuote.quote_items?.length) {
-        const taxByItemId = await resolveQuoteItemTaxesIfIncluded(trx, tenant, quoteId);
-        updatedQuote.quote_items = updatedQuote.quote_items.map((item) => {
-          const rowTax = taxByItemId.get(item.quote_item_id);
-          return rowTax
-            ? {
-                ...item,
-                tax_amount_if_included: rowTax.taxAmount,
-                tax_rate_if_included: rowTax.taxPercentage,
-              }
-            : item;
-        });
-      }
-
-      return projectClientDecidedQuote(trx, tenant, updatedQuote);
+      const detail = await loadClientQuoteDetail(trx, tenant, quoteId);
+      return detail
+        ?? actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -660,9 +678,15 @@ export const acceptClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
-  selectedOptionalQuoteItemIds: string[] = []
-): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
+  selectedOptionalQuoteItemIds: string[],
+  shownTotalAmount: number
+): Promise<ClientBillingActionResult<ClientQuoteDetail | ClientQuoteTotalChanged>> => {
   const knex = await getConnection(tenant);
+
+  // Required: a caller must not skip the comparison by leaving the total out.
+  if (!Number.isSafeInteger(shownTotalAmount)) {
+    return actionError('Quote is no longer available. Refresh the quote before accepting it.', 'client-portal:errors.billing.quoteStaleAccept');
+  }
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -672,7 +696,13 @@ export const acceptClientQuote = withAuth(async (
         action: 'accept',
         actor: { kind: 'portal_user', userId: user.user_id },
         selections: { selectedOptionalQuoteItemIds: selectedOptionalQuoteItemIds },
+        expectedTotalAmount: shownTotalAmount,
       }, trx);
+      if (result.status === 'total_changed') {
+        const quote = await loadClientQuoteDetail(trx, tenant, quoteId);
+        if (!quote) throw new Error('Quote not found after a refused accept');
+        return { status: 'changed' as const, quote, totals: result.totals };
+      }
       if (result.status !== 'decided') {
         return quoteDecisionErrorFor(result);
       }
@@ -711,6 +741,8 @@ export const rejectClientQuote = withAuth(async (
         actor: { kind: 'portal_user', userId: user.user_id },
         comment: trimmedReason,
       }, trx);
+      // Only an accept compares totals.
+      if (result.status === 'total_changed') throw new Error('Unexpected total comparison on reject');
       if (result.status !== 'decided') {
         return quoteDecisionErrorFor(result);
       }

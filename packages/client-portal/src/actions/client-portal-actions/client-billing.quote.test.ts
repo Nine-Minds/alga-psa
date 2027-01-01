@@ -460,7 +460,7 @@ describe('client quote billing actions', () => {
   it('T098: acceptClientQuote persists exactly the given selection, updates totals and records the activity', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', []);
+    const acceptedQuote = await acceptClientQuote('quote-1', [], 15000);
 
     expect(acceptedQuote.status).toBe('accepted');
     expect(quoteStore['quote-1'].accepted_by).toBe('portal-user-1');
@@ -493,7 +493,7 @@ describe('client quote billing actions', () => {
   it('T098a: accepting with the optional item selected keeps it and records it as selected', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional']);
+    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000);
 
     expect(acceptedQuote.status).toBe('accepted');
     expect(acceptedQuote.total_amount).toBe(20000);
@@ -509,6 +509,49 @@ describe('client quote billing actions', () => {
         },
       })
     );
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['NaN', Number.NaN],
+    ['fractional', 20000.5],
+  ])('refuses a %s shown total without writing anything', async (_label, shown) => {
+    const { acceptClientQuote } = await import('./client-billing');
+
+    await expect(acceptClientQuote('quote-1', [], shown as number)).resolves.toEqual({
+      actionError: 'Quote is no longer available. Refresh the quote before accepting it.',
+      messageKey: 'client-portal:errors.billing.quoteStaleAccept',
+    });
+    expect(quoteItemUpdateLog).toEqual([]);
+    expect(recalculateQuoteFinancialsMock).not.toHaveBeenCalled();
+    expect(updateIfStatusMock).not.toHaveBeenCalled();
+    expect(quoteDecisionInsertLog).toEqual([]);
+    expect(quoteActivityLog).toEqual([]);
+  });
+
+  it('returns only allowed quote fields when the total changed', async () => {
+    Object.assign(quoteStore['quote-1'], {
+      cost: 100, internal_notes: 'margin is thin', created_by: 'staff-1', updated_by: 'staff-2',
+    });
+    Object.assign(quoteStore['quote-1'].quote_items[0], { cost: 50, created_by: 'staff-1' });
+    const { acceptClientQuote } = await import('./client-billing');
+    const { CLIENT_QUOTE_DETAIL_FIELDS, CLIENT_QUOTE_ITEM_FIELDS } = await import('./clientQuoteProjection');
+
+    const result: any = await acceptClientQuote('quote-1', [], 19000);
+
+    expect(Object.keys(result).sort()).toEqual(['quote', 'status', 'totals']);
+    expect(result.status).toBe('changed');
+    expect(result.totals).toEqual({ subtotal: 15000, discount_total: 0, tax: 0, total_amount: 15000 });
+    const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items'];
+    expect(Object.keys(result.quote).filter((key) => !allowed.includes(key))).toEqual([]);
+    for (const item of result.quote.quote_items) {
+      expect(Object.keys(item).filter((key) => !(CLIENT_QUOTE_ITEM_FIELDS as readonly string[]).includes(key))).toEqual([]);
+    }
+    // The MSP's selection is back, and nothing was decided.
+    expect(quoteStore['quote-1'].quote_items[1].is_selected).toBe(true);
+    expect(quoteStore['quote-1'].status).toBe('sent');
+    expect(quoteDecisionInsertLog).toEqual([]);
+    expect(quoteActivityLog).toEqual([]);
   });
 
   it('T100: rejectClientQuote requires a comment and stores rejection metadata', async () => {
@@ -538,7 +581,7 @@ describe('client quote billing actions', () => {
   it('golden: portal accept writes the exact pre-refactor activity, calls the hook once, and audits method=portal', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional']);
+    const acceptedQuote = await acceptClientQuote('quote-1', ['item-optional'], 20000);
 
     expect(quoteActivityLog).toEqual([
       {
@@ -596,16 +639,16 @@ describe('client quote billing actions', () => {
   it('golden: a decided or foreign quote writes nothing and keeps the portal error strings', async () => {
     const { acceptClientQuote } = await import('./client-billing');
 
-    await expect(acceptClientQuote('quote-2', [])).resolves.toEqual({
+    await expect(acceptClientQuote('quote-2', [], 12000)).resolves.toEqual({
       actionError: 'Quote is not in a valid state for this action',
       messageKey: 'client-portal:errors.billing.quoteInvalidState',
     });
-    await expect(acceptClientQuote('quote-other-client', [])).resolves.toEqual({
+    await expect(acceptClientQuote('quote-other-client', [], 20000)).resolves.toEqual({
       actionError: 'Quote not found or access denied',
       messageKey: 'client-portal:errors.billing.quoteNotFound',
     });
     billingPermissionGranted = false;
-    await expect(acceptClientQuote('quote-1', [])).resolves.toEqual({
+    await expect(acceptClientQuote('quote-1', [], 20000)).resolves.toEqual({
       permissionError: 'Unauthorized to access quote data',
       messageKey: 'client-portal:errors.access.quoteData',
     });
@@ -655,7 +698,7 @@ describe('client quote billing actions', () => {
     quoteStore['quote-1'].status = 'expired';
     const { acceptClientQuote, rejectClientQuote } = await import('./client-billing');
 
-    await expect(acceptClientQuote('quote-1', ['item-optional'])).resolves.toEqual({
+    await expect(acceptClientQuote('quote-1', ['item-optional'], 20000)).resolves.toEqual({
       actionError: 'Quote is not in a valid state for this action',
       messageKey: 'client-portal:errors.billing.quoteInvalidState',
     });
@@ -906,7 +949,7 @@ describe('client quote billing actions', () => {
 
     it.each([
       ['getClientQuoteById', (actions: any) => actions.getClientQuoteById('quote-1')],
-      ['acceptClientQuote', (actions: any) => actions.acceptClientQuote('quote-1', ['item-optional'])],
+      ['acceptClientQuote', (actions: any) => actions.acceptClientQuote('quote-1', ['item-optional'], 20000)],
       ['rejectClientQuote', (actions: any) => actions.rejectClientQuote('quote-1', 'Not now')],
     ])('%s returns only the allow-listed quote and line fields', async (_name, run) => {
       const payload = await run(await import('./client-billing'));

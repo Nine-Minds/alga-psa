@@ -293,7 +293,11 @@
       "validUntil": "Geldig tot",
       "loadFailed": "Kon nie die kwotasiebesonderhede laai nie. U het moontlik nie toegang tot hierdie kwotasie nie.",
       "acceptFailed": "Kon nie die kwotasie aanvaar nie. Probeer weer.",
-      "rejectFailed": "Kon nie die kwotasie afkeur nie. Probeer weer."
+      "rejectFailed": "Kon nie die kwotasie afkeur nie. Probeer weer.",
+      "totalChanged": {
+        "title": "Die totaal het verander",
+        "body": "Die totaal het van {{previous}} na {{total}} verander. Hierdie kwotasie is nie aanvaar nie. Om dit teen die nuwe totaal te aanvaar, kies weer Aanvaar kwotasie."
+      }
     },
     "publicDecision": {
       "accepted": {

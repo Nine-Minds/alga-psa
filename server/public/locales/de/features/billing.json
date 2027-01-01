@@ -293,7 +293,11 @@
       "validUntil": "Gültig bis",
       "loadFailed": "Angebotsdetails konnten nicht geladen werden. Möglicherweise haben Sie keinen Zugriff auf dieses Angebot.",
       "acceptFailed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
-      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut."
+      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.",
+      "totalChanged": {
+        "title": "Der Gesamtbetrag hat sich geändert",
+        "body": "Der Gesamtbetrag hat sich von {{previous}} auf {{total}} geändert. Dieses Angebot wurde nicht angenommen. Um es zum neuen Gesamtbetrag anzunehmen, wählen Sie erneut Angebot annehmen."
+      }
     },
     "publicDecision": {
       "accepted": {

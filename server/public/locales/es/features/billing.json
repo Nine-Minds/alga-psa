@@ -293,7 +293,11 @@
       "validUntil": "Válido hasta",
       "loadFailed": "No se pudieron cargar los detalles de la cotización. Es posible que no tenga acceso a esta cotización.",
       "acceptFailed": "No se pudo aceptar la cotización. Inténtelo de nuevo.",
-      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo."
+      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo.",
+      "totalChanged": {
+        "title": "El total ha cambiado",
+        "body": "El total cambió de {{previous}} a {{total}}. Esta cotización no se ha aceptado. Para aceptarla con el nuevo total, vuelva a seleccionar Aceptar cotización."
+      }
     },
     "publicDecision": {
       "accepted": {
