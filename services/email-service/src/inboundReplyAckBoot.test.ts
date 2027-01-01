@@ -1,52 +1,40 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerInboundReplyAckAtBoot } from './inboundReplyAckBoot';
 
-const m = vi.hoisted(() => ({ register: vi.fn(), error: vi.fn(), loads: vi.fn() }));
+const m = vi.hoisted(() => ({ register: vi.fn(), error: vi.fn() }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: { error: m.error, info: vi.fn(), warn: vi.fn() } }));
 
-// The entry is named as the emitted `.js`; the EE build puts that file beside the worker.
-const ENTRY = '../../../ee/server/src/services/email/inboundReplyAcknowledgementRegistration.js';
+// The emitted `.js` entry exists only in the EE image, where verify-email-conversation-runtime.mjs loads it.
+const loadEntry = vi.fn(async () => ({ registerInboundReplyAcknowledgementRuntime: m.register }));
 
 describe('inbound reply acknowledgment boot', () => {
   beforeEach(() => {
-    vi.resetModules();
     m.register.mockReset();
     m.error.mockClear();
-    m.loads.mockClear();
+    loadEntry.mockClear();
   });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.doUnmock(ENTRY);
-  });
-
-  const mockEntry = () => vi.doMock(ENTRY, () => {
-    m.loads();
-    return { registerInboundReplyAcknowledgementRuntime: m.register };
-  });
+  afterEach(() => vi.unstubAllEnvs());
 
   it.each(['ee', 'enterprise'])('registers the check when EDITION is %s', async (edition) => {
     vi.stubEnv('EDITION', edition);
-    mockEntry();
-    await registerInboundReplyAckAtBoot();
+    await registerInboundReplyAckAtBoot(loadEntry);
     expect(m.register).toHaveBeenCalledOnce();
     expect(m.error).not.toHaveBeenCalled();
   });
 
   it('logs and keeps booting when the registration fails', async () => {
     vi.stubEnv('EDITION', 'enterprise');
-    mockEntry();
     m.register.mockImplementation(() => { throw new Error('cannot load'); });
-    await expect(registerInboundReplyAckAtBoot()).resolves.toBeUndefined();
+    await expect(registerInboundReplyAckAtBoot(loadEntry)).resolves.toBeUndefined();
     expect(m.error).toHaveBeenCalledWith(
-      'Failed to register the inbound reply acknowledgment check:', expect.any(Error),
+      'Failed to register the inbound reply acknowledgment check:', new Error('cannot load'),
     );
   });
 
   it('never loads the entry in CE', async () => {
     vi.stubEnv('EDITION', 'community');
-    mockEntry();
-    await registerInboundReplyAckAtBoot();
-    expect(m.loads).not.toHaveBeenCalled();
+    await registerInboundReplyAckAtBoot(loadEntry);
+    expect(loadEntry).not.toHaveBeenCalled();
   });
 });
