@@ -112,6 +112,11 @@ export class DroppedReferenceCollector {
     return undefined;
   }
 
+  /** Adds references dropped before client-side sanitization (e.g. during migration). */
+  add(entries: readonly ListViewDroppedReference[]): void {
+    for (const { field, count } of entries) this.record(field, count);
+  }
+
   /** Records references a caller dropped itself (e.g. predicate clauses). */
   recordDropped(field: string, count: number) {
     this.record(field, count);
