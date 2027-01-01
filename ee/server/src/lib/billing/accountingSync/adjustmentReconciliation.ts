@@ -816,6 +816,7 @@ async function deliverStep(
   verifyCompletedSteps?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmPreWriteEvidence | undefined>,
   completedRecords: AdjustmentAccountingRemoteRecord[] = [],
   readApplicationEconomics?: (conn: Knex) => Promise<Expected | undefined>,
+  drawnInvoiceId?: string,
 ): Promise<Outcome | 'delivered' | undefined> {
   if (!await previousAttemptMatches(knex, op, request)) {
     return { state: 'review', reason: 'accounting_attempt_prerequisite_changed' };
@@ -858,6 +859,12 @@ async function deliverStep(
       if (await quarantineRecoveredClaims(trx, op, completedRecords, token) !== 'clear') return;
       const row = await lockedRow(trx, op);
       if (!row.leased || row.lease_token !== token || row.revision !== token) return;
+      // A void of the drawing invoice locks this row. It either commits first,
+      // and the recheck sees it, or waits and then sees this intent.
+      if (drawnInvoiceId) {
+        await tenantDb(trx, op.tenant).table('invoices')
+          .where({ invoice_id: drawnInvoiceId }).forUpdate().first('invoice_id');
+      }
       if (!await recheck(trx)) return 'accounting_scope_changed_before_write';
       if (await stepMappings(trx, request).forUpdate().first()) return 'mapped_remote_record_missing';
       // A poll can file a deletion while the lookup is in flight.
@@ -1248,7 +1255,8 @@ async function processOperation(
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), prepareRecheck,
       next.linkedCreditNoteId, next.step === 'credit_application' ? completedCreditBalance(op, work, records) : undefined,
       credit => verifyCompletedObservations(scope.knex, op, provider, binding, work, records, waiting, credit), records,
-      next.step === 'credit_application' ? conn => readStageEconomics(conn, op, work, waiting) : undefined);
+      next.step === 'credit_application' ? conn => readStageEconomics(conn, op, work, waiting) : undefined,
+      next.step === 'credit_application' ? next.targetInvoiceId : undefined);
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };

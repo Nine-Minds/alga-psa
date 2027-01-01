@@ -312,12 +312,15 @@ function creditRestorations(conn: Knex, tenant: string, invoiceId: string, trans
 }
 
 /**
- * Voiding an invoice first would leave its credit applied against a voided
- * document, so the provider void waits until every returned draw that reached
- * the provider has been restored there. Draws that never did cannot block it.
+ * The credit draws on an invoice that are, or may be, recorded in a provider and
+ * have no saved restoration there, whether or not Alga has reversed them. Without
+ * a destination this covers every connection the tenant has delivered to.
  */
-export async function findInvoiceVoidHold(scope: AdjustmentSyncScope, invoiceId: string): Promise<string | undefined> {
-  const db = tenantDb(scope.knex, scope.tenantId);
+async function* drawsHeldByProvider(
+  conn: Knex, tenant: string, invoiceId: string,
+  destination?: { adapter_type: string; target_realm: string },
+) {
+  const db = tenantDb(conn, tenant);
   const draws = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .where({ effect_kind: 'credit_application' })
     .whereIn('credit_allocation_id', db.table('credit_allocations').where({ invoice_id: invoiceId }).select('allocation_id'));
@@ -325,13 +328,34 @@ export async function findInvoiceVoidHold(scope: AdjustmentSyncScope, invoiceId:
     const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
       .where({ leg_id: draw.leg_id, effect_kind: 'credit_issuance' }).first();
     const owner = issuance && await db.table<AccountingSyncOperation>('accounting_sync_operations').where({
-      algapay_effect_id: issuance.effect_id, operation: 'algapay_spendable_credit',
-      adapter_type: scope.adapterType, target_realm: scope.targetRealm,
+      ...destination, algapay_effect_id: issuance.effect_id, operation: 'algapay_spendable_credit',
     }).first();
-    if (!owner || !await creditRestorations(scope.knex, scope.tenantId, invoiceId, draw.transaction_id).first('transaction_id')) continue;
+    if (!owner) continue;
     const restored = await db.table('algapay_accounting_steps')
       .where({ op_id: owner.op_id, effect_id: draw.effect_id, step: 'credit_restoration' }).first('reference');
-    if (restored || !await drawReachedProvider(scope.knex, scope.tenantId, owner.op_id, draw.effect_id)) continue;
+    if (restored || !await drawReachedProvider(conn, tenant, owner.op_id, draw.effect_id)) continue;
+    yield { draw, owner };
+  }
+}
+
+/**
+ * Whether unlinking the invoice would strand credit a provider still holds
+ * against it. Only a normal void can return that credit.
+ */
+export async function hasCreditDrawInAccounting(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  return !(await drawsHeldByProvider(conn, tenant, invoiceId).next()).done;
+}
+
+/**
+ * Voiding an invoice first would leave its credit applied against a voided
+ * document, so the provider void waits until every returned draw that reached
+ * the provider has been restored there. Draws that never did cannot block it.
+ */
+export async function findInvoiceVoidHold(scope: AdjustmentSyncScope, invoiceId: string): Promise<string | undefined> {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const destination = { adapter_type: scope.adapterType, target_realm: scope.targetRealm };
+  for await (const { draw, owner } of drawsHeldByProvider(scope.knex, scope.tenantId, invoiceId, destination)) {
+    if (!await creditRestorations(scope.knex, scope.tenantId, invoiceId, draw.transaction_id).first('transaction_id')) continue;
     const row = await db.table('algapay_accounting_reconciliations').where({ op_id: owner.op_id }).first('state', 'reason');
     return 'Waiting for the AlgaPay credit drawn on this invoice to be returned in accounting before voiding it' +
       (row?.state === 'review' || row?.state === 'blocked' ? ` (${row.state}: ${row.reason})` : '');

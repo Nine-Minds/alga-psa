@@ -108,7 +108,8 @@ import { fileURLToPath } from 'node:url';
 import {
   finalizeInvoiceWithKnex, hardDeleteInvoice, unfinalizeInvoice,
 } from '@alga-psa/billing/actions/invoiceModification';
-import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { voidInvoice, voidInvoiceInAlgaOnly } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { findAdjustmentVoidHold, hasAdjustmentCreditInAccounting } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import {
   expectRecordRefundRefused, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused,
@@ -252,6 +253,7 @@ function reportS20Evidence(scenario: string, records: object) {
 afterEach(() => {
   for (const restore of restoreQboClient.splice(0)) restore();
   vi.unstubAllEnvs();
+  actionContext.db = null;
 });
 
 vi.mock('@alga-psa/auth', async (importOriginal) => {
@@ -3199,6 +3201,38 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     return targetInvoiceId;
   }
 
+  /** "Void in AlgaPSA only", as the staff action runs it in Enterprise. */
+  function voidAlgaOnly(f: { tenant: string; user: IUserWithRoles }, invoiceId: string) {
+    vi.stubEnv('EDITION', 'ee');
+    Object.assign(actionContext, { db, tenant: f.tenant, actor: f.user.user_id });
+    return voidInvoiceInAlgaOnly(invoiceId, 'Wrongly linked');
+  }
+
+  /** Everything an Alga-only void writes: invoice, credit, mappings and queued work. */
+  async function voidableState(tenant: string) {
+    const rows = (table: string, key: string) => db(table).where({ tenant }).orderBy(key);
+    return {
+      invoices: await rows('invoices', 'invoice_id'),
+      transactions: await rows('transactions', 'transaction_id'),
+      credits: await rows('credit_tracking', 'credit_id'),
+      allocations: await rows('credit_allocations', 'allocation_id'),
+      mappings: await rows('tenant_external_entity_mappings', 'id'),
+      operations: await rows('accounting_sync_operations', 'op_id'),
+    };
+  }
+
+  async function expectAlgaOnlyVoidRefused(f: { tenant: string; user: IUserWithRoles }, invoiceId: string) {
+    const before = await voidableState(f.tenant);
+    expect(await voidAlgaOnly(f, invoiceId)).toMatchObject({
+      success: false, messageKey: 'msp/invoicing:errors.void.algaPayCreditInAccounting',
+    });
+    expect(await voidableState(f.tenant)).toEqual(before);
+    actionContext.db = null;
+  }
+
+  const invoiceStatus = async (tenant: string, invoiceId: string) =>
+    (await db('invoices').where({ tenant, invoice_id: invoiceId }).first('status')).status as string;
+
   /**
    * The real QuickBooks adapter behind the real reconciliation engine, with the
    * stateful simulator as the company file.
@@ -3749,6 +3783,105 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(f.balance('Invoice', again.remoteId)).toBe(450);
       expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
     }, 120_000);
+
+  it('S23 refuses an AlgaPSA-only void until the delivered draw is restored in QuickBooks', async () => {
+    const f = await syncedDraw();
+    await expectAlgaOnlyVoidRefused(f, f.next.invoiceId);
+
+    // Reversed in Alga, but QuickBooks still holds the application.
+    await f.reverse(f.next.invoiceId);
+    await expectAlgaOnlyVoidRefused(f, f.next.invoiceId);
+
+    await f.cycle();
+    expect(f.balance('CreditMemo', f.memo.Id)).toBe(50);
+    expect(await voidAlgaOnly(f, f.next.invoiceId)).toEqual({ success: true });
+    expect(await invoiceStatus(f.tenant, f.next.invoiceId)).toBe('cancelled');
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+  }, 120_000);
+
+  it('S23 refuses an AlgaPSA-only void while a draw write was started and never resolved', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+    const sim = f.sim as unknown as { createEntity(type: string, data: unknown): unknown };
+    const real = sim.createEntity.bind(f.sim);
+    vi.spyOn(sim, 'createEntity').mockImplementation((type, data) => {
+      if (type === 'Payment') throw new Error('QuickBooks timed out');
+      return real(type, data);
+    });
+    await f.run();
+    const where = { tenant: f.tenant, op_id: f.credit.op_id };
+    expect((await db('algapay_accounting_evidence').where({ ...where, kind: 'write_started' }))
+      .filter(row => row.evidence.step === 'credit_application')).toHaveLength(1);
+    expect(await db('algapay_accounting_steps').where({ ...where, step: 'credit_application' })).toEqual([]);
+    expect(await db('tenant_external_entity_mappings')
+      .where({ tenant: f.tenant, alga_entity_type: 'algapay_credit_application' })).toEqual([]);
+
+    await expectAlgaOnlyVoidRefused(f, next.invoiceId);
+  }, 120_000);
+
+  it('S23 allows an AlgaPSA-only void for a draw that never reached QuickBooks, whatever another tenant holds', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+    const draw = await db('algapay_adjustment_effects')
+      .where({ tenant: f.tenant, effect_kind: 'credit_application' }).first('effect_id');
+    const other = await createTenant(db, 'Unrelated tenant');
+    await new SyncMappingLedger(db, other, 'quickbooks_online').insert({
+      algaEntityType: 'algapay_credit_application', algaEntityId: draw.effect_id,
+      externalEntityId: 'foreign-payment', targetRealm: 'company-a',
+    });
+    const plain = await createInvoice(f.tenant, { totalAmount: 10000 });
+
+    expect(await voidAlgaOnly(f, next.invoiceId)).toEqual({ success: true });
+    expect(await voidAlgaOnly(f, plain.invoiceId)).toEqual({ success: true });
+    expect(await invoiceStatus(f.tenant, next.invoiceId)).toBe('cancelled');
+    actionContext.db = null;
+
+    // The returned credit is not applied in QuickBooks afterwards.
+    await f.run();
+    expect(f.written('Payment')).toHaveLength(0);
+  }, 120_000);
+
+  it('S23 keeps another tenant out of the delivered-draw check', async () => {
+    const f = await syncedDraw();
+    const other = await createTenant(db, 'Unrelated tenant');
+    expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, f.tenant, f.next.invoiceId))).toBe(true);
+    expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, other, f.next.invoiceId))).toBe(false);
+  }, 120_000);
+
+  it('S23 writes no draw when the invoice is voided while the worker is about to record intent', async () => {
+    vi.stubEnv('EDITION', 'ee');
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+
+    // A void holds the invoice row, has already seen no draw, and has not committed.
+    let delivery: Promise<unknown> | undefined;
+    let finished = false;
+    await db.transaction(async trx => {
+      const invoice = await trx('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).forUpdate().first();
+      expect(await hasAdjustmentCreditInAccounting(trx, f.tenant, next.invoiceId)).toBe(false);
+      delivery = f.run().finally(() => { finished = true; });
+      // The worker either waits on the held row or, unguarded, writes and finishes.
+      await vi.waitFor(async () => {
+        if (finished) return;
+        const { rows } = await db.raw(`SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        expect(rows[0].waiting).toBeGreaterThan(0);
+      }, { timeout: 30_000, interval: 100 });
+      expect(await voidInvoiceLocally(trx, f.tenant, {
+        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+      })).toEqual({ ok: true });
+    });
+    await delivery;
+    await f.run();
+
+    expect(f.written('Payment')).toHaveLength(0);
+    expect((await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_started' }))
+      .filter(row => row.evidence.step === 'credit_application')).toEqual([]);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+  }, 120_000);
 
   it('T025 recovers a committed remote write after losing the worker and serializes repair before importing its echo', async () => {
     const f = await reconciliationFixture('split');
@@ -9531,6 +9664,35 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }).first('sync_status')).toMatchObject({ sync_status: 'voided' });
       expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
       expect(await accountingWrites()).toEqual(written);
+    }, 120_000);
+
+    it('holds and refuses for a Xero-owned draw while the queued Xero void stays unsupported', async () => {
+      const f = await fixture();
+      const next = await f.draw();
+      await f.settle();
+      vi.stubEnv('EDITION', 'ee');
+      const hold = () => findAdjustmentVoidHold(f.scope, next.invoiceId);
+      await expectAlgaOnlyVoidRefused(f, next.invoiceId);
+      // The sync hold concerns returned draws only, and nothing is returned yet.
+      expect(await hold()).toBeUndefined();
+
+      await db.transaction(async trx => {
+        await reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture');
+        await trx('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).update({ status: 'cancelled' });
+      });
+      expect(await hold()).toContain('AlgaPay credit drawn on this invoice');
+
+      await new SyncOperationsRepository(db).enqueue({
+        tenant: f.tenant, adapterType: 'xero', targetRealm: REALM, operation: 'void_invoice',
+        algaEntityType: 'invoice', algaEntityId: next.invoiceId,
+      });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded' });
+      expect(await db('accounting_sync_operations').where({ tenant: f.tenant, operation: 'void_invoice' }).first())
+        .toMatchObject({ status: 'failed', last_error: expect.stringContaining('does not support invoice void') });
+
+      await f.settle();
+      expect(await hold()).toBeUndefined();
+      expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, f.tenant, next.invoiceId))).toBe(false);
     }, 120_000);
 
     it('converges when Xero accepts each kind of write and the response is lost', async () => {

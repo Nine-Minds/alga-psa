@@ -56,7 +56,9 @@ The test creates a disposable database and runs the billing migrations before in
 - A void made by a person stays in review until the local draw is also reversed. It then counts as the restoration, because the books already hold that state.
 - Lookups query by `CustomerRef` and match `[alga-ref:<reference>]` in `PrivateNote`.
 - Voiding an invoice that drew refund credit: the queued `void_invoice` stays pending until every draw that reached QuickBooks has been restored there. A voided invoice mapping still identifies the invoice for those draws. A draw that was returned before anything was written books nothing.
-- "Void in AlgaPSA only" on such an invoice is unresolved: the application Payment stays applied in QuickBooks and the operation stays in review. It needs a product decision.
+- "Void in AlgaPSA only" is refused while a draw on the invoice is, or may be, in QuickBooks or Xero and has no saved restoration there (`hasCreditDrawInAccounting`, which shares its walk over the draws with the sync void hold). It runs under the invoice row lock, and a failed check aborts the void. Draws that never reached a provider do not block. The normal void and the external void applier are unaffected.
+- The worker locks the drawing invoice before it records intent to apply a draw, so a void in flight either commits first and stops the write, or waits and then sees the intent.
+- A voided invoice still identifies itself to a draw that is, or may be, recorded against it (`drawReachedProvider`).
 - Repayment correction is `blocked / unsupported_accounting_step` (S24).
 - QBO cannot condition a Payment on memo or invoice SyncTokens. The provider re-reads both immediately before writing, uses `requestid` and relies on read-back. The window between the read and the write remains.
 - Inbound polling decides whether a self-applied zero-total Payment spends an AlgaPay credit from local records (the memo's marker in the change set, else the tenant and realm `algapay_adjustment_effect` mapping). It reads the CreditMemo from QuickBooks only while a spendable-credit operation for that realm has no mapping.

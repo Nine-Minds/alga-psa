@@ -3888,7 +3888,8 @@
       "activeAttemptReservation": "Une tentative d’encaissement AlgaPay est en cours pour cette facture. Attendez qu’elle soit terminée et rapprochée avant d’annuler la facture.",
       "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture.",
       "linkedRefundNote": "Cet avoir enregistre une correction de remboursement AlgaPay. Il ne peut pas être annulé, supprimé, définalisé ni modifié.",
-      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois."
+      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois.",
+      "algaPayCreditInAccounting": "Cette facture a utilisé un crédit AlgaPay qui est, ou peut être, enregistré dans votre système comptable. Elle ne peut donc pas être annulée uniquement dans AlgaPSA. Annulez-la dans les deux systèmes : utilisez l’annulation normale, qui restitue le crédit en comptabilité. Si votre système comptable est Xero, annulez ensuite vous-même la facture dans Xero, une fois le crédit restitué."
     },
     "reversePayment": {
       "permissionDenied": "Accès refusé : l’annulation des paiements de factures nécessite l’autorisation de paiement de facture.",

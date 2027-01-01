@@ -3946,7 +3946,8 @@
       "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
       "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem.",
       "linkedRefundNote": "Ta faktura korygująca dokumentuje korektę zwrotu AlgaPay. Nie można jej anulować, usunąć, cofnąć jej zatwierdzenia ani zmienić.",
-      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu."
+      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu.",
+      "algaPayCreditInAccounting": "Na tej fakturze wykorzystano środki kredytowe AlgaPay, które są lub mogą być zapisane w systemie księgowym, dlatego nie można jej anulować tylko w AlgaPSA. Anuluj ją w obu systemach: użyj zwykłego anulowania, które przywraca te środki w księgowości. Jeśli korzystasz z systemu Xero, po przywróceniu środków samodzielnie anuluj fakturę w Xero."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",
