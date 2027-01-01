@@ -59,12 +59,13 @@ import { describeInvoicePaymentSources } from '@alga-psa/billing/lib/payments/pa
 import { findLocalVoidBlocker } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { AccountingExportService } from '@alga-psa/billing/services/accountingExportService';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
+import { voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { planAdjustmentDelivery } from '../../../../ee/server/src/lib/billing/accountingSync/algapayAccounting';
 import type { AccountingExternalChange } from '@alga-psa/types';
 import { SyncMappingLedger } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 import { filterAdjustmentEchoes, planAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 import { findAdjustmentCreditNotes } from '@alga-psa/billing/services/accountingSync/adjustmentDocumentExportGuard';
-import { enqueueCreditApplication, enqueueExternalPaymentPush, enqueueInvoiceAutoExport } from '@alga-psa/billing/services/accountingSync/syncProducers';
+import { enqueueCreditApplication, enqueueExternalPaymentPush, enqueueInvoiceAutoExport, enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/accountingSync/syncExceptionService';
 import { runAccountingSyncCycle } from '@alga-psa/billing/services/accountingSync/accountingSyncCycleService';
 import { updateAccountingSyncSettings } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
@@ -197,6 +198,7 @@ function reportS20Evidence(scenario: string, records: object) {
 
 afterEach(() => {
   for (const restore of restoreQboClient.splice(0)) restore();
+  vi.unstubAllEnvs();
 });
 
 wireLocalTestDbEnv();
@@ -2704,6 +2706,159 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
     expect(f.written('RefundReceipt')).toHaveLength(1);
   }, 60_000);
+
+  /** The user-facing void: the local void under the invoice lock, then the queued provider void. */
+  async function voidThroughAlga(f: Awaited<ReturnType<typeof qboAdjustmentFixture>>, invoiceId: string) {
+    vi.stubEnv('EDITION', 'ee');
+    connectedQboByTenant.set(f.tenant, f.scope.targetRealm);
+    await db.transaction(async trx => {
+      const invoice = await trx('invoices').where({ tenant: f.tenant, invoice_id: invoiceId }).forUpdate().first();
+      expect(await voidInvoiceLocally(trx, f.tenant, {
+        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+      })).toEqual({ ok: true });
+    });
+    await enqueueInvoiceVoid(db, f.tenant, invoiceId, { actorUserId: f.user.user_id, allowRemoteMutate: true });
+  }
+
+  /** A $50 draw on a local invoice, delivered to QuickBooks by full sync cycles. */
+  async function syncedDraw() {
+    vi.stubEnv('EDITION', 'ee');
+    const f = await qboAdjustmentFixture();
+    await f.cycle();
+    const next = await f.drawNext();
+    await f.cycle();
+    const [memo] = f.sim.entities('CreditMemo');
+    const application = f.sim.entities('Payment').find(row => row.TotalAmt === 0)!;
+    expect(f.balance('CreditMemo', memo.Id)).toBe(0);
+    expect(f.balance('Invoice', next.remoteId)).toBe(450);
+    f.voids.mockClear();
+    const invoiceVoids = vi.spyOn(f.sim.client, 'voidInvoice');
+    const voidOp = () => db('accounting_sync_operations')
+      .where({ tenant: f.tenant, operation: 'void_invoice', alga_entity_id: next.invoiceId }).first();
+    const remote = (type: string, id: string) => f.sim.entities(type).find(row => row.Id === id)!;
+    async function expectReturned() {
+      expect(f.voids).toHaveBeenCalledTimes(1);
+      expect(remote('Payment', application.Id)).toMatchObject({ TotalAmt: 0, Line: [] });
+      expect(f.balance('CreditMemo', memo.Id)).toBe(50);
+      expect(remote('Invoice', next.remoteId)).toMatchObject({ TotalAmt: 0, Balance: 0, PrivateNote: 'Voided' });
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+        remainingCreditMinor: 5000, openReceivablesMinor: { [next.remoteId]: 0 },
+      } } } });
+      expect(await voidOp()).toMatchObject({ status: 'done', last_error: null });
+    }
+    async function expectStable() {
+      const books = await f.localBooks();
+      const writes = [f.creates.mock.calls.length, f.voids.mock.calls.length, invoiceVoids.mock.calls.length];
+      expect(await f.cycle()).toMatchObject({ status: 'succeeded' });
+      expect([f.creates.mock.calls.length, f.voids.mock.calls.length, invoiceVoids.mock.calls.length]).toEqual(writes);
+      expect(await f.localBooks()).toEqual(books);
+      await expectReturned();
+    }
+    return { ...f, next, memo, application, invoiceVoids, voidOp, remote, expectReturned, expectStable };
+  }
+
+  it('S23 returns drawn credit in QuickBooks before voiding the invoice that drew it', async () => {
+    const f = await syncedDraw();
+    const filed = vi.spyOn(WorkflowTaskSyncExceptionService.prototype, 'createOrUpdate');
+    await voidThroughAlga(f, f.next.invoiceId);
+
+    await f.cycle();
+    // QuickBooks still shows the invoice open, so that is what is verified.
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+    expect(await f.voidOp()).toMatchObject({
+      status: 'pending', attempts: 0, last_error: expect.stringContaining('AlgaPay credit'),
+    });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      remainingCreditMinor: 5000, openReceivablesMinor: { [f.next.remoteId]: 50000 },
+    } } } });
+    await f.cycle();
+
+    await f.expectReturned();
+    expect(f.voids.mock.invocationCallOrder[0]).toBeLessThan(f.invoiceVoids.mock.invocationCallOrder[0]);
+    await f.expectStable();
+    expect(filed.mock.calls.filter(([task]) => task.entityType.startsWith('algapay_'))).toEqual([]);
+    filed.mockRestore();
+  }, 120_000);
+
+  it('S23 keeps the invoice unvoided while the credit cannot be returned, then completes both', async () => {
+    const f = await syncedDraw();
+    const blocked = vi.spyOn(f.sim.client, 'voidPayment').mockRejectedValue(new Error('QuickBooks unavailable'));
+    await voidThroughAlga(f, f.next.invoiceId);
+    await f.cycle();
+    await f.cycle();
+
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+    expect(f.balance('Invoice', f.next.remoteId)).toBe(450);
+    expect(await f.voidOp()).toMatchObject({
+      status: 'pending', attempts: 0, last_error: expect.stringContaining('accounting_lookup_absent'),
+    });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+
+    blocked.mockRestore();
+    const voids = vi.spyOn(f.sim.client, 'voidPayment');
+    await f.cycle();
+    await f.cycle();
+    expect(voids).toHaveBeenCalledTimes(1);
+    expect(voids.mock.invocationCallOrder[0]).toBeLessThan(f.invoiceVoids.mock.invocationCallOrder[0]);
+    expect(f.balance('CreditMemo', f.memo.Id)).toBe(50);
+    expect(f.remote('Invoice', f.next.remoteId)).toMatchObject({ TotalAmt: 0, Balance: 0 });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(await f.voidOp()).toMatchObject({ status: 'done' });
+  }, 120_000);
+
+  it.each(['voided', 'external_voided'])(
+    'S23 returns credit for an invoice already %s in QuickBooks with its application still linked',
+    async syncStatus => {
+      const f = await syncedDraw();
+      await voidThroughAlga(f, f.next.invoiceId);
+      // The state an earlier release, or a person in QuickBooks, leaves behind.
+      const invoice = f.remote('Invoice', f.next.remoteId);
+      await f.sim.client.voidInvoice(invoice.Id, invoice.SyncToken);
+      await db('tenant_external_entity_mappings')
+        .where({ tenant: f.tenant, alga_entity_type: 'invoice', alga_entity_id: f.next.invoiceId })
+        .update({ sync_status: syncStatus });
+      await db('accounting_sync_operations').where({ tenant: f.tenant, operation: 'void_invoice' })
+        .update({ status: 'done' });
+      f.invoiceVoids.mockClear();
+
+      await f.cycle();
+      await f.cycle();
+
+      await f.expectReturned();
+      expect(f.invoiceVoids).not.toHaveBeenCalled();
+      await f.expectStable();
+    }, 120_000);
+
+  it.each([true, false])(
+    'S23 voids an invoice whose draw never reached QuickBooks (invoice exported=%s)',
+    async exported => {
+      vi.stubEnv('EDITION', 'ee');
+      const f = await qboAdjustmentFixture();
+      await f.cycle();
+      const next = await f.drawNext(exported);
+      await voidThroughAlga(f, next.invoiceId);
+      const invoiceVoids = vi.spyOn(f.sim.client, 'voidInvoice');
+
+      await f.cycle();
+      await f.cycle();
+
+      expect(invoiceVoids).toHaveBeenCalledTimes(exported ? 1 : 0);
+      expect(f.written('Payment')).toHaveLength(0);
+      expect(f.voids).not.toHaveBeenCalled();
+      expect(f.balance('CreditMemo', f.sim.entities('CreditMemo')[0].Id)).toBe(50);
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await db('accounting_sync_operations')
+        .where({ tenant: f.tenant, operation: 'void_invoice', status: 'pending' })).toEqual([]);
+
+      // The returned credit is spendable again and its next draw still delivers.
+      await db('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).update({ invoice_number: 'INV-VOIDED' });
+      const again = await f.drawNext();
+      await f.cycle();
+      await f.cycle();
+      expect(f.written('Payment')).toHaveLength(1);
+      expect(f.balance('Invoice', again.remoteId)).toBe(450);
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    }, 120_000);
 
   it('T025 recovers a committed remote write after losing the worker and serializes repair before importing its echo', async () => {
     const f = await reconciliationFixture('split');

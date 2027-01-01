@@ -491,7 +491,9 @@ export class QboSimulator {
         `Amount received (${toAmount(amountCents, currency)}) exceeds open balance on ${txnType} ${txnId}`
       );
     }
-    target.Balance = toAmount(remaining, currency);
+    // Releasing an allocation cannot reopen a voided invoice: it has no total left to owe.
+    const voidedInvoice = txnType === 'Invoice' && /\bVoided\b/.test(target.PrivateNote ?? '') && Number(target.TotalAmt) === 0;
+    target.Balance = toAmount(voidedInvoice ? 0 : remaining, currency);
     // Balance movement bumps the token and journals a change, like real QBO.
     target.SyncToken = String(Number(target.SyncToken) + 1);
     this.journalChange(txnType, target.Id);
