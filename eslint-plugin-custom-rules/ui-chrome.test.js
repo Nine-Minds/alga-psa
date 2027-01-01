@@ -135,6 +135,20 @@ for (const [name, rule, fixture, count] of [
   });
 }
 
+ruleTester.run('ui-list-spacing and a class kept away from its element', uiListSpacing, {
+  valid: [
+    ['an icon takes its size from a constant', 'const ICON = "h-8 w-8";', '<Mail className={ICON} />'],
+    ['a constant that no className takes', 'const KEY = "p-6";', '<Mail id={KEY} />'],
+  ].map(([name, before, jsx]) => ({ name, code: `${before} const a = <ListPage>${jsx}</ListPage>;` })),
+  invalid: [
+    ['a conditional constant', 'const ROW = compact ? "p-2" : "";', '<div className={ROW} />'],
+    ['a constant that two elements share', 'const ROW = "p-2";', '<div className={ROW}><p className={ROW} /></div>'],
+    ['a joined list', 'const ROW = ["p-2", warn && "flex"].filter(Boolean).join(" ");', '<div className={ROW} />'],
+    ['a helper', 'const look = (kind) => { return { row: "p-2" }; };', '<div className={look(1).row} />'],
+    ['an object that is spread', 'const row = { className: "p-2" };', '<div {...row} />'],
+  ].map(([name, before, jsx]) => ({ name, code: `${before} const a = <ListPage>${jsx}</ListPage>;`, errors: [{ messageId: 'found' }] })),
+});
+
 ruleTester.run('ui-list-spacing and the height of a picture', uiListSpacing, {
   valid: [
     ['an icon as tall as it is wide', '<Mail className="h-8 w-8" />'],
@@ -198,6 +212,46 @@ ruleTester.run('ui-control-size has no baseline', uiControlSize, {
   ],
 });
 
+// What stands between the control and its class or style.
+const inComponent = (before, jsx) => `function Sample({ compact, size, className }) { ${before}; return ${jsx}; }`;
+
+ruleTester.run('ui-control-size and a size kept away from its control', uiControlSize, {
+  valid: [
+    ['a condition that compares', '', '<Button className={size === "p-4" ? "flex" : ""} />'],
+    ['a class from the caller', '', '<Button className={className} />'],
+    ['another entry of a lookup', 'const LOOK = { row: "flex", box: "p-4" }', '<Button className={LOOK.row} />'],
+    ['a style without a size', 'const look = compact ? { width: 20 } : undefined', '<Button style={look} />'],
+    ['a name that refers to itself', 'let look = "flex"; look = cn(look, "w-full")', '<Button className={look} />'],
+    ['a card that may shrink', 'const FILL = compact ? "flex min-h-0 flex-1" : ""', '<Card className={FILL}><CardContent className={FILL} /></Card>'],
+  ].map(([name, before, jsx]) => ({ name, code: inComponent(before, jsx) })),
+  invalid: [
+    ['a conditional constant', 'const look = compact ? "h-5" : undefined', '<Button className={look} />', ['h-5']],
+    ['both sides of it', 'const look = compact ? "h-5 p-0" : "px-2"', '<Button className={look} />', ['h-5', 'p-0', 'px-2']],
+    ['a constant of a constant', 'const S = "h-5"; const look = compact && S', '<Button className={cn("flex", look)} />', ['h-5']],
+    ['a constant that two buttons share', 'const look = compact ? "h-5" : ""', '<p><Button className={look} /><Button className={look} /></p>', ['h-5']],
+    ['a variable that is written later', 'let look = ""; if (compact) look = "h-5"', '<Button className={look} />', ['h-5']],
+    ['a text that grows', 'let look = "flex"; look += " h-5"', '<Button className={look} />', ['h-5']],
+    ['a lookup', 'const LOOK = { sm: "h-5", md: "h-7" }', '<Button className={LOOK[size]} />', ['h-5', 'h-7']],
+    ['a named entry', 'const LOOK = { sm: "h-5", md: "flex" }', '<Button className={LOOK.sm} />', ['h-5']],
+    ['a helper', 'const look = (small) => (small ? "h-5" : "")', '<Button className={look(compact)} />', ['h-5']],
+    ['a declared helper', 'function look(small) { if (small) return "h-5"; return ""; }', '<Button className={look(compact)} />', ['h-5']],
+    ['useMemo', 'const look = useMemo(() => (compact ? "h-5" : ""), [compact])', '<Button className={look} />', ['h-5']],
+    ['a key of cn()', '', '<Button className={cn({ "h-5": compact })} />', ['h-5']],
+    ['a joined list', 'const look = ["flex", compact && "h-5"].filter(Boolean).join(" ")', '<Button className={look} />', ['h-5']],
+    ['the default of a prop', 'const Row = ({ look = "h-5" }) => <Button className={look} />', '<Row />', ['h-5']],
+    ['props that are spread', 'const chip = { className: "px-2" }', '<Button {...chip} />', ['px-2']],
+    ['a conditional style', '', '<Button style={compact ? { height: 20 } : undefined} />', ['style.height']],
+    ['a style behind a condition', '', '<Button style={compact && { paddingTop: 2 }} />', ['style.paddingTop']],
+    ['a style from a constant', 'const styles = { field: { padding: 5 } }', '<Input style={styles.field} />', ['style.padding']],
+    ['a style that is spread', 'const base = { minHeight: 20 }', '<Input style={{ ...base, width: 20 }} />', ['style.minHeight']],
+    ['a button that may shrink', '', '<Button className="min-h-0" />', ['min-h-0']],
+  ].map(([name, before, jsx, found]) => ({
+    name,
+    code: inComponent(before, jsx),
+    errors: found.map((what) => ({ message: new RegExp(`^\`${what}\` on <`) })),
+  })),
+});
+
 const route = (name) => {
   const filename = path.join(FIXTURES, `server/src/app/msp/${name}/page.tsx`);
   return { code: fs.readFileSync(filename, 'utf8'), filename };
@@ -224,6 +278,17 @@ ruleTester.run('ui-route-page-edge has no baseline', uiRoutePageEdge, {
       code: 'const Page = () => <div className={cn("flex", "p-4")} />;\nexport default Page;',
       errors: [{ messageId: 'found', data: { className: 'p-4' }, line: 1 }],
     },
+    ...[
+      ['a class kept in a constant', 'const EDGE = "p-4";', '<div className={EDGE} />'],
+      ['a conditional constant', 'const EDGE = wide ? "p-4" : "";', '<div className={`flex ${EDGE}`} />'],
+      ['an entry of a lookup', 'const LOOK = { page: "p-4" };', '<div className={LOOK.page} />'],
+      ['props that are spread', 'const box = { className: "p-4" };', '<div {...box} />'],
+      ['a page kept in a constant', 'const body = <div className="p-4" />;', 'body'],
+    ].map(([name, before, returned]) => ({
+      name,
+      code: `${before}\nexport default function Page() { return ${returned}; }`,
+      errors: [{ messageId: 'found', data: { className: 'p-4' }, line: 1 }],
+    })),
   ],
 });
 
@@ -236,6 +301,15 @@ it('ui-route-page-edge looks at route files only', async () => {
   for (const file of ['server/src/app/msp/test/ui-kit/FormSample.tsx', 'server/src/components/page.tsx', 'packages/tickets/src/page.tsx']) {
     assert.equal(await judged(file), false, file);
   }
+});
+
+it('the named size rules leave the mobile app and the SDK samples alone', async () => {
+  const eslint = new ESLint({ cwd: path.join(FIXTURES, '../../..') });
+  const judged = async (file) => Boolean((await eslint.calculateConfigForFile(file)).rules['custom-rules/ui-control-size']);
+  for (const file of ['packages/ui/src/components/Input.tsx', 'packages/tickets/src/Page.tsx', 'ee/server/src/components/A.tsx']) {
+    assert.equal(await judged(file), true, file);
+  }
+  for (const file of ['ee/mobile/src/screens/A.tsx', 'sdk/samples/a/main.tsx']) assert.equal(await judged(file), false, file);
 });
 
 ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {

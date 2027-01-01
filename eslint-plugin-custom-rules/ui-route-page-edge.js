@@ -1,4 +1,4 @@
-import { attribute, elementName, nodesIn } from "./ui-chrome-text.js";
+import { attributesOf, classesOf, elementName, nodesIn, valuesOf } from "./ui-chrome-text.js";
 
 // `p-6`, `sm:px-4`, `!pt-[10px]`, `container`. A named step (`pb-page-edge`) passes.
 const OWN_EDGE = /^(?:[^\s:]+:)*!?(?:container|p[xytrblse]?-(?:\d*\.?\d+|\[[^\]]+\]))$/;
@@ -22,27 +22,17 @@ function pageFunction(node, program) {
   return undefined;
 }
 
-/** The outermost boxes an expression draws. */
-function outerBoxes(node) {
-  switch (node?.type) {
-    case "JSXFragment":
-      return node.children.flatMap(outerBoxes);
-    case "JSXElement": {
+/** The outermost boxes an expression draws, also by way of a constant: `const body = <div … />`. */
+const outerBoxes = (expression, sourceCode, seen = new Set()) =>
+  valuesOf(expression, sourceCode, seen).flatMap((node) => {
+    if (!/^JSX(?:Fragment|Element)$/.test(node.type)) return [];
+    if (node.type === "JSXElement") {
       const { name } = node.openingElement;
-      const last = elementName(node) ?? name.property?.name ?? "";
-      return NO_BOX.test(last) ? node.children.flatMap(outerBoxes) : [node];
+      if (!NO_BOX.test(elementName(node) ?? name.property?.name ?? "")) return [node];
     }
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-      return outerBoxes(node.expression);
-    case "ConditionalExpression":
-      return [...outerBoxes(node.consequent), ...outerBoxes(node.alternate)];
-    case "LogicalExpression":
-      return [...outerBoxes(node.left), ...outerBoxes(node.right)];
-    default:
-      return [];
-  }
-}
+    const path = new Set(seen).add(node);
+    return node.children.flatMap((child) => outerBoxes(child, sourceCode, path));
+  });
 
 export default {
   meta: {
@@ -58,7 +48,8 @@ export default {
   },
 
   create(context) {
-    const { visitorKeys, ast } = context.sourceCode;
+    const { sourceCode } = context;
+    const { visitorKeys, ast } = sourceCode;
 
     return {
       ExportDefaultDeclaration({ declaration }) {
@@ -71,13 +62,15 @@ export default {
                 .map(({ argument }) => argument)
             : [page.body];
 
-        for (const box of returned.flatMap(outerBoxes)) {
-          const value = attribute(box, "className")?.value;
-          for (const node of value ? nodesIn(value, visitorKeys) : []) {
-            const text = node.type === "Literal" ? node.value : node.type === "TemplateElement" ? node.value.raw : "";
-            for (const className of String(text).split(/\s+/)) {
-              if (OWN_EDGE.test(className) && !ZERO.test(className)) context.report({ node, messageId: "found", data: { className } });
-            }
+        // A constant that two returns share is reported once.
+        const reported = new Set();
+        for (const box of new Set(returned.flatMap((expression) => outerBoxes(expression, sourceCode)))) {
+          const values = attributesOf(box, sourceCode).filter(({ name }) => name === "className");
+          for (const { node, className } of values.flatMap(({ value }) => classesOf(value, sourceCode))) {
+            const key = `${node.range[0]} ${className}`;
+            if (!OWN_EDGE.test(className) || ZERO.test(className) || reported.has(key)) continue;
+            reported.add(key);
+            context.report({ node, messageId: "found", data: { className } });
           }
         }
       },

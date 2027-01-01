@@ -1,4 +1,4 @@
-import { attribute, elementName, nodesIn, staticString } from "./ui-chrome-text.js";
+import { attribute, attributesOf, classesOf, elementName, propertiesOf, staticString, valuesOf } from "./ui-chrome-text.js";
 
 const BUTTON = /^(?:Create)?Button$/;
 const SELECT_OR_PICKER = /(?:Select|Picker)$/;
@@ -11,6 +11,8 @@ const CONTROLS = [BUTTON, SELECT_OR_PICKER, TEXT_FIELD, CARD_PART, OVERLAY, /^(?
 // `sm:`, `hover:`, `data-[state=open]:`. A bracket at the start (`[&_svg]:h-3`) reaches a child, not the control.
 const SIZE = /^(?:[\w/@-]+(?:\[[^\]]*\])?:)*!?-?((?:min-)?h|size|p[xytrblse]?)-\S+$/;
 const CARD_PADDING = /^p-(?:card|tile|empty)$/;
+// No size: it lets a card that scrolls inside itself shrink in a flex column.
+const MAY_SHRINK = /^(?:[\w/@-]+:)*min-h-0$/;
 const STYLE = /^(?:height|minHeight|padding\w*)$/;
 
 function buttonFix(node, kind, classes) {
@@ -36,23 +38,6 @@ function fixFor(node, name, kind, classes) {
   return "delete it: `size` gives the height";
 }
 
-/** The strings under a node, those of a constant of the same file included. */
-const stringNodes = (root, sourceCode) =>
-  nodesIn(root, sourceCode.visitorKeys).flatMap((node) => {
-    if (node.type !== "Identifier") return [node];
-    let scope = sourceCode.getScope(node);
-    while (scope && !scope.set.has(node.name)) scope = scope.upper;
-    const definition = scope?.set.get(node.name).defs[0]?.node;
-    const isText = /^(?:Literal|TemplateLiteral)$/.test(definition?.init?.type);
-    return isText ? nodesIn(definition.init, sourceCode.visitorKeys) : [];
-  });
-
-const classNames = (attributeNode, sourceCode) =>
-  stringNodes(attributeNode.value, sourceCode).flatMap((node) => {
-    const text = node.type === "Literal" ? node.value : node.type === "TemplateElement" ? node.value.raw : "";
-    return typeof text === "string" ? text.split(/\s+/).filter(Boolean).map((className) => ({ node, className })) : [];
-  });
-
 // No baseline. packages/ui is not exempt: a shared part that uses another takes its named size too.
 export default {
   meta: {
@@ -65,25 +50,35 @@ export default {
   },
 
   create(context) {
+    const { sourceCode } = context;
+    // A constant that several controls share is reported once for each kind of control.
+    const reported = new Set();
+
     return {
       JSXElement(element) {
         const name = elementName(element);
         if (!name || !CONTROLS.some((pattern) => pattern.test(name))) return;
-        const report = (node, what, kind, classes) =>
+        const report = (node, what, kind, classes) => {
+          const key = `${name} ${what} ${node.range[0]}`;
+          if (reported.has(key)) return;
+          reported.add(key);
           context.report({ node, messageId: "found", data: { what, element: name, fix: fixFor(element, name, kind, classes) } });
+        };
 
-        for (const item of element.openingElement.attributes) {
-          if (item.type !== "JSXAttribute" || !item.value) continue;
-          if (/[cC]lassName$/.test(item.name.name)) {
-            const found = classNames(item, context.sourceCode);
+        for (const { name: prop, value } of attributesOf(element, sourceCode)) {
+          if (/[cC]lassName$/.test(prop)) {
+            const found = classesOf(value, sourceCode);
             const classes = found.map(({ className }) => className);
             for (const { node, className } of found) {
               const kind = className.match(SIZE)?.[1];
-              if (kind && !(name === "Card" && CARD_PADDING.test(className))) report(node, className, kind, classes);
+              if (!kind || (name === "Card" && CARD_PADDING.test(className))) continue;
+              if ((name === "Card" || CARD_PART.test(name)) && MAY_SHRINK.test(className)) continue;
+              report(node, className, kind, classes);
             }
           }
-          if (item.name.name === "style" && item.value.expression?.type === "ObjectExpression") {
-            for (const property of item.value.expression.properties) {
+          if (prop === "style") {
+            const styles = valuesOf(value, sourceCode).filter(({ type }) => type === "ObjectExpression");
+            for (const property of styles.flatMap((style) => propertiesOf(style, sourceCode))) {
               const key = property.key?.name ?? property.key?.value;
               if (STYLE.test(key ?? "")) report(property, `style.${key}`, key.startsWith("padding") ? "p" : "h", []);
             }

@@ -1062,7 +1062,7 @@
     "ui-raw-label": 1
   },
   "packages/billing/src/components/invoice-designer/canvas/DesignCanvas.tsx": {
-    "ui-page-spacing": 54
+    "ui-page-spacing": 60
   },
   "packages/billing/src/components/invoice-designer/canvas/DropPreviewOverlay.tsx": {
     "ui-page-spacing": 6

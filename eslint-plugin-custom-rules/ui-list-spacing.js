@@ -1,4 +1,5 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
+import { attributesOf, classesOf } from "./ui-chrome-text.js";
 
 // The page selects itself: whoever renders the list page frame follows the list page rules.
 const LIST_PAGE = /<ListPage[\s>]/;
@@ -30,26 +31,30 @@ export function rawSpacingClasses(text) {
 
 // `<Mail className="h-8 w-8" />`, `<img className="h-10 w-auto" />`: the size of a picture, not of a control.
 // A placeholder stands in for a control.
-const isPictureHeight = (source, node, name) => {
+const isPictureHeight = (source, node, name, element) => {
   const [, prefix, size] = name.match(/^(.*?)h-([\d.]+)$/) ?? [];
   if (!size || prefix.endsWith("min-")) return false;
-  const element = source.getAncestors(node).findLast(({ type }) => type === "JSXOpeningElement");
   if (element?.name.name === "img") return true;
   if (!element?.selfClosing || /^[a-z]|Skeleton/.test(element.name.name ?? "")) return false;
   return source.getText(node).split(/[\s"'`]+/).includes(`${prefix}w-${size}`);
 };
 
-/** Visitors that call `add` for each raw class in a `className` or a `cn()` call that `applies(node)` accepts. */
+/**
+ * Visitors that call `add` for each raw class in a `className` or a `cn()` call that `applies(node)`
+ * accepts, and for each in a constant, an object or a helper of the same file that a `className` takes.
+ */
 export function classVisitors(context, add, applies = () => true) {
   const source = context.sourceCode;
   const seen = new Set();
 
-  const addClasses = (node) => {
+  const elementOf = (node) => source.getAncestors(node).findLast(({ type }) => type === "JSXOpeningElement");
+
+  const addClasses = (node, element = elementOf(node)) => {
     if (!applies(node)) return;
     // Blank the quotes, backticks and `${` `}` around the string, so offsets stay the same.
     const text = source.getText(node).replace(/^["'`}]|(?:["'`]|\$\{)$/g, (edge) => " ".repeat(edge.length));
     for (const { name, index } of rawSpacingClasses(text)) {
-      if (isPictureHeight(source, node, name)) continue;
+      if (isPictureHeight(source, node, name, element)) continue;
       const start = node.range[0] + index;
       if (seen.has(start)) continue;
       seen.add(start);
@@ -58,11 +63,18 @@ export function classVisitors(context, add, applies = () => true) {
     }
   };
 
+  const addOwn = (node) => addClasses(node);
   return {
-    "JSXAttribute[name.name=/[cC]lassName$/] Literal": addClasses,
-    "JSXAttribute[name.name=/[cC]lassName$/] TemplateElement": addClasses,
-    "CallExpression[callee.name=/^(cn|clsx)$/] Literal": addClasses,
-    "CallExpression[callee.name=/^(cn|clsx)$/] TemplateElement": addClasses,
+    JSXElement(element) {
+      for (const { name, value } of attributesOf(element, source)) {
+        if (!/[cC]lassName$/.test(name)) continue;
+        for (const node of new Set(classesOf(value, source).map((found) => found.node))) addClasses(node, element.openingElement);
+      }
+    },
+    "JSXAttribute[name.name=/[cC]lassName$/] Literal": addOwn,
+    "JSXAttribute[name.name=/[cC]lassName$/] TemplateElement": addOwn,
+    "CallExpression[callee.name=/^(cn|clsx)$/] Literal": addOwn,
+    "CallExpression[callee.name=/^(cn|clsx)$/] TemplateElement": addOwn,
   };
 }
 

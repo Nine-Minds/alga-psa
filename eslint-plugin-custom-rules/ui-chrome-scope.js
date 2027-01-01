@@ -64,13 +64,16 @@ export const UI_TABLE_EXEMPT = ["packages/ui/src/components/DataTable.tsx", "pac
 // No baseline. packages/ui is not exempt: its own parts take the same names and the same named sizes.
 export const UI_NAMED_SIZE_RULES = ["ui-control-size", "ui-padding-name"];
 
+// The mobile app is React Native and the SDK samples are extensions: neither draws with the shared controls.
+export const UI_NAMED_SIZE_EXEMPT = ["ee/mobile/**", "sdk/**", ...NOT_A_SCREEN];
+
 export const UI_ROUTE_FILES = ["server/src/app/**/{page,layout}.tsx", "ee/server/src/app/**/{page,layout}.tsx"];
 
 /** What eslint.config.js switches on and the baseline script counts. */
 export const UI_RULE_GROUPS = [
   { files: UI_CHROME_FILES, ignores: UI_CHROME_EXEMPT, rules: UI_CHROME_RULES, ratchets: UI_CHROME_RATCHETS },
   { files: UI_CHROME_FILES, ignores: UI_TABLE_EXEMPT, rules: UI_TABLE_RULES, ratchets: UI_TABLE_RATCHETS },
-  { files: UI_CHROME_FILES, ignores: NOT_A_SCREEN, rules: UI_NAMED_SIZE_RULES, ratchets: [] },
+  { files: UI_CHROME_FILES, ignores: UI_NAMED_SIZE_EXEMPT, rules: UI_NAMED_SIZE_RULES, ratchets: [] },
   // No baseline and no exemption for /msp/test.
   { files: UI_ROUTE_FILES, ignores: [], rules: ["ui-route-page-edge"], ratchets: [] },
 ];

@@ -972,7 +972,7 @@ elements in 401 files, and the shared controls themselves on 57.
 |---|---|---|---|
 | `ui-control-size` (new) | A height or padding on a shared control | 877 elements | 0, no baseline |
 | `ui-route-page-edge` (new) | A page or layout file with an edge of its own | 4 files, three of them test pages | 0, no baseline |
-| `ui-page-spacing` | Raw distances in every file without a rule of its own | 5,895 | 210, may only fall |
+| `ui-page-spacing` | Raw distances in every file without a rule of its own | 5,895 | 216, may only fall |
 | `ui-overlay-spacing` | The same in dialogs, wizards and drawers | 988 | 0, may only fall |
 | `ui-settings-spacing` | The same in settings groups | 819 | 0, no baseline |
 | `ui-record-spacing` | The same on record pages | 435 | 0, no baseline |
@@ -1002,7 +1002,7 @@ elements in 401 files, and the shared controls themselves on 57.
 | `packages/user-activities` | 76 in 15 files | 0 |
 | `packages/sla` | 73 in 11 files | 0 |
 | 15 smaller packages | 378 in 98 files | 0 |
-| **Total** | **8,524 in 1,077 files** | **210 in 21 files** |
+| **Total** | **8,524 in 1,077 files** | **216 in 21 files** |
 
 The files are in the baseline of the card before, commit `97ba3c38c2`:
 
@@ -1011,8 +1011,13 @@ git show 97ba3c38c2:eslint-plugin-custom-rules/ui-chrome-baseline.json |
   jq -r 'to_entries[] | (.value | with_entries(select(.key | endswith("-spacing"))) | add // 0) as $n | select($n > 0) | "\($n) \(.key)"'
 ```
 
-The 210 that are left stand in 21 files: the three calendars, the canvas of the invoice designer and
+The 216 that are left stand in 21 files: the three calendars, the canvas of the invoice designer and
 the workflow graph. They are drawings; the palettes, panels and bars around them have the named steps.
+
+The first reading missed classes that stand in a constant and reach a `className` by name: 75 more in 24
+files. Six belong to the canvas of the invoice designer, so its ceiling is 60 and not 54. The others
+are reworked, and the rules now follow such a name. The row heights of the ticket list's density setting
+moved to `LIST_ROW_DENSITY_CLASSES` in `ListToolbar`, beside the filter band's.
 
 **What a user sees.** Icon and label of a button stand 8 px apart everywhere, where about 210 had 4. Icon
 buttons are 34, 24 or 16 px, so a table row with a row menu is 40 px high instead of 48. Text areas open
