@@ -1046,9 +1046,9 @@ export interface HolderHeldAsset {
   asset_status: string | null;
   client_id: string;
   client_name: string | null;
-  checked_out_at: string;
+  checked_out_at: string | null;
   expected_checkin_at: string | null;
-  acceptance_state: CheckoutAcceptanceState;
+  acceptance_state: CheckoutAcceptanceState | null;
   is_overdue: boolean;
   checkout_note: string | null;
   /** Set when held transitively through another held asset (e.g. dock -> laptop -> contact). */

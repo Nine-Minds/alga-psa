@@ -18,6 +18,7 @@ import {
 } from '@alga-psa/projects/actions/projectTaskStatusActions';
 import { getProjectMetadata } from '@alga-psa/projects/actions/projectActions';
 import type { IProjectPhase, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { ProjectStatusChanges } from '../../../lib/projectStatusMutations';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -46,6 +47,7 @@ interface ProjectTaskStatusSettingsProps {
  */
 export interface ProjectTaskStatusSettingsHandle {
   hasPendingChanges: () => boolean;
+  getPendingChanges: () => ProjectStatusChanges | undefined;
   /** Writes the staged edits. Returns false when something failed (already toasted). */
   commitPendingChanges: () => Promise<boolean>;
 }
@@ -396,8 +398,15 @@ export const ProjectTaskStatusSettings = forwardRef<
 
   useImperativeHandle(ref, () => ({
     hasPendingChanges: () => hasPendingChanges,
+    getPendingChanges: () => hasPendingChanges ? {
+      phaseScopes: Object.entries(pendingScopeModes).map(([phaseId, mode]) => ({ phaseId, mode })),
+      orders: Object.entries(pendingOrders).map(([key, mappingIds]) => ({
+        phaseId: key === DEFAULT_SCOPE ? null : key,
+        mappingIds,
+      })),
+    } : undefined,
     commitPendingChanges,
-  }), [commitPendingChanges, hasPendingChanges]);
+  }), [commitPendingChanges, hasPendingChanges, pendingOrders, pendingScopeModes]);
 
   if (loading) {
     return <div className="p-tile text-sm text-gray-500">{t('common:status.loading')}</div>;

@@ -17,6 +17,9 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { AutomationProps, ButtonComponent, FormFieldComponent } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 
+type ContactPickerOption = Pick<IContact, 'contact_name_id' | 'full_name' | 'email'>
+  & Partial<Pick<IContact, 'client_id' | 'is_inactive' | 'locations' | 'primaryLocation' | 'work_arrangement' | 'avatarUrl' | 'displayTags'>>;
+
 /**
  * Where the person works, as secondary text beside the tag badges. A remote worker with no links
  * reads "Remote" (translated by the caller); a contact with neither reads as nothing rather than
@@ -24,7 +27,7 @@ import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
  * themselves.
  */
 function contactLocationHint(
-  contact: IContact,
+  contact: ContactPickerOption,
   remoteLabel: string,
 ): string | null {
   const locations = contact.locations ?? [];
@@ -39,7 +42,7 @@ function contactLocationHint(
 
 interface ContactPickerProps {
   id?: string;
-  contacts: IContact[];
+  contacts: ContactPickerOption[];
   value: string;
   onValueChange: (value: string) => void;
   clientId?: string;

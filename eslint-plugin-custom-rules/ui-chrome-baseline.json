@@ -1396,8 +1396,7 @@
   },
   "packages/clients/src/components/clients/ClientLocations.tsx": {
     "ui-dialog-footer": 1,
-    "ui-raw-button": 2,
-    "ui-required-mark": 3
+    "ui-raw-button": 2
   },
   "packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx": {
     "ui-error-text": 3
@@ -2066,9 +2065,6 @@
     "ui-raw-button": 1,
     "ui-raw-label": 1,
     "ui-required-mark": 1
-  },
-  "packages/projects/src/components/Projects.tsx": {
-    "ui-raw-button": 1
   },
   "packages/projects/src/components/RemoveTeamDialog.tsx": {
     "ui-dialog-footer": 1,
