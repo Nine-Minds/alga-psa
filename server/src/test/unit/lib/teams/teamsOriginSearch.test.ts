@@ -8,6 +8,12 @@ vi.mock('@alga-psa/db', async original => ({
   createTenantKnex: async () => ({ knex: state.db }),
 }));
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: canSearch }));
+// This fixture has no authorization tables; record narrowing is proved in
+// teamsActionRecordAuthorization.integration.test.ts.
+vi.mock('@alga-psa/authorization/ticketReadAuthorization', () => ({
+  createTicketReadScope: vi.fn(async () => ({})),
+  narrowTicketQueryToReadable: vi.fn(async () => undefined),
+}));
 import { searchTeamsTickets } from '@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;

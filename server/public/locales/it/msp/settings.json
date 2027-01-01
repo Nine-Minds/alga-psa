@@ -751,6 +751,8 @@
           "portalSelectable": "Gli utenti del portale clienti possono selezionare questo stato"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Applica la regola di riapertura alle conversazioni via email",
+          "emailConversationsHelp": "Si applica solo se è attiva la riapertura dei ticket chiusi alle risposte in arrivo.",
           "enabledLabel": "Riapri ticket chiusi in caso di risposte in arrivo",
           "enabledHelp": "Si applica alle risposte in thread corrispondenti a ticket già chiusi su questa bacheca.",
           "cutoffHoursLabel": "Limite di riapertura (ore)",
@@ -2956,6 +2958,7 @@
         "settings": "impostazioni di visualizzazione e valori predefiniti",
         "conditions": "condizioni",
         "opportunity": "opportunità collegata",
+        "invoice_numbering": "chi ha assegnato il numero di fattura (un numero ancora in attesa di Xero arriva come normale numero di fattura, con il numero provvisorio che aveva)",
         "additional_fields": "campi aggiuntivi",
         "billing_layout": "layout scelto",
         "contract_template": "modello di contratto di origine",
@@ -2970,6 +2973,7 @@
         "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
         "record_links": "alcuni collegamenti ad altri record",
         "unmatched_prices": "importi che non corrispondono a nulla nel loro modello",
+        "signed_content": "il contenuto firmato integro dei preventivi",
         "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono",
         "check_out": "collegamento al prestito o alla custodia dell’asset",
         "asset_holder": "chi li ha in uso",
@@ -4549,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "I periodi di fatturazione ricorrente e le relative fatture non concordano. Li corregga nello spazio di lavoro esportato, poi esporti di nuovo.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Un periodo di fatturazione ricorrente ha una forma che questa versione non può leggere. Aggiorni entrambe le installazioni alla stessa versione, poi esporti di nuovo.",
         "TRANSFER_USAGE_QUANTITY": "Un record di consumo non ha una quantità valida. Lo corregga nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_SNAPSHOT_INVALID": "Un record di preventivo firmato non corrisponde a quanto firmato. Carichi l’esportazione esattamente come è stata prodotta. Se l’errore persiste, il record è danneggiato nello spazio di lavoro esportato.",
         "TRANSFER_CREDIT_HISTORY": "I crediti e le fatture a cui sono stati applicati non quadrano. Corregga la cronologia dei crediti nello spazio di lavoro esportato, poi esporti di nuovo.",
         "TRANSFER_PRICING_MISSING": "Nel pacchetto mancano o sono danneggiati prezzi di servizi di un contratto. Esporti di nuovo lo spazio di lavoro.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: alcuni record non hanno un cliente e qui ognuno ne richiede uno. Li assegni a un cliente nello spazio di lavoro esportato, poi esporti di nuovo.",

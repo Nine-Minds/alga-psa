@@ -13,6 +13,10 @@ import { ConversationError } from './errors';
 import { ConversationFileError } from './files/errors';
 import { getBoundConversationKind, type ConversationKindRegistration } from './kinds';
 import type { ConversationFileRow } from './files/types';
+import {
+  abandonInboundMessageFiles, attachInboundMessageFile, inboundMissingFilesMetadata, pendingInboundMessageFiles,
+  settleInboundMessageFiles,
+} from './files/inboundMessageFile';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
 import { publishShareFiles } from './shareFiles';
@@ -133,17 +137,32 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
     { purpose: 'post', review: { ...review, registration }, sharedFiles });
 }
 
-/** The edition owns authentication and routing. This publisher is available only
- * to the defining email kind and accepts text from a verified external sender. */
-export function bindInboundConversationPublisher(definition: ConversationKindRegistration) {
+function assertInboundKind(definition: ConversationKindRegistration): void {
   if (definition.kind !== 'email' || getBoundConversationKind(definition)?.publish !== 'reviewed_send') {
     throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
   }
+}
+
+/** The edition owns authentication and routing. This publisher is available only
+ * to the defining email kind and accepts text from a verified external sender.
+ * The edition also says whether a machine wrote it, which raises no attention. */
+export function bindInboundConversationPublisher(definition: ConversationKindRegistration) {
+  assertInboundKind(definition);
   return (
     trx: Knex.Transaction, owner: ConversationOwnerRef, conversationId: string,
-    input: Pick<PostConversationMessageInput, 'operationId' | 'content'>, sender: string,
+    input: Pick<PostConversationMessageInput, 'operationId' | 'content'>, sender: string, automated: boolean,
+    files: ReadonlyArray<{ id: string; name: string }> = [],
   ) => writeConversationMessage(trx, null, owner, conversationId, input, null, null,
-    { purpose: 'inbound', registration: definition, sender });
+    { purpose: 'inbound', registration: definition, sender, automated, files });
+}
+
+/** The same edition's trusted writer for the files of a message it published inbound. */
+export function bindInboundConversationFileWriter(definition: ConversationKindRegistration) {
+  assertInboundKind(definition);
+  return {
+    attach: attachInboundMessageFile, settle: settleInboundMessageFiles,
+    abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
+  };
 }
 
 type SharedMessageFiles = { operationId: string; fileIds: readonly string[] };
@@ -152,7 +171,10 @@ type SharedMessageFiles = { operationId: string; fileIds: readonly string[] };
 type ConversationWrite =
   | { purpose: 'post'; review?: ReviewedPublication & { registration: ConversationKindRegistration }; sharedFiles?: SharedMessageFiles }
   | { purpose: 'ai_question' | 'ai_answer' }
-  | { purpose: 'inbound'; registration: ConversationKindRegistration; sender: string };
+  | {
+    purpose: 'inbound'; registration: ConversationKindRegistration; sender: string; automated: boolean;
+    files: ReadonlyArray<{ id: string; name: string }>;
+  };
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
  * named thread, message, the message's files and workflow intent. Files are copied beforehand with
@@ -286,7 +308,12 @@ async function writeConversationMessage(
       tenant, comment_id: commentId, thread_id: threadId, ticket_id: ownerId, parent_comment_id: parentId,
       user_id: authorType === 'internal' ? authorId : null, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
-      ...(intent.purpose === 'inbound' ? { metadata: JSON.stringify({ email: { from: intent.sender } }) } : {}),
+      ...(intent.purpose === 'inbound' ? { metadata: JSON.stringify({
+        email: {
+          from: intent.sender, ...(intent.automated ? { automated: true } : {}),
+          ...inboundMissingFilesMetadata(intent.files, now),
+        },
+      }) } : {}),
       created_at: now, updated_at: now, published_at: now,
     });
 
@@ -322,7 +349,8 @@ async function writeConversationMessage(
     // The last write: it locks the conversation row until commit.
     await recordConversationMessageAttention(trx, {
       tenant, conversationId: conversation.conversationId, commentId,
-      origin: intent.purpose === 'inbound' ? 'external_reply' : authorType === 'ai' ? 'ai' : 'internal_post',
+      origin: intent.purpose === 'inbound' ? (intent.automated ? 'automated_mail' : 'external_reply')
+        : authorType === 'ai' ? 'ai' : 'internal_post',
       authorUserId: authorType === 'internal' ? authorId : null, occurredAt: now,
     });
     queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });

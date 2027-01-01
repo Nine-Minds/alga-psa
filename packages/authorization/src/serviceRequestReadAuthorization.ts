@@ -61,7 +61,7 @@ export interface CreateServiceRequestReadScopeOptions {
 export async function createServiceRequestReadScope(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  user: Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'> & Partial<Pick<IUserWithRoles, 'roles'>>,
+  user: Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'> & Partial<Pick<IUserWithRoles, 'roles' | 'clientId'>>,
   options: CreateServiceRequestReadScopeOptions = {}
 ): Promise<ServiceRequestReadScope> {
   const requestCache = options.requestCache ?? new RequestLocalAuthorizationCache();

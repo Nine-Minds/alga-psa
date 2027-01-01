@@ -4,9 +4,10 @@ import React from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
-import { currencyFractionDigits } from '@alga-psa/core/formatters';
+import { currencyFractionDigits, minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
 import { useNumberText } from '../lib/useNumberText';
+import { normalizeNumberText } from '../lib/numberText';
 
 type CurrencyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min' | 'max' | 'step' | 'leadingAdornment'> & {
   value?: number | null;
@@ -19,39 +20,28 @@ type CurrencyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'on
   max?: number;
 };
 
-export function getNumberSeparators(locale: string): { group: string; decimal: string } {
-  const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
-  return {
-    group: parts.find((p) => p.type === 'group')?.value ?? ',',
-    decimal: parts.find((p) => p.type === 'decimal')?.value ?? '.',
-  };
-}
-
-export function formatCurrencyValue(value: number, locale: string, currencyCode: string = 'USD', maxDecimals = 0): string {
+export function formatCurrencyValue(
+  value: number,
+  locale: string,
+  currencyCode: string = 'USD',
+  maxDecimals = 0,
+  useGrouping = true,
+): string {
   const fractionDigits = currencyFractionDigits(currencyCode, locale);
   return new Intl.NumberFormat(locale, {
+    // `true` would group four digits in languages that do not, such as Spanish.
+    ...(useGrouping ? {} : { useGrouping: false }),
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: Math.max(fractionDigits, maxDecimals),
   }).format(value);
 }
 
 /**
- * Parse user input under the given locale's number conventions. Keeps digits,
- * sign, and the locale's decimal separator (normalized to '.'); drops
- * everything else, which covers group separators including the plain-space,
- * NBSP, and narrow-NBSP variants.
+ * Typed or pasted text as a number, NaN if it holds none. A dot and a comma are
+ * both read in every locale, see `normalizeNumberText`. Nothing is rounded.
  */
 export function parseCurrencyValue(raw: string, locale: string): number {
-  const { decimal } = getNumberSeparators(locale);
-  let normalized = '';
-  for (const ch of raw) {
-    if ((ch >= '0' && ch <= '9') || ch === '-') {
-      normalized += ch;
-    } else if (ch === decimal) {
-      normalized += '.';
-    }
-  }
-  return parseFloat(normalized);
+  return Number.parseFloat(normalizeNumberText(raw, locale));
 }
 
 /**
@@ -65,6 +55,7 @@ export function CurrencyInput({
   max,
   placeholder,
   className = '',
+  onFocus,
   onBlur,
   onKeyDown,
   ...props
@@ -73,13 +64,16 @@ export function CurrencyInput({
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
   const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
   const currencyCode = currencyOverride || tenantCurrency;
-  const { text, edit, commit } = useNumberText({
+  const { text, edit, commit, focus, blur } = useNumberText({
     value,
     onChange,
     parse: (raw) => parseCurrencyValue(raw, locale),
     // Some screens store every currency in hundredths: show ¥12.50 as it is, not as ¥13.
     format: (amount) => formatCurrencyValue(amount, locale, currencyCode, 2),
-    sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
+    // No group signs while focused: a comma or dot group would turn into a decimal sign
+    // when a digit is deleted ("1,23").
+    formatFocused: (amount) => formatCurrencyValue(amount, locale, currencyCode, 2, false).replace('\u2212', '-'),
+    sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/[-\u2212]/g, '') : undefined,
     min,
     max,
   });
@@ -87,6 +81,9 @@ export function CurrencyInput({
   return (
     <Input
       {...props}
+      // It restores the caret of the last edit whenever the text changes, which after
+      // a Tab back into the field would undo the selection.
+      preserveCursor={false}
       data-number-field=""
       type="text"
       inputMode="decimal"
@@ -94,8 +91,12 @@ export function CurrencyInput({
       placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
       value={text}
       onChange={(event) => edit(event.target.value)}
+      onFocus={(event) => {
+        if (!props.readOnly) focus(event.currentTarget);
+        onFocus?.(event);
+      }}
       onBlur={(event) => {
-        commit();
+        blur();
         onBlur?.(event);
       }}
       onKeyDown={(event) => {
@@ -104,6 +105,30 @@ export function CurrencyInput({
         onKeyDown?.(event);
       }}
       leadingAdornment={symbol(currencyCode)}
+    />
+  );
+}
+
+type CurrencyTextInputProps = Omit<CurrencyInputProps, 'onChange' | 'value' | 'min' | 'max'> & {
+  value: string;
+  onChange: (text: string) => void;
+};
+
+/** A currency field for forms that must validate the exact text before converting to minor units. */
+export function CurrencyTextInput({ currencyCode: currencyOverride, value, onChange, placeholder, ...props }: CurrencyTextInputProps) {
+  const locale = useOptionalI18n()?.locale ?? LOCALE_CONFIG.defaultLocale;
+  const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
+  const currency = currencyOverride || tenantCurrency;
+  return (
+    <Input
+      {...props}
+      data-number-field=""
+      type="text"
+      inputMode="decimal"
+      value={value}
+      onChange={event => onChange(event.target.value)}
+      placeholder={placeholder ?? minorUnitsToDecimalText(0, currency, locale)}
+      leadingAdornment={symbol(currency)}
     />
   );
 }

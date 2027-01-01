@@ -43,6 +43,8 @@ vi.mock('../lib/reports/clientScope/reportClientScope', () => ({
 
 const { assertReportAccess, reportAccessRefusal, resolveRosterScope } = await import('./assertReportAccess');
 const { REPORT_CATALOG, INVENTORY_HAS_NO_PLAN_FLOOR, isUnrestrictedOnly } = await import('./reportCatalog');
+const { resolveReportAccessSubject } = await import('./resolveReportSubject');
+const { reportRefusalFor } = await import('./reportAccess');
 const { ClientScopeRefusedError } = await import('../lib/reports/clientScope/refusal');
 const { describeClientScopeRefusal } = await import('../lib/reports/clientScope/refusal');
 
@@ -225,6 +227,25 @@ describe('assertReportAccess: a client-restricted viewer', () => {
   it('does not probe the client scope for a report that narrows', async () => {
     await assertReportAccess(user(), TENANT, 'ticket-aging', knex);
     expect(resolveReportClientScopeMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('a billing-restricted viewer: the hub list and the server refusal', () => {
+  beforeEach(() => {
+    // Narrowed only when `billing` is among the resources asked about.
+    resolveReportClientScopeMock.mockImplementation(async (_knex, input: { resources?: string[] }) => ({
+      narrowed: Boolean(input.resources?.includes('billing')),
+    }));
+  });
+
+  it.each(REPORT_CATALOG.map((entry) => [entry.id, entry] as const))('agree on %s', async (reportId, entry) => {
+    const subject = await resolveReportAccessSubject(user(), TENANT, knex, 'psa');
+    const error = await refusalOf(assertReportAccess(user(), TENANT, reportId, knex));
+
+    expect(reportRefusalFor(entry, subject) === 'client_scope').toBe(error instanceof ClientScopeRefusedError);
+    expect(error instanceof ClientScopeRefusedError).toBe(
+      reportId === 'profitability' || reportId === 'deferred-revenue',
+    );
   });
 });
 

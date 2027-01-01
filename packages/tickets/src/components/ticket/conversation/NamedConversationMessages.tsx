@@ -183,7 +183,7 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
         <ConversationMessageBody content={body} />
       )}
 
-      <ConversationFileList id={elementId} files={message.files} />
+      <ConversationFileList id={elementId} files={message.files} missing={message.missingFiles} />
       {renderStatus?.(commentId)}
 
       {writable ? (

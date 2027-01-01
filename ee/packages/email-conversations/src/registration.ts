@@ -3,7 +3,7 @@ import { isEnterprise } from '@alga-psa/core/features';
 import { tenantDb } from '@alga-psa/db';
 import { isTicketConversationsProAvailable } from '@alga-psa/licensing';
 import {
-  bindInboundConversationPublisher, CONVERSATION_AUDIENCES, registerTicketConversationsParticipation, ConversationError, createConversation, isConversationUuid, registerConversationKind,
+  bindInboundConversationFileWriter, bindInboundConversationPublisher, CONVERSATION_AUDIENCES, registerTicketConversationsParticipation, ConversationError, createConversation, isConversationUuid, registerConversationKind,
   registerConversationDraftExtensionField,
   type ConversationActor, type ConversationKindRegistration, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
@@ -11,6 +11,7 @@ import { EmailConversationError } from './errors';
 import { hasEmailConversationMatcher, registerEmailConversationMatcherAvailability } from './matcherAvailability';
 import { registerTicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { createInboundMatcher } from './inbound';
+import { createInboundArtifactDestination } from './inboundFiles';
 import { CHANNELS } from './storage';
 import { EMAIL_RECIPIENTS_DRAFT_FIELD, validateEmailRecipients } from './sendReview';
 import { shareEmailKindDefinition } from './kindSlot';
@@ -83,9 +84,11 @@ export function registerEmailConversationInboundRuntime(): () => void {
   if (!isEnterprise) return () => {};
   registerTicketConversationsParticipation();
   registerEmailConversationKind();
+  const kind = shareEmailKindDefinition(emailKind);
   const unregister = registerTicketConversationInboundMatcher({
     isTenantEligible: isTicketConversationsProAvailable,
-    match: createInboundMatcher(bindInboundConversationPublisher(shareEmailKindDefinition(emailKind))),
+    match: createInboundMatcher(bindInboundConversationPublisher(kind)),
+    artifactDestination: createInboundArtifactDestination(bindInboundConversationFileWriter(kind)),
   });
   const removeAvailability = registerEmailConversationMatcherAvailability(isTicketConversationsProAvailable);
   return () => {

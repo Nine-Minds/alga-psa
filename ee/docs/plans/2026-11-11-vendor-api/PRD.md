@@ -42,7 +42,7 @@ They are independent (none needs another on main first). The three inventory pla
 - **Same events as the UI.** Any workflow or domain event the action publishes is published by the REST path too, after commit.
 - **Errors by meaning.** Missing record: 404. Bad input: 400 with the field path. A refused state transition or uniqueness clash: 409. The core throws typed errors; the action maps them to its translated messages, the service maps them to HTTP.
 - **Registry.** Every new route is registered in the OpenAPI registry with a real request body schema (not the loose body), so it appears in the API registry that MCP and integrations search.
-- **Currency.** Amounts are integer minor units with an explicit currency code. A missing currency resolves from the vendor's price list, then the tenant default, exactly as the UI does. Nothing hardcodes a currency.
+- **Currency.** Amounts are integer minor units with an explicit currency code. For a vendor price list entry saved without a currency: an existing entry keeps its own; a new one takes the currency of the vendor's priced entries (most used, then most recently updated), then the tenant default, exactly as the UI does. If neither exists the save is refused (400 on `cost_currency`) and nothing is written. Nothing on this path hardcodes a currency.
 
 ## API
 

@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Genegeerd",
           "mapped": "Gekoppeld",
+          "connectionLost": "De verbinding is verbroken of er is een time-out opgetreden voordat deze rij werd bevestigd. Wacht een minuut en sla dan opnieuw op. Rijen die al zijn opgeslagen, worden als gekoppeld weergegeven.",
           "noResult": "Voor deze rij is geen resultaat teruggegeven.",
           "pending": "In afwachting",
           "saved": "Opgeslagen",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} identiteiten wachten op een beslissing.",
           "reviewQueueAtLeast": "Minstens {{count}} identiteiten wachten op een beslissing.",
           "reviewQueueDetail": "Twee of meer contacten delen één Microsoft-e-mailadres, dus er gebeurt niets tot u kiest.",
+          "reviewQueueDetailConflict": "Hun e-mailadres is al van een contact bij een andere klant, dus ze zijn overgeslagen en er is niets gekoppeld of aangemaakt. Controleer ze stuk voor stuk en negeer ze daarna.",
+          "reviewQueueDetailMixed": "Sommige delen één Microsoft-e-mailadres met meerdere contactpersonen. Andere gebruiken een e-mailadres dat al bij een contactpersoon van een andere klant hoort. Er gebeurt niets mee totdat u kiest.",
           "reviewQueueOne": "{{count}} identiteit wacht op een beslissing.",
           "scheduleNotApplied": "Automatische synchronisatie staat aan, maar het schema is nooit toegepast.",
           "scheduleNotAppliedDetail": "Tot die tijd draait er niets vanzelf. Sla het schema opnieuw op om het te herhalen.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "Het e-mailadres is al van een contactpersoon bij een andere klant (of zonder klant), dus de synchronisatie koppelt het niet. Deze komen in de beoordelingswachtrij.",
+            "label": "E-mailadres is van een andere klant"
+          },
+          "dismissed": {
+            "description": "Het e-mailadres hoort bij een contactpersoon van een andere klant en het beoordelingsitem is al genegeerd. De synchronisatie slaat ze over en zet niets in de wachtrij.",
+            "label": "Eerder genegeerd"
+          },
           "create": {
             "description": "Geen contact bij deze klant komt overeen met het e-mailadres, dus er zou er een worden aangemaakt.",
             "label": "Nieuwe contacten"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} niet-gekoppelde legacy co-managed-plaatsen gemarkeerd voor handmatige controle (ongewijzigd gelaten)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail bij andere klant",
           "joins": {
             "label": "Nieuwe en terugkerende gebruikers",
             "description": "Nieuwe contactpersonen worden aangemaakt, bestaande gekoppeld of terugkerende inactieve contactpersonen heractiveerd bij deze klant.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Ongewijzigd",
             "description": "Al gekoppeld aan deze klant zonder gesynchroniseerde wijzigingen."
+          },
+          "dismissed": {
+            "label": "Eerder genegeerd",
+            "description": "Het e-mailadres hoort bij een contactpersoon van een andere klant en een medewerker heeft het beoordelingsitem al genegeerd. De synchronisatie slaat ze over en zet niets in de wachtrij."
           },
           "ambiguous": {
             "label": "Beslissing vereist",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Wachtrij laden…",
         "noEmailIdentity": "Geen e-mailidentiteit",
+        "owner": {
+          "additionalNote": "Het adres is een extra e-mailadres van die contactpersoon.",
+          "at": "Van {{name}} bij {{client}}",
+          "hidden": "In gebruik bij een contactpersoon van een andere klant die u niet kunt bekijken.",
+          "inactiveNote": "Die contactpersoon is inactief.",
+          "noClient": "Van {{name}} (geen klant)"
+        },
         "queuedAt": "{{identity}} · in wachtrij geplaatst {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mailadres is van een andere klant",
+          "multipleEmailMatches": "Meerdere contactpersonen komen overeen"
+        },
         "scopedToMappedClient": "Bestaande contactopties zijn beperkt tot deze toegewezen klant.",
         "success": {
           "dismissed": "{{identity}} genegeerd. Het komt bij de volgende synchronisatie niet terug.",
@@ -1187,10 +1214,15 @@
           "all": "Alle ({{count}})",
           "conflicts": "Eigendomsconflicten ({{count}})",
           "access": "Onopgeloste toegang ({{count}})",
+          "emailOwned": "E-mail bij andere klant ({{count}})",
           "incomplete": "Onvolledige afstemmingen ({{count}})",
           "matches": "Contactovereenkomsten ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "De synchronisatie heeft deze gebruikers overgeslagen omdat hun e-mailadres al van een contact bij een andere klant of zonder klant is. Er is niets aangemaakt of gekoppeld. Negeer een item zodra u het hebt afgehandeld; een genegeerd item komt niet terug.",
+            "title": "E-mail van een andere klant ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Eigendomsconflicten ({{count}})",
             "description": "Deze directorygebruikers voldeden aan meer dan één klantregel. De bestaande toewijzing blijft ongewijzigd totdat regels of groepslidmaatschappen worden bijgewerkt."
@@ -1647,6 +1679,8 @@
             "match": "koppelen op e-mail"
           },
           "stats": "aangemaakt {{created}}, gekoppeld {{linked}}, bijgewerkt {{updated}}, dubbelzinnig {{ambiguous}}, gedeactiveerd {{inactivated}}, overgeslagen {{skipped}}",
+          "summaryConflict": "Overgeslagen, e-mail is van een andere klant: {{count}}",
+          "summaryDismissed": "Overgeslagen, al genegeerd in de beoordelingswachtrij: {{count}}",
           "summaryFailed": "Mislukte contactpersonen: {{count}}",
           "summarySkipped": "Overgeslagen inrichtingsresultaten: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
@@ -3354,7 +3388,8 @@
           "organizations": "{{count}} organisaties",
           "devices": "{{count}} apparaten",
           "activeAlerts": "{{count}} actieve waarschuwingen",
-          "lastSynced": "Laatst gesynchroniseerd: {{time}}"
+          "lastSynced": "Laatst gesynchroniseerd: {{time}}",
+          "webhookSetupRequired": "De webhookconfiguratie is onvolledig, waardoor realtime updates van NinjaOne niet worden ontvangen. Maak opnieuw verbinding om dit te herstellen. Uw opgeslagen API-gegevens en organisatiekoppelingen blijven behouden."
         },
         "setup": {
           "title": "Installatie-instructies",
@@ -3398,7 +3433,8 @@
           "syncDevices": "Apparaten synchroniseren",
           "disconnecting": "Verbinding verbreken...",
           "disconnect": "Verbinding verbreken",
-          "connect": "Verbinden met NinjaOne"
+          "connect": "Verbinden met NinjaOne",
+          "reconnect": "Opnieuw verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne loskoppelen",
@@ -3422,7 +3458,10 @@
           "disconnect": "Kan NinjaOne niet loskoppelen.",
           "disconnectUnexpected": "Er is een onverwachte fout opgetreden tijdens het loskoppelen.",
           "orgSyncFailed": "Organisatiesynchronisatie mislukt.",
-          "deviceSyncFailed": "Apparaatsynchronisatie mislukt."
+          "deviceSyncFailed": "Apparaatsynchronisatie mislukt.",
+          "reconnectUnknownRegion": "De opgeslagen NinjaOne-instantie-URL hoort bij geen bekende regio, waardoor opnieuw verbinden niet kan starten. Verbreek de verbinding en maak daarna opnieuw verbinding.",
+          "webhookNotSystemAdministrator": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt omdat alleen een NinjaOne-systeembeheerder webhooks kan configureren. Een NinjaOne-systeembeheerder moet opnieuw verbinden.",
+          "webhookRegistration": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt. Maak opnieuw verbinding om het nogmaals te proberen."
         },
         "compliance": {
           "actions": {
@@ -5458,6 +5497,14 @@
         },
         "connectNeedsAttention": "De Xero-autorisatie is voltooid, maar de verbinding vereist nog aandacht. Synchronisatie blijft gepauzeerd.",
         "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen.",
+        "invoiceNumbering": {
+          "label": "Laat Xero factuurnummers toewijzen",
+          "hint": "Nieuwe facturen krijgen het volgende nummer van deze Xero-organisatie. Zolang een factuur niet is geëxporteerd, toont deze een voorlopig nummer en kan deze niet naar de klant worden verzonden. Facturen die al in Xero staan, behouden hun nummer.",
+          "prefixHint": "Voorlopige nummers komen uit factureringsinstellingen → Nummering. Gebruik een voorvoegsel dat Xero nooit gebruikt, zodat een voorlopig nummer niet botst met een door Xero toegewezen nummer.",
+          "enabledMessage": "Facturen die vanaf nu worden afgerond, krijgen hun nummer van Xero.",
+          "disabledMessage": "Facturen die vanaf nu worden afgerond, behouden het nummer dat Alga toewijst.",
+          "error": "Het bijwerken van de factuurnummering is mislukt."
+        },
         "ownApp": {
           "description": "AlgaPSA maakt verbinding via een Xero-app die van uw bedrijf is. Stel deze één keer in en klik daarna op “Xero verbinden”.",
           "stepsTitle": "Uw Xero-app instellen",

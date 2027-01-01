@@ -5,7 +5,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getConversationKind, type ConversationActor } from '@alga-psa/conversations/server';
+import { getConversationKind, missingInboundFileNames, type ConversationActor } from '@alga-psa/conversations/server';
 import { conversationFileUploadLimit } from '@alga-psa/conversations';
 import { aggregateReactions, type IAggregatedReaction } from '@alga-psa/types';
 import type { TicketConversationDetail, TicketConversationMessage } from './ticketConversations';
@@ -23,6 +23,8 @@ export interface TicketConversationViewMessage extends TicketConversationMessage
   /** The viewer wrote it, which is what offers edit and delete. */
   isOwn?: boolean;
   files?: TicketConversationFile[];
+  /** Names of files that arrived with the message and could not be saved. */
+  missingFiles?: string[];
   reactions?: IAggregatedReaction[];
 }
 
@@ -120,15 +122,17 @@ export async function viewTicketConversation(
   const kind = conversation.kindRegistered ? getConversationKind(conversation.kind) : undefined;
   const files = await messageFiles(db, conversation.tenant,
     commentIds.map((commentId) => ({ commentId, conversationId: conversation.conversationId })));
+  const metadataRows: Array<{ comment_id: string; metadata: unknown }> = commentIds.length
+    ? await scoped.table('comments').whereIn('comment_id', commentIds).select('comment_id', 'metadata') : [];
+  const missing = new Map(metadataRows.map((row) => [row.comment_id, missingInboundFileNames(row.metadata)]));
   // A reply from outside has no user: the address it came from names it.
   const senders = new Map<string, string>();
-  const unnamed = messages.filter((message) => !message.user_id && message.author_type === 'unknown');
-  if (conversation.kind === 'email' && unnamed.length) {
-    const rows: Array<{ comment_id: string; metadata: unknown }> = await scoped.table('comments')
-      .whereIn('comment_id', unnamed.map((message) => message.comment_id)).select('comment_id', 'metadata');
-    for (const { comment_id, metadata } of rows) {
+  if (conversation.kind === 'email') {
+    const unnamed = new Set(messages.filter((message) => !message.user_id && message.author_type === 'unknown')
+      .map((message) => message.comment_id));
+    for (const { comment_id, metadata } of metadataRows) {
       const from = (metadata as { email?: { from?: unknown } } | null)?.email?.from;
-      if (typeof from === 'string') senders.set(comment_id, from);
+      if (unnamed.has(comment_id) && typeof from === 'string') senders.set(comment_id, from);
     }
   }
   return {
@@ -142,6 +146,7 @@ export async function viewTicketConversation(
       authorName: message.user_id ? userNames[message.user_id] ?? null : senders.get(message.comment_id) ?? null,
       isOwn: message.user_id === actor.userId,
       files: files.get(message.comment_id) ?? [],
+      missingFiles: missing.get(message.comment_id) ?? [],
       reactions: reactions[message.comment_id] ?? [],
     })),
   };
