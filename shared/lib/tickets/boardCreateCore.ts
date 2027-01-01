@@ -88,6 +88,7 @@ export interface BoardCreateFields {
   manager_user_id?: string | null;
   sla_policy_id?: string | null;
   inbound_reply_reopen_enabled?: boolean;
+  inbound_reply_reopen_email_conversations_enabled?: boolean;
   inbound_reply_reopen_cutoff_hours?: number;
   inbound_reply_reopen_status_id?: string | null;
   inbound_reply_ai_ack_suppression_enabled?: boolean;
@@ -220,6 +221,9 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
       manager_user_id: board.manager_user_id || null,
       sla_policy_id: board.sla_policy_id || null,
       inbound_reply_reopen_enabled: board.inbound_reply_reopen_enabled ?? false,
+      ...(board.inbound_reply_reopen_email_conversations_enabled !== undefined && {
+        inbound_reply_reopen_email_conversations_enabled: board.inbound_reply_reopen_email_conversations_enabled,
+      }),
       inbound_reply_reopen_cutoff_hours: board.inbound_reply_reopen_cutoff_hours ?? 168,
       inbound_reply_reopen_status_id: board.inbound_reply_reopen_status_id || null,
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,

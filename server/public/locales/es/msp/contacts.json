@@ -407,7 +407,7 @@
       "resendCount_other": "reenviada {{count}} veces",
       "unusable": {
         "contactInactive": "Este contacto está inactivo, por lo que el enlace no se puede usar. Reactive el contacto y envíe después una nueva invitación.",
-        "emailChanged": "Esta invitación se envió a una dirección que el contacto ya no tiene, por lo que el enlace ya no funciona. Vuelva a enviarla para que un enlace nuevo llegue a la dirección actual del contacto."
+        "emailChanged": "Este enlace caducó porque se envió a una dirección de correo principal anterior. Reenvía la invitación para enviar un enlace nuevo a la dirección de correo principal actual."
       }
     },
     "actions": {
@@ -550,6 +550,7 @@
       "invalidEmail": "Introduzca una dirección de correo electrónico válida"
     },
     "errors": {
+      "emailExistsPrefix": "El correo electrónico ya existe:",
       "validationPrefix": "Corrija lo siguiente:",
       "emailExists": "El correo electrónico ya existe: ya existe en el sistema un contacto con esta dirección",
       "invalidReferencePrefix": "Referencia no válida:",
@@ -924,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Esta dirección de correo ya es una dirección adicional de {{name}}.",
+        "additionalAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}.",
+        "additionalInactive": "Esta dirección de correo ya es una dirección adicional de {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "additionalInactiveAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "inactive": "Esta dirección de correo ya pertenece a {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "inactiveAtClient": "Esta dirección de correo ya pertenece a {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "named": "Esta dirección de correo ya pertenece a {{name}} en {{client}}.",
+        "namedNoClient": "Esta dirección de correo ya pertenece a {{name}}, un contacto sin cliente."
+      },
       "notFound": "Contacto no encontrado",
       "otherClient": "Permiso denegado: no se pueden gestionar contactos de otro cliente",
       "notAssociatedWithClient": "El contacto no está asociado a un cliente",

@@ -522,6 +522,203 @@ describe('AccountingMappingModuleView bulk grid', () => {
   });
 });
 
+describe('AccountingMappingModuleView bulk grid after a failed save request', () => {
+  const LOST =
+    'The connection was lost or timed out before this row was confirmed. Wait a minute, then save again. Rows already saved will show as mapped.';
+  const RELOAD_FAILED = 'Unable to load mapping data. Please try again.';
+
+  beforeAll(() => {
+    if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadMock.mockResolvedValue(loadResult());
+    createManyMock.mockRejectedValue(new TypeError('Failed to fetch'));
+  });
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
+
+  /** The fresh mappings a reload returns: the fixture's own plus `targets`. */
+  const reloaded = (targets: Array<[string, string, 'item' | 'account']>) => {
+    const base = loadResult();
+    return {
+      ...base,
+      mappings: [
+        ...base.mappings,
+        ...targets.map(([algaId, code, kind]) => ({
+          id: `m-${algaId}`,
+          alga_entity_id: algaId,
+          external_entity_id: code,
+          metadata: { xeroTargetKind: kind }
+        }))
+      ]
+    };
+  };
+
+  const showAllRows = async () => {
+    fireEvent.click(el(`${P}-filter-status`));
+    fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+  };
+
+  it('marks the rows the reload confirms as Saved and explains the rest', async () => {
+    await openBulk();
+    await showAllRows();
+    loadMock.mockResolvedValue(reloaded([['svc-basic', 'M365-BASIC', 'item']]));
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-basic`)).toHaveTextContent('Saved'));
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(screen.queryByTestId(`${P}-error-svc-basic`)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Failed to fetch');
+  });
+
+  it('keeps the grid, edits and selection, and offers Reload, when the reload fails too', async () => {
+    await openBulk();
+    fireEvent.click(el(`${P}-ignore-svc-basic`));
+    loadMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(saveAll());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(RELOAD_FAILED);
+    expect(screen.getByTestId(`${P}-grid`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(el(`${P}-ignore-svc-basic`).checked).toBe(true);
+    expect(el(`${P}-select-svc-std`).checked).toBe(true);
+    expect(el(`${P}-select-svc-host`).checked).toBe(true);
+    expect(screen.getByTestId(`${P}-count`)).toHaveTextContent('2');
+    expect(document.body).not.toHaveTextContent('Failed to fetch');
+
+    loadMock.mockResolvedValue(loadResult());
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(el(`${P}-ignore-svc-basic`).checked).toBe(true);
+  });
+
+  it('shows rows as mapped, not failed, once a refresh or a second save finds their mapping', async () => {
+    await openBulk();
+    await showAllRows();
+    loadMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(saveAll());
+    expect(await screen.findByTestId(`${P}-error-svc-basic`)).toHaveTextContent(LOST);
+
+    // The server had saved one row, and another user mapped svc-host elsewhere.
+    loadMock.mockResolvedValue(reloaded([['svc-basic', 'M365-BASIC', 'item'], ['svc-host', 'MISC', 'item']]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-basic`)).toHaveTextContent(/^Mapped$/));
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+
+    // The server finished svc-std in the meantime, so the second save is refused.
+    createManyMock.mockResolvedValue([
+      { algaEntityId: 'svc-std', ok: false, error: 'A mapping already exists for this entity.' }
+    ]);
+    loadMock.mockResolvedValue(
+      reloaded([['svc-basic', 'M365-BASIC', 'item'], ['svc-host', 'MISC', 'item'], ['svc-std', 'M365-STD', 'item']])
+    );
+    fireEvent.click(saveAll());
+    await waitFor(() => expect(createManyMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-std`)).toHaveTextContent(/^Mapped$/));
+  });
+
+  it('does not report a row now mapped to a different target as Saved', async () => {
+    await openBulk();
+    await showAllRows();
+    loadMock.mockResolvedValue(reloaded([['svc-host', 'MISC', 'item']]));
+    fireEvent.click(saveAll());
+
+    expect(await screen.findByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-status-svc-host`)).not.toHaveTextContent('Saved');
+  });
+
+  // Next.js throws a plain-text gateway body as the message of an ordinary Error.
+  const ENVOY_BODY =
+    'upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection termination';
+
+  it('explains a plain-text gateway body instead of showing it', async () => {
+    createManyMock.mockRejectedValue(new Error(ENVOY_BODY));
+    await openBulk();
+    await showAllRows();
+    loadMock.mockResolvedValue(reloaded([['svc-basic', 'M365-BASIC', 'item']]));
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-basic`)).toHaveTextContent('Saved'));
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(document.body).not.toHaveTextContent('upstream connect error');
+  });
+
+  it('shows no gateway text when the save and the reload both get one', async () => {
+    createManyMock.mockRejectedValue(new Error(ENVOY_BODY));
+    await openBulk();
+    loadMock.mockRejectedValue(new Error('503 Service Unavailable\n'));
+    fireEvent.click(saveAll());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(RELOAD_FAILED);
+    expect(screen.getByTestId(`${P}-grid`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(document.body).not.toHaveTextContent('upstream connect error');
+    expect(document.body).not.toHaveTextContent('Service Unavailable');
+  });
+
+  it('keeps a permission error as its own message', async () => {
+    const denied = 'Permission denied: You do not have permission to manage accounting mappings.';
+    createManyMock.mockRejectedValue(new Error(denied));
+    await openBulk();
+    fireEvent.click(saveAll());
+
+    expect(await screen.findByTestId(`${P}-error-svc-host`)).toHaveTextContent(denied);
+    expect(document.body).not.toHaveTextContent(LOST);
+  });
+
+  it('does not confuse item:200 with account:200', async () => {
+    const base = loadResult();
+    loadMock.mockResolvedValue({
+      ...base,
+      mappings: [],
+      algaEntities: [{ id: 'svc-item', name: 'Item two hundred', baseName: 'Item two hundred' }],
+      externalEntities: [item('200', 'Item two hundred')]
+    });
+    await openBulk();
+    await showAllRows();
+    // The service is now on account 200, not the item 200 that was sent.
+    loadMock.mockResolvedValue({
+      ...base,
+      mappings: [
+        { id: 'm-item', alga_entity_id: 'svc-item', external_entity_id: '200', metadata: { xeroTargetKind: 'account' } }
+      ],
+      algaEntities: [{ id: 'svc-item', name: 'Item two hundred', baseName: 'Item two hundred' }],
+      externalEntities: [item('200', 'Item two hundred')]
+    });
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(createManyMock).toHaveBeenCalledTimes(1));
+    expect(createManyMock.mock.calls[0][1].map((i: any) => i.externalEntityId)).toEqual(['item:200']);
+    expect(await screen.findByTestId(`${P}-error-svc-item`)).toHaveTextContent(LOST);
+  });
+
+  it('recovers rows that lose their connection one by one (modules without createMany)', async () => {
+    createMock.mockImplementation(async (_ctx: unknown, input: any) => {
+      if (input.algaEntityId === 'svc-basic') return { id: 'new' };
+      if (input.algaEntityId === 'svc-std') throw new Error('A mapping already exists for this entity.');
+      throw new TypeError('Failed to fetch');
+    });
+    render(<AccountingMappingModuleView module={buildModule({ createMany: undefined })} context={context} />);
+    fireEvent.click(await screen.findByText('Bulk map'));
+    await screen.findByTestId(`${P}-grid`);
+    await showAllRows();
+    // Host committed although its response never arrived.
+    loadMock.mockResolvedValue(reloaded([['svc-host', 'HOST', 'item']]));
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-host`)).toHaveTextContent('Saved'));
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent('A mapping already exists for this entity.');
+    expect(document.body).not.toHaveTextContent('Failed to fetch');
+  });
+});
+
 describe('AccountingMappingModuleView bulk grid without a provider catalog', () => {
   // QuickBooks CSV/Desktop and Xero CSV have no catalog to pick from, like the
   // single-mapping dialog's free-text fallback.

@@ -3,6 +3,10 @@ import type { NextFunction, Request, Response, Router } from 'express';
 import type { HostEnv } from '@alga-psa/emulator-host';
 import { XeroWireError } from './core';
 import type { XeroEmulatorCore } from './core';
+import {
+  changedPage, createAllocation, createCreditNote, createPayment, deleteAllocation, matchingWhere,
+  presentCreditNote, presentInvoice, validationError, type XeroRecord,
+} from './adjustments';
 
 /**
  * Vendor surface mirroring the three Xero hosts on one port: identity
@@ -134,17 +138,84 @@ export function wire(router: Router, core: XeroEmulatorCore, _env: HostEnv): voi
       modifiedAfter,
       Number.isFinite(page) ? page : 1,
     );
-    res.json({ Invoices: invoices });
+    const store = core.org(String(res.locals.xeroTenantId));
+    res.json({ Invoices: invoices.map(invoice => presentInvoice(store, invoice)) });
   });
 
   api.get('/Invoices/:invoiceId', (req, res) => {
-    res.json({ Invoices: [core.getInvoice(String(res.locals.xeroTenantId), String(req.params.invoiceId))] });
+    const tenantId = String(res.locals.xeroTenantId);
+    const invoice = core.getInvoice(tenantId, String(req.params.invoiceId));
+    res.json({ Invoices: [presentInvoice(core.org(tenantId), invoice)] });
   });
 
-  // The real client's change poll fetches all three feeds; an export-only
-  // journey needs the empty collections to complete a cycle.
-  api.get('/Payments', (_req, res) => res.json({ Payments: [] }));
-  api.get('/CreditNotes', (_req, res) => res.json({ CreditNotes: [] }));
+  api.get('/Organisation', (_req, res) => res.json({ Organisations: [{ BaseCurrency: 'USD' }] }));
+
+  const store = (res: Response) => core.org(String(res.locals.xeroTenantId));
+  const found = (record: XeroRecord | undefined) => {
+    if (!record) throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: 'Resource not found' });
+    return record;
+  };
+  const list = (req: Request, records: XeroRecord[], field: string) => req.query.where === undefined
+    ? changedPage(records, req.get('if-modified-since') ?? null, Number(req.query.page ?? 1))
+    : matchingWhere(records, String(req.query.where), field);
+
+  api.get('/Accounts/:accountId', (req, res) => {
+    res.json({ Accounts: [found(core.accounts().find(account => account.AccountID === req.params.accountId))] });
+  });
+  api.get('/CreditNotes', (req, res) => {
+    const data = store(res);
+    const notes = [...data.creditNotes.values()].map(note => presentCreditNote(data, note));
+    res.json({ CreditNotes: list(req, notes, 'CreditNoteNumber') });
+  });
+  api.get('/CreditNotes/:creditNoteId', (req, res) => {
+    const data = store(res);
+    res.json({ CreditNotes: [presentCreditNote(data, found(data.creditNotes.get(String(req.params.creditNoteId))))] });
+  });
+  api.get('/Payments', (req, res) => {
+    res.json({ Payments: list(req, [...store(res).payments.values()], 'Reference') });
+  });
+  api.get('/Payments/:paymentId', (req, res) => {
+    res.json({ Payments: [found(store(res).payments.get(String(req.params.paymentId)))] });
+  });
+
+  /** Accounting writes need a granted scope and honour Idempotency-Key and lost-response faults. */
+  const write = (scope: string, run: (req: Request, res: Response) => unknown) => (req: Request, res: Response) => {
+    const granted = String(res.locals.access.scope).split(/\s+/);
+    if (!granted.includes(scope) && !granted.includes('accounting.transactions')) {
+      throw new XeroWireError(401, { Type: null, Title: 'Unauthorized', Status: 401, Detail: 'AuthorizationUnsuccessful' });
+    }
+    const key = req.get('idempotency-key');
+    const result = core.withIdempotency(
+      key === undefined ? undefined : `${res.locals.xeroTenantId}:${key}`.slice(-128),
+      JSON.stringify([req.method, req.path, req.body ?? null]),
+      () => run(req, res),
+    );
+    if (result.status === 200 && core.takeLostResponse(req.method, req.path)) {
+      req.socket.destroy();
+      return;
+    }
+    res.status(result.status).json(result.body);
+  };
+  const single = (body: unknown, key: string): XeroRecord => {
+    const records = (body as Record<string, XeroRecord[] | undefined>)?.[key];
+    if (records?.length !== 1) throw validationError(`The emulator expects exactly one of ${key}`);
+    return records[0];
+  };
+  api.put('/CreditNotes', write('accounting.invoices', (req, res) => ({
+    CreditNotes: [createCreditNote(store(res), core.accountingHost(), single(req.body, 'CreditNotes'))],
+  })));
+  api.put('/Payments', write('accounting.payments', (req, res) => ({
+    Payments: [createPayment(store(res), core.accountingHost(), single(req.body, 'Payments'))],
+  })));
+  api.put('/CreditNotes/:creditNoteId/Allocations', write('accounting.invoices', (req, res) => ({
+    Allocations: [createAllocation(
+      store(res), core.accountingHost(), String(req.params.creditNoteId), single(req.body, 'Allocations'),
+    )],
+  })));
+  api.delete('/CreditNotes/:creditNoteId/Allocations/:allocationId', write('accounting.invoices', (req, res) =>
+    deleteAllocation(
+      store(res), core.accountingHost(), String(req.params.creditNoteId), String(req.params.allocationId),
+    )));
 
   api.get('/Contacts', (req, res) => {
     const where = req.query.where === undefined ? undefined : String(req.query.where);

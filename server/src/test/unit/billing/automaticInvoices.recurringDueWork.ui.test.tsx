@@ -221,7 +221,12 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async () => ({
+  localDateForInstant: (
+    await vi.importActual<typeof import('../../../../../packages/db/src/lib/workDate')>(
+      '../../../../../packages/db/src/lib/workDate',
+    )
+  ).localDateForInstant,
   createTenantKnex: dbMocks.createTenantKnex,
   withTransaction: dbMocks.withTransaction,
   resolveEffectiveTimeZone: dbMocks.resolveEffectiveTimeZone,

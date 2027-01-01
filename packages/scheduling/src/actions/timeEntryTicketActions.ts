@@ -217,7 +217,7 @@ export const fetchTimeEntriesForTicket = withAuth(async (
       if (!(served.handled && served.value === true)) throw denied;
     }
     const { knex: db } = await createTenantKnex();
-    return fetchTimeEntriesForTicketCore(user, tenant, db, ticketId);
+    return await fetchTimeEntriesForTicketCore(user, tenant, db, ticketId);
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;

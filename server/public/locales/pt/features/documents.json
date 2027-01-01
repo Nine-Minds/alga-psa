@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Falha ao mover o documento",
     "createFailed": "Falha ao criar documento",
     "saveFailed": "Falha ao salvar o documento",
+    "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida.",
     "loadContentFailed": "Falha ao carregar o conteúdo do documento",
     "downloadFailed": "Falha ao baixar o documento",
     "bulkDeleteFailed": "Falha ao excluir alguns documentos",

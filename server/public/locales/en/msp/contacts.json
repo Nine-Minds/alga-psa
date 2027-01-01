@@ -407,7 +407,7 @@
       "resendCount_other": "sent again {{count}} times",
       "unusable": {
         "contactInactive": "This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.",
-        "emailChanged": "This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact's current address."
+        "emailChanged": "This link expired because it was sent to a previous main email. Resend the invitation to send a new link to the current main email."
       }
     },
     "actions": {
@@ -550,6 +550,7 @@
       "invalidEmail": "Please enter a valid email address"
     },
     "errors": {
+      "emailExistsPrefix": "Email already exists:",
       "validationPrefix": "Please fix the following:",
       "emailExists": "Email already exists: A contact with this email address already exists in the system",
       "invalidReferencePrefix": "Invalid reference:",
@@ -924,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "This email address is already an additional email address on {{name}}.",
+        "additionalAtClient": "This email address is already an additional email address on {{name}} at {{client}}.",
+        "additionalInactive": "This email address is already an additional email address on {{name}}, an inactive contact. Reactivate that contact instead.",
+        "additionalInactiveAtClient": "This email address is already an additional email address on {{name}} at {{client}}, an inactive contact. Reactivate that contact instead.",
+        "inactive": "This email address already belongs to {{name}}, an inactive contact. Reactivate that contact instead.",
+        "inactiveAtClient": "This email address already belongs to {{name}} at {{client}}, an inactive contact. Reactivate that contact instead.",
+        "named": "This email address already belongs to {{name}} at {{client}}.",
+        "namedNoClient": "This email address already belongs to {{name}}, a contact with no client."
+      },
       "notFound": "Contact not found",
       "otherClient": "Permission denied: Cannot manage contacts for another client",
       "notAssociatedWithClient": "Contact is not associated with a client",
