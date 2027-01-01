@@ -1,11 +1,13 @@
 'use client';
 
 import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { DialogPinnedSlotContext } from '@alga-psa/ui/components/FormContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -279,6 +281,8 @@ function AdjustmentAllocation({
   const receipt = !openingReceipt && !receiptDenied && candidate && matchesSettlement(candidate) ? candidate : undefined;
   const [recoveredEarlier, setRecoveredEarlier] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [blockedAttempt, setBlockedAttempt] = useState(0);
+  const pinnedSlot = useContext(DialogPinnedSlotContext);
   const [recovery, setRecovery] = useState<{ phase: 'refreshing' | 'blocked' | 'ready'; restore?: ReviewedAdjustment }>();
   const lifetime = useRef<AbortController>(null);
   const [busy, setBusy] = useState(false);
@@ -478,6 +482,8 @@ function AdjustmentAllocation({
     if (originalMode && modeChanged && !replaceRejected) {
       const issue = submissionIssue({ mode: originalMode });
       setMessage(`${t(`${namespace}.mode.${originalMode}`)} · ${t(issue ?? `${namespace}.recoveryUsesOriginalKey`)}`);
+      // A repeated attempt remounts the alert, so the same explanation is announced again.
+      setBlockedAttempt(attempt => attempt + 1);
       return;
     }
     // A missing receipt can race a delayed submit. Reconfirm under the same
@@ -528,6 +534,8 @@ function AdjustmentAllocation({
     : !checkingReceipt ? [message, savedRemedy].filter(Boolean).join(' ') : undefined;
   const accessLost = receiptDenied || Boolean(viewedKey && receipts.isRevoked(viewedKey));
   if (accessLost) return <p role="alert">{label('permissionDenied')}</p>;
+  const alert = visibleMessage
+    && <Alert key={blockedAttempt} variant="destructive"><AlertDescription>{visibleMessage}</AlertDescription></Alert>;
 
   return (
     <>
@@ -540,7 +548,10 @@ function AdjustmentAllocation({
         <div><dt>{label('paymentReferenceLabel')}</dt><dd>{settlement.paymentDisplayReference}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
-      {visibleMessage && <Alert variant="destructive"><AlertDescription>{visibleMessage}</AlertDescription></Alert>}
+      {/* Pinned under the title: confirmation happens far down the scrolling body. */}
+      {alert && pinnedSlot && !admissionClosed
+        ? createPortal(<div className="px-dialog-x pt-dialog-y">{alert}</div>, pinnedSlot)
+        : alert}
       {!admissionClosed && !showReceipt && (!recovery || recovery.phase === 'ready') && (
         <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
           discovered={discovered} eligibilityRefresh={eligibilityRefresh} onQuote={onQuote}

@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chromium, expect as browserExpect, type Browser, type Page } from '@playwright/test';
+import { chromium, expect as browserExpect, type Browser, type Locator, type Page } from '@playwright/test';
 import { build, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import billing from '../../vitest.config';
 import { calculateAdjustmentQuote, calculateSettlementCapacity, type AdjustmentQuoteState } from '../../src/services/algapay/adjustmentQuoteCalculation';
@@ -101,6 +102,9 @@ function fixtureError(key: string) {
   return { actionError: key, messageKey: `msp/billing:payments.adjustments.${key}` };
 }
 
+// Enough dialog geometry for cases that do not measure layout.
+const standInStyle = '<style>       [role="dialog"] { position: fixed; inset: 5vh 20vw auto; max-height: 90vh; overflow: auto;         transform: none !important; z-index: 20; background: white; padding: 1rem; }       [data-radix-popper-content-wrapper] { z-index: 30 !important; }       [role="listbox"] { background: white; max-width: 74vw; }     </style>';
+
 async function mount(options: {
   surface: 'invoice' | 'collections';
   flag?: 'off' | 'unresolved';
@@ -121,10 +125,9 @@ async function mount(options: {
   matching?: boolean;
   independentEligibility?: boolean;
   behavior?: Array<'timeout' | 'lost' | 'stale' | 'stale-then-closed' | 'conflict' | 'late-original'>;
-} ) {
-  const context = await browser.newContext(process.env.S28_CAPTURE_DIR
-    ? { viewport: { width: 1440, height: 1500 } }
-    : undefined);
+}, layout?: { css: string; viewport: { width: number; height: number } }) {
+  const context = await browser.newContext(layout ? { viewport: layout.viewport }
+    : process.env.S28_CAPTURE_DIR ? { viewport: { width: 1440, height: 1500 } } : undefined);
   async function newPage() {
     const page = await context.newPage();
     page.setDefaultTimeout(4000);
@@ -236,7 +239,7 @@ async function mount(options: {
 
   await context.route('http://adjustment.test/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<script>globalThis.process = {env: {NODE_ENV: "production"}}</script><style>       [role="dialog"] { position: fixed; inset: 5vh 20vw auto; max-height: 90vh; overflow: auto;         transform: none !important; z-index: 20; background: white; padding: 1rem; }       [data-radix-popper-content-wrapper] { z-index: 30 !important; }       [role="listbox"] { background: white; max-width: 74vw; }     </style><main id="root"></main><script type="module" src="/fixture.js"></script>' });
+    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: `${layout ? '<!doctype html><html class="light">' : ''}<script>globalThis.process = {env: {NODE_ENV: "production"}}</script>${layout ? `<style>${layout.css}</style>` : standInStyle}<main id="root"></main><script type="module" src="/fixture.js"></script>` });
     if (pathname === '/fixture.js') return route.fulfill({ contentType: 'application/javascript', body: javascript });
     if (!pathname.startsWith('/action/')) return route.fulfill({ status: 404 });
     const action = pathname.slice('/action/'.length);
@@ -3500,4 +3503,133 @@ describe.each(['invoice', 'collections'] as const)('T031 %s lost-response recove
       }
     },
   );
+});
+
+// The app's own Tailwind build, so the dialog has its real height limit and scroll area.
+async function compileAppStyles() {
+  const require = createRequire(import.meta.url);
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+  const config = require('tailwindcss/loadConfig')(join(root, 'server/tailwind.config.ts'));
+  const globals = join(root, 'server/src/app/globals.css');
+  const { css } = await require('postcss')([require('tailwindcss')({
+    ...config, content: ['ui', 'billing'].map(name => join(root, `packages/${name}/src/**/*.{ts,tsx}`)),
+  })]).process(await readFile(globals, 'utf8'), { from: globals });
+  return css as string;
+}
+
+// toBeVisible() also passes for content scrolled out of view, so measure and hit-test the box.
+function placement(alert: Locator) {
+  return alert.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const dialog = element.closest('[role="dialog"]')!.getBoundingClientRect();
+    return {
+      insideDialog: box.height > 0 && box.top >= Math.max(dialog.top, 0) && box.bottom <= Math.min(dialog.bottom, innerHeight)
+        && box.left >= dialog.left && box.right <= dialog.right,
+      unclipped: [box.top + 2, box.bottom - 2].every(y => element.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+    };
+  });
+}
+const inView = { insideDialog: true, unclipped: true };
+
+// Each insertion of an alert is one screen reader announcement.
+async function countAlerts(page: Page) {
+  await page.evaluate(() => {
+    document.documentElement.dataset.alerts = '0';
+    new MutationObserver(records => {
+      const added = records.flatMap(record => [...record.addedNodes])
+        .filter((node): node is Element => node instanceof Element)
+        .reduce((sum, node) => sum + Number(node.matches('[role="alert"]')) + node.querySelectorAll('[role="alert"]').length, 0);
+      document.documentElement.dataset.alerts = String(Number(document.documentElement.dataset.alerts) + added);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => Number(document.documentElement.dataset.alerts));
+}
+
+// Returns the distance the dialog body can scroll, and moves it to the requested end.
+function scrollBody(control: Locator, to?: 'top' | 'bottom') {
+  return control.evaluate((element, to) => {
+    let body = element.parentElement!;
+    while (getComputedStyle(body).overflowY !== 'auto') body = body.parentElement!;
+    if (to) body.scrollTop = to === 'top' ? 0 : body.scrollHeight;
+    return body.scrollHeight - body.clientHeight;
+  }, to);
+}
+
+describe.each(['invoice', 'collections'] as const)('T031 %s dialog message placement', surface => {
+  let css: string;
+  beforeAll(async () => { css = await compileAppStyles(); }, 60_000);
+
+  describe.each([[1366, 768], [1440, 900], [1920, 1080]])('at %ix%i', (width, height) => {
+    const layout = () => ({ css, viewport: { width, height } });
+    const storedKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage)
+      .filter(location => location.startsWith('algapay-adjustment:'))
+      .map(location => location.slice(location.lastIndexOf(':') + 1)));
+
+    it('keeps the stale-quote explanation in view through the refreshed preview', async () => {
+      const fixture = await mount({ surface, behavior: ['stale'] }, layout());
+      const { page, calls } = fixture;
+      try {
+        const dialog = await open(page);
+        // The split fields put the refreshed preview below the fold at every size here.
+        await fillCustom(page, 'split', 150, 100, 50);
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+        await browserExpect(confirm).toBeEnabled();
+        const announcements = await countAlerts(page);
+        const release = fixture.holdQuote();
+        const alert = dialog.getByRole('alert');
+        try {
+          await confirm.click();
+          await browserExpect(alert).toContainText('quote has changed');
+          expect(await placement(alert)).toEqual(inView);
+        } finally { release(); }
+        const preview = dialog.getByRole('heading', { name: 'Projected outcome after completion' });
+        await browserExpect(preview).toBeFocused();
+        await browserExpect(confirm).toBeEnabled();
+        await capture(page, surface, `stale-placement-${width}x${height}`);
+        expect(await scrollBody(confirm)).toBeGreaterThan(0);
+        expect(await placement(alert)).toEqual(inView);
+        expect(await announcements()).toBe(1);
+        const submitted = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+        expect(submitted).toHaveLength(1);
+        expect(await storedKeys(page)).toEqual([submitted[0].submissionKey]);
+      } finally { await fixture.close(); }
+    });
+
+    it('brings the blocked-credit explanation into view on every confirmation', async () => {
+      const fixture = await mount({ surface, behavior: ['timeout'] }, layout());
+      const { page, calls, acceptedSubmissions } = fixture;
+      try {
+        let dialog = await open(page);
+        await fillCustom(page, 'refund', 100);
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        await dialog.getByRole('button', { name: 'Confirm adjustment', exact: true }).click();
+        await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+        const original = calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission;
+
+        fixture.restrictToCredit();
+        await page.reload();
+        dialog = await open(page);
+        await dialog.getByRole('button', { name: 'Re-enter adjustment details', exact: true }).click();
+        await fillCustom(page, 'credit', 100);
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+        await browserExpect(confirm).toBeEnabled();
+        const announcements = await countAlerts(page);
+        const alert = dialog.getByRole('alert');
+        for (const [attempt, scroll] of (['bottom', 'top', 'bottom'] as const).entries()) {
+          expect(await scrollBody(confirm, scroll)).toBeGreaterThan(0);
+          await confirm.click();
+          await browserExpect(alert).toContainText('Ask a billing administrator');
+          if (attempt === 0) await capture(page, surface, `blocked-placement-${width}x${height}`);
+          expect(await placement(alert)).toEqual(inView);
+          await browserExpect(confirm).toBeFocused();
+          await expect.poll(announcements).toBe(attempt + 1);
+        }
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+        expect(acceptedSubmissions).toHaveLength(0);
+        expect(await storedKeys(page)).toEqual([original.submissionKey]);
+      } finally { await fixture.close(); }
+    });
+  });
 });
