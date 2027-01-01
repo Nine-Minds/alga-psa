@@ -32,6 +32,7 @@ import {
   assertUniFiRecordLimit,
   unifiSiteManagerBaseUrl,
   UniFiApiError,
+  UniFiMissingKeyError,
   type UniFiClientSurface,
   type UniFiConsole,
   type UniFiDevice,
@@ -189,6 +190,23 @@ export class UniFiFleetClient implements UniFiClientSurface {
       );
   }
 
+  /** A matching local credential, else the active Site Manager keys, oldest first. */
+  private candidatesFor(state: FleetState, hostId: string): UniFiCredentialRecord[] {
+    const locals = this.activeCredentials(state, 'local').filter((credential) => credential.localHostId === hostId);
+    if (locals.length > 0) return locals;
+    // A local host id is never served by a Site Manager key.
+    return looksLikeLocalHostId(hostId) ? [] : this.activeCredentials(state, 'site_manager');
+  }
+
+  async canServeSite(site: Pick<UniFiSite, 'hostId'>): Promise<boolean> {
+    const state = await this.getState();
+    for (const credential of this.candidatesFor(state, site.hostId)) {
+      // A credential that cannot be loaded is not usable; the caller keeps its own error.
+      if (await this.getChild(credential).catch(() => null)) return true;
+    }
+    return false;
+  }
+
   /** Forget persisted trust: the next call per console probes again (full sync, manual re-check). */
   invalidateRoutes(): void {
     this.reprobeAll = true;
@@ -296,7 +314,8 @@ export class UniFiFleetClient implements UniFiClientSurface {
    */
   private async runOnConsole<T>(
     console: Pick<UniFiConsole, 'hostId' | 'name'>,
-    operation: (child: UniFiChildClient, childHostId: string) => Promise<T>
+    operation: (child: UniFiChildClient, childHostId: string) => Promise<T>,
+    options: { deviceListing?: boolean } = {}
   ): Promise<T> {
     const state = await this.getState();
     const { hostId } = console;
@@ -305,19 +324,25 @@ export class UniFiFleetClient implements UniFiClientSurface {
     const consoleName = console.name || known?.consoleName || 'this console';
 
     // Candidate order: a matching local credential, else active Site Manager keys oldest-first.
-    const locals = this.activeCredentials(state, 'local').filter((credential) => credential.localHostId === hostId);
-    const siteManager = this.activeCredentials(state, 'site_manager');
-    if (locals.length === 0 && looksLikeLocalHostId(hostId)) {
+    let candidates = this.candidatesFor(state, hostId);
+    const isLocal = candidates.some((credential) => credential.mode === 'local');
+    if (!isLocal && looksLikeLocalHostId(hostId)) {
       throw new UniFiApiError(
         'The local controller that served this site is no longer connected. Add its key again or unmap the site.',
         'credential_unavailable'
       );
     }
-    let candidates = locals.length > 0 ? locals : siteManager;
+
+    // A retry with only parked keys must fail before inspecting cached routes.
+    if (options.deviceListing && candidates.length === 0 && state.credentials.some(
+      (credential) => credential.mode === 'site_manager' && credential.status === 'reconnect_required'
+    )) {
+      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
+    }
 
     // Trusted route: try the owner first, otherwise probe in stable order.
     let trustedOwnerId: string | null = null;
-    if (known && locals.length === 0 && this.hasTrustedRoute(hostId) && this.isFresh(known)) {
+    if (known && !isLocal && this.hasTrustedRoute(hostId) && this.isFresh(known)) {
       const owner = known.credentialId ? candidates.find((c) => c.credentialId === known.credentialId) : undefined;
       if (known.state === 'routed' && owner) {
         trustedOwnerId = owner.credentialId;
@@ -330,13 +355,19 @@ export class UniFiFleetClient implements UniFiClientSurface {
     }
 
     const authFailed: UniFiCredentialRecord[] = [];
+    const missingKey: UniFiCredentialRecord[] = [];
+    let attempted = 0;
     let sawForbidden = false;
     let transient: unknown = null;
 
     for (const credential of candidates) {
       try {
         const child = await this.getChild(credential);
-        if (!child) continue;
+        if (!child) {
+          missingKey.push(credential);
+          continue;
+        }
+        attempted += 1;
         const result = await operation(child, this.childHostId(credential, hostId));
         const trustedHit = trustedOwnerId === credential.credentialId && known?.state === 'routed';
         if (!trustedHit || (known && !known.consoleName && console.name)) {
@@ -370,21 +401,32 @@ export class UniFiFleetClient implements UniFiClientSurface {
 
     if (transient) throw transient;
 
+    // Nothing was sent to UniFi, so this says nothing about whether the console is reachable.
+    if (attempted === 0 && missingKey.length > 0) {
+      const labels = missingKey.map((credential) => `"${credential.label}"`).join(', ');
+      throw new UniFiMissingKeyError(
+        `The stored UniFi API key is missing and must be replaced (${missingKey.length === 1 ? 'key' : 'keys'} ${labels}).`
+      );
+    }
+
+    if (!isLocal && authFailed.length > 0 && authFailed.length === attempted) {
+      // Every attempted candidate was rejected. Already parked keys were never candidates.
+      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
+    }
     const parkedKeys = state.credentials.filter(
       (credential) => credential.mode === 'site_manager' && credential.status === 'reconnect_required'
     );
-    if (locals.length === 0 && authFailed.length > 0 && authFailed.length === candidates.length && parkedKeys.length === authFailed.length) {
-      // Every key the tenant has was rejected: same outcome as a single dead key today.
-      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
-    }
-    if (locals.length > 0 && authFailed.length > 0) {
+    if (isLocal && authFailed.length > 0) {
       throw new UniFiApiError(
         'UniFi rejected the API key. Create a new key and reconnect the integration.',
         'auth',
         401
       );
     }
-    if (parkedKeys.length > 0 || authFailed.length > 0) {
+    // Device scans count observed denials across mapped sites. Discovery still
+    // reports parked keys as reconnect failures.
+    const deniedByActiveKeys = options.deviceListing && sawForbidden && authFailed.length === 0;
+    if (!deniedByActiveKeys && (parkedKeys.length > 0 || authFailed.length > 0)) {
       const labels = [...new Set([...parkedKeys, ...authFailed].map((credential) => credential.label))];
       throw new UniFiApiError(
         `Console "${consoleName}" could not be checked because ${labels.length === 1 ? 'key' : 'keys'} ${labels
@@ -526,6 +568,15 @@ export class UniFiFleetClient implements UniFiClientSurface {
       assertUniFiRecordLimit(sites.length + page.length);
       sites.push(...page);
     }
+    // An authorized console may legitimately have no sites. Fail only when
+    // none of the listed consoles could be inspected and at least one was denied.
+    if (unreachable.length > 0 && unreachable.length + failures.length === consoles.length) {
+      const details = [
+        ...unreachable.map((console) => unreachableConsoleMessage(console.name)),
+        ...failures.map((failure) => `${failure.hostName}: ${failure.message}`),
+      ];
+      throw new Error(`Unable to list UniFi sites: ${details.join('; ')}`);
+    }
     return { sites, failures, unreachable };
   }
 
@@ -550,7 +601,8 @@ export class UniFiFleetClient implements UniFiClientSurface {
     const state = await this.getState();
     return this.runOnConsole(
       this.consoleFor(state, site),
-      (child, childHostId) => child.listDevices({ hostId: childHostId, siteId: site.siteId })
+      (child, childHostId) => child.listDevices({ hostId: childHostId, siteId: site.siteId }),
+      { deviceListing: true }
     );
   }
 

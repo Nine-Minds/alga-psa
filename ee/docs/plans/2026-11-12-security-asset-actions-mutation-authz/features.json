@@ -1,0 +1,453 @@
+[
+  {
+    "id": "F001",
+    "description": "updateAssetRecord evaluates the fully merged post-update asset (including a replacement client_id) before the write and before any dependent side effect (group removal, assignee/billing-profile clearing, custody checks), in addition to the pre-image decision.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization",
+      "Per-area fix approach > Asset create, update and delete"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#updateAssetRecord",
+    "sourceCardId": "057edd32-447e-525d-9124-b6543346192b",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:1364-1730 (updateAssetRecord; client_id copied into baseUpdateData ~1565-1583 on main 88c634d5b5)",
+    "suggestedFix": "Retain the pre-image authorization, then evaluate the fully merged post-update asset record before applying any client reassignment or dependent side effects. Do this inside the write transaction (the authorize hook runs in it) and before any insert/update/delete that depends on the new client; the projected record must carry the proposed client_id and the retained relationships (assigned users, teams) so relationship templates still apply to the destination. Sessionless callers that omit the hook keep working as full-access system actors.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Asset-numbering administration actions (list/update client prefixes, tag audit list and resolve, sequence continuation review, activate uniqueness) reject client principals and require an MSP-only permission before any enumeration or write.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Asset numbering and label intake"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetNumberingActions.ts#updateClientAssetPrefix",
+    "sourceCardId": "d4ba3489-f81f-50ed-897f-818abce2b477",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetNumberingActions.ts:147-221 (listAssetTagAudit, listAssetClientPrefixes, getAssetSequenceContinuationReview, updateClientAssetPrefix, markAssetTagAuditReviewed, activateAssetTagUniqueness); updateClientAssetPrefix at ~182-203",
+    "suggestedFix": "Gate the asset-numbering administration actions on an MSP-only permission such as system_settings:read/update and reject client principals before performing enumeration or writes. Apply to every action in the group, not only updateClientAssetPrefix: listAssetClientPrefixes (enumerates every active client id/name/prefix), listAssetTagAudit and getAssetSequenceContinuationReview (tenant-wide asset-tag data), markAssetTagAuditReviewed, activateAssetTagUniqueness. Reuse the existing MSP-principal check (isMspPrincipalUserType from @alga-psa/types) and the system_settings permission helpers already used by the clients package; do not add a new near-duplicate.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "createMinimalAssetForLabelIntake and completeScannedAssetReservation authorize an asset:create record for the target client inside the write transaction before reserving a number or creating the asset.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization",
+      "Per-area fix approach > Asset numbering and label intake"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetNumberingActions.ts#createMinimalAssetForLabelIntake",
+    "sourceCardId": "50024804-c848-5b3c-8fe5-f1f491a01694",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetNumberingActions.ts:28-41 (createMinimalAssetForLabelIntake) and 61-80 (completeScannedAssetReservation)",
+    "suggestedFix": "Create a shared asset-create authorization helper that evaluates the authorization kernel for resource asset, action create, and the target client inside the write transaction. Require it for label-first creation, scanned-reservation completion, and all reservation creation or lookup paths before returning or consuming client-bound data. The helper is the same prospective-create authorizer used by createAsset (F005) and the REST controller; the client id for completeScannedAssetReservation comes from the locked reservation row, not from the caller.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "assignAssetContact requires the record-level asset update decision (read visibility composed with update narrowing) inside the write transaction, preserving the indistinguishable not-found response for unreadable assets.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Links, assignment and summary"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetAssignmentActions.ts#assignAssetContact",
+    "sourceCardId": "b84687d3-478a-5214-9a53-68ef37f95bef",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetAssignmentActions.ts:127-147 (assignAssetContact; loadReadableAssetById then setAssetAssignee)",
+    "suggestedFix": "Inside the write transaction, load the asset identity and require isAssetActionAllowed(..., 'update'), which already composes read visibility with update narrowing. Preserve the indistinguishable not-found response for unreadable assets and add a behavioral read-allowed/update-denied test.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "createAsset authorizes a prospective asset:create record containing the requested client id (including relationship templates and scope constraints) after validation and inside the write transaction, before any insert.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization",
+      "Per-area fix approach > Asset create, update and delete"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#createAsset",
+    "sourceCardId": "43805c5b-6ddc-5f39-a767-674ccf115d65",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:1326-1343 (createAsset), core at createAssetInTransaction ~1099-1238 (client_id validated ~1115, written ~1165-1200)",
+    "suggestedFix": "Create a shared prospective-asset authorization operation used by both server actions and REST. After validation and inside the write transaction, authorize an asset:create record containing the requested client ID, including relationship templates and scope constraints, before any insert. Expose it to the creation core as an optional authorize hook (as updateAssetRecord already has) so sessionless callers (importers, migration appliers) are unchanged, and make ApiAssetController call the same operation.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "updateAsset authorizes the state transition at both ends inside the update transaction: the stored record and a projected record with the proposed client id and retained relationships.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization",
+      "Per-area fix approach > Asset create, update and delete"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#updateAsset",
+    "sourceCardId": "43805c5b-6ddc-5f39-a767-674ccf115d65",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:1731-1767 (updateAsset authorize hook: createAuthorizedAssetContextForUser(..., 'update') on the stored asset only)",
+    "suggestedFix": "Authorize state transitions at both endpoints inside the update transaction: evaluate the stored authorization record and a projected record containing the proposed client ID and retained relationships. Share this transition-authorizer between server actions and REST. bulkUpdateAssets routes through updateAsset, so it inherits the fix; also make sure runtime payloads (not just the TypeScript Pick) cannot smuggle client_id past the bulk path.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Asset-note mutations evaluate document policy with the requested update/delete action (plus read visibility) inside the mutation transaction, not a read decision plus coarse RBAC.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Action-aware document authorization",
+      "Per-area fix approach > Notes and documents"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetNoteActions.ts#authorizedLinkedDocument",
+    "sourceCardId": "51a9dd41-724f-54f3-85fe-97e045b2b22f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetNoteActions.ts:63 (authorizedLinkedDocument); callers saveAssetNote ~144-166, deleteAssetNote ~226-246; shared/lib/documentAuthorization.ts authorizeAndRedactDocuments hardcodes action: 'read' (~407-413)",
+    "suggestedFix": "Create an action-aware document authorization primitive that requires read visibility and evaluates the requested create, update, or delete action inside the mutation transaction. Use it for every asset-note branch (create new note document, overwrite linked document, unlink, delete document) instead of treating read authorization plus coarse RBAC as mutation authorization. Bundle rules match the requested action exactly (bundleProvider), so a document:update or document:delete restriction must actually be evaluated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "deleteAssetNote requires coarse and record-level asset authorization plus document mutation authorization before unlinking or deleting the note document, with all checks and writes in one transaction.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Notes and documents"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetNoteActions.ts#deleteAssetNote",
+    "sourceCardId": "f62ae476-48a9-57b8-a651-1d5ec57b387d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetNoteActions.ts:188-258 (deleteAssetNote on main now checks asset delete RBAC + record decision and document permissions ~213-228); server/src/app/api/v1/assets/[id]/notes/route.ts:120-133",
+    "suggestedFix": "Require coarse and record-level asset update authorization plus appropriate document mutation authorization before changing or deleting the note document, and keep all checks and writes in the existing transaction. Confirm the DELETE route is covered (it calls the action through runWithApiKeyOrSession without the GET route's asset guard) and that the document-side check uses the action-aware primitive from F007. Decide and document whether unlinking a note maps to asset update or asset delete; whichever is chosen must be evaluated at both RBAC and record level.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "createAssetAssociation resolves the tenant-scoped ticket or project and evaluates action-specific authorization for both the asset and the linked record in the same transaction before inserting the link or emitting ASSET_ASSIGNED.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Cross-resource link authorization",
+      "Per-area fix approach > Links, assignment and summary"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#createAssetAssociation",
+    "sourceCardId": "1c3fb645-8571-5227-95dd-7704a126ba16",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:3729-3797 (createAssetAssociation; insert ~3739-3748, ASSET_ASSIGNED ~3750-3764); schema packages/assets/src/lib/schemas/asset.schema.ts:267-272",
+    "suggestedFix": "Introduce a canonical cross-resource association command that resolves both tenant-scoped records and evaluates action-specific authorization for both the asset and the ticket or project within the same transaction before inserting the link. Reject nonexistent or other-tenant targets, emit the workflow event only after a successful commit, and apply the same command to removeAssetAssociation so link removal is symmetric.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "getAssetSummaryMetrics requires coarse asset:read before loading the asset and retains the record-level read decision; the summary API route uses the same canonical asset read guard.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Links, assignment and summary"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#getAssetSummaryMetrics",
+    "sourceCardId": "1c3fb645-8571-5227-95dd-7704a126ba16",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:3859-3930 (getAssetSummaryMetrics: no hasPermission, createAuthorizedAssetContextForUser has rbacEvaluator true ~537-554); server/src/app/api/v1/assets/[id]/summary/route.ts:22",
+    "suggestedFix": "Require coarse asset:read before loading the asset and then retain the record-level read decision. Make the API route use the same canonical asset read guard rather than relying on a server action whose kernel intentionally assumes RBAC was already checked. Also confirm that the open_tickets_count in the response does not count tickets the caller cannot read (ticket:read record decisions), and fix it if it does.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Every maintenance aggregate (open, overdue, due, ticket count, compliance_90d) derives from one authorization-aware occurrence set with identical visibility semantics.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#getMaintenanceAggregates",
+    "sourceCardId": "1c3fb645-8571-5227-95dd-7704a126ba16",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/assets/src/actions/assetActions.ts:2854-2894 (getMaintenanceAggregates; compliance query over asset_maintenance_occurrences ~2877-2879 has no asset join or authorization)",
+    "suggestedFix": "Build one reusable authorization-aware occurrence set and derive every maintenance aggregate from it. Prefer compiling the asset authorization scope into the occurrence query so open, completed, skipped, ticket, and compliance metrics share identical visibility semantics. The compliance_90d query must join assets and apply the same per-asset read decision as listMaintenanceOccurrences, so hidden assets' completed and skipped occurrences never influence the returned percentage.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "upsertAssetByExternalIdAction namespaces mappings by the webhook slug and never lets a sender-controlled provider value select native RMM integration mappings for update or tombstone.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Inbound asset webhook"
+    ],
+    "fingerprint": "packages/assets/src/actions/inboundActions.ts#upsertAssetByExternalIdAction",
+    "sourceCardId": "078227f5-049d-5a75-8e56-a4454eed5b4f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/inboundActions.ts:66-91 (RMM branch keeps sender provider, replaces integrationId/externalDeviceId); shared/rmm/sharedAssetIngestionService.ts:219-257 (mapping lookup by integration_type=provider, any-realm fallback, tombstone)",
+    "suggestedFix": "Make source identity an explicit part of normalized ingestion and external-mapping keys, distinct from the display/provider type. Use the webhook slug as the namespace for inbound-webhook mappings and restrict tombstone/update resolution to that namespace, so sender-controlled provider values cannot select native integration mappings. Native RMM ingestion paths must keep their current behavior (no change to existing mapping rows for real integrations); the any-realm fallback must not cross namespaces.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "removeDocumentFromAsset loads the association with entity_type asset, rejects every other entity type, resolves the referenced asset, and requires canonical read plus the delete record decision before deleting.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Notes and documents",
+      "Shared mechanism > Action-aware document authorization"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetDocumentActions.ts#removeDocumentFromAsset",
+    "sourceCardId": "12bb6138-64b3-5bf4-88be-b0ec4d6fd448",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetDocumentActions.ts:59-110 (removeDocumentFromAsset; on main now checks entity_type asset and isAssetMutationAllowed delete ~76-90)",
+    "suggestedFix": "Load the association with entity_type='asset', reject every other entity type, resolve the referenced asset, and require canonical read plus the appropriate update/delete record decision before deleting. Use entity-specific actions for non-asset associations. Also make the document-side check action-aware (F007 primitive) so a document-level policy that denies delete/update is honored, and delete by (association_id, entity_type asset, tenant) so a concurrent type change cannot widen the delete.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F014",
+    "description": "deleteAsset, removeAssetAssociation and deleteMaintenanceSchedule evaluate the record-level asset delete decision using the generalized action-aware helper on every path guarded by coarse asset:delete.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Asset create, update and delete",
+      "Per-area fix approach > Maintenance queue and aggregates"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#deleteAsset",
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:1916-1941 (deleteAsset), 3799-3857 (removeAssetAssociation), 2706-2752 (deleteMaintenanceSchedule); on main all three now pass action delete",
+    "suggestedFix": "Use the generalized action-aware asset authorization helper with action delete on every path guarded by coarse asset:delete, including deleteAsset, removeAssetAssociation, and deleteMaintenanceSchedule. Also cover bulkDeleteAssets (routes through deleteAsset) and any other path whose coarse guard is asset:delete.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F015",
+    "description": "listMaintenanceOccurrences keeps asset-authorized rows but exposes linked-ticket fields only after coarse ticket:read and a ticket:read record decision, redacting ticket_id and joined ticket metadata for denied tickets.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#listMaintenanceOccurrences",
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:2783-2852 (selects ticket title, number, closed, assignee ~2812-2816; asOccurrence spreads the full row ~2754-2768; filter only by asset read ~2846-2849)",
+    "suggestedFix": "Retain asset-authorized maintenance rows, but expose linked-ticket fields only after coarse ticket:read and a ticket:read record decision. Redact ticket_id and joined ticket metadata for denied tickets rather than dropping the maintenance occurrence. Redaction must remove ticket_id, ticket_title, ticket_number, ticket_closed, ticket_assigned_to and the assignee names; reuse the per-ticket kernel decision pattern already used by fetchAssetLinkedTickets and the ticket authorization record helper.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "setOccurrenceTicketAssignee requires ticket:update, authorizes the linked ticket for update, validates the assignee as an eligible active tenant user, and changes the assignment through the canonical ticket assignment path.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates",
+      "Shared mechanism > Cross-resource link authorization"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetActions.ts#setOccurrenceTicketAssignee",
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:2959-2972 (setOccurrenceTicketAssignee: asset:update only, direct UPDATE tickets.assigned_to ~2967); listMaintenanceAssignableUsers ~2948-2957",
+    "suggestedFix": "Require coarse ticket:update, authorize the linked ticket for the update action, validate the assignee as an eligible active tenant user, and perform the change through the canonical ticket assignment service so normal activity, events, and side effects occur. Retain the existing asset update decision on the occurrence's asset. Null (unassign) is also an update and needs the same authorization.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Shared asset write authorizer in @alga-psa/authorization: prospective-create decision for a client, and transition decision evaluating the stored and projected records for an action, reusing the existing kernel and bundle action matching.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "43805c5b-6ddc-5f39-a767-674ccf115d65",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/assetReadAuthorization.ts (AssetAuthorizationAction currently read|update|delete; isAssetActionAllowed ~210)",
+    "suggestedFix": "Add the single shared operation both server actions and REST call: authorizeAssetCreate(context, { clientId, relationships? }) and authorizeAssetTransition(context, { current, proposed }, action). Extend the action union with create; create evaluates a record carrying the requested client (REST parity: ApiAssetController.create), transition evaluates the stored record and {...stored, ...proposed}. Keep read-visibility composition so unreadable assets stay indistinguishable from missing ones. No near-duplicate helpers in assetActions.ts.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F001",
+      "F003",
+      "F005",
+      "F006"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F018",
+    "description": "ApiAssetController create/update delegate to the shared authorizer from F017 with no behavior change for REST callers.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Prospective and transition authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "43805c5b-6ddc-5f39-a767-674ccf115d65",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetController.ts:78-118 (authorizeRecord / authorizeRecordContext), 179-216",
+    "suggestedFix": "Replace the controller's private projected-record logic with the shared operation so there is exactly one implementation of \"authorize a create/transition\". REST responses (404 concealment, 403 coarse denial) must be unchanged.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F005",
+      "F006"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F019",
+    "description": "Action-aware document authorization primitive: authorizeAndRedactDocuments (or a sibling) accepts the requested action (read|create|update|delete) and passes it to the kernel while still requiring read visibility.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Action-aware document authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "51a9dd41-724f-54f3-85fe-97e045b2b22f",
+    "category": "authz",
+    "severity": "high",
+    "location": "shared/lib/documentAuthorization.ts:342-450 (action hardcoded to read at ~411)",
+    "suggestedFix": "Parameterize the kernel request action (default read, so every existing caller is unchanged) and add a mutation form that requires read visibility first and then the requested action decision, evaluated in the caller's transaction. Used by assetNoteActions and assetDocumentActions; usable by other document mutation callers later.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F007",
+      "F008",
+      "F013"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F020",
+    "description": "createAssetRecord and createAssetInTransaction accept an optional authorize hook that runs in the write transaction after validation and before any insert, mirroring AssetWriteHooks on update; callers that omit it (importers, migration appliers) are unchanged.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Asset create, update and delete"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "43805c5b-6ddc-5f39-a767-674ccf115d65",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:1099-1330 (createAssetInTransaction, createAssetRecord)",
+    "suggestedFix": "Add the hook, wire createAsset, createMinimalAssetForLabelIntake and completeScannedAssetReservation to it, and keep sessionless system callers (Hudu sync, migration appliers, service-request destination, custody receive) on the hook-free path.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F003",
+      "F005"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F021",
+    "description": "Reservation lifecycle actions (previewAssetNumber, reserveAssetNumberForIntake, releaseAssetNumberReservation, findAssetByScannedTag reservation branch) are client-scoped: a caller without asset:create authority over the reservation's client cannot create, consume, release or even see client-bound reservation data.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Asset numbering and label intake"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "50024804-c848-5b3c-8fe5-f1f491a01694",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetNumberingActions.ts:15-26, 105-146 (previewAssetNumber, reserveAssetNumberForIntake, findAssetByScannedTag reservation branch, releaseAssetNumberReservation)",
+    "suggestedFix": "All reservation creation or lookup paths must evaluate the shared asset-create authorization for the reservation's client before returning or consuming client-bound data. A reservation whose client is out of scope must be reported as not found; null-client reservations follow the existing rule.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F003"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F022",
+    "description": "Reusable authorization-aware maintenance occurrence set (asset read decisions plus optional ticket redaction) shared by listMaintenanceOccurrences and every aggregate.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "1c3fb645-8571-5227-95dd-7704a126ba16",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/assets/src/actions/assetActions.ts:2783-2894",
+    "suggestedFix": "Extract one function that returns the occurrences the caller may see (by status filter and window) with ticket fields redacted per F015; derive the queue page, overdue/due/upcoming counts, ticket count and compliance_90d from it. Prefer compiling the asset scope into the query over post-filtering when the kernel supports it.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F011",
+      "F015"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F023",
+    "description": "Canonical asset-to-ticket/project link authorizer: given an asset id, an entity type and id and an action, resolves both tenant-scoped records and returns allow/deny with concealment, using ticket record authorization (@alga-psa/authorization) and a project authorization decision available to the assets package.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Cross-resource link authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "1c3fb645-8571-5227-95dd-7704a126ba16",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts:178-226 (authorizeTicketRecordAccess); packages/projects/src/lib/projectReadAuthorization.ts:109-170 (project decider lives in the projects package, which assets does not depend on)",
+    "suggestedFix": "Provide the helper used by createAssetAssociation (F009), removeAssetAssociation and createOccurrenceTicket. Resolve the project-decider placement without introducing an assets-to-projects package cycle (move the decider into the authorization package or inject it from the composition layer). Decide the minimum ticket/project action for linking (recommended update; read is the floor) and record it.",
+    "verifyFirst": false,
+    "parentFeatureIds": [
+      "F009",
+      "F016"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F024",
+    "description": "createOccurrenceTicket authorizes the supplied ticket for the caller (ticket record decision) before stamping it on the occurrence, not only coarse ticket:read.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates",
+      "Shared mechanism > Cross-resource link authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/assets/src/actions/assetActions.ts:2896-2906 (createOccurrenceTicket: asset:update and ticket:read coarse only; ticket_id caller-supplied)",
+    "suggestedFix": "Same cross-resource rule as F016: a caller-supplied ticket id must be resolved in the tenant and pass the ticket record decision before it is linked to an occurrence. Found while reading F016 (adjacent same-pattern gap); confirm by reading the code before fixing.",
+    "verifyFirst": true,
+    "parentFeatureIds": [
+      "F016"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F025",
+    "description": "removeAssetAssociation checks the record-level asset delete decision and the linked ticket/project visibility before deleting a link (verify closure of the delete-policy mismatch).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Asset create, update and delete",
+      "Shared mechanism > Cross-resource link authorization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:3799-3857",
+    "suggestedFix": "Confirm removeAssetAssociation uses action delete (appears fixed on main) and add the regression test; if the link authorizer from F023 is introduced, route removal through it for symmetry.",
+    "verifyFirst": true,
+    "parentFeatureIds": [
+      "F014"
+    ],
+    "extra": true
+  },
+  {
+    "id": "F026",
+    "description": "deleteMaintenanceSchedule evaluates asset delete (not update) before archiving or deleting a schedule (verify closure).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Maintenance queue and aggregates",
+      "Per-area fix approach > Asset create, update and delete"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3b31e712-5983-5b1d-8c87-5c7738d8ed8d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetActions.ts:2706-2752",
+    "suggestedFix": "Confirm the record decision uses action delete (appears fixed on main: createAuthorizedAssetContextForUser(..., 'delete') at ~2723) and add the regression test with an actor whose bundle allows read and update but denies delete.",
+    "verifyFirst": true,
+    "parentFeatureIds": [
+      "F014"
+    ],
+    "extra": true
+  }
+]

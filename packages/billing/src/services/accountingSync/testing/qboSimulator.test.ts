@@ -335,3 +335,96 @@ describe('QboSimulator — QBO semantics the sync engine depends on', () => {
     expect(rows[0].Name).toBe('Managed Services');
   });
 });
+
+describe('QboSimulator — journal entries, payment relinking and the closing date', () => {
+  function company() {
+    const sim = new QboSimulator();
+    const customer = sim.seedCustomer({ name: 'Acme' });
+    const receivable = sim.seedAccount({ name: 'A/R', accountType: 'Accounts Receivable' });
+    const clearing = sim.seedAccount({ name: 'Clearing', accountType: 'Bank' });
+    const invoice = sim.seedInvoice({ customerId: customer.Id, amountCents: 50000 });
+    const payment = sim.receivePaymentInQbo({ invoiceId: invoice.Id, amountCents: 50000 });
+    const line = (PostingType: string, account: string, Amount: number, Entity?: object) => ({
+      Amount, DetailType: 'JournalEntryLineDetail',
+      JournalEntryLineDetail: { PostingType, AccountRef: { value: account }, ...(Entity ? { Entity } : {}) }
+    });
+    const entry = (amount = 75, extra: object = {}) => sim.client.create('JournalEntry', {
+      Line: [
+        line('Debit', receivable.Id, amount, { Type: 'Customer', EntityRef: { value: customer.Id } }),
+        line('Credit', clearing.Id, amount)
+      ],
+      ...extra
+    });
+    const relink = (entryId: string, amount = 75) => sim.client.update('Payment', {
+      Id: payment.Id, SyncToken: payment.SyncToken, Line: [
+        { Amount: 500 - amount, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] },
+        { Amount: amount, LinkedTxn: [{ TxnId: entryId, TxnType: 'JournalEntry' }] }
+      ]
+    });
+    return { sim, customer, receivable, clearing, invoice, payment, line, entry, relink };
+  }
+
+  it('requires balanced lines and a customer on the receivable line', async () => {
+    const { sim, receivable, clearing, line } = company();
+    await expect(sim.client.create('JournalEntry', {
+      Line: [line('Debit', receivable.Id, 75), line('Credit', clearing.Id, 75)]
+    })).rejects.toMatchObject({ code: '6000' });
+    await expect(sim.client.create('JournalEntry', {
+      Line: [line('Debit', clearing.Id, 75), line('Credit', clearing.Id, 70)]
+    })).rejects.toMatchObject({ code: '6000' });
+    expect(sim.entities('JournalEntry')).toEqual([]);
+  });
+
+  it('reopens the invoice by the amount relinked to an entry, and closes it again when released', async () => {
+    const { sim, invoice, payment, entry, relink } = company();
+    const created = await entry();
+    await relink(created.Id);
+    expect([invoice.Balance, payment.TotalAmt]).toEqual([75, 500]);
+
+    await sim.client.deleteJournalEntry(created.Id, created.SyncToken);
+    expect(await sim.client.read('JournalEntry', created.Id)).toBeNull();
+    expect(payment.Line).toHaveLength(1);
+    await sim.client.update('Payment', { Id: payment.Id, SyncToken: payment.SyncToken, Line: [
+      { Amount: 500, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] }
+    ] });
+    expect(invoice.Balance).toBe(0);
+  });
+
+  it('refuses a link beyond the entry, for another customer, or over the payment total, moving nothing', async () => {
+    const { sim, invoice, payment, entry, relink } = company();
+    const small = await entry(50);
+    await expect(relink(small.Id)).rejects.toMatchObject({ code: '6540' });
+    const created = await entry();
+    await expect(sim.client.update('Payment', { Id: payment.Id, SyncToken: payment.SyncToken, Line: [
+      ...payment.Line, { Amount: 75, LinkedTxn: [{ TxnId: created.Id, TxnType: 'JournalEntry' }] }
+    ] })).rejects.toMatchObject({ code: '6070' });
+    const other = sim.seedCustomer({ name: 'Other' });
+    await expect(sim.client.create('Payment', {
+      CustomerRef: { value: other.Id }, TotalAmt: 75,
+      Line: [{ Amount: 75, LinkedTxn: [{ TxnId: created.Id, TxnType: 'JournalEntry' }] }]
+    })).rejects.toMatchObject({ code: '6540' });
+    expect([invoice.Balance, payment.SyncToken]).toEqual([0, '0']);
+  });
+
+  it('refuses transaction writes dated on or before the closing date', async () => {
+    const { sim, payment, entry, relink } = company();
+    const created = await entry(75, { TxnDate: '2030-01-01' });
+    sim.options.bookCloseDate = '2029-12-31';
+    await expect(entry(75, { TxnDate: '2029-12-31' })).rejects.toMatchObject({ code: '6210' });
+    // The payment itself is dated in the closed period.
+    await expect(relink(created.Id)).rejects.toMatchObject({ code: '6210' });
+    await expect(sim.client.voidPayment(payment.Id, payment.SyncToken)).rejects.toMatchObject({ code: '6210' });
+    expect((await sim.client.getPreferences()).AccountingInfoPrefs).toEqual({ BookCloseDate: '2029-12-31' });
+  });
+
+  it('finds entries by date and keeps them out of change data capture', async () => {
+    const { sim, entry } = company();
+    const since = sim.now();
+    await entry(75, { TxnDate: '2026-03-01' });
+    const query = (from: string) => sim.client.query(
+      `SELECT * FROM JournalEntry WHERE TxnDate >= '${from}' STARTPOSITION 1 MAXRESULTS 10`);
+    expect(await query('2026-03-01')).toHaveLength(1);
+    expect(await query('2026-03-02')).toEqual([]);
+    expect((await sim.client.fetchChanges(since)).changes).toEqual([]);
+  });
+});

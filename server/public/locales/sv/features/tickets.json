@@ -261,6 +261,7 @@
     "matchMode": "Matcha",
     "excludingLabel": "Utom {{label}}",
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
+    "invalidReportLink": "Den här rapportlänken är ogiltig. Öppna rapporten för att få en ny länk.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
     "requesterLocation": "Beställarens plats"
@@ -691,6 +692,19 @@
     "uploadFile": "Ladda upp fil"
   },
   "dashboard": {
+    "stats": {
+      "title": "Ärendestatistik",
+      "open": "Öppna",
+      "unassigned": "Ej tilldelade",
+      "slaAtRisk": "SLA i riskzonen",
+      "slaBreached": "SLA överskridet",
+      "awaitingCustomer": "Väntar på kund",
+      "clear": "Rensa filtret ”{{filter}}”",
+      "loading": "Läser in antal ärenden…",
+      "unavailable": "Antal ärenden är inte tillgängligt i den här vyn.",
+      "reports": "Rapporter",
+      "reportFilter": "Rapportfilter aktivt"
+    },
     "title": "Ärendeöversikt",
     "addTicket": "Nytt ärende",
     "shareTooltip": "Skriv ut, importera och exportera",

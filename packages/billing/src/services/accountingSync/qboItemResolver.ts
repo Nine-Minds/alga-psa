@@ -47,7 +47,7 @@ export interface ExistingServiceRow {
   sku: string | null;
   description: string | null;
   default_rate: number | string | null;
-  cost: number | string | null;
+  cost?: number | string | null;
   is_active: boolean | null;
 }
 
@@ -188,6 +188,7 @@ function diffAgainstExisting(
 
   const changes: ItemFieldChange[] = [];
   for (const field of QBO_AUTHORITATIVE_FIELDS) {
+    if (field === 'cost' && !('cost' in existing)) continue;
     const to = fields[field];
     const from = current[field];
     if (from !== to) {

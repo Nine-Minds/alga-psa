@@ -25,6 +25,7 @@ import ProjectModel from '../models/project';
 import { projectAuthorizedRecord } from './projectReadProjection';
 
 export {
+  authorizeProjectRecordAccess,
   createProjectActionDecider,
   toProjectAuthorizationRecord,
   type ProjectAuthorizationAction,

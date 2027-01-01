@@ -2,11 +2,10 @@
 
 import { getSession } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { getOperatorStripeSecretKey } from '../payments/operatorStripeConfig';
 import { isLicenseDistributionTenant } from '@alga-psa/licensing';
-import { createStripeClient } from '../payments/stripeClient';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { createOperatorStripeClient } from '../payments/operatorStripeConfig';
 
 export type ApplianceLicenseTier = 'pro';
 export type ApplianceLicenseTransport = 'connected-monthly' | 'connected-annual' | 'airgap-annual';
@@ -37,6 +36,8 @@ export interface CreateApplianceLicenseCheckoutInput {
 export interface ApplianceLicenseCheckout {
   checkoutUrl: string;
   checkoutSessionId: string;
+  /** Unix seconds after which the checkout can no longer be paid. */
+  expiresAt?: number;
 }
 
 /** Map tier × transport to the env key that holds the Stripe price id. */
@@ -47,12 +48,6 @@ function getPriceEnvKey(tier: ApplianceLicenseTier, transport: ApplianceLicenseT
     'pro:airgap-annual':      'STRIPE_APPLIANCE_PRO_AIRGAP_ANNUAL_PRICE_ID',
   };
   return map[`${tier}:${transport}`] ?? '';
-}
-
-async function getStripeSecretKey(): Promise<string> {
-  const key = await getOperatorStripeSecretKey();
-  if (!key) throw new Error('Stripe secret key not configured');
-  return key;
 }
 
 function getAppBaseUrl(): string {
@@ -98,8 +93,7 @@ export async function createApplianceLicenseCheckout(
     throw new Error(`Stripe price not configured for ${tier}:${transport} (env: ${priceEnvKey})`);
   }
 
-  const secretKey = await getStripeSecretKey();
-  const stripe = createStripeClient(secretKey);
+  const stripe = await createOperatorStripeClient();
 
   const isSubscription = transport !== 'airgap-annual';
   const baseUrl = getAppBaseUrl();
@@ -136,7 +130,11 @@ export async function createApplianceLicenseCheckout(
     transport,
   });
 
-  return { checkoutUrl: checkoutSession.url, checkoutSessionId: checkoutSession.id };
+  return {
+    checkoutUrl: checkoutSession.url,
+    checkoutSessionId: checkoutSession.id,
+    expiresAt: checkoutSession.expires_at,
+  };
 }
 
 /**
@@ -166,6 +164,8 @@ export async function purchaseApplianceLicense(
 
   await tenantDb(knex, tenant).table('service_request_submissions')
     .where({ submission_id: input.submissionId })
+    // Never over an existing stamp: it may already hold the issued license.
+    .whereNull('workflow_execution_id')
     .update({ workflow_execution_id: `stripe_session_${checkoutSessionId}`, updated_at: knex.fn.now() });
 
   return { checkoutUrl };
