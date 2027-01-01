@@ -366,12 +366,7 @@
       "workflowTask": "Arbetsflödesuppgifter"
     },
     "placeholders": {
-      "allBoards": "Alla tavlor",
       "loadingOptions": "Laddar…",
-      "allStatuses": "Alla statusar",
-      "allProjects": "Alla projekt",
-      "allPriorities": "Alla prioriteter",
-      "selectPriority": "Välj prioritet…",
       "search": "Sök aktiviteter…",
       "searchBoards": "Sök tavlor…",
       "searchStatuses": "Sök statusar…",

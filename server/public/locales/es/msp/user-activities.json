@@ -366,12 +366,7 @@
       "workflowTask": "Tareas de flujo de trabajo"
     },
     "placeholders": {
-      "allBoards": "Todos los tableros",
       "loadingOptions": "Cargando…",
-      "allStatuses": "Todos los estados",
-      "allProjects": "Todos los proyectos",
-      "allPriorities": "Todas las prioridades",
-      "selectPriority": "Seleccionar prioridad...",
       "search": "Buscar actividades...",
       "searchBoards": "Buscar tableros...",
       "searchStatuses": "Buscar estados...",

@@ -366,12 +366,7 @@
       "workflowTask": "Zadania workflow"
     },
     "placeholders": {
-      "allBoards": "Wszystkie tablice",
       "loadingOptions": "Ładowanie…",
-      "allStatuses": "Wszystkie statusy",
-      "allProjects": "Wszystkie projekty",
-      "allPriorities": "Wszystkie priorytety",
-      "selectPriority": "Wybierz priorytet...",
       "search": "Szukaj aktywności...",
       "searchBoards": "Szukaj tablic...",
       "searchStatuses": "Szukaj statusów...",

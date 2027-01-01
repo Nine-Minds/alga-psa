@@ -366,12 +366,7 @@
       "workflowTask": "Tâches de workflow"
     },
     "placeholders": {
-      "allBoards": "Tous les tableaux",
       "loadingOptions": "Chargement…",
-      "allStatuses": "Tous les statuts",
-      "allProjects": "Tous les projets",
-      "allPriorities": "Toutes les priorités",
-      "selectPriority": "Sélectionner une priorité...",
       "search": "Rechercher des activités...",
       "searchBoards": "Rechercher des tableaux...",
       "searchStatuses": "Rechercher des statuts...",

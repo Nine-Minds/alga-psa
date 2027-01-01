@@ -366,12 +366,7 @@
       "workflowTask": "Werkvloeitake"
     },
     "placeholders": {
-      "allBoards": "Alle borde",
       "loadingOptions": "Laai tans…",
-      "allStatuses": "Alle statusse",
-      "allProjects": "Alle projekte",
-      "allPriorities": "Alle prioriteite",
-      "selectPriority": "Kies prioriteit...",
       "search": "Soek aktiwiteite...",
       "searchBoards": "Soek borde...",
       "searchStatuses": "Soek statusse...",

@@ -366,12 +366,7 @@
       "workflowTask": "Workflow-taken"
     },
     "placeholders": {
-      "allBoards": "Alle borden",
       "loadingOptions": "Laden…",
-      "allStatuses": "Alle statussen",
-      "allProjects": "Alle projecten",
-      "allPriorities": "Alle prioriteiten",
-      "selectPriority": "Selecteer prioriteit...",
       "search": "Activiteiten zoeken...",
       "searchBoards": "Borden zoeken...",
       "searchStatuses": "Statussen zoeken...",

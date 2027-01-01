@@ -367,11 +367,6 @@
     },
     "placeholders": {
       "loadingOptions": "Loading…",
-      "allBoards": "All boards",
-      "allStatuses": "All statuses",
-      "allProjects": "All projects",
-      "allPriorities": "All priorities",
-      "selectPriority": "Select priority...",
       "search": "Search activities...",
       "searchBoards": "Search boards...",
       "searchStatuses": "Search statuses...",
