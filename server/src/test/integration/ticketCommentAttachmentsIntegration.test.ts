@@ -627,6 +627,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     await table('comments').where({ comment_id: comment }).update({ metadata: JSON.stringify({ email_recipients: { cc: [{ email: copied }] } }) });
     await table('users').where({ user_id: clientUser }).delete();
     routeSession.user = null;
+    vi.stubEnv('NEXTAUTH_URL', 'http://localhost');
     const connection = vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any);
     const storage = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: Buffer.from('%PDF-oversized') } as any);
     const codes = new Map<string, string>();
@@ -645,7 +646,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
         body.set('token', token); body.set('action', action); body.set('code', code);
         if (email) body.set('email', email);
         return new NextRequest('http://localhost/api/ticket-comment-attachments/download',
-          { method: 'POST', body, headers: { origin: 'http://localhost', ...(cookie ? { cookie } : {}) } });
+          { method: 'POST', body, headers: { origin: 'http://localhost', host: 'localhost', ...(cookie ? { cookie } : {}) } });
       };
       for (const address of [watcher, copied]) {
         const challenge = await POST(post('send', address));
@@ -684,7 +685,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect((await POST(post('verify', stranger, '000000', strangerCookie))).status).toBe(403);
       // Nor does a stranger's attempt let them in with a code the audience was sent.
       expect((await POST(post('verify', stranger, codes.get(copied)!, strangerCookie))).status).toBe(403);
-    } finally { connection.mockRestore(); storage.mockRestore(); send.mockRestore(); }
+    } finally { connection.mockRestore(); storage.mockRestore(); send.mockRestore(); vi.unstubAllEnvs(); }
   });
 
   it('guest mailbox verification binds browser, expires, limits attempts and rechecks current access', async () => {
@@ -1460,6 +1461,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     const {GET,POST}=await import('@/app/api/ticket-comment-attachments/download/route');
     const pdf=await upload();await attach(pdf.file);
     await table('users').where({user_id:clientUser}).delete();routeSession.user=null;
+    vi.stubEnv('NEXTAUTH_URL','http://localhost');
     const connection=vi.spyOn(dbModule,'createTenantKnex').mockResolvedValue({knex:trx,tenant} as any);
     const storage=vi.spyOn(StorageService,'downloadFile').mockResolvedValue({buffer:Buffer.from('%PDF-guest')} as any);
     let code='';
@@ -1474,7 +1476,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       const token=signAttachmentLink(claims,secret);
       const post=(action:string,entered='',cookie='',signed=token)=>{
         const body=new FormData();body.set('token',signed);body.set('action',action);body.set('code',entered);
-        return new NextRequest('http://localhost/api/ticket-comment-attachments/download',{method:'POST',body,headers:{origin:'http://localhost',...(cookie?{cookie}: {})}});
+        return new NextRequest('http://localhost/api/ticket-comment-attachments/download',{method:'POST',body,headers:{origin:'http://localhost',host:'localhost',...(cookie?{cookie}: {})}});
       };
       const page=await GET(new NextRequest('http://localhost/api/ticket-comment-attachments/download?token='+encodeURIComponent(token)));
       expect(page.headers.get('referrer-policy')).toBe('same-origin');
@@ -1486,7 +1488,189 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect((await POST(post('send','','',signAttachmentLink({...claims,expiresAt:0},secret)))).status).toBe(403);
       await table('documents').where({document_id:pdf.document}).update({is_client_visible:false});
       expect((await POST(post('send'))).status).toBe(403);expect(send).toHaveBeenCalledOnce();
-    } finally {connection.mockRestore();storage.mockRestore();send.mockRestore();}
+    } finally {connection.mockRestore();storage.mockRestore();send.mockRestore();vi.unstubAllEnvs();}
+  });
+
+  describe('guest download POST behind a reverse proxy', () => {
+    const alga = 'https://alga.example.test';
+    const internal = 'http://10.0.0.5:3001/api/ticket-comment-attachments/download';
+    const portal = 'https://portal.client.test';
+    const bytes = Buffer.alloc(5 * 1024 * 1024, 'attachment-bytes');
+    let POST: (request: NextRequest) => Promise<Response>;
+    let token: string, secret: string, code: string, claims: Parameters<typeof signAttachmentLink>[0];
+    let send: any, storage: any, lookup: any;
+    const spies: { mockRestore(): void }[] = [];
+
+    type Sent = { origin?: string | null; host?: string; headers?: Record<string, string>; action?: string;
+      code?: string; cookie?: string; email?: string; signed?: string };
+    const post = ({ origin = alga, host, headers = {}, action = 'send', code = '', cookie = '', email = '', signed = token }: Sent = {}) => {
+      const body = new FormData();
+      body.set('token', signed); body.set('action', action); body.set('code', code);
+      if (email) body.set('email', email);
+      // The public authority defaults to the origin's own, as a browser behind a Host-preserving proxy sends it.
+      return POST(new NextRequest(internal, { method: 'POST', body, headers: {
+        host: host ?? (origin && URL.canParse(origin) ? new URL(origin).host : new URL(alga).host),
+        ...(origin === null ? {} : { origin }), ...(cookie ? { cookie } : {}), ...headers,
+      } }));
+    };
+    const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0];
+    const domain = (name: string, surface: string, owner = tenant) => tenantDb(trx, owner).table('portal_domains')
+      .insert({ tenant: owner, domain: name, canonical_host: `${randomUUID().slice(0, 8)}.portal.algapsa.com`, surface, status: 'active' });
+
+    beforeEach(async () => {
+      ({ POST } = await import('@/app/api/ticket-comment-attachments/download/route'));
+      const { TenantEmailService } = await import('@alga-psa/email');
+      const admin = await import('@alga-psa/db/admin');
+      vi.stubEnv('NEXTAUTH_URL', alga);
+      vi.stubEnv('DEPLOYMENT_PROFILE', '');
+      vi.stubEnv('TRUST_FORWARDED_HOST', '');
+      routeSession.user = null;
+      const pdf = await upload('large.pdf', 'application/pdf', bytes.length); await attach(pdf.file);
+      await domain('portal.client.test', 'client_portal');
+      await domain('msp.client.test', 'msp');
+      await domain('both.client.test', 'both');
+      // The real hostname matching runs; only its admin connection is pointed at the uncommitted fixtures.
+      lookup = vi.spyOn(admin, 'getAdminConnection').mockResolvedValue(trx as any);
+      storage = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: bytes } as any);
+      code = '';
+      send = vi.spyOn(TenantEmailService.getInstance(tenant), 'sendEmail').mockImplementation(async params => {
+        code = (await params.templateProcessor!.process({})).text!.match(/code is (\d{6})/)![1];
+        return { success: true };
+      });
+      spies.push(lookup, storage, send, vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any));
+      secret = await attachmentSigningSecret();
+      claims = { tenant, ticketId: ticket, commentId: comment, documentId: pdf.document, recipient, expiresAt: Date.now() + 3600000 };
+      token = signAttachmentLink(claims, secret);
+    });
+    afterEach(() => { spies.splice(0).forEach(spy => spy.mockRestore()); vi.unstubAllEnvs(); });
+
+    async function roundTrip(request: Sent = {}) {
+      const challenge = await post(request);
+      expect(challenge.status).toBe(200);
+      expect(send).toHaveBeenCalledOnce();
+      const response = await post({ ...request, action: 'verify', code, cookie: cookieOf(challenge) });
+      expect(response.status).toBe(200);
+      expect(bytes.equals(Buffer.from(await response.arrayBuffer()))).toBe(true);
+      return challenge.headers.get('set-cookie')!;
+    }
+
+    it.each([alga, portal, 'https://msp.client.test', 'https://both.client.test'])(
+      'sends a code and returns the whole file on %s', async origin => {
+        const cookie = await roundTrip({ origin });
+        for (const attribute of [/; Secure/i, /; HttpOnly/i, /; SameSite=strict/i, /; Max-Age=600/i,
+          /; Path=\/api\/ticket-comment-attachments\/download/i]) expect(cookie).toMatch(attribute);
+      });
+
+    it.each([
+      ['NEXT_PUBLIC_APP_URL when NEXTAUTH_URL is unset', { NEXTAUTH_URL: '', NEXT_PUBLIC_APP_URL: `${alga}/` }, {}, true],
+      ['an explicit default port in Host', {}, { host: 'alga.example.test:443' }, true],
+      ['a configured non-default port', { NEXTAUTH_URL: `${alga}:8443` }, { origin: `${alga}:8443` }, true],
+      ['a plain-HTTP configured origin', { NEXTAUTH_URL: 'http://alga.example.test' }, { origin: 'http://alga.example.test' }, false],
+      ['a trusted proxy that replaces the forwarded host', { TRUST_FORWARDED_HOST: 'true' },
+        { origin: portal, host: 'server:3000', headers: { 'x-forwarded-host': 'portal.client.test' } }, true],
+    ] as const)('accepts %s', async (_name, env, request, secure) => {
+      for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+      expect(/; Secure/i.test(await roundTrip(request))).toBe(secure);
+    });
+
+    const refusals: [string, Sent, (() => unknown)?][] = [
+      ['a cross-site origin', { origin: 'https://evil.example', host: 'alga.example.test' }],
+      ['a foreign origin and matching Host', { origin: 'https://evil.example' }],
+      ['a missing origin', { origin: null }],
+      ['an empty origin', { origin: '' }],
+      ['an opaque origin', { origin: 'null' }],
+      ['a malformed origin', { origin: 'alga.example.test' }],
+      ['an origin with a path', { origin: `${alga}/path` }],
+      ['an origin with credentials', { origin: 'https://user@alga.example.test' }],
+      ['a non-HTTP origin', { origin: 'ftp://alga.example.test' }],
+      ['multiple origins', { origin: `${alga}, https://evil.example` }],
+      ['a repeated origin', { origin: `${alga}, ${alga}` }],
+      ['the wrong scheme', { origin: 'http://alga.example.test' }],
+      ['a port that differs from Host', { origin: `${alga}:8443`, host: 'alga.example.test' }],
+      ['an unconfigured port', { origin: `${alga}:8443` }],
+      ['two allowed sites that differ', { origin: alga, host: 'portal.client.test' }],
+      ['HTTP on a tenant domain', { origin: 'http://portal.client.test' }],
+      ['another port on a tenant domain', { origin: `${portal}:8443` }],
+      ['an inactive domain', { origin: portal },
+        () => table('portal_domains').where({ domain: 'portal.client.test' }).update({ status: 'disabled' })],
+      ['another tenant\'s domain', { origin: 'https://portal.other.test' }, async () => {
+        const other = randomUUID();
+        await tenantDb(trx, other).unscoped('tenants', 'create second test tenant')
+          .insert({ tenant: other, client_name: 'Other tenant', email: 'other-tenant@example.test', product_code: 'psa' });
+        await domain('portal.other.test', 'client_portal', other);
+      }],
+      ['a failed domain lookup', { origin: portal }, () => lookup.mockRejectedValue(new Error('database unavailable'))],
+      ['an unusable configured URL', {}, () => vi.stubEnv('NEXTAUTH_URL', 'not a url')],
+      ['a spoofed forwarded host', { origin: 'https://evil.example', host: 'alga.example.test',
+        headers: { 'x-forwarded-host': 'evil.example' } }],
+      ['a forwarded host naming a tenant domain without trust', { origin: portal, host: 'alga.example.test',
+        headers: { 'x-forwarded-host': 'portal.client.test' } }],
+      ['a spoofed forwarded protocol', { origin: 'http://alga.example.test', headers: { 'x-forwarded-proto': 'http' } }],
+      ['a trusted forwarded host that differs from the origin', { headers: { 'x-forwarded-host': 'portal.client.test' } },
+        () => vi.stubEnv('TRUST_FORWARDED_HOST', 'true')],
+    ];
+    it.each(refusals)('refuses %s without mail, file or redemption', async (_name, request, arrange) => {
+      // Hold a good code and cookie, so a refused `verify` would otherwise succeed.
+      const cookie = cookieOf(await post());
+      const issued = code;
+      await table('ticket_comment_attachment_challenges').update({ sent_at: new Date(Date.now() - 120_000) });
+      send.mockClear();
+      await arrange?.();
+      for (const attempt of [post(request), post({ ...request, action: 'verify', code: issued, cookie })]) {
+        const response = await attempt;
+        expect(response.status).toBe(403);
+        expect(response.headers.get('set-cookie')).toBeNull();
+        expect(await response.text()).toBe('Attachment link is invalid, expired, or no longer available.');
+      }
+      expect(send).not.toHaveBeenCalled();
+      expect(storage).not.toHaveBeenCalled();
+      expect((await table('ticket_comment_attachment_challenges').first()).attempts).toBe(0);
+    });
+
+    it('verifies the signed link before looking up a domain', async () => {
+      expect((await post({ origin: portal, signed: `${token}x` })).status).toBe(403);
+      expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it('still refuses wrong, expired, unbound, replayed and revoked codes while the link is valid', async () => {
+      const cookie = cookieOf(await post({ origin: portal }));
+      const verify = (sent: Sent = {}) => post({ origin: portal, action: 'verify', code, cookie, ...sent });
+      expect((await verify({ code: code === '000000' ? '000001' : '000000' })).status).toBe(403);
+      expect((await verify({ cookie: 'attachment-verification=another-browser' })).status).toBe(403);
+      const challenges = () => table('ticket_comment_attachment_challenges');
+      const { expires_at } = await challenges().first();
+      await challenges().update({ expires_at: new Date(Date.now() - 1000) });
+      expect((await verify()).status).toBe(403);
+      await challenges().update({ expires_at });
+      await table('documents').where({ document_id: claims.documentId }).update({ is_client_visible: false });
+      expect((await verify()).status).toBe(403);
+      await table('documents').where({ document_id: claims.documentId }).update({ is_client_visible: true });
+      expect((await verify()).status).toBe(200);
+      expect((await verify()).status).toBe(403);
+    });
+
+    it('answers a recipient and a nonrecipient alike for the same browser', async () => {
+      const cookie = 'attachment-verification=nonce-this-browser-already-holds';
+      const answer = async (email: string) => {
+        const response = await post({ origin: portal, email, cookie });
+        return { status: response.status, cookie: response.headers.get('set-cookie'),
+          html: (await response.text()).replace(email, '') };
+      };
+      const known = await answer(recipient);
+      const issued = code;
+      const stranger = await answer('stranger@example.test');
+      expect(stranger).toEqual(known);
+      expect(send.mock.calls.map(([params]: any[]) => params.to)).toEqual([recipient]);
+      expect((await post({ origin: portal, action: 'verify', email: recipient, code: issued, cookie })).status).toBe(200);
+    });
+
+    it('still serves an authorized signed-in GET, which sends no Origin', async () => {
+      const { GET } = await import('@/app/api/ticket-comment-attachments/download/route');
+      routeSession.user = { ...await table('users').where({ user_id: clientUser }).first(), tenant };
+      const response = await GET(new NextRequest(`${internal}?token=${encodeURIComponent(token)}`));
+      expect(response.status).toBe(200);
+      expect(bytes.equals(Buffer.from(await response.arrayBuffer()))).toBe(true);
+    });
   });
 
   describe('record-scoped ticket authorization', () => {
