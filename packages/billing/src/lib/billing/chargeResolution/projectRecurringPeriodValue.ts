@@ -8,6 +8,7 @@ import { resolveCadenceOwner } from '@alga-psa/shared/billingClients/recurringTi
 import { toISODate, toPlainDate } from '@alga-psa/core';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 import { calculateNormalizedContractCharge } from '../domain/calculateContractCharge';
+import { dateOnlyToUtcMidnightIso } from '../../prepaidBlockDates';
 import type { ChargeComputeTaxContext, ChargeComputeTiming } from '../compute';
 import type { CadencePrepaidBlockSupply, ChargeFamily, ResolvedLineCharge } from './types';
 
@@ -110,7 +111,9 @@ export async function projectLinePeriodValues(input: LineProjectionInput): Promi
   );
   const coverageStart = input.historicalCoverage?.start ?? line.coverage_start_date ?? line.start_date;
   const coverageEnd = input.historicalCoverage?.end ?? line.coverage_end_date;
-  const sampleDate = coverageStart > asOf.slice(0, 10) ? coverageStart : asOf;
+  // Either may be a bare date, which the shared date functions read as
+  // server-local midnight and reject on a non-UTC host.
+  const sampleDate = dateOnlyToUtcMidnightIso(coverageStart > asOf.slice(0, 10) ? coverageStart : asOf);
 
   const blockFor = (schedule: Schedule, frequency: BillingCycleType | null): CadencePrepaidBlockSupply | null => {
     if (!cadenceBlock || !frequency) return cadenceBlock;
