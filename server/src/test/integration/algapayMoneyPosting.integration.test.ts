@@ -8788,6 +8788,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       cash?: 'refunded' | 'failed';
       /** Bill the $500 as a 10% line, a 7.25% line and an exempt line. */
       mixedRates?: boolean;
+      /** Minor units a repayment returns out of the $500 paid. */
+      repaid?: number;
     };
 
     async function fixture(options: Options = {}) {
@@ -8814,7 +8816,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         return [itemId, added[0].item_id, added[1].item_id]
           .map((lineId, index) => ({ lineId, gross: [5000, 5003, 4997][index] }));
       };
-      const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : 7500, mode, mode === 'split', 'xero', 5000, 50000,
+      const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : options.repaid ?? 7500, mode, mode === 'split', 'xero', 5000, 50000,
         mode === 'split' ? prepare : undefined);
       if (options.cash === 'failed') {
         await failCash(f);
@@ -8837,7 +8839,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await act('set-tax-rate', { taxType: 'OUTPUT2', effectiveRate: 7.25 });
       const contact = await post('seed/contact', { name: 'Client', xeroTenantId: ORGANISATION });
       const originalId = await xeroInvoice(contact.ContactID, 450, 50);
-      const originalPayment = await act('record-payment', { invoiceId: originalId, amountCents: 50000 });
+      // Alga cannot push payments to Xero. The bookkeeper records one under the
+      // AlgaPay reference, and polling links it.
+      const originalPayment = await act('record-payment', {
+        invoiceId: originalId, amountCents: 50000,
+        ...(mode === 'repayment' ? { reference: f.source.reference_number } : {}),
+      });
 
       const ledger = new SyncMappingLedger(db, f.tenant, 'xero');
       const map = (type: string, id: string, remote: string, metadata?: Record<string, unknown>) => ledger.insert({
@@ -8846,7 +8853,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await map('client', f.clientId, contact.ContactID);
       await map('invoice', f.invoiceId, originalId);
       // Carries the revision a pushed payment is saved with, so polling it is a no-op.
-      await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
+      if (mode === 'split') await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
         { sync_token: originalPayment.UpdatedDateUTC });
       if (serviceId && options.serviceMapped !== false) await map('service', serviceId, 'CONSULT', { xeroTargetKind: 'item' });
       // A Xero tax type maps to one Alga region, so the fixtures never share one.
@@ -8872,6 +8879,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
         return runAccountingSyncCycle({ ...scope, adapter, force: true });
       };
+      if (mode === 'repayment') expect(await poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0 } });
       const cashNote = async () => (await notes()).find(note => Number(note.Total) === 100);
       const creditNote = async () => (await notes()).find(note => Number(note.Total) === 50);
       async function draw(amountMinor = 5000) {
@@ -9286,12 +9294,200 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await accountingWrites()).toEqual([]);
     }, 90_000);
 
+    const REPAYMENT = 'algapay_repayment_reversal';
+    const untouched = { paymentsApplied: 0, paymentsReversed: 0 };
+
+    async function repaymentFixture(repaid = 7500) {
+      const f = await fixture({ mode: 'repayment', repaid });
+      const [operation] = f.operations;
+      await f.grantRecovery();
+      const [permission] = await db('permissions').insert({
+        tenant: f.tenant, resource: 'accounting_integrations', action: 'remote_mutate', msp: true,
+      }).returning('permission_id');
+      await db('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permission.permission_id });
+      const row = () => db('algapay_accounting_reconciliations').where({ tenant: f.tenant, op_id: operation.op_id }).first();
+      /** The server action staff call, against the real adapter, client and provider. */
+      const close = async (reference: string) => (await runWithApiKeyUser(f.user, async () =>
+        manuallyReconcileAlgaPayAccountingAction({
+          operationId: operation.op_id, revision: (await row()).revision, reference,
+          reason: 'Corrected the payment in Xero with finance',
+        }))).status;
+      const tag = `algapay:${operation.alga_entity_id}`;
+      const removeOriginal = () => act('delete-payment', { paymentId: f.originalPayment.PaymentID });
+      const record = async (amountCents: number, extra: Record<string, unknown> = { reference: tag }) =>
+        (await act('record-payment', { invoiceId: f.originalId, amountCents, ...extra })).PaymentID as string;
+      const invoice = async () => (await api('GET', `Invoices/${f.originalId}`)).Invoices[0];
+      const local = async () => ({
+        payments: await f.payments(),
+        invoice: await db('invoices').where({ tenant: f.tenant, invoice_id: f.invoiceId })
+          .first('status', 'total_amount', 'tax', 'credit_applied'),
+      });
+      /** The poller's own attempt to reverse the removed payment locally, which is refused. */
+      const refusedReversals = async () => (await db('workflow_tasks').where({ tenant: f.tenant })
+        .whereRaw("context_data->>'reason' = ?", ['linked_adjustment_payment'])).length;
+      return { ...f, operation, close, tag, removeOriginal, record, invoice, local, row, refusedReversals,
+        removed: `${f.originalPayment.PaymentID}:removed` };
+    }
+
     it('leaves a repayment blocked as unsupported with nothing written', async () => {
-      const f = await fixture({ mode: 'repayment' });
+      const f = await repaymentFixture();
+      const blocked = { state: 'blocked', reason: 'xero_repayment_reversal_unsupported' };
       await f.settle(2);
-      expect(await f.state('algapay_repayment_reversal'))
-        .toMatchObject({ state: 'blocked', reason: 'xero_repayment_reversal_unsupported' });
+      expect(await f.state(REPAYMENT)).toMatchObject(blocked);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject(blocked);
       expect(await accountingWrites()).toEqual([]);
+      expect(await notes()).toEqual([]);
+      expect(await payments()).toHaveLength(1);
     }, 60_000);
+
+    it('closes a part repayment on the re-recorded payment, without a second local reversal, and reopens on drift', async () => {
+      const f = await repaymentFixture();
+      await f.settle(2);
+      const before = await f.local();
+      const sale = await f.invoice();
+      expect(sale).toMatchObject({ Total: 500, TotalTax: 50, AmountDue: 0 });
+
+      await f.removeOriginal();
+      const replacement = await f.record(42500);
+      // The poll sees the removal and the new payment. Neither touches local money.
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      expect(await f.local()).toEqual(before);
+      expect(await f.refusedReversals()).toBe(1);
+      await f.settle(2);
+      expect(['blocked', 'review']).toContain((await f.state(REPAYMENT))?.state);
+      expect((await f.row()).pending_inbound).toEqual([expect.objectContaining({ id: replacement })]);
+
+      expect(await f.close(replacement)).toBe('manually_reconciled');
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled',
+        manual_resolution: { operator: f.user.user_id, reference: replacement, verification: {
+          differences: [], observed: { economics: {
+            currency: 'USD', sourceInvoiceMinor: 50000, sourcePaymentMinor: 50000, effectMinor: 7500,
+            cashMovementMinor: -7500, taxReductionMinor: 0, revenueReductionMinor: 0, remainingCreditMinor: 0,
+            openReceivablesMinor: { [f.originalId]: 7500 },
+          } },
+        } } });
+      expect((await f.row()).pending_inbound).toEqual([]);
+      expect(await f.invoice()).toMatchObject({ Total: sale.Total, TotalTax: sale.TotalTax, AmountDue: 75 });
+
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+      expect(await f.local()).toEqual(before);
+
+      // A payment that appears in Xero only: the receivable no longer matches.
+      const extra = await f.record(500, {});
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review', reason: 'manual_reconciliation_diverged',
+        evidence: { differences: [{ field: `openReceivablesMinor.${f.originalId}`, expected: 7500, observed: 7000 }] } });
+      expect(await f.close(replacement)).toBe('rejected');
+      await act('delete-payment', { paymentId: extra });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+
+      await act('delete-payment', { paymentId: replacement });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review' });
+      expect(await f.close(replacement)).toBe('rejected');
+      expect(await f.local()).toEqual(before);
+      expect(await accountingWrites()).toEqual([]);
+    }, 120_000);
+
+    it('closes a full repayment on the removed payment and stays closed when the removal is polled', async () => {
+      const f = await repaymentFixture(50000);
+      await f.settle(2);
+      const before = await f.local();
+      expect(await f.close(f.removed)).toBe('rejected');
+      await f.removeOriginal();
+      // A bare ID names no decision about the payment.
+      expect(await f.close(f.originalPayment.PaymentID)).toBe('rejected');
+      expect(await f.close(f.removed)).toBe('manually_reconciled');
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled', manual_resolution: {
+        verification: { differences: [], observed: { economics: {
+          effectMinor: 50000, cashMovementMinor: -50000, openReceivablesMinor: { [f.originalId]: 50000 },
+        } } },
+      } });
+      expect(await f.invoice()).toMatchObject({ Total: 500, TotalTax: 50, AmountDue: 500 });
+
+      expect(await f.refusedReversals()).toBe(0);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: untouched });
+      expect(await f.refusedReversals()).toBe(1);
+      await f.settle(3);
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'manually_reconciled' });
+      expect(await f.local()).toEqual(before);
+
+      // The client pays the restored receivable: once both ledgers hold it, the same evidence closes it again.
+      await f.record(50000, {});
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review', reason: 'manual_reconciliation_diverged' });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 1, paymentsReversed: 0 } });
+      await f.run();
+      expect(await f.state(REPAYMENT)).toMatchObject({ state: 'review' });
+      expect(await f.close(f.removed)).toBe('manually_reconciled');
+      expect(await accountingWrites()).toEqual([]);
+    }, 120_000);
+
+    it('rejects repayment evidence that does not show the restored receivable', async () => {
+      const f = await repaymentFixture();
+      await f.settle(2);
+      const rejected = async (label: string, reference: string) =>
+        expect(await f.close(reference), label).toBe('rejected');
+
+      await rejected('invoice still paid, original payment named', f.originalPayment.PaymentID);
+      await rejected('invoice still paid, removal claimed', f.removed);
+      await f.removeOriginal();
+      await rejected('retained money not recorded again', f.removed);
+      await rejected('missing reference', ' ');
+      await rejected('unknown reference', 'no-such-payment');
+
+      // Each wrong record is removed before the next, so only one fault is live.
+      const wrong = async (label: string, amountCents: number, extra?: Record<string, unknown>) => {
+        const id = await f.record(amountCents, extra);
+        await rejected(label, id);
+        await act('delete-payment', { paymentId: id });
+      };
+      await wrong('no reference', 42500, {});
+      await wrong('another effect', 42500, { reference: `algapay:${randomUUID()}` });
+      await wrong('too little retained', 40000);
+      await wrong('too much retained', 45000);
+      await act('add-bank-account', { accountId: 'acct-other', code: '092', currency: 'USD' });
+      await wrong('another account', 42500, { reference: f.tag, accountId: 'acct-other' });
+      const elsewhere = await xeroInvoice(f.contact.ContactID, 450, 50);
+      const misplaced = await act('record-payment', { invoiceId: elsewhere, amountCents: 42500, reference: f.tag });
+      await rejected('another invoice', misplaced.PaymentID);
+      await act('delete-payment', { paymentId: misplaced.PaymentID });
+
+      const replacement = await f.record(42500);
+      // Facts the emulator cannot edit on a paid invoice are changed as they are read.
+      const readInvoice = XeroClientService.prototype.getInvoiceRecord;
+      for (const [label, change] of [
+        ['another contact', { Contact: { ContactID: 'someone-else' } }],
+        ['another currency', { CurrencyCode: 'EUR' }],
+        ['changed sale', { Total: 425 }],
+        ['changed tax', { TotalTax: 42.5 }],
+        ['voided invoice', { Status: 'VOIDED' }],
+        ['unreadable amount due', { AmountDue: undefined }],
+      ] as const) {
+        const spy = vi.spyOn(XeroClientService.prototype, 'getInvoiceRecord').mockImplementation(async function (id) {
+          const found = await readInvoice.call(this, id);
+          return found && { ...found, ...change };
+        });
+        await rejected(label, replacement);
+        spy.mockRestore();
+      }
+      for (const method of ['getInvoiceRecord', 'getPayment'] as const) {
+        const spy = vi.spyOn(XeroClientService.prototype, method).mockRejectedValue(new Error('unreadable'));
+        await rejected(`unreadable ${method}`, replacement);
+        spy.mockRestore();
+      }
+
+      expect((await f.state(REPAYMENT))?.state).not.toMatch(/synced|manually_reconciled/);
+      expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'manual_resolution' })).toEqual([]);
+      expect(await accountingWrites()).toEqual([]);
+      // Nothing above spoiled the exception: the right record still closes it.
+      expect(await f.close(replacement)).toBe('manually_reconciled');
+    }, 120_000);
   });
 });

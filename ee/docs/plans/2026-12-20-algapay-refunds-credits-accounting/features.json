@@ -735,7 +735,7 @@
     "prdRefs": [
       "PRD.md §7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F083",

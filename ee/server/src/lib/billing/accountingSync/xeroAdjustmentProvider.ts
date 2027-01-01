@@ -14,6 +14,12 @@
  * - allocation: a deterministic Idempotency-Key (Xero keeps it six minutes),
  *   then attribution by lookup. Allocations carry no reference of their own;
  * - restoration: deletes one specific allocation ID.
+ *
+ * A repayment is never written. Xero payments can only be created or deleted,
+ * so reopening the invoice means deleting the original payment and, for a part
+ * repayment, recording a smaller one: two writes that can stop halfway and that
+ * rewrite payment history. Staff make that correction in Xero, and `observe`
+ * checks it before the exception closes.
  */
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -41,6 +47,7 @@ type Seen = Found | 'absent' | 'ambiguous' | 'conflict';
 const ADAPTER = 'xero';
 const APPLICATION_ID = /^creditnote:([^:]+):alloc:([^:]+)$/;
 const RESTORED = ':restored';
+const REMOVED = ':removed';
 
 class Refusal extends Error {
   constructor(readonly reason: string) {
@@ -151,6 +158,7 @@ function allocationMatches(allocation: Row, invoiceId: string, amountMinor: numb
 
 class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
   readonly cashNoteRefund = true;
+  readonly exactRepaymentEvidence = true;
   private client?: Promise<XeroClientService>;
 
   constructor(private readonly tenantId: string, private readonly connectionId: string) {}
@@ -537,10 +545,90 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
       ? { record: allocationRecord(note, allocation, step.amountMinor) } : undefined;
   }
 
-  async observe(
-    { binding, source, records, steps, sourceIds, invoiceIds, manualReference }:
+  /** What earlier repayments of the same payment already returned to the client. */
+  private async repaidBefore(effectId: string, paymentId: string): Promise<number | undefined> {
+    const db = await this.db();
+    const effect = await db.table('algapay_adjustment_effects').where({ effect_id: effectId }).first('posted_at');
+    if (!effect) return;
+    const query = db.table('algapay_adjustment_effects as effect')
+      .where({ 'effect.effect_kind': 'cash_reversal' }).whereNot('effect.effect_id', effectId)
+      .where('effect.posted_at', '<=', effect.posted_at);
+    db.tenantJoin(query, 'algapay_adjustments as adjustment', 'adjustment.adjustment_id', 'effect.adjustment_id');
+    const rows = await query.where({ 'adjustment.mode': 'repayment', 'adjustment.source_payment_id': paymentId })
+      .select('effect.amount_minor');
+    return rows.reduce((sum, row) => sum + Number(row.amount_minor), 0);
+  }
+
+  /**
+   * Proof of a correction a person made in Xero. The original payment must be
+   * removed. What the client did not get back must be recorded again, as one
+   * payment into the same account whose Reference names this repayment. When
+   * nothing is left to record, the proof is the removed payment itself, named
+   * `<PaymentID>:removed` so that it is not mistaken for a live record.
+   */
+  private async observeRepayment(
+    { binding, source, records, steps, sourceIds, manualReference }:
     Parameters<AdjustmentAccountingProvider['observe']>[0],
   ) {
+    const [step] = steps;
+    const saved = records.find(record => record.step === step.step && record.reference === step.reference);
+    const reference = saved?.remoteId ?? manualReference;
+    const localPayment = (source.source as { paymentId?: string } | undefined)?.paymentId;
+    if (steps.length !== 1 || step.step !== 'correction' || !reference || !localPayment) return;
+    const xero = await this.xero();
+    const currency = currencyOf({ source });
+
+    const original = await xero.getInvoiceRecord(sourceIds.invoice);
+    const removed = await xero.getPayment(sourceIds.payment);
+    if (!original || original.Type !== 'ACCREC' || !['AUTHORISED', 'PAID'].includes(original.Status) ||
+      original.Contact?.ContactID !== sourceIds.customer || original.CurrencyCode !== currency ||
+      !removed || removed.Status !== 'DELETED' || removed.Invoice?.InvoiceID !== sourceIds.invoice) return;
+
+    const removedId = `${sourceIds.payment}${REMOVED}`;
+    let record: Found;
+    let retained: number | null = 0;
+    if (reference === removedId) {
+      record = { remoteId: removedId, entityType: 'Payment', version: `deleted:${sourceIds.payment}` };
+    } else {
+      const replacement = await xero.getPayment(reference);
+      if (!replacement || replacement.Status !== 'AUTHORISED' ||
+        replacement.Invoice?.InvoiceID !== sourceIds.invoice ||
+        parseXeroAdjustmentReference(replacement.Reference) !== step.reference ||
+        !removed.Account?.AccountID || replacement.Account?.AccountID !== removed.Account.AccountID) return;
+      record = paymentRecord(replacement);
+      retained = minorOf(replacement.Amount, currency);
+    }
+
+    const local = await (await this.db()).table('invoices')
+      .where({ invoice_id: (source.source as { invoiceId: string }).invoiceId }).first('tax');
+    const repaid = await this.repaidBefore(step.effectId, localPayment);
+    const values = {
+      sourceInvoiceMinor: minorOf(original.Total, currency),
+      sourcePaymentMinor: minorOf(removed.Amount, currency),
+      invoiceTaxMinor: minorOf(original.TotalTax, currency),
+      dueMinor: minorOf(original.AmountDue, currency),
+    };
+    if (Object.values(values).includes(null) || retained === null || repaid === undefined || !local) return;
+    const effectMinor = values.sourcePaymentMinor! - repaid - retained;
+    const taxReductionMinor = Number(local.tax) - values.invoiceTaxMinor!;
+    return {
+      binding, sourceIds,
+      records: [{ binding, step: step.step, reference: step.reference, effectId: step.effectId, ...record }],
+      economics: {
+        currency: original.CurrencyCode,
+        sourceInvoiceMinor: values.sourceInvoiceMinor!, sourcePaymentMinor: values.sourcePaymentMinor!,
+        effectMinor, cashMovementMinor: 0 - effectMinor,
+        // The sale is unchanged only if its total (above) and tax are. A credit
+        // note would show as a smaller amount due.
+        taxReductionMinor, revenueReductionMinor: 0, remainingCreditMinor: 0,
+        openReceivablesMinor: { [sourceIds.invoice]: values.dueMinor! },
+      },
+    };
+  }
+
+  async observe(params: Parameters<AdjustmentAccountingProvider['observe']>[0]) {
+    if (isRepayment(params.source)) return this.observeRepayment(params);
+    const { binding, source, records, steps, sourceIds, invoiceIds, manualReference } = params;
     const xero = await this.xero();
     const currency = currencyOf({ source });
     const observed: AdjustmentAccountingRemoteRecord[] = [];

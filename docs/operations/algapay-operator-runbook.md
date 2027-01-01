@@ -200,6 +200,25 @@ Quarantined conflicts appear in `algapay_reconciliation_discrepancies` and the B
 4. Record the resolution note via `resolveAlgaPayReviewDiscrepancyAction` (appends to immutable discrepancy `history` with actor and timestamp).
 5. If an invoice delegation still carries an unresolved outside-settlement mismatch blocking authority renewal, record acknowledgement via `acknowledgeAlgaPayDelegationReconciliationAction` after confirming AR matches reality.
 
+#### Repayment exceptions in Xero
+
+A repayment refund leaves the original invoice owed again. Alga writes nothing to Xero for it: the accounting operation stays `blocked` with `xero_repayment_reversal_unsupported`. Xero payments can only be created or deleted, so an automatic correction would delete payment history and could stop halfway. A person with `algapay:refund`, `credit:create` and `accounting_integrations:remote_mutate`, and access to the adjustment, closes it:
+
+1. Agree the treatment with the bookkeeper first. A locked period, a batch payment or a bank-reconciled line must be handled in Xero. Do not move a lock date to get past it without their approval. Never use a credit note, revenue credit or tax change, and do not refund again through the processor.
+2. Find the operation (`accounting_sync_operations`, `operation = 'algapay_repayment_reversal'`). Its `alga_entity_id` is the repayment reference.
+3. In Xero, remove the original payment from the invoice.
+4. If the client kept paying part of it, record that retained amount (original payment less every repayment of it) against the same invoice, into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving. **Without it, polling imports the entry as a new payment and the invoice shows paid in Alga.**
+5. Close with `manuallyReconcileAlgaPayAccountingAction`: the reference is the new payment's Xero PaymentID, or `<original PaymentID>:removed` when nothing was retained. Give a reason.
+
+The close is refused unless Xero shows the removed original and, for a part repayment, the named payment, on the original invoice and contact, with the same currency, sale total, tax and account, and an amount due equal to Alga's. Polling also reports that the removed payment could not be reversed locally (`linked_adjustment_payment`). That is expected, since Alga posted the repayment already: dismiss the task.
+
+A closed exception returns to `review` when Xero stops matching, or when the invoice balance later changes (for example the client pays again). Once Xero and Alga agree again, close it with the same reference.
+
+These cases stay open:
+
+- The retained payment recorded for a closed repayment is later deleted. The closure is bound to that PaymentID.
+- One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference.
+
 ## 4. Installation replacement and writer transfer
 
 Every active AlgaPay merchant mapping tracks a monotonic `writer_generation` (`algapay_merchant_mappings.writer_generation`). Every outbound write through `AlgaPayPublishGate` sends the `X-Writer-Generation` header (`ALGAPAY_HEADERS.writerGeneration`).
