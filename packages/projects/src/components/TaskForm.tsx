@@ -2265,7 +2265,7 @@ export default function TaskForm({
                 disabled={isSubmitting || frozen('start_date')}
               />
                                      </FormField>)}
-            {fieldGate('due_date', <FormField label={taskFormT('dueDateLabel', 'Due date')} required={true}>
+            {fieldGate('due_date', <FormField label={taskFormT('dueDateLabel', 'Due date')}>
                                      <DatePicker
                 value={dueDate}
                 onChange={setDueDate}

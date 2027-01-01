@@ -6,7 +6,12 @@ import type { IProjectTemplateTask } from '@alga-psa/types';
 import { TemplateTaskForm } from '../project-templates/TemplateTaskForm';
 import { serializeTaskDescriptions } from '../../lib/taskRichText';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: string | { defaultValue?: string }) =>
+      typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   searchUsersForMentions: vi.fn(), getUserAvatarUrlsBatchAction: vi.fn(),
@@ -41,6 +46,18 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 
 afterEach(cleanup);
+
+it('links a blank name to the task name field with its original message', async () => {
+  const onSave = vi.fn();
+  render(<TemplateTaskForm open task={null} onClose={vi.fn()} onSave={onSave} statusMappings={[]}
+    priorities={[]} users={[]} taskTypes={[]} taskAssignments={[]} checklistItems={[]}
+    dependencies={[]} allTasks={[]} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Task name is required')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Task name' }));
+  expect(document.activeElement).toBe(document.getElementById('task-name'));
+  expect(onSave).not.toHaveBeenCalled();
+});
 
 describe('template task description clearing', () => {
   it.each(['image', 'text'])('submits explicit nulls after removing the last %s and stays empty on reopen', async kind => {

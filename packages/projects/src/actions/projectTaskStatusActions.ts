@@ -45,7 +45,12 @@ const EXPECTED_PROJECT_TASK_STATUS_ERROR_PREFIXES = [
 function projectTaskStatusActionErrorFrom(error: unknown): ProjectTaskStatusActionError | null {
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
-      return permissionError(error.message);
+      return permissionError(
+        error.message,
+        error.message === 'Permission denied: Cannot update project'
+          ? 'projects:errors.permissions.updateProject'
+          : undefined,
+      );
     }
     if (EXPECTED_PROJECT_TASK_STATUS_ERROR_PREFIXES.some((message) => error.message.startsWith(message))) {
       return actionError(error.message);

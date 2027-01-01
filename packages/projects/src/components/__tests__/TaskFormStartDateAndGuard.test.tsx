@@ -365,6 +365,16 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(created.container.querySelector('#task-created-at')).toBeNull();
   });
 
+  it('leaves the due date optional on an undated task', async () => {
+    const { container } = renderForm({ task: { ...existingTask, start_date: null, due_date: null } as any });
+    const field = screen.getByTestId('due-date').closest('[data-form-field]');
+    expect(field).toBeTruthy();
+    expect(field!.querySelector('[data-required-mark]')).toBeNull();
+    submit(container);
+    await vi.waitFor(() => expect(projectTaskActions.updateTaskWithChecklist)
+      .toHaveBeenCalledWith('task-1', expect.objectContaining({ due_date: null })));
+  });
+
   it('saves the start date with the task', async () => {
     const { container } = renderForm();
     submit(container);

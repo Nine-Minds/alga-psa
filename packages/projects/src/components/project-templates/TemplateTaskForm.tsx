@@ -727,7 +727,7 @@ export function TemplateTaskForm({
           <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.detailsHelp')}>
             {/* Task Name */}
             <div>
-              <FormField label={t('templates.wizard.tasks.taskName', 'Task name')} required error={String((taskName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+              <FormField label={t('templates.wizard.tasks.taskName', 'Task name')} required error={taskName.trim() ? null : t('templates.taskForm.taskNameRequired', 'Task name is required')}>
                 <Input
                 id="task-name"
                 value={taskName}

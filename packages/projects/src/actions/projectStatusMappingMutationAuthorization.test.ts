@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  canUpdate: true,
   decision: { allowed: true, redactedFields: [] as string[] },
   writes: [] as Array<{ table: string; data?: Record<string, unknown> }>,
   mapping: { project_status_mapping_id: 'm1', project_id: 'p1', phase_id: 'phase1', status_id: 's1', standard_status_id: null, is_standard: false, custom_name: 'Phase status', display_order: 1, is_visible: true, status_name: 'Open', is_closed: false } as Record<string, any>,
@@ -12,7 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => state.canUpdate }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ raw: async () => undefined }),
@@ -67,7 +68,7 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: async () => [] }));
 
-import { addStatusToProject, copyProjectStatusesToPhase, deleteProjectStatusMapping, removePhaseStatuses, reorderProjectStatuses } from './projectTaskStatusActions';
+import { createTenantProjectStatus, updateTenantProjectStatus, addStatusToProject, copyProjectStatusesToPhase, deleteProjectStatusMapping, removePhaseStatuses, reorderProjectStatuses } from './projectTaskStatusActions';
 
 const actions = {
   create: () => addStatusToProject('p1', { status_id: 's3', custom_name: 'New', is_visible: true }),
@@ -79,12 +80,25 @@ const actions = {
 
 describe('status mapping mutations authorize all writes before persistence', () => {
   beforeEach(() => {
+    state.canUpdate = true;
     state.decision = { allowed: true, redactedFields: [] };
     state.writes = [];
     state.mapping = { project_status_mapping_id: 'm1', project_id: 'p1', phase_id: 'phase1', status_id: 's1', standard_status_id: null, is_standard: false, custom_name: 'Phase status', display_order: 1, is_visible: true, status_name: 'Open', is_closed: false };
     state.replacement = { project_status_mapping_id: 'm2', project_id: 'p1', phase_id: 'phase1', status_id: 's2', standard_status_id: null, is_standard: false, custom_name: 'Open', display_order: 2, is_visible: true, status_name: 'Open', is_closed: false };
     state.phaseMappings = [state.mapping];
     state.defaultMappings = [state.replacement];
+  });
+
+  it('returns the localized project permission refusal for both status editor writes', async () => {
+    state.canUpdate = false;
+    const refused = {
+      permissionError: 'Permission denied: Cannot update project',
+      messageKey: 'projects:errors.permissions.updateProject',
+    };
+    const status = { name: 'Review', is_closed: false };
+    expect(await createTenantProjectStatus(status)).toEqual(refused);
+    expect(await updateTenantProjectStatus('s1', status)).toEqual(refused);
+    expect(state.writes).toEqual([]);
   });
 
   it.each(Object.keys(actions) as Array<keyof typeof actions>)('%s blocks a clean-read/denied-update before primary or secondary writes', async (action) => {

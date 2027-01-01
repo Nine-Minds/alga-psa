@@ -124,6 +124,7 @@ export default function DuplicateTaskDialog({
       isOpen={isOpen} 
       onClose={onClose}
       title={t('dialogs.duplicateTask.title', 'Duplicate task')}
+      width="ordinary"
       className="max-h-[90vh] overflow-y-auto"
       footer={
         <FormActions
