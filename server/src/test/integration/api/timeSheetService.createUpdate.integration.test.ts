@@ -1864,8 +1864,18 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       await expect(approve(own)).rejects.toThrow('No time entries could be approved');
       expect(await status(own)).toBe('SUBMITTED');
       grants.byUser.delete(f.rival);
+      const audits = async (entryId: string) => tenantTable(f.tenantId, 'audit_logs')
+        .where({ table_name: 'time_entries', record_id: entryId, operation: 'time_self_approval' });
+      expect(await audits(own)).toHaveLength(0);
       expect(await approve(own)).toMatchObject({ approved_count: 1 });
       expect(await status(own)).toBe('APPROVED');
+      // Sole-approver self-approval of a sheetless entry leaves a durable audit row.
+      const ownAudit = await audits(own);
+      expect(ownAudit).toHaveLength(1);
+      expect(ownAudit[0].user_id).toBe(f.actor);
+      expect(ownAudit[0].details).toMatchObject({ self_approved: true, reason: 'sole approver' });
+      // Approving someone else's entry is not a self-approval and is not audited as one.
+      expect(await audits(theirs)).toHaveLength(0);
     });
   });
 

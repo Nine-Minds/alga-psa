@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { commercialEntriesOnly } from './timeApprovalScope';
 import {
   isSoleTimeApprover,
+  SOLE_APPROVER_AUDIT_METADATA,
   SOLE_APPROVER_SELF_APPROVAL_COMMENT,
   TIME_SHEET_APPROVE_PERMISSION,
   type TimeApprovalPermission,
@@ -407,7 +408,26 @@ export async function runTimeSheetTransition(input: {
       });
     }
 
-    // A sheetless entry has no sheet history to annotate; its approval is attributed by updated_by (the approver).
+    // Every self-approval is audited in audit_logs (same store and metadata shape as the quote precedent):
+    // one row per approved entry when sheetless, otherwise one on the sheet. A sheet also gets the visible comment.
+    if (allowSelfApproval) {
+      const audited = sheetless
+        ? { table: 'time_entries', ids: targetIds }
+        : { table: 'time_sheets', ids: [timeSheetId as string] };
+      for (const recordId of audited.ids) {
+        await scopedDb.table('audit_logs').insert({
+          audit_id: uuidv4(),
+          tenant,
+          table_name: audited.table,
+          operation: 'time_self_approval',
+          record_id: recordId,
+          user_id: actor.userId,
+          changed_data: JSON.stringify({ operation, ...SOLE_APPROVER_AUDIT_METADATA }),
+          details: JSON.stringify({ ...SOLE_APPROVER_AUDIT_METADATA, comment: SOLE_APPROVER_SELF_APPROVAL_COMMENT }),
+          timestamp: trx.fn.now(),
+        });
+      }
+    }
     if (allowSelfApproval && !sheetless) {
       await scopedDb.table('time_sheet_comments').insert({
         comment_id: uuidv4(),

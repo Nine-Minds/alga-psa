@@ -2,6 +2,27 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Time sheet submitting, approving and reversing follow one set of rules
+
+**Affected endpoints:** `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `.../approve`, `.../reject`, `.../reverse`, `POST /api/v1/time-sheets/bulk`, and the time entry create, update and approve endpoints
+
+The time sheets screens and the API now share one lifecycle.
+
+**Changes:**
+
+- **Empty sheets cannot be submitted.** A time sheet needs at least one time entry.
+- **Resubmitting sends every entry back for review.** All entries of a reopened sheet, or one that had changes requested, are submitted again with it.
+- **Approved entries stay locked on a reopened sheet.** Reopening a sheet that already has invoiced time is not allowed.
+- **Reversing an approval needs both the `time_sheet:reverse` and the `time_sheet:manage` rights.** Working on another person's time sheet needs the right to approve or manage time sheets, plus either access to everyone's time sheets or being that person's manager.
+- **Reject takes a note only.** `POST /api/v1/time-sheets/{id}/reject` accepts `notes` and nothing else; it no longer accepts the general update fields.
+- **Bulk now approves.** `POST /api/v1/time-sheets/bulk` used to list time sheets. It now approves up to 50 submitted sheets and reports a result for each.
+- **Submitting needs the `time_sheet:submit` right,** as the screens already required.
+- **A status in `PUT /api/v1/time-sheets/{id}`** (`approval_status`, with `change_reason` for `CHANGES_REQUESTED`) is treated as a request and runs through the same checks as the dedicated routes. An unchanged status is ignored.
+- **Approving your own time** is allowed only when no other active internal user can approve it, and is recorded as self-approved.
+- **Saving a time entry does not set its status.** A save may repeat the entry's current status (`DRAFT` for a new entry), which is ignored; any other status is refused.
+
+**Migration note:** An integration that reversed approvals, acted for other users or relied on `POST /time-sheets/bulk` listing sheets needs to be updated.
+
 ## 2026-12-31 — Assets can only be linked to tickets of the same client
 
 **Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
