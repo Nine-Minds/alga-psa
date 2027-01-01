@@ -135,6 +135,7 @@ export class UnifiedInboundEmailQueueConsumer {
       if (resultAsAny?.outcome === 'deferred') {
         await deferUnifiedInboundEmailQueueJob({
           claim, delayMs: resultAsAny.retryAfterMs, counters: resultAsAny.waits,
+          discoveredMessageIds: resultAsAny.retryMessageIds,
         });
       } else {
         await ackUnifiedInboundEmailQueueJob(claim);

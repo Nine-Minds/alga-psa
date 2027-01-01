@@ -2516,13 +2516,22 @@ describe('S25 inbound email conversations', () => {
       await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
       await f.table('google_email_provider_config').insert({
         tenant: f.tenant, email_provider_id: f.sender.providerId, project_id: 'p', client_id: 'c',
-        client_secret: 's', pubsub_topic_name: 't', pubsub_subscription_name: 's',
+        client_secret: 's', pubsub_topic_name: 't', pubsub_subscription_name: 's', history_id: '90',
       });
+      // Gmail's own message id, which is not the RFC Message-ID the conversation records.
+      const gmailId = `gmail-${randomUUID()}`;
       vi.spyOn(GmailAdapter.prototype, 'connect').mockResolvedValue(undefined);
-      vi.spyOn(GmailAdapter.prototype, 'getMessageDetails').mockImplementation(async () => ({
-        ...msg.input.emailData, provider: 'google',
-        senderAuth: { ...msg.input.emailData.senderAuth!, provider: 'google' },
-      }));
+      // As Gmail history does: nothing is listed once the start cursor has reached the message.
+      vi.spyOn(GmailAdapter.prototype, 'listMessagesSince')
+        .mockImplementation(async (start) => Number(start) < 100 ? [gmailId] : []);
+      vi.spyOn(GmailAdapter.prototype, 'getMessageDetails').mockImplementation(async (id) => {
+        expect(id).toBe(gmailId);
+        return {
+          ...msg.input.emailData, id, provider: 'google',
+          headers: { ...msg.input.emailData.headers, 'message-id': `<${msg.id}>` },
+          senderAuth: { ...msg.input.emailData.senderAuth!, provider: 'google' },
+        };
+      });
       vi.spyOn(GmailAdapter.prototype, 'downloadMessageSource').mockResolvedValue(msg.rawMime);
       const key = `s26:${randomUUID()}`;
       for (const name of ['QUEUE', 'PROCESSING_QUEUE', 'INFLIGHT_HASH', 'INFLIGHT_LEASE', 'DLQ', 'DELAYED']) {
@@ -2535,7 +2544,8 @@ describe('S25 inbound email conversations', () => {
       const { delayedKey } = getUnifiedInboundEmailQueueConfig();
       await enqueueUnifiedInboundEmailQueueJob({
         tenantId: f.tenant, providerId: f.sender.providerId, provider: 'google',
-        pointer: { historyId: '100', emailAddress: f.address, discoveredMessageIds: [msg.id] },
+        // What the Google webhook enqueues: no message ids, only where history now stands.
+        pointer: { historyId: '100', emailAddress: f.address, pubsubMessageId: randomUUID() },
       });
       const consumer = new UnifiedInboundEmailQueueConsumer({
         blockSeconds: 0, handleJob: processUnifiedInboundEmailQueueJob,

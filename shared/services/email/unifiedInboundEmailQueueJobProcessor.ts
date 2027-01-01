@@ -63,6 +63,11 @@ export interface UnifiedInboundEmailQueueProcessResult {
   retryAfterMs?: number;
   /** What a `deferred` job waits for. Absent means a ticket. */
   waits?: Array<'ticketWaits' | 'fileWaits'>;
+  /**
+   * Gmail only, when files are waiting: every message of this job still waiting for anything. The
+   * history cursor has passed them, so the deferred job must name them to fetch them again.
+   */
+  retryMessageIds?: string[];
 }
 
 const DEFAULT_IMAP_CONNECTION_TIMEOUT_MS = 10_000;
@@ -1201,6 +1206,7 @@ export async function processUnifiedInboundEmailQueueJob(
   let dedupedCount = 0;
   let retryAfterMs: number | null = null;
   const waits = new Set<'ticketWaits' | 'fileWaits'>();
+  const waitingMessageIds: string[] = [];
   for (const emailData of payloads) {
     // The provider identity + MIME digest are the database idempotency key.
     // RFC Message-ID is retained solely as a legacy fallback when a provider
@@ -1275,6 +1281,7 @@ export async function processUnifiedInboundEmailQueueJob(
         // The longer wait serves both, so neither is looked at early.
         retryAfterMs = Math.max(retryAfterMs ?? 0, ticketWaitMs ?? fileWaitMs!);
         waits.add(ticketWaitMs !== null ? 'ticketWaits' : 'fileWaits');
+        waitingMessageIds.push(emailData.id);
         continue; // counted once, when the outcome is final
       }
       // LEVERAGE: pattern inbound-message-outcome-metric — same shape in inboundEmailCoreProcessor.ts
@@ -1320,6 +1327,7 @@ export async function processUnifiedInboundEmailQueueJob(
   if (retryAfterMs !== null) {
     return {
       outcome: 'deferred', retryAfterMs, waits: [...waits], processedCount, dedupedCount, skippedCount: 0,
+      ...(job.provider === 'google' && waits.has('fileWaits') ? { retryMessageIds: waitingMessageIds } : {}),
       reason: waits.has('ticketWaits') ? 'waiting_for_ticket' : 'waiting_for_conversation_files',
     };
   }

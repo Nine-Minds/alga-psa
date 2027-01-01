@@ -595,12 +595,17 @@ export async function deferUnifiedInboundEmailQueueJob(params: {
   delayMs: number;
   /** Which waits this one counts towards. */
   counters?: Array<'ticketWaits' | 'fileWaits'>;
+  /** Gmail only: the messages the next run must fetch, whatever the history cursor says by then. */
+  discoveredMessageIds?: string[];
 }): Promise<void> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
   const client = await getRedisClient();
   const { job, originalPayload, consumerId } = params.claim;
   const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0 };
   for (const counter of params.counters ?? ['ticketWaits']) deferredJob[counter] = (job[counter] ?? 0) + 1;
+  if (deferredJob.provider === 'google' && params.discoveredMessageIds?.length) {
+    deferredJob.pointer = { ...deferredJob.pointer, discoveredMessageIds: params.discoveredMessageIds };
+  }
 
   await client.multi()
     .lRem(queueConfig.processingQueueKey, 1, originalPayload)

@@ -18,21 +18,23 @@ export function ConversationFileList({ id, files, missing }: {
     <>
       {missing?.length ? (
         <Alert variant="warning" id={`${id}-missing-files`}>
-          <AlertDescription className="break-all">
+          <AlertDescription className="break-words">
             {t('navigator.messages.filesMissing', { names: missing.join(', '), interpolation: { escapeValue: false } })}
           </AlertDescription>
         </Alert>
       ) : null}
-      <ul className="space-y-line">
-        {files?.map((file) => (
-          <li key={file.fileId}>
-            <a id={`${id}-file-${file.fileId}`} className="break-all text-sm text-[rgb(var(--badge-info-text))] underline"
-              href={`/api/${file.source === 'document' ? 'documents/download' : 'conversation-files'}/${file.fileId}`} download={file.fileName}>
-              {file.fileName} ({formatBytes(file.size)})
-            </a>
-          </li>
-        ))}
-      </ul>
+      {files?.length ? (
+        <ul className="space-y-line">
+          {files.map((file) => (
+            <li key={file.fileId}>
+              <a id={`${id}-file-${file.fileId}`} className="break-all text-sm text-[rgb(var(--badge-info-text))] underline"
+                href={`/api/${file.source === 'document' ? 'documents/download' : 'conversation-files'}/${file.fileId}`} download={file.fileName}>
+                {file.fileName} ({formatBytes(file.size)})
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }
