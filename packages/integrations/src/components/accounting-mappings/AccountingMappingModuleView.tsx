@@ -3,6 +3,7 @@ import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billing
 import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsList, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
@@ -27,6 +28,7 @@ import {
 } from './types';
 import { AccountingMappingDialog } from './AccountingMappingDialog';
 import { AccountingMappingBulkGrid } from './AccountingMappingBulkGrid';
+import { bulkSaveErrorMessage, isConnectionLostError } from './bulkSaveErrorMessage';
 import type { ColumnDefinition } from '@alga-psa/types';
 
 type DisplayMapping = ExternalEntityMapping & {
@@ -66,6 +68,9 @@ export function AccountingMappingModuleView({
   const [bulkLoadError, setBulkLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  // A failed silent reload. Kept apart from `error`, which replaces the view and
+  // would unmount the bulk grid along with the user's edits.
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMapping, setEditingMapping] = useState<DisplayMapping | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -109,8 +114,19 @@ export function AccountingMappingModuleView({
         module
       );
       setMappings(display);
+      setReloadError(null);
+      return result.mappings;
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      if (!options?.silent) {
+        setError(getErrorMessage(loadError));
+      } else {
+        setReloadError(
+          isConnectionLostError(loadError)
+            ? t('errors.mappings.loadFailed', { defaultValue: 'Unable to load mapping data. Please try again.' })
+            : getErrorMessage(loadError)
+        );
+      }
+      return null;
     } finally {
       if (!options?.silent) setIsLoading(false);
     }
@@ -223,43 +239,71 @@ export function AccountingMappingModuleView({
         };
       });
 
-      let results: AccountingMappingBulkCreateResult[];
-      if (module.createMany && !overrides?.createMapping) {
-        // One request for the whole batch; the module reports per-row outcomes.
-        results = await module.createMany(context, withMetadata);
-      } else {
-        // Sequential fallback (module without createMany, or test overrides):
-        // each row's failure is captured and never stops the others.
-        results = [];
-        for (const input of withMetadata) {
-          try {
-            if (overrides?.createMapping) {
-              await overrides.createMapping(context, {
-                integration_type: module.adapterType,
-                alga_entity_type: module.algaEntityType,
-                alga_entity_id: input.algaEntityId,
-                external_entity_id: input.externalEntityId,
-                external_realm_id: context.realmId ?? null,
-                metadata: input.metadata
+      let results: AccountingMappingBulkCreateResult[] = [];
+      // Rows whose request failed without a per-row answer from the server: any
+      // of them may have been saved, so only the reload can say.
+      const unanswered = new Map<string, unknown>();
+      let freshMappings: ExternalEntityMapping[] | null = null;
+      try {
+        if (module.createMany && !overrides?.createMapping) {
+          // One request for the whole batch; the module reports per-row outcomes.
+          results = await module.createMany(context, withMetadata);
+        } else {
+          // Sequential fallback (module without createMany, or test overrides):
+          // each row's failure is captured and never stops the others.
+          for (const input of withMetadata) {
+            try {
+              if (overrides?.createMapping) {
+                await overrides.createMapping(context, {
+                  integration_type: module.adapterType,
+                  alga_entity_type: module.algaEntityType,
+                  alga_entity_id: input.algaEntityId,
+                  external_entity_id: input.externalEntityId,
+                  external_realm_id: context.realmId ?? null,
+                  metadata: input.metadata
+                });
+                results.push({ algaEntityId: input.algaEntityId, ok: true });
+              } else {
+                const mapping = await module.create(context, input);
+                results.push({ algaEntityId: input.algaEntityId, ok: true, mapping });
+              }
+            } catch (rowError) {
+              if (isConnectionLostError(rowError)) unanswered.set(input.algaEntityId, rowError);
+              results.push({
+                algaEntityId: input.algaEntityId,
+                ok: false,
+                error: getErrorMessage(rowError)
               });
-              results.push({ algaEntityId: input.algaEntityId, ok: true });
-            } else {
-              const mapping = await module.create(context, input);
-              results.push({ algaEntityId: input.algaEntityId, ok: true, mapping });
             }
-          } catch (rowError) {
-            results.push({
-              algaEntityId: input.algaEntityId,
-              ok: false,
-              error: getErrorMessage(rowError)
-            });
           }
         }
+      } catch (saveError) {
+        for (const input of withMetadata) unanswered.set(input.algaEntityId, saveError);
+        results = withMetadata.map((input) => ({ algaEntityId: input.algaEntityId, ok: false }));
+      } finally {
+        freshMappings = await loadData({ silent: true });
       }
-      await loadData({ silent: true });
-      return results;
+
+      return results.map((result) => {
+        if (!unanswered.has(result.algaEntityId)) return result;
+        const input = withMetadata.find((candidate) => candidate.algaEntityId === result.algaEntityId);
+        const saved = freshMappings?.some(
+          (mapping) =>
+            mapping.alga_entity_id === result.algaEntityId &&
+            (module.externalTarget
+              ? module.externalTarget.optionIdForMapping(mapping)
+              : mapping.external_entity_id) === input?.externalEntityId
+        );
+        return saved
+          ? { algaEntityId: result.algaEntityId, ok: true }
+          : {
+              algaEntityId: result.algaEntityId,
+              ok: false,
+              error: bulkSaveErrorMessage(unanswered.get(result.algaEntityId), t)
+            };
+      });
     },
-    [context, externalOptions, loadData, module, overrides]
+    [context, externalOptions, loadData, module, overrides, t]
   );
 
   const mappedAlgaIds = useMemo(
@@ -440,13 +484,30 @@ export function AccountingMappingModuleView({
         ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
           <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
         ) : bulkMode ? (
-          <AccountingMappingBulkGrid
-            module={module}
-            algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
-            externalEntities={externalOptions}
-            mappings={mappings}
-            onSave={handleBulkSave}
-          />
+          <>
+            {reloadError ? (
+              <Alert variant="destructive">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <span>{reloadError}</span>
+                  <Button
+                    id={`${module.id}-bulk-reload`}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void loadData({ silent: true })}
+                  >
+                    {t('common:actions.refresh', { defaultValue: 'Refresh' })}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <AccountingMappingBulkGrid
+              module={module}
+              algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
+              externalEntities={externalOptions}
+              mappings={mappings}
+              onSave={handleBulkSave}
+            />
+          </>
         ) : mappings.length === 0 ? (
           <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
             {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}

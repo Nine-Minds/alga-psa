@@ -751,6 +751,8 @@
           "portalSelectable": "Client portal users can select this status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Apply the reopen policy to email conversations",
+          "emailConversationsHelp": "This setting only takes effect when the board is configured to reopen tickets on inbound replies.",
           "enabledLabel": "Reopen closed tickets on inbound replies",
           "enabledHelp": "Applies to threaded replies matched to already closed tickets on this board.",
           "cutoffHoursLabel": "Reopen cutoff (hours)",
@@ -2960,6 +2962,7 @@
         "catalog_information": "manufacturer, vendor, barcode and license information",
         "record_links": "some links to other records",
         "unmatched_prices": "amounts that match nothing in their template",
+        "signed_content": "intact signed quote content",
         "work_link": "link to the interaction, appointment request or opportunity step they belong to",
         "check_out": "link to the asset check-out or custody record",
         "asset_holder": "who holds them",
@@ -4539,6 +4542,7 @@
         "TRANSFER_PERIOD_INVOICE": "Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.",
         "TRANSFER_PERIOD_UNSUPPORTED": "A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.",
         "TRANSFER_USAGE_QUANTITY": "A usage record has no valid quantity. Correct it in the exported workspace, then export again.",
+        "TRANSFER_SNAPSHOT_INVALID": "A signed quote record does not match what was signed. Upload the export exactly as it was produced. If it still fails, the record is damaged in the exported workspace.",
         "TRANSFER_CREDIT_HISTORY": "Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.",
         "TRANSFER_PRICING_MISSING": "Prices of services on a contract are missing or damaged in the package. Export the workspace again.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.",

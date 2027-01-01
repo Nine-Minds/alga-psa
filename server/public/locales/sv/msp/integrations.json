@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorerad",
           "mapped": "Mappad",
+          "connectionLost": "Anslutningen bröts eller tog för lång tid innan den här raden bekräftades. Vänta en minut och spara sedan igen. Rader som redan har sparats visas som mappade.",
           "noResult": "Inget resultat returnerades för den här raden.",
           "pending": "Väntar",
           "saved": "Sparad",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} identiteter väntar på ett beslut.",
           "reviewQueueAtLeast": "Minst {{count}} identiteter väntar på ett beslut.",
           "reviewQueueDetail": "Minst två kontakter delar en Microsoft-e-postadress. Inget händer med dem förrän du har gjort ett val.",
+          "reviewQueueDetailConflict": "Deras e-postadress tillhör redan en kontakt hos en annan kund, så de hoppades över och inget länkades eller skapades. Kontrollera varje identitet och avfärda den sedan.",
+          "reviewQueueDetailMixed": "Vissa delar en Microsoft-e-postadress med flera kontakter. Andra använder en adress som redan tillhör en kontakt hos en annan kund. Inget händer med dem förrän du väljer.",
           "reviewQueueOne": "{{count}} identitet väntar på ett beslut.",
           "scheduleNotApplied": "Automatisk synkronisering är aktiverad, men schemat har aldrig tillämpats.",
           "scheduleNotAppliedDetail": "Inget körs automatiskt förrän det har tillämpats. Spara schemat igen för att försöka på nytt.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "E-postadressen tillhör redan en kontakt hos en annan kund (eller utan kund), så synkroniseringen länkar den inte. Dessa hamnar i granskningskön.",
+            "label": "E-post tillhör en annan kund"
+          },
+          "dismissed": {
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och granskningsposten har redan avfärdats. Synkroniseringen hoppar över dem och köar ingenting.",
+            "label": "Avfärdade tidigare"
+          },
           "create": {
             "description": "Ingen kontakt hos kunden matchar e-postadressen, så en ny kontakt skulle skapas.",
             "label": "Nya kontakter"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} okopplade äldre samförvaltade platser markerade för manuell granskning (lämnas orörda)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-post hos annan kund",
           "joins": {
             "label": "Nya och återvändande",
             "description": "Nya kontakter skapas, befintliga kopplas eller inaktiva återaktiveras hos den här kunden.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Oförändrade",
             "description": "Redan kopplade till kunden utan synkroniserade ändringar."
+          },
+          "dismissed": {
+            "label": "Avfärdade tidigare",
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och en handläggare har redan avfärdat granskningsposten. Synkroniseringen hoppar över dem och köar ingenting."
           },
           "ambiguous": {
             "label": "Kräver beslut",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Läser in kö…",
         "noEmailIdentity": "Ingen e-postidentitet",
+        "owner": {
+          "additionalNote": "Adressen är en extra e-postadress för den kontakten.",
+          "at": "Tillhör {{name}} hos {{client}}",
+          "hidden": "Tillhör en kontakt hos en annan kund som du inte kan visa.",
+          "inactiveNote": "Den kontakten är inaktiv.",
+          "noClient": "Tillhör {{name}} (ingen kund)"
+        },
         "queuedAt": "{{identity}} · köad {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-post tillhör en annan kund",
+          "multipleEmailMatches": "Flera kontakter matchar"
+        },
         "scopedToMappedClient": "Valbara befintliga kontakter är begränsade till den här mappade kunden.",
         "success": {
           "dismissed": "{{identity}} har avfärdats och återkommer inte vid nästa synkronisering.",
@@ -1187,10 +1214,15 @@
           "all": "Alla ({{count}})",
           "conflicts": "Ägarskapskonflikter ({{count}})",
           "access": "Olöst åtkomst ({{count}})",
+          "emailOwned": "E-post hos annan kund ({{count}})",
           "incomplete": "Ofullständiga avstämningar ({{count}})",
           "matches": "Kontaktmatchningar ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Synkroniseringen hoppade över dessa användare eftersom deras e-postadress redan tillhör en kontakt hos en annan kund eller utan kund. Inget skapades eller länkades. Avfärda ett objekt när du har hanterat det; ett avfärdat objekt kommer inte tillbaka.",
+            "title": "E-post tillhör annan kund ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Ägarskapskonflikter ({{count}})",
             "description": "Dessa kataloganvändare matchade mer än en kundregel. Befintligt ägarskap behålls oförändrat tills regler eller gruppmedlemskap uppdateras."
@@ -1647,6 +1679,8 @@
             "match": "matchning"
           },
           "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}, överhoppade {{skipped}}",
+          "summaryConflict": "Överhoppade, e-posten tillhör en annan kund: {{count}}",
+          "summaryDismissed": "Överhoppade, redan avfärdade i granskningskön: {{count}}",
           "summaryFailed": "Kontakter som misslyckades: {{count}}",
           "summarySkipped": "Överhoppade etableringsresultat: {{count}}",
           "tenantHeader": "Klientorganisation {{tenant}} · {{status}}",
@@ -3377,7 +3411,8 @@
           "organizations": "Organisationer: {{count}}",
           "devices": "Enheter: {{count}}",
           "activeAlerts": "Aktiva larm: {{count}}",
-          "lastSynced": "Senast synkroniserad: {{time}}"
+          "lastSynced": "Senast synkroniserad: {{time}}",
+          "webhookSetupRequired": "Webhook-konfigurationen är ofullständig, så realtidsuppdateringar från NinjaOne tas inte emot. Anslut igen för att åtgärda det. Dina sparade API-uppgifter och organisationskopplingar behålls."
         },
         "setup": {
           "title": "Konfigurationsanvisningar",
@@ -3421,7 +3456,8 @@
           "syncDevices": "Synkronisera enheter",
           "disconnecting": "Kopplar från…",
           "disconnect": "Koppla från",
-          "connect": "Anslut till NinjaOne"
+          "connect": "Anslut till NinjaOne",
+          "reconnect": "Anslut igen"
         },
         "disconnectModal": {
           "title": "Koppla från NinjaOne",
@@ -3445,7 +3481,10 @@
           "disconnect": "Det gick inte att koppla från NinjaOne.",
           "disconnectUnexpected": "Ett oväntat fel uppstod vid frånkopplingen.",
           "orgSyncFailed": "Organisationssynkroniseringen misslyckades.",
-          "deviceSyncFailed": "Enhetssynkroniseringen misslyckades."
+          "deviceSyncFailed": "Enhetssynkroniseringen misslyckades.",
+          "reconnectUnknownRegion": "Den sparade URL:en till NinjaOne-instansen matchar ingen känd region, så återanslutningen kan inte starta. Koppla från och anslut sedan igen.",
+          "webhookNotSystemAdministrator": "NinjaOne är anslutet, men konfigurationen av webhooken misslyckades eftersom endast en NinjaOne-systemadministratör kan konfigurera webhooks. En NinjaOne-systemadministratör måste återansluta.",
+          "webhookRegistration": "NinjaOne är anslutet, men konfigurationen av webhooken misslyckades. Återanslut för att försöka igen."
         },
         "compliance": {
           "actions": {

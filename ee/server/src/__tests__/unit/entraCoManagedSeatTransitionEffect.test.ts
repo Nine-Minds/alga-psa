@@ -63,6 +63,7 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
   linkExistingMatchedContact: vi.fn(),
   createContactForEntraUser: vi.fn(),
   previewLinkedContactChange: dryRunMocks.previewLinkedContactChangeMock,
+  previewEmailOwnershipForCreate: vi.fn().mockResolvedValue({ kind: 'free' }),
   reactivateExcludedEntraContact: dryRunMocks.reactivateExcludedEntraContactMock,
   reactivateDisabledSharedMailboxContact: dryRunMocks.reactivateDisabledSharedMailboxContactMock,
 }));

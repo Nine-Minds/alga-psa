@@ -11,7 +11,9 @@ import {
   INVENTORY_HAS_NO_PLAN_FLOOR,
   isUnrestrictedOnly,
   REPORT_CATALOG,
+  reportScopeResources,
   type ReportId,
+  type ReportScopeResource,
 } from './reportCatalog';
 
 /** An internal user holding every permission the catalog asks for, on the top tier. */
@@ -21,7 +23,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
     product: 'psa',
     tier: 'pro',
     grantedPermissions: new Set(catalogPermissions().map(permissionKey)),
-    clientScopeNarrowed: false,
+    narrowedResources: new Set<ReportScopeResource>(),
     ...overrides,
   };
 }
@@ -111,7 +113,7 @@ describe('accessibleReports', () => {
   });
 
   it('never offers an unrestricted-only report to a client-restricted viewer', () => {
-    const narrowed = accessibleReports(REPORT_CATALOG, subject({ clientScopeNarrowed: true }));
+    const narrowed = accessibleReports(REPORT_CATALOG, subject({ narrowedResources: new Set(['client']) }));
     const unrestrictedOnly = REPORT_CATALOG.filter(isUnrestrictedOnly).map((entry) => entry.id);
 
     expect(unrestrictedOnly.length).toBeGreaterThan(0);
@@ -132,7 +134,7 @@ describe('accessibleReports', () => {
     expect(reportRefusalFor(entry, subject({ grantedPermissions: withoutPermission('billing') }))).toBe(
       'permission',
     );
-    expect(reportRefusalFor(entry, subject({ clientScopeNarrowed: true }))).toBe('client_scope');
+    expect(reportRefusalFor(entry, subject({ narrowedResources: new Set(['client']) }))).toBe('client_scope');
     expect(reportRefusalFor(entry, subject())).toBeNull();
   });
 
@@ -193,12 +195,36 @@ describe('the three paired-permission reports are hidden when either half is mis
   });
 
   it('refuses inventory value for a client-restricted viewer, and narrows the other two instead', () => {
-    const restricted = subject({ clientScopeNarrowed: true });
+    const restricted = subject({ narrowedResources: new Set(['client']) });
     // MSP-owned stock has no client to attribute a shelf to, so a partial valuation is not offered.
     expect(reportRefusalFor(findReport('inventory-value')!, restricted)).toBe('client_scope');
     // Invoices and tickets are client-owned, so these two narrow to the viewer's clients and stay listed.
     expect(reportRefusalFor(findReport('ar-aging')!, restricted)).toBeNull();
     expect(reportRefusalFor(findReport('sla-breach')!, restricted)).toBeNull();
+  });
+});
+
+describe('a billing-restricted viewer', () => {
+  const restricted = () => subject({ narrowedResources: new Set<ReportScopeResource>(['billing']) });
+
+  it('loses the unrestricted-only billing reports and keeps every other one', () => {
+    const hidden = REPORT_CATALOG.filter((entry) => reportRefusalFor(entry, restricted()) !== null);
+    expect(idsOf(hidden)).toEqual(['profitability', 'deferred-revenue']);
+    expect(reportRefusalFor(findReport('inventory-margin')!, restricted())).toBeNull();
+  });
+});
+
+describe('reportScopeResources', () => {
+  const BILLING: ReportId[] = [
+    'contract-reports',
+    'profitability',
+    'spend-by-billing-profile',
+    'deferred-revenue',
+    'ar-aging',
+  ];
+
+  it.each(REPORT_CATALOG.map((entry) => [entry.id, entry] as const))('scopes %s', (id, entry) => {
+    expect(reportScopeResources(entry)).toEqual(BILLING.includes(id) ? ['client', 'billing'] : ['client']);
   });
 });
 

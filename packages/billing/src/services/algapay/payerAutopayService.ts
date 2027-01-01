@@ -287,7 +287,7 @@ async function computeEarliestNextAttemptForProfile(
       continue;
     }
     const delegation = delegationByInvoice.get(inv.invoice_id);
-    if (!delegation) continue;
+    if (!delegation || (delegation.coordination_state?.repayment_hold_adjustment_id || delegation.coordination_state?.repayment_manual_request_revision)) continue;
     const paymentsRow = (await db
       .table('invoice_payments')
       .where({ invoice_id: inv.invoice_id })
@@ -985,7 +985,8 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
     const isCollectible = eligibleInvoice &&
       !(await verifyAlgaPayCollection(knex, tenant, delegation, balanceDueMinor));
 
-    if (authz && authz.consent_status === 'active' && isCollectible && inv.finalized_at) {
+    if (authz && authz.consent_status === 'active' && isCollectible && inv.finalized_at &&
+        !delegation.coordination_state?.repayment_manual_request_revision) {
       const approval =
         approvalByDelegationRev.get(`${delegation.delegation_id}:${delegation.revision}`) ?? null;
       const capEval = currencyCode
@@ -1159,6 +1160,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
 
     if (
       !delegation ||
+      (delegation.coordination_state?.repayment_hold_adjustment_id || delegation.coordination_state?.repayment_manual_request_revision) ||
       !OPEN_DELEGATION_STATES.has(String(delegation.state ?? '').trim().toLowerCase())
     ) {
       throw new AlgaPayPayerServiceError(

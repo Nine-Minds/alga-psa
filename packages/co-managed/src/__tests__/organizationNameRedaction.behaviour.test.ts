@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFake, type FakeStore } from './fakeCoManagedDb';
 
-const gate = vi.hoisted(() => ({ homeRedacted: [] as string[] }));
+const gate = vi.hoisted(() => ({ homeRedacted: [] as string[], updateRedacted: [] as string[] }));
 
 vi.mock('@alga-psa/db', async () => {
   const fake = await import('./fakeCoManagedDb');
@@ -29,8 +29,9 @@ vi.mock('../localAuthentication', () => ({
   lockCoManagedLocalAuthentication: async (_trx: any, actor: any) => ({ actor, subject: { tenant: actor.tenant, userId: actor.userId, teamIds: [], roleIds: [] }, assertCurrent: async () => undefined }),
 }));
 vi.mock('../localPermission', () => ({ hasCoManagedLocalPermission: async () => true }));
-vi.mock('@alga-psa/authorization', () => ({
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true, redactedFields: [...gate.homeRedacted], scope: { constraints: [] } }) }),
+vi.mock('@alga-psa/authorization', async original => ({
+  ...(await original<typeof import('@alga-psa/authorization')>()),
+  createAuthorizationKernel: () => ({ authorizeResource: async ({ resource }: { resource: { action: string } }) => ({ allowed: true, redactedFields: resource.action === 'update' ? gate.updateRedacted : gate.homeRedacted, scope: { constraints: [] } }) }),
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {},
   resolveBundleNarrowingRulesForEvaluation: async () => [],
 }));
@@ -61,7 +62,7 @@ const liveRead = () => withCoManagedSharedWork(db, actor, { tenant: CUSTOMER, re
   context => readCoManagedCustomerOrganizationName(context.trx, CUSTOMER, context.redactedFields));
 const queueRow = async () => (await listCoManagedAssignedTasks(db, actor)).rows[0];
 
-beforeEach(() => { ({ store, db } = createFake()); gate.homeRedacted = []; });
+beforeEach(() => { ({ store, db } = createFake()); gate.homeRedacted = []; gate.updateRedacted = []; });
 
 describe('organization-name redaction through the effective policy', () => {
   const spellings = ['organization_name', 'values.organization_name', 'client_name'];
@@ -82,6 +83,19 @@ describe('organization-name redaction through the effective policy', () => {
     seed([]);
     expect(await liveRead()).toBe('Acme Corp');
     expect(await queueRow()).toMatchObject({ organizationName: 'Acme Corp', taskName: 'Task 1', projectName: 'Rollout', assigneeName: 'Alex' });
+  });
+
+  it('T009 uses the requested action redactions plus the relationship fields', async () => {
+    seed(['due_date']);
+    gate.homeRedacted = ['client_name'];
+    gate.updateRedacted = ['project_name'];
+    const target = { tenant: CUSTOMER, relationshipId: RELATIONSHIP, kind: 'project' as const, id: PROJECT };
+    for (const [action, expected] of [['read', ['client_name', 'due_date']], ['update', ['project_name', 'due_date']]] as const) {
+      const context = await withCoManagedSharedWork(db, actor, target, action, async context => ({
+        redactedFields: context.redactedFields, readRedactedFields: context.readRedactedFields, updateRedactedFields: context.updateRedactedFields,
+      }));
+      expect(context).toEqual({ redactedFields: expected, readRedactedFields: ['client_name', 'due_date'], updateRedactedFields: ['project_name', 'due_date'] });
+    }
   });
 
   it('keeps the name when an unrelated field is redacted by either policy', async () => {

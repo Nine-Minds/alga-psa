@@ -65,7 +65,7 @@ describe('portal invitation service tenant-scoped query contract', () => {
     );
 
     expect(transactionalCreate).toContain(
-      'if (invitationAddressBelongsToContact(existingInvitation.email, [contact.email])) {'
+      'if (invitationMatchesMainEmail(existingInvitation.email, contact.email)) {'
     );
     expect(transactionalCreate).toContain(".orderBy('created_at', 'desc')");
     expect(transactionalCreate).toContain(".orderBy('invitation_id', 'desc')");
@@ -73,51 +73,15 @@ describe('portal invitation service tenant-scoped query contract', () => {
     expect(transactionalCreate).toContain("revoked_reason: 'email_changed'");
     expect(transactionalCreate).toContain('used_at: trx.fn.now(),');
 
-    // The address set is read tenant-scoped, like everything else here.
-    const addressRead = sectionBetween(
-      'static async resolveContactAddresses',
-      'static async createInvitationWithTransaction'
-    );
-    expect(addressRead).toContain("tenantDb(db, tenant).table('contact_additional_email_addresses')");
-    expect(addressRead).not.toMatch(/\bdb\('contact_additional_email_addresses'\)/);
   });
 
-  it('judges the address at use time by the same rule the MSP\'s screens use', () => {
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
+  it('verifies against the main email joined through the invitation row', () => {
+    const section = sectionBetween('private static async readValidInvitation', 'static async markTokenAsUsed');
 
+    expect(section).toContain("scopedDb.tenantJoin(invitationQuery, 'contacts as c'");
     expect(section).toContain('invitationRefusedAtUseTime({');
-    expect(section).toContain('contactEmails: contactAddresses');
-    // The old single-address predicate refused a link sitting in an address the
-    // MSP kept on the contact, which inbound email still matches to them.
-    expect(section).not.toContain('lower(btrim(c.email)) = lower(btrim(pi.email))');
-  });
-
-  it('reaches the contact\'s addresses from the token\'s own row, not with a second read', () => {
-    // Verifying a token is unauthenticated: the token is the only credential,
-    // so there is no authorization entry point to put in front of it, and the
-    // read-authorization contract (server/src/test/unit/product/
-    // readAuthorizationCoverage.contract.test.ts) will not let this path grow a
-    // standalone read of a client-owned table. Every client-owned row it needs
-    // therefore hangs off the invitation row the token found, tenant-scoped
-    // through tenantJoin — the contact and its client always did, and the
-    // additional addresses now do too, narrowed in the join to the one address
-    // that could be the same mailbox so no aggregation is needed.
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
-
-    expect(section).toMatch(
-      /scopedDb\.tenantJoin\(\s*invitationQuery,\s*'contact_additional_email_addresses as cea',/
-    );
-    expect(section).toContain("'cea.email_address as matched_additional_email'");
-    expect(section).toContain(
-      'const contactAddresses = [invitation.contact_email, invitation.matched_additional_email ?? null];'
-    );
-    // The join's notion of "the same mailbox" is the one the JS rule and the
-    // contact list's state SQL apply, from one helper.
-    expect(section).toContain("normalizedInvitationAddressSql('cea.email_address')");
-    expect(section).toContain("normalizedInvitationAddressSql('pi.email')");
-    // No standalone read of the contact's tables from the token path.
-    expect(section).not.toContain('this.resolveContactAddresses(');
-    expect(section).not.toContain(".table('contact_additional_email_addresses");
+    expect(section).toContain('contactEmail: invitation.contact_email');
+    expect(section).not.toContain('contact_additional_email_addresses');
     expect(section).not.toContain(".table('contacts");
   });
 
@@ -133,18 +97,19 @@ describe('portal invitation service tenant-scoped query contract', () => {
   });
 
   it('keeps token tenant discovery explicit and scopes tenant-known token work structurally', () => {
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
+    const section = sectionBetween('static async verifyToken', 'static async verifyTokenForCompletion');
+    const eligibilityRead = sectionBetween('private static async readValidInvitation', 'static async markTokenAsUsed');
 
     expect(section).toContain('const tokenInfo = await tenantDb(trx, PORTAL_INVITATION_TENANT_DISCOVERY)');
     expect(section).toContain(".unscoped('portal_invitations', 'tenant discovery from portal invitation token')");
     expect(section).toContain("tenantDb(trx, tokenTenant).table('portal_invitations");
-    expect(section).toContain(".table('portal_invitations as pi");
-    expect(section).not.toContain(".where('pi.tenant', tokenTenant)");
+    expect(eligibilityRead).toContain(".table('portal_invitations as pi");
+    expect(eligibilityRead).not.toContain(".where('pi.tenant', tokenTenant)");
   });
 
   it('carries the contact\'s own standing on every history row', () => {
     // The reader of the history applies the same refusals verifyToken applies
-    // (a deactivated contact, an address the contact no longer has), so the
+    // (a deactivated contact, a mismatch with the current main email), so the
     // contact's current address and active flag travel with each row — joined
     // tenant-scoped, like every other join in this service.
     const section = sectionBetween('static async getInvitationHistory', 'static async revokeInvitation');
@@ -154,9 +119,6 @@ describe('portal invitation service tenant-scoped query contract', () => {
     expect(section).toContain("scopedDb.tenantJoin(query, 'contacts as c', 'pi.contact_id', 'c.contact_name_id'");
     expect(section).toContain("'c.email as contact_email'");
     expect(section).toContain('coalesce(c.is_inactive, false) as contact_inactive');
-    // Every address the contact can receive at, not just the primary one: the
-    // history has to reach verifyToken's verdict about the very same link.
-    expect(section).toContain('contact_emails: contactAddresses');
     expect(section).not.toMatch(/knex\('contacts'\)/);
   });
 

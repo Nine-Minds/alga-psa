@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../actions/_dbTestUtils';
 import Quote from '../models/quote';
-import { mint, resolve, revoke, resetQuoteAccessRateLimiters } from './quoteAccessLinks';
+import { mint, replaceLiveQuoteAccessLink, resolve, revoke, resetQuoteAccessRateLimiters } from './quoteAccessLinks';
 
 // Real-database coverage for quote access links. Set TEST_DB_PORT to point at a
 // non-default local Postgres (wireLocalTestDbEnv defaults to 5472).
@@ -109,7 +109,7 @@ describe('quote access links (real DB)', () => {
     const quote = await createQuote(tenantA);
     const { token } = await mint(db, tenantA, { quote, recipient });
     await db.transaction((trx) => Quote.createRevision(trx, tenantA, quote.quote_id, null));
-    expect(await resolve(token, {}, db)).toEqual({ status: 'superseded' });
+    expect(await resolve(token, {}, db)).toEqual({ status: 'not_found' });
     const row = await db('quote_access_links').where({ tenant: tenantA, quote_id: quote.quote_id }).first();
     expect(row.revoked_reason).toBe('superseded');
   });
@@ -118,14 +118,14 @@ describe('quote access links (real DB)', () => {
     const quote = await createQuote(tenantA);
     const { token } = await mint(db, tenantA, { quote, recipient });
     await db.transaction((trx) => Quote.update(trx, tenantA, quote.quote_id, { status: 'cancelled' } as any));
-    expect(await resolve(token, {}, db)).toEqual({ status: 'revoked' });
+    expect(await resolve(token, {}, db)).toEqual({ status: 'not_found' });
   });
 
   it('expiring a quote on access revokes its links', async () => {
     const quote = await createQuote(tenantA, { valid_until: '2020-01-01T00:00:00Z' });
     const { token } = await mint(db, tenantA, { quote, recipient });
     await db.transaction((trx) => Quote.getById(trx, tenantA, quote.quote_id));
-    expect(await resolve(token, {}, db)).toEqual({ status: 'revoked' });
+    expect(await resolve(token, {}, db)).toEqual({ status: 'not_found' });
   });
 
   it('keeps accepted quotes viewable read-only (decision does not revoke)', async () => {
@@ -135,6 +135,34 @@ describe('quote access links (real DB)', () => {
     const res = await resolve(token, {}, db);
     expect(res.status).toBe('ok');
     if (res.status === 'ok') expect(res.readOnly).toBe(true);
+  });
+
+  it('T007 rolls back archive and revocation together and denies archived and draft views', async () => {
+    const quote = await createQuote(tenantA, { status: 'rejected' });
+    const { token } = await mint(db, tenantA, { quote, recipient });
+    await expect(db.transaction(async (trx) => {
+      await Quote.update(trx, tenantA, quote.quote_id, { status: 'archived' });
+      throw new Error('rollback');
+    })).rejects.toThrow('rollback');
+    expect(await resolve(token, {}, db)).toMatchObject({ status: 'ok', readOnly: true });
+    await Quote.update(db, tenantA, quote.quote_id, { status: 'archived' });
+    expect(await resolve(token, {}, db)).toEqual({ status: 'not_found' });
+    const draft = await createQuote(tenantA, { status: 'draft' });
+    const hidden = await mint(db, tenantA, { quote: draft, recipient });
+    expect(await resolve(hidden.token, {}, db)).toEqual({ status: 'not_found' });
+  });
+
+  it('T009 serializes simultaneous replacements and enforces case-insensitive uniqueness', async () => {
+    const quote = await createQuote(tenantA);
+    const results = await Promise.all([
+      replaceLiveQuoteAccessLink(db, tenantA, { quote, recipient }),
+      replaceLiveQuoteAccessLink(db, tenantA, { quote, recipient: { ...recipient, email: recipient.email.toUpperCase() } }),
+    ]);
+    const rows = await db('quote_access_links').where({ tenant: tenantA, quote_id: quote.quote_id });
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((row) => row.revoked_at === null)).toHaveLength(1);
+    expect(rows.map((row) => row.link_id).sort()).toEqual(results.map(({ link }) => link.link_id).sort());
+    await expect(mint(db, tenantA, { quote, recipient })).rejects.toMatchObject({ code: '23505' });
   });
 
   it('deleting a quote removes its links', async () => {

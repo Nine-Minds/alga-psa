@@ -7,6 +7,7 @@ import { IBoard } from '@alga-psa/types';
 import { BaseService, ServiceContext, ListResult, ListOptions } from '@alga-psa/db';
 import {
   createBoardInputSchema,
+  omitUnavailableEmailConversationReopen,
   updateBoardInputSchema,
 } from '@alga-psa/tickets/actions/board-actions/boardInputSchema';
 import {
@@ -48,11 +49,12 @@ export class BoardService extends BaseService<IBoard> {
    * actions. Unknown keys (tenant, board_id, made-up columns) are rejected here
    * too, so a direct service caller cannot mass-assign past the controller schema.
    */
-  private parseWritable<T extends typeof createBoardInputSchema | typeof updateBoardInputSchema>(
+  private async parseWritable<T extends typeof createBoardInputSchema | typeof updateBoardInputSchema>(
     schema: T,
-    data: unknown
-  ): Record<string, unknown> {
-    const parsed = schema.safeParse(data);
+    data: unknown,
+    tenant: string
+  ): Promise<Record<string, unknown>> {
+    const parsed = schema.safeParse(await omitUnavailableEmailConversationReopen(data, tenant));
     if (!parsed.success) {
       const detail = parsed.error.issues
         .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
@@ -64,20 +66,20 @@ export class BoardService extends BaseService<IBoard> {
   }
 
   async create(data: Partial<IBoard>, context: ServiceContext): Promise<IBoard> {
-    const writable = this.parseWritable(createBoardInputSchema, data);
     // F104: the same function the settings screen calls, so a board created through the API has
     // the same statuses, categories, default priority and SLA assignment. It publishes
     // BOARD_CREATED itself, with the row as it is after setup (F110).
-    return this.mutationTransaction(context, (trx, tenant) =>
-      createBoardCore(trx, tenant, { userId: context.userId }, writable as never)
-    ).catch(rethrowBoardLifecycleRefusal);
+    return this.mutationTransaction(context, async (trx, tenant) => {
+      const writable = await this.parseWritable(createBoardInputSchema, data, tenant);
+      return createBoardCore(trx, tenant, { userId: context.userId }, writable as never);
+    }).catch(rethrowBoardLifecycleRefusal);
   }
 
   async update(id: string, data: Partial<IBoard>, context: ServiceContext): Promise<IBoard> {
-    const writable = this.parseWritable(updateBoardInputSchema, data);
-    return this.mutationTransaction(context, (trx, tenant) =>
-      updateBoardCore(trx, tenant, { userId: context.userId }, id, writable as never)
-    ).catch(rethrowBoardLifecycleRefusal);
+    return this.mutationTransaction(context, async (trx, tenant) => {
+      const writable = await this.parseWritable(updateBoardInputSchema, data, tenant);
+      return updateBoardCore(trx, tenant, { userId: context.userId }, id, writable as never);
+    }).catch(rethrowBoardLifecycleRefusal);
   }
 
   async delete(id: string, context: ServiceContext): Promise<void> {
