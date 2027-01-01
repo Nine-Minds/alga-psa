@@ -58,3 +58,9 @@ The removed scanner used each file's nearest tsconfig for type resolution and sc
 - `npm run typecheck -w @alga-psa/<package>` passed for billing, client-portal, clients, tickets, projects, and scheduling.
 - `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck -w server` exhausted the V8 heap before reporting diagnostics. This is separate from the targeted server guard probe and the six completed package typechecks.
 - `git diff --check` and `git diff --cached --check` passed.
+
+## Reconciliation with main
+
+PR #5141 conflicted with main at `327898c4b8`. The merge takes main’s invoice collection owner in full, including delegated-balance validation, unresolved-collection checks, and the awaited pinned-direct provider probe. The undelegated tail delegates to the probe’s own provider error handler. The merge keeps main’s removal of the two obsolete contact visibility helpers and keeps the transaction awaits in the two surviving contact actions.
+
+A temporary TypeScript compiler scan reviewed 586 returns across the original 50 application files, including upstream changes in those files. It covered try scopes with catch or finally and catch scopes with finally. The sole unawaited thenable was the invoice owner tail described above. The probe already maps provider rejection to `provider-error`. Manual review confirmed that the untyped values were resolved data. No further await changes were needed. CI enforcement remains deferred.

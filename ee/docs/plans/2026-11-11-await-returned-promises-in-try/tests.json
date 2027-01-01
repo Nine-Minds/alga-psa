@@ -1,6 +1,6 @@
 [
   {"id":"T001","description":"Deferred with CI enforcement: guard fixture coverage for invalid and valid returns","implemented":false,"featureIds":["F001"]},
   {"id":"T002","description":"Deferred with CI enforcement: full scan and detection of a reverted fix","implemented":false,"featureIds":["F002","F003","F004","F005","F006","F007","F008"]},
-  {"id":"T003","description":"Behavioral: representative actions from billing, client-portal (client-assets) and tickets return their mapped permissionError/actionError (not a throw) when the transaction rejects with an expected 'Permission denied' / validation error","implemented":true,"featureIds":["F003","F004","F006"]},
-  {"id":"T004","description":"DB-backed integration sanity: one fixed client-portal asset action against migrated schema returns data on success and a permissionError for an out-of-scope record","implemented":true,"featureIds":["F004"]}
+  {"id":"T003","description":"Behavioral: representative billing and ticket actions return mapped errors for expected asynchronous failures. The portal asset action returns authorized data, maps expected permission failures, and propagates unexpected errors","implemented":true,"featureIds":["F003","F004","F006"]},
+  {"id":"T004","description":"Against migrated PostgreSQL, the portal asset action returns accessible asset data, returns null for another client’s asset and a nonexistent asset, and returns the existing mapped permission message for a user without a linked contact. Roll back the isolated fixture transaction","implemented":true,"featureIds":["F004"]}
 ]

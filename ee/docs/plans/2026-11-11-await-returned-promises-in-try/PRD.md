@@ -25,7 +25,7 @@ export const someAction = withAuth(async (user, { tenant }, id) => {
 
 When the transaction rejects, the `catch` never runs. A permission denial or a validation failure that should come back as a readable `permissionError` or `actionError` is thrown instead. Next.js hides thrown messages in production, so the user sees a generic failure such as "An error occurred. Please try again later.", and the real cause appears only in the server log.
 
-The S7 review found one instance. With an out-of-scope asset, `getAssetDetailBundle` threw its denial past its own `catch`, and the asset page showed its generic error instead of "Permission denied: Cannot read assets".
+The S7 review found one instance. With an out-of-scope asset in the MSP portal, `getAssetDetailBundle` threw its denial past its own `catch`, and the asset page showed its generic error instead of "Permission denied: Cannot read assets".
 
 ## Evidence
 
@@ -80,7 +80,7 @@ The same scan found 1,653 places where a function call of any kind is returned w
 
 1. Fix every place in the codebase where a promise is returned without `await` inside a `try` that has a catch or finally, so the existing `catch` handles the rejection.
 2. Deferred: add a CI check for returned thenables inside error-handling blocks.
-3. Make sure the screens this affects show the message the action means to show, such as a permission denial, and not a generic failure.
+3. Preserve each action’s expected result, including mapped permission or validation messages and the client portal’s unavailable result for assets outside the user’s scope.
 
 ## Non-goals
 
@@ -92,7 +92,7 @@ The same scan found 1,653 places where a function call of any kind is returned w
 ## Users and flows
 
 - MSP users with restricted scope (client portfolios, bundles, resolvers) who open a record outside their scope: they should see the permission message, not a generic error.
-- Client-portal users whose asset, document and knowledge-base actions hit the same pattern (`client-assets.ts`, `client-documents.ts`, `client-kb.ts`).
+- Client-portal users receive asset data when they have access. An asset owned by another client is indistinguishable from a nonexistent asset. Both produce the same unavailable result (`null` from `getClientAssetById`). A user without a linked contact receives the existing mapped permission message. Document and knowledge-base actions keep their existing error mappings.
 - Billing users whose contract, service, tax or renewal actions fail validation: they should see the validation message and not a generic error.
 
 ## Design
@@ -128,5 +128,6 @@ The application fixes can land in one PR without a feature flag. CI enforcement 
 ## Acceptance criteria
 
 - The identified promise returns use `await` where the surrounding handler must catch rejections or wait before cleanup.
-- An action that hit the bug (at least one from billing, client-portal and tickets) returns its mapped `permissionError` / `actionError` when its transaction rejects with an expected error, instead of throwing.
+- Representative billing and ticket actions return their mapped `permissionError` or `actionError` for expected asynchronous failures. The portal asset action maps expected permission failures and propagates unexpected errors.
+- A migrated PostgreSQL fixture verifies that the portal asset action returns accessible asset data, returns `null` for both another client’s asset and a nonexistent asset, and maps a missing contact to the existing permission message. MSP permission denials retain their existing mapping.
 - No change in behavior for successful calls.

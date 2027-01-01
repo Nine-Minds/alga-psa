@@ -40,7 +40,7 @@ afterAll(async () => {
   await db?.destroy();
 });
 
-it('returns a visible asset, hides another client’s asset and maps a denied portal scope', async () => {
+it('returns a visible asset, conceals inaccessible assets and maps a missing contact', async () => {
   const trx = await db.transaction();
   session.trx = trx;
   try {
@@ -80,6 +80,7 @@ it('returns a visible asset, hides another client’s asset and maps a denied po
       asset_id: visibleAsset, name: 'Visible asset',
     });
     await expect(getClientAssetById(hiddenAsset)).resolves.toBeNull();
+    await expect(getClientAssetById(randomUUID())).resolves.toBeNull();
 
     session.user = { ...session.user, contact_id: undefined };
     await expect(getClientAssetById(hiddenAsset)).resolves.toEqual({
