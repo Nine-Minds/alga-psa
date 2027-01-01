@@ -9,6 +9,7 @@ const PLATFORM = 'whsec_platform';
 /** The submission row the webhook looks up, or undefined once an MSP user deleted it. */
 let submissionRow: { tenant: string; client_id: string; execution_status?: string } | undefined;
 const tablesTouched: Array<{ tenant: string; name: string }> = [];
+const recordedEvents: string[] = [];
 const startApplianceLicenseIssuance = vi.fn(async () => {});
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -16,13 +17,13 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({
-    getAppSecret: async (name: string) => (name === 'stripe_webhook_secret' ? PLATFORM : undefined),
+    getAppSecret: async (name: string) => (name === 'stripe_payment_webhook_secret' ? PLATFORM : undefined),
     getTenantSecret: async () => undefined,
   })),
 }));
 vi.mock('../paymentsTenants', () => ({
-  listEnabledStripeTenants: async () => [],
-  isStripeTenantEnabled: async () => false,
+  listEnabledStripeConnections: async () => [],
+  findEnabledStripeConnection: async () => null,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant: string) => ({
@@ -31,12 +32,12 @@ vi.mock('@alga-psa/db', () => ({
       tablesTouched.push({ tenant, name });
       if (name === 'payment_webhook_events') {
         return {
-          insert: () => ({
-            onConflict: () => ({
-              ignore: () => ({ returning: async () => [{ event_id: 'webhook-event-row' }] }),
-            }),
-          }),
+          where: () => ({ first: async () => undefined }),
+          insert: () => ({ onConflict: () => ({ ignore: async () => recordedEvents.push(tenant) }) }),
         };
+      }
+      if (name === 'service_request_submissions') {
+        return { where: () => ({ update: async () => 0 }) };
       }
       if (name === 'clients') {
         return { where: () => ({ first: async () => ({ client_name: 'Emerald City' }) }) };
@@ -63,6 +64,7 @@ function licenseEvent(metadata: Record<string, string>) {
       object: {
         id: 'cs_test_1',
         subscription: 'sub_1',
+        payment_status: 'paid',
         payment_intent: 'pi_1',
         metadata: {
           is_license_order: 'true',
@@ -93,6 +95,7 @@ describe('license order webhook tenant discovery', () => {
     process.env.NEXT_PUBLIC_EDITION = 'enterprise';
     submissionRow = undefined;
     tablesTouched.length = 0;
+    recordedEvents.length = 0;
     startApplianceLicenseIssuance.mockClear();
   });
 
@@ -118,7 +121,9 @@ describe('license order webhook tenant discovery', () => {
     expect(tablesTouched).toEqual([
       { tenant: METADATA_TENANT, name: 'payment_webhook_events' },
       { tenant: METADATA_TENANT, name: 'clients' },
+      { tenant: METADATA_TENANT, name: 'payment_webhook_events' },
     ]);
+    expect(recordedEvents).toEqual([METADATA_TENANT]);
   });
 
   it('prefers the submission row when it is still there', async () => {
@@ -147,6 +152,15 @@ describe('license order webhook tenant discovery', () => {
       tenant: SUBMISSION_TENANT,
       submissionId: SUBMISSION_ID,
     }));
+  });
+
+  it('does not record the event, and asks for redelivery, when issuance cannot start', async () => {
+    startApplianceLicenseIssuance.mockRejectedValueOnce(new Error('engine unreachable'));
+
+    const res = await legacyPOST(req(licenseEvent({ tenant: METADATA_TENANT })));
+
+    expect(res.status).toBe(503);
+    expect(recordedEvents).toEqual([]);
   });
 
   it('refuses an order with neither a submission row nor a tenant in metadata', async () => {

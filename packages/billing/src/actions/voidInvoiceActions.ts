@@ -17,6 +17,7 @@ import { findInvoiceExportInProgress, findInvoiceVoidStateRefusal } from '../ser
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { SyncOperationsRepository } from '../services/accountingSync/syncOperationsRepository';
 import { signalAutopayInvoiceSettled } from '../services/autopayBridge';
+import { hasAdjustmentCreditInAccounting } from '../services/accountingSync/algapayAccounting';
 
 export type VoidInvoiceResult =
   | { success: true }
@@ -270,7 +271,11 @@ export const voidInvoice = withAuth(async (
  * The books will disagree afterwards, deliberately and on the record, so it
  * takes the same admin-level accounting capability as a remote void. Payments
  * must already be gone (reverse them first); the local guards are the normal
- * void's, unchanged.
+ * void's.
+ *
+ * One refusal is specific to this path: AlgaPay credit drawn on the invoice
+ * that accounting holds, or may hold. Unlinking would leave it applied there
+ * while Alga gave it back, and only a normal void returns it.
  */
 export const voidInvoiceInAlgaOnly = withAuth(async (
   user,
@@ -342,6 +347,16 @@ export const voidInvoiceInAlgaOnly = withAuth(async (
     // between the fast-fail above and the commit.
     if (!await hasPermission(user, 'accounting_integrations', 'remote_mutate', trx)) {
       return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
+    }
+
+    // Under the invoice lock, which the sync worker also takes before it
+    // records intent to apply a draw. A failure here aborts the void.
+    if (await hasAdjustmentCreditInAccounting(trx, tenant, invoiceId)) {
+      return {
+        success: false,
+        error: 'This invoice used AlgaPay credit that is, or may be, recorded in your accounting system, so it cannot be voided in AlgaPSA only. Void it in both systems instead: use the normal void, which returns the credit in accounting. If your accounting system is Xero, then void the invoice in Xero yourself after the credit is returned.',
+        messageKey: 'msp/invoicing:errors.void.algaPayCreditInAccounting',
+      };
     }
 
     const mappings = await tenantDb(trx, tenant).table('tenant_external_entity_mappings')

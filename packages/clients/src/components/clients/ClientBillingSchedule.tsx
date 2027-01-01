@@ -43,6 +43,9 @@ import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClien
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
+const isReturnedActionError = (value: unknown) =>
+  isActionMessageError(value) || isActionPermissionError(value);
+
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
   'bi-weekly',
@@ -430,12 +433,16 @@ export function ClientBillingSchedule(props: {
     if (!cadenceImpact || needsAcknowledgement || saving) return;
     setSaving(true);
     try {
-      await updateClientBillingScheduleAsync({
+      const result = await updateClientBillingScheduleAsync({
         clientId,
         billingCycle,
         anchor: buildAnchorInput(),
         billingHistoryStartDate: billingHistoryStartDate ? `${billingHistoryStartDate}T00:00:00Z` : null,
       });
+      if (isReturnedActionError(result)) {
+        handleError(result);
+        return;
+      }
 
       await loadFromServer();
       setCadenceImpact(null);
@@ -451,6 +458,10 @@ export function ClientBillingSchedule(props: {
     setCreatingCycle(true);
     try {
       const result = await createNextBillingCycleAsync(clientId);
+      if (isReturnedActionError(result)) {
+        handleError(result);
+        return;
+      }
       if (!result.success) {
         toast.error(result.message || t('clientBillingSchedule.createNextCycleError', { defaultValue: 'Failed to create next billing cycle' }));
         return;

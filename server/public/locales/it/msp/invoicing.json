@@ -3906,7 +3906,8 @@
       "activeAttemptReservation": "Per questa fattura è in corso un tentativo di incasso AlgaPay. Attendi che termini e venga riconciliato prima di annullarla.",
       "remoteAlreadySettled": "Questa fattura è già stata saldata in AlgaPay. Riconcilia il pagamento prima di annullarla.",
       "linkedRefundNote": "Questa nota di credito registra una correzione di rimborso AlgaPay. Non può essere annullata, eliminata, riaperta o modificata.",
-      "linkedAdjustmentSource": "Questa fattura ha una correzione di rimborso AlgaPay registrata o ancora in corso. Annullarla conteggerebbe il rimborso due volte."
+      "linkedAdjustmentSource": "Questa fattura ha una correzione di rimborso AlgaPay registrata o ancora in corso. Annullarla conteggerebbe il rimborso due volte.",
+      "algaPayCreditInAccounting": "Questa fattura ha utilizzato un credito AlgaPay che è, o potrebbe essere, registrato nel sistema contabile, quindi non può essere annullata solo in AlgaPSA. Annullala in entrambi i sistemi: usa l’annullamento normale, che restituisce il credito in contabilità. Se il sistema contabile è Xero, annulla poi tu stesso la fattura in Xero dopo la restituzione del credito."
     },
     "reversePayment": {
       "permissionDenied": "Autorizzazione negata: per stornare i pagamenti delle fatture è necessaria l’autorizzazione al pagamento delle fatture.",
