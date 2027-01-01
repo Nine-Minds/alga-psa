@@ -523,10 +523,19 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     { multiplier: null, schedule: true, reason: /Set a positive after-hours multiplier/ },
     { multiplier: 0, schedule: true, reason: /Set a positive after-hours multiplier/ },
     { multiplier: 2, schedule: true, timezone: "Mars/Olympus", reason: /Correct the client timezone/ },
-  ])("blocks indeterminate after-hours pricing ($reason)", async ({ multiplier, schedule, timezone, reason }) => {
+    {
+      multiplier: 2, schedule: true, entry: { is_enabled: false },
+      reason: /Service "Engineering.*" on contract line ".*" has enabled after-hours pricing\. Configure a business-hours schedule with working hours or 24×7 coverage before retrying\./,
+    },
+    {
+      multiplier: 2, schedule: true, entry: { end_time: "09:00" },
+      reason: /Configure a business-hours schedule with working hours or 24×7 coverage before retrying\./,
+    },
+  ])("blocks indeterminate after-hours pricing ($reason)", async ({ multiplier, schedule, timezone, entry, reason }) => {
     const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
     await setHourlyPremium(context, contract, true, multiplier);
     if (schedule) await setParityBusinessHours(context, "17:00", timezone);
+    if (entry) await context.db("business_hours_entries").where({ tenant: context.tenantId }).update(entry);
     contract.scenario = await loadParitySnapshot(context, contract);
     contract.scenario.horizon = { start_date: "2025-01-15", period_count: 2 };
     contract.scenario.assumptions[assumptionKey(contract.hourlyLineId, contract.hourlyServiceId)] = { flat: 1 };

@@ -1,6 +1,7 @@
 import { ceilRational, multiplyRational, rationalInteger, toRational } from "../taxCapMath";
 import {
   BusinessHoursScheduleError,
+  parseTimeOfDayMinutes,
   segmentSpanByBusinessHours,
   type BusinessHoursScheduleInput,
 } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
@@ -315,10 +316,6 @@ function applyAfterHoursPricing(
   if (!Number.isFinite(multiplier) || multiplier <= 0) {
     throw fail("Set a positive after-hours multiplier on the hourly service before retrying.");
   }
-  if (!schedule || (!schedule.is_24x7 && schedule.entries.length === 0)) {
-    throw fail("Configure a business-hours schedule with working hours or 24×7 coverage before retrying.");
-  }
-
   const exactMultiplier = toRational(multiplier);
   const start = entry.start_time.getTime();
   const end = entry.end_time.getTime();
@@ -327,6 +324,11 @@ function applyAfterHoursPricing(
   }
   let spans: ReturnType<typeof segmentSpanByBusinessHours>;
   try {
+    // Disabled rows, and rows whose end is not after their start, give no working time.
+    if (!schedule || (!schedule.is_24x7 && !schedule.entries.some((day) =>
+      day.is_enabled && parseTimeOfDayMinutes(day.end_time) > parseTimeOfDayMinutes(day.start_time)))) {
+      throw fail("Configure a business-hours schedule with working hours or 24×7 coverage before retrying.");
+    }
     new Intl.DateTimeFormat('en', { timeZone: schedule.timezone });
     spans = segmentSpanByBusinessHours(schedule, entry.start_time, entry.end_time);
   } catch (error) {
