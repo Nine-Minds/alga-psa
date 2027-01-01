@@ -62,6 +62,7 @@ export function notifyCatalogRateChange(tenant: string | undefined, serviceId?: 
 
 /** Capture the initiating tenant for a browser mutation. */
 export function useCatalogRateNotifier() {
-  const tenant = useContext(SessionContext)?.data?.user?.tenant;
+  const user = useContext(SessionContext)?.data?.user;
+  const tenant = user && 'tenant' in user && typeof user.tenant === 'string' ? user.tenant : undefined;
   return (serviceId?: string) => notifyCatalogRateChange(tenant, serviceId);
 }

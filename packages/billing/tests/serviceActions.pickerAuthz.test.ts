@@ -88,7 +88,7 @@ vi.mock('@alga-psa/db', () => ({
     return fn(currentTrx);
   },
   tenantDb: () => ({
-    table: () => new PickerQuery(currentState),
+    table: (table: string) => new PickerQuery(table === 'service_prices' ? { ...currentState, rows: [] } : currentState),
     tenantJoin: (query: unknown) => query,
   }),
 }));
@@ -111,13 +111,11 @@ vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
 
 vi.mock('../src/lib/catalog/priceBooks', () => ({
   activateDuePriceBookItems: vi.fn(async () => 0),
-  onlyPublishedPriceBookRows: (builder: unknown) => builder,
 }));
 
-vi.mock('../src/lib/catalog/publishedPriceBookRows', () => ({
-  latestEffectivePriceRowsIncludingRetiredByCurrency: () => new Map(),
+vi.mock('../src/lib/catalog/publishedPriceBookRows', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/lib/catalog/publishedPriceBookRows')>(),
   priceBookCreatedCatalogItemIds: async () => new Set(),
-  primaryCurrencyFromEffectiveRows: () => null,
 }));
 
 vi.mock('../src/lib/catalog/tenantDefaultCurrency', () => ({
