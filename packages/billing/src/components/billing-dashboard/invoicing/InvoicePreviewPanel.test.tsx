@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import InvoicePreviewPanel from './InvoicePreviewPanel';
@@ -328,17 +328,24 @@ describe('InvoicePreviewPanel', () => {
     expect(screen.queryByText(/Your session expired while loading this invoice/)).toBeNull();
   });
 
-  it('ignores an invoice preview response after the operator selects a different invoice', async () => {
-    let resolvePrevious!: (value: any) => void;
-    getEnrichedInvoiceViewModelMock.mockImplementationOnce(() => new Promise((resolve) => { resolvePrevious = resolve; }));
+  it('ignores late Void eligibility from a previous invoice revalidation', async () => {
+    const eligibleDraft = { ...defaultViewModel, invoiceNumber: 'INV-OLD', canVoidExportedDraft: true };
+    const revalidation = Promise.withResolvers<typeof eligibleDraft>();
+    getEnrichedInvoiceViewModelMock
+      .mockResolvedValueOnce({ ...eligibleDraft, canVoidExportedDraft: false })
+      .mockReturnValueOnce(revalidation.promise);
     const props = { templates: defaultTemplates as any, selectedTemplateId: null, onTemplateChange: vi.fn(), isFinalized: false };
     const view = render(<InvoicePreviewPanel {...props} invoiceId="inv-old" />);
-    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(1));
-    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-new" />);
-    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
-    resolvePrevious({ ...defaultViewModel, invoiceNumber: 'STALE-OLD' });
-    expect(await screen.findByText('INV-1001::tpl-resolved')).toBeTruthy();
-    expect(screen.queryByText('STALE-OLD::tpl-resolved')).toBeNull();
+    await screen.findByText('INV-OLD::tpl-resolved');
+    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-old" invoiceDataRefreshVersion={1} />);
+    expect(getEnrichedInvoiceViewModelMock).toHaveBeenNthCalledWith(2, 'inv-old');
+
+    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-new" invoiceDataRefreshVersion={1} />);
+    await screen.findByText('INV-1001::tpl-resolved');
+    await act(async () => revalidation.resolve(eligibleDraft));
+    expect(screen.getByText('INV-1001::tpl-resolved')).toBeTruthy();
+    expect(screen.queryByText('INV-OLD::tpl-resolved')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
   });
 
   it('ignores a late source quote authentication failure after invoice reselection', async () => {

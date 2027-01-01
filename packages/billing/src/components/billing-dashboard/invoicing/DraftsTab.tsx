@@ -67,6 +67,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   const [reverseTargets, setReverseTargets] = useState<DraftReversalTarget[]>([]);
   const [isReverseConfirming, setIsReverseConfirming] = useState(false);
   const [reverseError, setReverseError] = useState<string | null>(null);
+  const [previewRefreshVersion, setPreviewRefreshVersion] = useState(0);
   // Escape hatch for invoices blocked from finalizing because they await external tax import.
   const [taxSourceFixState, setTaxSourceFixState] = useState<{ isOpen: boolean; invoiceId: string | null; invoiceNumber: string | null }>({ isOpen: false, invoiceId: null, invoiceNumber: null });
   const [isFixingTaxSource, setIsFixingTaxSource] = useState(false);
@@ -351,6 +352,10 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 reason,
               })
             : reason);
+          // Export state may have changed since this preview was opened.
+          if (new URLSearchParams(window.location.search).get('invoiceId') === invoiceId) {
+            setPreviewRefreshVersion(version => version + 1);
+          }
           break;
         }
         deletedInvoiceIds.add(invoiceId);
@@ -756,6 +761,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <InvoicePreviewPanel
                 key={`draft-${selectedInvoiceId}`}
                 invoiceId={selectedInvoiceId}
+                invoiceDataRefreshVersion={previewRefreshVersion}
                 templates={templates}
                 selectedTemplateId={selectedTemplateId}
                 onTemplateChange={(templateId) => updateUrlParams({ templateId })}

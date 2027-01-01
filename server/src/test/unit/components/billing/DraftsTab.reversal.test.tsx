@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DraftsTab from '@alga-psa/billing/components/billing-dashboard/invoicing/DraftsTab';
 import { deleteDraftInvoice } from '@alga-psa/billing/actions/invoiceModification';
-import { fetchInvoicesPaginated } from '@alga-psa/billing/actions/invoiceQueries';
+import { fetchInvoicesPaginated, getEnrichedInvoiceViewModel, type EnrichedInvoiceViewModel } from '@alga-psa/billing/actions/invoiceQueries';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 
 vi.mock('next/navigation', () => ({
@@ -17,8 +17,18 @@ vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
   deleteDraftInvoice: vi.fn(),
   finalizeInvoice: vi.fn(),
 }));
-vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({ fetchInvoicesPaginated: vi.fn() }));
-vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({ getInvoiceTemplates: async () => [] }));
+vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
+  fetchInvoicesPaginated: vi.fn(),
+  getEnrichedInvoiceViewModel: vi.fn(),
+  getInvoicePurchaseOrderSummary: async () => null,
+  getResolvedInvoiceTemplateId: async () => 'default-template',
+}));
+vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({
+  getInvoiceTemplates: async () => [
+    { template_id: 'default-template', name: 'Default template' },
+    { template_id: 'template', name: 'Selected template' },
+  ],
+}));
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ downloadInvoicePDF: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/taxSourceActions', () => ({
   updateInvoiceTaxSource: vi.fn(),
@@ -35,6 +45,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       (options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_, name) => String(options?.[name])),
   }),
   useFormatters: () => ({ locale: 'en-US', formatDate: (value: string) => value }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('react-resizable-panels', () => ({
   PanelGroup: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
@@ -46,10 +57,22 @@ vi.mock('@alga-psa/billing/components/invoices/useInvoiceSyncStatuses', () => ({
 }));
 vi.mock('@alga-psa/billing/components/invoices/InvoiceSyncBadge', () => ({ InvoiceSyncBadge: () => null }));
 vi.mock('@alga-psa/billing/components/invoices/InvoiceSyncColumnHeader', () => ({ InvoiceSyncColumnHeader: () => null }));
-vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/InvoicePreviewPanel', () => ({
-  default: ({ invoiceId, onReverse }: { invoiceId: string | null; onReverse: () => void }) =>
-    invoiceId ? <button onClick={onReverse}>Reverse from preview</button> : null,
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
+vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
+  useAccountingCapabilities: () => ({ remoteMutate: false }),
 }));
+vi.mock('@alga-psa/billing/actions/quoteActions', () => ({ getQuoteByConvertedInvoiceId: async () => null }));
+vi.mock('@alga-psa/billing/actions/accountingSyncActions', () => ({}));
+vi.mock('@alga-psa/billing/actions/invoicePaymentLinkActions', () => ({}));
+vi.mock('@alga-psa/billing/actions/voidInvoiceActions', () => ({}));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/DraftInvoicePaymentsNotice', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/InvoiceHistorySection', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/AlgaPayDelegationStatusBanner', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/CreditApplicationUI', () => ({ default: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/TemplateRenderer', () => ({ TemplateRenderer: () => null }));
 
 const completed = 'This invoice is synced to an accounting system — void it instead of deleting.';
 const validating = 'An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.';
@@ -65,11 +88,28 @@ const fixtures = [ordinary, protectedDraft, unattempted].map(invoice => ({
 type DraftPage = Awaited<ReturnType<typeof fetchInvoicesPaginated>>;
 const deleteDraft = vi.mocked(deleteDraftInvoice);
 const fetchDrafts = vi.mocked(fetchInvoicesPaginated);
+const fetchPreview = vi.mocked(getEnrichedInvoiceViewModel);
 const refreshRequested = vi.fn();
 let rows: typeof fixtures;
 
 function draftPage() {
   return { invoices: rows, total: rows.length } as DraftPage;
+}
+
+function preview(invoiceNumber: string, canVoidExportedDraft = false): EnrichedInvoiceViewModel {
+  return {
+    invoiceNumber,
+    canVoidExportedDraft,
+    currencyCode: 'USD',
+    issueDate: '2026-12-10',
+    dueDate: '2026-12-31',
+    items: [],
+    subtotal: 1000,
+    tax: 0,
+    total: 1000,
+    customer: { name: 'Example Client', address: '123 Main St' },
+    tenantClient: { name: 'Example MSP', address: '456 Main St', logoUrl: null },
+  };
 }
 
 async function renderDrafts(previewId?: string) {
@@ -118,9 +158,17 @@ function expectRefusal(reason: string) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
   window.history.replaceState(null, '', '/msp/billing?tab=invoicing&subtab=drafts');
   rows = [...fixtures];
   fetchDrafts.mockImplementation(async () => draftPage());
+  fetchPreview.mockImplementation(async id => {
+    const draft = fixtures.find(invoice => invoice.invoice_id === id);
+    return draft ? preview(draft.invoice_number) : null;
+  });
   deleteDraft.mockImplementation(async id => {
     rows = rows.filter(invoice => invoice.invoice_id !== id);
     return { success: true };
@@ -131,6 +179,7 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('Drafts reversal confirmation', () => {
@@ -147,16 +196,48 @@ describe('Drafts reversal confirmation', () => {
     expect(refreshRequested).not.toHaveBeenCalled();
   });
 
-  it('shows a validating-export refusal from the preview and keeps it open', async () => {
-    deleteDraft.mockResolvedValueOnce(actionError(validating));
+  it.each([
+    ['delivered', completed, 'msp/invoicing:errors.invoice.syncedVoidInstead', true],
+    ['validating', validating, 'msp/invoicing:draftInvoiceAdjustments.blocked.exporting', false],
+  ] as const)('revalidates the same preview after a %s export blocks reversal', async (_, reason, messageKey, canVoid) => {
     await renderDrafts(protectedDraft.invoice_id);
-    fireEvent.click(await screen.findByRole('button', { name: 'Reverse from preview' }));
+    const reverse = await screen.findByRole('button', { name: 'Reverse draft' });
+    const heading = screen.getByRole('heading', { name: 'Invoice preview' });
+    const layout = screen.getByText('Selected template');
+    expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    fireEvent.click(reverse);
+    await screen.findByRole('dialog');
+
+    // The export state changes while confirmation is open. Hold the fresh
+    // query to verify that the refusal itself never reveals Void.
+    const freshPreview = Promise.withResolvers<EnrichedInvoiceViewModel>();
+    fetchPreview.mockReturnValueOnce(freshPreview.promise);
+    deleteDraft.mockResolvedValueOnce(actionError(reason, messageKey));
     await confirmReverse();
 
-    expectRefusal(validating);
+    expectRefusal(reason);
     expect(deleteDraft.mock.calls).toEqual([[protectedDraft.invoice_id]]);
-    expect(screen.getByRole('button', { name: 'Reverse from preview' })).toBeTruthy();
-    expect(new URLSearchParams(window.location.search).get('invoiceId')).toBe(protectedDraft.invoice_id);
+    expect(screen.getByRole('heading', { name: 'Invoice preview' })).toBe(heading);
+    expect(screen.getByText('Selected template')).toBe(layout);
+    expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    expect(refreshRequested).not.toHaveBeenCalled();
+
+    await act(async () => freshPreview.resolve(preview(protectedDraft.invoice_number, canVoid)));
+    if (canVoid) {
+      expect(await screen.findByRole('button', { name: 'Void invoice' })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    }
+    expect(fetchPreview.mock.calls).toEqual([
+      [protectedDraft.invoice_id], [protectedDraft.invoice_id],
+    ]);
+    expect(screen.getByRole('button', { name: 'Reverse draft' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Invoice preview' })).toBe(heading);
+    expect(screen.getByText('Selected template')).toBe(layout);
+    expectRefusal(reason);
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('invoiceId')).toBe(protectedDraft.invoice_id);
+    expect(params.get('templateId')).toBe('template');
   });
 
   it('stops a bulk reversal on the first refusal and keeps both rows selected', async () => {
@@ -202,7 +283,7 @@ describe('Drafts reversal confirmation', () => {
 
     expectRefusal(reason);
     expect(screen.queryByText(ordinary.invoice_number)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reverse from preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reverse draft' })).toBeNull();
     for (const invoice of [protectedDraft, unattempted]) {
       const row = screen.getByText(invoice.invoice_number).closest('tr')!;
       expect(within(row).getByRole('checkbox')).toHaveProperty('checked', true);
@@ -219,7 +300,7 @@ describe('Drafts reversal confirmation', () => {
   it('refreshes the list and clears the selected invoice and preview after an ordinary reversal', async () => {
     await renderDrafts(ordinary.invoice_id);
     await selectInvoice(ordinary.invoice_number);
-    fireEvent.click(screen.getByRole('button', { name: 'Reverse from preview' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reverse draft' }));
     await confirmReverse();
 
     expect(deleteDraft.mock.calls).toEqual([[ordinary.invoice_id]]);
@@ -228,7 +309,7 @@ describe('Drafts reversal confirmation', () => {
     expect(fetchDrafts).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(ordinary.invoice_number)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reverse selected' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reverse from preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reverse draft' })).toBeNull();
     expect(window.location.search).toBe('?tab=invoicing&subtab=drafts');
     expect(screen.queryByRole('alert')).toBeNull();
   });

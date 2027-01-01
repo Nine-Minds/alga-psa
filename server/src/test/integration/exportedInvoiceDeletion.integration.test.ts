@@ -410,10 +410,12 @@ describe('invoice deletion actions and REST', () => {
   });
 
   it('voids the same unfinalized CSV-exported draft after Drafts deletion is refused', async () => {
-    const evidence = await addExportLine('quickbooks_csv', 'ready', 'delivered');
     const before = await invoice().first();
     expect(before).toMatchObject({ status: 'draft', finalized_at: null });
     expect(await table('tenant_external_entity_mappings').where({ alga_entity_id: invoiceId })).toEqual([]);
+    await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: false });
+
+    const evidence = await addExportLine('quickbooks_csv', 'delivered', 'delivered');
 
     await expect(deleteDraftInvoice(invoiceId)).resolves.toEqual(exportedRefusal);
     expect(await invoice().first()).toEqual(before);
@@ -462,6 +464,7 @@ describe('invoice deletion actions and REST', () => {
       await new AccountingExportRepository(trx, auth.tenant).reserveInvoicesForExport(
         evidence.batch.batch_id, [invoiceId], 'pending', '2026-01-03T00:00:00Z', randomUUID(),
       );
+      await expect(deleteDraftInvoice(invoiceId)).resolves.toEqual(exportingRefusal);
     }
 
     await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: false });

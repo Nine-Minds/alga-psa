@@ -68,6 +68,7 @@ import { isInvoiceSyncBlockedStatus } from '../../../lib/invoiceSyncEligibility'
 
 interface InvoicePreviewPanelProps {
   invoiceId: string | null;
+  invoiceDataRefreshVersion?: number;
   templates: IInvoiceTemplate[];
   selectedTemplateId: string | null;
   onTemplateChange: (templateId: string) => void;
@@ -102,6 +103,7 @@ interface InvoicePreviewPanelProps {
 
 const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   invoiceId,
+  invoiceDataRefreshVersion,
   templates,
   selectedTemplateId,
   onTemplateChange,
@@ -409,7 +411,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [invoiceId, previewRefreshCounter]);
+  }, [invoiceId, previewRefreshCounter, invoiceDataRefreshVersion]);
 
   useEffect(() => {
     let isMounted = true;
