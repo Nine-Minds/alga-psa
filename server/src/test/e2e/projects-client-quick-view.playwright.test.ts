@@ -4,6 +4,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setupAuthSession } from './helpers/testSetup';
+import { readProjectActionFlight } from './helpers/projectActionFlight';
 import { createQuickViewFixtureNames, setupQuickViewIdentities, type QuickViewScenario } from './helpers/projectQuickViewIdentities';
 
 // Opt in against an owned development tenant. Fixtures touch only this ID namespace.
@@ -127,21 +128,10 @@ if (tenant) test.describe('Projects client quick view with real authorization an
     return (await callAction(page, name, args)).text();
   }
 
-  // These actions return plain records in the Flight action result. Read the row
-  // referenced by the root's "a" slot so page data cannot satisfy an assertion.
   async function serializedAction(response: Pick<Response, 'ok' | 'status' | 'text' | 'headers'>) {
     expect(response.ok(), `HTTP ${response.status()}`).toBe(true);
     expect(response.headers()['content-type']).toContain('text/x-component');
-    const lines = (await response.text()).split('\n');
-    const rootLine = lines.find((line) => line.startsWith('0:{'));
-    expect(rootLine, 'Flight root record').toBeDefined();
-    const { a } = JSON.parse(rootLine!.slice(2));
-    expect(a, 'Flight action result reference').toMatch(/^\$@[0-9a-f]+$/);
-    const prefix = `${a.slice(2)}:`;
-    const resultLine = lines.find((line) => line.startsWith(prefix));
-    expect(resultLine, 'Flight action result record').toBeDefined();
-    const serialized = resultLine!.slice(prefix.length);
-    return { serialized, result: JSON.parse(serialized) };
+    return readProjectActionFlight(await response.text());
   }
 
   function expectNoClientDetails(serialized: string) {
