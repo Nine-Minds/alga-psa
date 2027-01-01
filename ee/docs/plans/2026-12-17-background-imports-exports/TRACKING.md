@@ -73,10 +73,10 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 | Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
 |---|---|---|---|---|---|---|
 | Clients CSV (`clientActions.ts:1432`) | Browser posts the selected clients, no row limit | Web request | The list starts a background export. With nothing ticked it holds what the filters show, and the dialog says how many clients that is. `exportClientsToCSV` is gone | 3 | converted | List exports PR of card 3 (number follows when it opens) |
-| Contacts CSV (`contactListPageActions.ts:88`) | All matching contacts | Web request | The list starts a background export | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| Contacts CSV (`contactListPageActions.ts:88`) | All matching contacts | Web request | The list starts a background export. A client's own contact list shows only the export of that client | 3 | converted | List exports PR of card 3 (number follows when it opens) |
 | Tickets CSV (`ticketExportActions.ts:225`) | Cuts off at 10,000 without saying so; a selected ticket past that point is dropped | Web request | The dialog starts a background export. The limit of 10,000 is gone, and a ticked ticket is always in the file | 3 | converted | List exports PR of card 3 (number follows when it opens) |
-| Project tasks CSV (`projectTaskExportActions.ts:362`) | 10,000 | Web request | The dialog starts a background export without that limit. `projectTaskExportActions.ts` is gone | 3 | converted | List exports PR of card 3 (number follows when it opens) |
-| REST contacts, projects, time entries (`ContactService.ts:694`, `ProjectService.ts:1660`, `TimeEntryService.ts:938`) | None | Web request | Each request starts a background export, waits up to 20 seconds and then answers with the file or with `202` | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
+| Project tasks CSV (`projectTaskExportActions.ts:362`) | 10,000 | Web request | The dialog starts a background export without that limit. `projectTaskExportActions.ts` is gone. Each project shows only its own export, and the file names the project | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| REST contacts, projects, time entries (`ContactService.ts:694`, `ProjectService.ts:1660`, `TimeEntryService.ts:938`) | None | Web request | Each request starts a background export, waits up to 20 seconds and then answers with the file or with `202`. MCP and the AI chat, which use a new key for every request, can fetch it too | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
 | REST time sheets (`TimeSheetService.ts:1594`) | None; loads entries for every sheet at once | Web request | As above. Entries and comments are read for 100 sheets at a time | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
 | REST assets (`ApiAssetController.ts:928`) | 50,000; loads all, then filters | Web request | As above. The database filters, and the limit of 50,000 is gone | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
 | REST invoices (`ApiInvoiceController.ts:757`) | Calls `list({})`, so it returns one page only | Web request | As above. The file holds every page | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
@@ -299,7 +299,9 @@ each figure includes that 10 ms:
 **Community, under pg-boss itself.** A separate test run exported the tickets list through a real pg-boss queue: 50,000 rows in 5.08
 seconds. The file held every ticket of the database once. The heap grew by 78 MB and resident memory by 23 MB.
 
-**Citus.** All 12 tests of the export engine suite pass on Citus.
+**Citus.** All eight export suites pass on a single-node Citus 12.1 with the combined Community and Enterprise migrations. After the
+changes for MCP, the AI chat and the exports of one project or client, five of them were run there again and pass: engine,
+download, REST, contacts and project tasks.
 
 **Co-managed queue,** measured before it was converted. Memory grows with the queue, which is why it has a limit:
 
@@ -317,4 +319,4 @@ and no Next.js module in them.
 - The lists in a browser: this card had no running app. The spec is `records-export-lists.playwright.test.ts`. It covers all five
   lists and the Exports screen, and still has to run in both editions. Its records and the columns it compares were checked
   against a database without a browser.
-- The suites of the single lists, the download and the REST exports on Citus. They are in `citus-runtime-inventory.mjs`.
+- A `202` answer through a live MCP connection or AI chat. The REST suite sends keys like the ones both create.
