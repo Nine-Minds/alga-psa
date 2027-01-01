@@ -2,11 +2,10 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
-import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
+import { resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
@@ -65,7 +64,6 @@ import {
   getTaxRates,
   previewBillingPeriodsForSchedule,
   previewBillingHistoryBootstrap,
-  normalizeAnchorSettingsForCycle,
   setClientTemplate,
   updateClientBillingSettings,
   updateClientTaxExemptStatus,
@@ -85,8 +83,6 @@ import {
   type UpdateClientBillingScheduleInput,
   type ClientTaxSourceInfo,
   applyClientCadenceChange,
-  previewClientCadenceScheduleChange,
-  type ClientCadenceChangePreview,
   InvalidDefaultTimeEntryServiceError,
 } from '@alga-psa/shared/billingClients';
 
@@ -208,38 +204,6 @@ export const updateClientBillingScheduleAsync = withAuth(async (
   });
 
   return { success: true };
-});
-
-export const previewClientCadenceChangeAsync = withAuth(async (
-  user,
-  { tenant },
-  input: { clientId: string; billingCycle: BillingCycleType; anchor: BillingCycleAnchorSettingsInput }
-): Promise<ClientCadenceChangePreview> => {
-  // Contract rates require MSP billing access; client scope only narrows it.
-  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
-    throw new Error('Permission denied: billing read required');
-  }
-  const { knex } = await createTenantKnex();
-
-  // The preview reports how many of this client's contract lines follow the
-  // schedule and what one of them charges per period, so the actor's client
-  // scope has to reach the client: a client their bundle rules hide is not one
-  // whose contract amounts they may read.
-  if (!(await (await createClientScopeContext(knex, tenant, user)).permits('client', input.clientId))) {
-    throw new Error('Permission denied: you do not have access to this client’s billing.');
-  }
-
-  // Read-only: computes how many unbilled periods would regenerate (and whether
-  // billed periods are in range) without writing anything.
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    const normalized = normalizeAnchorSettingsForCycle(input.billingCycle, input.anchor);
-    return previewClientCadenceScheduleChange(trx, {
-      tenant,
-      clientId: input.clientId,
-      billingCycle: input.billingCycle,
-      anchor: normalized,
-    });
-  });
 });
 
 export const getClientBillingCycleAnchorAsync = withAuth(async (
