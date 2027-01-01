@@ -617,3 +617,57 @@ describe('QuoteLineItemsEditor taxable toggle', () => {
     expect(next.find((item) => item.local_id === 'item-2')?.is_taxable).toBeUndefined();
   });
 });
+
+describe('QuoteLineItemsEditor with prices the user cannot read', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const hidden = (local_id: string, extra: Partial<DraftQuoteItem> = {}): DraftQuoteItem => {
+    const { unit_price: _price, ...line } = draftItem(local_id, local_id, 'Rollout');
+    return { ...line, price_hidden: true, ...extra };
+  };
+  const discount = hidden('discount', { is_discount: true, discount_type: 'fixed', applies_to_item_id: 'server' });
+  const product = { service_item_kind: 'product' as const, cost: 4000, cost_currency: 'USD' };
+  const row = (localId: string) => rowFor(localId);
+  const buttons = (localId: string) => Array.from(row(localId).querySelectorAll('button')).map((button) => button.textContent);
+
+  it('says hidden instead of 0, offers no price control and hides what depends on it', () => {
+    render(
+      <QuoteLineItemsEditor
+        items={[hidden('server', { ...product, location_id: 'loc-a' }), discount]}
+        currencyCode="USD"
+        onChange={vi.fn()}
+        showLocationGroups
+        locations={[]}
+      />
+    );
+
+    // Unit price and total of the line, then of its fixed discount.
+    for (const id of ['server', 'discount']) {
+      const cells = Array.from(row(id).querySelectorAll('td')).map((cell) => cell.textContent);
+      expect(cells.slice(5, 7)).toEqual(['Hidden', 'Hidden']);
+      expect(buttons(id)).toEqual(['1', 'Remove']);
+    }
+    expect(document.body.textContent).toContain('Location subtotalHidden');
+    expect(document.body.textContent).not.toContain('$0.00');
+    expect(document.body.textContent).not.toContain('markup');
+  });
+
+  it('shows no markup when only the cost is hidden', () => {
+    const { cost: _cost, cost_currency: _currency, ...costless } = { ...draftItem('server', 'Server', 'Rollout'), ...product };
+    render(<QuoteLineItemsEditor items={[{ ...costless, cost_hidden: true }]} currencyCode="USD" onChange={vi.fn()} />);
+
+    expect(document.body.textContent).not.toContain('markup');
+    expect(row('server').textContent).toContain('$100.00');
+  });
+
+  it('shows a real 0 as 0 and lets it be edited', () => {
+    render(<QuoteLineItemsEditor items={[{ ...draftItem('free', 'Free', 'Rollout'), unit_price: 0 }]} currencyCode="USD" onChange={vi.fn()} />);
+
+    const price = Array.from(row('free').querySelectorAll('button')).find((button) => button.textContent === '$0.00')!;
+    expect(price.disabled).toBe(false);
+    fireEvent.click(price);
+    expect(row('free').querySelectorAll('td')[5].querySelector('input')).not.toBeNull();
+  });
+});

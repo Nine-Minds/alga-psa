@@ -4,7 +4,7 @@ import React from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
-import { currencyFractionDigits } from '@alga-psa/core/formatters';
+import { currencyFractionDigits, minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
 import { useNumberText } from '../lib/useNumberText';
 
@@ -104,6 +104,30 @@ export function CurrencyInput({
         onKeyDown?.(event);
       }}
       leadingAdornment={symbol(currencyCode)}
+    />
+  );
+}
+
+type CurrencyTextInputProps = Omit<CurrencyInputProps, 'onChange' | 'value' | 'min' | 'max'> & {
+  value: string;
+  onChange: (text: string) => void;
+};
+
+/** A currency field for forms that must validate the exact text before converting to minor units. */
+export function CurrencyTextInput({ currencyCode: currencyOverride, value, onChange, placeholder, ...props }: CurrencyTextInputProps) {
+  const locale = useOptionalI18n()?.locale ?? LOCALE_CONFIG.defaultLocale;
+  const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
+  const currency = currencyOverride || tenantCurrency;
+  return (
+    <Input
+      {...props}
+      data-number-field=""
+      type="text"
+      inputMode="decimal"
+      value={value}
+      onChange={event => onChange(event.target.value)}
+      placeholder={placeholder ?? minorUnitsToDecimalText(0, currency, locale)}
+      leadingAdornment={symbol(currency)}
     />
   );
 }

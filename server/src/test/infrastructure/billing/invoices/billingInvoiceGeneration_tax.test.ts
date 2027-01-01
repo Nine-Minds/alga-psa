@@ -198,7 +198,7 @@ describe('Billing Invoice Tax Calculations', () => {
   }, 30000);
 
   describe('Tax Calculation', () => {
-    it('taxes a client that has no client_tax_settings row exactly as before: the invoice side provisions the defaults, the engine does not', async () => {
+    it('taxes a client that has no client_tax_settings row: TaxService provisions the defaults, the engine and a manual invoice save do not', async () => {
       const gstRate = await tenantTable(context, 'tax_rates')
         .where({ tenant: context.tenantId, region_code: 'US-NY', is_active: true })
         .first('tax_rate_id');
@@ -276,7 +276,9 @@ describe('Billing Invoice Tax Calculations', () => {
         .first();
       expect(Number(saved!.tax)).toBe(1000);
       expect(Number(saved!.total_amount)).toBe(11000);
-      expect(await tenantTable(context, 'client_tax_settings').where({ client_id: secondClientId })).toHaveLength(1);
+      // The save taxes on its own transaction and reads the defaults in memory;
+      // provisioning there would block on the invoice's lock on the client.
+      expect(await tenantTable(context, 'client_tax_settings').where({ client_id: secondClientId })).toHaveLength(0);
     });
 
     it('should verify total calculation when subtotal is zero but tax is positive', async () => {
