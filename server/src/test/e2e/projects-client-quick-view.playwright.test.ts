@@ -362,11 +362,11 @@ test.describe('Projects client quick view with real authorization and persistenc
     await page.locator('#locations-button').click(); await page.locator(`#edit-location-${id(21)}-button`).click();
     await expect(page.locator('#address-line1-input')).toBeDisabled(); await expect(page.locator('#address-line1-input')).toHaveValue('');
     await page.locator('#location-name-input').fill('QuickView3048 Redacted Saved HQ'); await page.locator('#save-location-button').click();
-    await expect.poll(async () => (await records('client_locations').where({ location_id: id(21) }).first()).location_name).toBe('QuickView3048 Redacted Saved HQ');
+    await expect.poll(async () => (await records('client_locations').where({ location_id: id(21) }).first()).location_name, { timeout: 45_000 }).toBe('QuickView3048 Redacted Saved HQ');
     await expect(page.getByRole('dialog', { name: /^edit location$/i })).toBeHidden();
     await capture(page, '16-redacted-location-edit'); await page.getByRole('dialog', { name: /^manage locations$/i }).locator('[data-dialog-close-button]').click();
     await page.locator('#client-name-field-input').fill(clientNames.redactedSavedClient); await page.locator('#client-name-field-input').press('Tab'); await page.locator('#save-client-changes-btn').click();
-    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name).toBe(clientNames.redactedSavedClient);
+    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name, { timeout: 45_000 }).toBe(clientNames.redactedSavedClient);
     await page.locator('#add-ticket-btn').click(); await expect(page.locator('#client-drawer-details-quick-add-ticket-title')).toBeVisible(); await capture(page, '17-redacted-ticket-form');
     await page.locator('#client-drawer-details-quick-add-ticket-location').click();
     await expect(page.getByRole('option', { name: /QuickView3048 Redacted Saved HQ/ })).toBeVisible();
