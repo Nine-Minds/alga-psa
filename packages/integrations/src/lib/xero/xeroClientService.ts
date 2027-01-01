@@ -9,6 +9,7 @@ import {
 } from '../providerDisconnect/lock';
 import { PROVIDER_XERO } from '../providerDisconnect/types';
 import { notifyAccountingConnectionChanged } from '../accountingConnectionChangeProvider';
+import { XERO_REFERENCE_PO_SEPARATOR, referenceCarriesNumber } from './xeroReference';
 import {
   resolveXeroDefaultSelection,
   type XeroDefaultSelection
@@ -69,6 +70,8 @@ const XERO_LEGACY_SCOPE_EQUIVALENTS: Record<string, readonly string[]> = {
     'accounting.transactions',
     'accounting.transactions.read'
   ],
+  // Write access to Payments (AlgaPay refund payments). Not a default scope.
+  'accounting.payments': ['accounting.transactions'],
   'accounting.contacts': []
 };
 
@@ -97,6 +100,19 @@ export function computeMissingXeroScopes(
     return !legacy.some((alternative) => granted.has(alternative));
   });
 }
+
+/**
+ * Whether a stored grant positively includes `scope`. Unlike
+ * computeMissingXeroScopes, an unknown grant is not permission: use this
+ * before writes that must not be attempted on a guess.
+ */
+export function hasXeroScopeGrant(grantedScope: string | null | undefined, scope: string): boolean {
+  return Boolean(grantedScope?.trim()) && computeMissingXeroScopes(grantedScope, [scope]).length === 0;
+}
+
+// Bounds how long an accounting write can still be in flight when a later
+// worker looks for it (Xero keeps an Idempotency-Key for six minutes).
+const ADJUSTMENT_WRITE_TIMEOUT_MS = 30_000;
 
 // Provider endpoint overrides so test environments can point at the local
 // provider simulator (tools/smoke-sim/accounting-provider-simulator.cjs)
@@ -530,7 +546,10 @@ export class XeroClientService {
     return service;
   }
 
-  async createInvoices(payloads: XeroInvoicePayload[]): Promise<XeroInvoiceCreateSuccess[]> {
+  async createInvoices(
+    payloads: XeroInvoicePayload[],
+    options: { idempotencyKey?: string | null } = {}
+  ): Promise<XeroInvoiceCreateSuccess[]> {
     if (payloads.length === 0) {
       return [];
     }
@@ -558,7 +577,10 @@ export class XeroClientService {
       const response = await this.request<{ Invoices: Array<Record<string, any>> }>({
         method: 'POST',
         url: '/Invoices?unitdp=4',
-        data: requestBody
+        data: requestBody,
+        // Optional second layer for retries of Xero-numbered creates. Correctness
+        // never depends on it: the adapter's Reference lookup covers every retry.
+        ...(options.idempotencyKey ? { headers: { 'Idempotency-Key': options.idempotencyKey } } : {})
       });
 
       const invoices = Array.isArray(response?.Invoices) ? response.Invoices : [];
@@ -748,6 +770,41 @@ export class XeroClientService {
     }
   }
 
+  /**
+   * Find sales invoices (ACCREC) that an earlier export of these provisional
+   * invoice numbers created: Reference is the number itself, or the number
+   * followed by the PO suffix (see `referenceCarriesNumber`). Matching is
+   * anchored, so `INV-1` never finds `INV-10`, and it does not depend on the
+   * PO being what it was when the invoice was first sent.
+   *
+   * Used to recover a Xero-numbered create whose response or mapping was lost:
+   * without an InvoiceNumber there is nothing else for Xero to match a retry on.
+   * Clauses are OR'd and split into chunks so the `where` query string stays
+   * within URL length limits.
+   */
+  async findInvoicesByProvisionalNumber(numbers: string[]): Promise<XeroInvoiceDetails[]> {
+    const unique = [...new Set(numbers.filter((number) => typeof number === 'string' && number.length > 0))];
+    const found = new Map<string, XeroInvoiceDetails>();
+    for (const where of buildProvisionalNumberWhereClauses(unique)) {
+      try {
+        const response = await this.request<{ Invoices?: Array<Record<string, any>> }>({
+          method: 'GET',
+          url: '/Invoices',
+          params: { where }
+        });
+        for (const invoice of Array.isArray(response?.Invoices) ? response.Invoices : []) {
+          // The server filter is a prefix; keep only what the anchored rule accepts.
+          if (invoice?.InvoiceID && unique.some((number) => referenceCarriesNumber(invoice.Reference, number))) {
+            found.set(invoice.InvoiceID, this.mapInvoiceDetails(invoice));
+          }
+        }
+      } catch (error) {
+        throw this.normalizeError(error);
+      }
+    }
+    return [...found.values()];
+  }
+
   private mapInvoiceDetails(invoice: Record<string, any>): XeroInvoiceDetails {
     const lineItems = Array.isArray(invoice.LineItems) ? invoice.LineItems : [];
     const currency = typeof invoice.CurrencyCode === 'string' && invoice.CurrencyCode ? invoice.CurrencyCode : 'USD';
@@ -905,6 +962,120 @@ export class XeroClientService {
       });
       return null;
     }
+  }
+
+  // --- AlgaPay adjustment records ---
+  // Raw provider records. Reads return null only when Xero says the record does
+  // not exist; every other failure throws so callers never read it as absence.
+
+  get grantedScope(): string | undefined {
+    return this.connection.scope;
+  }
+
+  async getInvoiceRecord(invoiceId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Invoices', 'Invoices', invoiceId);
+  }
+
+  async getCreditNote(creditNoteId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/CreditNotes', 'CreditNotes', creditNoteId);
+  }
+
+  async getPayment(paymentId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Payments', 'Payments', paymentId);
+  }
+
+  async getAccountRecord(accountId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Accounts', 'Accounts', accountId);
+  }
+
+  async getBaseCurrency(): Promise<string | undefined> {
+    const response = await this.adjustmentRequest({ method: 'GET', url: '/Organisation' });
+    const currency = response?.Organisations?.[0]?.BaseCurrency;
+    return typeof currency === 'string' ? currency : undefined;
+  }
+
+  async findCreditNotesByNumber(creditNoteNumber: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/CreditNotes', 'CreditNotes', 'CreditNoteNumber', creditNoteNumber);
+  }
+
+  async findPaymentsByReference(reference: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/Payments', 'Payments', 'Reference', reference);
+  }
+
+  /** Create only (PUT): Xero refuses a duplicate receivable credit note number. */
+  async createCreditNote(creditNote: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT', url: '/CreditNotes?unitdp=4', data: { CreditNotes: [creditNote] }
+    }, idempotencyKey);
+  }
+
+  /** Records money movement in the books only; it does not move any money. */
+  async createPayment(payment: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.payments', {
+      method: 'PUT', url: '/Payments', data: { Payments: [payment] }
+    }, idempotencyKey);
+  }
+
+  async createCreditNoteAllocation(
+    creditNoteId: string,
+    allocation: { invoiceId: string; amount: number; date: string },
+    idempotencyKey: string
+  ): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations`,
+      data: {
+        Allocations: [{ Invoice: { InvoiceID: allocation.invoiceId }, Amount: allocation.amount, Date: allocation.date }]
+      }
+    }, idempotencyKey);
+  }
+
+  async deleteCreditNoteAllocation(creditNoteId: string, allocationId: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'DELETE',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations/${encodeURIComponent(allocationId)}`
+    });
+  }
+
+  private async adjustmentRequest(config: AxiosRequestConfig): Promise<Record<string, any>> {
+    try {
+      return await this.request<Record<string, any>>({ timeout: ADJUSTMENT_WRITE_TIMEOUT_MS, ...config });
+    } catch (error) {
+      throw this.normalizeError(error);
+    }
+  }
+
+  private async adjustmentWrite(scope: string, config: AxiosRequestConfig, idempotencyKey?: string): Promise<void> {
+    if (!hasXeroScopeGrant(this.connection.scope, scope)) {
+      throw new AppError('XERO_SCOPE_INSUFFICIENT', `This Xero connection has not been granted ${scope}`, {
+        missingScopes: [scope], connectionId: this.connection.connectionId
+      });
+    }
+    await this.adjustmentRequest({
+      ...config,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+    });
+  }
+
+  private async getRecord(path: string, key: string, id: string): Promise<Record<string, any> | null> {
+    try {
+      const response = await this.adjustmentRequest({ method: 'GET', url: `${path}/${encodeURIComponent(id)}` });
+      return response?.[key]?.[0] ?? null;
+    } catch (error) {
+      if (error instanceof AppError && (error.details as { status?: number } | undefined)?.status === 404) return null;
+      throw error;
+    }
+  }
+
+  private async findRecords(path: string, key: string, field: string, value: string) {
+    const response = await this.adjustmentRequest({
+      method: 'GET', url: path, params: { where: `${field}=="${value.replace(/["\\]/g, '\\$&')}"` }
+    });
+    const records = response?.[key];
+    if (!Array.isArray(records)) {
+      throw new AppError('XERO_API_ERROR', `Xero returned no ${key} collection`);
+    }
+    return records as Array<Record<string, any>>;
   }
 
   private async request<T>(config: AxiosRequestConfig, retry = true): Promise<T> {
@@ -1220,19 +1391,21 @@ export async function getDefaultXeroTenantId(tenantId: string): Promise<string |
   return defaultConnection?.xeroTenantId ?? null;
 }
 
-async function getTenantConnections(tenantId: string): Promise<XeroConnectionsStore> {
+async function getTenantConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
   const secretProvider = await getSecretProviderInstance();
-  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET);
-  if (!secret) {
+  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, options);
+  if (secret === undefined || (!options?.strict && !secret)) {
     return {};
   }
 
   try {
     const parsed = typeof secret === 'string' ? JSON.parse(secret) : secret;
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && (!options?.strict || !Array.isArray(parsed))) {
       return parsed as XeroConnectionsStore;
     }
+    if (options?.strict) throw new Error('Invalid Xero connection store');
   } catch (error) {
+    if (options?.strict) throw new Error('Invalid Xero connection store');
     // Parse errors can quote the stored secret payload; log only the error type.
     logger.error('[XeroClientService] failed to parse stored credentials', {
       tenantId,
@@ -1247,8 +1420,8 @@ async function storeTenantConnections(tenantId: string, connections: XeroConnect
   await secretProvider.setTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, JSON.stringify(connections));
 }
 
-export async function getStoredXeroConnections(tenantId: string): Promise<XeroConnectionsStore> {
-  return getTenantConnections(tenantId);
+export async function getStoredXeroConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
+  return getTenantConnections(tenantId, options);
 }
 
 export async function upsertStoredXeroConnections(
@@ -1371,6 +1544,43 @@ async function getAppSecrets(tenantId: string, secretProvider?: ISecretProvider)
     clientId: resolved.clientId,
     clientSecret: resolved.clientSecret
   };
+}
+
+/** Max provisional numbers (two OR'd Reference clauses each) and max `where` length (chars) per request. */
+export const XERO_REFERENCE_LOOKUP_MAX_CLAUSES = 25;
+export const XERO_REFERENCE_LOOKUP_MAX_WHERE_LENGTH = 1500;
+
+export function escapeXeroWhereString(value: string): string {
+  // Same escaping as findContactByName.
+  return value.replace(/"/g, '\\"');
+}
+
+/** `where` filters (chunked) that select the references `referenceCarriesNumber` accepts. */
+export function buildProvisionalNumberWhereClauses(numbers: string[]): string[] {
+  const prefix = 'Type=="ACCREC" AND (';
+  const suffix = ')';
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let length = prefix.length + suffix.length;
+  for (const number of numbers) {
+    const escaped = escapeXeroWhereString(number);
+    const clause = `Reference=="${escaped}" OR Reference.StartsWith("${escaped}${XERO_REFERENCE_PO_SEPARATOR}")`;
+    const added = clause.length + (current.length > 0 ? ' OR '.length : 0);
+    if (
+      current.length > 0 &&
+      (current.length >= XERO_REFERENCE_LOOKUP_MAX_CLAUSES || length + added > XERO_REFERENCE_LOOKUP_MAX_WHERE_LENGTH)
+    ) {
+      chunks.push(current);
+      current = [];
+      length = prefix.length + suffix.length;
+    }
+    length += clause.length + (current.length > 0 ? ' OR '.length : 0);
+    current.push(clause);
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks.map((clauses) => `${prefix}${clauses.join(' OR ')}${suffix}`);
 }
 
 function mapInvoicePayload(payload: XeroInvoicePayload): Record<string, unknown> {

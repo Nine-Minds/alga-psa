@@ -3,6 +3,7 @@
     "paymentMethods": "Zahlungsmethoden & automatische Zahlung"
   },
   "invoice": {
+    "bankPaymentPending": "Bankzahlung wird verarbeitet",
     "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht",
     "algapayApproved": "Automatische Zahlung für diese Rechnung genehmigt.",
     "algapayApproveFailed": "Automatische Zahlung konnte nicht genehmigt werden. Bitte versuchen Sie es erneut.",
@@ -91,7 +92,6 @@
       "allTypes": "Alle Typen",
       "allStatuses": "Alle Status"
     },
-    "clearFilters": "Filter zurücksetzen",
     "columns": {
       "name": "Name",
       "type": "Typ",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/V",
     "detailsTitle": "Asset-Details",
-    "createTicket": "Ticket erstellen",
+    "createTicket": "Ticket hinzufügen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
     "rowActionsLabel": "Zeilenaktionen",
     "loadFailed": "Geräte konnten nicht geladen werden"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Schnellaktionen",
-      "createTicket": "Ticket erstellen",
+      "createTicket": "Neues Ticket",
       "requestAppointment": "Termin anfragen",
       "viewLatestInvoice": "Neueste Rechnung anzeigen",
       "newServiceRequest": "Neue Service-Anfrage",
@@ -611,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "US-Bankkonto",
+      "bankVerification": {
+        "pending": "Verifizierung ausstehend",
+        "expired": "Verifizierung abgelaufen",
+        "update": "Autorisierung aktualisieren oder erneuern",
+        "usdOnly": "Die automatische Zahlung erfordert eine Abrechnung in USD"
+      },
+      "cardStopped": "Kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere.",
       "loadError": "Abrechnungsdaten konnten nicht geladen werden",
       "addPaymentError": "Zahlungsmethode konnte nicht hinzugefügt werden",
       "removePaymentError": "Zahlungsmethode konnte nicht entfernt werden",
@@ -629,6 +637,7 @@
         "paysFor": "Zahlt für {{profile}}"
       },
       "actions": {
+        "addBankAccount": "US-Bankkonto hinzufügen",
         "setDefault": "Als Standard festlegen",
         "remove": "Entfernen",
         "addPaymentMethod": "Zahlungsmethode hinzufügen",
@@ -640,11 +649,16 @@
         "error": "Die Karte konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
       },
       "autopay": {
+        "bankConsent": "Ich autorisiere wiederkehrende Banklastschriften für abgeschlossene Rechnungen.",
+        "changeBankAccount": "Dieses Bankkonto für die automatische Zahlung verwenden",
+        "noPaymentMethods": "Fügen Sie eine geeignete Zahlungsmethode hinzu, um die automatische Zahlung zu aktivieren.",
         "title": "Zahlungsmethoden & automatische Zahlung",
         "loading": "Zahlungsmethoden werden geladen…",
         "profileUnavailable": "Zahlungsmethoden und Einstellungen für die automatische Zahlung sind für dieses Abrechnungsprofil nicht verfügbar.",
         "cardFallback": "Karte",
         "enrolled": "Die automatische Zahlung ist aktiviert.",
+        "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Fügen Sie diese Zahlungsmethode erneut hinzu und wählen Sie sie dann für die automatische Zahlung aus.",
+        "notCollectingCard": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere und wählen Sie sie dann für die automatische Zahlung aus.",
         "disable": "Automatische Zahlung deaktivieren",
         "consent": "Ich autorisiere wiederkehrende Belastungen dieser Karte für abgeschlossene Rechnungen.",
         "enable": "Automatische Zahlung aktivieren",
@@ -665,7 +679,8 @@
         "notPayable": "Diese Rechnung kann mit diesem Link nicht mehr bezahlt werden. Möglicherweise ist sie bereits bezahlt oder nicht mehr für die Online-Zahlung freigegeben.",
         "unavailable": "Die Zahlungsseite konnte gerade nicht geöffnet werden. Bitte versuchen Sie es in einigen Minuten erneut.",
         "viewInPortal": "Rechnung im Kundenportal ansehen",
-        "contactProvider": "Bitte wenden Sie sich an Ihren Rechnungssteller, um einen neuen Link zu erhalten."
+        "contactProvider": "Bitte wenden Sie sich an Ihren Rechnungssteller, um einen neuen Link zu erhalten.",
+        "paymentPending": "Für diese Rechnung wird bereits eine Bankzahlung verarbeitet."
       },
       "fields": {
         "cardNumber": "Kartennummer",
@@ -745,6 +760,11 @@
           "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
         },
         "loadError": "AlgaPay-Zahlungseinstellungen konnten nicht geladen werden."
+      },
+      "bankSetup": {
+        "pending": "Prüfen Sie Ihre E-Mails von Stripe, um die Verifizierung Ihres Bankkontos abzuschließen.",
+        "verified": "Bankkonto verifiziert und gespeichert.",
+        "unavailable": "Ihr Bankkonto ist für die automatische Zahlung nicht verfügbar. Verifizieren Sie es oder fügen Sie erneut ein Bankkonto hinzu."
       }
     }
   },
@@ -950,6 +970,7 @@
       "title": "Benutzerverwaltung",
       "searchUsers": "Benutzer suchen",
       "addNewUser": "Neuen Benutzer hinzufügen",
+      "newUser": "Neuer Benutzer",
       "addUser": "Benutzer hinzufügen",
       "editUser": "Benutzer bearbeiten",
       "removeUser": "Benutzer entfernen",
@@ -1106,6 +1127,7 @@
       "deleteSharedRequestsNote": "Die Mitglieder sehen die Serviceanfragen der jeweils anderen nicht mehr, sofern keine andere Gruppe sie teilt.",
       "deleteAllRequestsNote": "Die Mitglieder sehen dann nur noch eigene Serviceanfragen und die unterstellter Personen, sofern keine andere Gruppe mehr teilt.",
       "deleteForms": "Serviceanfrage-Formulare für diese Gruppe: {{count}}. Die Gruppe wird daraus entfernt.",
+      "deleteDefault": "Dies ist die Standardgruppe für neue Tickets. Neue Tickets werden danach nicht mehr automatisch mit einer Gruppe geteilt.",
       "deleteTickets": "Mit dieser Gruppe geteilte Tickets: {{count}}. Die Gruppe wird daraus entfernt.",
       "showMembers": "Mitglieder anzeigen",
       "hideMembers": "Mitglieder ausblenden",
@@ -1186,21 +1208,11 @@
     "needsAttention": "Erfordert Aufmerksamkeit ({{count}})",
     "lowPriority": "Niedrige Priorität ({{count}})",
     "filters": {
-      "title": "Benachrichtigungen filtern",
-      "description": "Wählen Sie Kriterien zum Filtern von Benachrichtigungsaktivitäten aus.",
-      "statusLabel": "Status",
-      "unreadOnly": "Nur ungelesene",
-      "showRead": "Gelesene anzeigen",
       "categoryLabel": "Kategorie",
       "allCategories": "Alle Kategorien",
-      "categoryPlaceholder": "Kategorie auswählen...",
       "dateRangeLabel": "Datumsbereich",
       "priorityLabel": "Priorität",
-      "allPriorities": "Alle Prioritäten",
-      "priorityPlaceholder": "Priorität auswählen...",
-      "reset": "Zurücksetzen",
-      "cancel": "Abbrechen",
-      "apply": "Filter anwenden"
+      "allPriorities": "Alle Prioritäten"
     },
     "card": {
       "unread": "Ungelesen",
@@ -1421,6 +1433,8 @@
       "invoiceData": "Kein Zugriff auf Rechnungsdaten",
       "billingData": "Kein Zugriff auf Abrechnungsdaten",
       "settingsUpdate": "Sie haben keine Berechtigung, diese Einstellungen zu ändern.",
+      "settingsRead": "Sie haben keine Berechtigung, diese Einstellungen anzuzeigen.",
+      "mspOnly": "Kundenportal-Hinweise können nur von MSP-Benutzern verwaltet werden.",
       "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment",
       "warrantyReport": "Zugriff verweigert: Der Bericht zum Garantieablauf ist für Ihr Konto nicht aktiviert",
       "auditReport": "Zugriff verweigert: Der Bericht zu Standortinventuren ist für Ihr Konto nicht aktiviert",

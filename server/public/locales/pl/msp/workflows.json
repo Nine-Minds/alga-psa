@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Łącznie",
-      "activeWorkflows": "Aktywne workflow",
       "runCount": "{{count}} uruchomień"
     },
     "filters": {
-      "all": "Wszystkie",
       "allWorkflows": "Wszystkie workflow",
-      "searchLabel": "ID uruchomienia lub klucz korelacji",
       "searchPlaceholder": "Szukaj po ID uruchomienia lub kluczu korelacji",
       "statusLabel": "Status",
       "workflowLabel": "Workflow",
       "versionLabel": "Wersja workflow",
-      "versionPlaceholder": "Dowolna wersja",
-      "fromLabel": "Od",
-      "toLabel": "Do",
       "sortLabel": "Sortuj"
     },
     "actions": {
-      "applyFilters": "Zastosuj filtry",
-      "reset": "Resetuj",
       "viewLatestRun": "Zobacz najnowsze uruchomienie",
       "runNow": "Uruchom teraz",
       "exportCsv": "Eksportuj CSV",
@@ -159,8 +151,6 @@
       "replay": "Powtórz",
       "close": "Zamknij",
       "view": "Zobacz",
-      "apply": "Zastosuj",
-      "reset": "Resetuj",
       "exportCsv": "Eksportuj CSV",
       "loadMore": "Załaduj więcej",
       "exportAuditCsv": "Eksportuj CSV audytu"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Dzienniki uruchomienia",
       "description": "Zdarzenia dziennika operacyjnego dla tego uruchomienia.",
-      "searchLabel": "Szukaj",
       "searchPlaceholder": "Szukaj komunikatu dziennika",
       "levelLabel": "Poziom",
       "empty": "Nie znaleziono wpisów dziennika.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Nazwa zdarzenia",
       "eventNamePlaceholder": "Nazwa zdarzenia…",
       "correlationKeyLabel": "Klucz korelacji",
-      "correlationKeyPlaceholder": "Klucz korelacji…",
-      "statusLabel": "Status",
-      "fromLabel": "Od",
-      "toLabel": "Do",
-      "datePlaceholder": "Dowolna data"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Zastosuj filtry",
-      "reset": "Resetuj",
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
@@ -1479,7 +1463,6 @@
       "modeLabel": "Tryb:",
       "modePinned": "Przypięty",
       "modeInferred": "Wywnioskowany",
-      "close": "Zamknij",
       "loadingSchema": "Ładowanie schematu…",
       "publishedContractSchema": "Opublikowany schemat kontraktu",
       "publishedSnapshot": "Opublikowana migawka schematu.",
@@ -1569,7 +1552,6 @@
       "selectValue": "Wybierz wartość",
       "booleanTrue": "prawda",
       "booleanFalse": "fałsz",
-      "numberPlaceholder": "Liczba",
       "textPlaceholder": "Wartość",
       "removeValue": "Usuń wartość",
       "addValue": "Dodaj wartość",
@@ -1674,7 +1656,8 @@
         "issueRoot": "(ładunek)",
         "openEvent": "Otwórz zdarzenie",
         "loadError": "Nie udało się wczytać pominiętych zdarzeń.",
-        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu."
+        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -3666,7 +3649,6 @@
       "actions": {
         "eventCatalog": "Katalog zdarzeń",
         "newWorkflow": "Nowy workflow",
-        "createFirst": "Utwórz swój pierwszy workflow",
         "retry": "Ponów",
         "resetFilters": "Resetuj"
       },
@@ -3791,10 +3773,9 @@
           "categoryName": "Kategoria · Nazwa",
           "mostActive": "Najaktywniejsze (7 dni)"
         },
-        "apply": "Zastosuj",
-        "clear": "Wyczyść",
         "viewGrid": "Widok siatki",
-        "viewList": "Widok listy"
+        "viewList": "Widok listy",
+        "category": "Kategoria"
       },
       "card": {
         "workflowsCount": "{{count}} workflow",
@@ -3980,7 +3961,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Nie udało się załadować zdarzeń",
         "workflowCreated": "Utworzono workflow",
         "createWorkflowFailed": "Nie udało się utworzyć workflow",
         "detachConfirm": "Odłączyć ten workflow od zdarzenia? Spowoduje to opublikowanie nowej wersji bez wyzwalacza.",

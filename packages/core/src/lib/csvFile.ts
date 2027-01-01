@@ -1,4 +1,4 @@
-import { splitCsvRecords } from './csvParser';
+import { detectDelimitedColumns, splitCsvRecords } from './csvParser';
 import type { CsvDecimalMark } from './csvValues';
 
 /**
@@ -55,6 +55,40 @@ export function csvReadErrorCopy(code: CsvReadErrorCode, detail: CsvReadErrorDet
   return { ...COPY[code], params: detail };
 }
 
+function byteOrderMark([first, second, third]: ArrayLike<number> & Iterable<number>): CsvEncoding | undefined {
+  if (first === 0xef && second === 0xbb && third === 0xbf) return 'utf-8';
+  if (first === 0xff && second === 0xfe) return 'utf-16le';
+  if (first === 0xfe && second === 0xff) return 'utf-16be';
+}
+
+const ENCODING_SAMPLE_BYTES = 4096;
+
+function alternatingNullEncoding(bytes: ArrayLike<number>): CsvEncoding | undefined {
+  const pairs = Math.floor(Math.min(bytes.length, ENCODING_SAMPLE_BYTES) / 2);
+  if (pairs < 2) return;
+  let even = 0;
+  let odd = 0;
+  for (let index = 0; index < pairs * 2; index += 2) {
+    if (bytes[index] === 0) even++;
+    if (bytes[index + 1] === 0) odd++;
+  }
+  if (odd >= pairs * 0.6 && even <= pairs * 0.1) return 'utf-16le';
+  if (even >= pairs * 0.6 && odd <= pairs * 0.1) return 'utf-16be';
+}
+
+/** Decode a spreadsheet upload and report whether its encoding was inferred. */
+export function decodeSpreadsheetBytes(bytes: Uint8Array): { text: string; encoding: CsvEncoding; assumed: boolean } {
+  const marked = byteOrderMark(bytes);
+  const guessed = marked ? undefined : alternatingNullEncoding(bytes);
+  const encoding = marked ?? guessed;
+  if (encoding) return { ...decodeCsvBytes(bytes, encoding), assumed: !marked };
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8', assumed: false };
+  } catch {
+    return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252', assumed: true };
+  }
+}
+
 /** Bytes that stand for nothing in Windows-1252. `TextDecoder` turns them into invisible control characters. */
 const UNDEFINED_IN_WINDOWS_1252 = [0x81, 0x8d, 0x8f, 0x90, 0x9d];
 /** UTF-16 text without a byte order mark is about half zero bytes; a stray one in UTF-8 is harmless. */
@@ -66,21 +100,42 @@ const MAX_ZERO_BYTE_SHARE = 0.1;
  */
 export class CsvEncodingSniffer {
   private head: number[] = [];
-  private marked: CsvEncoding | null = null;
+  private marked?: CsvEncoding;
+  private guessed?: CsvEncoding;
   private validator: TextDecoder | null = null;
   private valid = true;
   private undefinedByte = false;
   private zeroBytes = 0;
   private length = 0;
 
+  constructor(private readonly spreadsheet = false) {}
+
+  get hasLeadingSample(): boolean {
+    return this.validator !== null;
+  }
+
+  get identifiedUnicodeEncoding(): CsvEncoding | undefined {
+    return this.marked ?? this.guessed;
+  }
+
+  get assumed(): boolean {
+    return this.spreadsheet && !this.marked && (this.guessed !== undefined || !this.valid);
+  }
+
+  /** Once known, later bytes cannot change the spreadsheet encoding. */
+  get settledSpreadsheetEncoding(): CsvEncoding | undefined {
+    if (this.spreadsheet) return this.identifiedUnicodeEncoding ?? (this.valid ? undefined : 'windows-1252');
+  }
+
   push(chunk: Uint8Array): void {
     if (chunk.length === 0) return;
     if (!this.validator) {
-      // The mark can be split over the first pieces, so wait for three bytes.
-      const missing = 3 - this.head.length;
+      // Collect enough bytes for a split BOM or the spreadsheet encoding sample.
+      const sampleSize = this.spreadsheet ? ENCODING_SAMPLE_BYTES : 3;
+      const missing = sampleSize - this.head.length;
       this.head.push(...chunk.subarray(0, missing));
       chunk = chunk.subarray(missing);
-      if (this.head.length < 3) return;
+      if (this.head.length < sampleSize) return;
       this.start();
     }
     this.check(chunk);
@@ -88,6 +143,8 @@ export class CsvEncodingSniffer {
 
   finish(): CsvEncoding {
     if (!this.validator) this.start();
+    const settled = this.settledSpreadsheetEncoding;
+    if (settled) return settled;
     if (this.valid) {
       try {
         this.validator!.decode();
@@ -95,6 +152,7 @@ export class CsvEncodingSniffer {
         this.valid = false;
       }
     }
+    if (this.spreadsheet) return this.settledSpreadsheetEncoding ?? 'utf-8';
     if (this.marked) {
       if (!this.valid) throw new CsvReadError('encoding');
       return this.marked;
@@ -108,11 +166,9 @@ export class CsvEncodingSniffer {
   }
 
   private start(): void {
-    const [first, second, third] = this.head;
-    if (first === 0xef && second === 0xbb && third === 0xbf) this.marked = 'utf-8';
-    else if (first === 0xff && second === 0xfe) this.marked = 'utf-16le';
-    else if (first === 0xfe && second === 0xff) this.marked = 'utf-16be';
-    this.validator = new TextDecoder(this.marked ?? 'utf-8', { fatal: true });
+    this.marked = byteOrderMark(this.head);
+    if (this.spreadsheet && !this.marked) this.guessed = alternatingNullEncoding(this.head);
+    this.validator = new TextDecoder(this.marked ?? this.guessed ?? 'utf-8', { fatal: true });
     this.check(Uint8Array.from(this.head));
   }
 
@@ -124,7 +180,7 @@ export class CsvEncodingSniffer {
         this.valid = false;
       }
     }
-    if (this.marked) return;
+    if (this.marked || this.spreadsheet) return;
     this.length += chunk.length;
     for (let i = 0; i < chunk.length; i++) {
       const byte = chunk[i];
@@ -164,66 +220,8 @@ export function decodeCsvBytes(source: ArrayBuffer | Uint8Array, encoding?: CsvE
   return { text: decoder.decode(bytes) + decoder.decode(), encoding: used };
 }
 
-const SAMPLED_RECORDS = 50;
-
-/**
- * The separator that splits the header row, and splits most of the first rows into as many cells as the header has.
- * Separators inside quotes do not count. A file with one column, or one that leaves the choice open, reads as commas.
- */
-export function detectCsvDelimiter(
-  text: string,
-  candidates: readonly CsvDelimiter[] = CSV_DELIMITERS,
-): CsvDelimiter {
-  const lineEnd = text.includes('\n') ? '\n' : '\r'; // Excel for Mac can end its rows with a lone carriage return
-  const records: number[][] = [];
-  let counts = candidates.map(() => 0);
-  let hasContent = false;
-  let insideQuotes = false;
-  let atCellStart = true;
-  const finishRecord = () => {
-    if (hasContent) records.push(counts);
-    counts = candidates.map(() => 0);
-    hasContent = false;
-    atCellStart = true;
-  };
-  for (let i = 0; i < text.length && records.length < SAMPLED_RECORDS; i++) {
-    const char = text[i];
-    if (insideQuotes) {
-      if (char === '"') {
-        if (text[i + 1] === '"') i++;
-        else insideQuotes = false;
-      }
-      continue;
-    }
-    if (char === lineEnd) {
-      finishRecord();
-      continue;
-    }
-    const candidate = candidates.indexOf(char as CsvDelimiter);
-    if (candidate >= 0) {
-      counts[candidate]++;
-      atCellStart = true;
-    } else if (char === '"' && atCellStart) {
-      insideQuotes = true;
-      hasContent = true;
-      atCellStart = false;
-    } else if (char.trim()) {
-      hasContent = true;
-      atCellStart = false;
-    }
-  }
-  // The text may stop in the middle of a record, which then says nothing. A header row alone still does.
-  if (records.length === 0) finishRecord();
-
-  const [header] = records;
-  let best = { delimiter: ',' as CsvDelimiter, share: 0, columns: 0 };
-  for (const [index, delimiter] of candidates.entries()) {
-    const columns = header?.[index] ?? 0;
-    if (columns === 0) continue;
-    const share = records.filter((record) => record[index] === columns).length / records.length;
-    if (share > best.share || (share === best.share && columns > best.columns)) best = { delimiter, share, columns };
-  }
-  return best.delimiter;
+export function detectCsvDelimiter(text: string, candidates: readonly CsvDelimiter[] = CSV_DELIMITERS): CsvDelimiter {
+  return detectDelimitedColumns(text, candidates, true);
 }
 
 /** Excel saves semicolons where the comma is the decimal mark. */
@@ -252,13 +250,20 @@ export interface ReadCsvFileOptions {
   /** What the user chose instead of the detected format. */
   format?: Partial<CsvFormat>;
   literalInnerQuotes?: boolean;
+  decode?: typeof decodeSpreadsheetBytes;
 }
 
 /** Reads a whole file. Throws a `CsvReadError` when there is nothing to read rows from. */
 export function readCsvFile(source: ArrayBuffer | Uint8Array, options: ReadCsvFileOptions = {}): CsvFileContents {
   const chosen = options.format ?? {};
-  const decoded = decodeCsvBytes(source, chosen.encoding);
+  const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
+  const decoded = options.decode && !chosen.encoding ? options.decode(bytes) : decodeCsvBytes(bytes, chosen.encoding);
   const { encoding } = decoded;
+  // These bytes have no printable Windows-1252 character. Keep the list
+  // importer's existing error for malformed input even with the new decoder.
+  if (options.decode && encoding === 'windows-1252' && /[\u0081\u008D\u008F\u0090\u009D]/.test(decoded.text)) {
+    throw new CsvReadError('encoding');
+  }
   // Excel for Mac can end its rows with a lone carriage return.
   const text = decoded.text.includes('\n') ? decoded.text : decoded.text.replaceAll('\r', '\n');
   if (!text.trim()) throw new CsvReadError('empty');
@@ -277,7 +282,7 @@ export function readCsvFile(source: ArrayBuffer | Uint8Array, options: ReadCsvFi
     rowNumbers: [],
     unevenRows: [],
     format: { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) },
-    detected: { encoding: chosen.encoding ? detectedEncoding(source, encoding) : encoding, delimiter: detectedDelimiter },
+    detected: { encoding: chosen.encoding ? detectedEncoding(bytes, encoding, options.decode) : encoding, delimiter: detectedDelimiter },
   };
   for (let index = 1; index < records.length; index++) {
     const cells = records[index];
@@ -291,9 +296,13 @@ export function readCsvFile(source: ArrayBuffer | Uint8Array, options: ReadCsvFi
   return contents;
 }
 
-function detectedEncoding(source: ArrayBuffer | Uint8Array, fallback: CsvEncoding): CsvEncoding {
+function detectedEncoding(
+  source: Uint8Array,
+  fallback: CsvEncoding,
+  decode: (bytes: Uint8Array) => { encoding: CsvEncoding } = decodeCsvBytes,
+): CsvEncoding {
   try {
-    return decodeCsvBytes(source).encoding;
+    return decode(source).encoding;
   } catch {
     return fallback;
   }

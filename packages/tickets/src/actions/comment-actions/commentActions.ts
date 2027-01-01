@@ -40,6 +40,7 @@ import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../..
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
 import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
+import { deleteConversationMessageFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
@@ -427,8 +428,17 @@ export const createComment = withAuth(async (
         });
       }
 
-      // Update ticket response state based on comment (F005-F008)
+      // A scheduled public comment is not a client reply until publication.
+      // Reopening a bundle master here would make its deferred visibility
+      // observable through ticket state before the scheduled instant.
+      // Run before applyCommentResponseState so a freshly reopened sync_updates
+      // master receives awaiting_internal.
       const isScheduled = comment.publish_state === 'scheduled';
+      if (!isScheduled && !comment.is_internal && comment.ticket_id && commentTenant) {
+        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id, comment.user_id ?? null);
+      }
+
+      // Update ticket response state based on comment (F005-F008)
       if (!isScheduled && comment.ticket_id && commentTenant) {
         const { previousState, newState } = await applyCommentResponseState(trx, {
           tenant: commentTenant,
@@ -572,13 +582,6 @@ export const createComment = withAuth(async (
             .where({ comment_id: commentId, publish_state: 'scheduled' })
             .update({ schedule_job_id: scheduled.jobId });
         }, `schedule comment publication ${commentId}`);
-      }
-
-      // A scheduled public comment is not a client reply until publication.
-      // Reopening a bundle master here would make its deferred visibility
-      // observable through ticket state before the scheduled instant.
-      if (!isScheduled && !comment.is_internal && commentTenant) {
-        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id!, comment.user_id ?? null);
       }
 
       // Write a unified activity row so the timeline interleaves the comment
@@ -978,6 +981,7 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
   const { knex: db } = await createTenantKnex();
   const tenant = _ctx?.tenant;
   try {
+    let storedFileRemovals: string[] = [];
     const deletedTicketId = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!tenant) {
         throw new Error('Tenant is required to delete comment');
@@ -997,6 +1001,9 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
         .delete();
 
       if (!nativeComment) {
+        // A deleted message takes its files with it, whether or not a tombstone stays for replies.
+        storedFileRemovals = await deleteConversationMessageFileRows(trx, tenant,
+          { ticketId: existingComment.ticket_id!, commentId: id });
         await Comment.deleteRecord(trx, tenant, existingComment, { withdrawNativeAttachments: false });
         return null;
       }
@@ -1022,6 +1029,8 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
 
       return existingComment?.ticket_id ?? null;
     });
+
+    if (tenant) await removeDeletedConversationFiles(db, tenant, storedFileRemovals);
 
     if (tenant && deletedTicketId) {
       try {

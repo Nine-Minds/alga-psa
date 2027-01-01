@@ -23,12 +23,21 @@ export interface ContactGroupUsage {
   serviceRequests: Array<{ definition_id: string; name: string; leftWithoutAudience: boolean }>;
   /** Tickets shared with the group, open and closed. */
   ticketCount: number;
+  /** New tickets of the client start with this group; after the delete they start without one. */
+  isClientDefault: boolean;
+}
+
+/** Whether deleting the group changes anything beyond the group itself, so the caller has to confirm it. */
+export function isContactGroupInUse(usage: ContactGroupUsage): boolean {
+  return usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0
+    || usage.ticketCount > 0 || usage.isClientDefault;
 }
 
 export interface ContactGroupRemoval {
   contactIds: string[];
   serviceRequestDefinitionIds: string[];
   clearedTicketCount: number;
+  wasClientDefault: boolean;
 }
 
 const isNobody = (audience: PredicateGroup): boolean => audience.join === 'or' && audience.clauses.length === 0;
@@ -61,7 +70,7 @@ export async function readContactGroupUsage(
 ): Promise<ContactGroupUsage | null> {
   const group = await table(trx, tenant, 'client_portal_visibility_groups')
     .where({ group_id: groupId })
-    .first('client_id', 'limits_portal_visibility', 'service_request_scope');
+    .first('client_id', 'limits_portal_visibility', 'service_request_scope', 'is_client_default');
   if (!group) return null;
 
   const clientMembersQuery = () => trx('contacts')
@@ -93,6 +102,7 @@ export async function readContactGroupUsage(
       leftWithoutAudience: isNobody(removePredicateValue(audience, GROUP_PATH, groupId)),
     })),
     ticketCount: Number(tickets[0].count),
+    isClientDefault: group.is_client_default === true,
   };
 }
 
@@ -104,7 +114,7 @@ export async function removeContactGroup(
   const group = await table(trx, tenant, 'client_portal_visibility_groups')
     .where({ group_id: groupId })
     .forUpdate()
-    .first('group_id');
+    .first('group_id', 'is_client_default');
   if (!group) return null;
 
   const now = new Date().toISOString();
@@ -141,6 +151,7 @@ export async function removeContactGroup(
     contactIds: removedMembers.map((member) => member.contact_name_id),
     serviceRequestDefinitionIds: definitions.map((definition) => definition.definition_id),
     clearedTicketCount,
+    wasClientDefault: group.is_client_default === true,
   };
 }
 

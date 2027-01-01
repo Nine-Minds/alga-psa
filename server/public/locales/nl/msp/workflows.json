@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Totaal",
-      "activeWorkflows": "Actieve workflows",
       "runCount": "{{count}} uitvoeringen"
     },
     "filters": {
-      "all": "Alle",
       "allWorkflows": "Alle workflows",
-      "searchLabel": "Uitvoerings-ID of correlatiesleutel",
       "searchPlaceholder": "Zoeken op uitvoerings-ID of correlatiesleutel",
       "statusLabel": "Status",
       "workflowLabel": "Workflow",
       "versionLabel": "Workflowversie",
-      "versionPlaceholder": "Elke versie",
-      "fromLabel": "Van",
-      "toLabel": "Tot",
       "sortLabel": "Sorteren"
     },
     "actions": {
-      "applyFilters": "Filters toepassen",
-      "reset": "Resetten",
       "viewLatestRun": "Laatste uitvoering bekijken",
       "runNow": "Nu uitvoeren",
       "exportCsv": "CSV exporteren",
@@ -159,8 +151,6 @@
       "replay": "Opnieuw afspelen",
       "close": "Sluiten",
       "view": "Bekijken",
-      "apply": "Toepassen",
-      "reset": "Resetten",
       "exportCsv": "CSV exporteren",
       "loadMore": "Meer laden",
       "exportAuditCsv": "Audit als CSV exporteren"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Uitvoeringslogboeken",
       "description": "Operationele loggebeurtenissen voor deze uitvoering.",
-      "searchLabel": "Zoeken",
       "searchPlaceholder": "Logberichten doorzoeken",
       "levelLabel": "Niveau",
       "empty": "Geen logvermeldingen gevonden.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Gebeurtenisnaam",
       "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "Correlatiesleutel…",
-      "statusLabel": "Status",
-      "fromLabel": "Van",
-      "toLabel": "Tot",
-      "datePlaceholder": "Elke datum"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Filters toepassen",
-      "reset": "Resetten",
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
@@ -1479,7 +1463,6 @@
       "modeLabel": "Modus:",
       "modePinned": "Vastgezet",
       "modeInferred": "Afgeleid",
-      "close": "Sluiten",
       "loadingSchema": "Schema laden…",
       "publishedContractSchema": "Gepubliceerd contractschema",
       "publishedSnapshot": "Momentopname van het gepubliceerde schema.",
@@ -1569,7 +1552,6 @@
       "selectValue": "Selecteer een waarde",
       "booleanTrue": "waar",
       "booleanFalse": "onwaar",
-      "numberPlaceholder": "Getal",
       "textPlaceholder": "Waarde",
       "removeValue": "Waarde verwijderen",
       "addValue": "Waarde toevoegen",
@@ -1674,7 +1656,8 @@
         "issueRoot": "(inhoud)",
         "openEvent": "Gebeurtenis openen",
         "loadError": "Overgeslagen gebeurtenissen laden mislukt.",
-        "empty": "Geen overgeslagen gebeurtenissen in deze periode."
+        "empty": "Geen overgeslagen gebeurtenissen in deze periode.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3656,7 +3639,6 @@
       "actions": {
         "eventCatalog": "Gebeurteniscatalogus",
         "newWorkflow": "Nieuwe workflow",
-        "createFirst": "Maak uw eerste workflow",
         "retry": "Opnieuw proberen",
         "resetFilters": "Resetten"
       },
@@ -3781,10 +3763,9 @@
           "categoryName": "Categorie · Naam",
           "mostActive": "Meest actief (7 d)"
         },
-        "apply": "Toepassen",
-        "clear": "Wissen",
         "viewGrid": "Rasterweergave",
-        "viewList": "Lijstweergave"
+        "viewList": "Lijstweergave",
+        "category": "Categorie"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",
@@ -3970,7 +3951,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Gebeurtenissen konden niet worden geladen",
         "workflowCreated": "Workflow gemaakt",
         "createWorkflowFailed": "Workflow kon niet worden gemaakt",
         "detachConfirm": "Deze workflow loskoppelen van de gebeurtenis? Hiermee wordt een nieuwe versie gepubliceerd zonder de trigger.",

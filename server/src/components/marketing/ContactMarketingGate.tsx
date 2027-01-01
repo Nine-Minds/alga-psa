@@ -15,7 +15,7 @@ export function ContactMarketingGate({ contactId }: { contactId: string }): Reac
   const enabled = typeof flag === 'boolean' ? flag : flag?.enabled ?? false;
   if (!enabled) return null;
   return (
-    <div className="mt-4">
+    <div className="mt-block">
       <ContactMarketingSection contactId={contactId} />
     </div>
   );

@@ -19,7 +19,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { ListCard, ListPage, ListToolbarRow, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { ListCard, ListPage, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import {
   AlertTriangle,
@@ -37,6 +37,11 @@ import type {
   MarketplaceReconciliationIssueView,
   MarketplaceResolvedTargetKind,
 } from '@enterprise/lib/integrations/marketplace';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+
+const NO_ISSUES: MarketplaceReconciliationIssueView[] = [];
 
 interface IssueQueueApiResponse {
   success: boolean;
@@ -257,10 +262,48 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const [queue, setQueue] = useState<MarketplaceBillingIssueQueueView | null>(null);
   const [canMutate, setCanMutate] = useState(false);
 
-  // Filters
-  const [statusFilter, setStatusFilter] = useState<'active' | 'open' | 'acknowledged' | 'resolved' | 'all'>('active');
-  const [severityFilter, setSeverityFilter] = useState<'all' | 'blocking' | 'warning'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const list = useListController({
+    id: 'marketplace-issues',
+    search: {
+      placeholder: t('marketplaceIssues.filters.searchPlaceholder', {
+        defaultValue: 'Search by client, contract, product, or subject...',
+      }),
+    },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('marketplaceIssues.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'active',
+        options: [
+          { value: 'active', label: t('marketplaceIssues.filters.openAndAcknowledged', { defaultValue: 'Open & acknowledged' }) },
+          { value: 'open', label: t('marketplaceIssues.filters.openOnly', { defaultValue: 'Open only' }) },
+          { value: 'acknowledged', label: t('marketplaceIssues.filters.acknowledgedOnly', { defaultValue: 'Acknowledged only' }) },
+          { value: 'resolved', label: t('marketplaceIssues.filters.resolvedOnly', { defaultValue: 'Resolved only' }) },
+          { value: 'all', label: t('marketplaceIssues.filters.allStatuses', { defaultValue: 'All statuses' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'severity',
+        name: t('marketplaceIssues.filters.severity', { defaultValue: 'Severity' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('marketplaceIssues.filters.allSeverities', { defaultValue: 'All severities' }) },
+          { value: 'blocking', label: t('marketplaceIssues.filters.blockingHolds', { defaultValue: 'Blocking holds' }) },
+          { value: 'warning', label: t('marketplaceIssues.filters.warnings', { defaultValue: 'Warnings' }) },
+        ],
+      }),
+    ],
+    // The server answers for the status and the severity, the search looks through what it sent.
+    rows: queue?.issues ?? NO_ISSUES,
+    match: (issue, { search }) => {
+      const term = search.trim().toLowerCase();
+      return !term || [issue.clientName, issue.contractName, issue.serviceName, issue.summary, issue.issueCode]
+        .some((text) => text.toLowerCase().includes(term));
+    },
+    address: { prefix: 'marketplace.' },
+  });
+  const { search: searchQuery, values: { status: statusFilter, severity: severityFilter } } = list.query;
+  const filteredIssues = list.rows;
 
   // Issue detail / history drawer-card
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
@@ -599,20 +642,6 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
     }
   };
 
-  const filteredIssues = useMemo(() => {
-    const list = queue?.issues ?? [];
-    const term = searchQuery.trim().toLowerCase();
-    if (!term) return list;
-    return list.filter(
-      (i) =>
-        i.clientName.toLowerCase().includes(term) ||
-        i.contractName.toLowerCase().includes(term) ||
-        i.serviceName.toLowerCase().includes(term) ||
-        i.summary.toLowerCase().includes(term) ||
-        i.issueCode.toLowerCase().includes(term)
-    );
-  }, [queue?.issues, searchQuery]);
-
   const filteredReviews = useMemo(() => {
     const list = queue?.mappingReviews ?? [];
     const term = searchQuery.trim().toLowerCase();
@@ -628,7 +657,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   if (loading && !queue) {
     return (
       <Card id="marketplace-billing-issues-loading">
-        <CardContent className="py-8">
+        <CardContent className="p-empty">
           <div className="flex flex-col items-center justify-center gap-2">
             <Spinner size="md" />
             <span className="text-sm text-muted-foreground">
@@ -657,7 +686,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           onClick={() => void loadQueue()}
           disabled={loading}
         >
-          <RefreshCw className="mr-2 h-4 w-4" />
+          <RefreshCw className="mr-toolbar h-4 w-4" />
           {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </PageHeaderActions>
@@ -739,70 +768,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <div className="min-w-[200px] flex-1">
-              <Input
-                id="marketplace-issues-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('marketplaceIssues.filters.searchPlaceholder', {
-                  defaultValue: 'Search by client, contract, product, or subject...',
-                })}
-              />
-            </div>
-            <select
-              id="marketplace-issues-status-filter"
-              aria-label={t('marketplaceIssues.filters.statusLabel', {
-                defaultValue: 'Issue status filter',
-              })}
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as 'active' | 'open' | 'acknowledged' | 'resolved' | 'all'
-                )
-              }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-            >
-              <option value="active">
-                {t('marketplaceIssues.filters.openAndAcknowledged', {
-                  defaultValue: 'Open & acknowledged',
-                })}
-              </option>
-              <option value="open">
-                {t('marketplaceIssues.filters.openOnly', { defaultValue: 'Open only' })}
-              </option>
-              <option value="acknowledged">
-                {t('marketplaceIssues.filters.acknowledgedOnly', { defaultValue: 'Acknowledged only' })}
-              </option>
-              <option value="resolved">
-                {t('marketplaceIssues.filters.resolvedOnly', { defaultValue: 'Resolved only' })}
-              </option>
-              <option value="all">
-                {t('marketplaceIssues.filters.allStatuses', { defaultValue: 'All statuses' })}
-              </option>
-            </select>
-            <select
-              id="marketplace-issues-severity-filter"
-              aria-label={t('marketplaceIssues.filters.severityLabel', {
-                defaultValue: 'Issue severity filter',
-              })}
-              value={severityFilter}
-              onChange={(e) =>
-                setSeverityFilter(e.target.value as 'all' | 'blocking' | 'warning')
-              }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-            >
-              <option value="all">
-                {t('marketplaceIssues.filters.allSeverities', { defaultValue: 'All severities' })}
-              </option>
-              <option value="blocking">
-                {t('marketplaceIssues.filters.blockingHolds', { defaultValue: 'Blocking holds' })}
-              </option>
-              <option value="warning">
-                {t('marketplaceIssues.filters.warnings', { defaultValue: 'Warnings' })}
-              </option>
-            </select>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
       </ListCard>
 
@@ -1514,7 +1480,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-reason-cancel-button"
               type="button"
@@ -1547,7 +1513,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="mt-2 space-y-4">
+          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="space-y-field">
             {reasonDialog?.mode === 'acknowledge' && (
               <Alert id="marketplace-acknowledge-hold-warning">
                 <AlertDescription>
@@ -1557,7 +1523,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-reason-textarea">
                 {t('marketplaceIssues.reasonDialog.reasonLabel', { defaultValue: 'Reason (required)' })}
               </Label>
@@ -1606,7 +1572,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-map-cancel-button"
               type="button"
@@ -1635,11 +1601,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="mt-2 space-y-4">
+          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="space-y-field">
             {(mapDialog?.review ||
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor="marketplace-map-target-kind">
                   {t('marketplaceIssues.mapDialog.targetTypeLabel', {
                     defaultValue: 'Mapping target type',
@@ -1692,7 +1658,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
             )}
 
             {mapTargetKind !== 'shared_pool' && (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor="marketplace-map-target-select">
                   {mapTargetKind === 'client'
                     ? t('marketplaceIssues.mapDialog.targetClient', { defaultValue: 'Target client' })
@@ -1737,7 +1703,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-map-note-textarea">
                 {t('marketplaceIssues.mapDialog.noteLabel', {
                   defaultValue: 'Resolution note (optional)',

@@ -7,10 +7,11 @@ vi.mock('../../../../lib/actions/integrations/xcitiumActions', () => ({ listXcit
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (_key: string, options: any = {}) => String(options.count === 1 ? options.defaultValue_one ?? options.defaultValue : options.defaultValue)
     .replace(/\{\{(\w+)\}\}/g, (_match, key) => String(options[key] ?? ''));
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatDate: String }) };
 });
 vi.mock('@alga-psa/ui/hooks/useClientNames', () => ({ useClientNames: () => ({ clients: { 'client-a': { client_name: 'Alga client' } } }) }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('next/link', () => ({ default: (props: any) => <a {...props} /> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant: _v, size: _s, ...props }: any) => <button {...props} /> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: ({ containerClassName: _c, ...props }: any) => <input {...props} /> }));

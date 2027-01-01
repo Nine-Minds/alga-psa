@@ -372,7 +372,6 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
     expectSourceHasKeys(source, [
       'overview.filters.searchPlaceholder',
       'overview.filters.type.allTypes',
-      'common.actions.reset',
       'overview.loading',
       'overview.toast.contractLinePresetDeletedSuccessfully',
       'overview.errors.failedToFetchContractLinePresets',

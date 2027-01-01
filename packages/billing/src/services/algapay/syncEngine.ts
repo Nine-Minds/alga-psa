@@ -1,3 +1,5 @@
+import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
+import { prepareAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import logger from '@alga-psa/core/logger';
 import {
   AlgaPayAuthError,
@@ -423,6 +425,7 @@ export class AlgaPaySyncEngine {
         now,
         limit: batchLimit,
         leaseCutoff,
+        lastWhenTiedOperations: this.registry.listCommandOperationsByCategory('read_reconcile'),
         ...(options.operations ? { operations: options.operations } : {}),
       }),
     );
@@ -758,6 +761,7 @@ export class AlgaPaySyncEngine {
           client,
           route,
           store: this.deps.store,
+          referenceConfig: this.deps.config,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
         };
@@ -1359,6 +1363,9 @@ export class AlgaPaySyncEngine {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
     const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && events.some(event =>
+      event.type === 'refund.succeeded' && this.registry.resolveEventHandler(event.type))
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
     const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1440,6 +1447,7 @@ export class AlgaPaySyncEngine {
             clock: this.clock,
             rootKnex: this.deps.store.rootKnex,
             collectionEnabled,
+            accountingConnections,
             externalReferenceResolver: this.deps.externalReferenceResolver,
             onAfterCommit: (callback) => {
               afterCommitCallbacks.push(callback);
@@ -1647,6 +1655,9 @@ export class AlgaPaySyncEngine {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
     const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && snapshot.reversals.some(reversal =>
+      reversal.kind === 'refund' && reversal.status.trim().toLowerCase() === 'succeeded')
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
     const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1690,6 +1701,7 @@ export class AlgaPaySyncEngine {
           recordDiscrepancy,
           rootKnex: this.deps.store.rootKnex,
           collectionEnabled,
+          accountingConnections,
           externalReferenceResolver: this.deps.externalReferenceResolver,
           onAfterCommit: (callback) => {
             afterCommitCallbacks.push(callback);
@@ -1770,7 +1782,31 @@ export class AlgaPaySyncEngine {
     const duplicateRequestIds = new Set<string>();
     const duplicateExternalRefs = new Set<string>();
 
+    const retiredRequests = new Map(delegations.flatMap(d =>
+      (d.coordination_state?.repayment_retired_request_ids ?? []).map(requestId => [requestId, d] as const)));
     for (const req of openRequests) {
+      const retiredOwner = retiredRequests.get(req.request_id);
+      if (retiredOwner) {
+        if (req.state !== 'paid' && req.state !== 'withdrawn') {
+          const updated = await tx.updateDelegationReconciliation(tenant, connectionId, retiredOwner.delegation_id, {
+            hosted_url: null,
+            coordination_state: {
+              ...retiredOwner.coordination_state,
+              reconciliation_required: true,
+              pending_action: 'reconciliation_required',
+              blocked_reason: 'retired_repayment_request_reopened',
+            },
+          });
+          Object.assign(retiredOwner, updated);
+          await tx.insertCommand(tenant, {
+            connectionId, delegationId: retiredOwner.delegation_id,
+            operation: ALGAPAY_WITHDRAW_RETIRED_REPAYMENT,
+            idempotencyKey: `retired-repayment:${req.request_id}:r${req.revision}`,
+            payload: { request_id: req.request_id },
+          });
+        }
+        continue;
+      }
       if (byRequestId.has(req.request_id)) {
         duplicateRequestIds.add(req.request_id);
         recordDiscrepancy({

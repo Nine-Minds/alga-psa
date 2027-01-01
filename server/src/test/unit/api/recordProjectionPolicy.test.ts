@@ -10,6 +10,8 @@ import {
   QUOTE_CONVERSION_PREVIEW_ITEM_SOURCE,
   QUOTE_LINE_RECORD_SOURCE,
   QUOTE_RECORD_SOURCE,
+  QUOTE_RENDER_RECORD_SOURCE,
+  quoteRenderRecordSource,
   PROJECT_RECORD_SOURCE,
   PROJECT_TASK_COMMENT_SEARCH_SOURCE,
   PROJECT_TASK_RECORD_SOURCE,
@@ -48,6 +50,75 @@ describe('source-aware record projection policy', () => {
     expect(policy.project(author, TICKET_COMMENT_SOURCE)).toEqual(author);
     expect(policy.readable('created_by', TICKET_COMMENT_SOURCE)).toBe(true);
   });
+  it.each(['activities', 'quote_activities'] as const)('projects copied delivery and status details in %s', key => {
+    const recipient = 'recipient@example.test';
+    const record = {
+      quote_id: 'quote-1',
+      email_delivery: { sent: [recipient], failed: [] },
+      [key]: [{
+        activity_id: 'activity-1', activity_type: 'approved',
+        description: `Quote changed from draft to approved and was emailed to ${recipient}`,
+        metadata: {
+          previous_status: 'draft', next_status: 'approved',
+          recipients: [recipient], deliveries: [{ error: `Refused ${recipient}` }],
+          recipient, recipient_email: recipient, email: recipient, error: `Refused ${recipient}`,
+          comment: 'Visible approval comment',
+        },
+      }],
+    };
+    expect(createRecordProjectionPolicy([], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE)).toEqual(record);
+
+    const deliveryHidden = createRecordProjectionPolicy(
+      [`quotes.${key}.metadata.deliveries`], QUOTE_RECORD_SOURCE,
+    ).project(record, QUOTE_RECORD_SOURCE);
+    expect(deliveryHidden?.[key]).toMatchObject([{ description: null }]);
+    expect(deliveryHidden?.[key]?.[0].metadata).not.toHaveProperty('deliveries');
+
+    for (const [restriction, hidden, retained] of [
+      ['fields.values.clients.billing_email', recipient, 'draft'],
+      ['fields.billing.status', 'approved', recipient],
+      ...['recipients', 'values.recipients', 'quotes.recipients', 'billing.recipients']
+        .map(alias => [alias, recipient, 'draft']),
+    ]) {
+      const serialized = JSON.stringify(
+        createRecordProjectionPolicy([restriction], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE),
+      );
+      expect(serialized).not.toContain(hidden);
+      expect(serialized).toContain(retained);
+      expect(serialized).toContain('Visible approval comment');
+    }
+  });
+
+  it.each(['fields.values.clients.billing_email', 'client_locations.email'])(
+    'protects legacy quote render snapshots without email provenance under %s', (restriction) => {
+      const email = 'legacy-quote@example.test';
+      const record = {
+        quote_id: 'quote-1',
+        client: { name: 'Visible client', email },
+        acceptance: { signer_email: email },
+      };
+      expect(createRecordProjectionPolicy([], QUOTE_RECORD_SOURCE).project(record, QUOTE_RENDER_RECORD_SOURCE))
+        .toEqual(record);
+      const serialized = JSON.stringify(
+        createRecordProjectionPolicy([restriction], QUOTE_RECORD_SOURCE).project(record, QUOTE_RENDER_RECORD_SOURCE),
+      );
+      expect(serialized).not.toContain(email);
+      expect(serialized).toContain('Visible client');
+    },
+  );
+
+  it.each(['client', 'contact'] as const)('isolates an explicit nested %s email redaction', (party) => {
+    const source = quoteRenderRecordSource('billing');
+    const client = { email: 'visible-client@example.test' };
+    const contact = { email: 'visible-contact@example.test' };
+    const record = { client, contact };
+    const serialized = JSON.stringify(
+      createRecordProjectionPolicy([`quotes.${party}.email`], QUOTE_RECORD_SOURCE).project(record, source),
+    );
+    expect(serialized).not.toContain(record[party].email);
+    expect(serialized).toContain(record[party === 'client' ? 'contact' : 'client'].email);
+  });
+
   it('uses the same field decision for detached lines, preview lines and predicates', () => {
     const policy = createRecordProjectionPolicy(['values.items.unit_price'], QUOTE_RECORD_SOURCE);
     const line = { quote_item_id: 'line-1', description: 'Visible line', unit_price: 4938, total_price: 4938 };

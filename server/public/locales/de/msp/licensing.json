@@ -296,6 +296,10 @@
         "title": "Sie nutzen jetzt die kostenlose Edition",
         "description": "Ihr Pro-Abonnement ist beendet. Ihre Daten bleiben erhalten, und die Pro-Funktionen werden mit einem neuen Abonnement wieder aktiviert.",
         "badge": "Kostenlose Edition"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Die gespeicherte Lizenz gehört zu einer anderen Registrierung",
+        "description": "Ihre Pro-Testversion läuft noch bis zum {{date}}, die gespeicherte Lizenz greift danach jedoch nicht. Aktivieren Sie vor dem Ende der Testversion die richtige Lizenz, um Pro zu behalten."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen.",
       "subscriptionEndedPaymentFailed": "Pro wurde beendet — Zahlung fehlgeschlagen. Ihre Appliance nutzt Essentials.",
       "resubscribeAt": "Erneut abonnieren unter {{url}}.",
-      "resubscribeToRestore": "Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen."
+      "resubscribeToRestore": "Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",
+      "claimCodeTenantMismatch": "Dieser Aktivierungscode gehört zu einer anderen Registrierung. An dieser Appliance wurde daher nichts geändert. Öffnen Sie im Lizenzportal die Registrierung dieser Appliance und stellen Sie dort einen Aktivierungscode aus. Wenn Pro unter der anderen Registrierung gekauft wurde, wenden Sie sich zur Übertragung an den Support von Nine Minds.",
+      "installCodeNotActivation": "Dies ist ein Installationscode, kein Aktivierungscode. Es wurde daher nichts aktiviert. Nach dem Kauf von Pro erhalten Sie im Lizenzportal einen Aktivierungscode, den Sie hier eingeben können.",
+      "claimCodeSuperseded": "Dieser Aktivierungscode wurde durch einen neueren ersetzt. Verwenden Sie den neuesten Code aus dem Lizenzportal.",
+      "claimCodeInvalid": "Ungültiger Aktivierungscode. Prüfen Sie den Code und versuchen Sie es erneut.",
+      "claimCodeExpired": "Dieser Aktivierungscode ist abgelaufen. Fordern Sie im Lizenzportal einen neuen an.",
+      "claimCodeConsumed": "Dieser Aktivierungscode wurde bereits verwendet.",
+      "claimCodeLicenseUnusable": "Der Lizenzdienst hat eine Lizenz zurückgegeben, die auf dieser Appliance nicht verwendet werden kann. Es wurde daher nichts geändert. Wenden Sie sich an den Support von Nine Minds.",
+      "licenseServiceUnavailable": "Der Lizenzdienst ist derzeit nicht verfügbar. Versuchen Sie es in Kürze erneut.",
+      "claimCodeRejected": "Die Registrierung ist fehlgeschlagen. Prüfen Sie den Aktivierungscode und versuchen Sie es erneut.",
+      "otherRegistrationEnded": "Das beendete Pro-Abonnement gehört zu einer anderen Registrierung, nicht zu dieser Appliance.",
+      "trialNotAffected": "Ihre Pro-Testversion ist davon nicht betroffen und läuft noch bis zum {{date}}.",
+      "activateCorrectLicense": "Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
+      "licenseServiceUnreachable": "Diese Appliance konnte den Lizenzdienst nicht erreichen. Prüfen Sie die Internetverbindung der Appliance und versuchen Sie es erneut."
     },
     "lapse": {
       "lapsedTitle": "Sie nutzen jetzt die kostenlose Edition. Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",
@@ -657,7 +674,6 @@
       "client": "Kunde",
       "empty": "Keine Co-Managed-Kunden entsprechen dieser Suche.",
       "loadError": "Co-Managed-Kunden konnten nicht geladen werden.",
-      "search": "Kunden suchen",
       "seats": "Plätze",
       "status": "Status",
       "unnamed": "Kunde",
@@ -980,6 +996,7 @@
       "noTasks": "Dieses Projekt enthält keine Aufgaben, die Sie sehen können.",
       "assignment": "Zuweisung",
       "assignedTo": "Zugewiesen an {{name}}",
+      "assignmentUnavailable": "Zuweisung nicht verfügbar",
       "assignedHidden": "Zugewiesen (Name ausgeblendet)",
       "assignConflict": "Diese Aufgabe wurde von jemand anderem zugewiesen oder geändert. Sie wurde neu geladen; versuchen Sie es erneut, falls nötig.",
       "assignFailed": "Diese Aufgabe konnte nicht zugewiesen werden.",
@@ -1068,7 +1085,9 @@
         "capabilityUnavailable": "Dies ist für Ihren Arbeitsbereich derzeit nicht verfügbar.",
         "notAvailable": "Dieses Ticket wird nicht mehr geteilt oder ist für Sie nicht mehr verfügbar.",
         "readOnly": "Dieses Ticket ist derzeit schreibgeschützt, daher kann diese Änderung nicht vorgenommen werden."
-      }
+      },
+      "sharingLocked": "Einige Felder können aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht geändert werden.",
+      "sharingRefused": "Ihre Änderungen wurden aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht gespeichert."
     },
     "callout": {
       "title": "Kundentickets brauchen Sie",
@@ -1095,7 +1114,6 @@
       "direction": "Reihenfolge",
       "asc": "Aufsteigend",
       "desc": "Absteigend",
-      "search": "Tickets suchen",
       "loadError": "Tickets konnten nicht geladen werden. Aktualisieren Sie die Ansicht, um Ihren Zugriff zu prüfen.",
       "counts_one": "{{count}} Ticket · {{open}} offen · {{closed}} geschlossen",
       "counts_other": "{{count}} Tickets · {{open}} offen · {{closed}} geschlossen",
@@ -1145,7 +1163,11 @@
       "searchPlaceholder": "Nach Nummer oder Titel suchen",
       "mspAlsoAssigned": "MSP ebenfalls zugewiesen",
       "unavailableWorkspace": "Nicht verfügbarer Arbeitsbereich",
-      "reset": "Zurücksetzen"
+      "signals": {
+        "escalatedUnassigned": "Eskaliert, nicht zugewiesen",
+        "awaitingReply": "Wartet auf Ihre Antwort"
+      },
+      "client": "Kunde"
     },
     "projects": {
       "assignment": {

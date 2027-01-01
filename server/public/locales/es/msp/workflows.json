@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Total",
-      "activeWorkflows": "Flujos de trabajo activos",
       "runCount": "{{count}} ejecuciones"
     },
     "filters": {
-      "all": "Todos",
       "allWorkflows": "Todos los flujos de trabajo",
-      "searchLabel": "ID de ejecución o clave de correlación",
       "searchPlaceholder": "Buscar por ID de ejecución o clave de correlación",
       "statusLabel": "Estado",
       "workflowLabel": "Flujo de trabajo",
       "versionLabel": "Versión del flujo de trabajo",
-      "versionPlaceholder": "Cualquier versión",
-      "fromLabel": "Desde",
-      "toLabel": "Hasta",
       "sortLabel": "Ordenar"
     },
     "actions": {
-      "applyFilters": "Aplicar filtros",
-      "reset": "Restablecer",
       "viewLatestRun": "Ver última ejecución",
       "runNow": "Ejecutar ahora",
       "exportCsv": "Exportar CSV",
@@ -159,8 +151,6 @@
       "replay": "Repetir",
       "close": "Cerrar",
       "view": "Ver",
-      "apply": "Aplicar",
-      "reset": "Restablecer",
       "exportCsv": "Exportar CSV",
       "loadMore": "Cargar más",
       "exportAuditCsv": "Exportar auditoría en CSV"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Registros de ejecución",
       "description": "Eventos de registro operativo de esta ejecución.",
-      "searchLabel": "Buscar",
       "searchPlaceholder": "Buscar en los registros",
       "levelLabel": "Nivel",
       "empty": "No se encontraron entradas de registro.",
@@ -325,8 +314,8 @@
       "emptyValue": "—"
     },
     "actions": {
-      "addField": "Añadir campo",
-      "addItem": "Añadir elemento",
+      "addField": "Agregar campo",
+      "addItem": "Agregar elemento",
       "cloneLatestRun": "Clonar última ejecución",
       "close": "Cerrar",
       "copyPayload": "Copiar carga útil",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Nombre del evento",
       "eventNamePlaceholder": "Nombre del evento…",
       "correlationKeyLabel": "Clave de correlación",
-      "correlationKeyPlaceholder": "Clave de correlación…",
-      "statusLabel": "Estado",
-      "fromLabel": "Desde",
-      "toLabel": "Hasta",
-      "datePlaceholder": "Cualquier fecha"
+      "statusLabel": "Estado"
     },
     "actions": {
       "applyFilters": "Aplicar filtros",
-      "reset": "Restablecer",
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Cerrar",
@@ -851,7 +835,7 @@
       "selectEvent": "Seleccionar evento",
       "correlationKey": "Expresión de clave de correlación",
       "payloadFilters": "Filtros de carga útil",
-      "addFilter": "Añadir filtro",
+      "addFilter": "Agregar filtro",
       "noFiltersConfigured": "No hay filtros configurados.",
       "loadingEventSchema": "Cargando campos del esquema del evento...",
       "timeoutMs": "Tiempo de espera (ms)",
@@ -1479,7 +1463,6 @@
       "modeLabel": "Modo:",
       "modePinned": "Anclado",
       "modeInferred": "Inferido",
-      "close": "Cerrar",
       "loadingSchema": "Cargando esquema…",
       "publishedContractSchema": "Esquema del contrato publicado",
       "publishedSnapshot": "Instantánea del esquema publicado.",
@@ -1569,10 +1552,9 @@
       "selectValue": "Seleccione un valor",
       "booleanTrue": "verdadero",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Quitar valor",
-      "addValue": "Añadir valor",
+      "addValue": "Agregar valor",
       "modes": {
         "builder": "Generador",
         "expression": "Expresión"
@@ -1588,7 +1570,7 @@
       "removeCondition": "Quitar condición",
       "emptyHint": "Añada una condición para elegir cuándo se ejecuta la rama Then. De lo contrario, se ejecuta la rama Else.",
       "noFieldsHint": "Aún no hay campos disponibles. Elija un disparador o añada antes de este un paso que guarde su salida.",
-      "addCondition": "Añadir condición",
+      "addCondition": "Agregar condición",
       "operators": {
         "equals": "es",
         "not_equals": "no es",
@@ -1674,7 +1656,8 @@
         "issueRoot": "(carga útil)",
         "openEvent": "Abrir evento",
         "loadError": "No se pudieron cargar los eventos omitidos.",
-        "empty": "No hay eventos omitidos en este período."
+        "empty": "No hay eventos omitidos en este período.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -2001,8 +1984,8 @@
     "headingDescription": "Elija qué debe incluir la respuesta de la IA para los siguientes pasos.",
     "modeSimple": "Simple",
     "modeAdvanced": "Avanzado",
-    "addField": "Añadir campo",
-    "addNested": "Añadir campo anidado",
+    "addField": "Agregar campo",
+    "addNested": "Agregar campo anidado",
     "remove": "Eliminar",
     "nameLabel": "Nombre",
     "answerType": "Tipo de respuesta",
@@ -2023,7 +2006,7 @@
   "composeText": {
     "heading": "Salidas de texto compuesto",
     "headingDescription": "Cree una o más salidas en markdown con claves de referencia estables.",
-    "addOutput": "Añadir salida",
+    "addOutput": "Agregar salida",
     "untitled": "Salida sin título",
     "outputFallback": "salida {{index}}",
     "moveUpAria": "Mover {{label}} hacia arriba",
@@ -2861,7 +2844,7 @@
     "objectFields": "Campos de objeto",
     "itemTitle": "Elemento {{index}}",
     "reset": "Restablecer",
-    "addItem": "Añadir elemento",
+    "addItem": "Agregar elemento",
     "fill": "Rellenar",
     "clearValues": "Borrar valores",
     "askAi": {
@@ -3441,7 +3424,7 @@
           "json": "Modo JSON"
         },
         "actions": {
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "removeItem": "Eliminar"
         },
         "states": {
@@ -3656,7 +3639,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Nuevo flujo de trabajo",
-        "createFirst": "Cree su primer flujo de trabajo",
         "retry": "Reintentar",
         "resetFilters": "Restablecer"
       },
@@ -3781,10 +3763,9 @@
           "categoryName": "Categoría · Nombre",
           "mostActive": "Más activos (7 d)"
         },
-        "apply": "Aplicar",
-        "clear": "Borrar",
         "viewGrid": "Vista de cuadrícula",
-        "viewList": "Vista de lista"
+        "viewList": "Vista de lista",
+        "category": "Categoría"
       },
       "card": {
         "workflowsCount": "{{count}} flujos de trabajo",
@@ -3931,7 +3912,7 @@
         },
         "form": {
           "remove": "Quitar",
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "rootLabel": "Carga útil",
           "payloadJsonLabel": "Carga útil (JSON)",
           "true": "Verdadero",
@@ -3970,7 +3951,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "No se pudieron cargar los eventos",
         "workflowCreated": "Flujo de trabajo creado",
         "createWorkflowFailed": "No se pudo crear el flujo de trabajo",
         "detachConfirm": "¿Desvincular este flujo de trabajo del evento? Esto publica una nueva versión sin el activador.",

@@ -48,6 +48,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: string | Record<string, any>) => {
       if (typeof options === 'string') return options;
@@ -78,6 +79,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -281,6 +283,26 @@ describe('EntryPopup start/end synchronisation', () => {
     expect(saved.recurrence_pattern.startDate.toISOString()).toBe('2026-10-26T00:00:00.000Z');
     expect(saved.recurrence_pattern.endDate.toISOString()).toBe(
       allDay ? '2026-10-31T00:00:00.000Z' : new Date(2026, 9, 31).toISOString());
+  });
+
+  it('keeps the occurrences field and the last number while the field is emptied', () => {
+    const onSave = vi.fn();
+    const { container } = renderPopup(slot, onSave);
+    fireEvent.change(container.querySelector('#title')!, { target: { value: 'Series' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Recurrence' }), { target: { value: 'weekly' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'End' }), { target: { value: 'count' } });
+    const count = () => container.querySelector('#count') as HTMLInputElement;
+
+    fireEvent.change(count(), { target: { value: '12' } });
+    fireEvent.change(count(), { target: { value: '' } });
+    expect(count().value).toBe('');
+    fireEvent.blur(count());
+    expect(count().value).toBe('12');
+
+    fireEvent.change(count(), { target: { value: '150' } });
+    fireEvent.blur(count());
+    fireEvent.submit(container.querySelector('form')!);
+    expect(onSave.mock.calls[0][0].recurrence_pattern.count).toBe(100);
   });
 
   it('shifts the end forward, keeping the duration, when the start passes it', () => {

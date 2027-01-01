@@ -3,14 +3,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
-import { Archive, Plus, RefreshCw, Layers } from 'lucide-react';
+import { Archive, RefreshCw } from 'lucide-react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -18,6 +24,8 @@ import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import {
@@ -95,9 +103,23 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [policies, setPolicies] = useState<MarketplacePricingPolicyWithVersions[]>([]);
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'marketplace-policies',
+    filters: [
+      toggleFilter({
+        key: 'includeArchived',
+        name: t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' }),
+      }),
+    ],
+    address: { prefix: 'pricing.' },
+    rows: policies,
+    // The server already left the archived ones out.
+    match: () => true,
+  });
+  const { includeArchived } = list.query.values;
   const [saving, setSaving] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'create' | 'version' | null>(null);
@@ -287,15 +309,13 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     }
   };
 
-  // The minimum widths keep all seven columns on screen in a 1440 px window.
   const columns: ColumnDefinition<MarketplacePricingPolicyWithVersions>[] = useMemo(
     () => [
       {
         title: t('marketplace.policies.columns.name', { defaultValue: 'Policy' }),
         dataIndex: 'policy',
+        kind: 'name',
         id: 'policy-name',
-        width: '200px',
-        minWidth: '160px',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.policy.displayName}</div>
@@ -308,9 +328,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
+        keep: 1,
         id: 'policy-rule',
-        width: '150px',
-        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -338,9 +358,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
+        keep: 3,
         id: 'policy-timing',
-        width: '220px',
-        minWidth: '160px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -352,9 +372,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
+        kind: 'status',
+        keep: 4,
         id: 'policy-authority',
-        width: '180px',
-        minWidth: '140px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff?.cost_authority_policy ? (
@@ -369,9 +389,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
+        kind: 'identifier',
+        keep: 5,
         id: 'policy-version',
-        width: '150px',
-        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff ? `v${eff.version_number} (${formatIsoDateShort(String(eff.effective_start))})` : '—';
@@ -380,9 +400,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
+        kind: 'status',
+        keep: 2,
         id: 'policy-status',
-        width: '180px',
-        minWidth: '165px',
         render: (_: unknown, row) => (
           <div className="flex items-center gap-1.5">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
@@ -397,23 +417,25 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
+        kind: 'actions',
+        keep: 'always',
         id: 'policy-actions',
-        width: '205px',
-        minWidth: '195px',
+        // Row buttons cannot end in "…": wide enough for them in every language. In a narrower window
+        // they do not shrink, so "New version" shows its plus alone.
+        width: '240px',
+        minWidth: '210px',
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2">
-              <Button
+            <div className="flex items-center gap-toolbar [&>*]:shrink-0">
+              <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => openVersionDialog(row)}
-              >
-                <Layers className="mr-1 h-3.5 w-3.5" />
-                {t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
-              </Button>
+                label={t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
+              />
               <Button
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
@@ -431,7 +453,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="marketplace-policy-dialog-cancel"
         type="button"
@@ -478,12 +500,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         </Button>
       )}
     >
-        <SwitchWithLabel
-          id="marketplace-policies-include-archived"
-          checked={includeArchived}
-          onCheckedChange={setIncludeArchived}
-          label={t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' })}
-        />
+      <ListFilterToolbar controller={list} />
 
       {error && (
         <Alert id="marketplace-policies-error" variant="destructive">
@@ -494,25 +511,26 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {loading ? (
         <LoadingIndicator
           layout="stacked"
-          className="py-8"
+          className="py-empty"
           text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
           spinnerProps={{ size: 'sm' }}
         />
       ) : (
         <DataTable
           id="marketplace-policies-table"
-          data={policies}
           columns={columns}
           pagination
-          pageSize={10}
+          {...list.table}
         />
       )}
 
       <SettingsRow>
-        <Button id="marketplace-policies-create" type="button" onClick={openCreateDialog}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          {t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
-        </Button>
+        <CreateButton
+          id="marketplace-policies-create"
+          type="button"
+          onClick={openCreateDialog}
+          label={t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
+        />
       </SettingsRow>
 
       <Dialog
@@ -531,7 +549,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         footer={dialogFooter}
       >
         <DialogContent>
-          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="mt-2 space-y-4">
+          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
             {validationError && (
               <Alert id="marketplace-policy-form-error" variant="destructive">
                 <AlertDescription>{validationError}</AlertDescription>
@@ -567,7 +585,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-mode">
                   {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
@@ -616,15 +634,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                         defaultValue: 'Markup percentage (%) — non-negative',
                       })}
                 </Label>
-                <Input
+                <NumericInput
                   id="marketplace-policy-rate-percent"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max={draft.pricingMode === 'target_margin' ? '99.9999' : undefined}
-                  value={draft.ratePercent}
-                  onChange={(e) => setDraft({ ...draft, ratePercent: e.target.value })}
                   required
+                  maxDecimals={4}
+                  min={0}
+                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
+                  value={textToNumber(draft.ratePercent)}
+                  onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
               </div>
             )}
@@ -644,7 +661,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-timing">
                   {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
@@ -692,7 +709,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-unit">
                   {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}
@@ -708,11 +725,11 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 <Label htmlFor="marketplace-policy-effective-start">
                   {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
                 </Label>
-                <Input
+                <DatePicker
                   id="marketplace-policy-effective-start"
-                  type="date"
-                  value={draft.effectiveStart}
-                  onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
+                  clearable
+                  value={dateFromString(draft.effectiveStart)}
+                  onChange={(date) => setDraft({ ...draft, effectiveStart: dateToString(date) })}
                   required
                 />
               </div>

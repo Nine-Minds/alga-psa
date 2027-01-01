@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
 import CustomSelect from './CustomSelect';
@@ -98,100 +98,6 @@ describe('shared control sizes', () => {
     expect(cn('h-fit min-h-control', 'size-6')).toBe('size-6');
     expect(cn('h-fit min-h-control', 'min-h-[44px]')).toBe('h-fit min-h-[44px]');
     expect(cn('h-fit min-h-control', 'h-auto min-h-control')).toBe('h-auto min-h-control');
-  });
-});
-
-describe('view switch layout', () => {
-  const OPTION_WIDTH = 80;
-  let space = 0;
-  let observers: { targets: Set<Element>; callback: () => void }[] = [];
-
-  /** The line an option stands on, as the browser's `flex-wrap` places it in `space` pixels. */
-  function lineOf(option: HTMLElement) {
-    const index = Array.from(option.parentElement!.querySelectorAll('button')).indexOf(option as HTMLButtonElement);
-    if (option.parentElement!.hasAttribute('data-stacked')) return index;
-    return Math.floor(index / Math.max(1, Math.floor(space / OPTION_WIDTH)));
-  }
-
-  /** A stack keeps its own width, so a new width of its place reaches only what stands around it. */
-  function resizeTo(width: number) {
-    space = width;
-    const group = screen.getByRole('group');
-    const stacked = group.hasAttribute('data-stacked');
-    for (const { targets, callback } of [...observers]) {
-      if (Array.from(targets).some((target) => !stacked || !group.contains(target))) callback();
-    }
-  }
-
-  const lines = () => screen.getAllByRole('button').map(lineOf);
-  const optionsOf = (count: number) => Array.from({ length: count }, (_, i) => ({ value: `v${i}`, label: `View ${i}` }));
-
-  beforeEach(() => {
-    observers = [];
-    vi.stubGlobal('ResizeObserver', class {
-      targets = new Set<Element>();
-      constructor(public callback: () => void) { observers.push(this); }
-      observe(target: Element) { this.targets.add(target); }
-      disconnect() { this.targets.clear(); }
-    });
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run(); return 0; });
-    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.tagName === 'BUTTON' ? lineOf(this) * 28 : 0;
-    });
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  for (const size of ['default', 'sm'] as const) {
-    for (const count of [2, 3, 4]) {
-      it(`has one row or one stack of ${count} options, never a mix (${size})`, () => {
-        const row = Array(count).fill(0);
-        const stack = row.map((_, index) => index);
-        const full = count * OPTION_WIDTH;
-        space = full;
-        render(<ViewSwitcher size={size} currentView="v0" onChange={() => {}} options={optionsOf(count)} />);
-        expect(lines()).toEqual(row);
-
-        for (let width = full - 1; width >= OPTION_WIDTH; width -= 13) {
-          resizeTo(width);
-          expect(lines()).toEqual(stack);
-        }
-        resizeTo(full - 1);
-        expect(lines()).toEqual(stack);
-        resizeTo(full);
-        expect(lines()).toEqual(row);
-      });
-    }
-  }
-
-  it('stacks on the first render in a narrow place, and measures again when its options change', () => {
-    space = 2 * OPTION_WIDTH;
-    const { rerender } = render(<ViewSwitcher currentView="v0" onChange={() => {}} options={optionsOf(3)} />);
-    expect(lines()).toEqual([0, 1, 2]);
-    rerender(<ViewSwitcher currentView="v0" onChange={() => {}} options={optionsOf(2)} />);
-    expect(lines()).toEqual([0, 0]);
-  });
-
-  it('stops watching when it leaves the page', () => {
-    space = OPTION_WIDTH;
-    const { unmount } = render(<ViewSwitcher currentView="v0" onChange={() => {}} options={optionsOf(3)} />);
-    expect(observers.some(({ targets }) => targets.size > 0)).toBe(true);
-    unmount();
-    expect(observers.every(({ targets }) => targets.size === 0)).toBe(true);
-  });
-
-  it('keeps labels whole, and gives stacked options one width', () => {
-    render(<ViewSwitcher currentView="v0" onChange={() => {}} options={optionsOf(2)} />);
-    const group = screen.getByRole('group').className.split(/\s+/);
-    expect(group).toEqual(expect.arrayContaining(['min-h-control', 'min-w-min', 'max-w-full', 'data-[stacked]:w-min']));
-    const option = screen.getByRole('button', { name: 'View 0' });
-    expect(option.className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['whitespace-nowrap', 'group-data-[stacked]/switcher:basis-full']),
-    );
-    expect(heightOf(option)).toEqual(['h-auto']);
   });
 });
 

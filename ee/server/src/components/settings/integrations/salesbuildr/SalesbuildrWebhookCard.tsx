@@ -8,6 +8,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { getSalesbuildrWebhookSecret, type SalesbuildrStatus } from '../../../../lib/actions/integrations/salesbuildrActions';
 
 interface Props {
@@ -92,7 +93,7 @@ export function SalesbuildrWebhookCard({ webhook, describeError, formatTime, onC
               <div key={field} className="space-y-1">
                 <Label>{label}</Label>
                 <div className="flex items-center gap-2">
-                  <code id={`salesbuildr-webhook-${field}`} className="min-w-0 flex-1 break-all rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2 text-sm">{value}</code>
+                  <Code id={`salesbuildr-webhook-${field}`} className="min-w-0 flex-1 break-all rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2 text-sm">{value}</Code>
                   <Button
                     id={`salesbuildr-webhook-copy-${field}`}
                     variant="outline"

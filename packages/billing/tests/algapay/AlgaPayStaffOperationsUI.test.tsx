@@ -42,14 +42,31 @@ const delegationActionsMock = vi.hoisted(() => ({
   withdrawAlgaPayInvoiceDelegationAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkPermsMock(...args),
 }));
 vi.mock('../../src/actions/algapayConnectionActions', () => connActionsMock);
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: true, resolved: true, loading: false }),
+}));
+
+vi.mock('../../src/actions/algapayAdjustmentActions', () => {
+  const closed = () => Promise.resolve({
+    actionError: 'AlgaPay adjustments are disabled for this account.',
+    messageKey: 'msp/billing:payments.adjustments.disabled',
+  });
+  return { discoverAlgaPayInvoiceAdjustmentsAction: closed, discoverAlgaPayCollectionsAdjustmentsAction: closed };
+});
+
 vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 vi.mock('../../src/actions/algapayDelegationActions', () => delegationActionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       const template =
@@ -356,6 +373,9 @@ function makeOverview(): AlgaPayOperationsOverview {
   };
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('S14: useAlgaPayPermission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -403,6 +423,27 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('preserves Collections on a failed read and clears it after operations access is denied to an admin', async () => {
+    const read = opsActionsMock.getAlgaPayOperationsOverviewAction;
+    read.mockResolvedValueOnce({
+      overview: makeOverview(),
+      permissions: { canManageConnection: true, canRefund: true, canWithdraw: true, canResolveDiscrepancy: true },
+    }).mockRejectedValueOnce(new Error('connection interrupted')).mockResolvedValueOnce({ permissionError: 'Access denied' });
+    connActionsMock.getAlgaPayConnectionStatusAction.mockResolvedValueOnce(null);
+    connActionsMock.listAlgaPayMerchantMappingsAction.mockResolvedValueOnce([]);
+    const { container } = render(<AlgaPayPaymentsTab initialSection="collections" />);
+    await screen.findByText('INV-2026-001');
+    const refresh = container.querySelector<HTMLButtonElement>('#algapay-operations-refresh-button');
+    if (!refresh) throw new Error('Operations refresh is unavailable');
+    fireEvent.click(refresh);
+    const retry = await screen.findByRole('button', { name: 'payments.adjustments.retryPaymentRefresh' });
+    expect(screen.getByText('INV-2026-001')).toBeInTheDocument();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('INV-2026-001')).not.toBeInTheDocument());
+    expect(retry).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('separates Finance from Admin: Finance sees Collections, Payouts, Review Queue, Sync Health & Alerts without calling connection management actions or seeing Connection tab', async () => {
@@ -485,7 +526,7 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
     }
 
     // Issue partial refund from collections row (verifying reversed + pending + remaining match Timeline dialog)
-    fireEvent.click(screen.getByRole('button', { name: /^Refund$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Refund$/i }));
     const refundDialog = await screen.findByRole('dialog');
     expect(within(refundDialog).getByText(/€250\.00/)).toBeInTheDocument(); // alreadyRefundedOrReversedMinor
     expect(within(refundDialog).getByText(/€150\.00/)).toBeInTheDocument(); // pendingRefundMinor
@@ -500,6 +541,7 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
       expect(opsActionsMock.refundAlgaPayPaymentAction).toHaveBeenCalledWith({
         invoiceId: INV_2_UUID,
         paymentId: 'pay_settled_2',
+        transactionId: 'txn_settled_2',
         amountMinor: 40000,
         reason: 'Partial SLA credit approved',
       });

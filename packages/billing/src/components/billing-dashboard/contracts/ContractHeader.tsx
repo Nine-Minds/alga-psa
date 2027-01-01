@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import type { ClientContractDerivedStatus, IContract } from '@alga-psa/types';
 import type { IContractSummary } from '@alga-psa/billing/actions/contractActions';
@@ -14,6 +16,8 @@ import { toCalendarDisplayDate } from '@alga-psa/core';
 interface ContractHeaderProps {
   /** The back control of the page, first in the title row. */
   back?: React.ReactNode;
+  /** Buttons of the first row. */
+  actions?: React.ReactNode;
   contract: IContract;
   summary?: IContractSummary | null;
   liveStatus?: ClientContractDerivedStatus;
@@ -51,6 +55,7 @@ const formatNumber = (locale: string, value?: number, emptyLabel: string = '—'
 
 const ContractHeader: React.FC<ContractHeaderProps> = ({
   back,
+  actions,
   contract,
   summary,
   liveStatus,
@@ -127,12 +132,12 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
   const hasSummary = Boolean(summary);
 
   return (
-    <div className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-card p-4 card-elevated">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-start gap-3">
-          {back}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground">{contract.contract_name}</h1>
+    <>
+      <RecordHeading
+        back={back}
+        title={contract.contract_name}
+        badges={(
+          <>
             <Badge variant={
               status === 'active' ? 'success' :
               status === 'scheduled' ? 'info' :
@@ -160,45 +165,48 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
                 {t('contractHeader.badges.clientOwned', { defaultValue: 'Client-owned' })}
               </Badge>
             )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {stats.map(({ label, value, icon: Icon }, index) => (
-            <React.Fragment key={label}>
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Icon className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">{label}:</span>
-                <span className="font-medium text-foreground">{value}</span>
-              </span>
-              {index < stats.length - 1 && <span className="text-muted-foreground">•</span>}
-            </React.Fragment>
-          ))}
-        </div>
-
-        {contract.contract_description && (
-          <p className="text-sm text-[rgb(var(--color-text-700))]">{contract.contract_description}</p>
+          </>
         )}
-
-        {hasSummary && summary?.poRequiredCount ? (
-          <Alert variant="warning">
-            <AlertDescription className="flex flex-wrap items-center gap-2">
-              <FileCheck className="h-4 w-4" />
-              <span>
-                {t('contractHeader.po.requiredForContract', {
-                  defaultValue: 'Purchase order required for this contract.',
-                })}
-              </span>
-              {summary.poNumbers.length > 0 && (
-                <span className="font-medium">
-                  {t('contractHeader.po.prefix', { defaultValue: 'PO' })}: {summary.poNumbers.join(', ')}
+        actions={actions}
+      />
+      <BentoTile id="contract-summary" className="mb-block">
+        <div className="flex flex-col gap-head">
+          <div className="flex flex-wrap items-center gap-x-block gap-y-fact">
+            {stats.map(({ label, value, icon: Icon }, index) => (
+              <React.Fragment key={label}>
+                <span className="flex items-center gap-label text-sm text-muted-foreground">
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">{label}:</span>
+                  <span className="font-medium text-foreground">{value}</span>
                 </span>
-              )}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-    </div>
+                {index < stats.length - 1 && <span className="text-muted-foreground">•</span>}
+              </React.Fragment>
+            ))}
+          </div>
+          {contract.contract_description && (
+            <p className="text-sm text-[rgb(var(--color-text-700))]">{contract.contract_description}</p>
+          )}
+
+          {hasSummary && summary?.poRequiredCount ? (
+            <Alert variant="warning">
+              <AlertDescription className="flex flex-wrap items-center gap-toolbar">
+                <FileCheck className="h-4 w-4" />
+                <span>
+                  {t('contractHeader.po.requiredForContract', {
+                    defaultValue: 'Purchase order required for this contract.',
+                  })}
+                </span>
+                {summary.poNumbers.length > 0 && (
+                  <span className="font-medium">
+                    {t('contractHeader.po.prefix', { defaultValue: 'PO' })}: {summary.poNumbers.join(', ')}
+                  </span>
+                )}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
+      </BentoTile>
+    </>
   );
 };
 

@@ -10,6 +10,9 @@ import {
   AMP_LIMITS,
   AMP_MONEY_CURRENCY_SOURCES,
   AMP_TABLE_COLUMNS,
+  columnsRequiringAmp216,
+  columnsRequiringAmp217,
+  columnsRequiringAmp218,
   moneyFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -250,6 +253,14 @@ attachments.csv Present when files were included: every exported byte stream,
                 including conversation attachments that belong to a comment
                 rather than to a file record, mapped to its path under files/.
 files/          The file bytes themselves.
+protected_files.csv
+                Files posted in named ticket conversations, with the conversation
+                and audience each came from. They were readable only by that
+                conversation's audience, so treat them accordingly. An import of
+                the .amp package holds them back. With files included, their
+                bytes are under protected-files/.
+protected-files/
+                The bytes of those files, kept apart from files/.
 
 The .amp package of the same export is the re-importable form; this bundle is
 for reading. Both are generated from the same database snapshot, so their
@@ -290,6 +301,13 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       }
     }
     const bytesByOwner = new Map(files.map(file => [String(file.record.entity_package_record_id), file]));
+    // Named-conversation files have no owner and sit in a folder of their own.
+    const protectedNames = new Set<string>();
+    const protectedFiles = (input.rows.protected_files ?? []).map(record => {
+      const staged = input.includeFiles ? stagedByDigest.get(record.sha256) : undefined;
+      const name = staged ? sanitizedFileEntryName(record.file_name, record.sha256, protectedNames).replace(/^files\//, 'protected-files/') : null;
+      return { record, staged, name };
+    });
 
     // Display names are resolved from the snapshot itself, so a reference never
     // needs a second database read.
@@ -313,7 +331,10 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       const columns: string[] = [];
       /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
       const resolvedNames = new Map<string, { column: string; target: AmpEntityType }>();
+      // A workspace without a tax provider gets the headers it always got.
+      const absent = [...columnsRequiringAmp216(input.manifest.formatVersion, entity), ...columnsRequiringAmp217(input.manifest.formatVersion, entity), ...columnsRequiringAmp218(input.manifest.formatVersion, entity)];
       for (const column of AMP_TABLE_COLUMNS[entity]) {
+        if (absent.includes(column)) continue;
         columns.push(column);
         const nameColumn = referenceNameColumn(column);
         const target = targets[column];
@@ -387,7 +408,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     // the catalog, so a new auxiliary table needs no code here; the two with a
     // shape of their own are written below.
     for (const table of AMP_AUXILIARY_TABLES) {
-      if (table === 'exclusions' || table === 'attachments') continue;
+      if (table === 'exclusions' || table === 'attachments' || table === 'protected_files') continue;
       const records = rows[table] ?? [];
       if (records.length === 0) continue;
       const columns = AMP_TABLE_COLUMNS[table];
@@ -398,6 +419,19 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       await writer.close();
       rowCounts[table] = writer.rowsWritten;
       entries.push({ name: `${table}.csv`, path });
+    }
+
+    if (protectedFiles.length) {
+      const columns = AMP_TABLE_COLUMNS.protected_files;
+      const protectedPath = join(directory, 'protected_files.csv');
+      const writer = new CsvWriter(protectedPath, ['path', ...columns]);
+      await writer.begin();
+      for (const file of protectedFiles) {
+        await writer.writeRow([file.name, ...columns.map(column => (file.record as unknown as Record<string, unknown>)[column])]);
+      }
+      await writer.close();
+      rowCounts.protected_files = writer.rowsWritten;
+      entries.push({ name: 'protected_files.csv', path: protectedPath });
     }
 
     const exclusionsPath = join(directory, 'exclusions.csv');
@@ -431,6 +465,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       entries.push({ name: 'attachments.csv', path: attachmentsPath });
     }
 
+    const byteEntries = [...packed, ...protectedFiles.flatMap(({ name, staged }) => name && staged ? [{ name, staged }] : [])];
     const manifestPath = join(directory, 'manifest.json');
     await writeTextFile(manifestPath, `${JSON.stringify({
       package_id: input.manifest.packageId,
@@ -441,7 +476,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       export_completed_at: input.manifest.exportCompletedAt,
       include_files: input.includeFiles,
       row_counts: Object.fromEntries(Object.entries(rowCounts).filter(([entity]) => !entity.endsWith('.csv'))),
-      file_count: packed.length,
+      file_count: byteEntries.length,
       exclusion_count: (input.rows.exclusions ?? []).length,
     }, null, 2)}\n`);
     entries.push({ name: 'manifest.json', path: manifestPath });
@@ -450,8 +485,8 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     await writeTextFile(readmePath, README);
     entries.push({ name: 'README.txt', path: readmePath });
 
-    if (entries.length + packed.length > AMP_LIMITS.zipEntries) {
-      throw new Error(`The CSV bundle would need ${entries.length + packed.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
+    if (entries.length + byteEntries.length > AMP_LIMITS.zipEntries) {
+      throw new Error(`The CSV bundle would need ${entries.length + byteEntries.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
     }
 
     const bundlePath = join(directory, 'export-csv.zip');
@@ -462,7 +497,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         writer.addFile(entry.name, entry.path, size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         await setImmediate();
       }
-      for (const file of packed) {
+      for (const file of byteEntries) {
         writer.addFile(file.name, file.staged.filePath, file.staged.size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         input.signal?.throwIfAborted();
         await setImmediate();
@@ -478,7 +513,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     return {
       path: bundlePath,
       size: (await stat(bundlePath)).size,
-      entryCount: entries.length + packed.length,
+      entryCount: entries.length + byteEntries.length,
       rowCounts,
       dispose,
     };

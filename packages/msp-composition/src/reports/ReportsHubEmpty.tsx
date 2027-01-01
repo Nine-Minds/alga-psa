@@ -2,7 +2,7 @@
 
 import { FileBarChart } from 'lucide-react';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -14,11 +14,11 @@ export default function ReportsHubEmpty() {
   const { t } = useTranslation('msp/reports');
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--color-border-50))] p-6">
-      <div className="mx-auto max-w-3xl">
-        <PageHeader title={t('page.title', { defaultValue: 'Reports' })} />
-        <Card className="mt-4">
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+    <ListPage>
+      <ListPageHeading title={t('page.title', { defaultValue: 'Reports' })} />
+      <div className="space-y-block">
+        <Card>
+          <CardContent className="flex flex-col items-center gap-head p-empty text-center">
             <FileBarChart className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
             <p id="reports-hub-empty" className="text-sm text-[rgb(var(--color-text-600))]">
               {t('reportsPage.empty.noReportsForRole', {
@@ -28,6 +28,6 @@ export default function ReportsHubEmpty() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </ListPage>
   );
 }

@@ -18,6 +18,16 @@ import { randomUUID } from 'node:crypto';
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 const userRef = vi.hoisted(() => ({ user: null as any }));
 const publishedRef = vi.hoisted(() => ({ events: [] as any[] }));
+const enterprise = process.env.EDITION === 'enterprise';
+const conversationField = 'inbound_reply_reopen_email_conversations_enabled';
+
+// Match Next's edition resolution while using the regular server integration runner.
+vi.mock('@enterprise/lib/conversations/boardReopenAvailability', (community) =>
+  process.env.EDITION === 'enterprise'
+    ? vi.importActual('@ee/lib/conversations/boardReopenAvailability')
+    : community()
+);
+
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -41,6 +51,11 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 }));
 
 import { withTransaction, tenantDb } from '@alga-psa/db';
+import { invalidateCapability, registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { registerFeatureFlagChecker } from '@alga-psa/core/features';
+import { createBoard, findBoardById, updateBoard } from '@alga-psa/tickets/actions/board-actions/boardActions';
+import { BoardService } from '@/lib/api/services/BoardService';
+
 import { configureItilSlaForBoard } from '../../../../packages/sla/src/services/itilSlaService';
 import {
   clearSlaIntegrationHooksForTest,
@@ -123,6 +138,88 @@ describe('ITIL board lifecycle (integration)', () => {
   async function create(input: Record<string, unknown>) {
     return withTransaction(db, (trx) => createBoardCore(trx, fixture.tenantId, actor(), input as never));
   }
+
+  it('S33: board actions and REST round-trip the email conversation preference in the configured edition', async () => {
+    await withFixture();
+    await tt('tenants').update({ plan: 'pro' });
+    expect(await db.schema.hasColumn('boards', conversationField)).toBe(enterprise);
+
+    let admitted = true;
+    registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && admitted);
+    registerCapabilityParticipation('ticket-conversations', async ({ tenantIds }) => tenantIds);
+    invalidateCapability('ticket-conversations');
+    vi.stubEnv('FORCE_CAPABILITIES', enterprise ? '' : 'ticket-conversations:on');
+
+    class TestBoardService extends BoardService {
+      protected async getKnex() {
+        return { knex: db, tenant: fixture.tenantId };
+      }
+    }
+    const svc = new TestBoardService();
+    const context = { tenant: fixture.tenantId, userId: fixture.userId };
+    try {
+      const fromAction = await createBoard({
+        board_name: 'Action board', is_inactive: false, [conversationField]: true,
+      });
+      const fromRest = await svc.create({ board_name: 'REST board', [conversationField]: true }, context);
+      if (!('board_id' in fromAction) || !fromAction.board_id || !fromRest.board_id) {
+        throw new Error(`Board creation failed: ${JSON.stringify(fromAction)}`);
+      }
+      const actionBoardId = fromAction.board_id;
+      const restBoardId = fromRest.board_id;
+      const checkBoth = async (value: boolean | undefined) => {
+        for (const boardId of [actionBoardId, restBoardId]) {
+          const row = await tt('boards').where({ board_id: boardId }).first();
+          expect(row?.[conversationField]).toBe(value);
+        }
+        const fromActionRead = await findBoardById(actionBoardId);
+        const fromRestRead = await svc.getById(restBoardId, context);
+        if (enterprise) {
+          expect(fromActionRead).toHaveProperty(conversationField, value);
+          expect(fromRestRead).toHaveProperty(conversationField, value);
+        } else {
+          expect(fromActionRead).not.toHaveProperty(conversationField);
+          expect(fromRestRead).not.toHaveProperty(conversationField);
+        }
+      };
+      await checkBoth(enterprise ? true : undefined);
+
+      admitted = false;
+      invalidateCapability('ticket-conversations');
+      await expect(updateBoard(actionBoardId, { [conversationField]: false }))
+        .resolves.toMatchObject({ board_id: actionBoardId });
+      await expect(svc.update(restBoardId, { [conversationField]: false }, context))
+        .resolves.toMatchObject({ board_id: restBoardId });
+      await checkBoth(enterprise ? true : undefined);
+
+      admitted = true;
+      invalidateCapability('ticket-conversations');
+      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      await updateBoard(actionBoardId, { [conversationField]: false });
+      await svc.update(restBoardId, { [conversationField]: false }, context);
+      await checkBoth(enterprise ? true : undefined);
+
+      vi.stubEnv('FORCE_CAPABILITIES', '');
+      await tt('tenants').update({ plan: 'essentials' });
+      await updateBoard(actionBoardId, { [conversationField]: false });
+      await svc.update(restBoardId, { [conversationField]: false }, context);
+      await checkBoth(enterprise ? true : undefined);
+
+      await tt('tenants').update({ plan: 'pro' });
+      await updateBoard(actionBoardId, { [conversationField]: false });
+      await svc.update(restBoardId, { [conversationField]: false }, context);
+      await checkBoth(enterprise ? false : undefined);
+
+      await updateBoard(actionBoardId, { description: 'Edited in settings' });
+      await svc.update(restBoardId, { description: 'Edited over REST' }, context);
+      await checkBoth(enterprise ? false : undefined);
+    } finally {
+      vi.unstubAllEnvs();
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for('alga.core.featureFlagChecker')];
+      registerCapabilityParticipation('ticket-conversations', null);
+      invalidateCapability('ticket-conversations');
+    }
+  });
 
   describe('create (F105, F109, F110)', () => {
     it('T185, T186: a board of either kind is created with statuses, and an ITIL one with its own categories', async () => {

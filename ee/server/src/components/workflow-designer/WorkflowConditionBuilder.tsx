@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -266,7 +268,7 @@ export const WorkflowConditionSummary: React.FC<{ expression: string }> = ({ exp
 
   return (
     <span
-      className={`text-xs text-[rgb(var(--color-text-600))] line-clamp-2 break-words ${summary ? '' : 'font-mono'}`}
+      className={`text-xs text-[rgb(var(--color-text-600))] line-clamp-2 break-words ${summary ? '' : 'font-code'}`}
       title={expression}
     >
       {text}
@@ -343,17 +345,12 @@ const ConditionValueInput: React.FC<{
 
   if (field?.type === 'number') {
     return (
-      <Input
+      <NumericInput
         id={`${idPrefix}-number`}
-        type="number"
-        value={typeof value === 'number' ? String(value) : ''}
-        onChange={(event) => {
-          const raw = event.target.value;
-          const parsed = Number(raw);
-          onChange(raw.trim() === '' || !Number.isFinite(parsed) ? '' : parsed);
-        }}
-        placeholder={t('designer.conditionBuilder.numberPlaceholder', { defaultValue: 'Number' })}
         disabled={disabled}
+        maxDecimals={20}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={(next) => onChange(next ?? '')}
       />
     );
   }
@@ -397,7 +394,7 @@ const ConditionValueEditor: React.FC<{
   return (
     <div className="space-y-2">
       {rows.map((item, index) => (
-        <div key={index} className="flex items-start gap-2">
+        <div key={index} className="flex items-start gap-toolbar">
           <div className="min-w-0 flex-1">
             <ConditionValueInput
               idPrefix={`${idPrefix}-item-${index}`}
@@ -427,17 +424,15 @@ const ConditionValueEditor: React.FC<{
           )}
         </div>
       ))}
-      <Button
+      <CreateButton
         id={`${idPrefix}-add-value`}
         type="button"
         variant="ghost"
         size="sm"
         onClick={() => onChange([...rows, defaultValueForField(field)])}
         disabled={disabled}
-      >
-        <Plus className="mr-1 h-3.5 w-3.5" />
-        {t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
-      </Button>
+        label={t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
+      />
     </div>
   );
 };
@@ -532,8 +527,8 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
   };
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-condition-builder`}>
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-field" id={`${idPrefix}-condition-builder`}>
+      <div className="flex items-center justify-between gap-toolbar">
         <Label>{label}</Label>
         <ViewSwitcher<'builder' | 'expression'>
           size="sm"
@@ -570,7 +565,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
       ) : (
         <div className="space-y-2">
           {parsed && parsed.clauses.length > 1 && (
-            <div className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
+            <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
               <span>{t('designer.conditionBuilder.matchPrefix', { defaultValue: 'Continue when' })}</span>
               <CustomSelect
                 id={`${idPrefix}-join`}
@@ -599,9 +594,9 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
               <div
                 key={index}
                 id={clauseId}
-                className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
+                className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <div
                     className="min-w-0 flex-1"
                     title={field ? `${field.sourceLabel} › ${field.fieldLabel} (${field.path})` : clause.path}
@@ -650,7 +645,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
           {pendingClause && (
             <div
               id={`${idPrefix}-clause-new`}
-              className="flex items-start gap-2 rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-2"
+              className="flex items-start gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-2"
             >
               <div className="min-w-0 flex-1">
                 <WorkflowFieldPicker
@@ -690,17 +685,15 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
             </p>
           )}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-add-condition`}
             type="button"
             variant="outline"
             size="sm"
             onClick={addClause}
             disabled={disabled || fields.length === 0 || pendingClause}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
-          </Button>
+            label={t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
+          />
         </div>
       )}
     </div>

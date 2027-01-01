@@ -293,6 +293,39 @@ describe('CSV bundle files', () => {
     }
   });
 
+  it.each([true, false])('lists named-conversation files apart, with their bytes under protected-files/ (files %s)', async (includeFiles) => {
+    const bytes = Buffer.from('for the conversation only');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const staged = join(scratch, 'staged-protected');
+    await writeFile(staged, bytes);
+    const rows = baseRows();
+    rows.protected_files = [{ package_record_id: 'protected-file:f1', file_id: 'f1', conversation_id: 'c1', audience: 'organization_private',
+      ticket_source_record_id: 't1', ticket_package_record_id: null, message_source_record_id: 'm1', file_name: '../quote.txt',
+      media_type: 'text/plain', sha256, size: bytes.length }];
+
+    const bundle = await writeCsvBundle({ rows, attachments: includeFiles ? [{ sha256, size: bytes.length, filePath: staged }] : [], includeFiles, manifest });
+    try {
+      const [header, file] = parseCsv(await entryText(bundle.path, 'protected_files.csv'));
+      const path = file[header.indexOf('path')];
+      expect(file[header.indexOf('audience')]).toBe('organization_private');
+      expect(file[header.indexOf('conversation_id')]).toBe('c1');
+      const entries = readZipDirectory(bundle.path, 50_000).map(entry => entry.name);
+      expect(entries.filter(name => name.startsWith('files/'))).toEqual([]);
+      if (includeFiles) {
+        expect(path).toMatch(/^protected-files\/[^/]*quote\.txt$/);
+        const entry = readZipDirectory(bundle.path, 50_000).find(candidate => candidate.name === path)!;
+        expect(extractZipEntry(bundle.path, entry, join(scratch, 'out-protected'), { maxBytes: 1024 }).sha256).toBe(sha256);
+      } else {
+        expect(path).toBe('');
+      }
+      expect(JSON.parse(await entryText(bundle.path, 'manifest.json'))).toMatchObject({
+        file_count: includeFiles ? 1 : 0, row_counts: { protected_files: 1 } });
+      expect(await entryText(bundle.path, 'README.txt')).toContain('protected_files.csv');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
   it('confines hostile and duplicate names to distinct entries inside files/', () => {
     const taken = new Set<string>();
     expect(sanitizedFileEntryName('../../etc/passwd', 'fallback', taken)).toBe('files/passwd');

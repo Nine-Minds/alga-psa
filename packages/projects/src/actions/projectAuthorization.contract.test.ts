@@ -135,8 +135,20 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain("from '../lib/projectReadAuthorization';");
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
-    expect(projectActionsSource).toContain('async function filterAuthorizedProjects<T extends Partial<IProject>>(');
+    // filterAuthorizedProjects moved with the shared projects-with-phases helpers (alga-2026-0003109).
+    const projectsWithPhasesSource = readSource('../lib/projectsWithPhases.ts');
+    expect(projectsWithPhasesSource).toContain('export async function filterAuthorizedProjects<T extends Partial<IProject>>(');
+    expect(projectActionsSource).toContain("from '../lib/projectsWithPhases'");
     expect(projectActionsSource).not.toContain('async function assertProjectReadAllowed(');
+    // The per-project read authorization of getProjectsWithPhases lives in the shared body, so the action and
+    // loadReferenceLists redact identically (alga-2026-0003109).
+    expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);');
+    expect(projectsWithPhasesSource).toContain("projectReadableRecord('project', project, decision.redactedFields)");
+    expect(projectsWithPhasesSource).toContain('policy.project(phase, PROJECT_PHASE_RECORD_SOURCE)');
+    expect(projectsWithPhasesSource).toContain('policy.project(status, PROJECT_STATUS_MAPPING_SOURCE)');
+    expect(projectsWithPhasesSource).toContain('export async function loadProjectsWithPhases(');
+    expect(projectActionsSource).toContain('return await loadProjectsWithPhases(knex, tenant, user);');
+    expect(projectsWithPhasesSource).not.toContain('createProjectReadDecider');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
     expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');

@@ -28,8 +28,8 @@ export function SchedulingProjectTaskDetails({
 
   const activityCrossFeature = useOptionalActivityCrossFeature();
   return (
-    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-      <div className="flex flex-col gap-4">
+    <div className="h-full bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+      <div className="flex flex-col gap-block">
         <h2 className="text-2xl font-semibold">{task.task_name || t('projectTaskDetails.title')}</h2>
 
         {activityCrossFeature?.renderActivityGroupControl
@@ -51,30 +51,30 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.project.label')}</span>
-          <span className="text-sm block mt-1">{task.project_name || t('projectTaskDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{task.project_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.phase.label')}</span>
-          <span className="text-sm block mt-1">{task.phase_name || t('projectTaskDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{task.phase_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.assignedTo.label')}</span>
-          <span className="text-sm block mt-1">{task.assigned_to_name || t(task.assigned_to_name === undefined
+          <span className="text-sm block mt-label">{task.assigned_to_name || t(task.assigned_to_name === undefined
             ? 'projectTaskDetails.notAvailable'
             : 'projectTaskDetails.unassigned')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.dueDate.label')}</span>
-          <span className="text-sm block mt-1">{formatDateTime(task.due_date)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(task.due_date)}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.checklist.label')}</span>
           {task.checklist_items.length > 0 ? (
-            <ul className="mt-2 list-disc pl-5 text-sm text-[rgb(var(--color-text-700))]">
+            <ul className="mt-head list-disc pl-5 text-sm text-[rgb(var(--color-text-700))]">
               {task.checklist_items.map((item) => (
                 <li key={item.checklist_item_id}>
                   {item.completed === undefined ? '' : item.completed ? '[x] ' : '[ ] '}
