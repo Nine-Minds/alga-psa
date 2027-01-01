@@ -679,8 +679,8 @@
       "protectedCadenceOwner": "Cette ligne de contrat a déjà été facturée ou verrouillée ; le calendrier selon lequel elle est facturée ne peut donc pas changer. Sa fréquence de facturation peut encore être confirmée comme le cycle selon lequel elle est facturée.",
       "cannotEditWithInvoices": "Impossible de modifier la ligne de contrat : ce contrat comporte des factures associées. Les lignes de contrat ne peuvent plus être modifiées une fois les factures générées.",
       "reloadLatest": "Recharger la dernière version",
-      "ignoredRatesChanged": "Les prix de membres ignorés ont changé depuis leur affichage. Rien n'a été modifié. Vérifiez-les et réessayez.",
-      "failedToClearIgnoredRates": "Impossible d'effacer les prix de membres ignorés"
+      "ignoredRatesChanged": "Les prix de services ignorés ont changé depuis leur affichage. Rien n'a été modifié. Vérifiez-les et réessayez.",
+      "failedToClearIgnoredRates": "Impossible d'effacer les prix de services ignorés"
     },
     "loading": {
       "contractLines": "Chargement des lignes de contrat",
@@ -809,9 +809,9 @@
       "openPanel": "Liaison marketplace, règles tarifaires et aperçu d'impact"
     },
     "ignoredRates": {
-      "notice": "La facturation ignore ces prix de membres. Les effacer ne modifie pas la facture. Tant qu'ils ne sont pas effacés, cette ligne ne peut être ni renouvelée ni copiée.",
+      "notice": "La facturation ignore ces prix personnalisés sur des services du forfait. Les effacer ne modifie pas la facture. Tant qu'ils ne sont pas effacés, cette ligne ne peut être ni renouvelée ni copiée.",
       "clear": "Effacer les prix ignorés",
-      "resetIntro": "Après la réinitialisation, la facturation ignore ces prix de membres. Les effacer ne modifie pas la facture.",
+      "resetIntro": "Après la réinitialisation, la facturation ignore ces prix personnalisés sur des services du forfait. Les effacer ne modifie pas la facture.",
       "alsoClear": "Effacer aussi ces prix"
     }
   },

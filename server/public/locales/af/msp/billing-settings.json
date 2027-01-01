@@ -1901,9 +1901,9 @@
       "needsDecision": "Besluit nodig"
     },
     "ignoredRates": {
-      "intro": "{{contract}}: sodra hierdie reël die katalogus volg, ignoreer fakturering hierdie lidpryse. Om hulle uit te vee, verander nie die faktuur nie.",
+      "intro": "{{contract}}: sodra hierdie reël die katalogus volg, ignoreer fakturering hierdie pasgemaakte pryse op dienste in die bondel. Om hulle uit te vee, verander nie die faktuur nie.",
       "alsoClear": "Vee ook hierdie pryse uit",
-      "changed": "{{refused}} ry(e) is geweier omdat hul geïgnoreerde lidpryse sedert die voorskou verander het. Niks is daarop verander nie."
+      "changed": "{{refused}} ry(e) is geweier omdat hul geïgnoreerde dienspryse sedert die voorskou verander het. Niks is daarop verander nie."
     }
   },
   "priceBooks": {

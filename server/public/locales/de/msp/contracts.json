@@ -679,8 +679,8 @@
       "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als ihr Abrechnungszyklus bestätigt werden.",
       "cannotEditWithInvoices": "Vertragslinie kann nicht bearbeitet werden: Zu diesem Vertrag gibt es zugeordnete Rechnungen. Vertragslinien können nicht mehr bearbeitet werden, sobald Rechnungen erstellt wurden.",
       "reloadLatest": "Aktuelle Version laden",
-      "ignoredRatesChanged": "Die ignorierten Mitgliederpreise haben sich seit der Anzeige geändert. Es wurde nichts geändert. Prüfen Sie sie und versuchen Sie es erneut.",
-      "failedToClearIgnoredRates": "Die ignorierten Mitgliederpreise konnten nicht entfernt werden"
+      "ignoredRatesChanged": "Die ignorierten Servicepreise haben sich seit der Anzeige geändert. Es wurde nichts geändert. Prüfen Sie sie und versuchen Sie es erneut.",
+      "failedToClearIgnoredRates": "Die ignorierten Servicepreise konnten nicht entfernt werden"
     },
     "loading": {
       "contractLines": "Vertragslinien werden geladen",
@@ -809,9 +809,9 @@
       "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
     },
     "ignoredRates": {
-      "notice": "Die Abrechnung ignoriert diese Mitgliederpreise. Ihr Entfernen ändert die Rechnung nicht. Solange sie nicht entfernt sind, kann diese Position weder verlängert noch kopiert werden.",
+      "notice": "Die Abrechnung ignoriert diese abweichenden Preise für Services im Paket. Ihr Entfernen ändert die Rechnung nicht. Solange sie nicht entfernt sind, kann diese Position weder verlängert noch kopiert werden.",
       "clear": "Ignorierte Preise entfernen",
-      "resetIntro": "Nach dem Zurücksetzen ignoriert die Abrechnung diese Mitgliederpreise. Ihr Entfernen ändert die Rechnung nicht.",
+      "resetIntro": "Nach dem Zurücksetzen ignoriert die Abrechnung diese abweichenden Preise für Services im Paket. Ihr Entfernen ändert die Rechnung nicht.",
       "alsoClear": "Diese Preise ebenfalls entfernen"
     }
   },

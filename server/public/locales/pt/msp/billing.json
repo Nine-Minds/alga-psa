@@ -814,8 +814,8 @@
       "linePreviewFailed": "Não foi possível verificar a tarifa da linha. Tente novamente.",
       "applyFailed": "Não foi possível aplicar a revisão de tarifas. Nenhuma alteração foi feita.",
       "resetFailed": "Não foi possível redefinir a tarifa da linha. Nenhuma alteração foi feita.",
-      "ignoredRatesChanged": "Os preços de membros ignorados mudaram desde que foram exibidos. Revise-os novamente.",
-      "clearIgnoredRatesFailed": "Não foi possível limpar os preços de membros. Nenhuma alteração foi feita."
+      "ignoredRatesChanged": "Os preços de serviços ignorados mudaram desde que foram exibidos. Revise-os novamente.",
+      "clearIgnoredRatesFailed": "Não foi possível limpar os preços de serviços ignorados. Nenhuma alteração foi feita."
     },
     "rollout": {
       "usageFailed": "Não foi possível carregar o uso do serviço. Tente novamente.",

@@ -814,8 +814,8 @@
       "linePreviewFailed": "Nie udało się sprawdzić stawki linii. Spróbuj ponownie.",
       "applyFailed": "Nie udało się zastosować przeglądu stawek. Nie wprowadzono żadnych zmian.",
       "resetFailed": "Nie udało się zresetować stawki linii. Nie wprowadzono żadnych zmian.",
-      "ignoredRatesChanged": "Ignorowane ceny składników zmieniły się od momentu wyświetlenia. Sprawdź je ponownie.",
-      "clearIgnoredRatesFailed": "Nie udało się wyczyścić cen składników. Nie wprowadzono żadnych zmian."
+      "ignoredRatesChanged": "Ignorowane ceny usług zmieniły się od momentu wyświetlenia. Sprawdź je ponownie.",
+      "clearIgnoredRatesFailed": "Nie udało się wyczyścić ignorowanych cen usług. Nie wprowadzono żadnych zmian."
     },
     "rollout": {
       "usageFailed": "Nie udało się wczytać informacji o korzystaniu z usługi. Spróbuj ponownie.",

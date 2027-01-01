@@ -679,8 +679,8 @@
       "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatiecyclus waarop de regel factureert.",
       "cannotEditWithInvoices": "Kan contractregel niet bewerken: dit contract heeft bijbehorende facturen. Contractregels kunnen niet worden bewerkt zodra facturen zijn gegenereerd.",
       "reloadLatest": "Laatste versie laden",
-      "ignoredRatesChanged": "De genegeerde ledenprijzen zijn gewijzigd sinds ze werden getoond. Er is niets gewijzigd. Controleer ze en probeer het opnieuw.",
-      "failedToClearIgnoredRates": "De genegeerde ledenprijzen konden niet worden gewist"
+      "ignoredRatesChanged": "De genegeerde serviceprijzen zijn gewijzigd sinds ze werden getoond. Er is niets gewijzigd. Controleer ze en probeer het opnieuw.",
+      "failedToClearIgnoredRates": "De genegeerde serviceprijzen konden niet worden gewist"
     },
     "loading": {
       "contractLines": "Contractregels laden",
@@ -809,9 +809,9 @@
       "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
     },
     "ignoredRates": {
-      "notice": "De facturering negeert deze ledenprijzen. Wissen verandert de factuur niet. Zolang ze niet zijn gewist, kan deze regel niet worden verlengd of gekopieerd.",
+      "notice": "De facturering negeert deze aangepaste prijzen van services in de bundel. Wissen verandert de factuur niet. Zolang ze niet zijn gewist, kan deze regel niet worden verlengd of gekopieerd.",
       "clear": "Genegeerde prijzen wissen",
-      "resetIntro": "Na het herstellen negeert de facturering deze ledenprijzen. Wissen verandert de factuur niet.",
+      "resetIntro": "Na het herstellen negeert de facturering deze aangepaste prijzen van services in de bundel. Wissen verandert de factuur niet.",
       "alsoClear": "Deze prijzen ook wissen"
     }
   },

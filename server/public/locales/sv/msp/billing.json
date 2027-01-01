@@ -814,8 +814,8 @@
       "linePreviewFailed": "Det gick inte att kontrollera radens pris. Försök igen.",
       "applyFailed": "Det gick inte att tillämpa prisgranskningen. Inga ändringar gjordes.",
       "resetFailed": "Det gick inte att återställa radens pris. Inga ändringar gjordes.",
-      "ignoredRatesChanged": "De ignorerade medlemspriserna har ändrats sedan de visades. Granska dem igen.",
-      "clearIgnoredRatesFailed": "Det gick inte att rensa medlemspriserna. Inga ändringar gjordes."
+      "ignoredRatesChanged": "De ignorerade tjänstepriserna har ändrats sedan de visades. Granska dem igen.",
+      "clearIgnoredRatesFailed": "Det gick inte att rensa de ignorerade tjänstepriserna. Inga ändringar gjordes."
     },
     "rollout": {
       "usageFailed": "Det gick inte att läsa in tjänsteförbrukningen. Försök igen.",

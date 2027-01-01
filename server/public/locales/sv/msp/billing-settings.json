@@ -1901,9 +1901,9 @@
       "needsDecision": "Kräver ett beslut"
     },
     "ignoredRates": {
-      "intro": "{{contract}}: när raden följer katalogen ignorerar faktureringen dessa medlemspriser. Fakturan ändras inte om de rensas.",
+      "intro": "{{contract}}: när raden följer katalogen ignorerar faktureringen dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas.",
       "alsoClear": "Rensa även dessa priser",
-      "changed": "{{refused}} rad(er) avvisades eftersom de ignorerade medlemspriserna har ändrats sedan förhandsvisningen. Ingenting ändrades på dem."
+      "changed": "{{refused}} rad(er) avvisades eftersom de ignorerade tjänstepriserna har ändrats sedan förhandsvisningen. Ingenting ändrades på dem."
     }
   },
   "priceBooks": {

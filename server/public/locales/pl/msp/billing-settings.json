@@ -1909,9 +1909,9 @@
       "needsDecision": "Wymaga decyzji"
     },
     "ignoredRates": {
-      "intro": "{{contract}}: gdy ta pozycja zacznie korzystać z katalogu, rozliczanie będzie ignorować te ceny składników. Ich wyczyszczenie nie zmienia faktury.",
+      "intro": "{{contract}}: gdy ta pozycja zacznie korzystać z katalogu, rozliczanie będzie ignorować te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury.",
       "alsoClear": "Wyczyść również te ceny",
-      "changed": "Odrzucono wiersze ({{refused}}), ponieważ ich ignorowane ceny składników zmieniły się od podglądu. Nic w nich nie zmieniono."
+      "changed": "Odrzucono wiersze ({{refused}}), ponieważ ich ignorowane ceny usług zmieniły się od podglądu. Nic w nich nie zmieniono."
     }
   },
   "priceBooks": {

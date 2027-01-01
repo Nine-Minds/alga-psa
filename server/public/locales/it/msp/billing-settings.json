@@ -1902,9 +1902,9 @@
       "needsDecision": "Richiede una decisione"
     },
     "ignoredRates": {
-      "intro": "{{contract}}: quando questa riga seguirà il catalogo, la fatturazione ignorerà questi prezzi dei membri. Cancellarli non modifica la fattura.",
+      "intro": "{{contract}}: quando questa riga seguirà il catalogo, la fatturazione ignorerà questi prezzi personalizzati sui servizi del pacchetto. Cancellarli non modifica la fattura.",
       "alsoClear": "Cancella anche questi prezzi",
-      "changed": "{{refused}} righe rifiutate perché i prezzi dei membri ignorati sono cambiati dall'anteprima. Su di esse non è stato modificato nulla."
+      "changed": "{{refused}} righe rifiutate perché i prezzi dei servizi ignorati sono cambiati dall'anteprima. Su di esse non è stato modificato nulla."
     }
   },
   "priceBooks": {

@@ -314,7 +314,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   ? ` ${t('rateReview.ignoredRates.changed', {
                       refused: changedRatesCount,
                       defaultValue:
-                        '{{refused}} row(s) were refused because their ignored member prices changed since the preview. Nothing was changed on them.',
+                        '{{refused}} row(s) were refused because their ignored service prices changed since the preview. Nothing was changed on them.',
                     })}`
                   : ''}
               </AlertDescription>
@@ -362,7 +362,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                             {t('rateReview.ignoredRates.intro', {
                               contract: row.contractName ?? '—',
                               defaultValue:
-                                '{{contract}}: once this line follows the catalog, billing ignores these member prices. Clearing them does not change the invoice.',
+                                '{{contract}}: once this line follows the catalog, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.',
                             })}
                           </p>
                           <IgnoredMemberRateList

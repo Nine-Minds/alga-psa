@@ -1901,9 +1901,9 @@
       "needsDecision": "Needs a decision"
     },
     "ignoredRates": {
-      "intro": "{{contract}}: once this line follows the catalog, billing ignores these member prices. Clearing them does not change the invoice.",
+      "intro": "{{contract}}: once this line follows the catalog, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.",
       "alsoClear": "Also clear these prices",
-      "changed": "{{refused}} row(s) were refused because their ignored member prices changed since the preview. Nothing was changed on them."
+      "changed": "{{refused}} row(s) were refused because their ignored service prices changed since the preview. Nothing was changed on them."
     }
   },
   "priceBooks": {

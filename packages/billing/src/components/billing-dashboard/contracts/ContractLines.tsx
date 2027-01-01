@@ -872,7 +872,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         setResetConfirmation(null);
         await fetchData({ keepMounted: true });
         setError(t('contractLines.errors.ignoredRatesChanged', {
-          defaultValue: 'The ignored member prices changed since they were shown. Nothing was changed. Review them and try again.',
+          defaultValue: 'The ignored service prices changed since they were shown. Nothing was changed. Review them and try again.',
         }));
         return;
       }
@@ -903,7 +903,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   const handleClearIgnoredRates = async (line: DetailedContractLineMapping) => {
     const lineId = line.contract_line_id;
     const failed = t('contractLines.errors.failedToClearIgnoredRates', {
-      defaultValue: 'Failed to clear the ignored member prices',
+      defaultValue: 'Failed to clear the ignored service prices',
     });
     setClearingRatesLineId(lineId);
     try {
@@ -1939,7 +1939,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         <AlertDescription>
                           <p>
                             {t('contractLines.ignoredRates.notice', {
-                              defaultValue: 'Billing ignores these member prices. Clearing them does not change the invoice. Until they are cleared, this line cannot be renewed or copied.',
+                              defaultValue: 'Billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice. Until they are cleared, this line cannot be renewed or copied.',
                             })}
                           </p>
                           <IgnoredMemberRateList
@@ -2949,7 +2949,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
               <div className="space-y-text">
                 <p>
                   {t('contractLines.ignoredRates.resetIntro', {
-                    defaultValue: 'After the reset, billing ignores these member prices. Clearing them does not change the invoice.',
+                    defaultValue: 'After the reset, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.',
                   })}
                 </p>
                 <IgnoredMemberRateList rates={resetConfirmation.ignoredRates} formatCents={formatRate} />

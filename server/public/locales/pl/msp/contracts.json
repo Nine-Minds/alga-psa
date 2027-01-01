@@ -679,8 +679,8 @@
       "protectedCadenceOwner": "Ta linia kontraktowa została już zafakturowana lub zablokowana, więc harmonogram, według którego się rozlicza, nie może się zmienić. Jej częstotliwość rozliczeń można nadal potwierdzić jako cykl rozliczeniowy, według którego się rozlicza.",
       "cannotEditWithInvoices": "Nie można edytować linii kontraktowej: ta umowa ma powiązane faktury. Linii kontraktowych nie można edytować po wygenerowaniu faktur.",
       "reloadLatest": "Wczytaj najnowszą wersję",
-      "ignoredRatesChanged": "Ignorowane ceny składników zmieniły się od momentu wyświetlenia. Nic nie zostało zmienione. Sprawdź je i spróbuj ponownie.",
-      "failedToClearIgnoredRates": "Nie udało się wyczyścić ignorowanych cen składników"
+      "ignoredRatesChanged": "Ignorowane ceny usług zmieniły się od momentu wyświetlenia. Nic nie zostało zmienione. Sprawdź je i spróbuj ponownie.",
+      "failedToClearIgnoredRates": "Nie udało się wyczyścić ignorowanych cen usług"
     },
     "loading": {
       "contractLines": "Ładowanie linii kontraktowych",
@@ -809,9 +809,9 @@
       "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     },
     "ignoredRates": {
-      "notice": "Rozliczanie ignoruje te ceny składników. Ich wyczyszczenie nie zmienia faktury. Dopóki nie zostaną wyczyszczone, tej pozycji nie można odnowić ani skopiować.",
+      "notice": "Rozliczanie ignoruje te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury. Dopóki nie zostaną wyczyszczone, tej pozycji nie można odnowić ani skopiować.",
       "clear": "Wyczyść ignorowane ceny",
-      "resetIntro": "Po zresetowaniu rozliczanie ignoruje te ceny składników. Ich wyczyszczenie nie zmienia faktury.",
+      "resetIntro": "Po zresetowaniu rozliczanie ignoruje te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury.",
       "alsoClear": "Wyczyść również te ceny"
     }
   },

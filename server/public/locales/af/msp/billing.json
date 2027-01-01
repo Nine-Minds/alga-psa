@@ -814,8 +814,8 @@
       "linePreviewFailed": "Die reël se tarief kon nie nagegaan word nie. Probeer asseblief weer.",
       "applyFailed": "Die tariefhersiening kon nie toegepas word nie. Geen veranderinge is aangebring nie.",
       "resetFailed": "Die reël se tarief kon nie teruggestel word nie. Geen veranderinge is aangebring nie.",
-      "ignoredRatesChanged": "Die geïgnoreerde lidpryse het verander sedert hulle gewys is. Gaan hulle weer na.",
-      "clearIgnoredRatesFailed": "Kon nie die lidpryse uitvee nie. Geen veranderinge is aangebring nie."
+      "ignoredRatesChanged": "Die geïgnoreerde dienspryse het verander sedert hulle gewys is. Gaan hulle weer na.",
+      "clearIgnoredRatesFailed": "Kon nie die geïgnoreerde dienspryse uitvee nie. Geen veranderinge is aangebring nie."
     },
     "rollout": {
       "usageFailed": "Die diensverbruik kon nie gelaai word nie. Probeer asseblief weer.",

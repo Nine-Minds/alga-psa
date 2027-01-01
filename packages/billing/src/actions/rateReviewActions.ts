@@ -125,7 +125,7 @@ function createPermitsClientChecker(clientScope: ClientScopeContext) {
 }
 
 const IGNORED_RATES_CHANGED_REASON =
-  'The ignored member prices changed since they were shown. Review them again.';
+  'The ignored service prices changed since they were shown. Review them again.';
 
 function classifyBundle(
   bundle: FixedLineRateInputBundle,
@@ -619,7 +619,7 @@ export const clearContractLineIgnoredRates = withAuth(
   ): Promise<{ cleared: number } | RateReviewActionError> => {
     if (!(await hasPermission(user, 'billing', 'update'))) {
       return permissionError(
-        'Permission denied: Cannot clear member prices',
+        'Permission denied: Cannot clear ignored service prices',
         'msp/billing:errors.permissions.billingUpdate',
       );
     }
@@ -641,7 +641,7 @@ export const clearContractLineIgnoredRates = withAuth(
         }
         if (!(await permitsClient(bundle.clientId))) {
           return permissionError(
-            'Permission denied: Cannot clear member prices',
+            'Permission denied: Cannot clear ignored service prices',
             'msp/billing:errors.permissions.billingUpdate',
           );
         }
@@ -661,7 +661,7 @@ export const clearContractLineIgnoredRates = withAuth(
     } catch (error) {
       console.error('[rateReviewActions] clearContractLineIgnoredRates failed:', error);
       return actionError(
-        'Could not clear the member prices. No changes were made.',
+        'Could not clear the ignored service prices. No changes were made.',
         'msp/billing:errors.rateReview.clearIgnoredRatesFailed',
       );
     }
