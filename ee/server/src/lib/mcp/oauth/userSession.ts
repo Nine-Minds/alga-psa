@@ -11,9 +11,10 @@ import { ApiCredentialsRefusedError, mayHoldApiCredentials } from '@alga-psa/aut
 export async function mintUserSessionKey(params: {
   tenant: string;
   userId: string;
+  grantId: string;
   ttlSeconds?: number;
 }): Promise<string> {
-  const { tenant, userId } = params;
+  const { tenant, userId, grantId } = params;
   const ttl = params.ttlSeconds ?? 300;
   const token = crypto.randomBytes(32).toString('hex');
   const hash = crypto.createHash('sha256').update(token).digest('hex');
@@ -33,6 +34,8 @@ export async function mintUserSessionKey(params: {
       tenant,
       description: `mcp-user-session:${userId}`,
       purpose: 'mcp_user',
+      // The next request gets another key; a background export is found again by the grant.
+      metadata: { grant_id: grantId },
       active: true,
       usage_limit: null,
       expires_at: knex.raw(`now() + (? * interval '1 second')`, [ttl]),

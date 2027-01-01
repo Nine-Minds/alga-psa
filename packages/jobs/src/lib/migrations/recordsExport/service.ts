@@ -21,7 +21,7 @@ import {
 import { isTenantImportActiveError, unlessHeld } from '../tenantHold';
 import type { RecordsExportRequest, TenantExportFailureCode, TenantExportJobRecord } from '../types';
 import { recordsExportDefinition } from './registry';
-import { mayReadRecords } from './requester';
+import { credentialBehindKey, mayReadRecords } from './requester';
 
 export class RecordsExportRequestError extends Error {
   constructor(
@@ -45,9 +45,18 @@ export interface RecordsExportViewer {
 
 const notFound = () => new RecordsExportRequestError('not_found', 'This export no longer exists.');
 
+async function sameKey(knex: Knex, tenant: string, viewer: RecordsExportViewer, record: TenantExportJobRecord): Promise<boolean> {
+  const { apiKeyId, credential } = record.request ?? {};
+  if (apiKeyId === viewer.apiKeyId) return true;
+  if (!credential || !viewer.apiKeyId) return false;
+  const own = await credentialBehindKey(knex, tenant, viewer.apiKeyId);
+  return own?.kind === credential.kind && own.id === credential.id;
+}
+
 /**
  * Whether this viewer may see and download the export: their own, still permitted, and with the same key when a key
- * started it. An administrator is no exception, because a file can hold more than its reader may see.
+ * started it. A key made for one request stands for the connection, agent or chat it was made for. An administrator is
+ * no exception, because a file can hold more than its reader may see.
  */
 export async function ownsRecordsExport(
   knex: Knex, tenant: string, viewer: RecordsExportViewer, record: TenantExportJobRecord,
@@ -55,7 +64,7 @@ export async function ownsRecordsExport(
   const definition = record.exportKind === null ? undefined : recordsExportDefinition(record.exportKind);
   return definition !== undefined
     && record.requestedBy === viewer.user.user_id
-    && record.request?.apiKeyId === viewer.apiKeyId
+    && await sameKey(knex, tenant, viewer, record)
     && await mayReadRecords(knex, tenant, definition, viewer.user, record.request?.viaPrincipalUserId);
 }
 
@@ -85,12 +94,14 @@ export async function createRecordsExport(
     const parsed = definition.parseParams(input.params);
     const params = await definition.prepare?.(knex, tenant, user, parsed) ?? parsed;
     const subject = definition.subject?.(params);
+    const credential = input.apiKeyId ? await credentialBehindKey(knex, tenant, input.apiKeyId) : undefined;
     request = {
       params,
       format,
       origin: input.origin,
       ...(subject ? { subject } : {}),
       ...(input.apiKeyId ? { apiKeyId: input.apiKeyId } : {}),
+      ...(credential ? { credential } : {}),
       ...(input.viaPrincipalUserId ? { viaPrincipalUserId: input.viaPrincipalUserId } : {}),
       ...(needsSession && input.sessionId ? { sessionId: input.sessionId } : {}),
     };

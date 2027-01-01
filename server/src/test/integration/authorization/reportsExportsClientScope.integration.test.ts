@@ -103,6 +103,7 @@ import { clientListExport } from '@alga-psa/clients/lib/recordsExport/clientList
 import { contactApiExport } from '@alga-psa/clients/lib/recordsExport/contactApiExport';
 import { contactListExport } from '@alga-psa/clients/lib/recordsExport/contactListExport';
 import { timeEntryApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeEntryApiExport';
+import { timeSheetApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeSheetApiExport';
 import { ticketListExport } from '@alga-psa/tickets/lib/recordsExport/ticketListExport';
 import { openExport } from '../../../../test-utils/recordsExportHarness';
 
@@ -601,6 +602,17 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
 
       expect(await keys(ids.restricted)).toEqual(['adHocOwn', 'ticketA', 'ticketB']);
       expect(await keys(ids.unrestricted)).toEqual(['adHocColleague', 'adHocOwn', 'ticketA', 'ticketB', 'ticketC']);
+    }, HOOK_TIMEOUT);
+
+    it('time sheet export: lists and counts the same entries as the time-entry export', async () => {
+      const sheet = async (userId: string) => {
+        const { records } = await openExport(db, timeSheetApiExport, subject(userId), { include_time_entries: true }, { format: 'json' });
+        const row = records.find((record) => record.id === ids.sheetRestricted)!;
+        return [Number(row.entry_count), row.time_entries.map((item: { entry_id: string }) => item.entry_id).sort()];
+      };
+      const own = [entry.ticketA, entry.ticketB, entry.adHocOwn];
+      expect(await sheet(ids.restricted)).toEqual([3, [...own].sort()]);
+      expect(await sheet(ids.unrestricted)).toEqual([5, [...own, entry.ticketC, entry.adHocColleague].sort()]);
     }, HOOK_TIMEOUT);
 
     it('ticket export: no C tickets for the restricted user, all of them for the unrestricted one', async () => {

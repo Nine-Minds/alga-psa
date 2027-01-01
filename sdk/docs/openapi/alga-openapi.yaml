@@ -39944,9 +39944,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/AssetExportJsonResponse"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:
@@ -47822,9 +47824,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContactExportEnvelope"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:
@@ -53393,8 +53397,9 @@ paths:
   /api/v1/exports/{exportId}:
     get:
       summary: Get an export
-      description: How far a background export of a collection has come. Only the API
-        key that started the export can read it.
+      description: "How far a background export of a collection has come. Only the
+        credentials that started the export can read it: the same API key, or
+        the same MCP connection or AI chat user, acting as the same user."
       tags:
         - Exports
       security:
@@ -53433,7 +53438,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestExportError"
         "404":
-          description: No such export for this API key.
+          description: No such export for these credentials.
           content:
             application/json:
               schema:
@@ -53480,7 +53485,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestExportError"
         "404":
-          description: No such export for this API key.
+          description: No such export for these credentials.
           content:
             application/json:
               schema:
@@ -53529,7 +53534,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestExportError"
         "404":
-          description: No such export for this API key.
+          description: No such export for these credentials.
           content:
             application/json:
               schema:
@@ -57477,9 +57482,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/FinancialInvoiceApiSuccess"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:
@@ -81278,9 +81285,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkV1ApiPaginated"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:
@@ -86673,9 +86682,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkV1ApiPaginated"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:
@@ -88347,9 +88358,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkV1ApiPaginated"
         "202":
-          description: The export did not finish within 20 seconds, or the caller asked
+          description: "The export did not finish within 20 seconds, or the caller asked
             not to wait. Poll status_url (also in the Location header), then
-            fetch download_url, with the API key that started the export.
+            fetch download_url, with the credentials that started the export:
+            the same API key, or the same MCP connection or AI chat user. A
+            caller that acted as another user has to act as that user again."
           content:
             application/json:
               schema:

@@ -303,7 +303,7 @@ async function resolveAuth(
     }
     let sessionKey: string;
     try {
-      sessionKey = await mintUserSessionKey({ tenant: claims.tenant, userId: claims.userId });
+      sessionKey = await mintUserSessionKey({ tenant: claims.tenant, userId: claims.userId, grantId: claims.grantId });
     } catch (error) {
       // A principal kind that holds no API credentials (a seat technician) has no MCP access, whatever grant
       // it holds. Refused here, before any tool is dispatched.

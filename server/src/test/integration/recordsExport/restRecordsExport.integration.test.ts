@@ -2,7 +2,8 @@
  * `GET /api/v1/{contacts,projects,time-entries,time-sheets,assets,invoices}/export` through the real routes: the file
  * as before when it is ready in time, otherwise an address to fetch it from, and never for another key.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -22,6 +23,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined), publishWorkflowEvent: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 
+import { mintUserSessionKey } from '@ee/lib/mcp/oauth/userSession';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { GET as contacts } from '../../../app/api/v1/contacts/export/route';
 import { GET as projects } from '../../../app/api/v1/projects/export/route';
@@ -175,6 +177,75 @@ describe('REST exports', () => {
       else expect(await file.text()).toContain('jane@acme.test');
     }
     expect((await follow(exportStatus, randomUUID())).status).toBe(404);
+  });
+
+  describe('for a caller whose key lives for one request', () => {
+    const agentId = randomUUID();
+    const grants = [randomUUID(), randomUUID()];
+    const sessionKey = async (purpose: string, of: object = {}) => {
+      const plain = randomUUID();
+      await db('api_keys').insert({ tenant, user_id: owner, purpose, active: true, api_key: createHash('sha256').update(plain).digest('hex'), ...of });
+      return plain;
+    };
+    /** A new key for each request, dropped after it, as the MCP server and the chat do. */
+    const keys: Record<string, () => Promise<string>> = {
+      'an MCP connection': () => mintUserSessionKey({ tenant, userId: owner, grantId: grants[0] }),
+      'another MCP connection': () => mintUserSessionKey({ tenant, userId: owner, grantId: grants[1] }),
+      'an agent': () => sessionKey('mcp_agent', { agent_id: agentId }),
+      'the AI chat': () => sessionKey('ai_session', { metadata: { chat_id: 'unknown-chat' } }),
+      'a new AI chat': () => sessionKey('ai_session', { metadata: { chat_id: randomUUID() } }),
+      'a plain API key': async () => otherKey.api_key,
+    };
+    const asCaller = async <T>(name: string, ask: (apiKey: string) => Promise<T>): Promise<T> => {
+      const plain = await keys[name]();
+      const answer = await ask(plain);
+      if (name !== 'a plain API key') await db('api_keys').where({ tenant, api_key: createHash('sha256').update(plain).digest('hex') }).update({ active: false });
+      return answer;
+    };
+    const begin = async (name: string) => (await (await asCaller(name, (apiKey) => get('contacts/export?async=true', apiKey))).json()).data.export_id as string;
+
+    beforeAll(async () => {
+      // The Community schema has neither agents nor MCP connections.
+      for (const file of await db.schema.hasTable('mcp_oauth_grants') ? [] : ['20260607120000_create_mcp_agents', '20260627170000_create_mcp_oauth', '20261105100000_create_service_principals_schema']) {
+        await createRequire(import.meta.url)(`../../../../../ee/server/migrations/${file}.cjs`).up(db);
+      }
+      await db('agents').insert({ tenant, agent_id: agentId, name: 'Robot', active: true, service_user_id: owner });
+      await db('mcp_oauth_grants').insert(grants.map((grant_id, index) => ({ grant_id, tenant, user_id: owner, client_id: `https://client-${index}.example` })));
+    });
+
+    it.each([
+      ['an MCP connection', 'an MCP connection', ['another MCP connection', 'an agent', 'the AI chat', 'a plain API key']],
+      ['an agent', 'an agent', ['an MCP connection', 'the AI chat', 'a plain API key']],
+      ['the AI chat', 'a new AI chat', ['an MCP connection', 'an agent', 'a plain API key']],
+    ])('gives the file of %s to %s, and to no other credential', async (starter, same, others) => {
+      captureExports();
+      const exportId = await begin(starter);
+      // The key is gone before the job runs.
+      await deliverExport(exportId);
+      for (const other of others) {
+        for (const route of [exportStatus, downloadExport, cancelExport]) {
+          expect([403, 404], other).toContain((await asCaller(other, (apiKey) => follow(route, exportId, apiKey))).status);
+        }
+      }
+      expect((await (await asCaller(same, (apiKey) => follow(exportStatus, exportId, apiKey))).json()).data).toMatchObject({ status: 'completed' });
+      const file = await asCaller(same, (apiKey) => follow(downloadExport, exportId, apiKey));
+      expect([file.status, await file.text()]).toEqual([200, expect.stringContaining('jane@acme.test')]);
+      const next = await begin(starter);
+      expect((await (await asCaller(same, (apiKey) => follow(cancelExport, next, apiKey))).json()).data.status).toBe('cancelled');
+    });
+
+    it('ends when the connection is revoked or the agent is switched off', async () => {
+      captureExports();
+      const outcome = async (starter: string, table: string, off: object, on: object) => {
+        const exportId = await begin(starter);
+        await db(table).where({ tenant }).update(off);
+        await deliverExport(exportId).catch(() => undefined);
+        await db(table).where({ tenant }).update(on);
+        return (await db('tenant_export_jobs').where({ tenant, export_job_id: exportId }).first()).error_code;
+      };
+      expect(await outcome('an MCP connection', 'mcp_oauth_grants', { revoked_at: new Date() }, { revoked_at: null })).toBe('PERMISSION_DENIED');
+      expect(await outcome('an agent', 'agents', { active: false }, { active: true })).toBe('PERMISSION_DENIED');
+    });
   });
 
   it('answers 202 when the file takes longer than the request waits', async () => {

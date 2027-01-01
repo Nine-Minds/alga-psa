@@ -8,7 +8,7 @@ download history as an export of the whole workspace. Only these points differ:
 |---|---|---|
 | Marked by | – | `tenant_export_jobs.export_kind` and `request`, set once by the server |
 | Who may start it | `import_export` permission | Anyone who may read the records |
-| Who may watch and download it | `import_export` permission | Only the person who started it, while they may still read the records. With an API key, only through the same key. An administrator is no exception: the file can hold more than they may see |
+| Who may watch and download it | `import_export` permission | Only the person who started it, while they may still read the records. With an API key, only through the same key (see [REST](#rest) for MCP and the AI chat). An administrator is no exception: the file can hold more than they may see |
 | At the same time | One per tenant | One per person and list |
 | Reads | The workspace | What that person may see at the moment the job runs |
 | Shown in | Exports screen | The list it was started from, and the Exports screen |
@@ -16,7 +16,7 @@ download history as an export of the whole workspace. Only these points differ:
 ## What happens
 
 1. `createRecordsExport` checks the permission and the request, stores a row and queues `tenant-export`. It returns at once.
-2. The job looks the person up again: still active, the API key still valid, still allowed to read.
+2. The job looks the person up again: still active, the API key or the connection behind it still valid, still allowed to read.
 3. `runRecordsExport` opens one read-only repeatable-read transaction and writes the definition's batches to a temporary
    file. After every batch it checks for cancellation and gives up its turn of the event loop.
 4. The file goes to the file store and the row becomes `completed`. A cancelled or failed export keeps no file.
@@ -100,7 +100,10 @@ for it up to 20 seconds. The caller then gets the file, as before. Otherwise the
 
 - `?async=true` or `Prefer: respond-async` skips the wait.
 - `GET` on `status_url` gives the state, and `expires_at` once the file is ready. `DELETE` stops the export.
-- All three need the API key that started it.
+- All three need the API key that started it. MCP and the AI chat make a new key for every request, so for their keys
+  `credentialBehindKey` names what lasts: the OAuth grant, the agent, or the person who chats. The export is theirs as long as
+  the grant or the agent is active. Code that adds another kind of one-request key has to add it there.
+- An agent that started an export as another user (`act_as_user_id`) has to act as that user again to fetch it.
 - A second export of the same collection by the same person waits for the first. If that takes longer than 20 seconds, the
   answer is `409` with the id of the running export.
 - More rows than one export may hold: `413`.

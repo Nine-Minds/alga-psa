@@ -1248,6 +1248,12 @@ export interface TenantExportFailure {
   values?: Record<string, string | number>;
 }
 
+/** The MCP connection (an OAuth grant), the agent, or the person whose AI chat asked. */
+export interface RecordsExportCredential {
+  kind: 'mcp_user' | 'mcp_agent' | 'ai_session';
+  id: string;
+}
+
 /** What a records export was asked for. Written once, by the server, when the export is created. */
 export interface RecordsExportRequest {
   params: Record<string, unknown>;
@@ -1257,6 +1263,8 @@ export interface RecordsExportRequest {
   subject?: RecordsExportSubject;
   /** The key a REST export was started with; the export runs and is downloaded with its access only. */
   apiKeyId?: string;
+  /** Set when that key was made for one request: what such a caller keeps from one request to the next. */
+  credential?: RecordsExportCredential;
   /** The service principal that holds the key, when it asked on behalf of the requester: both must be permitted. */
   viaPrincipalUserId?: string;
   sessionId?: string;

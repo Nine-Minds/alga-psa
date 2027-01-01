@@ -83,7 +83,7 @@ describe('MCP refuses a seat principal (S12 F030)', () => {
   it('mintUserSessionKey itself refuses, so no other caller can mint a session for a seat principal', async () => {
     mocks.mayHoldApiCredentials.mockResolvedValue(false);
 
-    await expect(mintUserSessionKey({ tenant: 't1', userId: 'seat-user' })).rejects.toBeInstanceOf(ApiCredentialsRefusedError);
+    await expect(mintUserSessionKey({ tenant: 't1', userId: 'seat-user', grantId: 'g1' })).rejects.toBeInstanceOf(ApiCredentialsRefusedError);
     expect(mocks.inserts).toEqual([]);
   });
 
@@ -91,6 +91,6 @@ describe('MCP refuses a seat principal (S12 F030)', () => {
     const response = await handleMcpJsonRpc(request());
 
     expect(response.status).toBe(200);
-    expect(mocks.inserts).toHaveLength(1);
+    expect(mocks.inserts).toEqual([expect.objectContaining({ purpose: 'mcp_user', metadata: { grant_id: 'g1' } })]);
   });
 });

@@ -26317,7 +26317,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/exports/{exportId}",
     "displayName": "Get an export",
     "summary": "Get an export",
-    "description": "How far a background export of a collection has come. Only the API key that started the export can read it.",
+    "description": "How far a background export of a collection has come. Only the credentials that started the export can read it: the same API key, or the same MCP connection or AI chat user, acting as the same user.",
     "tags": [
       "Exports"
     ],

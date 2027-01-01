@@ -23,7 +23,7 @@ const ApiError = zOpenApi.object({
 
 const backgroundExportResponses: Record<number, ApiResponseSpec> = {
   202: {
-    description: 'The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.',
+    description: 'The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the credentials that started the export: the same API key, or the same MCP connection or AI chat user. A caller that acted as another user has to act as that user again.',
     schema: RestExport,
   },
   409: { description: 'The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.', schema: ApiError },
@@ -58,14 +58,14 @@ export function registerExportRoutes(registry: ApiOpenApiRegistry) {
   const refusals = {
     401: { description: 'API key missing/invalid or key user not found.', schema: ApiError },
     403: { description: 'The caller may no longer read the exported records.', schema: ApiError },
-    404: { description: 'No such export for this API key.', schema: ApiError },
+    404: { description: 'No such export for these credentials.', schema: ApiError },
   };
 
   registry.registerRoute({
     ...common,
     method: 'get',
     summary: 'Get an export',
-    description: 'How far a background export of a collection has come. Only the API key that started the export can read it.',
+    description: 'How far a background export of a collection has come. Only the credentials that started the export can read it: the same API key, or the same MCP connection or AI chat user, acting as the same user.',
     responses: { 200: { description: 'The export.', schema: RestExport }, ...refusals },
   });
 
