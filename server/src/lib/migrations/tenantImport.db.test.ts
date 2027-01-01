@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_212_COLUMNS, AMP_212_TABLES, AMP_213_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { recurringSchedule } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 
 /**
  * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
@@ -1489,6 +1490,36 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
     expect(await foldersOf(target.tenant)).toEqual(['/Attachments/Photos|||true|/Attachments of the same', '/Attachments|||false|']);
     expect((await getTenantImport(migrationJobId))!.report!.adjustments).not.toHaveProperty('FOLDER_LEFT_OUT');
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('holds the past final periods of an older package when the admin confirms it', async () => {
+    const source = await createWorkspace('enterprise', 'Ended MSP');
+    const seeded = await fillSource(source, `kim-${randomUUID()}@example.test`, { gaps: false });
+    await rows('client_contracts', source.tenant).update({ end_date: '2026-06-15' });
+    await insert('recurring_service_periods', source.tenant, { record_id: randomUUID(), obligation_id: seeded.line, period_key: 'period:2026-06-01:2026-07-01',
+      schedule_key: recurringSchedule(source.tenant, { obligation_id: seeded.line, cadence_owner: 'client', due_position: 'arrears' }),
+      revision: 1, charge_family: 'hourly', cadence_owner: 'client', due_position: 'arrears', lifecycle_state: 'generated', provenance_kind: 'generated',
+      source_rule_version: 'test', service_period_start: '2026-06-01', service_period_end: '2026-07-01', invoice_window_start: '2026-07-01', invoice_window_end: '2026-08-01' });
+    const { bytes } = await exportPackage(source);
+    // As a producer from before the cutoff would have sealed it.
+    const older = await rewritten(bytes, (records, manifest) => {
+      manifest.format_version = '2.18.0';
+      for (const row of records.client_contracts) delete row.arrears_hold_through;
+    });
+    const target = await createWorkspace('enterprise', 'Arriving MSP');
+    await finishTicketing(target, 'Support');
+    const migrationJobId = await uploadPackage(target, older);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const applied = await jobOf(target, migrationJobId);
+    expect(applied.state, applied.error).toBe('completed');
+    // Nothing is held while nothing is active: the rows still match the package.
+    expect(await only('recurring_service_periods', target.tenant)).toMatchObject({ lifecycle_state: 'generated' });
+
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect(await only('recurring_service_periods', target.tenant)).toMatchObject({ lifecycle_state: 'skipped', reason_code: 'ended_contract_period_held' });
+    expect((await rows('client_contracts', target.tenant).select(db.raw('arrears_hold_through::text as cutoff'), 'is_active'))[0])
+      .toEqual({ cutoff: new Date().toISOString().slice(0, 10), is_active: true });
   });
 
   it('is for an internal user who may manage imports, people and roles', async () => {

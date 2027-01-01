@@ -976,6 +976,7 @@ export const WORKSPACE_MAPPING = {
     notice_period_days: 'notice_period_days',
     contract_package_record_id: 'contract_id',
     organization_package_record_id: 'client_id',
+    arrears_hold_through: 'arrears_hold_through',
     starts_on: 'start_date',
     ends_on: 'end_date',
     active: 'is_active',

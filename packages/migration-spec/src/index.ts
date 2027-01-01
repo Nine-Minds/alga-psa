@@ -40,6 +40,9 @@ export {
   AMP_DOCUMENT_AUDIENCE_VERSION,
   AMP_TAX_PROVIDER_VERSION,
   AMP_QUOTE_SNAPSHOT_VERSION,
+  AMP_ARREARS_HOLD_VERSION,
+  AMP_219_COLUMNS,
+  carriesArrearsHold,
   packageFormatVersion,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
@@ -74,6 +77,7 @@ export {
   columnsRequiringAmp216,
   columnsRequiringAmp217,
   columnsRequiringAmp218,
+  columnsRequiringAmp219,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';

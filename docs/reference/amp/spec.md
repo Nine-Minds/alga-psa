@@ -1,4 +1,4 @@
-# AMP format v2.18.0
+# AMP format v2.19.0
 
 ## Container
 
@@ -33,7 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
+(`2.19.0` for a package in which a contract assignment has an end date or an arrears hold cutoff, else
+`2.18.0` for one in which a quote decision holds signed content, else `2.17.0` for one in which a quote
 line's description was edited for its quote, else `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
@@ -101,7 +102,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.18.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.19.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -158,16 +159,26 @@ of providers. Credentials are never exported, and neither are the provider's doc
 and line results. So an imported invoice can name a `tax_provider` without any document record for it.
 
 AMP 2.17 adds the optional column `quote_items.catalog_description_edited`: the line's description was edited
-for its quote and differs from the product's text. Only a package in which a quote line has it set declares
-`2.17.0`; every other package is written without the column. An older destination refuses such a package,
+for its quote and differs from the product's text. A package in which a quote line has it set declares at least
+`2.17.0`; a package declaring a lower version is written without the column. An older destination refuses such a package,
 because it would show the line with the product's text again. A package without the column restores every
 line as not edited.
 
 AMP 2.18 adds to `quote_decisions` the signed content of a quote decision: `snapshot_id`, `snapshot_version`,
 `snapshot_content`, `snapshot_hash` and `snapshot_standard_layout_code`. It adds no table. Only a package in which one of these
-columns holds a value declares `2.18.0`, whatever lower minors its other data needs. A writer that declares an
+columns holds a value declares at least `2.18.0`, whatever lower minors its other data needs. A writer that declares an
 older version leaves these columns out and refuses a value it would have to drop. See
 [Signed quote content](#signed-quote-content-amp-218).
+
+AMP 2.19 adds the optional column `client_contracts.arrears_hold_through`, a date. An assignment that had ended
+when its installation began billing final arrears periods has the day of that upgrade here, and the periods it
+owed by then are billed only if a person releases them. A package declares `2.19.0` when any assignment has a
+cutoff **or an end date** (`ends_on`), so a destination older than that refuses such a package. The end date
+counts because it tells the two producers apart: in a 2.19 package an end date without a cutoff means the
+assignment bills as usual, while in an older package it says nothing about what was already owed. An importer of
+an older package therefore gives every restored assignment that has ended by the day of the import that day as its
+cutoff, and holds the restored periods that fall under it. A package without ended assignments keeps the version
+its other data needs.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is

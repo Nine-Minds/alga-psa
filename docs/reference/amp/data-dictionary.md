@@ -1075,6 +1075,15 @@ an entry that travels.
 The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
 rewrites; the hash of the restored content differs from `snapshot_hash`.
 
+### Arrears hold cutoff (AMP 2.19)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `client_contracts` | `arrears_hold_through` | date | empty | Final arrears periods that had started by this day, of an assignment that had then ended, are billed only if a person releases them |
+
+A package in which an assignment has this field or `ends_on` declares `2.19.0`. The [spec](spec.md#compatibility-and-validation)
+says what an importer does with a package of an earlier version.
+
 ### Price book, cadence and work item fields
 
 | Entity | AMP fields |
