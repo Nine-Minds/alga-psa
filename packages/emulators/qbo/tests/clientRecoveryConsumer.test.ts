@@ -200,3 +200,28 @@ it('replays a repeated requestid and voids a payment through the real client', a
     expect.stringContaining('refundreceipt'), expect.stringContaining('payment'),
   ]));
 });
+
+it('reads the clearing account and shows refunds and voids on the control surface', async () => {
+  const drive = async (kind: string, name: string, body?: object) => {
+    const response = await fetch(`${control}/control/qbo/${kind}/${name}`, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    return (await response.json()).result;
+  };
+  const account = await drive('seed', 'account', { name: 'Card clearing', accountType: 'Other Current Asset' });
+  expect(await service.read<any>('Account', account.Id)).toMatchObject({
+    Id: account.Id, AccountType: 'Other Current Asset', Active: true,
+  });
+  expect(await service.read<any>('Account', 'missing')).toBeNull();
+
+  const customer = await drive('seed', 'customer', { name: 'Refund customer' });
+  const refund = await service.create<any>('RefundReceipt', {
+    CustomerRef: { value: customer.Id }, DepositToAccountRef: { value: account.Id },
+    Line: [{ DetailType: 'SalesItemLineDetail', Amount: 10, SalesItemLineDetail: { ItemRef: { value: '1' } } }],
+  });
+  expect((await drive('state', 'refund-receipts')).map((row: any) => row.Id)).toContain(refund.Id);
+
+  const sale = await drive('seed', 'invoice', { customerId: customer.Id, amountCents: 5000 });
+  const payment = await drive('actions', 'receive-payment', { invoiceId: sale.Id, amountCents: 5000 });
+  await drive('actions', 'void-payment', { paymentId: payment.Id });
+  expect(await service.read<any>('Invoice', sale.Id)).toMatchObject({ Balance: 50 });
+});

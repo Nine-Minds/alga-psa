@@ -13,6 +13,7 @@ const ENTITY_PATHS: Record<string, string> = {
   creditmemo: 'CreditMemo',
   payment: 'Payment',
   refundreceipt: 'RefundReceipt',
+  account: 'Account',
 };
 
 function entityTypeFromPath(pathSegment: string): string {
