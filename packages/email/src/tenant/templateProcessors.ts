@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import logger from '@alga-psa/core/logger';
+import { renderEmailTemplateFields } from '../renderEmailTemplate';
 
 const SYSTEM_EMAIL_TEMPLATE_LOOKUP_TENANT = '__system_email_template_lookup__';
 
@@ -36,45 +36,6 @@ export interface ITemplateProcessor {
  */
 export abstract class BaseTemplateProcessor implements ITemplateProcessor {
   abstract process(options: TemplateProcessorOptions): Promise<EmailTemplateContent>;
-
-  /**
-   * Replace template variables with actual data
-   */
-  protected replaceTemplateVariables(
-    content: string, 
-    data: Record<string, any>
-  ): string {
-    let result = content;
-    
-    // Flatten nested objects for template replacement
-    const flattenedData = this.flattenObject(data);
-    
-    // Replace template variables
-    Object.entries(flattenedData).forEach(([key, value]) => {
-      const placeholder = new RegExp(`{{${key}}}`, 'g');
-      result = result.replace(placeholder, String(value ?? ''));
-    });
-    
-    return result;
-  }
-
-  /**
-   * Flatten nested objects for template variable replacement
-   */
-  private flattenObject(
-    obj: Record<string, any>, 
-    prefix = ''
-  ): Record<string, any> {
-    return Object.entries(obj).reduce((acc: Record<string, any>, [key, value]) => {
-      const newKey = prefix ? `${prefix}.${key}` : key;
-      if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
-        Object.assign(acc, this.flattenObject(value, newKey));
-      } else {
-        acc[newKey] = value;
-      }
-      return acc;
-    }, {});
-  }
 
   /**
    * Convert HTML to plain text
@@ -123,18 +84,12 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
       throw new Error(`Template '${this.templateName}' not found for ${context}`);
     }
 
-    const templateVariables = templateData ?? {};
-
-    let subject = template.subject;
-    let html = template.html_content;
-    let text = template.text_content || this.htmlToText(html);
-
-    // Replace template variables if data provided
-    subject = this.replaceTemplateVariables(subject, templateVariables);
-    html = this.replaceTemplateVariables(html, templateVariables);
-    text = this.replaceTemplateVariables(text, templateVariables);
-
-    return { subject, html, text };
+    const html = template.html_content;
+    return renderEmailTemplateFields({
+      subject: template.subject,
+      html,
+      text: template.text_content || this.htmlToText(html),
+    }, templateData ?? {}, this.templateName);
   }
 
   private async fetchTemplate(params: {
@@ -176,30 +131,19 @@ export class StaticTemplateProcessor extends BaseTemplateProcessor {
   constructor(
     private subject: string,
     private html: string,
-    private text?: string
+    private text?: string,
+    private templateName = 'static'
   ) {
     super();
   }
 
-  async process(options: TemplateProcessorOptions): Promise<EmailTemplateContent> {
-    const { templateData } = options;
-
-    let processedSubject = this.subject;
-    let processedHtml = this.html;
-    let processedText = this.text || this.htmlToText(this.html);
-
-    // Replace template variables if data provided
-    if (templateData) {
-      processedSubject = this.replaceTemplateVariables(processedSubject, templateData);
-      processedHtml = this.replaceTemplateVariables(processedHtml, templateData);
-      processedText = this.replaceTemplateVariables(processedText, templateData);
-    }
-
-    return {
-      subject: processedSubject,
-      html: processedHtml,
-      text: processedText
+  async process({ templateData }: TemplateProcessorOptions): Promise<EmailTemplateContent> {
+    const template = {
+      subject: this.subject,
+      html: this.html,
+      text: this.text || this.htmlToText(this.html),
     };
+    return templateData ? renderEmailTemplateFields(template, templateData, this.templateName) : template;
   }
 }
 
@@ -237,17 +181,8 @@ export class CustomTemplateProcessor extends BaseTemplateProcessor {
   }
 
   async process(options: TemplateProcessorOptions): Promise<EmailTemplateContent> {
-    const template = await this.loader(options);
-    
-    let { subject, html, text = this.htmlToText(html) } = template;
-    
-    // Replace template variables if data provided
-    if (options.templateData) {
-      subject = this.replaceTemplateVariables(subject, options.templateData);
-      html = this.replaceTemplateVariables(html, options.templateData);
-      text = this.replaceTemplateVariables(text, options.templateData);
-    }
-
-    return { subject, html, text };
+    const { subject, html, text = this.htmlToText(html) } = await this.loader(options);
+    const template = { subject, html, text };
+    return options.templateData ? renderEmailTemplateFields(template, options.templateData, 'custom') : template;
   }
 }

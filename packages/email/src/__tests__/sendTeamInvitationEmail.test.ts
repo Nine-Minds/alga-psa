@@ -203,6 +203,17 @@ describe('sendTeamInvitationEmail validity wording', () => {
     expect(await expirationTimeOf()).toBe(expected);
   });
 
+  it('preserves a render failure without falling back to the system provider', async () => {
+    tenantSendMock.mockResolvedValue({
+      success: false,
+      error: 'Cannot render team-invitation html',
+      metadata: { errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+    });
+
+    await expect(sendTeamInvitationEmail(params)).rejects.toThrow('Cannot render team-invitation html');
+    expect(systemSendMock).not.toHaveBeenCalled();
+  });
+
   it('never promises an expiry that already passed when handed a nonsense validity', async () => {
     await sendTeamInvitationEmail({ ...params, validityDays: 0 });
 

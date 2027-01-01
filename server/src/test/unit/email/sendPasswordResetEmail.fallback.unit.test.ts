@@ -14,6 +14,18 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
+  tenantDb: () => ({
+    table: () => ({
+      where: () => ({
+        first: async () => ({
+          subject: 'Reset {{#if clientName}}for {{clientName}}{{/if}}',
+          html_content: '<p>{{userName}}</p>',
+          text_content: '{{resetLink}}',
+          language_code: 'en',
+        }),
+      }),
+    }),
+  }),
   runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -74,10 +86,16 @@ describe('sendPasswordResetEmail provider fallback boundary', () => {
     vi.clearAllMocks();
   });
 
-  it('does not call the explicit system fallback when the tenant attempt succeeds', async () => {
-    const tenantSendEmail = vi.fn(async () =>
-      sendResult({ success: true, providerId: 'tenant-smtp', providerType: 'smtp' })
-    );
+  it('renders the English database template without calling the explicit system fallback', async () => {
+    const tenantSendEmail = vi.fn(async ({ templateProcessor, ...options }) => {
+      expect(options.locale).toBe('en');
+      await expect(templateProcessor.process(options)).resolves.toEqual({
+        subject: 'Reset for AlgaPSA',
+        html: '<p>Test User</p>',
+        text: baseParams.resetLink,
+      });
+      return sendResult({ success: true, providerId: 'tenant-smtp', providerType: 'smtp' });
+    });
     mockedGetInstance.mockReturnValue({ sendEmail: tenantSendEmail } as any);
 
     const result = await sendPasswordResetEmail(baseParams);
@@ -114,6 +132,18 @@ describe('sendPasswordResetEmail provider fallback boundary', () => {
     await expect(sendPasswordResetEmail(baseParams)).rejects.toThrow('system provider rejected');
 
     expect(tenantSendEmail).toHaveBeenCalledTimes(1);
+    expect(mockedGetSystemEmailService).not.toHaveBeenCalled();
+    expect(systemSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('preserves a render failure without falling back to the system provider', async () => {
+    const tenantSendEmail = vi.fn(async () => sendResult({
+      error: 'Cannot render password-reset subject',
+      metadata: { errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+    }));
+    mockedGetInstance.mockReturnValue({ sendEmail: tenantSendEmail } as any);
+
+    await expect(sendPasswordResetEmail(baseParams)).rejects.toThrow('Cannot render password-reset subject');
     expect(mockedGetSystemEmailService).not.toHaveBeenCalled();
     expect(systemSendEmail).not.toHaveBeenCalled();
   });

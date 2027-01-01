@@ -62,6 +62,7 @@
     "@alga-psa/tenancy": "*",
     "@alga-psa/types": "*",
     "axios": "^1.20.0",
+    "handlebars": "^4.7.10",
     "nodemailer": "^10.0.13"
   },
   "devDependencies": {

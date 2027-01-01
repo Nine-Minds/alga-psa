@@ -1,5 +1,6 @@
 'use server'
 
+import { EMAIL_TEMPLATE_RENDER_FAILED } from './renderEmailTemplate';
 import { getSystemEmailService, TenantEmailService } from './index';
 import { LanguageAwareTemplateProcessor } from './templateProcessors';
 import { getConnection, runWithTenant } from '@alga-psa/db';
@@ -74,7 +75,7 @@ export async function sendTeamInvitationEmail({
         tenantId: tenant
       });
 
-      if (!result.success) {
+      if (!result.success && result.metadata?.errorCode !== EMAIL_TEMPLATE_RENDER_FAILED) {
         logger.warn('[SendTeamInvitationEmail] Tenant email provider failed, falling back to system provider', {
           tenant,
           error: result.error || 'unknown_error'

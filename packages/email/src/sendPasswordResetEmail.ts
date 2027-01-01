@@ -1,5 +1,6 @@
 'use server'
 
+import { EMAIL_TEMPLATE_RENDER_FAILED } from './renderEmailTemplate';
 import { getSystemEmailService, TenantEmailService } from './index';
 import { DatabaseTemplateProcessor } from './templateProcessors';
 import { getConnection, runWithTenant } from '@alga-psa/db';
@@ -97,6 +98,10 @@ export async function sendPasswordResetEmail({
         providerType: tenantResult.providerType ?? null,
         error: tenantResult.error || 'unknown_error'
       });
+
+      if (tenantResult.metadata?.errorCode === EMAIL_TEMPLATE_RENDER_FAILED) {
+        throw new Error(tenantResult.error);
+      }
 
       // The tenant service may already have attempted the system provider (e.g.
       // Enterprise fallback when no tenant provider is enabled). Retrying it

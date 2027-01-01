@@ -14,6 +14,7 @@ import {
   buildOutboundEmailQueuedPayload,
   buildOutboundEmailSentPayload,
 } from '@alga-psa/shared/workflow/streams/domainEventBuilders/emailLifecycleEventBuilders';
+import { EmailTemplateRenderError } from './renderEmailTemplate';
 import { sameMessageId } from './onWireMessageId';
 import { addGradientFallback } from './branding/gradientFallback';
 import { embedBrandLogo } from './inlineBrandLogo';
@@ -948,6 +949,14 @@ export abstract class BaseEmailService {
         metadata: result.metadata
       };
     } catch (error) {
+      if (error instanceof EmailTemplateRenderError) {
+        return {
+          success: false,
+          error: error.message,
+          metadata: { definitelyNotSent: true, retryable: false, errorCode: error.code },
+        };
+      }
+
       // Best-effort: log provider failure if we made it to message construction.
       if (emailMessage) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -1186,25 +1195,5 @@ export abstract class BaseEmailService {
   ): ProviderEmailAddress[] {
     const addressArray = Array.isArray(addresses) ? addresses : [addresses];
     return addressArray.map(addr => this.convertToProviderAddress(addr));
-  }
-
-  /**
-   * Replace template variables with actual values
-   * Utility method for simple template processing
-   */
-  protected replaceTemplateVariables(
-    template: string,
-    data: Record<string, any>
-  ): string {
-    return template.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (match, key) => {
-      const keys = key.split('.');
-      let value: any = data;
-      
-      for (const k of keys) {
-        value = value?.[k];
-      }
-      
-      return value !== undefined ? String(value) : match;
-    });
   }
 }

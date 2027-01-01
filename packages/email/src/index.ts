@@ -26,6 +26,7 @@ export {
   reviveQueuedAttachmentParams,
 } from './queuedAttachments';
 export * from './templateProcessors';
+export { renderEmailTemplate } from './renderEmailTemplate';
 export type { 
   SendEmailParams as TenantEmailParams,
   EmailSettingsValidation 

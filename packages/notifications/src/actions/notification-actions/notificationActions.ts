@@ -542,7 +542,7 @@ export const sendTestEmailAction = withAuth(async (
     }
 
     // 2. Validate that email settings are configured
-    const { TenantEmailService: TenantEmailSvc } = await import('@alga-psa/email');
+    const { TenantEmailService: TenantEmailSvc, StaticTemplateProcessor } = await import('@alga-psa/email');
     const validation = await TenantEmailSvc.validateEmailSettings(tenant);
     if (!validation.valid) {
       return { success: false, error: validation.error || 'Email settings are not configured.' };
@@ -561,18 +561,9 @@ export const sendTestEmailAction = withAuth(async (
     const htmlContent = overrideContent?.html_content ?? template.html_content;
     const textContent = overrideContent?.text_content ?? template.text_content;
 
-    // 5. Get sample data and substitute variables
-    const { getSampleDataForPreview, previewConditionPredicate, replaceTemplateSampleVariables } = await import('../../lib/templateSampleData');
-    const sampleData = getSampleDataForPreview(template.name, `${htmlContent}\n${textContent ?? ''}`, subject);
-    // Only blocks this row can fill, and never a flag the row sets to false.
-    const hasSampleData = previewConditionPredicate(template.name, sampleData);
-
-    const { StaticTemplateProcessor } = await import('@alga-psa/email');
-    const renderedSubject = `[TEST] ${replaceTemplateSampleVariables(subject, sampleData, hasSampleData)}`;
-    const renderedHtml = replaceTemplateSampleVariables(htmlContent, sampleData, hasSampleData);
-    const renderedText = replaceTemplateSampleVariables(textContent ?? '', sampleData, hasSampleData);
-
-    const templateProcessor = new StaticTemplateProcessor(renderedSubject, renderedHtml, renderedText);
+    const { getNestedTemplateExampleData } = await import('../../lib/templateVariables/exampleData');
+    const templateData = getNestedTemplateExampleData(template.name);
+    const templateProcessor = new StaticTemplateProcessor(`[TEST] ${subject}`, htmlContent, textContent ?? undefined, template.name);
 
     // 6. Send the test email
     const service = TenantEmailSvc.getInstance(tenant);
@@ -580,6 +571,7 @@ export const sendTestEmailAction = withAuth(async (
       mailClass: 'general',
       to: userRecord.email,
       templateProcessor,
+      templateData,
       tenantId: tenant,
     });
 

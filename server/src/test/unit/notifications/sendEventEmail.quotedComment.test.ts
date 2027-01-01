@@ -46,7 +46,8 @@ vi.mock('../../../lib/db/db', () => ({
   }),
 }));
 
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async () => ({
+  renderEmailTemplate: (await import('../../../../../packages/email/src/renderEmailTemplate')).renderEmailTemplate,
   TenantEmailService: { getInstance: () => ({
     sendEmail,
     getAttachmentCapabilities: async () => ({ supportsAttachments: true, maxAttachmentSize: 10_000_000, blockedAttachmentExtensions: [] }),

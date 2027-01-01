@@ -7,6 +7,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { __testHooks } from '../../lib/eventBus/subscribers/surveySubscriber';
 import type { Event } from '@alga-psa/event-schemas';
+import { TenantEmailService } from '@alga-psa/email';
 import type { SendSurveyInvitationResult } from '../../services/surveyService';
 
 type TestState = {
@@ -72,6 +73,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
   };
 });
+
+vi.mock('../../lib/eventBus/publishers', () => ({
+  publishWorkflowEvent: vi.fn(async () => undefined),
+}));
 
 vi.mock('../../services/surveyService', () => ({
   sendSurveyInvitation: (globalThis as any)['__surveyTriggerDispatchTestState__'].sendMock,
@@ -149,6 +154,8 @@ describe('Survey trigger dispatch integration', () => {
       return;
     }
 
+    await tenantTable('survey_invitations').delete();
+    await tenantTable('tenant_email_templates').delete();
     await tenantTable('survey_triggers').delete().catch(() => undefined);
     await tenantTable('survey_templates').delete().catch(() => undefined);
     await tenantTable('tickets').delete().catch(() => undefined);
@@ -217,6 +224,59 @@ describe('Survey trigger dispatch integration', () => {
         contactId,
       })
     );
+  });
+
+  it.each(['ticket', 'project'] as const)('renders the closed %s invitation through the real sender', async (subject) => {
+    const isProject = subject === 'project';
+    if (isProject) await seedTenantGraphWithProject();
+    else await seedTenantGraph();
+
+    const closedAt = new Date('2026-12-22T12:00:00Z');
+    if (isProject) {
+      await tenantTable('projects').where({ project_id: projectId }).update({
+        completion_timestamps: [new Date('2026-12-01T12:00:00Z'), closedAt],
+      });
+    } else {
+      await tenantTable('tickets').where({ ticket_id: ticketId }).update({ closed_at: closedAt });
+    }
+    const templateName = isProject ? 'SURVEY_PROJECT_CLOSED' : 'SURVEY_TICKET_CLOSED';
+    const title = isProject ? '{{project_name}}' : '{{ticket_subject}}';
+    const closeDate = isProject ? '{{project_closed_at}}' : '{{ticket_closed_at}}';
+    const body = `${closeDate} {{expires_at}} {{#each rating_options}}{{this.rating}};{{/each}}`;
+    await tenantTable('tenant_email_templates').insert({
+      tenant: tenantId,
+      name: templateName,
+      language_code: 'en',
+      subject: title,
+      html_content: `<p>${body}</p>`,
+      text_content: body,
+    });
+
+    const rendered = vi.fn();
+    const spy = vi.spyOn(TenantEmailService.prototype, 'sendEmail').mockImplementation(async (params) => {
+      expect(params.mailClass).toBe('survey');
+      expect(params.templateData?.rating_options).toHaveLength(5);
+      expect(typeof params.templateData?.expires_at).toBe('string');
+      rendered(await params.templateProcessor!.process(params));
+      return { success: true };
+    });
+
+    try {
+      const { sendSurveyInvitation } = await vi.importActual<typeof import('../../services/surveyService')>('../../services/surveyService');
+      const result = await sendSurveyInvitation({
+        tenantId, templateId, locale: 'fr',
+        ...(isProject ? { projectId } : { ticketId }),
+      });
+      expect(result.contactEmail).toBe('contact@example.com');
+      const text = `December 22, 2026 ${result.expiresAt.toISOString()} 1;2;3;4;5;`;
+      expect(rendered).toHaveBeenCalledExactlyOnceWith({
+        subject: isProject ? 'Integration Project' : 'Integration Ticket',
+        html: `<p>${text}</p>`,
+        text,
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   async function seedTenantGraph() {

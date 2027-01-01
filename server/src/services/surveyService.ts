@@ -451,7 +451,9 @@ async function loadSubject(
       't.contact_name_id',
       ...(!isProject ? ['t.board_id'] : []),
       't.assigned_to',
-      isProject ? knex.raw('NULL as closed_at') : 't.closed_at',
+      isProject
+        ? knex.raw('t.completion_timestamps[cardinality(t.completion_timestamps)] as closed_at')
+        : 't.closed_at',
       'c.client_name',
       'u.first_name as technician_first_name',
       'u.last_name as technician_last_name'

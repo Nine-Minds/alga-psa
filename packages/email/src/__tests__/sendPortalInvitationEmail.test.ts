@@ -170,6 +170,17 @@ describe('sendPortalInvitationEmail sender identity', () => {
     systemSendMock.mockResolvedValue({ success: true });
   });
 
+  it('preserves a render failure without falling back to the system provider', async () => {
+    tenantSendMock.mockResolvedValue({
+      success: false,
+      error: 'Cannot render portal-invitation html',
+      metadata: { errorCode: 'EMAIL_TEMPLATE_RENDER_FAILED' },
+    });
+
+    await expect(sendPortalInvitationEmail(params)).rejects.toThrow('Cannot render portal-invitation html');
+    expect(systemSendMock).not.toHaveBeenCalled();
+  });
+
   it('forwards the explicit portal display name to the tenant provider', async () => {
     await sendPortalInvitationEmail(params);
 

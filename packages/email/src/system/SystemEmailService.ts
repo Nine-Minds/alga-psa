@@ -19,7 +19,7 @@ import { SystemEmailProviderFactory } from './SystemEmailProviderFactory';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
 import { SupportedLocale, LOCALE_CONFIG, isSupportedLocale } from '../lib/localeConfig';
 import { resolveEmailLocale } from '../emailLocaleResolver';
-import Handlebars from 'handlebars';
+import { EmailTemplateRenderError, renderEmailTemplateFields } from '../renderEmailTemplate';
 import { applyFromNameOverride } from '../senderIdentity';
 import { TenantEmailService } from '../TenantEmailService';
 
@@ -242,32 +242,20 @@ export class SystemEmailService extends BaseEmailService {
     return null;
   }
 
-  /**
-   * Replace template variables using Handlebars.
-   *
-   * Handlebars HTML-escapes `{{var}}` by default, which is correct for the
-   * HTML body only. Subject and plain-text parts are NOT HTML: render them with
-   * `noEscape: true` so values like URLs (`?requestId=<uuid>` -> `&#x3D;`) or
-   * names containing `"`/`&` render literally. Same rule as
-   * server/src/lib/notifications/sendEventEmail.ts.
-   */
-  private replaceVariables(
-    template: string,
-    data: Record<string, any>,
-    options: { noEscape?: boolean } = {}
-  ): string {
+  private renderDbTemplate(
+    name: string,
+    template: SystemEmailTemplate,
+    data: object,
+  ): SystemEmailTemplate | EmailSendResult {
     try {
-      const compiledTemplate = Handlebars.compile(template, { noEscape: options.noEscape === true });
-      return compiledTemplate(data);
+      return renderEmailTemplateFields({ ...template, text: template.text || '' }, data, name);
     } catch (error) {
-      console.error('[SystemEmailService] Error compiling template with Handlebars:', error);
-      // Fallback to simple replacement if Handlebars fails
-      let result = template;
-      for (const [key, value] of Object.entries(data)) {
-        const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-        result = result.replace(regex, String(value || ''));
-      }
-      return result;
+      if (!(error instanceof EmailTemplateRenderError)) throw error;
+      return {
+        success: false,
+        error: error.message,
+        metadata: { definitelyNotSent: true, retryable: false, errorCode: error.code },
+      };
     }
   }
 
@@ -372,13 +360,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('email-verification', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to hardcoded template
       console.warn('[SystemEmailService] Using emergency fallback template for email-verification');
@@ -411,13 +395,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('password-reset', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to hardcoded template
       console.warn('[SystemEmailService] Using emergency fallback template for password-reset');
@@ -464,13 +444,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('appointment-request-received', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to basic template
       console.warn('[SystemEmailService] Using emergency fallback template for appointment-request-received');
@@ -502,13 +478,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('appointment-request-approved', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to basic template
       console.warn('[SystemEmailService] Using emergency fallback template for appointment-request-approved');
@@ -550,12 +522,8 @@ export class SystemEmailService extends BaseEmailService {
       return { success: false, error: 'Template not found: appointment-assigned-technician' };
     }
 
-    // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-    const template: SystemEmailTemplate = {
-      subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-      html: this.replaceVariables(dbTemplate.html, data),
-      text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-    };
+    const template = this.renderDbTemplate('appointment-assigned-technician', dbTemplate, data);
+    if ('success' in template) return template;
 
     const attachments = options?.icsAttachment ? [{
       filename: options.icsAttachment.filename,
@@ -589,13 +557,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('appointment-request-declined', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to basic template
       console.warn('[SystemEmailService] Using emergency fallback template for appointment-request-declined');
@@ -629,13 +593,9 @@ export class SystemEmailService extends BaseEmailService {
     let template: SystemEmailTemplate;
 
     if (dbTemplate) {
-      // Use database template and replace variables
-      // LEVERAGE: pattern system-email-render-triple — subject/html/text render triple repeated in every DB-template sender; a missing renderDbTemplate() layer
-      template = {
-        subject: this.replaceVariables(dbTemplate.subject, data, { noEscape: true }),
-        html: this.replaceVariables(dbTemplate.html, data),
-        text: this.replaceVariables(dbTemplate.text || '', data, { noEscape: true })
-      };
+      const rendered = this.renderDbTemplate('new-appointment-request', dbTemplate, data);
+      if ('success' in rendered) return rendered;
+      template = rendered;
     } else {
       // Fall back to basic template
       console.warn('[SystemEmailService] Using emergency fallback template for new-appointment-request');

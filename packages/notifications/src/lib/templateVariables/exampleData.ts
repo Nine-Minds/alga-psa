@@ -30,6 +30,17 @@ export function getFalseSampleConditions(templateName: string): Set<string> {
   );
 }
 
+function arrayExample(example: string): unknown[] {
+  try {
+    const rows: unknown = JSON.parse(example);
+    if (Array.isArray(rows) && rows.length) return rows;
+  } catch {
+    // Older examples use illustrative JavaScript syntax. The documented child
+    // fields still populate a sample row without evaluating those strings.
+  }
+  return [{}];
+}
+
 export function getNestedTemplateExampleData(
   templateName: string,
 ): Record<string, unknown> {
@@ -43,9 +54,9 @@ export function getNestedTemplateExampleData(
     parts.forEach((part, index) => {
       if (part === "this") return;
       if (index === parts.length - 1) {
-        cursor[part] =
+        cursor[part] ??=
           variable.type === "array"
-            ? [{}]
+            ? arrayExample(variable.example)
             : variable.type === "number"
               ? Number(variable.example.replace(/[^0-9.-]/g, "")) || 1
               : variable.type === "boolean"

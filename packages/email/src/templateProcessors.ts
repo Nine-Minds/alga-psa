@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import Handlebars from 'handlebars';
+import { renderEmailTemplateFields } from './renderEmailTemplate';
 import { normalizeLocale, SupportedLocale } from './lib/localeConfig';
 
 const SYSTEM_EMAIL_TEMPLATE_LOOKUP_TENANT = '__system_email_template_lookup__';
@@ -46,72 +46,6 @@ export abstract class BaseTemplateProcessor implements ITemplateProcessor {
   abstract process(options: TemplateProcessorOptions): Promise<EmailTemplateContent>;
 
   /**
-   * Render a template piece with Handlebars semantics, matching SystemEmailService:
-   * in an HTML body `{{value}}` is HTML-escaped and `{{{value}}}` inserts prepared
-   * HTML. Subjects and plain text are not HTML, so they render unescaped.
-   *
-   * A template that fails to compile (a malformed tenant-customised template)
-   * must never throw or block the send: log and fall back to the legacy regex
-   * replace for that piece only.
-   */
-  protected replaceTemplateVariables(
-    content: string,
-    data: Record<string, any>,
-    options: { html: boolean; field?: string; templateId?: string; tenantId?: string }
-  ): string {
-    try {
-      return Handlebars.compile(content, { noEscape: !options.html })(data);
-    } catch (error) {
-      logger.warn('[BaseTemplateProcessor] Template failed to compile; falling back to legacy variable replacement', {
-        templateId: options.templateId,
-        tenantId: options.tenantId,
-        field: options.field,
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return this.legacyReplaceTemplateVariables(content, data);
-    }
-  }
-
-  /**
-   * Legacy per-variable regex replace (unescaped). Fallback only.
-   */
-  private legacyReplaceTemplateVariables(
-    content: string,
-    data: Record<string, any>
-  ): string {
-    let result = content;
-
-    // Flatten nested objects for template replacement
-    const flattenedData = this.flattenObject(data);
-
-    // Replace template variables
-    Object.entries(flattenedData).forEach(([key, value]) => {
-      const placeholder = new RegExp(`{{${key}}}`, 'g');
-      result = result.replace(placeholder, String(value ?? ''));
-    });
-
-    return result;
-  }
-
-  /**
-   * Flatten nested objects for template variable replacement
-   */
-  private flattenObject(
-    obj: Record<string, any>, 
-    prefix = ''
-  ): Record<string, any> {
-    return Object.entries(obj).reduce((acc: Record<string, any>, [key, value]) => {
-      const newKey = prefix ? `${prefix}.${key}` : key;
-      if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
-        Object.assign(acc, this.flattenObject(value, newKey));
-      } else {
-        acc[newKey] = value;
-      }
-      return acc;
-    }, {});
-  }
-
-  /**
    * Convert HTML to plain text
    */
   protected htmlToText(html: string): string {
@@ -152,18 +86,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
     template: ResolvedEmailTemplate,
     options: TemplateProcessorOptions
   ): EmailTemplateContent {
-    const { tenantId, templateData } = options;
-
-    let { subject, html, text } = template;
-
-    // Replace template variables if data provided
-    if (templateData) {
-      subject = this.replaceTemplateVariables(subject, templateData, { html: false, field: 'subject', templateId: this.templateName, tenantId: tenantId });
-      html = this.replaceTemplateVariables(html, templateData, { html: true, field: 'html', templateId: this.templateName, tenantId: tenantId });
-      text = this.replaceTemplateVariables(text, templateData, { html: false, field: 'text', templateId: this.templateName, tenantId: tenantId });
-    }
-
-    return { subject, html, text };
+    return renderEmailTemplateFields(template, options.templateData ?? {}, this.templateName);
   }
 
   /**
@@ -188,8 +111,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
 
       logger.debug(`[DatabaseTemplateProcessor] Tenant template found:`, template ? {
         name: template.name,
-        language_code: template.language_code,
-        subject: template.subject
+        language_code: template.language_code
       } : 'null');
 
       // If requested language not found, fall back to English for tenant templates
@@ -201,8 +123,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
 
         logger.debug(`[DatabaseTemplateProcessor] English tenant template:`, template ? {
           name: template.name,
-          language_code: template.language_code,
-          subject: template.subject
+          language_code: template.language_code
         } : 'null');
       }
     }
@@ -218,8 +139,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
 
       logger.debug(`[DatabaseTemplateProcessor] Template found:`, template ? {
         name: template.name,
-        language_code: template.language_code,
-        subject: template.subject
+        language_code: template.language_code
       } : 'null');
 
       // If requested language not found, fall back to English
@@ -231,8 +151,7 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
 
         logger.debug(`[DatabaseTemplateProcessor] English fallback template:`, template ? {
           name: template.name,
-          language_code: template.language_code,
-          subject: template.subject
+          language_code: template.language_code
         } : 'null');
       }
     }
@@ -295,30 +214,19 @@ export class StaticTemplateProcessor extends BaseTemplateProcessor {
   constructor(
     private subject: string,
     private html: string,
-    private text?: string
+    private text?: string,
+    private templateName = 'static'
   ) {
     super();
   }
 
-  async process(options: TemplateProcessorOptions): Promise<EmailTemplateContent> {
-    const { templateData } = options;
-
-    let processedSubject = this.subject;
-    let processedHtml = this.html;
-    let processedText = this.text || this.htmlToText(this.html);
-
-    // Replace template variables if data provided
-    if (templateData) {
-      processedSubject = this.replaceTemplateVariables(processedSubject, templateData, { html: false, field: 'subject', templateId: 'static', tenantId: options.tenantId });
-      processedHtml = this.replaceTemplateVariables(processedHtml, templateData, { html: true, field: 'html', templateId: 'static', tenantId: options.tenantId });
-      processedText = this.replaceTemplateVariables(processedText, templateData, { html: false, field: 'text', templateId: 'static', tenantId: options.tenantId });
-    }
-
-    return {
-      subject: processedSubject,
-      html: processedHtml,
-      text: processedText
+  async process({ templateData }: TemplateProcessorOptions): Promise<EmailTemplateContent> {
+    const template = {
+      subject: this.subject,
+      html: this.html,
+      text: this.text || this.htmlToText(this.html),
     };
+    return templateData ? renderEmailTemplateFields(template, templateData, this.templateName) : template;
   }
 }
 
@@ -356,17 +264,8 @@ export class CustomTemplateProcessor extends BaseTemplateProcessor {
   }
 
   async process(options: TemplateProcessorOptions): Promise<EmailTemplateContent> {
-    const template = await this.loader(options);
-    
-    let { subject, html, text = this.htmlToText(html) } = template;
-    
-    // Replace template variables if data provided
-    if (options.templateData) {
-      subject = this.replaceTemplateVariables(subject, options.templateData, { html: false, field: 'subject', templateId: 'custom', tenantId: options.tenantId });
-      html = this.replaceTemplateVariables(html, options.templateData, { html: true, field: 'html', templateId: 'custom', tenantId: options.tenantId });
-      text = this.replaceTemplateVariables(text, options.templateData, { html: false, field: 'text', templateId: 'custom', tenantId: options.tenantId });
-    }
-
-    return { subject, html, text };
+    const { subject, html, text = this.htmlToText(html) } = await this.loader(options);
+    const template = { subject, html, text };
+    return options.templateData ? renderEmailTemplateFields(template, options.templateData, 'custom') : template;
   }
 }
