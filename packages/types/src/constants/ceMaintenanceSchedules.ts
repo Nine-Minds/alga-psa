@@ -46,6 +46,7 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'create-next-time-periods',
   'report-schedule-dispatch',
   'board-unassigned-escalation-sweep',
+  'service-request-recovery',
   'algapay-sync',
   'algapay-adjustment-credit',
 ];

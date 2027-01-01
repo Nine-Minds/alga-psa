@@ -147,7 +147,9 @@ export const StripeConnectionSettings: React.FC = () => {
         window.dispatchEvent(new Event('stripePaymentConfigUpdated'));
       } else if (!confirmation.acceptResult(result)) {
         console.error('Stripe connect failed:', result.error);
-        toast.error(result.error || t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe connect error:', error);
@@ -169,7 +171,9 @@ export const StripeConnectionSettings: React.FC = () => {
         window.dispatchEvent(new Event('stripePaymentConfigUpdated'));
       } else {
         console.error('Stripe disconnect failed:', result.error);
-        toast.error(t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe disconnect error:', error);
@@ -193,10 +197,11 @@ export const StripeConnectionSettings: React.FC = () => {
       } else {
         console.error('Stripe test failed:', result.error);
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
-          `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`
+          `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`,
         ).join('; ');
         const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
-        toast.error([result.error || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }), capabilities, autoPay].filter(Boolean).join(' — '));
+        // A coded refusal carries an explanation written for the user.
+        toast.error([(result.code && result.error) || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }), capabilities, autoPay].filter(Boolean).join(' — '));
       }
     } catch (error) {
       console.error('Stripe test error:', error);
@@ -216,7 +221,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe webhook retry failed:', result.error);
-        toast.error(result.error || t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
       }
     } catch (error) {
       console.error('Stripe webhook retry error:', error);

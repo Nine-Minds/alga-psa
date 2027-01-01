@@ -238,12 +238,13 @@ describe('conversion_type "sales_order"', () => {
     expect(await preview()).toMatchObject({ available_actions: [], existing_sales_order: { so_id: data.sales_order_id } });
   });
 
-  it('needs billing:create as well as billing:update; the older types keep needing update only', async () => {
+  it('needs billing:create as well as billing:update for every conversion type', async () => {
     const id = await accepted(await userWith(FULL));
     const updater = await userWith(['billing:read', 'billing:update']);
     expect((await convert(updater, id)).status).toBe(403);
     expect(await t('sales_orders').where({ quote_id: id })).toEqual([]);
-    expect((await convert(updater, id, 'invoice')).status).toBe(201);
+    expect((await convert(updater, id, 'invoice')).status).toBe(403);
+    expect((await convert(await userWith(FULL), id, 'invoice')).status).toBe(201);
     // Already invoiced: the product lines cannot move to an order.
     expect((await convert(await userWith(FULL), id)).status).toBe(409);
     expect((await convert(await userWith(FULL), id, 'purchase_order')).status).toBe(400);

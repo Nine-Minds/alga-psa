@@ -6,12 +6,13 @@ type Rows = Record<string, any[]>;
 
 function createKnexStub(rowsByTable: Rows) {
   const knex: any = (table: string) => {
-    const rows = rowsByTable[table] ?? [];
+    const rows = rowsByTable[table] ?? (table === 'rmm_integrations' ? [{ integration_id: 'int-1' }] : []);
     const builder: any = {
       where: () => builder,
       whereNotNull: () => builder,
       andWhere: () => builder,
       whereIn: () => builder,
+      forUpdate: () => builder,
       select: async () => rows,
       first: async () => rows[0],
       update: async () => 1,
@@ -20,6 +21,7 @@ function createKnexStub(rowsByTable: Rows) {
     return builder;
   };
   knex.fn = { now: () => new Date() };
+  knex.transaction = (write: (trx: unknown) => unknown) => write(knex);
   return knex;
 }
 

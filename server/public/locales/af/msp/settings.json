@@ -751,6 +751,8 @@
           "portalSelectable": "Gebruikers van die kliënteportaal kan hierdie status kies"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Pas die heropeningsbeleid op e-posgesprekke toe",
+          "emailConversationsHelp": "Hierdie instelling geld slegs as die bord opgestel is om geslote kaartjies by inkomende antwoorde te heropen.",
           "enabledLabel": "Heropen geslote ondersteuningskaartjies wanneer antwoorde inkom",
           "enabledHelp": "Geld vir antwoorde in gesprekke wat met reeds geslote ondersteuningskaartjies op hierdie bord verbind word.",
           "cutoffHoursLabel": "Tydperk vir heropening (ure)",
@@ -2971,6 +2973,7 @@
         "catalog_information": "vervaardiger-, verskaffer-, strepieskode- en lisensie-inligting",
         "record_links": "sommige skakels na ander rekords",
         "unmatched_prices": "bedrae wat met niks in hul sjabloon ooreenstem nie",
+        "signed_content": "ongeskonde getekende kwotasie-inhoud",
         "work_link": "skakel na die interaksie, afspraakversoek of geleentheidstap waaraan hulle behoort",
         "check_out": "skakel na die uitleen of bewaring van die bate",
         "asset_holder": "wie dit het",
@@ -4550,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Herhalende faktureringstydperke en die fakture waarna hulle wys, stem nie ooreen nie. Stel dit in die uitgevoerde werkruimte reg en voer weer uit.",
         "TRANSFER_PERIOD_UNSUPPORTED": "’n Herhalende faktureringstydperk het ’n vorm wat hierdie weergawe nie kan lees nie. Werk albei installasies na dieselfde weergawe by en voer weer uit.",
         "TRANSFER_USAGE_QUANTITY": "’n Gebruiksrekord het geen geldige hoeveelheid nie. Stel dit in die uitgevoerde werkruimte reg en voer weer uit.",
+        "TRANSFER_SNAPSHOT_INVALID": "’n Getekende kwotasierekord stem nie ooreen met wat geteken is nie. Laai die uitvoer presies op soos dit geskep is. As dit steeds misluk, is die rekord in die uitgevoerde werkruimte beskadig.",
         "TRANSFER_CREDIT_HISTORY": "Krediete en die fakture waarop dit toegepas is, klop nie. Stel die kredietgeskiedenis in die uitgevoerde werkruimte reg en voer weer uit.",
         "TRANSFER_PRICING_MISSING": "Pryse van dienste op ’n kontrak ontbreek of is beskadig in die pakket. Voer die werkruimte weer uit.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: sommige rekords het geen kliënt nie, en hier het elkeen een nodig. Wys dit in die uitgevoerde werkruimte aan ’n kliënt toe en voer weer uit.",

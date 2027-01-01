@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Geïgnoreer",
           "mapped": "Gekarteer",
+          "connectionLost": "Die verbinding is verbreek of het uitgetel voordat hierdie ry bevestig is. Wag 'n minuut en stoor dan weer. Rye wat reeds gestoor is, sal as gekarteer wys.",
           "noResult": "Geen resultaat is vir hierdie ry teruggestuur nie.",
           "pending": "Hangende",
           "saved": "Gestoor",
@@ -763,7 +764,9 @@
             "warning": "Waarskuwing"
           },
           "title": "Verg aandag",
-          "description": "Wat die sinchronisasie tans keer of beperk, die dringendste eerste, elk met die stap wat dit regstel."
+          "description": "Wat die sinchronisasie tans keer of beperk, die dringendste eerste, elk met die stap wat dit regstel.",
+          "reviewQueueDetailConflict": "Hul e-pos behoort reeds aan ’n kontak by ’n ander kliënt, daarom is hulle oorgeslaan en niks is gekoppel of geskep nie. Gaan elkeen na en verwerp dit dan.",
+          "reviewQueueDetailMixed": "Sommige deel een Microsoft-e-pos met verskeie kontakte. Ander gebruik ’n e-pos wat reeds aan ’n kontak by ’n ander kliënt behoort. Niks gebeur met hulle totdat u kies nie."
         },
         "clients": {
           "columns": {
@@ -1007,6 +1010,14 @@
           "noChange": {
             "description": "Reeds gekoppel. Geen data wat volgens u reëls gesinchroniseer word, het verander nie.",
             "label": "Geen verandering"
+          },
+          "conflict": {
+            "description": "Die e-pos behoort reeds aan ’n kontak by ’n ander kliënt (of by geen een nie), daarom sal die sinchronisering dit nie koppel nie. Hierdie beland in die hersieningtou.",
+            "label": "E-pos by ’n ander kliënt"
+          },
+          "dismissed": {
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en die hersieningsitem is reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie.",
+            "label": "Vroeër afgewys"
           }
         },
         "checkAgain": "Kontroleer weer",
@@ -1096,13 +1107,18 @@
             "label": "Onveranderd",
             "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
           },
+          "dismissed": {
+            "label": "Vroeër afgewys",
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en ’n operateur het die hersieningsitem reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie."
+          },
           "ambiguous": {
             "label": "Besluit nodig",
             "description": "Identiteite teruggehou vir hersiening weens veelvuldige ooreenstemmende kontakte of oorvleuelende kliëntreëls."
           },
           "ownershipConflictBadge": "Eienaarskapskonflik",
           "localAmbiguousBadge": "Veelvuldige ooreenstemmende kontakte",
-          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd."
+          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd.",
+          "emailOwnedBadge": "E-pos by ’n ander kliënt"
         },
         "transfers": {
           "sourceDeactivate": "Bron ({{client}}): kontak sal as onaktief gemerk word.",
@@ -1188,7 +1204,8 @@
           "conflicts": "Eienaarskapskonflikte ({{count}})",
           "access": "Onopgeloste toegang ({{count}})",
           "incomplete": "Onvolledige rekonsiliasies ({{count}})",
-          "matches": "Kontakpassings ({{count}})"
+          "matches": "Kontakpassings ({{count}})",
+          "emailOwned": "E-pos by ’n ander kliënt ({{count}})"
         },
         "sections": {
           "ownershipConflicts": {
@@ -1204,6 +1221,10 @@
           },
           "ambiguousMatches": {
             "title": "Dubbelsinnige kontakpassings ({{count}})"
+          },
+          "emailOwned": {
+            "description": "Die sinchronisering het hierdie gebruikers oorgeslaan omdat hul e-pos reeds aan ’n kontak by ’n ander kliënt, of by geen kliënt nie, behoort. Niks is geskep of gekoppel nie. Verwerp ’n item sodra u dit hanteer het; ’n verwerpte item kom nie terug nie.",
+            "title": "E-pos gehou deur ’n ander kliënt ({{count}})"
           }
         },
         "ownershipConflict": {
@@ -1265,7 +1286,18 @@
             "pendingLinkPromotion": "Hangende aktivering van kontakkoppeling"
           }
         },
-        "description": "Microsoft-gebruikers wat die sinchronisasie nie met sekerheid by een kontakpersoon kon pas nie. Koppel elkeen aan ’n bestaande kontakpersoon, skep ’n nuwe een of wys dit af."
+        "description": "Microsoft-gebruikers wat die sinchronisasie nie met sekerheid by een kontakpersoon kon pas nie. Koppel elkeen aan ’n bestaande kontakpersoon, skep ’n nuwe een of wys dit af.",
+        "owner": {
+          "additionalNote": "Die adres is ’n bykomende e-pos van daardie kontak.",
+          "at": "Gehou deur {{name}} by {{client}}",
+          "hidden": "Gehou deur ’n kontak by ’n ander kliënt wat u nie kan sien nie.",
+          "inactiveNote": "Daardie kontak is onaktief.",
+          "noClient": "Gehou deur {{name}} (geen kliënt)"
+        },
+        "reason": {
+          "emailOwnedByOtherClient": "E-pos behoort aan ’n ander kliënt",
+          "multipleEmailMatches": "Verskeie kontakte stem ooreen"
+        }
       },
       "settings": {
         "actions": {
@@ -1651,7 +1683,9 @@
           "summarySkipped": "Voorsieningsresultate oorgeslaan: {{count}}",
           "tenantHeader": "Huurder {{tenant}} · {{status}}",
           "unknownTenant": "onbekend",
-          "userUnknown": "onbekende gebruiker"
+          "userUnknown": "onbekende gebruiker",
+          "summaryConflict": "Oorgeslaan, e-pos behoort aan ’n ander kliënt: {{count}}",
+          "summaryDismissed": "Oorgeslaan, reeds in die hersieningstou verwerp: {{count}}"
         },
         "empty": "Geen sinchronisasie-uitvoerings is nog gevind nie.",
         "errors": {
@@ -3377,7 +3411,8 @@
           "organizations": "Organisasies: {{count}}",
           "devices": "Toestelle: {{count}}",
           "activeAlerts": "Aktiewe waarskuwings: {{count}}",
-          "lastSynced": "Laas gesinchroniseer: {{time}}"
+          "lastSynced": "Laas gesinchroniseer: {{time}}",
+          "webhookSetupRequired": "Die webhook-opstelling is onvolledig, dus word intydse opdaterings van NinjaOne nie ontvang nie. Koppel weer om dit reg te stel. U gestoorde API-aanmeldbewyse en organisasiekarterings bly behoue."
         },
         "setup": {
           "title": "Opstellingsinstruksies",
@@ -3421,7 +3456,8 @@
           "syncDevices": "Sinchroniseer toestelle",
           "disconnecting": "Ontkoppel tans...",
           "disconnect": "Ontkoppel",
-          "connect": "Koppel aan NinjaOne"
+          "connect": "Koppel aan NinjaOne",
+          "reconnect": "Koppel weer"
         },
         "disconnectModal": {
           "title": "Ontkoppel NinjaOne",
@@ -3445,7 +3481,10 @@
           "disconnect": "Kon nie NinjaOne ontkoppel nie.",
           "disconnectUnexpected": "’n Onverwagte fout het tydens ontkoppeling voorgekom.",
           "orgSyncFailed": "Organisasiesinchronisasie het misluk.",
-          "deviceSyncFailed": "Toestelsinchronisasie het misluk."
+          "deviceSyncFailed": "Toestelsinchronisasie het misluk.",
+          "reconnectUnknownRegion": "Die gestoorde NinjaOne-instansie-URL stem nie met ’n bekende streek ooreen nie, dus kan herkoppeling nie begin nie. Ontkoppel en koppel dan weer.",
+          "webhookNotSystemAdministrator": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk omdat slegs ’n NinjaOne-stelseladministrateur webhooks kan konfigureer. ’n NinjaOne-stelseladministrateur moet weer koppel.",
+          "webhookRegistration": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk. Koppel weer om dit nog ’n keer te probeer."
         },
         "compliance": {
           "actions": {
