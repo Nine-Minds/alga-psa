@@ -6,6 +6,9 @@ import { withAuth } from '@alga-psa/auth';
 import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { Knex } from 'knex';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { describeContactEmailConflict, isEmailOwnershipError } from '@alga-psa/shared/models/contactEmailOwnership';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { isConflictClientVisible } from '../lib/contactEmailConflict';
 import { findOrCreateContactAs, type ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 import {
   getClientLogoUrl,
@@ -769,7 +772,7 @@ export const createOrFindContactByEmail = withAuth(async (
     phone?: string;
     title?: string;
   }
-): Promise<{ contact: IContact & { client_name: string }; isNew: boolean }> => {
+): Promise<{ contact: IContact & { client_name: string }; isNew: boolean } | ActionMessageError> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCreateOrFindContactPermission(user, tenant, clientId, knex);
@@ -799,6 +802,13 @@ export const createOrFindContactByEmail = withAuth(async (
     }));
   } catch (error) {
     console.error('Error creating or finding contact:', error);
+    // A holder this caller may read is named (contact and client), as a RETURNED error: production builds
+    // redact thrown server-action messages, so a thrown sentence would never reach the screen. Anyone else
+    // gets the command's own generic refusal, unchanged.
+    if (isEmailOwnershipError(error) && (await isConflictClientVisible({ tenant, user }, error.conflict))) {
+      const { t } = await getServerTranslation(undefined, 'msp/contacts');
+      return actionError(describeContactEmailConflict(error.conflict, true, t));
+    }
     throw error;
   }
 });

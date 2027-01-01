@@ -77,7 +77,8 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
       verifiedBalanceDue: directAutopay ? mocks.verifiedBalanceDue : undefined,
     };
   }),
-  ownerPermitsDirectAutopay: (o: string) => o === 'direct' || o === 'none',
+  ownerPermitsDirectAutopay: ({ owner, reason }: { owner: string; reason?: string }) =>
+    owner === 'direct' || (owner === 'none' && reason === 'direct-assumed'),
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
