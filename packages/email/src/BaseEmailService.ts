@@ -16,6 +16,7 @@ import {
   buildOutboundEmailSentPayload,
 } from '@alga-psa/shared/workflow/streams/domainEventBuilders/emailLifecycleEventBuilders';
 import { sameMessageId } from './onWireMessageId';
+import { describeMicrosoftProviderFailureForLog } from './providers/microsoftProviderFailureLog';
 import { addGradientFallback } from './branding/gradientFallback';
 import { embedBrandLogo } from './inlineBrandLogo';
 import { SupportedLocale } from './lib/localeConfig';
@@ -647,6 +648,10 @@ export abstract class BaseEmailService {
    */
   protected abstract getServiceName(): string;
 
+  protected isMicrosoftProviderConfigured(): boolean {
+    return false;
+  }
+
   /**
    * Initialize the email service
    */
@@ -662,7 +667,11 @@ export abstract class BaseEmailService {
         logger.info(`[${this.getServiceName()}] Email provider initialized: ${this.emailProvider.providerId}`);
       }
     } catch (error) {
-      logger.error(`[${this.getServiceName()}] Failed to initialize email provider:`, error);
+      const isMicrosoft = error instanceof EmailProviderError
+        ? error.providerType === 'microsoft'
+        : this.isMicrosoftProviderConfigured();
+      logger.error(`[${this.getServiceName()}] Failed to initialize email provider:`,
+        isMicrosoft ? describeMicrosoftProviderFailureForLog(error) : error);
       this.emailProvider = null;
       this.providerInitError = error instanceof Error ? error.message : String(error);
     }
@@ -691,7 +700,13 @@ export abstract class BaseEmailService {
 
     if (!emailProvider) {
       if (providerInitError) {
-        logger.warn(`[${this.getServiceName()}] Email provider failed to initialize: ${providerInitError}`);
+        const settings = params.resolvedTenantEmailSettings;
+        const isMicrosoft = settings === undefined
+          ? this.isMicrosoftProviderConfigured()
+          : settings?.providerConfigs.find(config => config.isEnabled)?.providerType === 'microsoft';
+        logger.warn(isMicrosoft
+          ? `[${this.getServiceName()}] Microsoft email provider failed to initialize`
+          : `[${this.getServiceName()}] Email provider failed to initialize: ${providerInitError}`);
         return {
           success: false,
           error: `Email provider not ready: ${providerInitError}`,
@@ -978,7 +993,8 @@ export abstract class BaseEmailService {
         });
       }
 
-      logger.error(`[${this.getServiceName()}] Failed to send email:`, error);
+      logger.error(`[${this.getServiceName()}] Failed to send email:`,
+        emailProvider.providerType === 'microsoft' ? describeMicrosoftProviderFailureForLog(error) : error);
 
       // Best-effort: emit a FAILED lifecycle event for unexpected errors too.
       try {

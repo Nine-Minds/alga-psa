@@ -8,6 +8,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { findProviderSecretMismatch, normalizeProviderSecretAliases, SECRET_IDENTITY_MISMATCH_MESSAGE } from '@alga-psa/core/providerConnectionIdentity';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
+import { describeMicrosoftProviderFailureForLog } from './microsoftProviderFailureLog';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
 import { normalizeSecretValue, resolveProviderSecrets } from '../providerSecrets';
 import { SystemEmailProviderFactory } from '../system/SystemEmailProviderFactory';
@@ -80,11 +81,7 @@ export class EmailProviderManager implements IEmailProviderManager {
         logger.info(`[EmailProviderManager] Initialized provider: ${provider.providerId} (${provider.providerType}) for tenant ${tenantId}`);
       } catch (error) {
         const diagnostics = initializingConfig.providerType === 'microsoft'
-          ? describeMicrosoftGraphFailureForLog(
-            error instanceof EmailProviderError && error.errorCode === 'INIT_FAILED'
-              ? error.metadata?.graphDiagnostics
-              : error
-          )
+          ? describeMicrosoftProviderFailureForLog(error)
           : error;
         logger.error(`[EmailProviderManager] Failed to initialize provider ${initializingConfig.providerId}:`, diagnostics);
         throw error;
@@ -130,6 +127,13 @@ export class EmailProviderManager implements IEmailProviderManager {
       if (!message.singleAttempt) {
         if (result.success) {
           logger.info(`[EmailProviderManager] Email sent successfully via ${provider.providerId}, messageId: ${result.messageId}`);
+        } else if (provider.providerType === 'microsoft') {
+          logger.warn(`[EmailProviderManager] Email send failed via ${provider.providerId}:`,
+            describeMicrosoftGraphFailureForLog({
+              status: result.metadata?.status,
+              code: result.metadata?.errorCode,
+              requestId: result.metadata?.requestId,
+            }));
         } else {
           logger.warn(`[EmailProviderManager] Email send failed via ${provider.providerId}: ${result.error}`);
         }
@@ -137,7 +141,10 @@ export class EmailProviderManager implements IEmailProviderManager {
       
       return result;
     } catch (error: any) {
-      if (!message.singleAttempt) logger.error(`[EmailProviderManager] Provider ${provider.providerId} threw exception:`, error);
+      if (!message.singleAttempt) {
+        logger.error(`[EmailProviderManager] Provider ${provider.providerId} threw exception:`,
+          provider.providerType === 'microsoft' ? describeMicrosoftProviderFailureForLog(error) : error);
+      }
       
       throw error instanceof EmailProviderError 
         ? error 
@@ -202,7 +209,8 @@ export class EmailProviderManager implements IEmailProviderManager {
       
       return results;
     } catch (error: any) {
-      logger.error(`[EmailProviderManager] Bulk send failed via ${provider.providerId}:`, error);
+      logger.error(`[EmailProviderManager] Bulk send failed via ${provider.providerId}:`,
+        provider.providerType === 'microsoft' ? describeMicrosoftProviderFailureForLog(error) : error);
       throw error;
     }
   }
