@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Keine Berechtigung zum Ändern des Ablaufdatums von Guthaben",
+      "expireDenied": "Keine Berechtigung zum manuellen Verfall von Guthaben",
+      "refundNoExpiration": "Guthaben aus Erstattungen verfällt nicht",
+      "editExpired": "Das Ablaufdatum eines verfallenen Guthabens kann nicht geändert werden",
+      "alreadyExpired": "Das Guthaben ist bereits verfallen",
+      "noRemaining": "Guthaben ohne Restbetrag kann nicht verfallen",
+      "transferDenied": "Keine Berechtigung zur Übertragung von Guthaben zwischen Kunden",
+      "transferPositive": "Der Übertragungsbetrag muss größer als null sein",
+      "transferExpired": "Abgelaufenes Guthaben kann nicht übertragen werden.",
+      "transferRefund": "Guthaben aus Erstattungen kann nicht übertragen werden",
+      "transferCurrency": "Währungen dürfen nicht gemischt werden. Der Zielkunde verwendet eine andere Währung",
+      "authenticationRequired": "Anmeldung erforderlich",
       "notFoundRefresh": "Gutschrift nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "originalTransactionMissing": "Die ursprüngliche Gutschriftbuchung konnte nicht gefunden werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "sourceNotFound": "Quellgutschrift nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

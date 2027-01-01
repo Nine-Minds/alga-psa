@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Sem permissão para atualizar as datas de validade dos créditos",
+      "expireDenied": "Sem permissão para expirar créditos manualmente",
+      "refundNoExpiration": "Créditos de reembolso não expiram",
+      "editExpired": "Não é possível alterar a validade de um crédito vencido",
+      "alreadyExpired": "O crédito já venceu",
+      "noRemaining": "Não é possível expirar um crédito sem saldo",
+      "transferDenied": "Sem permissão para transferir créditos entre clientes",
+      "transferPositive": "O valor deve ser maior que zero",
+      "transferExpired": "Não é possível transferir crédito vencido",
+      "transferRefund": "Créditos de reembolso não podem ser transferidos",
+      "transferCurrency": "Não é possível misturar moedas. O cliente de destino usa outra moeda",
+      "authenticationRequired": "Autenticação necessária",
       "notFoundRefresh": "Crédito não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "originalTransactionMissing": "Não foi possível encontrar a transação de crédito original. Atualize a página e tente novamente.",
       "sourceNotFound": "Crédito de origem não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",

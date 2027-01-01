@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Jy mag nie kredietvervaldatums verander nie",
+      "expireDenied": "Jy mag nie krediet handmatig laat verval nie",
+      "refundNoExpiration": "Terugbetalingskrediet verval nie",
+      "editExpired": "Die vervaldatum van vervalde krediet kan nie verander word nie",
+      "alreadyExpired": "Die krediet het reeds verval",
+      "noRemaining": "Krediet sonder ’n oorblywende bedrag kan nie verval nie",
+      "transferDenied": "Jy mag nie krediet tussen kliënte oordra nie",
+      "transferPositive": "Die bedrag moet groter as nul wees",
+      "transferExpired": "Vervalde krediet kan nie oorgedra word nie",
+      "transferRefund": "Terugbetalingskrediet kan nie oorgedra word nie",
+      "transferCurrency": "Geldeenhede kan nie gemeng word nie. Die teikenkliënt gebruik ’n ander geldeenheid",
+      "authenticationRequired": "Aanmelding vereis",
       "notFoundRefresh": "Krediet nie gevind nie. Die krediet is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "originalTransactionMissing": "Kon nie die oorspronklike krediettransaksie vind nie. Verfris die bladsy en probeer weer.",
       "sourceNotFound": "Bronkrediet nie gevind nie. Die krediet is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",

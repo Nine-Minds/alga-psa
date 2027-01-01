@@ -75,7 +75,10 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
         router.refresh();
         onClose();
       } else {
-        setError(result.error || t('transferDialog.error', { defaultValue: 'An error occurred while transferring the credit' }));
+        setError(t(result.messageKey ?? 'transferDialog.error', {
+          ...result.messageParams,
+          defaultValue: result.error || 'An error occurred while transferring the credit',
+        }));
       }
     } catch (err) {
       console.error('Failed to transfer credit:', err);

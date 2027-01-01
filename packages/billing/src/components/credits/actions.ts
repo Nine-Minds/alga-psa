@@ -1,5 +1,6 @@
 'use server';
 
+import { getActionErrorMessageKey, getActionErrorMessageParams } from '@alga-psa/ui/lib/errorHandling';
 import { revalidatePath } from 'next/cache';
 import {
   getCreditDetails,
@@ -126,13 +127,17 @@ export async function updateCreditExpirationDate(creditId: string, newExpiration
   try {
     const user = await getCurrentUserAsync();
     if (!user) {
-      return { success: false, error: 'Authentication required' };
+      return { success: false, error: 'Authentication required', messageKey: 'msp/credits:errors.credit.authenticationRequired' };
     }
 
     const result = await updateCreditExpiration(creditId, newExpirationDate, user.user_id);
     const returned = returnedCreditActionError(result);
     if (returned) {
-      return { success: false, error: returned };
+      return {
+        success: false, error: returned,
+        messageKey: getActionErrorMessageKey(result),
+        messageParams: getActionErrorMessageParams(result),
+      };
     }
     revalidatePath('/msp/billing/credits');
     return { success: true, data: result };
@@ -149,13 +154,17 @@ export async function expireCredit(creditId: string, reason?: string) {
   try {
     const user = await getCurrentUserAsync();
     if (!user) {
-      return { success: false, error: 'Authentication required' };
+      return { success: false, error: 'Authentication required', messageKey: 'msp/credits:errors.credit.authenticationRequired' };
     }
 
     const result = await manuallyExpireCredit(creditId, user.user_id, reason);
     const returned = returnedCreditActionError(result);
     if (returned) {
-      return { success: false, error: returned };
+      return {
+        success: false, error: returned,
+        messageKey: getActionErrorMessageKey(result),
+        messageParams: getActionErrorMessageParams(result),
+      };
     }
     revalidatePath('/msp/billing/credits');
     return { success: true, data: result };
@@ -177,17 +186,21 @@ export async function transferCreditToClient(
   try {
     const user = await getCurrentUserAsync();
     if (!user) {
-      return { success: false, error: 'Authentication required' };
+      return { success: false, error: 'Authentication required', messageKey: 'msp/credits:errors.credit.authenticationRequired' };
     }
 
     if (amount <= 0) {
-      return { success: false, error: 'Transfer amount must be greater than zero' };
+      return { success: false, error: 'Transfer amount must be greater than zero', messageKey: 'msp/credits:errors.credit.transferPositive' };
     }
 
     const result = await transferCredit(sourceCreditId, targetClientId, amount, user.user_id, reason);
     const returned = returnedCreditActionError(result);
     if (returned) {
-      return { success: false, error: returned };
+      return {
+        success: false, error: returned,
+        messageKey: getActionErrorMessageKey(result),
+        messageParams: getActionErrorMessageParams(result),
+      };
     }
     revalidatePath('/msp/billing/credits');
     return { success: true, data: result };
@@ -196,6 +209,7 @@ export async function transferCreditToClient(
     return {
       success: false,
       error: creditActionErrorMessage(error, 'Failed to transfer credit'),
+      messageKey: getActionErrorMessageKey(error) ?? 'msp/credits:transferDialog.error',
     };
   }
 }

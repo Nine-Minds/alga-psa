@@ -489,7 +489,7 @@ export class ContractLineServiceConfigurationService {
         }});
         // `=== false` (not `!`): ee/server compiles with strictNullChecks off,
         // where truthiness checks do not narrow discriminated unions.
-        if (transition.ok === false) throw new Error(transition.error);
+        if (transition.ok === false) throw Object.assign(new Error(transition.error), { messageKey: transition.messageKey });
         if (transition.effective_period_start) {
           // The dated revision owns the new price and mode; retain the baseline.
           return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };

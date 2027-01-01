@@ -198,6 +198,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Brak uprawnień do zmiany dat wygaśnięcia kredytów",
+      "expireDenied": "Brak uprawnień do ręcznego wygaszania kredytów",
+      "refundNoExpiration": "Kredyty ze zwrotów nie wygasają",
+      "editExpired": "Nie można zmienić daty wygaśnięcia wygasłego kredytu",
+      "alreadyExpired": "Kredyt już wygasł",
+      "noRemaining": "Nie można wygasić kredytu bez pozostałego salda",
+      "transferDenied": "Brak uprawnień do przenoszenia kredytów między klientami",
+      "transferPositive": "Kwota musi być większa od zera",
+      "transferExpired": "Nie można przenieść wygasłego kredytu",
+      "transferRefund": "Nie można przenosić kredytów ze zwrotów",
+      "transferCurrency": "Nie można łączyć walut. Klient docelowy używa innej waluty",
+      "authenticationRequired": "Wymagane uwierzytelnienie",
       "notFoundRefresh": "Nie znaleziono kredytu. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "originalTransactionMissing": "Nie można odnaleźć pierwotnej transakcji kredytowej. Odśwież stronę i spróbuj ponownie.",
       "sourceNotFound": "Nie znaleziono kredytu źródłowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",

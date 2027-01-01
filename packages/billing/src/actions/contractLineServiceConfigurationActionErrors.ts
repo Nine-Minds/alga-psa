@@ -23,6 +23,11 @@ export function contractLineServiceConfigActionErrorFrom(error: unknown): Contra
     return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
+  const key = getActionErrorMessageKey(error);
+  if (error instanceof Error && key?.startsWith('msp/contracts:contractOverview.legacyTransition.errors.')) {
+    return actionError(error.message, key);
+  }
+
   if (isRecurringUnitRevisionError(error)) {
     return actionError(error.message);
   }

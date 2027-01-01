@@ -1,3 +1,4 @@
+import { pricingBoundaryMessageKey } from './pricingBoundaryErrors';
 import { lockTenantBilling } from './billingMutationLock';
 import { resolveNextUnbilledSeatBoundary, validateProspectivePricingBoundary } from './seatRevisions';
 import { Knex } from 'knex';
@@ -69,7 +70,11 @@ export async function setUsageMeasurementModeInTransaction(params: {
   await lockTenantBilling(trx, tenant);
 
   if (input.measurement_mode !== undefined && input.measurement_mode !== 'additive' && input.measurement_mode !== 'period_total') {
-    return { ok: false, error: 'Measurement mode must be additive or period_total.' };
+    return {
+      ok: false,
+      messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.invalidMode',
+      error: 'Measurement mode must be additive or period_total.',
+    };
   }
 
   const config = await tenantScopedTable(trx, tenant, 'contract_line_service_configuration')
@@ -84,6 +89,7 @@ export async function setUsageMeasurementModeInTransaction(params: {
   if (!config) {
     return {
       ok: false,
+      messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.invalidConfig',
       error: 'The selected service configuration is not a Usage configuration on that contract line.',
     };
   }
@@ -91,13 +97,24 @@ export async function setUsageMeasurementModeInTransaction(params: {
   const usageConfig = await tenantScopedTable(trx, tenant, 'contract_line_service_usage_config')
     .where({ tenant, config_id: input.config_id })
     .first<IContractLineServiceUsageConfig>();
-  const boundary = input.effective_period_start ?? await resolveNextUnbilledSeatBoundary({trx, tenant, contractLineId: input.contract_line_id});
+  let boundary = input.effective_period_start;
+  if (boundary == null) {
+    try {
+      boundary = await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId: input.contract_line_id }) ?? undefined;
+    } catch (error) {
+      if (error instanceof Error) {
+        const messageKey = pricingBoundaryMessageKey(error.message);
+        if (messageKey) return { ok: false, error: error.message, messageKey };
+      }
+      throw error;
+    }
+  }
   const current = boundary ? await resolveUsageMeasurementRevision(trx, tenant, input.config_id, boundary) : null;
   const currentMode: UsageMeasurementMode = current?.measurement_mode ?? usageConfig?.measurement_mode ?? 'additive';
   const targetMode = input.measurement_mode ?? currentMode;
   if (boundary) {
     const conflict = await validateProspectivePricingBoundary(trx, tenant, input.contract_line_id, boundary);
-    if (conflict) return {ok: false, error: conflict};
+    if (conflict) return { ok: false, error: conflict, messageKey: pricingBoundaryMessageKey(conflict) };
   }
   // Store a complete snapshot, including mode-only and first same-mode edits.
   // The caller supplies only changed fields; inheritance comes from the price
@@ -178,6 +195,7 @@ export async function setUsageMeasurementModeInTransaction(params: {
     if (recordedTotal) {
       return {
         ok: false,
+        messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.recordedTotal',
         error:
           'This service has a recorded period total that is not yet invoiced. Bill it before switching back to additive consumption.',
       };

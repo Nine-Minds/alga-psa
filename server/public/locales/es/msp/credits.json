@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Sin permiso para actualizar fechas de vencimiento de créditos",
+      "expireDenied": "Sin permiso para vencer créditos manualmente",
+      "refundNoExpiration": "Los créditos de reembolso no caducan",
+      "editExpired": "No se puede cambiar la fecha de vencimiento de un crédito caducado",
+      "alreadyExpired": "El crédito ya ha caducado",
+      "noRemaining": "No se puede vencer un crédito sin saldo",
+      "transferDenied": "Sin permiso para transferir crédito entre clientes",
+      "transferPositive": "El importe debe ser mayor que cero",
+      "transferExpired": "No se puede transferir crédito caducado",
+      "transferRefund": "No se pueden transferir créditos de reembolsos",
+      "transferCurrency": "No se pueden mezclar monedas. El cliente de destino usa otra moneda",
+      "authenticationRequired": "Se requiere autenticación",
       "notFoundRefresh": "No se encontró el crédito. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "originalTransactionMissing": "No se pudo encontrar la transacción de crédito original. Actualice la página e inténtelo de nuevo.",
       "sourceNotFound": "No se encontró el crédito de origen. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",

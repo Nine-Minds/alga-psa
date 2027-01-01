@@ -152,18 +152,20 @@ export function QuickBooksUnmappedItemsDialog({
                   </div>
                 ) : null}
               </div>
-              <CustomSelect
-                id={`${idBase}-mode`}
-                options={[
-                  { value: 'create', label: t('accountingExports.unmapped.modes.create', { defaultValue: 'Create new' }) },
-                  { value: 'existing', label: t('accountingExports.unmapped.modes.existing', { defaultValue: 'Already in QuickBooks' }) }
-                ]}
-                value={row.mode}
-                onValueChange={(value) =>
-                  setRows((prev) => ({ ...prev, [key]: { ...row, mode: value === 'existing' ? 'existing' : 'create' } }))
-                }
-                disabled={saving || !canManageMappings}
-              />
+              <FormField label={t('common:form.label.action', 'Action')}>
+                <CustomSelect
+                  id={`${idBase}-mode`}
+                  options={[
+                    { value: 'create', label: t('accountingExports.unmapped.modes.create', { defaultValue: 'Create new' }) },
+                    { value: 'existing', label: t('accountingExports.unmapped.modes.existing', { defaultValue: 'Already in QuickBooks' }) }
+                  ]}
+                  value={row.mode}
+                  onValueChange={(value) =>
+                    setRows((prev) => ({ ...prev, [key]: { ...row, mode: value === 'existing' ? 'existing' : 'create' } }))
+                  }
+                  disabled={saving || !canManageMappings}
+                />
+              </FormField>
               <FormField
                 label={t('accountingExports.unmapped.nameAria', { defaultValue: 'QuickBooks name for {{name}}', name: entity.algaName })}
                 required

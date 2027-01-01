@@ -1,5 +1,6 @@
 'use server';
 
+import { pricingBoundaryMessageKey } from '../lib/billing/pricingBoundaryErrors';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
@@ -55,7 +56,7 @@ export const setUsageMeasurementMode = withAuth(
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (input.measurement_mode !== 'additive' && input.measurement_mode !== 'period_total') {
-      return actionError('Measurement mode must be additive or period_total.');
+      return actionError('Measurement mode must be additive or period_total.', 'msp/contracts:contractOverview.legacyTransition.errors.invalidMode');
     }
     try {
       const { knex } = await createTenantKnex();
@@ -92,6 +93,10 @@ export const getNextContractServiceBoundary = withAuth(async (user, {tenant}, co
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
       return permissionError(error.message, getActionErrorMessageKey(error));
+    }
+    if (error instanceof Error) {
+      const key = pricingBoundaryMessageKey(error.message);
+      if (key) return actionError(error.message, key);
     }
     throw error;
   }

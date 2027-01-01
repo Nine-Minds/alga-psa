@@ -1,3 +1,4 @@
+import { pricingBoundaryErrors } from './pricingBoundaryErrors';
 import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
@@ -253,7 +254,7 @@ export async function resolveNextUnbilledSeatBoundary(params: {
     }
     const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
     const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
-    if (!months) throw new Error('Materialize a service period before editing quantities for this cadence.');
+    if (!months) throw new Error(pricingBoundaryErrors.materializeCadence);
     while (boundary.toString() < today) boundary = boundary.add({ months });
     return boundary.toString();
   }
@@ -436,7 +437,7 @@ export async function rejectBilledSeatBoundary(params: {
   const billedDetail = await history.where('config.contract_line_id', contractLineId)
     .where('detail.service_period_end', '>=', effectivePeriodStart).first('detail.item_detail_id');
   if (conflicting || billedDetail) {
-    return 'That effective date falls inside an already-billed or finalizing service period. Choose the next unbilled service-period boundary instead.';
+    return pricingBoundaryErrors.dateBilled;
   }
   return null;
 }
@@ -583,20 +584,20 @@ export async function validateProspectivePricingBoundary(
   clientContractId?: string | null,
 ): Promise<string | null> {
   let day;
-  try { day = toPlainDate(boundary); } catch { return 'Choose a valid calendar date at a service-period boundary.'; }
+  try { day = toPlainDate(boundary); } catch { return pricingBoundaryErrors.dateInvalid; }
   const db = tenantDb(trx, tenant);
   const line = await db.table('contract_lines').where('contract_line_id', lineId).first();
-  if (!line) return 'Contract line not found.';
+  if (!line) return pricingBoundaryErrors.lineMissing;
   const assignments = line.contract_id
     ? clientContractId
       ? await db.table('client_contracts').where({ contract_id: line.contract_id, client_contract_id: clientContractId, is_active: true }).select('*')
       : await db.table('client_contracts').where({ contract_id: line.contract_id, is_active: true }).select('*')
     : [];
   if (clientContractId && assignments.length === 0) {
-    return 'The specified client contract assignment is not active for this contract line.';
+    return pricingBoundaryErrors.inactiveAssignment;
   }
   if (assignments.length && !assignments.some(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))) {
-    return 'The contract assignment is not effective at this boundary.';
+    return pricingBoundaryErrors.dateAssignment;
   }
 
   // When scoped to a specific client contract assignment with client-owned
@@ -619,25 +620,25 @@ export async function validateProspectivePricingBoundary(
     if (known) return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
     last = periods.at(-1);
     if (periods.some(p => toBoundaryDay(p.service_period_start) < boundary && boundary < toBoundaryDay(p.service_period_end))) {
-      return 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+      return pricingBoundaryErrors.dateMidPeriod;
     }
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
     if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, lineId, boundary) !== boundary) {
-      return 'Choose a canonical service-period boundary for this contract cadence.';
+      return pricingBoundaryErrors.dateCadence;
     }
     return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
   }
   const anchor = last?.service_period_start ?? assignments[0]?.start_date;
-  if (!anchor) return assignments.length ? 'Materialize a service period to establish the pricing boundary.' : null;
+  if (!anchor) return assignments.length ? pricingBoundaryErrors.materializePeriod : null;
   const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
   const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
-  if (!months) return 'Materialize the future service period before changing this billing cadence.';
+  if (!months) return pricingBoundaryErrors.materializeFuture;
   const anchorDay = toPlainDate(toBoundaryDay(anchor));
   const distance = (day.year - anchorDay.year) * 12 + day.month - anchorDay.month;
   if (distance % months !== 0 || anchorDay.add({ months: distance }).toString() !== boundary) {
-    return 'Choose a canonical service-period boundary for this contract cadence.';
+    return pricingBoundaryErrors.dateCadence;
   }
   return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
 }

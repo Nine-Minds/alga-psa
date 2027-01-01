@@ -49,7 +49,10 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
         router.refresh();
         onClose();
       } else {
-        setError(result.error || t('expireDialog.error', { defaultValue: 'An error occurred while expiring the credit' }));
+        setError(t(result.messageKey ?? 'expireDialog.error', {
+          ...result.messageParams,
+          defaultValue: result.error || 'An error occurred while expiring the credit',
+        }));
       }
     } catch (err) {
       console.error('Failed to expire credit:', err);

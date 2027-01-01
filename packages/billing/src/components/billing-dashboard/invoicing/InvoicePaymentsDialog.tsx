@@ -12,6 +12,8 @@
  * holds the accounting remote-mutate capability.
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -105,7 +107,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
     t(`invoicePayments.sources.${row.source}`, { defaultValue: SOURCE_LABEL_DEFAULTS[row.source] });
 
   const handleReverse = async (row: InvoicePaymentListRow) => {
-    if (!reason.trim()) return;
+    if (saving || !reason.trim() || (row.requiresAlgaOnly && !algaOnly)) return;
     setSaving(true);
     setError(null);
     try {
@@ -186,7 +188,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
     }
 
     return (
-      <div className="space-y-2 pt-2">
+      <Form onSubmit={() => void handleReverse(row)} error={error}>
         {row.requiresAlgaOnly && (
           <Alert variant="warning" id={`invoice-payments-provider-warning-${row.paymentId}`}>
             <AlertDescription className="text-xs">
@@ -198,15 +200,17 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
                     reference: row.externalReference ?? '',
                   })}
                 </p>
-                <Checkbox
-                  id={`invoice-payments-alga-only-${row.paymentId}`}
-                  checked={algaOnly}
-                  onChange={(event) => setAlgaOnly(event.target.checked)}
-                  disabled={saving}
-                  label={t('invoicePayments.actions.algaOnly', {
-                    defaultValue: 'Reverse in AlgaPSA only',
-                  })}
-                />
+                <FormField layout="inline" required
+                  label={t('invoicePayments.actions.algaOnly', { defaultValue: 'Reverse in AlgaPSA only' })}
+                  error={algaOnly ? null : t('common:form.missing.selectOption')}
+                >
+                  <Checkbox
+                    id={`invoice-payments-alga-only-${row.paymentId}`}
+                    checked={algaOnly}
+                    onChange={(event) => setAlgaOnly(event.target.checked)}
+                    disabled={saving}
+                  />
+                </FormField>
                 <p>
                   {t('invoicePayments.notes.algaOnlyWarning', {
                     defaultValue: 'AlgaPSA and {{provider}} will disagree about this payment: the {{provider}} record is left exactly as it is and the payment is unlinked here.',
@@ -218,21 +222,26 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
           </Alert>
         )}
 
-        <TextArea
-          id={`invoice-payments-reason-${row.paymentId}`}
+        <FormField required error={reason.trim() ? null : t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })}
           label={t('invoicePayments.fields.reason', { defaultValue: 'Reason' })}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          rows={2}
-          disabled={saving}
-        />
+        >
+          <TextArea
+            id={`invoice-payments-reason-${row.paymentId}`}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            rows={2}
+            disabled={saving}
+          />
+        </FormField>
 
         <div className="flex justify-end gap-toolbar">
           <Button
+            type="button"
             id={`invoice-payments-cancel-reverse-${row.paymentId}`}
             variant="outline"
             size="sm"
             onClick={() => {
+              setError(null);
               setReversingId(null);
               setReason('');
               setAlgaOnly(false);
@@ -245,14 +254,14 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
             id={`invoice-payments-confirm-reverse-${row.paymentId}`}
             variant="destructive"
             size="sm"
-            onClick={() => { void handleReverse(row); }}
-            disabled={saving || !reason.trim() || (row.requiresAlgaOnly && !algaOnly)}
+            type="submit"
+            disabled={saving}
           >
             {saving && <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />}
             {t('invoicePayments.actions.confirmReverse', { defaultValue: 'Reverse payment' })}
           </Button>
         </div>
-      </div>
+      </Form>
     );
   };
 
@@ -279,7 +288,7 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
         </div>
       ) : (
         <div className="space-y-block">
-          {error && (
+          {!reversingId && error && (
             <Alert variant="destructive" id="invoice-payments-error">
               <AlertDescription>{error}</AlertDescription>
             </Alert>

@@ -155,6 +155,39 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
         return actionError(error.message);
     }
     if (error instanceof Error) {
+        if (error.message === 'Permission denied: Cannot update credit expiration dates') {
+            return permissionError(error.message, 'msp/credits:errors.credit.editExpirationDenied');
+        }
+        if (error.message === 'Permission denied: Cannot manually expire credits') {
+            return permissionError(error.message, 'msp/credits:errors.credit.expireDenied');
+        }
+        if (error.message === 'Refund credits do not expire') {
+            return actionError(error.message, 'msp/credits:errors.credit.refundNoExpiration');
+        }
+        if (error.message === 'Cannot update expiration date for an expired credit') {
+            return actionError(error.message, 'msp/credits:errors.credit.editExpired');
+        }
+        if (error.message === 'Credit is already expired') {
+            return actionError(error.message, 'msp/credits:errors.credit.alreadyExpired');
+        }
+        if (error.message === 'Cannot expire a credit with no remaining amount') {
+            return actionError(error.message, 'msp/credits:errors.credit.noRemaining');
+        }
+        if (error.message === 'Permission denied: Cannot transfer credits between clients') {
+            return permissionError(error.message, 'msp/credits:errors.credit.transferDenied');
+        }
+        if (error.message === 'Transfer amount must be greater than zero') {
+            return actionError(error.message, 'msp/credits:errors.credit.transferPositive');
+        }
+        if (error.message === 'Cannot transfer from an expired credit') {
+            return actionError(error.message, 'msp/credits:errors.credit.transferExpired');
+        }
+        if (error.message === 'Refund credits cannot be transferred') {
+            return actionError(error.message, 'msp/credits:errors.credit.transferRefund');
+        }
+        if (error.message === 'Credits cannot mix currencies: the target client uses a different currency') {
+            return actionError(error.message, 'msp/credits:errors.credit.transferCurrency');
+        }
         if (error.message.startsWith('Permission denied')) {
             return permissionError(error.message);
         }
@@ -190,15 +223,8 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             DIRECT_COLLECTION_IN_PROGRESS,
             'Insufficient credit balance',
             'Credit balance validation failed',
-            'Cannot update expiration date for an expired credit',
-            'Credit is already expired',
-            'Cannot expire a credit with no remaining amount',
-            'Transfer amount must be greater than zero',
-            'Cannot transfer from an expired credit',
             positiveCreditRequestError,
             refundCreditPrecisionError,
-            'Refund credits do not expire',
-            'Refund credits cannot be transferred',
         ]);
         if (expectedMessages.has(error.message)) {
             return actionError(error.message);

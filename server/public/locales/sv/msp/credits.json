@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Behörighet att ändra saldons utgångsdatum saknas",
+      "expireDenied": "Behörighet att avsluta saldon manuellt saknas",
+      "refundNoExpiration": "Återbetalat saldo löper inte ut",
+      "editExpired": "Det går inte att ändra utgångsdatum för ett utgånget saldo",
+      "alreadyExpired": "Saldot har redan löpt ut",
+      "noRemaining": "Ett saldo utan återstående belopp kan inte avslutas",
+      "transferDenied": "Behörighet att överföra saldo mellan kunder saknas",
+      "transferPositive": "Beloppet måste vara större än noll",
+      "transferExpired": "Utgånget saldo kan inte överföras",
+      "transferRefund": "Återbetalat saldo kan inte överföras",
+      "transferCurrency": "Valutor kan inte blandas. Mottagaren använder en annan valuta",
+      "authenticationRequired": "Autentisering krävs",
       "notFoundRefresh": "Tillgodohavandet hittades inte. Det kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "originalTransactionMissing": "Den ursprungliga krediteringstransaktionen hittades inte. Ladda om sidan och försök igen.",
       "sourceNotFound": "Ursprungstillgodohavandet hittades inte. Det kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",

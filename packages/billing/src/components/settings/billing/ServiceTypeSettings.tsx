@@ -669,14 +669,15 @@ const ServiceTypeSettings: React.FC = () => {
                       ]}
                     />
                     {resolution.action === 'rename' && (
-                      <Input
-                        aria-label={t('serviceTypes.conflicts.rename', { defaultValue: 'Import with different name:' })}
-                        value={resolution.newName || ''}
-                        onChange={(e) => setConflictResolutions({
-                          ...conflictResolutions,
-                          [itemId]: { ...resolution, newName: e.target.value }
-                        })}
-                      />
+                      <FormField label={t('common:form.label.name', 'Name')}>
+                        <Input
+                          value={resolution.newName || ''}
+                          onChange={(e) => setConflictResolutions({
+                            ...conflictResolutions,
+                            [itemId]: { ...resolution, newName: e.target.value }
+                          })}
+                        />
+                      </FormField>
                     )}
                     {resolution.action === 'reorder' && (
                       <NumericInput

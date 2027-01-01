@@ -11,13 +11,14 @@
 //     action, and a refused conversion is surfaced instead of silently
 //     succeeding.
 
+import { pricingBoundaryMessageKey, pricingBoundaryErrors } from '../src/lib/billing/pricingBoundaryErrors';
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
   getContractOverview: vi.fn(),
-  boundary: vi.fn(async () => "2026-10-01"),
+  boundary: vi.fn(async (): Promise<string | { actionError: string; messageKey: string }> => '2026-10-01'),
   setUsageMeasurementMode: vi.fn(),
 }));
 
@@ -185,6 +186,36 @@ describe('contract overview legacy usage transition', () => {
     fireEvent.click(confirm);
     fireEvent.submit(confirm.form!);
     expect(actionMocks.setUsageMeasurementMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the cadence refusal when loading the next boundary', async () => {
+    const message = 'Materialize a service period before editing quantities for this cadence.';
+    actionMocks.boundary.mockResolvedValueOnce({
+      actionError: message,
+      messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.materializeCadence',
+    });
+    await renderOverview();
+    fireEvent.click(document.getElementById('usage-report-period-count-svc-seat')!);
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(actionMocks.setUsageMeasurementMode).not.toHaveBeenCalled();
+  });
+
+  it('links a mid-period refusal to the effective date', async () => {
+    const message = 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+    expect(pricingBoundaryErrors.dateMidPeriod).toBe(message);
+    expect(pricingBoundaryMessageKey(message)).toBe('msp/contracts:contractOverview.legacyTransition.errors.dateMidPeriod');
+    actionMocks.boundary.mockResolvedValueOnce('2026-10-15');
+    actionMocks.setUsageMeasurementMode.mockResolvedValue({
+      messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.dateMidPeriod',
+      actionError: message,
+    });
+    await renderOverview();
+    fireEvent.click(document.getElementById('usage-report-period-count-svc-seat')!);
+    await waitFor(() => expect((screen.getByText('Switch to period counts') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByText('Switch to period counts'));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Measurement change effective from' }).hasAttribute('data-field-link')).toBe(true);
+    expect(actionMocks.setUsageMeasurementMode.mock.calls[0][0].effective_period_start).toBe('2026-10-15');
   });
 
   it('switches measurement mode only on explicit confirmation, and surfaces refusals', async () => {

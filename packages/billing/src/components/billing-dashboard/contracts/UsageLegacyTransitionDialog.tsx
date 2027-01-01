@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Form } from '@alga-psa/ui/components/Form';
+import { flushSync } from 'react-dom';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -65,6 +66,8 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
   const [boundaryLoading, setBoundaryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const form = React.useRef<FormHandle>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const pending = React.useRef(false);
   const boundaryFailure = t('contractOverview.legacyTransition.errors.boundaryLoadFailed', {
     defaultValue: 'Could not load the effective boundary.',
@@ -78,11 +81,17 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
     let active = true;
     setError(null);
     setEffectiveBoundary('');
+    setDateError(null);
     setBoundaryLoading(true);
-    void getNextContractServiceBoundary(contractLineId).then(result => {
+    void getNextContractServiceBoundary(contractLineId).then((result: unknown) => {
       if (!active) return;
       if (typeof result === 'string') setEffectiveBoundary(result);
-      else if (result) setError(boundaryFailure);
+      else if (result) {
+        const key = getActionErrorMessageKey(result);
+        const message = isActionPermissionError(result) ? result.permissionError
+          : isActionMessageError(result) ? result.actionError : boundaryFailure;
+        setError(key ? t(key, { defaultValue: message }) : message);
+      }
     }).catch(() => {
       if (active) setError(boundaryFailure);
     }).finally(() => {
@@ -112,7 +121,14 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
       });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         const key = getActionErrorMessageKey(result);
-        setError(key ? t(key, { defaultValue: transitionFailure }) : transitionFailure);
+        const reason = isActionMessageError(result) ? result.actionError : result.permissionError;
+        const message = key ? t(key, { defaultValue: reason }) : reason;
+        if (key?.startsWith('msp/contracts:contractOverview.legacyTransition.errors.date')) {
+          flushSync(() => setDateError(message));
+          form.current?.check();
+        } else {
+          setError(message);
+        }
         return;
       }
       onTransitioned();
@@ -187,12 +203,16 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
       ) : (
         <>
           <FormField
+            error={dateError}
             label={t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}
           >
             <DatePicker
               id="usage-legacy-effective-boundary"
               value={dateFromString(effectiveBoundary)}
-              onChange={(date) => setEffectiveBoundary(dateToString(date))}
+              onChange={(date) => {
+                setDateError(null);
+                setEffectiveBoundary(dateToString(date));
+              }}
               disabled={boundaryLoading || isSubmitting}
             />
           </FormField>
@@ -236,7 +256,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
       }
     >
       {mode === 'period_count' ? (
-        <Form id="usage-legacy-transition-form" onSubmit={handleReportPeriodCount} error={error}>
+        <Form ref={form} id="usage-legacy-transition-form" onSubmit={handleReportPeriodCount} error={error}>
           {content}
         </Form>
       ) : (

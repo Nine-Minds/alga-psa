@@ -54,7 +54,10 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
         router.refresh();
         onClose();
       } else {
-        setError(result.error || t('expirationDialog.updateError', { defaultValue: 'An error occurred while updating the expiration date' }));
+        setError(t(result.messageKey ?? 'expirationDialog.updateError', {
+          ...result.messageParams,
+          defaultValue: result.error || 'An error occurred while updating the expiration date',
+        }));
       }
     } catch (err) {
       console.error('Failed to update credit expiration:', err);

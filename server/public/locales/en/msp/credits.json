@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Permission denied: Cannot update credit expiration dates",
+      "expireDenied": "Permission denied: Cannot manually expire credits",
+      "refundNoExpiration": "Refund credits do not expire",
+      "editExpired": "Cannot update expiration date for an expired credit",
+      "alreadyExpired": "Credit is already expired",
+      "noRemaining": "Cannot expire a credit with no remaining amount",
+      "transferDenied": "Permission denied: Cannot transfer credits between clients",
+      "transferPositive": "Transfer amount must be greater than zero",
+      "transferExpired": "Cannot transfer from an expired credit",
+      "transferRefund": "Refund credits cannot be transferred",
+      "transferCurrency": "Credits cannot mix currencies: the target client uses a different currency",
+      "authenticationRequired": "Authentication required",
       "notFoundRefresh": "Credit not found. It may have been updated or deleted. Please refresh and try again.",
       "originalTransactionMissing": "The original credit transaction could not be found. Please refresh and try again.",
       "sourceNotFound": "Source credit not found. It may have been updated or deleted. Please refresh and try again.",

@@ -52,24 +52,13 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children, id }: any) => <div id={id}>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({
   Badge: ({ children }: React.PropsWithChildren) => <span>{children}</span>,
 }));
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: ({ text }: { text: string }) => <div>{text}</div> }));
-vi.mock('@alga-psa/ui/components/TextArea', () => ({
-  TextArea: ({ label, ...props }: any) => <textarea aria-label={label} {...props} />,
-}));
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, label, checked, onChange, disabled }: any) => (
-    <label htmlFor={id}>
-      <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
-      {label}
-    </label>
-  ),
-}));
-
 import { InvoicePaymentsDialog } from '../src/components/billing-dashboard/invoicing/InvoicePaymentsDialog';
 
 const manualPayment = (overrides: Record<string, unknown> = {}) => ({
@@ -151,9 +140,12 @@ describe('InvoicePaymentsDialog', () => {
     fireEvent.click(await screen.findByText('Reverse payment'));
 
     const confirm = screen.getByRole('button', { name: 'Reverse payment' });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(mocks.reverseInvoicePayment).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-field-link]')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Keyed twice' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Keyed twice' } });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
 
@@ -170,7 +162,7 @@ describe('InvoicePaymentsDialog', () => {
     open();
 
     fireEvent.click(await screen.findByText('Reverse payment'));
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Keyed twice' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Keyed twice' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reverse payment' }));
 
     expect(await screen.findByText('This payment has already been reversed.')).toBeInTheDocument();
@@ -226,11 +218,14 @@ describe('InvoicePaymentsDialog', () => {
     expect(screen.getByText(/AlgaPSA and QuickBooks will disagree/)).toBeInTheDocument();
 
     const confirm = screen.getByRole('button', { name: 'Reverse payment' });
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Wizard linked the wrong invoice' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Wizard linked the wrong invoice' } });
     // The unlink has to be chosen deliberately, not inherited from the reason.
-    expect(confirm).toBeDisabled();
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(mocks.reverseInvoicePayment).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-field-link]')).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText('Reverse in AlgaPSA only'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Reverse in AlgaPSA only' }));
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
 

@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Non puoi aggiornare le scadenze dei crediti",
+      "expireDenied": "Non puoi far scadere manualmente i crediti",
+      "refundNoExpiration": "I crediti da rimborso non scadono",
+      "editExpired": "Non puoi modificare la scadenza di un credito scaduto",
+      "alreadyExpired": "Il credito è già scaduto",
+      "noRemaining": "Non puoi far scadere un credito senza saldo residuo",
+      "transferDenied": "Non puoi trasferire crediti tra clienti",
+      "transferPositive": "L’importo deve essere maggiore di zero",
+      "transferExpired": "Non puoi trasferire un credito scaduto",
+      "transferRefund": "I crediti da rimborso non sono trasferibili",
+      "transferCurrency": "Non puoi combinare valute. Il cliente destinatario usa un’altra valuta",
+      "authenticationRequired": "Autenticazione richiesta",
       "notFoundRefresh": "Credito non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "originalTransactionMissing": "Non è stato possibile trovare la transazione di credito originale. Aggiornare la pagina e riprovare.",
       "sourceNotFound": "Credito di origine non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",

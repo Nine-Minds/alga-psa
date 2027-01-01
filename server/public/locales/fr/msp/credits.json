@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Vous ne pouvez pas modifier les dates d’expiration des crédits",
+      "expireDenied": "Vous ne pouvez pas faire expirer les crédits manuellement",
+      "refundNoExpiration": "Les crédits de remboursement n’expirent pas",
+      "editExpired": "Impossible de modifier la date d’expiration d’un crédit expiré",
+      "alreadyExpired": "Ce crédit a déjà expiré",
+      "noRemaining": "Impossible de faire expirer un crédit sans solde",
+      "transferDenied": "Vous ne pouvez pas transférer de crédits entre clients",
+      "transferPositive": "Le montant doit être supérieur à zéro",
+      "transferExpired": "Impossible de transférer un crédit expiré",
+      "transferRefund": "Les crédits de remboursement ne sont pas transférables",
+      "transferCurrency": "Les devises ne peuvent pas être mélangées. Le client destinataire utilise une autre devise",
+      "authenticationRequired": "Authentification requise",
       "notFoundRefresh": "Crédit introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "originalTransactionMissing": "La transaction de crédit d’origine est introuvable. Veuillez actualiser la page et réessayer.",
       "sourceNotFound": "Crédit source introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",

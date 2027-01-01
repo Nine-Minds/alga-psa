@@ -5,11 +5,15 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import AddCreditButton from '../src/components/credits/AddCreditButton';
+import EditCreditExpirationDialog from '../src/components/credits/EditCreditExpirationDialog';
+import ExpireCreditDialog from '../src/components/credits/ExpireCreditDialog';
 import TransferCreditDialog from '../src/components/credits/TransferCreditDialog';
 import QuickInvoiceTicketDialog from '../src/components/ticket/QuickInvoiceTicketDialog';
 import type { CreditRow } from '../src/components/credits/CreditsTable';
 
 const actions = vi.hoisted(() => ({
+  updateCreditExpirationDate: vi.fn(),
+  expireCredit: vi.fn(),
   grantCredit: vi.fn(),
   transferCreditToClient: vi.fn(),
   getClientByIdForBilling: vi.fn(),
@@ -24,7 +28,11 @@ vi.mock('../src/actions/ticketInvoiceActions', () => actions);
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string, options: any) => typeof options === 'string' ? options : options?.defaultValue ?? key,
+    t: (key: string, options: any) => key === 'msp/credits:errors.credit.refundNoExpiration'
+      ? 'Guthaben aus Erstattungen verfällt nicht'
+      : key === 'msp/credits:errors.credit.transferExpired'
+      ? 'Abgelaufenes Guthaben kann nicht übertragen werden.'
+      : typeof options === 'string' ? options : options?.defaultValue ?? key,
     i18n: { language: 'de-DE' },
   }),
   useFormatters: () => ({ formatCurrency: String }),
@@ -117,6 +125,36 @@ it('shows the localized balance and links a currency mismatch to the target clie
   expect(actions.transferCreditToClient).not.toHaveBeenCalled();
   expect(document.querySelector('[data-field-link]')?.textContent).toBe('To client');
   expect(screen.getByText('Select a client that uses the same currency.')).toBeTruthy();
+});
+
+it.each([
+  [EditCreditExpirationDialog, actions.updateCreditExpirationDate],
+  [ExpireCreditDialog, actions.expireCredit],
+] as const)('keeps the refund expiration refusal in the form summary', async (Dialog, action) => {
+  action.mockResolvedValue({
+    success: false, error: 'Refund credits do not expire',
+    messageKey: 'msp/credits:errors.credit.refundNoExpiration',
+  });
+  const credit = { credit_id: 'credit', amount: 1000, remaining_amount: 1000, currency_code: 'USD' } as CreditRow;
+  render(<Dialog credit={credit} onClose={vi.fn()} />);
+  submit();
+  const message = await screen.findByText('Guthaben aus Erstattungen verfällt nicht');
+  expect(message.closest('[data-form-error-summary]')).toBeTruthy();
+});
+
+it('localizes the returned expired credit refusal without closing', async () => {
+  actions.getClientByIdForBilling.mockResolvedValue({ default_currency_code: 'USD' });
+  actions.transferCreditToClient.mockResolvedValue({
+    success: false, error: 'Cannot transfer from an expired credit',
+    messageKey: 'msp/credits:errors.credit.transferExpired',
+  });
+  const onClose = vi.fn();
+  const credit = { credit_id: 'credit', remaining_amount: 1000, currency_code: 'USD' } as CreditRow;
+  render(<TransferCreditDialog credit={credit} onClose={onClose} />);
+  await act(async () => { click('Choose'); });
+  submit();
+  expect(await screen.findByText('Abgelaufenes Guthaben kann nicht übertragen werden.')).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 it.each([['JPY', 1000], ['KWD', 1]] as const)('transfers the full %s balance in its own units', async (currency, major) => {

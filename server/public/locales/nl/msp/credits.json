@@ -196,6 +196,18 @@
   },
   "errors": {
     "credit": {
+      "editExpirationDenied": "Geen toestemming om vervaldatums van tegoeden te wijzigen",
+      "expireDenied": "Geen toestemming om tegoeden handmatig te laten vervallen",
+      "refundNoExpiration": "Terugbetalingstegoeden vervallen niet",
+      "editExpired": "De vervaldatum van vervallen tegoed kan niet worden gewijzigd",
+      "alreadyExpired": "Dit tegoed is al vervallen",
+      "noRemaining": "Een tegoed zonder restbedrag kan niet vervallen",
+      "transferDenied": "Geen toestemming om tegoeden tussen klanten over te dragen",
+      "transferPositive": "Het bedrag moet groter zijn dan nul",
+      "transferExpired": "Vervallen tegoed kan niet worden overgedragen",
+      "transferRefund": "Terugbetalingstegoeden kunnen niet worden overgedragen",
+      "transferCurrency": "Valuta’s kunnen niet worden gemengd. De ontvangende klant gebruikt een andere valuta",
+      "authenticationRequired": "Aanmelding vereist",
       "notFoundRefresh": "Krediet niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "originalTransactionMissing": "De oorspronkelijke kredietboeking kon niet worden gevonden. Vernieuw de pagina en probeer het opnieuw.",
       "sourceNotFound": "Bronkrediet niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",

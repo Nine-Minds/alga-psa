@@ -374,7 +374,7 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
 
 /** Rolls back a create-with-mode when the transition guard refuses it. */
 class RefusedMeasurementTransitionError extends Error {
-  constructor(message: string) {
+  constructor(message: string, readonly messageKey?: string) {
     super(message);
     this.name = 'RefusedMeasurementTransitionError';
   }
@@ -485,14 +485,14 @@ export const upsertPlanServiceConfiguration = withAuth(async (
           // Refused transition on a fresh configuration: throw so the
           // creation rolls back with it rather than leaving a config in the
           // wrong mode (a return would commit the transaction).
-          throw new RefusedMeasurementTransitionError(transition.error);
+          throw new RefusedMeasurementTransitionError(transition.error, transition.messageKey);
         }
       }
       return createdConfigId;
     });
   } catch (error) {
     if (error instanceof RefusedMeasurementTransitionError) {
-      return actionError(error.message);
+      return actionError(error.message, error.messageKey);
     }
     console.error(`Error upserting usage configuration for contract line ${payload.contractLineId} and service ${payload.serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
