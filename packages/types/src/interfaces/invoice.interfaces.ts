@@ -537,6 +537,8 @@ export type RecurringInvoiceFailureCode =
   | 'RECURRING_PERIODS_NOT_MATERIALIZED'
   | 'NO_ACTIVE_CONTRACT_LINES'
   | 'NOTHING_TO_BILL'
+  | 'NO_TAX_RATE'
+  | 'INVALID_DEFAULT_TAX_RATE'
   | 'UNEXPECTED';
 
 /**

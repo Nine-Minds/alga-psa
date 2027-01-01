@@ -1,4 +1,6 @@
+import { resolveQuoteConversionLocationNames } from '@alga-psa/shared/lib/quotes/quoteConversionLocations';
 import { transitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { assertQuoteDecisionCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import type { Knex } from 'knex';
 import type {
   IContract,
@@ -104,38 +106,6 @@ function toPreviewItem(
     location_id: item.location_id ?? null,
     location_name: locationName ?? null,
   };
-}
-
-async function resolveLocationNames(
-  knexOrTrx: Knex | Knex.Transaction | undefined,
-  tenant: string | undefined,
-  items: IQuoteItem[]
-): Promise<Map<string, string>> {
-  const locationIds = Array.from(
-    new Set(
-      items
-        .map((item) => item.location_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    )
-  );
-
-  if (locationIds.length === 0 || !knexOrTrx || !tenant) {
-    return new Map();
-  }
-
-  const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
-    .whereIn('location_id', locationIds)
-    .select('location_id', 'location_name', 'address_line1');
-
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    const name = row.location_name
-      ?? row.address_line1
-      ?? row.location_id;
-    map.set(row.location_id as string, name as string);
-  }
-
-  return map;
 }
 
 function toIntegerCents(value: unknown): number | null {
@@ -285,7 +255,7 @@ export async function buildQuoteConversionPreview(
   const recurringIds = new Set(recurringItems.map((item) => item.quote_item_id));
 
   const resolvedTenant = tenant ?? quote.tenant;
-  const locationNameMap = await resolveLocationNames(knexOrTrx, resolvedTenant, quoteItems);
+  const locationNameMap = await resolveQuoteConversionLocationNames(knexOrTrx, resolvedTenant, quote.client_id, quoteItems);
   const lookupName = (item: IQuoteItem): string | null => (
     item.location_id ? (locationNameMap.get(item.location_id) ?? null) : null
   );
@@ -517,13 +487,7 @@ async function convertQuoteToDraftContractRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to contracts');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to contracts');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id) {
     const existingContract = await Contract.getById(knexOrTrx, tenant, quote.converted_contract_id);
@@ -652,13 +616,7 @@ async function convertQuoteToDraftSalesOrderRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to sales orders');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to sales orders');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   await knexOrTrx('quotes')
     .where({ tenant, quote_id: quote.quote_id })
@@ -833,13 +791,7 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to invoices');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to invoices');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_invoice_id) {
     const db = tenantDb(knexOrTrx, tenant);
@@ -1152,9 +1104,7 @@ async function convertQuoteToDraftContractAndInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id || quote.converted_invoice_id) {
     throw new Error('Quote has already started conversion and cannot be converted to both again');

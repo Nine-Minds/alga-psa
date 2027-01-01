@@ -2053,6 +2053,7 @@ export const TENANT_IMPORT_BLOCKER_COPY = {
   TRANSFER_PERIOD_INVOICE: 'Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.',
   TRANSFER_PERIOD_UNSUPPORTED: 'A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.',
   TRANSFER_USAGE_QUANTITY: 'A usage record has no valid quantity. Correct it in the exported workspace, then export again.',
+  TRANSFER_SNAPSHOT_INVALID: 'A signed quote record does not match what was signed. Upload the export exactly as it was produced. If it still fails, the record is damaged in the exported workspace.',
   TRANSFER_CREDIT_HISTORY: 'Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.',
   TRANSFER_PRICING_MISSING: 'Prices of services on a contract are missing or damaged in the package. Export the workspace again.',
   TRANSFER_OWNER_MISSING: '{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.',

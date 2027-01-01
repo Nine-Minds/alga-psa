@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Het standaardbelastingtarief kan niet op deze klant worden toegepast. Controleer het standaardtarief en de belastinginstellingen van de klant en probeer het opnieuw.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
       "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",

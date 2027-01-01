@@ -39,6 +39,7 @@ export {
   AMP_PROTECTED_FILES_VERSION,
   AMP_DOCUMENT_AUDIENCE_VERSION,
   AMP_TAX_PROVIDER_VERSION,
+  AMP_QUOTE_SNAPSHOT_VERSION,
   packageFormatVersion,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
@@ -51,6 +52,7 @@ export {
   AMP_215_COLUMNS,
   AMP_216_COLUMNS,
   AMP_217_COLUMNS,
+  AMP_218_COLUMNS,
   AMP_QUOTE_DESCRIPTION_EDITED_VERSION,
   parseFormatVersion,
   tablesRequiringAmp23,
@@ -71,6 +73,7 @@ export {
   columnsRequiringAmp215,
   columnsRequiringAmp216,
   columnsRequiringAmp217,
+  columnsRequiringAmp218,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
