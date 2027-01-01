@@ -444,14 +444,19 @@ describe('manual export selected-target delivery (DB-backed)', () => {
       username: id, email: `${id}@example.invalid`, hashed_password: 'fixture',
     })));
     const { createAccountingExportBatch } = await import('../../actions/accountingExportActions');
-    const batch = await dbModule.runWithTenant(tenantA, () => (createAccountingExportBatch as any)(
-      { user_id: actorId, tenant: tenantA, user_type: 'internal' }, { tenant: tenantA }, {
-        adapter_type: 'quickbooks_desktop', export_type: 'invoice',
-        filters: { invoiceIds: [invoiceId] }, created_by: submittedActorId,
-      },
-    ));
+    const batch = await dbModule.runWithTenant<Awaited<ReturnType<typeof createAccountingExportBatch>>>(
+      tenantA,
+      () => (createAccountingExportBatch as any)(
+        { user_id: actorId, tenant: tenantA, user_type: 'internal' }, { tenant: tenantA }, {
+          adapter_type: 'quickbooks_desktop', export_type: 'invoice',
+          filters: { invoiceIds: [invoiceId] }, created_by: submittedActorId,
+        },
+      ),
+    );
+    if (!('batch_id' in batch)) {
+      throw new Error('Expected export batch creation to succeed');
+    }
     expect(batch).toMatchObject({ created_by: actorId });
-    const selected = { batch };
     const service = await AccountingExportService.createForTenant(tenantA);
     const adapter = (service as any).adapterRegistry.get('quickbooks_desktop');
     const originalTransform = adapter.transform.bind(adapter);
@@ -492,11 +497,11 @@ describe('manual export selected-target delivery (DB-backed)', () => {
       return originalTransform(context);
     };
 
-    const executing = service.executeBatch(selected.batch.batch_id);
+    const executing = service.executeBatch(batch.batch_id);
     await started;
-    expect((await db('accounting_export_batches').where({ tenant: tenantA, batch_id: selected.batch.batch_id }).first()).status).toBe('validating');
-    await expect(service.cancelBatch(selected.batch.batch_id)).rejects.toThrow(/cannot cancel batch in status validating/i);
-    await expect(service.updateBatchStatus(selected.batch.batch_id, { status: 'cancelled' })).rejects.toThrow(/cannot be transitioned manually/i);
+    expect((await db('accounting_export_batches').where({ tenant: tenantA, batch_id: batch.batch_id }).first()).status).toBe('validating');
+    await expect(service.cancelBatch(batch.batch_id)).rejects.toThrow(/cannot cancel batch in status validating/i);
+    await expect(service.updateBatchStatus(batch.batch_id, { status: 'cancelled' })).rejects.toThrow(/cannot be transitioned manually/i);
     await expect(db.transaction(async (trx) => {
       await lockInvoiceForExternalSync(trx, tenantA, invoiceId);
       await assertInvoiceNotExported(trx, tenantA, invoiceId, 'edit');
@@ -504,23 +509,23 @@ describe('manual export selected-target delivery (DB-backed)', () => {
 
     releaseTransform();
     await expect(executing).rejects.toThrow(/invalid file artifact/i);
-    const partial = await service.getBatchWithDetails(selected.batch.batch_id);
+    const partial = await service.getBatchWithDetails(batch.batch_id);
     expect(partial.batch?.status).toBe('failed');
     expect(partial.artifacts).toHaveLength(0);
-    expect(await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: selected.batch.batch_id })).toHaveLength(0);
+    expect(await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: batch.batch_id })).toHaveLength(0);
 
     // A corrected retry must replace the first attempt's bytes, retain exact
     // adapter output, and add the second file without repeating any provider
     // transport. QuickBooks Desktop delivery is file preparation; this adapter
     // makes no provider HTTP request (no transport mock is involved).
     await db('invoice_charges').where({ tenant: tenantA, invoice_id: invoiceId }).update({ net_amount: 5100, total_price: 5100, unit_price: 5100 });
-    const result = await service.executeBatch(selected.batch.batch_id);
+    const result = await service.executeBatch(batch.batch_id);
     adapter.transform = originalTransform;
     adapter.deliver = originalDeliver;
     expect(result.failedDocuments).toBeUndefined();
-    const reloaded = await service.getBatchWithDetails(selected.batch.batch_id);
+    const reloaded = await service.getBatchWithDetails(batch.batch_id);
     expect(reloaded.artifacts).toHaveLength(2);
-    const artifacts = await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: selected.batch.batch_id });
+    const artifacts = await db('accounting_export_artifacts').where({ tenant: tenantA, batch_id: batch.batch_id });
     const updatedIif = artifacts.find((row: any) => row.filename.endsWith('.iif'));
     expect(Buffer.from(updatedIif.content)).not.toEqual(previousIifBytes);
     expect(Buffer.from(updatedIif.content).toString('utf8')).toContain('DESKTOP-SERVICE');
@@ -540,7 +545,7 @@ describe('manual export selected-target delivery (DB-backed)', () => {
     const { downloadAccountingExportArtifact } = await import('../../actions/accountingExportActions');
     const download = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: Buffer.from(updatedIif.content) } as any);
     const primaryDownload = await (downloadAccountingExportArtifact as any)(
-      { user_id: randomUUID() }, { tenant: tenantA }, selected.batch.batch_id, updatedIif.artifact_id,
+      { user_id: randomUUID() }, { tenant: tenantA }, batch.batch_id, updatedIif.artifact_id,
     );
     expect(download).toHaveBeenCalledWith(updatedIif.file_id);
     expect(Buffer.from(primaryDownload.contentBase64, 'base64')).toEqual(Buffer.from(updatedIif.content));
