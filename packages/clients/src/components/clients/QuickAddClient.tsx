@@ -923,6 +923,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
               <div className="space-y-field">
                 <ContactEmailAddressesEditor
                   id="client-contact-email"
+                  primaryEmailRequired={hasAnyContactData(contactData)}
                   value={contactData}
                   onChange={(value) => {
                     setContactData(prev => ({ ...prev, ...value }));

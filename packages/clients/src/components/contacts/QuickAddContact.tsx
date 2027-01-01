@@ -673,6 +673,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
             <div>
               <ContactEmailAddressesEditor
                 id="quick-add-contact-email"
+                primaryEmailRequired
                 value={emailState}
                 onChange={(value) => {
                   setEmailState(value);

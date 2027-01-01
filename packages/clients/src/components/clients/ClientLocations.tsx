@@ -944,6 +944,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           setHasAttemptedSubmit(false);
           setValidationErrors([]);
         }}
+        width="ordinary"
         className="max-h-[90vh]"
         title={editingLocation
           ? t('clients.locations.dialog.editTitle', 'Edit location')

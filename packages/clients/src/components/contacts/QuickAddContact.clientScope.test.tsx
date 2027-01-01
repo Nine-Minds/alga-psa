@@ -154,9 +154,25 @@ describe('QuickAddContact client scope', () => {
     fillAndSubmit();
 
     expect(await screen.findByText('This email address is already in use.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Email addresses' })).toHaveAttribute('data-field-link');
+    const link = await screen.findByRole('button', { name: 'Email address' });
+    expect(link).toHaveAttribute('data-field-link');
+    fireEvent.click(link);
+    const address = document.getElementById('quick-add-contact-email-primary-email');
+    expect(address).toHaveFocus();
+    expect(address).toHaveAttribute('aria-required', 'true');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
     expect(hoisted.findContactByEmailAddress).not.toHaveBeenCalled();
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
+  });
+
+  it('links a missing additional address to its own input', async () => {
+    hoisted.getContactFormContext.mockResolvedValue({ canCreateClient: true, fixedClient: null });
+    render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add email' }));
+    fillAndSubmit();
+    fireEvent.click(await screen.findByRole('button', { name: 'Email address' }));
+    expect(document.getElementById('quick-add-contact-email-additional-email-0')).toHaveFocus();
+    expect(hoisted.addContact).not.toHaveBeenCalled();
   });
 
   it('in-scope duplicate offers the existing contact; choosing it calls onContactAdded', async () => {
@@ -199,7 +215,13 @@ describe('QuickAddContact client scope', () => {
     fillAndSubmit();
 
     expect(await screen.findByText('This email address is already in use.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Email addresses' })).toHaveAttribute('data-field-link');
+    const link = await screen.findByRole('button', { name: 'Email address' });
+    expect(link).toHaveAttribute('data-field-link');
+    fireEvent.click(link);
+    const address = document.getElementById('quick-add-contact-email-primary-email');
+    expect(address).toHaveFocus();
+    expect(address).toHaveAttribute('aria-required', 'true');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
   });
 });
