@@ -18,10 +18,12 @@ import {
 import { parseWeeklyCapacityHours } from '@alga-psa/scheduling/lib/resourceCapacity';
 import { parseWorkSchedule, weeklyScheduledHours, type WorkScheduleDay } from '@alga-psa/core/workSchedule';
 import { useDrawer } from "@alga-psa/ui";
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -39,6 +41,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface UserDetailsProps {
   userId: string;
@@ -78,7 +81,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [reportsTo, setReportsTo] = useState<string>('');
   const [reportsToOptions, setReportsToOptions] = useState<SelectOption[]>([]);
-  const [weeklyCapacity, setWeeklyCapacity] = useState<string>('');
+  const [weeklyCapacity, setWeeklyCapacity] = useState<number | undefined>();
   const [savedCapacity, setSavedCapacity] = useState<number | null>(null);
   const [workSchedule, setWorkSchedule] = useState<WorkScheduleDay[]>([]);
   const [savedSchedule, setSavedSchedule] = useState<WorkScheduleDay[]>([]);
@@ -143,7 +146,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           return {
             value: item.user_id,
             label: (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <UserAvatar
                   userId={item.user_id}
                   userName={nameLabel}
@@ -204,7 +207,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           if (capacityResult.success && capacityResult.data) {
             const capacity = capacityResult.data.maxWeeklyCapacity ?? null;
             setSavedCapacity(capacity);
-            setWeeklyCapacity(capacity != null ? String(capacity) : '');
+            setWeeklyCapacity(capacity ?? undefined);
           }
           if (scheduleResult.success && scheduleResult.data) {
             setSavedSchedule(scheduleResult.data.days);
@@ -444,25 +447,25 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
 
   if (loading) {
     return (
-      <Card className="p-6">
+      <div>
         <span className="text-sm">{t('userDetails.loading')}</span>
-      </Card>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <Card className="p-6">
-        <span className="text-sm text-red-600 dark:text-red-400">Error: {error}</span>
-      </Card>
+      <div>
+        <span className="text-sm text-red-600 dark:text-red-400">{t('userDetails.errorWithMessage', { defaultValue: 'Error: {{message}}', message: error })}</span>
+      </div>
     );
   }
 
   if (!user) {
     return (
-      <Card className="p-6">
+      <div>
         <span className="text-sm">{t('userDetails.messages.error.userNotFound')}</span>
-      </Card>
+      </div>
     );
   }
 
@@ -474,12 +477,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
     }));
 
   return (
-    <Card className="space-y-6 p-6">
-      <span className="text-xl font-bold mb-6">{t('userDetails.title')}</span>
+    <div className="space-y-field">
+      <DrawerHeader title={t('userDetails.title')} />
       
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-field">
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.firstName.label')}
           </label>
           <Input
@@ -492,7 +495,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.lastName.label')}
           </label>
           <Input
@@ -505,7 +508,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.email.label')}
           </label>
           <Input
@@ -518,7 +521,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.reportsTo.label')}
           </label>
           <CustomSelect
@@ -537,7 +540,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         {canEditCapacity && (
         <>
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.workSchedule.label')}
           </label>
           {workSchedule.length === 0 ? (
@@ -551,7 +554,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               {t('userDetails.fields.workSchedule.setHours')}
             </Button>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               {WORK_WEEK_ORDER.map((dayOfWeek) => {
                 const day = workSchedule.find((entry) => entry.dayOfWeek === dayOfWeek);
                 if (!day) return null;
@@ -560,7 +563,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                     current.map((entry) => (entry.dayOfWeek === dayOfWeek ? { ...entry, ...patch } : entry)),
                   );
                 return (
-                  <div key={dayOfWeek} className="flex items-center gap-2">
+                  <div key={dayOfWeek} className="flex items-center gap-toolbar">
                     <Checkbox
                       id={`user-work-schedule-working-${dayOfWeek}`}
                       label={t(`userDetails.fields.workSchedule.days.${dayOfWeek}`)}
@@ -601,25 +604,24 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               </div>
             </div>
           )}
-          <span className="text-xs text-muted-foreground mt-1 block">
+          <span className="text-xs text-muted-foreground mt-help block">
             {t('userDetails.fields.workSchedule.help')}
           </span>
         </div>
 
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.weeklyCapacity.label')}
           </label>
-          <Input
+          <NumericInput
             id="user-weekly-capacity"
-            type="number"
+            className="w-full"
+            maxDecimals={0}
             min={0}
             value={weeklyCapacity}
-            onChange={(e) => setWeeklyCapacity(e.target.value)}
-            placeholder={t('userDetails.fields.weeklyCapacity.placeholder')}
-            className="w-full"
+            onChange={setWeeklyCapacity}
           />
-          <span className="text-xs text-muted-foreground mt-1 block">
+          <span className="text-xs text-muted-foreground mt-help block">
             {t('userDetails.fields.weeklyCapacity.help')}
           </span>
         </div>
@@ -628,8 +630,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
 
         {/* Last Login Info */}
         {user?.last_login_at && (
-          <div className="p-3 rounded-lg border bg-[rgb(var(--color-border-50))]">
-            <label className="text-sm font-medium block mb-1">
+          <div className="p-tile rounded-lg border bg-[rgb(var(--color-border-50))]">
+            <label className="text-sm font-medium block mb-label">
               {t('userDetails.fields.lastLogin')}
             </label>
             <span className="text-sm text-muted-foreground block">
@@ -650,7 +652,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         )}
 
         <div>
-          <label className="text-sm font-medium mb-2 block">
+          <label className="text-sm font-medium mb-label block">
             {t('userDetails.fields.roles')}
           </label>
           <div className="space-y-2">
@@ -659,7 +661,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               if (isManagedRole(role)) {
                 return (
                   <div key={role.role_id} className="space-y-2 p-2 bg-[rgb(var(--color-border-50))] rounded">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <span className="text-sm">{role.role_name}</span>
                       <ManagedRoleBadge role={role} />
                     </div>
@@ -697,7 +699,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               );
             })}
           </div>
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex gap-toolbar">
             <CustomSelect
               options={availableRoleOptions}
               value={selectedRole}
@@ -706,23 +708,22 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               placeholder={t('userDetails.actions.selectRoleToAdd')}
             />
             {selectedRole && (
-              <Button
+              <CreateButton
                 id={`add-role-btn`}
                 onClick={handleAddRole}
                 variant="default"
-              >
-                {t('userDetails.actions.addRole')}
-              </Button>
+                label={t('userDetails.actions.addRole')}
+              />
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between py-3">
+        <div className="flex items-center justify-between py-list-row">
           <div className="flex-1">
             <span className="text-sm font-medium">{t('userDetails.fields.status')}</span>
             <span className="text-sm text-muted-foreground block">{t('userDetails.fields.statusHelp')}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <span className="text-sm text-muted-foreground">
               {isActive ? t('userDetails.status.active') : t('userDetails.status.inactive')}
             </span>
@@ -746,8 +747,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
       {isOwnProfile ? (
         <CollapsiblePasswordChangeForm />
       ) : isAdmin && (
-        <Card className="mt-4">
-          <div className="p-4">
+        <Card className="mt-block">
+          <div className="p-tile">
             <button
               type="button"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
@@ -762,10 +763,10 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             </button>
           </div>
           {isAdminPasswordExpanded && (
-            <div className="px-4 pb-4">
-              <form onSubmit={handleAdminChangePassword} className="space-y-4">
+            <div className="px-4 pb-block">
+              <form onSubmit={handleAdminChangePassword} className="space-y-field">
                 <div>
-                  <label className="text-sm font-medium mb-2 block">
+                  <label className="text-sm font-medium mb-label block">
                     {t('userDetails.fields.newPassword')}
                   </label>
                   <div className="relative">
@@ -811,16 +812,17 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         )}
       </div>
 
-      <FormActions
-        id="user-details"
-        cancelId="close-button"
-        saveId="save-changes-btn"
-        mode="edit"
-        onCancel={closeDrawer}
-        onSave={handleSave}
-        className="mt-6"
-      />
-    </Card>
+      <DrawerFooter>
+        <FormActions
+          id="user-details"
+          cancelId="close-button"
+          saveId="save-changes-btn"
+          mode="edit"
+          onCancel={closeDrawer}
+          onSave={handleSave}
+        />
+      </DrawerFooter>
+    </div>
   );
 };
 

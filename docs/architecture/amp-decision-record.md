@@ -103,9 +103,50 @@ six-entity roster above.
    and the others of AMP 2.8 (2026-12-22) are separate from the core `products`, `vendor_products`,
    `stock_locations` and `product_stock`, which import another system's lists and match them by SKU. A native
    record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
-   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). What the format still
-   leaves out is planned in three more minors: contract buckets, usage totals and discounts (2.9), contract
-   templates (2.10), marketplace pricing (2.11). Each can be released on its own.
+   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). AMP 2.9 (2026-12-24) added
+   contract buckets, prepaid blocks, usage totals, discounts and special tax rules. Where the product has such a pointer
+   without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. AMP 2.11
+   (2026-12-26) added contract templates and line presets. A key the product makes of identities, such as the one of a
+   template price, does not travel: the importer makes it again from the references. AMP 2.12
+   (2026-12-26) added marketplace pricing. What a connected provider reported is not exported, because the provider
+   reports it again. A rule that needs it carries the provider's own name for it (`offer_link`, `subscription_link`) and is
+   restored switched off: an active quantity link without its costs would hold charges back. These tables exist in
+   Enterprise only. They are listed in `AMP_OPTIONAL_DOMAIN_TABLES`, so that a Community installation imports the rest
+   of the package and reports them, where any other missing table stops the import.
+11. **Details of a core record are additive columns, written for the tenant owner only.** AMP 2.10 (2026-12-24) adds the
+   missing fields to the core tables and the workspace entities instead of a second entity per record, and tags,
+   invoice custom fields and attribute definitions as entities of their own. The co-managed export writes none of them
+   (`AMP_TENANT_OWNER_TABLES`, `TENANT_OWNER_FIELDS`), so its content stays what it was. A core field can name a record
+   that is applied later, such as an account manager; those links are set in a pass after all records. An unfinished
+   SLA clock is restored paused, because a running one would escalate tickets by the time the move took.
+12. **The audit log travels by an allow-list, and arrives as history.** AMP 2.13 (2026-12-27) adds `audit_entries` for the
+   tenant owner. The log has many writers and some store whole request bodies, so operations and their fields are
+   listed, the default is to hold back, and a test reads the source for writers without a decision. An imported entry is an
+   inert row without a user: the product reads its own audit rows to decide things (`priceBooks.ts`), and an old event must
+   not count as one of the new workspace. It is the first record type that is read page by page to disk, because a log
+   outgrows the memory an export may use. Its entries are not sorted by time, which would need an index or a large sort.
+
+13. **A file whose access rule does not travel is its own table.** AMP 2.14 (2026-12-28) added
+   `protected_files` for the published files of named ticket conversations. An `attachments` row needs
+   an owner record, and an import turns it into a tenant file that any user holding its id can
+   download; a conversation's file must not become that. A protected row has no owner, and no importer
+   stages its bytes. Only a package that holds one declares 2.14.0 (`packageFormatVersion`), so
+   co-managed packages and connector packages keep 2.13.0, and an older destination refuses exactly the
+   packages it would not know how to protect. Restoring the files needs the conversations and their
+   audiences to travel first; that is a later minor.
+14. **A document's audience travels only where `client_visible` cannot say it.** AMP 2.15 (2026-12-30) added
+   `audience` to `documents` and `document_folders`. The product still enforces `is_client_visible` for clients, and
+   writers may change that flag without the audience, so the flag decides what clients see and `audience` adds
+   `shared_it`. As with 2.14, only a package that holds one declares the new minor, so older destinations keep importing
+   the rest. The import writes both columns so that they agree, and a contradiction narrows.
+15. **Tax provider choices travel; what the provider holds does not.** AMP 2.16 (2026-12-30) added the tax provider
+   settings to `workspaces`, `client_tax_settings`, `invoices` and `services`. As with 2.14 and 2.15, only a package
+   that holds one declares the new minor. An older destination has to refuse such a package: dropping the provider
+   would bill the tenant with internal tax. `tax_provider_documents`, `tax_provider_operations` and
+   `tax_provider_line_results` are one uncarried area that stays behind for good (`tax_provider_records`). They describe
+   documents in the source tenant's account with the provider, and replaying them could commit or void documents there.
+   Invoices keep their `tax_provider`, so code that reads it must accept an invoice without a document row. Credentials
+   are never exported.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk

@@ -632,7 +632,7 @@ it('sends ids only for an SLA breach', async () => {
   expect(events()).toHaveLength(1);
   const body = JSON.parse(events()[0].body);
   expect(body.name).toBe('ticket.sla_stage_breached');
-  expect(body.data).toEqual({ ticket_id: ticketId, board_id: harness().ticket.boardId });
+  expect(body.data).toEqual({ ticket_id: ticketId, board_id: harness().ticket.boardId, origin: null });
 });
 
 it('narrows ticket.unassigned to the removed user', async () => {
@@ -674,7 +674,7 @@ describe('a comment subscription without comment arguments', () => {
     const portalReply = await write(customer, false);
     expect(await emitComment(ticketId, portalReply)).toBe('client');
     expect(events()).toHaveLength(1);
-    expect(JSON.parse(events()[0].body).data).toEqual({ ticket_id: ticketId, board_id: ticket.boardId, comment_id: portalReply });
+    expect(JSON.parse(events()[0].body).data).toEqual({ ticket_id: ticketId, board_id: ticket.boardId, comment_id: portalReply, origin: null });
 
     // The inbound email path names an unmatched sender `contact`.
     const { comment_id: emailReply } = await db.transaction((trx) =>

@@ -5,8 +5,8 @@ import { TENANT_TABLE_MANIFEST } from '@alga-psa/db/tenantTableManifest';
 import { tenantTableMetadata } from '../../../../../packages/db/src/lib/tenantTableMetadata';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { pricingTables } from '@alga-psa/jobs/lib/migrations/workspacePricing';
-import { REMAINDERS, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { REMAINDERS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import reviewed from './fixtures/tablesNotDeclaredByTransfer.json';
 
 // Read, not imported: server must not depend on the Temporal worker, which depends on it.
@@ -34,14 +34,8 @@ describe('a tenant transfer accounts for every tenant table', () => {
   // What still stops a complete transfer. An area leaves this list when the format carries it.
   it('says why each area of money is not carried yet', () => {
     expect(Object.fromEntries(Object.entries(BLOCKING_AREAS).map(([area, { reason }]) => [area, reason]))).toEqual({
-      contract_pricing: 'planned for AMP 2.9',
-      discounts: 'planned for AMP 2.9',
-      billing_access: 'planned for AMP 2.9',
-      external_tax: 'planned for AMP 2.9',
-      special_tax_rules: 'planned for AMP 2.9',
-      usage_totals: 'planned for AMP 2.9, with the buckets they belong to',
-      contract_templates: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy',
-      marketplace_pricing: 'planned for AMP 2.11; needs a way to bind the connections made at the destination',
+      price_list_drafts: 'stays behind; apply or discard the price book at the source, or import its file again here',
+      marketplace_quantity_updates: 'follows a provider subscription, which is connected again at the destination',
     });
   });
 
@@ -58,7 +52,6 @@ describe('a tenant transfer accounts for every tenant table', () => {
   // tenantDb refuses a table without registered metadata, which would fail every export.
   it('can read each table it declares', () => {
     expect([...declared].filter(table => !tenantTableMetadata[table])).toEqual([]);
-    expect(Object.keys(UNCARRIED_PARENT_SCOPED_TABLES).filter(table => !declared.has(table))).toEqual([]);
   });
 
   it('never both carries a field and reports it left behind', () => {
@@ -68,5 +61,11 @@ describe('a tenant transfer accounts for every tenant table', () => {
       expect(Object.values(details).flat().filter(column => mapped.has(column) && !REMAINDERS[`${table}.${column}`]), entity).toEqual([]);
       expect(Object.keys(details).filter(detail => !Object.hasOwn(UNCARRIED_DETAIL_LABELS, detail)), entity).toEqual([]);
     }
+  });
+
+  it('gives each area that stays behind for good a reason of its own', () => {
+    expect(Object.keys(STAY_BEHIND_REASONS).sort()).toEqual(['email_senders', 'extensions', 'monitoring_alerts', 'report_runs', 'tax_provider_records', 'webhooks']);
+    expect(Object.keys(STAY_BEHIND_REASONS).filter(area => !Object.hasOwn(ACCEPTABLE_AREAS, area))).toEqual([]);
+    expect(new Set(Object.values(STAY_BEHIND_REASONS)).size).toBe(6);
   });
 });

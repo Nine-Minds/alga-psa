@@ -1,175 +1,113 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Calendar as CalendarIcon, X } from 'lucide-react';
-import * as Popover from '@radix-ui/react-popover';
-import { format } from 'date-fns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Calendar } from '@alga-psa/ui/components/Calendar';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { customFilter } from '@alga-psa/ui/components/ListFilters';
+import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { deadlineParam, NO_DEADLINE, type DeadlineType, type ProjectDeadline } from '../lib/projectListAddress';
 
-export type DeadlineFilterType = 'before' | 'after' | 'on' | 'between';
+type FormatDate = (value: Date, options?: Intl.DateTimeFormatOptions) => string;
 
-export interface DeadlineFilterValue {
-  type: DeadlineFilterType;
-  date?: Date;
-  endDate?: Date; // For 'between' type
+function deadlineText(t: TFunction, { type, date, endDate }: ProjectDeadline, formatDate: FormatDate): string {
+  if (!type) return '';
+  const day = (value: string) => formatDate(dateFromString(value)!, { dateStyle: 'medium' });
+  switch (type) {
+    case 'before':
+      return t('filters.deadline.beforeDate', 'Before {{date}}', { date: day(date) });
+    case 'after':
+      return t('filters.deadline.afterDate', 'After {{date}}', { date: day(date) });
+    case 'on':
+      return t('filters.deadline.onDate', 'On {{date}}', { date: day(date) });
+    case 'between':
+      return endDate
+        ? t('filters.deadline.betweenDates', 'Between {{start}} - {{end}}', { start: day(date), end: day(endDate) })
+        : t('filters.deadline.fromDate', 'From {{date}}', { date: day(date) });
+  }
 }
 
-interface DeadlineFilterProps {
-  value?: DeadlineFilterValue;
-  onChange: (value: DeadlineFilterValue | undefined) => void;
-  placeholder?: string;
-  id?: string;
-}
-
-export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
-  value,
-  onChange,
-  placeholder = 'Filter by deadline',
-  id = 'deadline-filter'
-}) => {
+function DeadlineFilter({ id, name, value, onChange }: {
+  id: string;
+  name: string;
+  value: ProjectDeadline;
+  onChange: (value: ProjectDeadline) => void;
+}) {
   const { t } = useTranslation(['features/projects', 'common']);
-  const [open, setOpen] = useState(false);
-  const [filterType, setFilterType] = useState<DeadlineFilterType>(value?.type || 'before');
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(value?.date);
-  const [selectedEndDate, setSelectedEndDate] = useState<Date | undefined>(value?.endDate);
-
-  const filterTypeOptions = [
-    { value: 'before', label: t('filters.deadline.before', 'Before') },
-    { value: 'after', label: t('filters.deadline.after', 'After') },
-    { value: 'on', label: t('filters.deadline.on', 'On') },
-    { value: 'between', label: t('filters.deadline.between', 'Between') }
-  ];
-
-  const handleApply = () => {
-    if (selectedDate) {
-      onChange({
-        type: filterType,
-        date: selectedDate,
-        endDate: filterType === 'between' ? selectedEndDate : undefined
-      });
-      setOpen(false);
-    }
-  };
-
-  const handleClear = () => {
-    onChange(undefined);
-    setSelectedDate(undefined);
-    setSelectedEndDate(undefined);
-    setOpen(false);
-  };
-
-  const getDisplayText = () => {
-    if (!value || !value.date) {
-      return t('filters.deadline.placeholder', placeholder);
-    }
-    
-    const dateStr = format(value.date, 'MM/dd/yyyy');
-    switch (value.type) {
-      case 'before':
-        return t('filters.deadline.beforeDate', 'Before {{date}}', { date: dateStr });
-      case 'after':
-        return t('filters.deadline.afterDate', 'After {{date}}', { date: dateStr });
-      case 'on':
-        return t('filters.deadline.onDate', 'On {{date}}', { date: dateStr });
-      case 'between':
-        return value.endDate 
-          ? t('filters.deadline.betweenDates', 'Between {{start}} - {{end}}', {
-              start: dateStr,
-              end: format(value.endDate, 'MM/dd/yyyy'),
-            })
-          : t('filters.deadline.fromDate', 'From {{date}}', { date: dateStr });
-    }
-  };
+  const { formatDate } = useFormatters();
+  // The kind can be chosen before there is a day to filter by.
+  const [chosenType, setChosenType] = React.useState<DeadlineType>('before');
+  const type = value.type || chosenType;
+  const text = deadlineText(t, value, formatDate);
+  const setDate = (date: Date | undefined) => onChange(date
+    ? { type, date: dateToString(date), endDate: type === 'between' && value.endDate >= dateToString(date) ? value.endDate : '' }
+    : NO_DEADLINE);
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <div className="relative inline-block">
-        <Popover.Trigger asChild>
-          <Button
-            id={id}
-            variant="outline"
-            className="bg-white flex items-center gap-2"
-          >
-            <CalendarIcon className="h-4 w-4" />
-            <span>{getDisplayText()}</span>
-          </Button>
-        </Popover.Trigger>
-
-        <Popover.Portal>
-          <Popover.Content
-            className="z-50 w-auto p-4 mt-1 bg-white border border-gray-200 rounded-md shadow-lg"
-            align="start"
-            sideOffset={4}
-          >
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-1 block">
-                  {t('filters.deadline.filterTypeLabel', 'Filter type')}
-                </label>
-                <CustomSelect
-                  options={filterTypeOptions}
-                  value={filterType}
-                  onValueChange={(value) => setFilterType(value as DeadlineFilterType)}
-                  placeholder={t('filters.deadline.selectFilterType', 'Select filter type')}
-                />
-              </div>
-
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-1 block">
-                  {filterType === 'between'
-                    ? t('filters.deadline.startDate', 'Start date')
-                    : t('filters.deadline.date', 'Date')}
-                </label>
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  defaultMonth={selectedDate}
-                />
-              </div>
-
-              {filterType === 'between' && (
-                <div>
-                  <label className="text-sm font-medium text-gray-700 mb-1 block">
-                    {t('filters.deadline.endDate', 'End date')}
-                  </label>
-                  <Calendar
-                    mode="single"
-                    selected={selectedEndDate}
-                    onSelect={setSelectedEndDate}
-                    defaultMonth={selectedEndDate}
-                    disabled={(date) => selectedDate ? date < selectedDate : false}
-                  />
-                </div>
-              )}
-
-              <div className="flex justify-between gap-2 pt-2">
-                <Button
-                  id={`${id}-clear`}
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClear}
-                  className="flex items-center gap-1"
-                >
-                  <X className="h-3 w-3" />
-                  {t('filters.deadline.clear', 'Clear')}
-                </Button>
-                <Button
-                  id={`${id}-apply`}
-                  size="sm"
-                  onClick={handleApply}
-                  disabled={!selectedDate || (filterType === 'between' && !selectedEndDate)}
-                >
-                  {t('filters.deadline.apply', 'Apply filter')}
-                </Button>
-              </div>
-            </div>
-          </Popover.Content>
-        </Popover.Portal>
-      </div>
-    </Popover.Root>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button id={id} variant="outline" className="w-full justify-start gap-toolbar px-3" title={text ? `${name}: ${text}` : undefined}>
+          <CalendarIcon className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 truncate">{text || name}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto space-y-field" aria-label={name}>
+        <CustomSelect
+          id={`${id}-type`}
+          label={t('filters.deadline.filterTypeLabel', 'Filter type')}
+          options={[
+            { value: 'before', label: t('filters.deadline.before', 'Before') },
+            { value: 'after', label: t('filters.deadline.after', 'After') },
+            { value: 'on', label: t('filters.deadline.on', 'On') },
+            { value: 'between', label: t('filters.deadline.between', 'Between') },
+          ]}
+          value={type}
+          onValueChange={(next) => {
+            setChosenType(next as DeadlineType);
+            if (value.type) onChange({ ...value, type: next as DeadlineType, endDate: next === 'between' ? value.endDate : '' });
+          }}
+        />
+        <div>
+          <span className="mb-label block text-sm font-medium text-gray-700">
+            {type === 'between' ? t('filters.deadline.startDate', 'Start date') : t('filters.deadline.date', 'Date')}
+          </span>
+          <Calendar mode="single" selected={dateFromString(value.date)} onSelect={setDate} defaultMonth={dateFromString(value.date)} />
+        </div>
+        {type === 'between' && (
+          <div>
+            <span className="mb-label block text-sm font-medium text-gray-700">{t('filters.deadline.endDate', 'End date')}</span>
+            <Calendar
+              mode="single"
+              selected={dateFromString(value.endDate)}
+              onSelect={(date: Date | undefined) => onChange({ ...value, endDate: dateToString(date) })}
+              defaultMonth={dateFromString(value.endDate || value.date)}
+              disabled={(date: Date) => !value.date || dateToString(date) < value.date}
+            />
+          </div>
+        )}
+        <Button id={`${id}-clear`} variant="outline" size="sm" onClick={() => onChange(NO_DEADLINE)} disabled={!value.type} className="gap-1">
+          <X className="h-3 w-3" />
+          {t('filters.deadline.clear', 'Clear')}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
-};
+}
+
+/** Before, after or on a day, or between two. Applies with the day that is chosen. */
+export function deadlineFilter<const K extends string>({ key, name, t }: { key: K; name: string; t: TFunction }) {
+  return customFilter<K, ProjectDeadline>({
+    ...deadlineParam,
+    key,
+    name,
+    defaultValue: NO_DEADLINE,
+    valueText: (value, { formatDate }) => deadlineText(t, value, formatDate),
+    texts: [name, '0000000 00 000 0000'],
+    render: (control) => <DeadlineFilter {...control} />,
+  });
+}

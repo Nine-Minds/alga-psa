@@ -20,7 +20,6 @@ export type RequestServiceFormField = BasicFormField;
 
 export interface RequestServiceFormLabels {
   selectPlaceholder: string;
-  datePlaceholder: string;
   submit: string;
   /** Shown under a visible required field that is still empty when the client submits. */
   requiredField: string;
@@ -218,7 +217,7 @@ export function RequestServiceForm({
       onSubmit={handleSubmit}
       encType="multipart/form-data"
       noValidate
-      className="space-y-4"
+      className="space-y-field"
     >
       <input
         type="hidden"
@@ -233,7 +232,6 @@ export function RequestServiceForm({
         errors={fieldErrors}
         labels={{
           selectPlaceholder: labels.selectPlaceholder,
-          datePlaceholder: labels.datePlaceholder,
           unsupportedField: labels.unsupportedField,
         }}
         lookupOptions={lookupOptions}

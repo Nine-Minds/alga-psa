@@ -171,7 +171,8 @@ export async function assertCanApproveSubject(
   actor: IUser & SubjectUserInput,
   tenant: string,
   subjectUserId: string,
-  db: Knex | Knex.Transaction
+  db: Knex | Knex.Transaction,
+  options: { allowSelfApproval?: boolean } = {}
 ): Promise<DelegationScope> {
   const scope = await assertCanActOnBehalf(actor, tenant, subjectUserId, db);
   const managedUserIds = await resolveManagedSubjectUserIds(db, tenant, actor);
@@ -193,7 +194,8 @@ export async function assertCanApproveSubject(
     builtinProvider: new BuiltinAuthorizationKernelProvider({
       mutationGuards: [
         (input: AuthorizationEvaluationInput) => {
-          // Time sheets never permit self-approval, including sole-approver cases.
+          // Self-approval is blocked unless the caller proved, inside the locked transition, that the
+          // subject is the sole approver (`allowSelfApproval`, see soleTimeApprover.ts).
           if (isSelfApprovalBlocked(input)) {
             return {
               allowed: false,
@@ -239,6 +241,7 @@ export async function assertCanApproveSubject(
     mutation: {
       kind: 'approve',
       record,
+      ...(options.allowSelfApproval === true ? { allowSelfApproval: true } : {}),
     },
     requestCache: new RequestLocalAuthorizationCache(),
     knex: db,

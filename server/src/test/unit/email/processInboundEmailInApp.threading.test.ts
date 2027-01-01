@@ -102,6 +102,8 @@ vi.mock('@alga-psa/db', () => ({
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => conn(table).where({ tenant }),
+    // Join predicates belong to the real facade; the builders here answer by root table.
+    tenantJoin: (builder: any) => builder,
   }),
 }));
 
@@ -122,7 +124,10 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -1128,7 +1133,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           };
           if (table === 'comments') {
             builder.first = vi.fn(async () => {
-              if (criteria.comment_id) return { ticketId: TICKET, threadId: 'thread-internal' };
+              if (criteria['comments.comment_id']) return { ticketId: TICKET, threadId: 'thread-internal' };
               return { parentCommentId: criteria.thread_id === 'thread-public' ? 'public-latest' : 'internal-latest' };
             });
             return builder;

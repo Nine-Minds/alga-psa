@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { validate as validateAction } from '../../../../lib/actions/installDomainActions';
+import { validate } from '../../../../lib/services/installDomains';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     return r;
   }
   try {
-    const out = await validateAction({ tenant, extension, hash });
+    const out = await validate({ tenant, extension, hash });
     try { console.info('[installs/validate] ok', out); } catch {}
     const r = NextResponse.json(out);
     r.headers.set('Cache-Control', 'no-store');

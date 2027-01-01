@@ -8,9 +8,9 @@ export function sessionLifecycleActor(user: IUser, tenant: string): TimeSheetLif
   return {
     userId: user.user_id,
     hasPermission: (permission, trx) => hasPermission(user as any, 'time_sheet', permission, trx),
-    assertSubject: async (rule, subjectUserId, trx) => {
+    assertSubject: async (rule, subjectUserId, trx, options) => {
       if (rule === 'approveSubject') {
-        await assertCanApproveSubject(user, tenant, subjectUserId, trx);
+        await assertCanApproveSubject(user, tenant, subjectUserId, trx, options);
       } else {
         await assertCanActOnBehalf(user, tenant, subjectUserId, trx);
       }

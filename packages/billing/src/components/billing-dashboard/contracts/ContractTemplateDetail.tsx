@@ -104,6 +104,7 @@ const templateHourlyMinutes = (
     : resolveHourlyMinutes(lineValue, serviceValue);
 
 import TemplatePrepaidBlockPanel from "./TemplatePrepaidBlockPanel";
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 const ContractSimulator = dynamic(
   async () => (await import("@product/billing/entry")).ContractSimulator,
@@ -251,6 +252,31 @@ const humanize = (value?: string | null): string => {
     .join(" ");
 };
 
+const serviceTypeLabel = (
+  value: string | null | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  switch (value?.toLowerCase()) {
+    case "fixed":
+      return t("templateDetail.composition.serviceTypes.fixed", { defaultValue: "Fixed" });
+    case "hourly":
+      return t("templateDetail.composition.serviceTypes.hourly", { defaultValue: "Hourly" });
+    case "usage":
+      return t("templateDetail.composition.serviceTypes.usage", { defaultValue: "Usage" });
+    case "bucket":
+      return t("templateDetail.composition.serviceTypes.bucket", { defaultValue: "Bucket" });
+    case "per_unit":
+      return t("templateDetail.composition.serviceTypes.perUnit", { defaultValue: "Per unit" });
+    default:
+      return humanize(value);
+  }
+};
+
+const billingFrequencyLabel = (
+  value: string | null | undefined,
+  options: ReturnType<typeof useBillingFrequencyOptions>,
+): string => options.find((option) => option.value === value)?.label ?? humanize(value);
+
 function isBucketConfig(
   config:
     | IContractLineServiceBucketConfig
@@ -386,7 +412,7 @@ const ContractTemplateDetail: React.FC = () => {
       : "";
   const recommendedCadence =
     typeof templateMetadata.recommended_billing_cadence === "string"
-      ? humanize(templateMetadata.recommended_billing_cadence)
+      ? billingFrequencyLabel(templateMetadata.recommended_billing_cadence, billingFrequencyOptions)
       : "";
   const recommendedServices = useMemo(
     () =>
@@ -549,11 +575,12 @@ const ContractTemplateDetail: React.FC = () => {
       setError(null);
 
       try {
+        const assignmentOptions = { includeTemplateAssignments: true };
         const templateResults = await Promise.all([
           getContractById(id),
-          getContractSummary(id),
+          getContractSummary(id, assignmentOptions),
           getDetailedContractLines(id),
-          getContractAssignments(id),
+          getContractAssignments(id, assignmentOptions),
         ]);
         const expectedLoadError = templateResults.find(isReturnedActionError);
         if (expectedLoadError) {
@@ -866,9 +893,9 @@ const ContractTemplateDetail: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="p-6">
+      <div>
         <LoadingIndicator
-          className="py-12 text-muted-foreground"
+          className="py-empty text-muted-foreground"
           layout="stacked"
           spinnerProps={{ size: "md" }}
           text={t("templateDetail.loadingTemplate", {
@@ -881,7 +908,7 @@ const ContractTemplateDetail: React.FC = () => {
 
   if (error || !contract) {
     return (
-      <div className="flex items-start gap-3 p-6">
+      <div className="flex items-start gap-block">
         <BackNav
           id="back-to-contracts-error"
           href="/msp/billing?tab=contract-templates"
@@ -900,85 +927,83 @@ const ContractTemplateDetail: React.FC = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="space-y-4">
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <BackNav
-              id="back-to-contracts"
-              href="/msp/billing?tab=contract-templates"
-              backTo="contractTemplates"
-              className="mt-0.5"
-            />
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-              <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
-                {contract.contract_name}
-              </h2>
-              <Badge
-                variant={(() => {
-                  const normalized = contract.status?.toLowerCase() ?? "draft";
-                  const map: Record<
-                    string,
-                    "success" | "default-muted" | "warning" | "error"
-                  > = {
-                    active: "success",
-                    draft: "default-muted",
-                    terminated: "warning",
-                    expired: "error",
-                    published: "success",
-                    archived: "default-muted",
-                  };
-                  return map[normalized] ?? map.draft;
-                })()}
-              >
-                {humanize(contract.status)}
-              </Badge>
-              <Badge variant="secondary">
-                {t("templateDetail.templateBadge", { defaultValue: "Template" })}
-              </Badge>
-              <Badge variant="outline">{templateCurrency}</Badge>
-              <Button
-                id="toggle-basics-editor"
-                size="sm"
-                variant={isEditingBasics ? "default" : "ghost"}
-                onClick={() => {
-                  if (isEditingBasics) {
-                    handleCancelBasics();
-                  } else {
-                    resetBasicsForm();
-                    setIsEditingBasics(true);
-                  }
-                }}
-                className="h-8 px-2 text-xs gap-1.5"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                {isEditingBasics
-                  ? t("common.actions.close", { defaultValue: "Close" })
-                  : t("common.actions.edit", { defaultValue: "Edit" })}
-              </Button>
-              <Button
-                id="toggle-template-simulator"
-                size="sm"
-                variant={showSimulator ? "default" : "outline"}
-                onClick={() => setShowSimulator((value) => !value)}
-                className="h-8 gap-1.5 px-2 text-xs"
-              >
-                <Play className="h-3.5 w-3.5" />
-                {showSimulator
-                  ? t("common.actions.close", { defaultValue: "Close" })
-                  : t("templateDetail.simulation.open", {
-                      defaultValue: "Simulate",
-                    })}
-              </Button>
-            </div>
-          </div>
-          {contract.contract_description && (
-            <p className="text-sm text-[rgb(var(--color-text-700))] max-w-2xl">
-              {contract.contract_description}
-            </p>
-          )}
-        </div>
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={
+          <BackNav
+            id="back-to-contracts"
+            href="/msp/billing?tab=contract-templates"
+            backTo="contractTemplates"
+          />
+        }
+        title={contract.contract_name}
+        badges={
+          <>
+            <Badge
+              variant={(() => {
+                const normalized = contract.status?.toLowerCase() ?? "draft";
+                const map: Record<
+                  string,
+                  "success" | "default-muted" | "warning" | "error"
+                > = {
+                  active: "success",
+                  draft: "default-muted",
+                  terminated: "warning",
+                  expired: "error",
+                  published: "success",
+                  archived: "default-muted",
+                };
+                return map[normalized] ?? map.draft;
+              })()}
+            >
+              {contract.status &&
+                t(`templatesTab.status.${contract.status.toLowerCase()}`, {
+                  defaultValue: humanize(contract.status),
+                })}
+            </Badge>
+            <Badge variant="secondary">
+              {t("templateDetail.templateBadge", { defaultValue: "Template" })}
+            </Badge>
+            <Badge variant="outline">{templateCurrency}</Badge>
+          </>
+        }
+        subtitle={contract.contract_description}
+        actions={
+          <>
+            <Button
+              id="toggle-template-simulator"
+              variant={showSimulator ? "default" : "outline"}
+              onClick={() => setShowSimulator((value) => !value)}
+            >
+              <Play className="mr-toolbar h-4 w-4" />
+              {showSimulator
+                ? t("common.actions.close", { defaultValue: "Close" })
+                : t("templateDetail.simulation.open", {
+                    defaultValue: "Simulate",
+                  })}
+            </Button>
+            <Button
+              id="toggle-basics-editor"
+              variant={isEditingBasics ? "default" : "outline"}
+              onClick={() => {
+                if (isEditingBasics) {
+                  handleCancelBasics();
+                } else {
+                  resetBasicsForm();
+                  setIsEditingBasics(true);
+                }
+              }}
+            >
+              <Pencil className="mr-toolbar h-4 w-4" />
+              {isEditingBasics
+                ? t("common.actions.close", { defaultValue: "Close" })
+                : t("common.actions.edit", { defaultValue: "Edit" })}
+            </Button>
+          </>
+        }
+      />
 
+      <div className="space-y-block">
         {showSimulator && (
           <Card>
             <CardHeader>
@@ -988,8 +1013,8 @@ const ContractTemplateDetail: React.FC = () => {
                 })}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="max-w-sm space-y-2">
+            <CardContent className="space-y-field">
+              <div className="max-w-sm space-y-label">
                 <Label htmlFor="template-simulation-client">
                   {t("templateDetail.simulation.client", {
                     defaultValue: "Client context",
@@ -1052,18 +1077,18 @@ const ContractTemplateDetail: React.FC = () => {
             </CardHeader>
             <CardContent>
               {basicsError && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                   <AlertDescription>{basicsError}</AlertDescription>
                 </Alert>
               )}
               <form
-                className="space-y-4"
+                className="space-y-field"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void handleSaveBasics();
                 }}
               >
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="template-name-inline">
                     {t("templateDetail.form.templateNameLabel", {
                       defaultValue: "Template name *",
@@ -1088,7 +1113,7 @@ const ContractTemplateDetail: React.FC = () => {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="template-description-inline">
                     {t("templateDetail.form.internalNotesLabel", {
                       defaultValue: "Internal notes",
@@ -1114,8 +1139,8 @@ const ContractTemplateDetail: React.FC = () => {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
                     <Label htmlFor="template-billing-frequency-inline">
                       {t(
                         "templateDetail.form.recommendedBillingFrequencyLabel",
@@ -1169,18 +1194,18 @@ const ContractTemplateDetail: React.FC = () => {
             </CardHeader>
             <CardContent>
               {guidanceError && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                   <AlertDescription>{guidanceError}</AlertDescription>
                 </Alert>
               )}
               <form
-                className="space-y-4"
+                className="space-y-field"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void handleSaveGuidance();
                 }}
               >
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="template-usage-notes-inline">
                     {t("templateDetail.guidance.usageNotesLabel", {
                       defaultValue: "Usage notes",
@@ -1206,7 +1231,7 @@ const ContractTemplateDetail: React.FC = () => {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="template-recommended-cadence-inline">
                     {t("templateDetail.guidance.recommendedCadenceLabel", {
                       defaultValue: "Recommended cadence",
@@ -1232,7 +1257,7 @@ const ContractTemplateDetail: React.FC = () => {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="template-tags-inline">
                     {t("templateDetail.guidance.tagsLabel", {
                       defaultValue: "Tags",
@@ -1274,7 +1299,7 @@ const ContractTemplateDetail: React.FC = () => {
           </Card>
         )}
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-block md:grid-cols-3">
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-700))]">
@@ -1283,7 +1308,7 @@ const ContractTemplateDetail: React.FC = () => {
                 })}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+            <CardContent className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
               <div className="flex items-center justify-between">
                 <span>
                   {t("billing.labels.billingFrequency", {
@@ -1291,14 +1316,14 @@ const ContractTemplateDetail: React.FC = () => {
                   })}
                 </span>
                 <span className="font-medium">
-                  {humanize(contract.billing_frequency)}
+                  {billingFrequencyLabel(contract.billing_frequency, billingFrequencyOptions)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span>
                   {t("common.labels.currency", { defaultValue: "Currency" })}
                 </span>
-                <span className="flex items-center gap-2 font-medium">
+                <span className="flex items-center gap-toolbar font-medium">
                   <Badge variant="outline" id="template-base-currency-badge">
                     {templateCurrency}
                   </Badge>
@@ -1359,7 +1384,7 @@ const ContractTemplateDetail: React.FC = () => {
                 })}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm text-[rgb(var(--color-text-700))]">
+            <CardContent className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span>
@@ -1368,7 +1393,8 @@ const ContractTemplateDetail: React.FC = () => {
                     })}
                   </span>
                   <span className="font-medium">
-                    {summary?.totalClientAssignments ?? assignments.length}
+                    {summary?.totalClientAssignments ??
+                      new Set(assignments.map((assignment) => assignment.client_contract_id)).size}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1379,11 +1405,14 @@ const ContractTemplateDetail: React.FC = () => {
                   </span>
                   <span className="font-medium">
                     {summary?.activeClientCount ??
-                      assignments.filter((assignment) => assignment.is_active)
-                        .length}
+                      new Set(
+                        assignments
+                          .filter((assignment) => assignment.assignment_status === "active")
+                          .map((assignment) => assignment.client_id),
+                      ).size}
                   </span>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">
                     {t("templateDetail.clientAssignments.purchaseOrders", {
                       defaultValue: "Purchase orders",
@@ -1407,7 +1436,7 @@ const ContractTemplateDetail: React.FC = () => {
                 </div>
               </div>
 
-              <div className="border-t border-[rgb(var(--color-border-100))] pt-3">
+              <div className="border-t border-[rgb(var(--color-border-100))] pt-block">
                 {assignments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("templateDetail.clientAssignments.noClientContracts", {
@@ -1428,7 +1457,7 @@ const ContractTemplateDetail: React.FC = () => {
           </Card>
 
           <Card>
-            <CardHeader className="flex items-center justify-between gap-2">
+            <CardHeader className="flex items-center justify-between gap-toolbar">
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-700))]">
                 {t("templateDetail.guidance.title", {
                   defaultValue: "Template guidance",
@@ -1446,7 +1475,7 @@ const ContractTemplateDetail: React.FC = () => {
                     setIsEditingGuidance(true);
                   }
                 }}
-                className="h-8 px-2 text-xs gap-1.5"
+                className="px-2 text-xs gap-1.5"
               >
                 <StickyNote className="h-3.5 w-3.5" />
                 {isEditingGuidance
@@ -1454,7 +1483,7 @@ const ContractTemplateDetail: React.FC = () => {
                   : t("common.actions.edit", { defaultValue: "Edit" })}
               </Button>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+            <CardContent className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
               <div>
                 <span className="text-xs uppercase tracking-wide text-muted-foreground">
                   {t("templateDetail.guidance.usageNotesLabel", {
@@ -1501,7 +1530,7 @@ const ContractTemplateDetail: React.FC = () => {
                       defaultValue: "Tags",
                     })}
                   </span>
-                  <div className="flex flex-wrap gap-2 mt-1">
+                  <div className="flex flex-wrap gap-toolbar mt-1">
                     {templateTags.map((tag) => (
                       <Badge key={tag} variant="default-muted">
                         {tag}
@@ -1513,16 +1542,16 @@ const ContractTemplateDetail: React.FC = () => {
             </CardContent>
           </Card>
         </section>
-      </div>
 
       <TemplateDefaultDiscountsPanel
         templateId={contract.contract_id}
         definitions={templateMetadata.default_discounts ?? []}
         lines={templateLines}
+        currencyCode={templateCurrency}
         onSaved={() => void loadTemplate(contract.contract_id)}
       />
 
-      <Card className="mt-4">
+      <Card>
         <CardHeader>
           <CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))]">
             {t("templateDetail.assignmentDetails.title", {
@@ -1546,7 +1575,7 @@ const ContractTemplateDetail: React.FC = () => {
                     <tr>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t("templateDetail.assignmentDetails.columns.client", {
                           defaultValue: "Client",
@@ -1554,7 +1583,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t("templateDetail.assignmentDetails.columns.status", {
                           defaultValue: "Status",
@@ -1562,7 +1591,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t("templateDetail.assignmentDetails.columns.start", {
                           defaultValue: "Start",
@@ -1570,7 +1599,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t("templateDetail.assignmentDetails.columns.end", {
                           defaultValue: "End",
@@ -1578,7 +1607,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t(
                           "templateDetail.assignmentDetails.columns.poRequired",
@@ -1587,7 +1616,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-left font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-left font-medium"
                       >
                         {t(
                           "templateDetail.assignmentDetails.columns.poNumber",
@@ -1596,7 +1625,7 @@ const ContractTemplateDetail: React.FC = () => {
                       </th>
                       <th
                         scope="col"
-                        className="sticky top-0 z-10 bg-muted px-4 py-2 text-right font-medium"
+                        className="sticky top-0 z-10 bg-muted px-tile-x py-list-row text-right font-medium"
                       >
                         {t(
                           "templateDetail.assignmentDetails.columns.poAmount",
@@ -1621,7 +1650,7 @@ const ContractTemplateDetail: React.FC = () => {
                           key={assignment.client_contract_id}
                           className="bg-card hover:bg-muted"
                         >
-                          <td className="whitespace-nowrap px-4 py-3">
+                          <td className="whitespace-nowrap px-tile-x py-list-row">
                             <div className="flex flex-col">
                               <span className="font-medium text-[rgb(var(--color-text-900))]">
                                 {assignment.client_name || assignment.client_id}
@@ -1637,7 +1666,7 @@ const ContractTemplateDetail: React.FC = () => {
                               </span>
                             </div>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-tile-x py-list-row">
                             <Badge
                               variant={
                                 assignment.is_active
@@ -1656,24 +1685,24 @@ const ContractTemplateDetail: React.FC = () => {
                                   )}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-[rgb(var(--color-text-900))]">
+                          <td className="whitespace-nowrap px-tile-x py-list-row text-[rgb(var(--color-text-900))]">
                             {assignment.start_date
                               ? formatDate(assignment.start_date)
                               : "—"}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-[rgb(var(--color-text-900))]">
+                          <td className="whitespace-nowrap px-tile-x py-list-row text-[rgb(var(--color-text-900))]">
                             {assignment.end_date
                               ? formatDate(assignment.end_date)
                               : t("templateDetail.assignmentDetails.ongoing", {
                                   defaultValue: "Ongoing",
                                 })}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-[rgb(var(--color-text-900))]">
+                          <td className="whitespace-nowrap px-tile-x py-list-row text-[rgb(var(--color-text-900))]">
                             {assignment.po_required
                               ? t("common.labels.yes", { defaultValue: "Yes" })
                               : t("common.labels.no", { defaultValue: "No" })}
                           </td>
-                          <td className="px-4 py-3 text-[rgb(var(--color-text-900))]">
+                          <td className="px-tile-x py-list-row text-[rgb(var(--color-text-900))]">
                             {assignment.po_required
                               ? assignment.po_number || "—"
                               : t(
@@ -1681,7 +1710,7 @@ const ContractTemplateDetail: React.FC = () => {
                                   { defaultValue: "Not required" },
                                 )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right text-[rgb(var(--color-text-900))]">
+                          <td className="whitespace-nowrap px-tile-x py-list-row text-right text-[rgb(var(--color-text-900))]">
                             {poAmount}
                           </td>
                         </tr>
@@ -1698,24 +1727,24 @@ const ContractTemplateDetail: React.FC = () => {
       {recommendedServices.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))] flex items-center gap-2">
+            <CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))] flex items-center gap-toolbar">
               <ListChecks className="h-4 w-4 text-purple-600" />
-              Recommended services
+              {t("templateDetail.recommendedServices.title", { defaultValue: "Recommended services" })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-block">
             {recommendedServices.map((service, index) => (
               <div
                 key={`${service.service_id ?? index}`}
-                className="border border-[rgb(var(--color-border-200))] rounded-md p-3"
+                className="border border-[rgb(var(--color-border-200))] rounded-md p-tile"
               >
                 <p className="font-medium text-[rgb(var(--color-text-900))]">
                   {service.service_name ||
                     service.service_id ||
-                    "Unnamed service"}
+                    t("templateDetail.recommendedServices.unnamed", { defaultValue: "Unnamed service" })}
                 </p>
                 {service.notes && (
-                  <p className="text-sm text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-fact">
                     {service.notes}
                   </p>
                 )}
@@ -1730,9 +1759,12 @@ const ContractTemplateDetail: React.FC = () => {
           contractId={contract.contract_id}
           currencyCode={templateCurrency}
           contractLines={templateLines}
+          isTemplate={Boolean(contract.is_template)}
           onServicesChanged={() => {
             if (contract.contract_id) {
-              void loadTemplate(contract.contract_id);
+              void loadTemplate(contract.contract_id).then(() =>
+                setPricingReloadToken((token) => token + 1),
+              );
             }
           }}
         />
@@ -1745,9 +1777,9 @@ const ContractTemplateDetail: React.FC = () => {
         />
       )}
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+      <section className="space-y-head">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
+          <div className="flex items-center gap-toolbar">
             <Layers3 className="h-4 w-4 text-blue-600" />
             <h3 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
               {t("templateDetail.composition.title", {
@@ -1760,7 +1792,7 @@ const ContractTemplateDetail: React.FC = () => {
             size="sm"
             variant={showServicesEditor ? "default" : "ghost"}
             onClick={() => setShowServicesEditor((prev) => !prev)}
-            className="h-8 px-2 text-xs gap-1.5"
+            className="px-2 text-xs gap-1.5"
           >
             <Layers3 className="h-3.5 w-3.5" />
             {showServicesEditor
@@ -1775,8 +1807,8 @@ const ContractTemplateDetail: React.FC = () => {
         <div
           className={
             showServicesEditor
-              ? "space-y-4 transition-opacity duration-200 opacity-40 pointer-events-none"
-              : "space-y-4 transition-opacity duration-200"
+              ? "space-y-block transition-opacity duration-200 opacity-40 pointer-events-none"
+              : "space-y-block transition-opacity duration-200"
           }
           aria-hidden={showServicesEditor}
         >
@@ -1846,13 +1878,13 @@ const ContractTemplateDetail: React.FC = () => {
                             })}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-block">
                   {lines.map((line) => (
                     <div
                       key={line.contract_line_id}
-                      className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-muted"
+                      className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-muted"
                     >
-                      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2">
+                      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-toolbar">
                         <div>
                           <p className="font-medium text-[rgb(var(--color-text-900))]">
                             {line.contract_line_name}
@@ -1862,8 +1894,8 @@ const ContractTemplateDetail: React.FC = () => {
                               ? t("templateDetail.composition.prepaidBlockKind", {
                                   defaultValue: "Prepaid block",
                                 })
-                              : humanize(line.contract_line_type)}{" "}
-                            • {humanize(line.billing_frequency)} •{" "}
+                              : serviceTypeLabel(line.contract_line_type, t)}{" "}
+                            • {billingFrequencyLabel(line.billing_frequency, billingFrequencyOptions)} •{" "}
                             <span
                               data-testid={`template-composition-line-billing-timing-${line.contract_line_id}`}
                             >
@@ -1912,7 +1944,7 @@ const ContractTemplateDetail: React.FC = () => {
                               )}
                         </Badge>
                       </div>
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-block space-y-head">
                         {line.services.length === 0 ? (
                           <p className="text-sm text-muted-foreground italic">
                             {t(
@@ -1927,7 +1959,7 @@ const ContractTemplateDetail: React.FC = () => {
                           line.services.map((service) => (
                             <div
                               key={`${line.contract_line_id}-${service.service_id}`}
-                              className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 rounded-md bg-card p-3 border border-[rgb(var(--color-border-200))]"
+                              className="flex flex-col md:flex-row md:items-center md:justify-between gap-toolbar rounded-md bg-card p-tile border border-[rgb(var(--color-border-200))]"
                             >
                               <div>
                                 <p className="font-medium text-[rgb(var(--color-text-900))]">
@@ -1935,16 +1967,16 @@ const ContractTemplateDetail: React.FC = () => {
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {service.billing_method
-                                    ? humanize(service.billing_method)
+                                    ? serviceTypeLabel(service.billing_method, t)
                                     : t(
                                         "templateDetail.composition.serviceFallback",
                                         { defaultValue: "Service" },
                                       )}
                                   {" • "}
-                                  {service.configuration.configuration_type}
+                                  {serviceTypeLabel(service.configuration.configuration_type, t)}
                                 </p>
                               </div>
-                              <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                              <div className="flex flex-wrap gap-block text-xs text-muted-foreground">
                                 {/* Usage configs bill recorded usage; a legacy configured
                                     quantity is inert metadata and must not read as billable. */}
                                 {service.quantity != null &&
@@ -2120,7 +2152,8 @@ const ContractTemplateDetail: React.FC = () => {
           })}
         </div>
       </section>
-    </div>
+      </div>
+    </RecordPage>
   );
 };
 
@@ -2129,6 +2162,7 @@ type TemplateServicesManagerProps = {
   currencyCode: string;
   contractLines: TemplateContractLine[];
   onServicesChanged: () => void;
+  isTemplate: boolean;
 };
 
 const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
@@ -2136,8 +2170,10 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
   currencyCode,
   contractLines,
   onServicesChanged,
+  isTemplate,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const billingFrequencyOptions = useBillingFrequencyOptions();
   const formatTemplateAmount = useTemplateMoney(currencyCode);
   const [editingLine, setEditingLine] = useState<TemplateContractLine | null>(
     null,
@@ -2190,7 +2226,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
   };
 
   return (
-    <Card className="mt-4">
+    <Card className="mt-block">
       <CardHeader>
         <CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))]">
           {t("templateDetail.composition.manageTemplateServices", {
@@ -2198,7 +2234,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
           })}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-field">
         {contractLines.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("templateDetail.composition.addContractLinesBeforeManaging", {
@@ -2210,16 +2246,16 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
           contractLines.map((line) => (
             <div
               key={line.contract_line_id}
-              className="border border-[rgb(var(--color-border-200))] rounded-md p-4"
+              className="border border-[rgb(var(--color-border-200))] rounded-md p-tile"
             >
-              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2">
+              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-toolbar">
                 <div>
                   <p className="font-medium text-[rgb(var(--color-text-900))]">
                     {line.contract_line_name}
                   </p>
                   <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                    {humanize(line.contract_line_type)} •{" "}
-                    {humanize(line.billing_frequency)} •{" "}
+                    {serviceTypeLabel(line.contract_line_type, t)} •{" "}
+                    {billingFrequencyLabel(line.billing_frequency, billingFrequencyOptions)} •{" "}
                     <span data-testid={`template-line-billing-timing-${line.contract_line_id}`}>
                       {getContractLineBillingTimingLabel(
                         t,
@@ -2246,7 +2282,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                     )}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <Badge variant="outline" className="text-xs">
                     {line.services.length === 1
                       ? t("templateDetail.composition.serviceCountSingle", {
@@ -2294,7 +2330,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                 </div>
               </div>
               {!isAdvanceTimingAllowedForLineType(line.contract_line_type) && (
-                <div className="mt-3">
+                <div className="mt-block">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {t("billing.labels.timing", {
                       defaultValue: "Billing timing",
@@ -2309,12 +2345,13 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                   />
                 </div>
               )}
-              <div className="mt-4">
+              <div className="mt-block">
                 <GenericPlanServicesList
                   contractLineId={line.contract_line_id}
                   currencyCode={currencyCode}
                   onServicesChanged={onServicesChanged}
-                  disableEditing
+                  isTemplate={isTemplate}
+                  disableEditing={!isTemplate || line.contract_line_type !== "Fixed"}
                 />
               </div>
             </div>

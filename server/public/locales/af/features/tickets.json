@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Sintetiseer",
+    "description": "Kies waar u ’n private konsep van die hele gesprek {{source}} wil nagaan en wysig.",
+    "ticketDestination": "{{ticket}} · Sigbaar vir die kliënt wanneer dit gestuur word",
+    "generate": "Genereer konsep",
+    "replaceAndGenerate": "Vervang konsep en genereer",
+    "reading": "Kontroleer die konsep by die bestemming…",
+    "generating": "Sintetiseer die hele gesprek…",
+    "savedDraft": "Huidige gestoorde konsep",
+    "replaceMessage": "Generering sal hierdie gestoorde konsep vervang.",
+    "replaceFiles": "Die gekose lêers word verwyder wanneer die konsep vervang word.",
+    "replaceReply": "Die antwoordteiken word verwyder wanneer die konsep vervang word.",
+    "refused": "Die hele gesprek kon nie vir hierdie bestemming gebruik word nie. Kontroleer die bestemming se gehoor of gaan die bron na.",
+    "unavailable": "Sintese is tans nie beskikbaar nie. Kontroleer u toegangsregte en die werkruimte se KI-instellings.",
+    "failed": "Die konsep kon nie gegenereer of oopgemaak word nie. Gaan die konsep by die bestemming na en probeer weer.",
+    "discarded": "Die gesprek of toegang daartoe het tydens generering verander. Gaan dit na en probeer weer.",
+    "conflict": "Die konsep by die bestemming het verander. Gaan die huidige weergawe na voordat jy weer genereer.",
+    "editorBusy": "Die redigeerder by die bestemming het hangende wysigings. Maak hierdie venster toe, stoor of los dié wysigings op en probeer weer.",
+    "draftSaved": "Die resultaat is gestoor, maar die konsep of redigeerder by die bestemming het verander. Maak hierdie venster toe om verder te wysig."
+  },
+  "sharing": {
+    "action": "Deel",
+    "title": "Deel boodskap",
+    "destination": "Bestemming",
+    "chooseDestination": "Kies ’n bestemming",
+    "loadingFiles": "Beskikbare lêers word nagegaan…",
+    "files": "Lêers om in te sluit",
+    "filesFailed": "Die lêers vir hierdie boodskap kon nie nagegaan word nie. Maak die dialoog toe en probeer weer.",
+    "prepare": "Berei konsep voor",
+    "prepareFailed": "Die konsep kon nie voorberei word nie. Gaan die bestemming na en probeer weer.",
+    "draftChanged": "Die boodskap of konsep het verander. Hersien u keuse voordat jy voortgaan.",
+    "replaceSaved": "Vervang gestoorde konsep",
+    "replaceSavedMessage": "U het reeds ’n gestoorde konsep by hierdie bestemming. Wil u dit met die gedeelde boodskap vervang?",
+    "insert": "Voeg voorbereide konsep in",
+    "replaceEditorTitle": "Vervang ongestoorde teks in die redigeerder?",
+    "replaceEditorMessage": "Die voorbereide konsep sal die teks in hierdie redigeerder vervang.",
+    "replaceEditor": "Vervang teks in die redigeerder",
+    "insertedFiles_one": "{{count}} gekose lêer sal ná plasing in die kaartjie se boodskapstroom beskikbaar wees.",
+    "insertedFiles_other": "{{count}} gekose lêers sal ná plasing in die kaartjie se boodskapstroom beskikbaar wees.",
+    "scheduledFiles": "Slegs die teks sal geskeduleer word. Die voorbereide konsep en die gekose lêers bly privaat.",
+    "originTicket": "Gedeel uit die kaartjie se boodskapstroom",
+    "originNamed": "Gedeel uit ’n gesprek",
+    "consumeFailed": "Die teks is geplaas. Dit kon nie bevestig word dat die voorbereide konsep skoongemaak is nie.",
+    "consumeFailedFiles": "Die teks is geplaas. Dit kon nie bevestig word dat die gekose lêers gepubliseer is nie.",
+    "consumeConflict": "Die teks is geplaas. Die gestoorde konsep het verander en is behou.",
+    "consumeConflictFiles": "Die teks is geplaas. Die gekose lêers is nie gepubliseer nie en die gewysigde konsep is behou.",
+    "retryConsumption": "Probeer weer om die konsep skoon te maak",
+    "retryFilePublication": "Probeer weer om lêers te publiseer"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteite",
@@ -186,23 +235,22 @@
     }
   },
   "createNew": "Skep nuwe ondersteuningskaartjie",
-  "createButton": "Skep ondersteuningskaartjie",
+  "createButton": "Nuwe ondersteuningskaartjie",
   "viewAll": "Bekyk alle ondersteuningskaartjies",
   "myTickets": "My ondersteuningskaartjies",
-  "resetFilters": "Stel terug",
   "filters": {
     "allStatuses": "Alle statusse",
     "allClients": "Alle kliënte",
     "unknownClient": "Onbekende kliënt",
+    "unknownContactGroup": "Onbekende groep",
+    "sharedWithMyGroups": "Met my groepe gedeel",
     "allOpen": "Alle oop ondersteuningskaartjies",
     "allClosed": "Alle geslote ondersteuningskaartjies",
     "allPriorities": "Alle prioriteite",
     "search": "Deursoek ondersteuningskaartjies en opmerkings...",
-    "button": "Filters",
     "unassigned": "Nie toegewys nie",
     "me": "Ek",
     "category": "Filtreer volgens kategorie",
-    "removeFilterChip": "Verwyder filter: {{label}}",
     "assignee": "Toegewysde persoon",
     "allAssignees": "Alle toegewysde persone",
     "responseState": "Antwoordstatus",
@@ -239,8 +287,7 @@
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
-    "requesterLocation": "Versoeker se ligging",
-    "selectStatus": "Kies status"
+    "requesterLocation": "Versoeker se ligging"
   },
   "create": {
     "title": "Skep ondersteuningskaartjie",
@@ -298,6 +345,7 @@
     "requester": "Versoeker",
     "client": "Kliënt",
     "contact": "Kontakpersoon",
+    "contactGroup": "Kontakgroep",
     "dueDate": "Sperdatum",
     "resolution": "Oplossing",
     "timeSpent": "Tyd bestee",
@@ -339,6 +387,7 @@
     "tags": "Etikette",
     "sla": "SLA",
     "updated": "Bygewerk",
+    "sharedWith": "Gedeel met",
     "updatedAtBy": "{{time}} deur {{name}} bygewerk",
     "byName": "deur {{name}}",
     "openInNewTab": "Maak in ’n nuwe oortjie oop",
@@ -383,8 +432,8 @@
     "rowActions": "Aksies",
     "openMenu": "Maak kieslys oop",
     "moreActions": "Meer aksies",
-    "createTemplate": "Skep sjabloon uit ondersteuningskaartjie",
-    "createWorkflowFromTicket": "Skep werkvloei uit ondersteuningskaartjie",
+    "createTemplate": "Nuwe sjabloon uit ondersteuningskaartjie",
+    "createWorkflowFromTicket": "Nuwe werkvloei uit ondersteuningskaartjie",
     "printWorkTag": "Druk werksetiket",
     "retry": "Probeer weer",
     "duplicateMultiple": "Skep verskeie kopieë…",
@@ -461,10 +510,13 @@
     "removeAgentFailed": "Kon nie die agent verwyder nie.",
     "saveCommentFailed": "Kon nie die wysigings aan die opmerking stoor nie.",
     "updateDescriptionFailed": "Kon nie die beskrywing bywerk nie.",
+    "updateDescriptionAuthRequired": "U moet aangemeld wees om die beskrywing by te werk.",
     "prepareTimeEntryFailed": "’n Fout het voorgekom tydens die voorbereiding van die tydinskrywing. Probeer weer.",
     "updateContactFailed": "Kon nie die kontakpersoon bywerk nie.",
     "updateClientFailed": "Kon nie die kliënt bywerk nie.",
     "updateLocationFailed": "Kon nie die ligging bywerk nie.",
+    "contactGroupUpdated": "Die kontakgroep is bygewerk.",
+    "updateContactGroupFailed": "Kon nie die kontakgroep bywerk nie.",
     "deleteCommentFailed": "Kon nie die opmerking skrap nie.",
     "pastedImagesDeleted_one": "{{count}} geplakte prent is geskrap.",
     "pastedImagesDeleted_other": "{{count}} geplakte prente is geskrap.",
@@ -611,7 +663,12 @@
       "fromTicketView": "Tyd op hierdie kaartjie. Pas dit aan indien nodig.",
       "chip": "Tyd saam met hierdie opmerking aangeteken",
       "unavailableScheduled": "Tyd kan nie saam met ’n geskeduleerde opmerking aangeteken word nie"
-    }
+    },
+    "publishTimeRequired": "Kies ’n publikasietyd",
+    "publishTimeInPast": "Kies ’n publikasietyd in die toekoms",
+    "publishTimeInvalid": "Kies ’n geldige publikasietyd",
+    "publishesTimeZone": "Word gepubliseer: {{timeZone}}",
+    "deletedPlaceholder": "[geskrap]"
   },
   "responseState": {
     "awaitingYourResponse": "Wag op u antwoord",
@@ -669,7 +726,7 @@
   },
   "dashboard": {
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
-    "addTicket": "Voeg ondersteuningskaartjie by",
+    "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",
     "exportCsv": "Voer CSV uit",
     "bundledToggle": "Gebundel",
@@ -735,13 +792,6 @@
       "selectAllMatching_few": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen",
       "selectAllMatching_many": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen"
     },
-    "spacing": {
-      "compact": "Kompak",
-      "spacious": "Ruim",
-      "decrease": "Verminder die spasiëring in die lys ondersteuningskaartjies",
-      "increase": "Vergroot die spasiëring in die lys ondersteuningskaartjies",
-      "reset": "Stel die spasiëring in die lys ondersteuningskaartjies terug"
-    },
     "print": {
       "action": "Druk",
       "selectedAction_one": "Druk seleksie ({{count}})",
@@ -803,16 +853,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Aansig",
-      "columns": "Kolomme",
-      "density": "Spasiëring",
-      "saveBoardDefault": "Stoor as verstekaansig vir hierdie bord",
-      "saveTenantDefault": "Stoor as verstekaansig vir almal",
-      "resetToTenant": "Stel terug na huurderverstek",
-      "unsavedChanges": "Hierdie aansig verskil van die gestoorde verstekaansig.",
       "saved": "Die verstekaansig is gestoor.",
       "saveFailed": "Kon nie die verstekaansig stoor nie.",
-      "reset": "Die aansig is na die huurderverstek teruggestel.",
+      "reset": "Hierdie bord gebruik nou die verstek vir almal",
       "resetFailed": "Kon nie die aansig terugstel nie."
     },
     "allMatchingSelected_few": "Al {{count}} ondersteuningskaartjies wat aan u filters voldoen, is gekies.",
@@ -961,7 +1004,6 @@
       "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status. Die werkvloeivelde is slegs leesalleen wanneer bywerkings gesinchroniseer word. U kan inkomende antwoorde op dié ondersteuningskaartjies hieronder lees, maar nie wysig nie.",
       "checkingMasters": "Gaan tans bestaande bundels na...",
       "existingMasterSuffix": "(bestaande hoofondersteuningskaartjie)",
-      "existingMasterLocked": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. Dit bly die hoofondersteuningskaartjie en die ander word as ondergeskikte ondersteuningskaartjies bygevoeg.",
       "multipleExistingMasters": "Verskeie geselekteerde ondersteuningskaartjies is reeds hoofondersteuningskaartjies ({{count}}). Hef eers al die bundels behalwe een op.",
       "propagationSummary": "Geselekteerde hoofondersteuningskaartjies met sinchronisasie aan: {{masters}}. Ondergeskikte ondersteuningskaartjies wat gesluit of heropen sal word: {{children}}.",
       "masterSummary": "Ondergeskikte ondersteuningskaartjies: {{children}}",
@@ -980,7 +1022,11 @@
       "unresolvedSelectedTickets_other": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
       "badgeClosed": "Gesluit",
       "unresolvedSelectedTickets_few": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
-      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie."
+      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
+      "existingMasterChangeable": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. As jy ’n ander kaartjie as hoofondersteuningskaartjie kies, word dit die hoofondersteuningskaartjie, skuif die bundel se instellings (modus, heropen by ondergeskikte se antwoord) na dit toe, en word die huidige hoofondersteuningskaartjie ’n ondergeskikte.",
+      "changeMasterSummary": "{{newMaster}} word die hoofondersteuningskaartjie van die bundel en {{oldMaster}} word ’n ondergeskikte. Die bundel se instellings skuif na {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} en {{newMaster}} moet albei oop of albei toe wees voordat {{newMaster}} die hoofondersteuningskaartjie kan word. Heropen of sluit eers een van hulle.",
+      "syncUpdatesKeptHelp": "Die bestaande bundel se modus word behou en skuif na die nuwe hoofondersteuningskaartjie."
     },
     "auth": {
       "moveRequired": "U moet aangemeld wees om ondersteuningskaartjies te skuif.",
@@ -1112,25 +1158,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Voeg ondersteuningskaartjie vinnig by",
+    "dialogTitle": "Nuwe ondersteuningskaartjie",
     "dialogLabel": "Dialoogvenster om ’n ondersteuningskaartjie vinnig by te voeg",
     "formLabel": "Vorm om ’n ondersteuningskaartjie vinnig by te voeg",
-    "requiredFieldsTitle": "Vul die verpligte velde in:",
     "descriptionLabel": "Beskrywing",
-    "clientPlaceholder": "Kies kliënt *",
+    "clientPlaceholder": "Kies kliënt",
     "noContactsForSelectedClient": "Geen kontakpersone vir die gekose kliënt nie",
     "noLocationsForSelectedClient": "Geen liggings vir die gekose kliënt nie",
     "locationNone": "Geen",
     "selectLocation": "Kies ligging",
-    "selectBoard": "Kies bord *",
     "assignedTo": "Toegewys aan",
     "assignToPlaceholder": "Wys toe aan",
     "additionalAgents": "Bykomende agente",
     "additionalAgentsPlaceholder": "Bykomende agente...",
     "selectCategory": "Kies kategorie",
     "selectItilCategory": "Kies ITIL-kategorie",
-    "selectStatus": "Kies status *",
-    "selectPriority": "Kies prioriteit *",
+    "selectPriority": "Kies prioriteit",
     "dueDate": "Sperdatum",
     "selectDate": "Kies datum",
     "timePlaceholder": "Tyd",
@@ -1139,8 +1182,7 @@
     "teamAssignmentFailed": "Die ondersteuningskaartjie is geskep, maar die spantoewysing het misluk.",
     "tagCreationFailed_one": "{{count}} etiket kon nie geskep word nie.",
     "tagCreationFailed_other": "{{count}} etikette kon nie geskep word nie.",
-    "requiredFieldsHeading": "Vul die verpligte velde in:",
-    "titlePlaceholder": "Titel van ondersteuningskaartjie *",
+    "titlePlaceholder": "Titel van ondersteuningskaartjie",
     "descriptionPlaceholder": "Beskrywing",
     "noContactsForClient": "Geen kontakpersone vir die gekose kliënt nie",
     "selectContact": "Kies kontakpersoon",
@@ -1148,20 +1190,20 @@
     "defaultSuffix": "(Verstek)",
     "noLocationsForClient": "Geen liggings vir die gekose kliënt nie",
     "unnamedLocation": "Ligging sonder naam",
-    "boardPlaceholder": "Kies bord *",
+    "boardPlaceholder": "Kies bord",
     "assignTo": "Wys toe aan",
     "addTeamMembers": "Voeg spanlede by",
-    "statusPlaceholder": "Kies status *",
+    "statusPlaceholder": "Kies status",
     "priorityCalculated": "Prioriteit (bereken)",
     "showPriorityMatrix": "Wys ITIL-prioriteitsmatriks",
-    "submit": "Voeg ondersteuningskaartjie by",
-    "submitting": "Voeg tans by...",
-    "createAndView": "Skep en bekyk ondersteuningskaartjie",
+    "saveAndOpen": "Stoor en maak oop",
     "openingTicket": "Maak tans die ondersteuningskaartjie oop…",
     "continueEditing": "Gaan voort met redigering",
     "clipboardDraftMessage": "Hierdie beskrywing bevat geplakte prente wat nog nie by ’n gestoorde ondersteuningskaartjie aangeheg is nie. Wil u voortgaan met redigering of die tydelik gestoorde prente skrap en die venster sluit?",
     "clipboardUploadSessionRequired": "’n Gebruikersessie word vereis om ’n prent van die knipbord af op te laai.",
     "clipboardUploadFailed": "Kon nie die prent van die knipbord af oplaai nie.",
+    "clipboardImageTooLarge": "Die prent van die knipbord af is groter as die oplaailimiet van {{limit}} MB.",
+    "clipboardNotAnImage": "Van die knipbord af kan slegs prente by opmerkings op ondersteuningskaartjies aangeheg word.",
     "clipboardUploadPartialFailure": "Die ondersteuningskaartjie is geskep, maar die geplakte prente kon nie by die beskrywing aangeheg word nie.",
     "teamAssignmentPartialFailure": "Die ondersteuningskaartjie is geskep, maar die spantoewysing het misluk.",
     "tagCreatePartialFailure_one": "{{count}} etiket kon nie geskep word nie.",
@@ -1353,6 +1395,7 @@
     "changeContactTitle": "Wil u die ondersteuningskaartjie se kontakpersoon verander?",
     "removeContactTitle": "Wil u die ondersteuningskaartjie se kontakpersoon verwyder?",
     "changeContactPrompt": "Die kontakpersoon, toegewysde persoon en volgers word van hierdie bywerking in kennis gestel tensy u hul kennisgewings afskakel.",
+    "changeContactPromptWithGroup": "Die kontakpersoon, kontakgroep, toegewysde persoon en volgers word van hierdie bywerking in kennis gestel tensy u hul kennisgewings afskakel.",
     "changeContact": "Verander kontakpersoon",
     "removeContact": "Verwyder kontakpersoon"
   },
@@ -1416,9 +1459,10 @@
   "settings": {
     "categories": {
       "title": "Kategorieë",
+      "sectionDescription": "Deel ’n bord se ondersteuningskaartjies volgens onderwerp in. Elke kategorie behoort aan een bord en kan subkategorieë hê.",
       "allBoards": "Alle borde",
-      "filterByBoard": "Filtreer volgens bord",
       "addCategory": "Voeg kategorie by",
+      "newCategory": "Nuwe kategorie",
       "importStandardCategories": "Voer uit standaardkategorieë in",
       "copyToBoard": "Kopieer kategorieë na ’n ander bord",
       "copyTitle": "Kopieer kategorieë na ’n ander bord",
@@ -1428,11 +1472,10 @@
       "copySuccess": "Kategorieë gekopieer: {{created}}. Reeds bestaande kategorieë oorgeslaan: {{skipped}}.",
       "copyFailed": "Kon nie die kategorieë kopieer nie.",
       "editCategory": "Wysig kategorie",
-      "categoryName": "Kategorienaam *",
+      "categoryName": "Kategorienaam",
       "enterCategoryName": "Voer kategorienaam in",
       "selectBoard": "Kies ’n bord",
       "displayOrder": "Vertoonvolgorde",
-      "enterDisplayOrder": "Voer vertoonvolgorde in",
       "displayOrderHelp": "Bepaal in watter volgorde kategorieë in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste.",
       "boardChangeWarning": "As u hierdie hoofkategorie na ’n ander bord skuif, skuif al die subkategorieë ook na daardie bord.",
       "importTitle": "Voer standaardkategorieë in",
@@ -1482,11 +1525,10 @@
       "noBoard": "Geen bord",
       "loadingBoards": "Laai tans borde…",
       "boardRequiredHelp": "Vereis vir kategorieë op die hoogste vlak",
-      "parentCategoryOptional": "Hoofkategorie (opsioneel)",
+      "parentCategory": "Hoofkategorie",
       "selectParentCategory": "Kies hoofkategorie",
       "parentHelpWithBoard": "Kies ’n hoofkategorie om ’n subkategorie te skep of laat die veld leeg vir die hoogste vlak.",
       "parentHelpWithoutBoard": "Kies eers ’n bord of kies ’n hoofkategorie om sy bord te gebruik.",
-      "creating": "Skep tans...",
       "copySourceLabel": "Bronbord",
       "copyTargetLabel": "Teikenbord",
       "copyEmpty": "Geen kategorieë op hierdie bord nie.",
@@ -1710,7 +1752,7 @@
     "placeholder": "Kies kategorieë...",
     "searchPlaceholder": "Soek kategorieë...",
     "noCategory": "Geen kategorie",
-    "addNew": "Voeg nuwe kategorie by",
+    "addNew": "Nuwe kategorie",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} kategorie",
     "categoriesCount_other": "{{count}} kategorieë",
@@ -1761,11 +1803,12 @@
       "statusRequired": "Kies ’n status.",
       "priorityRequired": "Kies ’n prioriteit.",
       "impactRequired": "Kies ’n impakvlak.",
-      "urgencyRequired": "Kies ’n dringendheidsvlak."
+      "urgencyRequired": "Kies ’n dringendheidsvlak.",
+      "titleRequired": "Voer ’n titel in."
     },
     "category": {
-      "nameRequired": "’n Kategorienaam word vereis.",
-      "boardRequiredForTopLevel": "’n Bord word vir kategorieë op die hoogste vlak vereis."
+      "nameRequired": "Voer ’n kategorienaam in.",
+      "boardRequiredForTopLevel": "Kies ’n bord of ’n hoofkategorie."
     },
     "materials": {
       "productRequired": "Kies ’n produk.",
@@ -1828,6 +1871,7 @@
       "ticketResourceNotFound": "Die hulpbron vir die ondersteuningskaartjie is nie gevind nie. Verfris en probeer weer.",
       "agentAlreadyAssigned": "Hierdie gebruiker is reeds as ’n bykomende agent toegewys.",
       "teamNotFound": "Die span is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "contactGroupUnavailable": "Hierdie kontakgroep is nie vir die kaartjie se kliënt beskikbaar nie. Kies ’n ander groep.",
       "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
       "commentNotFound": "Die opmerking is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "boardNotFound": "Die bord is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
@@ -1850,7 +1894,8 @@
       "closedMasterChoiceNotAllowed": "Dié keuse word nie vir hierdie hoofondersteuningskaartjie toegelaat nie. Kies een van die volgende: {{choices}}.",
       "choiceOnOpenMaster": "Dié keuse geld net wanneer die hoofondersteuningskaartjie van die bundel gesluit is.",
       "closeRuleFailed": "Hierdie ondersteuningskaartjie kan nog nie gesluit word nie: {{reason}}",
-      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie."
+      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie.",
+      "masterClosedStateMismatch": "Die huidige en die nuwe hoofondersteuningskaartjie moet albei oop of albei toe wees. Heropen of sluit eers een van hulle."
     },
     "ticket": {
       "validationDetails": "Korrigeer die besonderhede van die ondersteuningskaartjie: {{details}}",
@@ -2029,7 +2074,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sync updates” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Link only” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
+      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sinchroniseer bywerkings” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Slegs koppel” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
       "title": "Bundel",
       "masterBanner": "Dit is die hoofondersteuningskaartjie van die bundel. Ondergeskikte ondersteuningskaartjies: {{count}}. Modus: {{mode}}.",
       "childLockedNotice": "U kan nie die werkvloeivelde hier wysig nie. Maak die wysigings op die hoofondersteuningskaartjie.",
@@ -2070,19 +2115,30 @@
       "reopenMasterLabel": "Voeg by en heropen die hoofondersteuningskaartjie",
       "reopenMasterHelp": "Heropen net die hoofondersteuningskaartjie. Die ondergeskikte ondersteuningskaartjies in hierdie bundel wat reeds gesluit is, bly gesluit. Kennisgewings oor heropening en die SLA geld vir die hoofondersteuningskaartjie.",
       "closedMasterGating": "Die bord se sluitingsreëls laat nie oop ondergeskikte ondersteuningskaartjies onder ’n geslote hoofondersteuningskaartjie toe nie. U kan dus nie die hoofondersteuningskaartjie gesluit hou nie.",
-      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sync updates” oorskakel.",
-      "modeSwitchConfirm": "Skakel oor na “Sync updates”",
+      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sinchroniseer bywerkings” oorskakel.",
+      "modeSwitchConfirm": "Skakel oor na “Sinchroniseer bywerkings”",
       "keepClosedSwitchLabel": "Skakel oor en hou die hoofondersteuningskaartjie gesluit",
       "keepClosedSwitchHelp": "Oop ondergeskikte ondersteuningskaartjies bly oop met hul eie SLA-tydhouers. Die bundel sal as inkonsekwent vertoon word totdat die probleme op dié ondersteuningskaartjies opgelos is.",
       "applyResolutionSwitchLabel": "Skakel oor en pas die hoofondersteuningskaartjie se oplossing toe",
       "applyResolutionSwitchHelp": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}} en plaas die hoofondersteuningskaartjie se oplossing as ’n openbare opmerking daarop.",
       "applyResolutionSwitchHelpNoComment": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}}. Die hoofondersteuningskaartjie het geen openbare opmerking oor die oplossing om te plaas nie.",
-      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie"
+      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie",
+      "makeMaster": "Maak hoofondersteuningskaartjie",
+      "promoteConfirmTitle": "Verander die bundel se hoofondersteuningskaartjie?",
+      "promoteConfirmMessage": "Maak {{newMaster}} die hoofondersteuningskaartjie van hierdie bundel? Die bundel se instellings (modus, heropen by ondergeskikte se antwoord) skuif na {{newMaster}}, en die huidige hoofondersteuningskaartjie {{oldMaster}} word ’n ondergeskikte.",
+      "promoteConfirmLabel": "Maak hoofondersteuningskaartjie",
+      "modes": {
+        "sync_updates": "Sinchroniseer bywerkings",
+        "link_only": "Slegs koppel"
+      },
+      "childBanner": "Hierdie ondersteuningskaartjie is onder {{ticket}} gebundel."
     },
     "autoClose": "Sal op {{date}} outomaties sluit tensy daar nuwe aktiwiteit is.",
     "autoCloseWarned": "Die kliënt is gewaarsku.",
     "duplicatedFrom": "Gedupliseer vanaf #{{number}}",
-    "fromTemplate": "Uit sjabloon: {{name}}"
+    "fromTemplate": "Uit sjabloon: {{name}}",
+    "checklistProgress_one": "{{done}} van {{count}} vereiste kontrolelysitem voltooi",
+    "checklistProgress_other": "{{done}} van {{count}} vereiste kontrolelysitems voltooi"
   },
   "invalidTicketData": "Ongeldige data vir ondersteuningskaartjie",
   "timeEntries": {
@@ -2159,7 +2215,7 @@
   },
   "checklist": {
     "addFailed": "Kon nie die kontrolelysitem byvoeg nie.",
-    "addItem": "Voeg by",
+    "addItem": "Voeg item by",
     "addItemPlaceholder": "Voeg ’n kontrolelysitem by",
     "applyTemplate": "Pas sjabloon toe",
     "applyTemplateFailed": "Kon nie die kontrolelyssjabloon toepas nie.",
@@ -2391,7 +2447,7 @@
       "documents": "Dokumente",
       "addOrManageDocuments": "Voeg dokumente by of bestuur dit",
       "clientVisible": "Sigbaar vir kliënt",
-      "addDocument": "Voeg ’n dokument by",
+      "addDocument": "Voeg dokument by",
       "timeLoggedPerDay": "Tyd per dag aangeteken: {{details}}",
       "team": "Span",
       "billable": "Faktureerbaar",
@@ -2445,6 +2501,7 @@
         "client": "kliënt",
         "contact_name": "kontakpersoon",
         "contact": "kontakpersoon",
+        "contact_group": "kontakgroep",
         "due_date": "sperdatum",
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
@@ -2606,6 +2663,7 @@
       "invalidEntityType": "Ongeldige entiteitstipe",
       "originExists": "Hierdie entiteit het reeds ’n oorsprongskakel.",
       "duplicateExternalLink": "Daardie eksterne rekord is reeds gekoppel.",
+      "ambiguousExternalLink": "Daardie eksterne rekord bestaan op meer as een webwerf; spesifiseer die domein",
       "systemInUse": "Bestaande skakels gebruik hierdie eksterne stelsel.",
       "systemInUseCount": "Aantal skakels wat hierdie eksterne stelsel gebruik: {{count}}",
       "invalidSystemKey": "Pasgemaakte stelselsleutels moet die formaat custom:<slug> volg en kleinletters, syfers of onderstrepingstekens gebruik.",
@@ -2645,7 +2703,10 @@
     "notConfigured": "Slimsoektog is nie op hierdie bediener opgestel nie.",
     "failedCount": "Ondersteuningskaartjies wat nie beoordeel kon word nie: {{count}}",
     "unscored": "Kon nie beoordeel word nie",
-    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging."
+    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging.",
+    "failed": "Slimsoektog het misluk",
+    "endedEarly": "Die soektog het geëindig voordat alles beoordeel is",
+    "interrupted": "Die verbinding het gesluit voordat die soektog klaar was"
   },
   "recurring": {
     "actions": {
@@ -2819,6 +2880,7 @@
         "clients": "Kliënte"
       },
       "new": "Nuwe herhalende ondersteuningskaartjie",
+      "add": "Voeg herhalende ondersteuningskaartjie by",
       "hasFailure": "Die jongste uitvoering het misluk. Maak dit oop om te sien waarom.",
       "title": "Herhalende ondersteuningskaartjies",
       "empty": "Hier is nog geen herhalende ondersteuningskaartjies nie.",
@@ -3028,7 +3090,7 @@
     "list": {
       "title": "Sjablone vir ondersteuningskaartjies",
       "new": "Nuwe sjabloon",
-      "empty": "Daar is nog geen sjablone vir ondersteuningskaartjies nie. Maak ’n ondersteuningskaartjie oop en kies “Skep sjabloon uit ondersteuningskaartjie” of skep ’n heeltemal nuwe sjabloon.",
+      "empty": "Daar is nog geen sjablone vir ondersteuningskaartjies nie. Maak ’n ondersteuningskaartjie oop en kies “Nuwe sjabloon uit ondersteuningskaartjie” of skep ’n heeltemal nuwe sjabloon.",
       "showInactive": "Wys onaktiewe sjablone",
       "deleted": "Die sjabloon is geskrap.",
       "deleteTitle": "Skrap sjabloon",
@@ -3043,8 +3105,7 @@
         "schedules": "Skedules"
       },
       "deleteBlocked": "Herhalende skedules wat hierdie sjabloon gebruik: {{count}}. Koppel hulle eers aan ’n ander sjabloon of argiveer hulle.",
-      "allClients": "Alle kliënte",
-      "clientFilter": "Alle kliënte"
+      "allClients": "Alle kliënte"
     },
     "status": {
       "active": "Aktief",
@@ -3214,7 +3275,6 @@
       "new": "Nuwe standaardantwoord",
       "showInactive": "Wys onaktiewe standaardantwoorde",
       "searchPlaceholder": "Soek volgens naam, kategorie of teks…",
-      "searchLabel": "Soek standaardantwoorde",
       "allCategories": "Alle kategorieë",
       "noResults": "Geen standaardantwoorde voldoen aan u filters nie.",
       "empty": "Nog geen standaardantwoorde nie. Skep een om dit weer in antwoorde op ondersteuningskaartjies te gebruik.",
@@ -3288,20 +3348,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ondersteuningskaartjie bygewerk",
-    "updatedMany": "{{count}} ondersteuningskaartjies bygewerk",
-    "newOne": "1 nuwe ondersteuningskaartjie",
-    "newMany": "{{count}} nuwe ondersteuningskaartjies",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nuwe ondersteuningskaartjie en 1 bygewerkte ondersteuningskaartjie",
-        "manyUpdated": "1 nuwe ondersteuningskaartjie en {{updatedCount}} bygewerkte ondersteuningskaartjies"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nuwe ondersteuningskaartjies en 1 bygewerkte ondersteuningskaartjie",
-        "manyUpdated": "{{newCount}} nuwe ondersteuningskaartjies en {{updatedCount}} bygewerkte ondersteuningskaartjies"
-      }
-    },
+    "newCount_one": "{{count}} nuwe kaartjie",
+    "newCount_few": "{{count}} nuwe kaartjies",
+    "newCount_many": "{{count}} nuwe kaartjies",
+    "newCount_other": "{{count}} nuwe kaartjies",
+    "updatedCount_one": "{{count}} kaartjie bygewerk",
+    "updatedCount_few": "{{count}} kaartjies bygewerk",
+    "updatedCount_many": "{{count}} kaartjies bygewerk",
+    "updatedCount_other": "{{count}} kaartjies bygewerk",
+    "refresh": "Verfris lys",
+    "focusNew_one": "{{count}} nuwe kaartjie word gewys",
+    "focusNew_few": "{{count}} nuwe kaartjies word gewys",
+    "focusNew_many": "{{count}} nuwe kaartjies word gewys",
+    "focusNew_other": "{{count}} nuwe kaartjies word gewys",
+    "focusUpdated_one": "{{count}} bygewerkte kaartjie word gewys",
+    "focusUpdated_few": "{{count}} bygewerkte kaartjies word gewys",
+    "focusUpdated_many": "{{count}} bygewerkte kaartjies word gewys",
+    "focusUpdated_other": "{{count}} bygewerkte kaartjies word gewys",
+    "focusNewCapped_one": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_few": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_many": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_other": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_one": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_few": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_many": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_other": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "showAll": "Wys alle kaartjies",
     "updatedBadge": "Bygewerk",
     "boardActivity": "Nuwe aktiwiteit op hierdie bord"
   },
@@ -3422,6 +3494,7 @@
       "subcategory": "subkategorie",
       "client": "kliënt",
       "contact": "kontakpersoon",
+      "contactGroup": "kontakgroep",
       "dueDate": "sperdatum",
       "responseState": "antwoordstatus",
       "closedAt": "sluitingstyd",
@@ -3476,7 +3549,16 @@
       "externalLinkAdded": "{{actor}} het {{reference}} gekoppel.",
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontakgroep {{group}} in kennis gestel: {{count}} lid",
+      "contactGroupNotified_few": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotified_many": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotified_other": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotifiedPartly_one": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lid",
+      "contactGroupNotifiedPartly_few": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedPartly_many": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedPartly_other": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedNobody": "Niemand in kontakgroep {{group}} is in kennis gestel nie: geen aktiewe lid het ’n e-posadres nie"
     },
     "comment": {
       "added": "Opmerking bygevoeg",
@@ -3511,7 +3593,8 @@
         "duplicatedFrom": "Gedupliseer vanaf",
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
-        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas"
+        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "contactGroupNotified": "Kontakgroep in kennis gestel"
       },
       "sources": {
         "all": "Alle bronne",
@@ -3532,13 +3615,13 @@
       "entries": {
         "all": "Alle inskrywings",
         "activity": "Slegs aktiwiteit",
-        "comments": "Slegs opmerkings"
+        "comments": "Slegs opmerkings",
+        "sla": "Slegs SLA"
       },
       "entryType": "Tipe",
       "eventType": "Gebeurtenis",
       "source": "Bron",
-      "actorType": "Uitvoerder",
-      "reset": "Stel filters terug"
+      "actorType": "Uitvoerder"
     },
     "columns": {
       "when": "Wanneer",
@@ -3567,7 +3650,8 @@
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
     "bundledTo": "Gebundel → {{ticketNumber}}",
     "master": "Hoofondersteuningskaartjie",
-    "openChildrenShort": "oop"
+    "openChildrenShort": "oop",
+    "masterCount": "Bundel · {{childCount}}"
   },
   "statusChange": {
     "title": "Werk status van ondersteuningskaartjie by",
@@ -3655,6 +3739,180 @@
       "unavailable": "Die aanhegsel-skakel is ongeldig, verval, of nie meer beskikbaar nie.",
       "codeEmailSubject": "U kode om die aanhegsel af te laai",
       "codeEmailBody": "U kode om die aanhegsel af te laai, is {{code}}. Dit verval binne tien minute. As u dit nie aangevra het nie, ignoreer hierdie e-pos."
+    }
+  },
+  "contactGroup": {
+    "none": "Geen",
+    "sharedWithGroup": "Gedeel met {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} lid)",
+    "optionWithCount_few": "{{name}} ({{count}} lede)",
+    "optionWithCount_many": "{{name}} ({{count}} lede)",
+    "optionWithCount_other": "{{name}} ({{count}} lede)",
+    "nobodyNotified": "Niemand sal in kennis gestel word nie",
+    "portalBlocked_one": "{{count}} lid kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_few": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_many": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_other": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie"
+  },
+  "assetTypes": {
+    "workstation": "Werkstasie",
+    "server": "Bediener",
+    "networkDevice": "Netwerktoestel",
+    "mobileDevice": "Mobiele toestel",
+    "printer": "Drukker",
+    "unknown": "Ander"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ongelees",
+    "unread_other": "{{count}} ongelees",
+    "draft": "Konsep",
+    "done": "Afgehandel",
+    "follow": "Volg",
+    "unfollow": "Ontvolg",
+    "markDone": "Merk as afgehandel",
+    "reopen": "Heropen",
+    "attentionFailed": "Kon nie die gesprek opdateer nie. Probeer weer.",
+    "openEmailWarning_one": "{{count}} e-posgesprek op hierdie kaartjie is steeds oop.",
+    "openEmailWarning_other": "{{count}} e-posgesprekke op hierdie kaartjie is steeds oop.",
+    "label": "Gesprekke",
+    "ticket": "Ondersteuningskaartjie",
+    "newConversation": "Nuwe gesprek",
+    "name": "Naam",
+    "audience": "Gehoor",
+    "privateAudience": "U organisasie",
+    "sharedAudience": "U organisasie en die kliënt se IT-span",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-pos",
+      "other": "Ander soort"
+    },
+    "create": "Skep",
+    "creating": "Besig om te skep…",
+    "invalidName": "Voer ’n naam van 1 tot {{max}} karakters in.",
+    "createFailed": "Kon nie die gesprek skep nie. Probeer weer.",
+    "loading": "Laai tans gesprekke…",
+    "listFailed": "Kon nie die gesprekke laai nie.",
+    "retry": "Probeer weer",
+    "audiencesFailed": "Kon nie die beskikbare gehore laai nie.",
+    "loadingMessages": "Laai tans boodskappe…",
+    "noMessages": "Nog geen boodskappe nie.",
+    "allActivity": "Alle aktiwiteit",
+    "reply": "Antwoord",
+    "messagesFailed": "Kon nie boodskappe laai nie.",
+    "readFailed": "Hierdie gesprek is nie beskikbaar nie.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Vra KI",
+      "audience": "Die vraag en antwoord is sigbaar vir {{audience}}.",
+      "sources": "Brongesprekke",
+      "sourceCreated": "Geskep op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
+      "noSources": "Geen gesprekke is as bronne beskikbaar nie.",
+      "question": "Vraag",
+      "tooLong": "Verkort die vraag.",
+      "pending": "Antwoord word gegenereer…",
+      "running": "Die antwoord word nog gegenereer.",
+      "unconfirmed": "Die versoek kon nie bevestig word nie. Gaan die antwoordstatus na.",
+      "refused": "Die gekose gesprekke kon nie hierdie vraag beantwoord nie.",
+      "conflict": "Hierdie versoek bots met ’n vorige versoek. Probeer weer.",
+      "failed": "KI kon nie ’n antwoord genereer nie. Probeer weer.",
+      "discarded": "Die antwoord kon nie geplaas word nie. Probeer weer met die huidige gesprekke.",
+      "succeeded": "Die vraag en antwoord is geplaas.",
+      "check": "Gaan antwoordstatus na"
+    },
+    "composer": {
+      "loading": "U konsep word gelaai…",
+      "loadFailed": "Kon nie u konsep laai nie. Die gestoorde teks is onveranderd.",
+      "placeholder": "Skryf 'n boodskap…",
+      "post": "Plaas",
+      "posting": "Besig om te plaas…",
+      "attach": "Heg lêers aan",
+      "uploading": "Besig om op te laai…",
+      "files": "Aangehegte lêers",
+      "removeFile": "Verwyder",
+      "removeFileNamed": "Verwyder lêer {{name}}",
+      "unnamedFile": "Aangehegte lêer",
+      "fileGone": "Hierdie lêer is nie meer beskikbaar nie. Verwyder dit om te plaas.",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyTargetMissing": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",
+      "removeReply": "Verwyder antwoordverwysing",
+      "discard": "Gooi konsep weg",
+      "discardTitle": "Gooi hierdie konsep weg?",
+      "discardMessage": "U ongestuurde teks en aangehegte lêers sal uit hierdie konsep verwyder word.",
+      "conflict": "Hierdie konsep is elders gestoor, geplaas of weggegooi. U teks is steeds hier en is nie gestoor nie.",
+      "keepMine": "Behou my teks",
+      "useSaved": "Gebruik die gestoorde weergawe",
+      "clearMine": "Vee my teks uit",
+      "saveFailed": "U konsep kon nie gestoor word nie. Hou hierdie bladsy oop en probeer weer.",
+      "retrySave": "Probeer weer stoor",
+      "keptNewText": "U boodskap is geplaas. Wat u getik het terwyl dit gestuur is, is steeds hier.",
+      "keptAllText": "U boodskap is geplaas. U het getik terwyl dit gestuur is, so die redigeerder bevat steeds alles, ook wat geplaas is."
+    },
+    "errors": {
+      "parentMissing": "Die boodskap waarop u antwoord, is nie meer beskikbaar nie. Verwyder die antwoordverwysing om te plaas.",
+      "mentionRefused": "Iemand wat u genoem het, kan nie hierdie gesprek lees nie. Verwyder daardie vermelding om te plaas.",
+      "forbidden": "U het nie meer toestemming om in hierdie gesprek te skryf nie.",
+      "unavailable": "Hierdie gesprek is nie beskikbaar nie. U teks is behou.",
+      "invalidMessage": "Hierdie boodskap kon nie aanvaar word nie. Gaan die teks na en probeer weer.",
+      "fileGone": "'n Aangehegte lêer is nie meer beskikbaar nie. Verwyder dit en probeer weer.",
+      "fileDamaged": "'n Aangehegte lêer kon nie korrek gelees word nie. Verwyder dit en heg dit weer aan.",
+      "fileRefused": "Daardie lêer kon nie aangeheg word nie. Gaan die tipe, naam en grootte na.",
+      "tooManyFiles": "'n Boodskap kan hoogstens 20 lêers hê.",
+      "fileTooLarge": "Daardie lêer is te groot om aan te heg.",
+      "uploadFailed": "Die lêeroplaai het misluk. Probeer dit weer aanheg.",
+      "general": "Dit het nie gewerk nie. U teks is behou; probeer weer."
+    },
+    "messages": {
+      "aiAuthor": "KI",
+      "unknownAuthor": "Onbekende gebruiker",
+      "reply": "Antwoord",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",
+      "replyAttachmentOnly": "Aanhangsel",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "editFailed": "Kon nie die verandering stoor nie. As u iemand genoem het, gaan na dat daardie persoon hierdie gesprek kan lees.",
+      "deleteFailed": "Kon nie die boodskap skrap nie.",
+      "reactFailed": "Kon nie die reaksie opdateer nie.",
+      "deleteTitle": "Skrap hierdie boodskap?",
+      "deleteMessage": "Die boodskap en sy lêers sal verwyder word."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA vir reaksietyd",
+      "resolution": "SLA vir oplossingstyd",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Uitkoms",
+      "at": "Voltooi",
+      "dueAt": "Sperdatum"
+    },
+    "value": {
+      "none": "Nie gestel nie",
+      "met": "Nagekom",
+      "breached": "Nie nagekom nie"
+    },
+    "actor": {
+      "engine": "SLA-monitering",
+      "unknownUser": "’n Gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} het die {{phase}} reggestel",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Rede: {{reason}}"
+    },
+    "alert": {
+      "breach": "Waarskuwing gestuur: {{phase}} nie nagekom nie",
+      "warning": "Waarskuwing vir {{phase}} gestuur by {{percent}}%",
+      "generic": "Waarskuwing vir {{phase}} gestuur"
+    },
+    "outcome": {
+      "met": "{{phase}} aangeteken as nagekom",
+      "breached": "{{phase}} aangeteken as nie nagekom nie",
+      "recorded": "Uitkoms van {{phase}} aangeteken"
     }
   }
 }

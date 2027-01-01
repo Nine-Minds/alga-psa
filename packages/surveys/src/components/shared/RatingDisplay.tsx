@@ -123,7 +123,7 @@ export function RatingButton({
             )
       }
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 transition-all',
+        'flex flex-col items-center justify-center gap-2 rounded-lg border-2 p-tile transition-all',
         'hover:border-primary hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
         selected
           ? 'border-primary bg-primary text-primary-foreground hover:bg-primary'

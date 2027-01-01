@@ -8,6 +8,12 @@ import type { EntraContactMatchCandidate } from './sync/contactMatcher';
 import type { EntraMatchedPartitionCriteria } from './ownership/types';
 import { compareCanonical, normalizeEntraId } from './ownership/criteria';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
+import type { ContactEmailOwner } from '@alga-psa/shared/models/contactEmailOwnership';
+import {
+  createClientScopeContext,
+  permitsContactRecordRead,
+} from '@alga-psa/authorization/clientScopeAuthorization';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   acquireEntraIdentityTransitionLock,
   isEntraContactLinkGuardError,
@@ -18,6 +24,10 @@ import {
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
 export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
 export const ENTRA_PORTAL_CONFLICT_REASON = 'portal_identity_conflict' as const;
+/** The identity's email already belongs to a contact at another client (or at none). Distinct from `ownership_conflict`. */
+export const ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON = 'email_owned_by_other_client' as const;
+/** Set by the sync when an identity it had queued as `email_owned_by_other_client` is now linked at the client. */
+export const ENTRA_EMAIL_CONFLICT_SETTLED_ACTION = 'email_conflict_settled' as const;
 export const ENTRA_EXCLUDED_CONTACT_RETAINED_REASON = 'excluded_contact_retained' as const;
 export const ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION =
   'excluded_discrepancy_cleared' as const;
@@ -103,10 +113,76 @@ export interface QueueAmbiguousEntraMatchInput {
   candidates: EntraContactMatchCandidate[];
 }
 
+export interface EntraQueueGroupRef {
+  id: string;
+  displayName: string | null;
+}
+
+export interface EntraQueueMatchedCriteria {
+  legacyUnrestricted: boolean;
+  groups: EntraQueueGroupRef[];
+  mailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+}
+
+export interface EntraQueueEnrichedCompetingOwner {
+  mappingId: string;
+  clientId: string;
+  clientName: string | null;
+  matchedCriteria: EntraQueueMatchedCriteria;
+}
+
+export interface EntraQueueEnrichedPriorOwner {
+  linkId: string;
+  clientId: string;
+  clientName: string | null;
+  contactNameId: string;
+  isActive: boolean;
+}
+
+/** The contact (and client) that holds the email a queued identity would have been created with. */
+export interface EntraQueueOwnerDetails {
+  contactNameId: string;
+  fullName: string;
+  clientId: string | null;
+  clientName: string | null;
+  kind: 'primary' | 'additional';
+  isInactive: boolean;
+  /** The matched address (normalized). */
+  email: string | null;
+}
+
+/**
+ * The owner as one viewer may see it. Named only when the viewer may read that contact and its
+ * client (the decision every email-conflict message makes); otherwise nothing that identifies it.
+ */
+export type EntraQueueOwner = ({ visible: true } & EntraQueueOwnerDetails) | { visible: false };
+
+export interface QueueEntraEmailConflictInput {
+  tenantId: string;
+  managedTenantId?: string | null;
+  clientId?: string | null;
+  mappingId?: string | null;
+  mappingRevision?: number;
+  user: EntraSyncUser;
+  owner: ContactEmailOwner;
+}
+
+/** Where the identity stands after queueing: `dismissed` means an operator already decided to leave it alone. */
+export interface QueuedEntraEmailConflict {
+  queueItemId: string;
+  dismissed: boolean;
+}
+
 export interface EntraReconciliationQueueItem {
   queueItemId: string;
   managedTenantId: string | null;
   clientId: string | null;
+  clientName?: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
   entraTenantId: string;
   entraObjectId: string;
   userPrincipalName: string | null;
@@ -114,6 +190,12 @@ export interface EntraReconciliationQueueItem {
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
   payload?: Record<string, unknown>;
+  reason?: string;
+  /** Set for `email_owned_by_other_client`: the holder of the address, as the viewer may see it. */
+  owner?: EntraQueueOwner | null;
+  competingOwners?: EntraQueueEnrichedCompetingOwner[];
+  priorOwner?: EntraQueueEnrichedPriorOwner | null;
+  groupDisplayNames?: Record<string, string>;
   status: string;
   createdAt: string;
 }
@@ -141,6 +223,7 @@ export interface QueueEntraOwnershipConflictInput {
   email?: string | null;
   competingOwners: readonly EntraOwnershipConflictCompetingOwner[];
   priorOwner?: EntraOwnershipConflictPriorOwner | null;
+  groupDisplayNames?: Readonly<Record<string, string>>;
   snapshotId?: string | null;
   snapshotRevision?: string | null;
 }
@@ -917,6 +1000,210 @@ export async function queueAmbiguousEntraMatch(
   });
 }
 
+/** Where an identity's `email_owned_by_other_client` review stands. `null`: it has never been queued. */
+export type EntraEmailConflictStanding = { status: 'open' | 'dismissed'; queueItemId: string } | null;
+
+/**
+ * The one read both the sync and its dry run use to decide what an email conflict means for an
+ * identity: an open item (still waiting for an operator), else a dismissal (the operator decided;
+ * the sync skips it and never reopens it), else nothing. Reads only.
+ */
+export async function readEntraEmailConflictStandingWithDb(
+  knex: Knex | Knex.Transaction,
+  tenantId: string,
+  identity: { entraTenantId: string; entraObjectId: string }
+): Promise<EntraEmailConflictStanding> {
+  const reason = ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON;
+  const where = { entra_tenant_id: identity.entraTenantId, entra_object_id: identity.entraObjectId };
+  const queue = () => tenantDb(knex, tenantId).table('entra_contact_reconciliation_queue');
+
+  const open = await queue().where({ ...where, status: 'open' }).whereRaw("payload->>'reason' = ?", [reason]).first(['queue_item_id']);
+  if (open?.queue_item_id) return { status: 'open', queueItemId: String(open.queue_item_id) };
+
+  const dismissed = await queue()
+    .where({ ...where, status: 'dismissed' })
+    .whereRaw("payload->>'dismissedReason' = ?", [reason])
+    .first(['queue_item_id']);
+  return dismissed?.queue_item_id ? { status: 'dismissed', queueItemId: String(dismissed.queue_item_id) } : null;
+}
+
+/**
+ * The address this identity would be created with already belongs to a contact at another
+ * client (or at none). The sync never links across that boundary: it records the owner here,
+ * skips the identity, and moves on. Dismiss is the only operator action.
+ *
+ * Idempotent per (tenant, Entra tenant, Entra object id, reason): the identity's transition
+ * lock serializes overlapping runs, so there is at most one open item, and an item an
+ * operator dismissed is never reopened (the caller is told via `dismissed: true`).
+ */
+export async function queueEntraEmailConflictWithDb(
+  knex: Knex | Knex.Transaction,
+  input: QueueEntraEmailConflictInput
+): Promise<QueuedEntraEmailConflict> {
+  const scopedClientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  const reason = ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON;
+
+  return withTransaction(knex, async (trx) => {
+    await acquireEntraIdentityTransitionLock(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+    });
+
+    const db = tenantDb(trx, input.tenantId);
+    const now = trx.fn.now();
+    const { owner } = input;
+    const payload: Record<string, unknown> = {
+      reason,
+      candidateCount: 1,
+      ownerKind: owner.kind,
+      ...(input.mappingId ? { mappingId: input.mappingId } : {}),
+      ...(input.mappingRevision !== undefined ? { mappingRevision: input.mappingRevision } : {}),
+    };
+    const serializedOwner = [
+      {
+        contactNameId: owner.contactNameId,
+        clientId: owner.clientId,
+        clientName: owner.clientName,
+        email: owner.email,
+        fullName: owner.fullName,
+        isInactive: owner.isInactive,
+        kind: owner.kind,
+      },
+    ];
+
+    const identity = {
+      entra_tenant_id: input.user.entraTenantId,
+      entra_object_id: input.user.entraObjectId,
+    };
+
+    const standing = await readEntraEmailConflictStandingWithDb(trx, input.tenantId, input.user);
+
+    if (standing?.status === 'open') {
+      await db
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: standing.queueItemId })
+        .update({
+          managed_tenant_id: input.managedTenantId || null,
+          client_id: scopedClientId || null,
+          user_principal_name: input.user.userPrincipalName,
+          display_name: input.user.displayName,
+          email: input.user.email,
+          candidate_contacts: trx.raw('?::jsonb', [JSON.stringify(serializedOwner)]),
+          payload: trx.raw('?::jsonb', [JSON.stringify(payload)]),
+          updated_at: now,
+        });
+      return { queueItemId: standing.queueItemId, dismissed: false };
+    }
+
+    // A dismissed identity stays dismissed (see queueAmbiguousEntraMatchWithDb): the operator
+    // has already decided, and the dismissal keeps the reason it was made under.
+    if (standing?.status === 'dismissed') {
+      return { queueItemId: standing.queueItemId, dismissed: true };
+    }
+
+    const queueItemId = randomUUID();
+    await db.table('entra_contact_reconciliation_queue').insert({
+      tenant: input.tenantId,
+      queue_item_id: queueItemId,
+      managed_tenant_id: input.managedTenantId || null,
+      client_id: scopedClientId || null,
+      ...identity,
+      user_principal_name: input.user.userPrincipalName,
+      display_name: input.user.displayName,
+      email: input.user.email,
+      candidate_contacts: trx.raw('?::jsonb', [JSON.stringify(serializedOwner)]),
+      status: 'open',
+      payload: trx.raw('?::jsonb', [JSON.stringify(payload)]),
+      created_at: now,
+      updated_at: now,
+    });
+    return { queueItemId, dismissed: false };
+  });
+}
+
+export async function queueEntraEmailConflict(
+  input: QueueEntraEmailConflictInput
+): Promise<QueuedEntraEmailConflict> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return queueEntraEmailConflictWithDb(knex, input);
+  });
+}
+
+export interface SettleEntraEmailConflictsInput {
+  tenantId: string;
+  clientId: string;
+  /** Identities this run linked to (or created) a contact at `clientId`. */
+  identities: ReadonlyArray<{ entraTenantId: string; entraObjectId: string; contactNameId: string }>;
+}
+
+/**
+ * Closes the open `email_owned_by_other_client` item of every identity the sync has now linked
+ * at the client: the operator fixed the contact (moved it to this client, changed its address),
+ * so the item's "held by … at …" is no longer true and there is nothing left to decide. Same idea
+ * as `clearResolvedEntraOwnershipConflictsWithDb` for main's ownership conflicts. Each identity is
+ * settled under its transition lock, so it cannot interleave with a run queueing it again.
+ * Dismissed items are left as they are.
+ */
+export async function settleEntraEmailConflictsWithDb(
+  knex: Knex | Knex.Transaction,
+  input: SettleEntraEmailConflictsInput
+): Promise<{ settled: number; queueItemIds: string[] }> {
+  const clientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  if (!clientId || input.identities.length === 0) {
+    return { settled: 0, queueItemIds: [] };
+  }
+  const queueItemIds: string[] = [];
+  for (const identity of input.identities) {
+    const settledId = await withTransaction(knex, async (trx) => {
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId: input.tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+      });
+      const db = tenantDb(trx, input.tenantId);
+      const open = await db
+        .table('entra_contact_reconciliation_queue')
+        .where({
+          entra_tenant_id: identity.entraTenantId,
+          entra_object_id: identity.entraObjectId,
+          client_id: clientId,
+          status: 'open',
+        })
+        .whereRaw("payload->>'reason' = ?", [ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON])
+        .first(['queue_item_id', 'payload']);
+      if (!open?.queue_item_id) return null;
+      const now = trx.fn.now();
+      await db
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: open.queue_item_id, status: 'open' })
+        .update({
+          status: 'resolved',
+          resolution_action: ENTRA_EMAIL_CONFLICT_SETTLED_ACTION,
+          resolved_contact_id: identity.contactNameId,
+          resolved_at: now,
+          payload: trx.raw('?::jsonb', [
+            JSON.stringify({ ...parsePayloadObject(open.payload), settledContactNameId: identity.contactNameId }),
+          ]),
+          updated_at: now,
+        });
+      return String(open.queue_item_id);
+    });
+    if (settledId) queueItemIds.push(settledId);
+  }
+  return { settled: queueItemIds.length, queueItemIds };
+}
+
+export async function settleEntraEmailConflicts(
+  input: SettleEntraEmailConflictsInput
+): Promise<{ settled: number; queueItemIds: string[] }> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return settleEntraEmailConflictsWithDb(knex, input);
+  });
+}
+
 export interface DismissEntraQueueItemInput {
   tenantId: string;
   queueItemId: string;
@@ -998,6 +1285,9 @@ export async function dismissEntraQueueItemWithDb(
           JSON.stringify({
             reason: 'dismissed_by_operator',
             note: input.reason || null,
+            // The item's own reason is overwritten above; keep it so a dismissed
+            // identity can still be recognized (and left dismissed) by the sync.
+            dismissedReason: parsePayloadObject(lockedRow.payload).reason ?? null,
           }),
         ]),
         updated_at: now,
@@ -1016,35 +1306,320 @@ export async function dismissEntraQueueItem(
   });
 }
 
-export async function listOpenEntraReconciliationQueue(
-  tenantId: string,
-  limit = 50
-): Promise<EntraReconciliationQueueItem[]> {
-  return runWithTenant(tenantId, async () => {
-    const { knex } = await createTenantKnex();
-    const rows = await tenantDb(knex, tenantId).table('entra_contact_reconciliation_queue')
-      .where({ status: 'open' })
-      .orderBy('created_at', 'desc')
-      .limit(Math.max(1, Math.min(200, Math.floor(limit || 50))))
-      .select('*');
+function extractStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+    .filter((entry) => entry.length > 0);
+}
 
-    return rows.map((row: any) => ({
+function extractGroupDisplayNameMap(payload: Record<string, unknown>): Record<string, string> {
+  const result: Record<string, string> = {};
+  const rawMap = payload.groupDisplayNames;
+  if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+    for (const [rawId, rawName] of Object.entries(rawMap as Record<string, unknown>)) {
+      const normalizedId = normalizeEntraId(rawId);
+      const name = typeof rawName === 'string' ? rawName.trim() : '';
+      if (normalizedId && name) {
+        result[normalizedId] = name;
+      }
+    }
+  }
+  return result;
+}
+
+function parseEnrichedCompetingOwners(
+  payload: Record<string, unknown>,
+  clientNameById: ReadonlyMap<string, string>,
+  groupDisplayNames: Readonly<Record<string, string>>
+): EntraQueueEnrichedCompetingOwner[] | undefined {
+  if (!Array.isArray(payload.competingOwners)) {
+    return undefined;
+  }
+
+  const parsed: EntraQueueEnrichedCompetingOwner[] = [];
+  for (const entry of payload.competingOwners) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const mappingId = typeof record.mappingId === 'string' ? record.mappingId.trim() : '';
+    const clientId = typeof record.clientId === 'string' ? record.clientId.trim() : '';
+    if (!clientId && !mappingId) {
+      continue;
+    }
+    const rawCriteria =
+      record.matchedCriteria && typeof record.matchedCriteria === 'object'
+        ? (record.matchedCriteria as Record<string, unknown>)
+        : {};
+    const groupIds = extractStringArray(rawCriteria.groupIds);
+    const localGroupMap =
+      rawCriteria.groupDisplayNames &&
+      typeof rawCriteria.groupDisplayNames === 'object' &&
+      !Array.isArray(rawCriteria.groupDisplayNames)
+        ? (rawCriteria.groupDisplayNames as Record<string, unknown>)
+        : null;
+
+    const groups: EntraQueueGroupRef[] = groupIds.map((id) => {
+      const normalized = normalizeEntraId(id);
+      const localName =
+        localGroupMap && typeof localGroupMap[id] === 'string'
+          ? String(localGroupMap[id]).trim()
+          : normalized && localGroupMap && typeof localGroupMap[normalized] === 'string'
+            ? String(localGroupMap[normalized]).trim()
+            : '';
+      const displayName =
+        localName || (normalized ? groupDisplayNames[normalized] : undefined) || null;
+      return { id, displayName };
+    });
+
+    const explicitClientName =
+      typeof record.clientName === 'string' && record.clientName.trim().length > 0
+        ? record.clientName.trim()
+        : null;
+
+    parsed.push({
+      mappingId,
+      clientId,
+      clientName: clientNameById.get(clientId) ?? explicitClientName,
+      matchedCriteria: {
+        legacyUnrestricted: Boolean(rawCriteria.legacyUnrestricted),
+        groups,
+        mailDomains: extractStringArray(rawCriteria.mailDomains),
+        upnSuffixes: extractStringArray(rawCriteria.upnSuffixes),
+        departments: extractStringArray(rawCriteria.departments),
+        companyNames: extractStringArray(rawCriteria.companyNames),
+      },
+    });
+  }
+
+  return parsed;
+}
+
+function parseEnrichedPriorOwner(
+  payload: Record<string, unknown>,
+  clientNameById: ReadonlyMap<string, string>
+): EntraQueueEnrichedPriorOwner | null | undefined {
+  if (payload.priorOwner === null) {
+    return null;
+  }
+  if (!payload.priorOwner || typeof payload.priorOwner !== 'object') {
+    return undefined;
+  }
+  const record = payload.priorOwner as Record<string, unknown>;
+  const clientId = typeof record.clientId === 'string' ? record.clientId.trim() : '';
+  if (!clientId) {
+    return null;
+  }
+  const explicitClientName =
+    typeof record.clientName === 'string' && record.clientName.trim().length > 0
+      ? record.clientName.trim()
+      : null;
+
+  return {
+    linkId: typeof record.linkId === 'string' ? record.linkId.trim() : '',
+    clientId,
+    clientName: clientNameById.get(clientId) ?? explicitClientName,
+    contactNameId: typeof record.contactNameId === 'string' ? record.contactNameId.trim() : '',
+    isActive: Boolean(record.isActive),
+  };
+}
+
+function ownerDetailsFromQueueRow(
+  reason: string,
+  rawCandidates: unknown
+): EntraQueueOwnerDetails | null {
+  if (reason !== ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON) return null;
+  const first = Array.isArray(rawCandidates) ? rawCandidates[0] : null;
+  if (!first || typeof first !== 'object' || !(first as { contactNameId?: unknown }).contactNameId) {
+    return null;
+  }
+  const candidate = first as Record<string, unknown>;
+  return {
+    contactNameId: String(candidate.contactNameId),
+    fullName: candidate.fullName ? String(candidate.fullName) : '',
+    clientId: candidate.clientId ? String(candidate.clientId) : null,
+    clientName: candidate.clientName ? String(candidate.clientName) : null,
+    kind: candidate.kind === 'additional' ? 'additional' : 'primary',
+    isInactive: Boolean(candidate.isInactive),
+    email: candidate.email ? String(candidate.email) : null,
+  };
+}
+
+/**
+ * `viewer` decides who may be named: an `email_owned_by_other_client` item names its owner only
+ * when the viewer may read that contact and its client. Without a viewer nobody is named.
+ */
+export async function listOpenEntraReconciliationQueueWithDb(
+  knex: Knex,
+  tenantId: string,
+  limit = 50,
+  viewer?: IUserWithRoles
+): Promise<EntraReconciliationQueueItem[]> {
+  const db = tenantDb(knex, tenantId);
+  const rows = await db
+    .table('entra_contact_reconciliation_queue')
+    .where({ status: 'open' })
+    .orderBy('created_at', 'desc')
+    .limit(Math.max(1, Math.min(200, Math.floor(limit || 50))))
+    .select('*');
+
+  const parsedRows = (Array.isArray(rows) ? rows : []).map((row: any) => ({
+    row,
+    payload: parsePayloadObject(row.payload),
+  }));
+
+  const clientIds = new Set<string>();
+  const managedTenantIds = new Set<string>();
+
+  for (const { row, payload } of parsedRows) {
+    if (row.client_id) {
+      clientIds.add(String(row.client_id).trim());
+    }
+    if (row.managed_tenant_id) {
+      managedTenantIds.add(String(row.managed_tenant_id).trim());
+    }
+    if (Array.isArray(payload.competingOwners)) {
+      for (const owner of payload.competingOwners) {
+        const cid =
+          owner && typeof owner === 'object' && typeof (owner as { clientId?: unknown }).clientId === 'string'
+            ? String((owner as { clientId: string }).clientId).trim()
+            : '';
+        if (cid) clientIds.add(cid);
+      }
+    }
+    if (payload.priorOwner && typeof payload.priorOwner === 'object') {
+      const pid =
+        typeof (payload.priorOwner as { clientId?: unknown }).clientId === 'string'
+          ? String((payload.priorOwner as { clientId: string }).clientId).trim()
+          : '';
+      if (pid) clientIds.add(pid);
+    }
+  }
+
+  const clientNameById = new Map<string, string>();
+  const directoryByManagedTenantId = new Map<
+    string,
+    { displayName: string | null; primaryDomain: string | null }
+  >();
+
+  const clientIdList = Array.from(clientIds).filter((id) => id.length > 0);
+  if (clientIdList.length > 0) {
+    try {
+      const clientQuery = db.table('clients');
+      if (typeof clientQuery.whereIn === 'function') {
+        clientQuery.whereIn('client_id', clientIdList);
+      }
+      const clientRows = (await clientQuery.select(['client_id', 'client_name'])) as Array<{
+        client_id?: unknown;
+        client_name?: unknown;
+      }>;
+      for (const c of Array.isArray(clientRows) ? clientRows : []) {
+        const id = c?.client_id ? String(c.client_id).trim() : '';
+        const name = c?.client_name ? String(c.client_name).trim() : '';
+        if (id && name) {
+          clientNameById.set(id, name);
+        }
+      }
+    } catch {
+      // Partial unit-test DB doubles may not mock `clients`.
+    }
+  }
+
+  const managedTenantIdList = Array.from(managedTenantIds).filter((id) => id.length > 0);
+  if (managedTenantIdList.length > 0) {
+    try {
+      const dirQuery = db.table('entra_managed_tenants');
+      if (typeof dirQuery.whereIn === 'function') {
+        dirQuery.whereIn('managed_tenant_id', managedTenantIdList);
+      }
+      const dirRows = (await dirQuery.select([
+        'managed_tenant_id',
+        'display_name',
+        'primary_domain',
+      ])) as Array<{
+        managed_tenant_id?: unknown;
+        display_name?: unknown;
+        primary_domain?: unknown;
+      }>;
+      for (const d of Array.isArray(dirRows) ? dirRows : []) {
+        const id = d?.managed_tenant_id ? String(d.managed_tenant_id).trim() : '';
+        if (!id) continue;
+        directoryByManagedTenantId.set(id, {
+          displayName: d.display_name ? String(d.display_name).trim() || null : null,
+          primaryDomain: d.primary_domain ? String(d.primary_domain).trim() || null : null,
+        });
+      }
+    } catch {
+      // Partial unit-test DB doubles may not mock `entra_managed_tenants`.
+    }
+  }
+
+  // One scope context for the whole list: the viewer and its rules resolve once.
+  let viewerScope: Awaited<ReturnType<typeof createClientScopeContext>> | undefined;
+  const ownerFor = async (details: EntraQueueOwnerDetails | null): Promise<EntraQueueOwner | null> => {
+    if (!details) return null;
+    if (!viewer) return { visible: false };
+    viewerScope ??= await createClientScopeContext(knex, tenantId, viewer).catch(() => undefined);
+    const visible = viewerScope
+      ? await permitsContactRecordRead(knex, tenantId, viewer, details, viewerScope)
+      : false;
+    return visible ? { visible: true, ...details } : { visible: false };
+  };
+
+  return Promise.all(parsedRows.map(async ({ row, payload }) => {
+    const clientId = row.client_id ? String(row.client_id) : null;
+    const managedTenantId = row.managed_tenant_id ? String(row.managed_tenant_id) : null;
+    const dir = managedTenantId ? directoryByManagedTenantId.get(managedTenantId) : undefined;
+    const groupDisplayNames = extractGroupDisplayNameMap(payload);
+    const competingOwners = parseEnrichedCompetingOwners(payload, clientNameById, groupDisplayNames);
+    const priorOwner = parseEnrichedPriorOwner(payload, clientNameById);
+    const reason =
+      typeof payload.reason === 'string' && payload.reason.trim().length > 0
+        ? payload.reason.trim()
+        : 'multiple_email_matches';
+    const owner = await ownerFor(ownerDetailsFromQueueRow(reason, row.candidate_contacts));
+
+    return {
       queueItemId: String(row.queue_item_id),
-      managedTenantId: row.managed_tenant_id ? String(row.managed_tenant_id) : null,
-      clientId: row.client_id ? String(row.client_id) : null,
+      managedTenantId,
+      clientId,
+      clientName: clientId ? clientNameById.get(clientId) ?? null : null,
+      directoryDisplayName: dir?.displayName ?? null,
+      directoryPrimaryDomain: dir?.primaryDomain ?? null,
       entraTenantId: String(row.entra_tenant_id),
       entraObjectId: String(row.entra_object_id),
       userPrincipalName: row.user_principal_name ? String(row.user_principal_name) : null,
       displayName: row.display_name ? String(row.display_name) : null,
       email: row.email ? String(row.email) : null,
-      candidateContacts: Array.isArray(row.candidate_contacts)
-        ? row.candidate_contacts
-        : [],
-      payload: parsePayloadObject(row.payload),
+      // A conflict item's only candidate is the owner: it travels as `owner`, never twice.
+      candidateContacts:
+        reason === ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON
+          ? []
+          : Array.isArray(row.candidate_contacts)
+            ? row.candidate_contacts
+            : [],
+      payload,
+      reason,
+      ...(owner ? { owner } : {}),
+      ...(competingOwners ? { competingOwners } : {}),
+      ...(priorOwner !== undefined ? { priorOwner } : {}),
+      ...(Object.keys(groupDisplayNames).length > 0 ? { groupDisplayNames } : {}),
       status: String(row.status),
       createdAt:
         row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
-    }));
+    };
+  }));
+}
+
+export async function listOpenEntraReconciliationQueue(
+  tenantId: string,
+  limit = 50,
+  viewer?: IUserWithRoles
+): Promise<EntraReconciliationQueueItem[]> {
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return listOpenEntraReconciliationQueueWithDb(knex, tenantId, limit, viewer);
   });
 }
 
@@ -1127,6 +1702,7 @@ function assertManualContactResolutionAllowed(queueRow: QueueRow): void {
   if (
     reason === ENTRA_EXCLUDED_CONTACT_RETAINED_REASON ||
     reason === ENTRA_OWNERSHIP_CONFLICT_REASON ||
+    reason === ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON ||
     reason === ENTRA_PORTAL_CONFLICT_REASON
   ) {
     throw new EntraReconciliationQueueError(
@@ -1417,6 +1993,9 @@ function buildOwnershipConflictPayload(
           isActive: input.priorOwner.isActive,
         }
       : null,
+    ...(input.groupDisplayNames && Object.keys(input.groupDisplayNames).length > 0
+      ? { groupDisplayNames: { ...input.groupDisplayNames } }
+      : {}),
     ...(input.snapshotId ? { snapshotId: input.snapshotId } : {}),
     ...(input.snapshotRevision ? { snapshotRevision: input.snapshotRevision } : {}),
   };

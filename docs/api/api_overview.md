@@ -316,11 +316,52 @@ When a company is acquired or multiple client records represent the same entity,
 | `POST` | `/clients/{id}/merge/preview` | Dry run: returns the merge plan and any blockers without committing |
 | `POST` | `/clients/{id}/merge` | Execute the merge; `{id}` is the **target** client that absorbs the source |
 
-The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan.
+The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan. `billingCycleChanges` lists the contract lines that will bill on another cycle at the target. Their rate per period stays the same, so what they charge per month changes.
 
 Supply `source_client_id` in the request body. Additional options control per-contract date treatment (`original` vs `cutover`), contact-to-billing-profile mapping, and whether existing portal access grants are pinned to the target profile.
 
 `billing_strategy` decides what happens to moving tickets, projects, assets, and RMM organization mappings that have no billing profile of their own. `source_profile` (the default) stamps them with the source's moved default billing profile; `target_default` leaves them unset so they inherit the target client's default profile.
+
+#### Billing Profiles
+
+A billing profile lets one client be billed as several sites, facilities or legal entities. Every client has exactly one default profile. Only a profile with `bills_separately: true` gets its own invoice; charges of every other profile are billed on the default profile's invoice.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/billing-profiles` | List the client's profiles, archived ones included |
+| `POST` | `/clients/{id}/billing-profiles` | Create a profile, optionally with all its settings |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}` | Read one profile |
+| `PATCH`, `PUT` | `/clients/{id}/billing-profiles/{profileId}` | Rename, change settings, archive, restore or make default; only the sent fields change |
+| `DELETE` | `/clients/{id}/billing-profiles/{profileId}` | Delete an unused profile; `409` lists what uses it |
+
+A `null` setting inherits the client's value. Writes require `client:update`, plus `billing:update` when the body contains a billing setting. Without `billing:read` the billing settings are left out of every response.
+
+`billing_cycle` sets how often the lines on the profile's invoice are billed, so one contract can hold monthly and quarterly invoices. It applies to profiles that bill separately and to the default profile, and only to lines that follow the client's billing schedule. A line charges its rate once per period; the rate is not scaled to the length of the cycle. Changing the cycle keeps billed periods and rebuilds the unbilled ones.
+
+Point records at a profile with these fields; the profile must be an active one of the same client:
+
+| Field | On | Effect |
+|-------|----|--------|
+| `billing_profile_id` | Contract line | The line's charges go to this profile. `null`: the contract's profile, then the client's default |
+| `billing_profile_id` | Contract (`POST /contracts`) or its assignment | Used by every line without a profile of its own |
+| `default_billing_profile_id` | Client location | Pre-filled on new tickets and assets there; contract charges do not follow it |
+
+##### One client, one contract, several invoices
+
+1. Create the profiles: `POST /clients/{id}/billing-profiles` with `{"name": "North office", "bills_separately": true}`, once per invoice you want besides the default one.
+2. Assign each contract line: `PUT /contract-lines/{id}` with `{"billing_profile_id": "…"}`, or send the field when attaching the line. Lines without a profile stay on the default profile's invoice.
+3. Check the split: `GET /contracts/{contractId}/billing-trace` returns, for every active line, the profile its charges go to and the profile whose invoice carries them. This works while the contract is still a draft.
+4. Activate the contract: `PUT /contracts/{contractId}/assignments/{clientContractId}` with `{"is_active": true}`. Periods and amounts exist only from here on.
+5. List the invoices to create: `GET /invoices/billable-periods?client_id=…` returns one entry per profile and invoice window, each with its lines and `selector_inputs`. Approved time and usage outside a contract are included in the entry of the profile that invoices them, once the invoice window has ended by `to`.
+6. Post an entry's `selector_inputs` unchanged to `/invoices/preview`, then to `/invoices/generate`:
+
+```json
+{ "selector_inputs": [ /* from the billable-periods entry */ ] }
+```
+
+A selection that combines different billing profiles is refused with `400`. `meta.blocked_periods` of the billable-periods response lists periods missing from the billing schedule; they hold up the invoices of the same window until the schedule is rebuilt.
+
+Steps 3 and 5 require `billing:read`; previewing and generating require the invoice permissions.
 
 #### Billing Profile Contacts
 
@@ -344,7 +385,7 @@ People who get a copy (Cc) of invoice emails and payment receipts, besides the b
 | `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
 | `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
 
-A profile with an empty list and `no_copies: false` uses the client's list. Reading requires `client:read`, changing requires `client:update`.
+A profile with an empty list and `no_copies: false` uses the client's list. The lists are client billing data: reading requires both `client:read` and `billing:read`, and changing requires both `client:update` and `billing:update`; a caller missing either gets `403 FORBIDDEN`.
 
 #### Asset Procurement Fields
 
@@ -475,6 +516,8 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - Ticket multipart uploads (`POST /api/v1/tickets/{id}/documents`) are bounded the same way before the form is parsed: `411` without a numeric `Content-Length`, `413` past the smaller of the 100 MiB proxy body cap and the per-file limit plus a 64 KiB envelope. The file part is then streamed into storage.
 
 Size errors name the limit that applied and point to the `url` source or the upload-session API (`/api/documents/uploads`) for larger files.
+
+Creating an upload session (`POST /api/documents/uploads`) sends file metadata only, so its JSON body is limited to 16 KiB. The body is read against the cap before it is parsed or any upload permission is checked: a declared or actual body over 16 KiB returns `413 PAYLOAD_TOO_LARGE` with `error.limit` (`16384`), and a malformed `Content-Length` or invalid JSON returns `400 INVALID_REQUEST`. A small body without `Content-Length` is accepted. Clients that pad the request with large unknown fields must drop them. File size limits and chunk uploads (`PUT /api/documents/uploads/:id`) are unchanged; see [file_storage_system.md](../architecture/file_storage_system.md).
 
 **Download host allowlist:** when using a `url` source, the hostname must appear in the tenant's **Allowed download hosts** list under **Settings → MCP Server → Allowed download hosts**. A URL on an unlisted host, including one reached through a redirect, is rejected with `400` and the error code `FETCH_HOST_NOT_ALLOWED`. The allowlist is not checked for `base64` sources.
 

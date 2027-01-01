@@ -2,8 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { RotateCcw } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Input } from '@alga-psa/ui/components/Input';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -94,7 +99,7 @@ function KeyCap({ children, tone = 'plain', size = 'sm' }: { children: React.Rea
     muted: { background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-500))', border: '1px dashed rgb(var(--color-border-300))' },
   };
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: wide ? 'auto' : h, height: h, padding: `0 ${wide ? 8 : 4}px`, borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: size === 'md' ? 12 : 11, fontWeight: 500, ...palettes[tone] }}>
+    <span className="font-code" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: wide ? 'auto' : h, height: h, padding: `0 ${wide ? 8 : 4}px`, borderRadius: 'var(--radius-sm)', fontSize: size === 'md' ? 12 : 11, fontWeight: 500, ...palettes[tone] }}>
       {children}
     </span>
   );
@@ -119,7 +124,7 @@ function BindingDisplay({ binding, platform, tone = 'plain', size = 'sm', placeh
 
 function ScopeChip({ scope }: { scope: string }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 6px', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 500, background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-700))', border: '1px solid rgb(var(--color-border-200))' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 6px', borderRadius: 'var(--radius-sm)', fontSize: 10, fontWeight: 500, background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-700))', border: '1px solid rgb(var(--color-border-200))' }}>
       {scope}
     </span>
   );
@@ -224,7 +229,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
   });
 
   const isModified = useCallback((id: string) => Boolean(prefs.preferences.bindings[id]), [prefs.preferences.bindings]);
-  const activeProfileName = profiles.find((p) => p.id === prefs.profile)?.name ?? 'Default';
+  const activeProfileName = profiles.find((p) => p.id === prefs.profile)?.name ?? t('settings.columns.default', { defaultValue: 'Default' });
 
   const focus = hover ?? (selectedKey ? layerBindings[selectedKey] ?? null : null);
 
@@ -326,7 +331,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
 
   if (!prefs.preferencesLoaded) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator layout="stacked" text={t('settings.loading', { defaultValue: 'Loading keyboard shortcuts...' })} spinnerProps={{ size: 'md' }} />
       </div>
     );
@@ -336,83 +341,52 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
   const GAP = 4;
 
   return (
-    <div id="keyboard-shortcuts-panel" style={{ display: 'flex', flexDirection: 'column', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'rgb(var(--color-card))' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: '1px solid rgb(var(--color-border-200))' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 600, color: 'rgb(var(--color-text-900))', letterSpacing: '-0.01em' }}>
-            {t('settings.title', { defaultValue: 'Keyboard shortcuts' })}
-          </div>
-          <div style={{ fontSize: 13, color: 'rgb(var(--color-text-500))' }}>
-            {t('settings.description', { defaultValue: 'Customize keyboard shortcuts for this device and account.' })}
-          </div>
-        </div>
-        <div style={{ display: 'inline-flex', gap: 2, padding: 3, background: 'rgb(var(--color-border-50))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)' }}>
-          {profiles.map((p) => (
-            <button
-              key={p.id}
-              id={`keyboard-shortcuts-profile-${p.id}`}
-              type="button"
-              onClick={() => { try { prefs.setProfile(p.id); toast.success(t('settings.messages.profileChanged', { defaultValue: 'Profile changed' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } }}
-              style={{ border: 0, padding: '5px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 500, borderRadius: 'var(--radius-sm)', background: prefs.profile === p.id ? 'rgb(var(--color-primary-500))' : 'transparent', color: prefs.profile === p.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-700))' }}
-            >
-              {t(p.nameKey, { defaultValue: p.name })}
-            </button>
-          ))}
-        </div>
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          <button
-            id="keyboard-shortcuts-copy"
-            type="button"
-            onClick={copyCheatsheet}
-            style={{ height: 30, padding: '0 12px', border: '1px solid rgb(var(--color-border-300))', background: 'rgb(var(--color-card))', color: 'rgb(var(--color-text-700))', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
-          >
+    <SettingsSection
+      id="keyboard-shortcuts-panel"
+      wide
+      title={t('settings.title', { defaultValue: 'Keyboard shortcuts' })}
+      description={t('settings.description', { defaultValue: 'Customize keyboard shortcuts for this device and account.' })}
+      actions={(
+        <>
+          <ViewSwitcher
+            currentView={prefs.profile}
+            onChange={(profile) => { try { prefs.setProfile(profile); toast.success(t('settings.messages.profileChanged', { defaultValue: 'Profile changed' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } }}
+            options={profiles.map((p) => ({ value: p.id, id: `keyboard-shortcuts-profile-${p.id}`, label: t(p.nameKey, { defaultValue: p.name }) }))}
+          />
+          <Button id="keyboard-shortcuts-copy" variant="outline" onClick={copyCheatsheet}>
             {t('settings.actions.copyCheatsheet', { defaultValue: 'Copy cheatsheet' })}
-          </button>
-          <button
-            id="keyboard-shortcuts-print"
-            type="button"
-            onClick={printCheatsheet}
-            style={{ height: 30, padding: '0 12px', border: '1px solid rgb(var(--color-border-300))', background: 'rgb(var(--color-card))', color: 'rgb(var(--color-text-700))', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
-          >
+          </Button>
+          <Button id="keyboard-shortcuts-print" variant="outline" onClick={printCheatsheet}>
             {t('settings.actions.printCheatsheet', { defaultValue: 'Print' })}
-          </button>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', minHeight: 0 }}>
+          </Button>
+        </>
+      )}
+    >
+      <div className="grid grid-cols-1 gap-block lg:grid-cols-[minmax(0,1fr)_280px]">
         {/* Keyboard area */}
-        <div style={{ padding: '14px 18px 18px', display: 'flex', flexDirection: 'column', gap: 12, background: 'rgb(var(--color-border-50))', borderRight: '1px solid rgb(var(--color-border-200))', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'inline-flex', gap: 2, padding: 3, background: 'rgb(var(--color-card))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)' }}>
-              {LAYERS.map((l) => (
-                <button
-                  key={l.id}
-                  id={`keyboard-shortcuts-layer-${l.id || 'plain'}`}
-                  type="button"
-                  onClick={() => { setLayer(l.id); setSelectedKey(null); }}
-                  style={{ border: 0, padding: '5px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 500, borderRadius: 'var(--radius-sm)', display: 'inline-flex', alignItems: 'center', gap: 6, background: layer === l.id ? 'rgb(var(--color-primary-500))' : 'transparent', color: layer === l.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-700))' }}
-                >
-                  <span>{l.label}</span>
-                  <span style={{ fontSize: 10, fontWeight: 600, padding: '0 6px', borderRadius: 999, minWidth: 16, textAlign: 'center', background: layer === l.id ? 'rgb(var(--color-primary-700))' : 'rgb(var(--color-border-100))', color: layer === l.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-600))' }}>
-                    {layerCounts[l.id]}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div style={{ flex: 1 }} />
+        <div className="min-w-0 space-y-field">
+          <SettingsRow className="items-center justify-between">
+            <ViewSwitcher
+              currentView={layer}
+              onChange={(id) => { setLayer(id); setSelectedKey(null); }}
+              options={LAYERS.map((l) => ({
+                value: l.id,
+                id: `keyboard-shortcuts-layer-${l.id || 'plain'}`,
+                label: `${l.id ? l.label : t('settings.layers.plain', { defaultValue: 'Plain' })} (${layerCounts[l.id]})`,
+              }))}
+            />
             <div style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {LEGEND.map(([label, col]) => (
                 <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'rgb(var(--color-text-600))' }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: col.dot }} />
-                  {t(`legend.${label.toLowerCase()}`, { defaultValue: label })}
+                  {t(`groups.${label.toLowerCase()}`, { defaultValue: label })}
                 </span>
               ))}
             </div>
-          </div>
+          </SettingsRow>
 
           {/* Keyboard */}
-          <div style={{ background: 'rgb(var(--color-card))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: GAP, boxShadow: 'var(--shadow-card)' }}>
+          <div className="overflow-x-auto" style={{ background: 'rgb(var(--color-card))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: GAP, boxShadow: 'var(--shadow-card)' }}>
             {KB_ROWS.map((row, ri) => (
               <div key={ri} style={{ display: 'flex', gap: GAP }}>
                 {row.map((cell, ci) => {
@@ -455,7 +429,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
           </div>
 
           {/* Status / hint strip */}
-          <div style={{ padding: '10px 14px', background: 'rgb(var(--color-card))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)', minHeight: 60, display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ padding: '10px 14px', background: 'rgb(var(--color-card))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)', minHeight: 60, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
             {focus ? (
               <KeyDetail
                 entry={focus}
@@ -483,21 +457,20 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
         </div>
 
         {/* Right rail: chords */}
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <div style={{ padding: '12px 14px 10px', borderBottom: '1px solid rgb(var(--color-border-200))', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'rgb(var(--color-text-700))', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+        <div className="flex min-h-0 min-w-0 flex-col gap-field">
+          <div className="space-y-head">
+            <h3 className="font-semibold leading-5">
               {t('settings.chords.title', { defaultValue: 'Chord shortcuts' })}
-              <span style={{ color: 'rgb(var(--color-text-400))', fontWeight: 500, marginLeft: 4 }}>{visibleChords.length}</span>
-            </div>
-            <input
+              <span className="ml-1 font-medium text-muted-foreground">{visibleChords.length}</span>
+            </h3>
+            <Input
               id="keyboard-shortcuts-chord-search"
               placeholder={t('settings.chords.search', { defaultValue: 'Search…' })}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              style={{ width: '100%', height: 28, padding: '0 8px', fontFamily: 'var(--font-sans)', fontSize: 12, color: 'rgb(var(--color-text-800))', background: 'rgb(var(--color-border-50))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)', outline: 'none' }}
             />
           </div>
-          <div style={{ flex: 1, overflow: 'auto', padding: '4px 6px 16px', maxHeight: 360 }}>
+          <div style={{ flex: 1, overflow: 'auto', maxHeight: 360 }}>
             {visibleChords.map((c) => {
               const col = colorOf(c.action);
               const mod = isModified(c.action.id);
@@ -526,16 +499,9 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
               </div>
             )}
           </div>
-          <div style={{ padding: '10px 14px', borderTop: '1px solid rgb(var(--color-border-200))', background: 'rgb(var(--color-border-50))' }}>
-            <button
-              id="keyboard-shortcuts-reset-all"
-              type="button"
-              onClick={() => setResetAllOpen(true)}
-              style={{ width: '100%', height: 30, border: '1px solid rgb(var(--color-border-300))', background: 'rgb(var(--color-card))', color: 'rgb(var(--color-text-700))', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
-            >
-              {t('settings.actions.resetAllTo', { defaultValue: 'Reset all to {{profile}}', profile: activeProfileName })}
-            </button>
-          </div>
+          <Button id="keyboard-shortcuts-reset-all" variant="outline" onClick={() => setResetAllOpen(true)}>
+            {t('settings.actions.resetAllTo', { defaultValue: 'Reset all to {{profile}}', profile: activeProfileName })}
+          </Button>
         </div>
       </div>
 
@@ -561,7 +527,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
         }) : ''}
         confirmLabel={t('settings.actions.reassign', { defaultValue: 'Reassign' })}
       />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -581,7 +547,7 @@ function KeyDetail({ entry, platform, modified, enabled, capturing, onRebind, on
   return (
     <>
       <div style={{ width: 4, alignSelf: 'stretch', background: col.dot, borderRadius: 4 }} />
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 12rem', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 600, color: 'rgb(var(--color-text-900))' }}>{t(action.labelKey, { defaultValue: action.id })}</span>
           <ScopeChip scope={action.scope} />
@@ -595,7 +561,7 @@ function KeyDetail({ entry, platform, modified, enabled, capturing, onRebind, on
           {t(action.descriptionKey ?? action.labelKey, { defaultValue: action.id })}
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <SettingsRow className="items-center">
         <Switch
           id={`keyboard-shortcut-enabled-${action.id.replace(/\./g, '-')}`}
           checked={enabled}
@@ -603,26 +569,26 @@ function KeyDetail({ entry, platform, modified, enabled, capturing, onRebind, on
         />
         <div style={{ fontSize: 11, color: 'rgb(var(--color-text-500))', marginLeft: 4 }}>{t('settings.boundTo', { defaultValue: 'Bound to' })}</div>
         <BindingDisplay binding={entry.binding} platform={platform} size="md" tone={modified ? 'soft' : 'plain'} placeholder={t('settings.notSet', { defaultValue: 'Not set' })} />
-        <button
+        <Button
           id={`keyboard-shortcut-rebind-${action.id.replace(/\./g, '-')}`}
-          type="button"
+          variant={capturing ? 'soft' : 'outline'}
           onClick={onRebind}
-          style={{ height: 28, padding: '0 10px', border: '1px solid rgb(var(--color-border-300))', background: capturing ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-card))', color: 'rgb(var(--color-text-700))', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
         >
           {capturing ? t('msp/keyboard-shortcuts:settings.capturePrompt', { defaultValue: 'Press keys' }) : t('settings.actions.rebind', { defaultValue: 'Rebind' })}
-        </button>
+        </Button>
         {modified && (
-          <button
+          <Button
             id={`keyboard-shortcut-reset-${action.id.replace(/\./g, '-')}`}
-            type="button"
+            variant="outline"
+            className="h-control w-control p-0"
             onClick={onReset}
             title={t('settings.actions.reset', { defaultValue: 'Reset' })}
-            style={{ width: 28, height: 28, border: '1px solid rgb(var(--color-border-300))', background: 'rgb(var(--color-card))', color: 'rgb(var(--color-text-600))', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}
+            aria-label={t('settings.actions.reset', { defaultValue: 'Reset' })}
           >
-            ↺
-          </button>
+            <RotateCcw className="h-4 w-4" />
+          </Button>
         )}
-      </div>
+      </SettingsRow>
     </>
   );
 }

@@ -41,16 +41,24 @@ export const timePeriodDateSchema = isoDateSchema;
 
 export const timePeriodFrequencySchema = z.enum(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom']);
 
-// Create time sheet schema
+// Create and update strip unknown properties, including legacy scalar notes.
 export const createTimeSheetSchema = z.object({
   period_id: uuidSchema,
   user_id: uuidSchema.optional() // Optional for creating for other users
 });
 
 // Update time sheet schema
+// A supplied approval_status is a *request* for a guarded lifecycle transition (never a column write);
+// unknown properties, including legacy scalar notes, are stripped.
 export const updateTimeSheetSchema = z.object({
-  notes: z.string().optional()
-}).strict();
+  approval_status: approvalStatusSchema.optional(),
+  change_reason: z.string().min(1).optional(),
+  detailed_feedback: z.string().optional()
+}).superRefine((value, ctx) => {
+  if (value.approval_status === 'CHANGES_REQUESTED' && !value.change_reason?.trim()) {
+    ctx.addIssue({ code: 'custom', path: ['change_reason'], message: 'Change reason is required' });
+  }
+});
 
 // Time sheet filter schema
 export const timeSheetFilterSchema = baseFilterSchema.extend({
@@ -86,7 +94,7 @@ const queryStringArray = <T extends z.ZodTypeAny>(item: T) =>
   }, z.array(item).optional());
 
 // Time sheet response schema.
-// time_sheets has exactly these columns (no notes, created_at or updated_at); the rest are joined/computed.
+// Persisted API fields exclude the legacy notes column retained for rolling upgrades.
 export const timeSheetResponseSchema = z.object({
   id: uuidSchema,
   period_id: uuidSchema,
@@ -98,6 +106,7 @@ export const timeSheetResponseSchema = z.object({
   reversal_reason: z.string().nullable().optional(),
   reversed_at: z.string().datetime().nullable().optional(),
   reversed_by: uuidSchema.nullable().optional(),
+  approved_via_principal_id: uuidSchema.nullable().optional(),
   tenant: uuidSchema,
   
   // Computed/joined fields

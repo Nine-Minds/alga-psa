@@ -7,7 +7,7 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { Knex } from 'knex';
-import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
 import {
   CreateTimeEntryData,
   UpdateTimeEntryData,
@@ -886,7 +886,7 @@ export class TimeEntryService extends BaseService<any> {
 
     let result;
     try {
-      result = await knex.transaction(async (trx) => {
+      result = await withTransaction(knex, async (trx) => {
         // Only an open (running or paused) session of the caller can be stopped.
         const session = await getSession(trx, context.tenant, context.userId, sessionId);
         if (!session || (session.status !== 'running' && session.status !== 'paused')) {
@@ -1086,12 +1086,13 @@ export class TimeEntryService extends BaseService<any> {
     const actor: TimeSheetLifecycleActor = {
       userId: context.userId,
       viaPrincipalUserId: context.viaPrincipalUserId,
+      approvalPermission: { resource: 'time_entry', action: 'approve' },
       hasPermission: async (permission, trx) =>
         permission === 'approve' && !!context.user && hasApiContextPermission(context, 'time_entry', 'approve', trx),
-      assertSubject: async (rule, subjectUserId, trx) => {
+      assertSubject: async (rule, subjectUserId, trx, options) => {
         try {
           if (rule === 'approveSubject') {
-            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
+            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx, options);
           } else {
             await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
           }
@@ -1109,7 +1110,7 @@ export class TimeEntryService extends BaseService<any> {
         actor,
         entryIds: [entry.entry_id],
         // Kernel mutation authorization for time_entry:approve (managed + not_self_approver + client/closed/key rules).
-        authorizeEntry: async (trx, locked) => {
+        authorizeEntry: async (trx, locked, { allowSelfApproval }) => {
           const decision = await authorizeTimeEntryMutation(trx, {
             tenant: context.tenant,
             user: subjectFromServiceContext(context),
@@ -1118,6 +1119,7 @@ export class TimeEntryService extends BaseService<any> {
             ownerUserId: locked.user_id,
             workItemType: locked.work_item_type,
             workItemId: locked.work_item_id,
+            allowSelfApproval,
           });
           if (!decision.allowed) throw new ForbiddenError('Permission denied: Cannot act on this time entry');
         },
@@ -1528,7 +1530,7 @@ export class TimeEntryService extends BaseService<any> {
       throw new ForbiddenError('Permission denied: Missing user context');
     }
     try {
-      return await knex.transaction(async (trx) => {
+      return await withTransaction(knex, async (trx) => {
         const persisted = await persistTimeEntry(trx, {
           tenant: context.tenant,
           actor: subjectFromServiceContext(context),

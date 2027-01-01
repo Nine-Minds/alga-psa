@@ -177,6 +177,11 @@ export function resolveTimeSheetListSort(sort: string | undefined): { field: str
   return { field, spec };
 }
 
+type StatusRequestPlan = {
+  operation: 'submit' | 'approve' | 'requestChanges';
+  options: { comment?: string; reason?: string; note?: Parameters<typeof runTimeSheetTransition>[0]['note'] };
+};
+
 export class TimeSheetService extends BaseService<any> {
   constructor() {
     super({
@@ -227,6 +232,8 @@ export class TimeSheetService extends BaseService<any> {
   private toApiTimeSheetRow(row: any): any {
     if (!row) return row;
     const out = { ...row };
+    // The legacy column can still exist for rolling upgrades. Details attach history separately.
+    delete out.notes;
     if ('period_start' in out && out.period_start != null) out.period_start = formatDbDate(out.period_start);
     if ('period_end' in out && out.period_end != null) out.period_end = formatDbDate(out.period_end);
     for (const key of ['total_hours', 'billable_hours', 'entry_count'] as const) {
@@ -568,41 +575,45 @@ export class TimeSheetService extends BaseService<any> {
 
 
   async update(id: string, data: UpdateTimeSheetData, context: ServiceContext): Promise<any> {
-    // Lifecycle state is writable only through the transition methods below. Keep this
-    // invariant at the service boundary as well as in the REST schema, before delegation.
-    if (Object.prototype.hasOwnProperty.call(data, 'approval_status')) {
-      throw new ValidationError('approval_status cannot be updated directly');
-    }
-    // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+    // approval_status is derived state: a supplied status is a *request* for a guarded transition, never a
+    // column write. It runs through the same locked engine, permission, subject and self-approval checks as the
+    // dedicated submit / approve / request-changes / reverse routes (see transitionTimeSheet).
+    const { approval_status: requestedStatus, change_reason, detailed_feedback } = data;
+
+    // Time-source seam: a registered non-native source may own this call (in particular, a delegated DRAFT update
+    // may refer to an id that does not exist in the native time_sheets table); native falls through untouched.
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
 
       const { knex } = await this.getKnex();
-      
+      let requestedTransition: StatusRequestPlan | null = null as StatusRequestPlan | null;
+
       await withTransaction(knex, async (trx) => {
         const existing = await this.getSheetForUpdate(trx, id, context);
         if (!existing) {
           throw new NotFoundError('Time sheet not found');
         }
-  
-        // Check permissions
+
+        // PUT keeps its own guard on top of the engine's: another user's sheet needs time_sheet:manage, and an
+        // approved sheet is immutable here except to administrators.
         if (existing.user_id !== context.userId && !await this.canManageTimeSheets(context)) {
           throw new ForbiddenError('Permission denied: Cannot update this time sheet');
         }
-  
-        // Check if approved (prevent modification)
         if (existing.approval_status === 'APPROVED' && !await this.canManageTimeSheets(context)) {
           throw new ConflictError('Cannot modify approved time sheets');
         }
-  
-        // time_sheets has no updated_at column: write only the caller's fields.
-        const updateData = data.notes === undefined ? {} : { notes: data.notes };
-        if (Object.keys(updateData).length > 0) {
-          await this.buildTenantScopedQuery(trx, context)
-            .where({ [this.primaryKey]: id })
-            .update(updateData);
+
+        // An unchanged status is a no-op. A changed one is only a request: the engine (after this transaction
+        // releases the row lock) applies its own permission, subject and self-approval checks.
+        if (requestedStatus !== undefined && requestedStatus !== existing.approval_status) {
+          requestedTransition = this.planStatusRequest(existing.approval_status, requestedStatus, { change_reason, detailed_feedback });
         }
       });
+
+      if (requestedTransition) {
+        const plan: StatusRequestPlan = requestedTransition;
+        await this.transitionTimeSheet(id, plan.operation, context, plan.options);
+      }
 
       // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_UPDATED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
       await publishUnregisteredEventType({
@@ -685,10 +696,10 @@ export class TimeSheetService extends BaseService<any> {
         if (permission === 'approve') return this.canApproveTimeSheets(context, trx);
         return await this.canReverseTimeSheets(context, trx) && await this.canManageTimeSheets(context, trx);
       },
-      assertSubject: async (rule, subjectUserId, trx) => {
+      assertSubject: async (rule, subjectUserId, trx, options) => {
         try {
           if (rule === 'approveSubject') {
-            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
+            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx, options);
           } else {
             await this.assertActsOnBehalf(context, subjectUserId, trx);
           }
@@ -714,6 +725,36 @@ export class TimeSheetService extends BaseService<any> {
       throw new Error('Permission denied: Cannot access other users time sheets');
     }
     await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, ownerUserId, db);
+  }
+
+  /**
+   * Map a status requested through the generic update onto the lifecycle operation that performs it, with the
+   * same history the dedicated routes write. Reversing an approval is never a status request (it has its own
+   * route and permission); requests no operation can satisfy are refused as conflicts.
+   */
+  private planStatusRequest(
+    current: string,
+    requested: string,
+    input: { change_reason?: string; detailed_feedback?: string },
+  ): StatusRequestPlan {
+    if (requested === 'SUBMITTED') {
+      return { operation: 'submit', options: {} };
+    }
+    if (requested === 'APPROVED') {
+      return { operation: 'approve', options: {} };
+    }
+    if (requested === 'CHANGES_REQUESTED') {
+      const reason = input.change_reason?.trim();
+      if (!reason) throw new ValidationError('change_reason is required to request changes');
+      return {
+        operation: 'requestChanges',
+        options: {
+          comment: `Changes requested: ${reason}${input.detailed_feedback ? `\n\nDetails: ${input.detailed_feedback}` : ''}`,
+          note: { kind: 'request_changes', note: reason, detail: input.detailed_feedback ?? null },
+        },
+      };
+    }
+    throw new ConflictError(`Cannot transition time sheet from ${current} to ${requested}`);
   }
 
   /** Run a lifecycle operation through the shared row-locked engine, mapping its failures to HTTP errors. */

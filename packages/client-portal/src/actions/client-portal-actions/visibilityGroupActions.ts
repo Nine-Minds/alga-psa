@@ -1,7 +1,16 @@
 'use server';
 
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { auditLog, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { isContactGroupInUse, readContactGroupUsage, removeContactGroup, type ContactGroupUsage } from '@alga-psa/core/server';
+import {
+  addContactsToGroup,
+  countMembersForGroups,
+  isContactGroupMembershipError,
+  listGroupsForContacts,
+  removeContactFromGroup,
+} from '@alga-psa/shared/models/contactGroupMembership';
 import { revalidatePath } from 'next/cache';
 import type { IBoard, IUserWithRoles } from '@alga-psa/types';
 import { z } from 'zod';
@@ -19,14 +28,16 @@ const visibilityGroupSchema = z.object({
   ticketScope: z.enum(['client', 'contact']).default('client'),
   assetScope: z.enum(['client', 'contact']).default('client'),
   projectScope: z.enum(['client', 'contact']).default('client'),
+  serviceRequestScope: z.enum(['client', 'contact', 'group']).default('contact'),
   boardIds: z.array(z.string().guid()).default([]),
+  limitsPortalVisibility: z.boolean().default(true),
   clientId: z.string().guid().optional(),
   contactId: z.string().guid().optional()
 });
 
-const visibilityAssignmentSchema = z.object({
+const visibilityMemberSchema = z.object({
   contactId: z.string().guid(),
-  groupId: z.string().guid().nullable()
+  groupId: z.string().guid()
 });
 
 const visibilityGroupIdSchema = z.object({
@@ -45,6 +56,8 @@ type VisibilityGroup = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  limits_portal_visibility: boolean;
+  service_request_scope: 'client' | 'contact' | 'group';
   board_ids: string[];
   board_count: number;
   assigned_contact_count: number;
@@ -61,21 +74,39 @@ type VisibilityContact = {
   full_name: string;
   email: string | null;
   is_client_admin: boolean | null;
-  portal_visibility_group_id: string | null;
+  group_ids: string[];
+};
+
+/** What deleting a group touches. Client portal users get a count of forms, never their names. */
+export type VisibilityGroupDeleteImpact = {
+  limitsPortalVisibility: boolean;
+  /** Whose service requests the group shares with its members; 'contact' shares nobody's. */
+  serviceRequestScope: 'client' | 'contact' | 'group';
+  members: Array<{ contact_name_id: string; full_name: string }>;
+  /** Members outside a staff user's contact scope; always 0 for a client portal admin. */
+  hiddenMemberCount: number;
+  serviceRequestCount: number;
+  /** Tickets shared with the group. */
+  ticketCount: number;
+  /** New tickets of the client start with this group; after the delete they start without one. */
+  isClientDefault: boolean;
 };
 
 export type DeleteClientPortalVisibilityGroupResult =
   | { ok: true }
-  | {
-      ok: false;
-      code: 'ASSIGNED_TO_CONTACTS' | 'NOT_FOUND';
-    };
+  | { ok: false; code: 'NOT_FOUND' }
+  | { ok: false; code: 'CONFIRMATION_REQUIRED'; impact: VisibilityGroupDeleteImpact };
 
 type ClientPortalVisibilityGroupActionError = ActionMessageError | ActionPermissionError;
 
 function visibilityGroupActionErrorFrom(error: unknown): ClientPortalVisibilityGroupActionError | null {
   if (error instanceof z.ZodError) {
-    return actionError('Please check the visibility group details and try again.', 'client-portal:errors.visibilityGroups.checkDetails');
+    return actionError('Please check the contact group details and try again.', 'client-portal:errors.visibilityGroups.checkDetails');
+  }
+  if (isContactGroupMembershipError(error)) {
+    return error.code === 'GROUP_NOT_FOUND'
+      ? actionError('Contact group not found. It may have been deleted. Please refresh and try again.', 'client-portal:errors.visibilityGroups.groupNotFound')
+      : actionError('Contact not found. It may have been deleted. Please refresh and try again.', 'client-portal:errors.visibilityGroups.contactNotFound');
   }
 
   if (error instanceof Error) {
@@ -89,13 +120,13 @@ function visibilityGroupActionErrorFrom(error: unknown): ClientPortalVisibilityG
       case 'Contact not found':
         return actionError('Contact not found. It may have been deleted. Please refresh and try again.', 'client-portal:errors.visibilityGroups.contactNotFound');
       case 'Cannot manage visibility groups for another client':
-        return permissionError('Permission denied: Cannot manage visibility groups for another client', 'client-portal:errors.visibilityGroups.otherClient');
+        return permissionError('Permission denied: Cannot manage contact groups for another client', 'client-portal:errors.visibilityGroups.otherClient');
       case 'A target client or contact is required':
-        return actionError('Select a client or contact before managing visibility groups.', 'client-portal:errors.visibilityGroups.selectClientOrContact');
+        return actionError('Select a client or contact before managing contact groups.', 'client-portal:errors.visibilityGroups.selectClientOrContact');
       case 'Visibility group not found':
-        return actionError('Visibility group not found. It may have been deleted. Please refresh and try again.', 'client-portal:errors.visibilityGroups.groupNotFound');
+        return actionError('Contact group not found. It may have been deleted. Please refresh and try again.', 'client-portal:errors.visibilityGroups.groupNotFound');
       case 'Assigned visibility group is invalid for this contact':
-        return actionError('The selected visibility group is not valid for this contact. Please refresh and try again.', 'client-portal:errors.visibilityGroups.groupNotValidForContact');
+        return actionError('The selected contact group is not valid for this contact. Please refresh and try again.', 'client-portal:errors.visibilityGroups.groupNotValidForContact');
     }
   }
 
@@ -103,23 +134,23 @@ function visibilityGroupActionErrorFrom(error: unknown): ClientPortalVisibilityG
   if (dbError?.code === '23502') {
     return dbError.column
       ? actionError(
-          `Missing required visibility group field: ${dbError.column}.`,
+          `Missing required contact group field: ${dbError.column}.`,
           'client-portal:errors.visibilityGroups.missingFieldNamed',
           { field: dbError.column },
         )
       : actionError(
-          'Missing required visibility group field.',
+          'Missing required contact group field.',
           'client-portal:errors.visibilityGroups.missingField',
         );
   }
   if (dbError?.code === '23503') {
-    return actionError('One of the selected visibility group records is no longer valid. Please refresh and try again.', 'client-portal:errors.visibilityGroups.recordInvalid');
+    return actionError('One of the selected contact group records is no longer valid. Please refresh and try again.', 'client-portal:errors.visibilityGroups.recordInvalid');
   }
   if (dbError?.code === '23505') {
-    return actionError('A visibility group with these details already exists for this client.', 'client-portal:errors.visibilityGroups.duplicate');
+    return actionError('A contact group with these details already exists for this client.', 'client-portal:errors.visibilityGroups.duplicate');
   }
   if (dbError?.code === '23514' || dbError?.code === '22P02') {
-    return actionError('Invalid visibility group data provided. Please check the group details and selected boards.', 'client-portal:errors.visibilityGroups.invalidData');
+    return actionError('Invalid contact group data provided. Please check the group details and selected boards.', 'client-portal:errors.visibilityGroups.invalidData');
   }
 
   return null;
@@ -262,6 +293,11 @@ async function resolveManagementScope(
     throw new Error('A target client or contact is required');
   }
 
+  const scope = await createClientScopeContext(trx, tenant, user);
+  if (!(await scope.permits('client', scopeClientId))) {
+    throw new Error('Cannot manage visibility groups for another client');
+  }
+
   return { clientId: scopeClientId };
 }
 
@@ -281,7 +317,7 @@ export const getClientPortalVisibilityGroups = withAuth(async (
         .where({
           client_id: clientId
         })
-        .select('group_id', 'client_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope')
+        .select('group_id', 'client_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility', 'service_request_scope')
         .orderBy('name');
 
       const boardCounts = groups.length
@@ -292,19 +328,12 @@ export const getClientPortalVisibilityGroups = withAuth(async (
           .groupBy('group_id')
         : [];
 
-      const assignmentCounts = groups.length
-        ? await tenantDb(trx, tenant).table('contacts')
-          .whereIn('portal_visibility_group_id', groups.map((group) => group.group_id))
-          .select('portal_visibility_group_id')
-          .count('contact_name_id as assigned_contact_count')
-          .groupBy('portal_visibility_group_id')
-        : [];
+      const memberCounts = await countMembersForGroups(trx, tenant, {
+        clientId,
+        groupIds: groups.map((group) => group.group_id)
+      });
 
       const boardCountRows = boardCounts as Array<{ group_id: string; board_count: string | number }>;
-      const assignmentCountRows = assignmentCounts as Array<{
-        portal_visibility_group_id: string | null;
-        assigned_contact_count: string | number;
-      }>;
 
       const boardCountMap = new Map<string, number>(
         boardCountRows.map((row) => [
@@ -312,18 +341,12 @@ export const getClientPortalVisibilityGroups = withAuth(async (
           toInt(row.board_count)
         ])
       );
-      const assignmentCountMap = new Map<string, number>(
-        assignmentCountRows.map((row) => [
-          String(row.portal_visibility_group_id),
-          toInt(row.assigned_contact_count)
-        ])
-      );
 
       return groups.map((group) => ({
         ...group,
         board_ids: [],
         board_count: boardCountMap.get(group.group_id) || 0,
-        assigned_contact_count: assignmentCountMap.get(group.group_id) || 0
+        assigned_contact_count: memberCounts.get(group.group_id) || 0
       }));
     });
   } catch (error) {
@@ -375,12 +398,7 @@ export const getClientPortalVisibilityGroup = withAuth(async (
         .count('* as board_count')
         .first();
 
-      const assignmentCountRows = await tenantDb(trx, tenant).table('contacts')
-        .where({
-          portal_visibility_group_id: groupId
-        })
-        .count('* as assigned_contact_count')
-        .first();
+      const memberCounts = await countMembersForGroups(trx, tenant, { clientId, groupIds: [groupId] });
 
       return {
         ...group,
@@ -388,7 +406,7 @@ export const getClientPortalVisibilityGroup = withAuth(async (
           .map((board) => board.board_id)
           .filter((boardId): boardId is string => Boolean(boardId)),
         board_count: Number(boardCountRows?.board_count || 0),
-        assigned_contact_count: Number(assignmentCountRows?.assigned_contact_count || 0),
+        assigned_contact_count: memberCounts.get(groupId) || 0,
         boards: boardRows
       };
     });
@@ -415,7 +433,7 @@ export const getClientPortalVisibilityGroupBoards = withAuth(async (
 
       return tenantDb(trx, tenant).table('boards')
         .where('is_inactive', false)
-        .select('board_id', 'board_name');
+        .select('board_id', 'board_name', 'client_portal_visible');
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
@@ -437,12 +455,17 @@ export const getClientPortalVisibilityContacts = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const { clientId } = await resolveManagementScope(trx, tenant, currentUser, targetClientId);
 
-      return tenantDb(trx, tenant).table('contacts')
+      const contacts: Array<Omit<VisibilityContact, 'group_ids'>> = await tenantDb(trx, tenant).table('contacts')
         .where({
           client_id: clientId
         })
-        .select('contact_name_id', 'full_name', 'email', 'is_client_admin', 'portal_visibility_group_id')
+        .select('contact_name_id', 'full_name', 'email', 'is_client_admin')
         .orderBy('full_name');
+      const groups = await listGroupsForContacts(trx, tenant, contacts.map(({ contact_name_id }) => ({ contact_name_id, client_id: clientId })));
+      return contacts.map((contact) => ({
+        ...contact,
+        group_ids: (groups.get(contact.contact_name_id) ?? []).map((group) => group.group_id)
+      }));
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
@@ -471,7 +494,7 @@ export const createClientPortalVisibilityGroup = withAuth(async (
         payload.contactId
       );
 
-      const boardIds = uniqueItems(payload.boardIds);
+      const boardIds = payload.limitsPortalVisibility ? uniqueItems(payload.boardIds) : [];
       await ensureBoardsAreActiveInTenant(trx, tenant, boardIds);
 
       const [group] = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
@@ -482,12 +505,14 @@ export const createClientPortalVisibilityGroup = withAuth(async (
           description: payload.description,
           ticket_scope: payload.ticketScope,
           asset_scope: payload.assetScope,
-          project_scope: payload.projectScope
+          project_scope: payload.projectScope,
+          limits_portal_visibility: payload.limitsPortalVisibility,
+          service_request_scope: payload.serviceRequestScope
         })
         .returning('group_id');
 
       if (!group?.group_id) {
-        throw new Error('Visibility group insert completed without returning a group ID.');
+        throw new Error('Contact group insert completed without returning a group ID.');
       }
 
       if (boardIds.length > 0) {
@@ -499,7 +524,7 @@ export const createClientPortalVisibilityGroup = withAuth(async (
           })));
       }
 
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
 
       return { group_id: group.group_id };
     });
@@ -529,14 +554,20 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const { clientId } = await resolveManagementScope(trx, tenant, currentUser);
       const boardIds = uniqueItems(payload.boardIds);
-      await ensureBoardsAreActiveOrAlreadyAssignedToGroup(trx, tenant, groupId, boardIds);
 
       const existing = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
         .where({ group_id: groupId, client_id: clientId })
-        .first('group_id');
+        .first('group_id', 'limits_portal_visibility');
 
       if (!existing) {
         throw new Error('Visibility group not found');
+      }
+
+      // Boards and scopes of a group that does not limit are left stored, so
+      // switching the limit back on restores them.
+      const limits = input.limitsPortalVisibility ?? existing.limits_portal_visibility !== false;
+      if (limits) {
+        await ensureBoardsAreActiveOrAlreadyAssignedToGroup(trx, tenant, groupId, boardIds);
       }
 
       await tenantDb(trx, tenant).table('client_portal_visibility_groups')
@@ -544,19 +575,24 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
         .update({
           name: payload.name,
           description: payload.description,
-          ...(input.ticketScope !== undefined ? { ticket_scope: payload.ticketScope } : {}),
+          ...(input.limitsPortalVisibility !== undefined ? { limits_portal_visibility: input.limitsPortalVisibility } : {}),
+          ...(limits && input.ticketScope !== undefined ? { ticket_scope: payload.ticketScope } : {}),
           // Omitted scopes are left alone: the schema default must not reset a
           // stored 'contact' scope when an older caller saves without them.
-          ...(input.assetScope !== undefined ? { asset_scope: payload.assetScope } : {}),
-          ...(input.projectScope !== undefined ? { project_scope: payload.projectScope } : {}),
+          ...(limits && input.assetScope !== undefined ? { asset_scope: payload.assetScope } : {}),
+          ...(limits && input.projectScope !== undefined ? { project_scope: payload.projectScope } : {}),
+          // Service requests are shared whether or not the group limits the portal.
+          ...(input.serviceRequestScope !== undefined ? { service_request_scope: payload.serviceRequestScope } : {}),
           updated_at: new Date().toISOString()
         });
 
-      await tenantDb(trx, tenant).table('client_portal_visibility_group_boards')
-        .where({ group_id: groupId })
-        .delete();
+      if (limits) {
+        await tenantDb(trx, tenant).table('client_portal_visibility_group_boards')
+          .where({ group_id: groupId })
+          .delete();
+      }
 
-      if (boardIds.length > 0) {
+      if (limits && boardIds.length > 0) {
         await tenantDb(trx, tenant).table('client_portal_visibility_group_boards')
           .insert(boardIds.map((boardId) => ({
             tenant,
@@ -565,7 +601,70 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
           })));
       }
 
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
+    });
+  } catch (error) {
+    const expected = visibilityGroupActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});
+
+/** The group's client: a portal admin's own, or the one the group belongs to for staff allowed to manage it. */
+async function findManagedGroup(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  groupId: string
+): Promise<{ client_id: string; name: string } | null> {
+  const group = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
+    .where({ group_id: groupId })
+    .first('client_id', 'name');
+  const isPortalUser = user.user_type === 'client';
+  if (!group && !isPortalUser) return null;
+  const { clientId } = await resolveManagementScope(trx, tenant, user, isPortalUser ? undefined : group.client_id);
+  return group?.client_id === clientId ? group : null;
+}
+
+async function readDeleteUsage(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  groupId: string
+): Promise<ContactGroupUsage | null> {
+  const narrowMembers = user.user_type === 'client'
+    ? undefined
+    : (await (await createClientScopeContext(trx, tenant, user)).narrowing('contact')).apply;
+  return readContactGroupUsage(trx, { tenant, groupId, narrowMembers });
+}
+
+function toDeleteImpact(usage: ContactGroupUsage): VisibilityGroupDeleteImpact {
+  return {
+    limitsPortalVisibility: usage.limitsPortalVisibility,
+    serviceRequestScope: usage.serviceRequestScope,
+    members: usage.members.map(({ contact_name_id, full_name }) => ({ contact_name_id, full_name })),
+    hiddenMemberCount: usage.hiddenMemberCount,
+    serviceRequestCount: usage.serviceRequests.length,
+    ticketCount: usage.ticketCount,
+    isClientDefault: usage.isClientDefault,
+  };
+}
+
+export const getClientPortalVisibilityGroupDeleteImpact = withAuth(async (
+  currentUser: IUserWithRoles,
+  { tenant }: { tenant: string },
+  groupId: string
+): Promise<VisibilityGroupDeleteImpact | null | ClientPortalVisibilityGroupActionError> => {
+  try {
+    visibilityGroupIdSchema.parse({ groupId });
+    const { knex } = await createTenantKnex();
+
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      if (!await findManagedGroup(trx, tenant, currentUser, groupId)) return null;
+      const usage = await readDeleteUsage(trx, tenant, currentUser, groupId);
+      return usage && toDeleteImpact(usage);
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
@@ -579,44 +678,46 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
 export const deleteClientPortalVisibilityGroup = withAuth(async (
   currentUser: IUserWithRoles,
   { tenant }: { tenant: string },
-  groupId: string
+  groupId: string,
+  options: { confirmed?: boolean } = {}
 ): Promise<DeleteClientPortalVisibilityGroupResult | ClientPortalVisibilityGroupActionError> => {
   try {
     visibilityGroupIdSchema.parse({ groupId });
     const { knex } = await createTenantKnex();
 
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const { clientId } = await resolveManagementScope(trx, tenant, currentUser);
-
-      const existing = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
-        .where({ client_id: clientId, group_id: groupId })
-        .first();
-
-      if (!existing) {
+    return await withTransaction(knex, async (trx: Knex.Transaction): Promise<DeleteClientPortalVisibilityGroupResult> => {
+      const group = await findManagedGroup(trx, tenant, currentUser, groupId);
+      if (!group) {
         return { ok: false, code: 'NOT_FOUND' };
       }
 
-      const assignedCount = await tenantDb(trx, tenant).table('contacts')
-        .where({
-          client_id: clientId,
-          portal_visibility_group_id: groupId
-        })
-        .count('contact_name_id as count')
-        .first();
-
-      if (toInt(assignedCount?.count) > 0) {
-        return { ok: false, code: 'ASSIGNED_TO_CONTACTS' };
+      if (options.confirmed !== true) {
+        const usage = await readDeleteUsage(trx, tenant, currentUser, groupId);
+        if (usage && isContactGroupInUse(usage)) {
+          return { ok: false, code: 'CONFIRMATION_REQUIRED', impact: toDeleteImpact(usage) };
+        }
       }
 
-      await tenantDb(trx, tenant).table('client_portal_visibility_group_boards')
-        .where({ group_id: groupId })
-        .delete();
+      const removed = await removeContactGroup(trx, { tenant, groupId });
+      if (!removed) {
+        return { ok: false, code: 'NOT_FOUND' };
+      }
+      await auditLog(trx, {
+        tenant,
+        userId: currentUser.user_id,
+        operation: 'contact_group_deleted',
+        tableName: 'client_portal_visibility_groups',
+        recordId: groupId,
+        changedData: {
+          removed_contact_ids: removed.contactIds,
+          service_request_definition_ids: removed.serviceRequestDefinitionIds,
+          cleared_ticket_count: removed.clearedTicketCount,
+          was_client_default: removed.wasClientDefault,
+        },
+        details: { group_name: group.name, client_id: group.client_id },
+      });
 
-      await tenantDb(trx, tenant).table('client_portal_visibility_groups')
-        .where({ group_id: groupId })
-        .delete();
-
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
       return { ok: true };
     });
   } catch (error) {
@@ -628,49 +729,27 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
   }
 });
 
-export const assignClientPortalVisibilityGroupToContact = withAuth(async (
-  currentUser: IUserWithRoles,
-  { tenant }: { tenant: string },
-  input: z.infer<typeof visibilityAssignmentSchema>
-): Promise<void | ClientPortalVisibilityGroupActionError> => {
+/** Adds or removes one member. Group and contact must both belong to the client the caller manages. */
+async function changeGroupMember(
+  user: IUserWithRoles,
+  tenant: string,
+  input: z.infer<typeof visibilityMemberSchema>,
+  change: (trx: Knex.Transaction, member: z.infer<typeof visibilityMemberSchema>) => Promise<unknown>
+): Promise<void | ClientPortalVisibilityGroupActionError> {
   try {
-    const { contactId, groupId } = visibilityAssignmentSchema.parse(input);
+    const member = visibilityMemberSchema.parse(input);
     const { knex } = await createTenantKnex();
 
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const contact = await tenantDb(trx, tenant).table('contacts')
-        .where({
-          contact_name_id: contactId
-        })
-        .first('client_id');
-
-      if (!contact?.client_id) {
-        throw new Error('Contact not found');
+    await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const { clientId } = await resolveManagementScope(trx, tenant, user, undefined, member.contactId);
+      const group = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
+        .where({ group_id: member.groupId, client_id: clientId })
+        .first('group_id');
+      if (!group) {
+        throw new Error('Assigned visibility group is invalid for this contact');
       }
-
-      const { clientId } = await resolveManagementScope(trx, tenant, currentUser, contact.client_id, contactId);
-
-      if (groupId) {
-        const group = await tenantDb(trx, tenant).table('client_portal_visibility_groups')
-          .where({
-            group_id: groupId,
-            client_id: clientId
-          })
-          .first('group_id');
-
-        if (!group) {
-          throw new Error('Assigned visibility group is invalid for this contact');
-        }
-      }
-
-      await tenantDb(trx, tenant).table('contacts')
-        .where({ contact_name_id: contactId })
-        .update({
-          portal_visibility_group_id: groupId,
-          updated_at: new Date().toISOString()
-        });
-
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      await change(trx, member);
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
@@ -679,4 +758,20 @@ export const assignClientPortalVisibilityGroupToContact = withAuth(async (
     }
     throw error;
   }
-});
+}
+
+export const addClientPortalVisibilityGroupMember = withAuth(async (
+  currentUser: IUserWithRoles,
+  { tenant }: { tenant: string },
+  input: { groupId: string; contactId: string }
+): Promise<void | ClientPortalVisibilityGroupActionError> =>
+  changeGroupMember(currentUser, tenant, input, (trx, { groupId, contactId }) =>
+    addContactsToGroup(trx, tenant, { groupId, contactIds: [contactId], createdBy: currentUser.user_id })));
+
+export const removeClientPortalVisibilityGroupMember = withAuth(async (
+  currentUser: IUserWithRoles,
+  { tenant }: { tenant: string },
+  input: { groupId: string; contactId: string }
+): Promise<void | ClientPortalVisibilityGroupActionError> =>
+  changeGroupMember(currentUser, tenant, input, (trx, { groupId, contactId }) =>
+    removeContactFromGroup(trx, tenant, { groupId, contactId })));

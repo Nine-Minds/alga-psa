@@ -19,7 +19,7 @@ const flag = vi.fn<(name?: string) => Promise<boolean | FeatureFlagEvaluation>>(
 
 /** co-managed and co-managed-seat carry no release flag: the only flag the gate ever reads is ticket-conversations'. */
 const onlyTicketConversationsAskedTheFlag = () =>
-  expect(flag.mock.calls.every(([name]) => name === 'release-v2-0-feature')).toBe(true);
+  expect(flag.mock.calls.every(([name]) => name === 'ticket-conversations')).toBe(true);
 
 describe('server/client agreement through the bootstrap', () => {
   afterEach(() => {
@@ -173,7 +173,7 @@ describe('server/client agreement through the bootstrap', () => {
       const bootstrap = await resolveCapabilityBootstrap('internal');
       expect(resolveClientCapability({ capability: TC, bootstrap })).toMatchObject({ enabled: false, admitted: false });
       expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: true, admitted: true });
-      expect(bootstrap).not.toHaveProperty('release-v2-0-feature');
+      expect(bootstrap).not.toHaveProperty('ticket-conversations');
     });
 
     it('one failing key never drops the other', async () => {

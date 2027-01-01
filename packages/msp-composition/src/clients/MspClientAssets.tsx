@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry } from '@alga-psa/types';
+import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry, ColumnDefinition } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { BentoStat, BentoTile, BENTO_TONE_TEXT, type BentoTone } from '@alga-psa/ui/components/bento';
 import { getClientMaintenanceSummary, listAssets } from '@alga-psa/assets/actions/assetActions';
 import { unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErrors';
@@ -11,9 +12,13 @@ import { loadAssetDetailDrawerData } from '@alga-psa/assets/actions/assetDrawerA
 import { getAssetTypes } from '@alga-psa/assets/actions/assetTypeRegistryActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { AlertTriangle } from 'lucide-react';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { QuickAddAsset } from '@alga-psa/assets/components/QuickAddAsset';
 import { StartAuditDialog } from '@alga-psa/assets/components/audits/StartAuditDialog';
 import { useAssetAuditCapability } from '@alga-psa/assets/components/audits/auditClient';
@@ -30,6 +35,7 @@ import {
 import { AssetDetailDrawerClient } from '@alga-psa/assets/components/AssetDetailDrawerClient';
 import { ClientStockPoolsSection } from '@alga-psa/inventory/components/ClientStockPoolsSection';
 import { useAssetStatusRegistry } from '@alga-psa/assets/components/shared/useAssetStatusOptions';
+import { assetTypeLabel } from '@alga-psa/assets/components/shared/useAssetTypeOptions';
 import {
   ASSET_DRAWER_TABS,
   type AssetDrawerTab,
@@ -37,6 +43,7 @@ import {
   type AssetDrawerServerData,
 } from '@alga-psa/assets/components/AssetDetailDrawer.types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { CheckoutHolderChip } from '@alga-psa/assets/components/checkouts/CheckoutHolderChip';
 
@@ -46,6 +53,7 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: tAssets } = useTranslation('msp/assets');
   // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
@@ -55,7 +63,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   // gated up front on asset:update, not hidden after a refusal.
   const { canUpdate: canStartAudit } = useAssetAuditCapability();
   const [isStartAuditOpen, setIsStartAuditOpen] = useState(false);
-  const assetTypeOptions: SelectOption[] = [
+  const assetTypeOptions = [
     { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }) },
     { value: 'workstation', label: t('clientTabs.assets.types.workstation', { defaultValue: 'Workstation' }) },
     { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network device' }) },
@@ -65,7 +73,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   ];
   const [summary, setSummary] = useState<ClientMaintenanceSummary | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [selectedType, setSelectedType] = useState<string>('all');
   const [assetTypeEntries, setAssetTypeEntries] = useState<AssetTypeRegistryEntry[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   // F074: Assets | Groups — two views over the same client inventory. The
@@ -82,9 +89,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const [loadError, setLoadError] = useState(false);
   // F021: the Coverage cell reads a custom status as its label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
 
   // Drawer state
   const [drawerAssetId, setDrawerAssetId] = useState<string | null>(null);
@@ -94,12 +99,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const lastRequestIdRef = useRef<number>(0);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   // F311: tenant registry powers custom-type labels/icons and filter options.
   useEffect(() => {
@@ -122,12 +121,27 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     };
   }, []);
 
-  const typeFilterOptions: SelectOption[] = [
+  const typeFilterOptions = [
     ...assetTypeOptions,
     ...(assetTypeEntries ?? [])
       .filter((entry) => !entry.is_builtin)
       .map((entry) => ({ value: entry.slug, label: entry.name })),
   ];
+
+  const list = useListController({
+    id: 'client-assets',
+    filters: [
+      selectFilter({
+        key: 'type',
+        name: t('clientTabs.assets.columns.type', { defaultValue: 'Type' }),
+        options: typeFilterOptions,
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'assets.' },
+  });
+  const { page: currentPage, pageSize, values: { type: selectedType } } = list.query;
 
   // Drawer data loading
   const loadDrawerData = useCallback(async (assetId: string, tab: AssetDrawerTab) => {
@@ -246,10 +260,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     if (view === 'groups') void loadGroups();
   }, [view, loadGroups]);
 
-  const groupColumns = [
+  const groupColumns: ColumnDefinition<AssetGroup>[] = [
     {
       title: t('clientTabs.assets.groups.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, row: AssetGroup) => (
         <span
           id={`client-asset-group-row-${row.group_id}`}
@@ -262,6 +277,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.kind', { defaultValue: 'Kind' }),
       dataIndex: 'kind',
+      kind: 'text',
+      keep: 1,
       render: (value: string) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">
           {t(`clientTabs.assets.groups.kinds.${value}`, { defaultValue: value })}
@@ -271,6 +288,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location_name',
+      kind: 'text',
+      keep: 4,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
       )
@@ -278,6 +297,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.members', { defaultValue: 'Members' }),
       dataIndex: 'member_count',
+      kind: 'number',
+      keep: 2,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
       )
@@ -285,41 +306,47 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.people', { defaultValue: 'People' }),
       dataIndex: 'people_count',
+      kind: 'number',
+      keep: 3,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
       )
     }
   ];
 
-  const columns = [
+  const columns: ColumnDefinition<Asset>[] = [
         {
       title: t('clientTabs.assets.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: Asset) => (
         <div className="min-w-0">
           <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{value}</span>
-          <AssetIdentityMeta asset={record} />
+          <AssetIdentityMeta asset={record} typeLabel={assetTypeLabel(tAssets, record.asset_type, assetTypeEntries)} />
         </div>
       )
     },
     {
       title: t('clientTabs.assets.columns.agent', { defaultValue: 'Agent' }),
       dataIndex: 'agent_status',
+      kind: 'status',
+      keep: 1,
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
     },
     {
       title: t('clientTabs.assets.columns.patching', { defaultValue: 'Patching' }),
       dataIndex: 'patching',
+      kind: 'status',
+      keep: 4,
       render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
     },
-        // Column order is admission priority at narrow widths (computeColumnFit):
-    // Status and Warranty End — what a tech or refresh pitch opens this view
-    // for — outrank Serial/Location/Purchase Date. The old "Details" column
-    // rendered "No details available" for most rows and is gone; specs live in
-    // the asset drawer.
+    // The old "Details" column rendered "No details available" for most rows and
+    // is gone; specs live in the asset drawer.
         {
       title: t('clientTabs.assets.columns.coverage', { defaultValue: 'Coverage' }),
       dataIndex: 'warranty_end_date',
+      kind: 'status',
+      keep: 3,
       render: (_: unknown, record: Asset) => (
         <AssetCoverageCell asset={record} now={Date.now()} statuses={assetStatuses} />
       )
@@ -332,6 +359,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         ? t('clientTabs.assets.columns.heldBy', { defaultValue: 'Held by' })
         : t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
       dataIndex: 'contact_name',
+      kind: 'person',
+      keep: 2,
       render: (value: string | null, record: Asset) =>
         assetCheckoutFlag && record.holder_kind && record.holder_id ? (
           // The chip is itself a link/drawer trigger; keep it from also opening the row's asset drawer.
@@ -353,6 +382,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         {
       title: t('clientTabs.assets.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location',
+      kind: 'text',
+      keep: 5,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
       )
@@ -362,9 +393,9 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-block">
           <Spinner size="lg" />
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-lg font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.loading', { defaultValue: 'Loading assets...' })}</p>
             <p className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('clientTabs.assets.loadingHint', { defaultValue: 'Please wait while we fetch your data' })}</p>
           </div>
@@ -376,7 +407,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   if (loadError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-field">
           <AlertTriangle className="h-8 w-8 text-red-500 mx-auto" />
           <p className="text-sm text-gray-700 dark:text-[rgb(var(--color-text-700))]">
             {t('clientTabs.assets.loadError', { defaultValue: 'Unable to load assets right now.' })}
@@ -399,13 +430,13 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         : 'bad';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {/* One BentoTile with the shared stat treatment, matching the asset detail
           hero and the client command centre. The previous cards were bespoke —
           per-card gradients, decorative blur circles, ring shadows and hover
           scaling — and matched nothing else in the app. */}
       <BentoTile id="client-assets-summary">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-block">
           <BentoStat
             value={summary?.total_assets ?? 0}
             label={t('clientTabs.assets.summary.totalAssets', { defaultValue: 'Total assets' })}
@@ -434,64 +465,59 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       </BentoTile>
 
       {/* Actions and Filters - Improved layout */}
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex-1 max-w-xs">
-            <label className="block text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-700))] mb-2">
-              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by type' })}
-            </label>
-            <CustomSelect
-              options={typeFilterOptions}
-              value={selectedType}
-              onValueChange={setSelectedType}
-              placeholder={t('clientTabs.assets.typePlaceholder', { defaultValue: 'All asset types...' })}
-            />
-          </div>
-          <div className="flex items-end gap-2">
-            {canStartAudit ? (
-              <Button
-                id="client-assets-start-audit-button"
-                variant="outline"
-                onClick={() => setIsStartAuditOpen(true)}
-              >
-                {t('clientTabs.assets.startAudit', { defaultValue: 'Start audit' })}
-              </Button>
-            ) : null}
-            <QuickAddAsset
-              clientId={clientId}
-              onAssetAdded={handleAssetAdded}
-            />
-          </div>
-        </div>
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+        <ListFilterToolbar
+          controller={list}
+          end={
+            <>
+              {canStartAudit ? (
+                <Button
+                  id="client-assets-start-audit-button"
+                  variant="outline"
+                  onClick={() => setIsStartAuditOpen(true)}
+                >
+                  {t('clientTabs.assets.startAudit', { defaultValue: 'Start audit' })}
+                </Button>
+              ) : null}
+              <QuickAddAsset
+                clientId={clientId}
+                onAssetAdded={handleAssetAdded}
+              />
+            </>
+          }
+        />
       </div>
 
       {/* Assets Table - Enhanced container */}
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]">
+      <ListCard className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none">
+        <div className="flex items-center justify-between gap-field px-tile-x py-list-row border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]" data-list-toolbar>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
-          <div id="client-assets-view-toggle" className="flex items-center gap-1">
-            <Button
-              id="client-assets-view-assets"
-              variant={view === 'assets' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('assets')}
-            >
-              {t('clientTabs.assets.views.assets', { defaultValue: 'Assets' })}
-            </Button>
-            <Button
-              id="client-assets-view-groups"
-              variant={view === 'groups' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('groups')}
-            >
-              {t('clientTabs.assets.views.groups', { defaultValue: 'Groups' })}
-            </Button>
+          <div id="client-assets-view-toggle" className="flex items-center gap-toolbar">
+            <ViewSwitcher
+              currentView={view}
+              onChange={setView}
+              options={[
+                {
+                  value: 'assets',
+                  label: t('clientTabs.assets.views.assets', { defaultValue: 'Assets' }),
+                  id: 'client-assets-view-assets',
+                },
+                {
+                  value: 'groups',
+                  label: t('clientTabs.assets.views.groups', { defaultValue: 'Groups' }),
+                  id: 'client-assets-view-groups',
+                },
+              ]}
+            />
             {view === 'groups' ? (
-              <Button id="client-assets-new-group" size="sm" onClick={() => setIsNewGroupOpen(true)}>
-                {t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-              </Button>
+              <CreateButton
+                id="client-assets-new-group"
+                size="sm"
+                onClick={() => setIsNewGroupOpen(true)}
+                label={t('clientTabs.assets.groups.addGroup', { defaultValue: 'Add group' })}
+              />
             ) : null}
           </div>
         </div>
@@ -501,12 +527,9 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
             data={assets}
             columns={columns}
             pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
+            {...list.paging}
             onRowClick={(asset: Asset) => openDrawerForAsset(asset)}
             totalItems={totalItems}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
           />
         ) : (
           <DataTable
@@ -517,7 +540,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
             onRowClick={(group: AssetGroup) => setOpenGroupId(group.group_id)}
           />
         )}
-      </div>
+      </ListCard>
 
       <ClientStockPoolsSection clientId={clientId} />
 
@@ -546,7 +569,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         title={t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="client-assets-new-group-cancel" variant="secondary" onClick={() => setIsNewGroupOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -569,7 +592,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="client-assets-new-group-name">
               {t('clientTabs.assets.groups.name', { defaultValue: 'Name' })}
               <Input
@@ -590,7 +613,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
                   { value: 'bundle', label: t('clientTabs.assets.groups.kinds.bundle', { defaultValue: 'Bundle' }) },
                   { value: 'shared_workspace', label: t('clientTabs.assets.groups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                 ]}
-                className="mt-1"
+                className="mt-label"
               />
             </div>
           </div>

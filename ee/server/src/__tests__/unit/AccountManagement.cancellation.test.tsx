@@ -3,6 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountManagement from '../../components/settings/account/AccountManagement';
+import { TIER_FEATURES, TIER_FEATURE_MAP } from '@alga-psa/types';
 
 const mocks = vi.hoisted(() => ({
   cancelSubscriptionAction: vi.fn(),
@@ -142,6 +143,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({
     children,
     footer,
@@ -251,5 +253,20 @@ describe('AccountManagement cancellation failures', () => {
 
     await waitFor(() => expect(mocks.cancelSubscriptionAction).toHaveBeenCalledOnce());
     expect(mocks.sendCancellationFeedbackAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountManagement features included list', () => {
+  beforeEach(() => {
+    mocks.checkAccountManagementPermission.mockResolvedValue(true);
+  });
+
+  it('does not list the dark ticket conversations feature', async () => {
+    render(<AccountManagement />);
+
+    const section = (await screen.findByText('planTier.featuresIncluded')).parentElement!;
+    const listed = TIER_FEATURE_MAP.pro.filter((f) => f !== TIER_FEATURES.TICKET_CONVERSATIONS_PRO);
+    expect(TIER_FEATURE_MAP.pro).toContain(TIER_FEATURES.TICKET_CONVERSATIONS_PRO);
+    expect(section.querySelectorAll('li')).toHaveLength(listed.length);
   });
 });

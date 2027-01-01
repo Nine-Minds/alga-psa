@@ -28,7 +28,6 @@ const verifyLicense = vi.fn(() => ({ valid: true, claims: { exp: Math.floor(Date
 
 vi.mock('@alga-psa/auth', () => ({ getCurrentUser, localizeActionError: (error: unknown) => error }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission }));
-vi.mock('node:crypto', () => ({ default: { createHash: () => ({ update: () => ({ digest: () => '12345678' }) }) } }));
 vi.mock('@alga-psa/licensing', () => ({
   getLicenseStateRow,
   upsertLicenseState,
@@ -39,6 +38,12 @@ vi.mock('@alga-psa/licensing', () => ({
   resolveSelfHostTier,
   isLicenseVerifyFailure: (value: any) => value?.valid === false,
   verifyLicense,
+  licenseTenantMismatch: () => false,
+  licenseKeyStateUpdate: (token: string) => ({ license_token: token }),
+  readRegisterBody: (response: any) => response.json(),
+  resolveApplianceId: (row: any) => row.appliance_id,
+  interpretRegisterResponse: (_status: number, body: any) => ({ kind: 'activated', applianceCredential: body.appliance_credential }),
+  registrationStateUpdate: (result: any) => ({ appliance_credential: result.applianceCredential }),
 }));
 
 const licenseRow = () => ({ ...state.row });

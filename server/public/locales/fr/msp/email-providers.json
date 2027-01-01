@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Instructions de configuration",
+      "description": "Ce que vous devez préparer chez Microsoft ou Google avant d'ajouter une boîte aux lettres ici.",
       "microsoft": {
         "title": "Configuration de Microsoft 365",
         "ownApp": "Apportez votre propre application Microsoft – enregistrez-la dans Azure AD (Microsoft Entra ID), accordez les autorisations de messagerie et connectez-la à votre boîte aux lettres Microsoft 365.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Fournisseurs de recherche...",
-      "allProviders": "Tous les fournisseurs"
+      "allProviders": "Tous les fournisseurs",
+      "providerType": "Type de fournisseur"
     },
     "actions": {
       "refresh": "Rafraîchir"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Choisissez votre fournisseur de messagerie",
-      "description": "Sélectionnez le service de messagerie que vous souhaitez utiliser pour le traitement des e-mails entrants. Vous pouvez configurer plusieurs fournisseurs de messagerie par compte."
+      "title": "Choisissez votre fournisseur de messagerie"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Intégration Google Workspace/Gmail",
-        "features": {
-          "accounts": "✓ Comptes Gmail et Google Workspace",
-          "filtering": "✓ Filtrage des e-mails basé sur des étiquettes",
-          "processing": "✓ Traitement des e-mails en temps réel",
-          "authentication": "✓ Authentification OAuth automatique"
-        },
-        "action": "Configurer Gmail"
+        "description": "Intégration Google Workspace/Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Intégration Microsoft 365 / Outlook",
-        "features": {
-          "accounts": "✓ Comptes Microsoft 365 et Outlook",
-          "filtering": "✓ Filtrage des e-mails par dossier",
-          "processing": "✓ Traitement des e-mails en temps réel",
-          "authentication": "✓ Intégration Azure AD OAuth"
-        },
-        "action": "Configurer Microsoft 365"
+        "description": "Intégration Microsoft 365 / Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Intégration de serveur IMAP personnalisée",
-        "features": {
-          "accounts": "✓ Toute boîte aux lettres compatible IMAP",
-          "filtering": "✓ Filtrage des e-mails par dossier",
-          "authentication": "✓ OAuth2 ou authentification par mot de passe",
-          "listener": "✓ Écouteur IDLE en temps réel"
-        },
-        "action": "Configurer IMAP"
+        "description": "Intégration de serveur IMAP personnalisée"
       }
     },
+    "help": "Choisissez le fournisseur que votre organisation utilise déjà. Si vous utilisez Google Workspace, choisissez Gmail ; si vous utilisez Microsoft 365, choisissez Microsoft 365. Vous pourrez modifier cela ultérieurement en supprimant et en reconfigurant votre fournisseur de messagerie.",
     "actions": {
-      "cancel": "Annuler"
-    },
-    "help": "Choisissez le fournisseur que votre organisation utilise déjà. Si vous utilisez Google Workspace, choisissez Gmail ; si vous utilisez Microsoft 365, choisissez Microsoft 365. Vous pourrez modifier cela ultérieurement en supprimant et en reconfigurant votre fournisseur de messagerie."
+      "setUp": "Configurer"
+    }
   },
   "wizard": {
     "title": {
@@ -277,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Connecter Microsoft 365"
+        "sectionTitle": "Connecter Microsoft 365",
+        "sectionDescription": "Connectez-vous avec Microsoft pour donner à AlgaPSA l'accès à cette boîte aux lettres."
       },
       "validation": {
         "providerNameRequired": "Le nom de configuration est obligatoire",
@@ -337,7 +318,8 @@
         "pendingConsentEmpty": "Votre application Microsoft attend l'approbation d'un administrateur Microsoft 365. Une fois approuvée dans Fournisseurs, revenez pour vous connecter.",
         "pendingConsentHint": "Votre propre application Microsoft attend encore l'approbation d'un administrateur Microsoft 365.",
         "ownAppPrompt": "Préférez-vous vous connecter avec votre propre application Microsoft ?",
-        "ownAppSetupLink": "La configurer dans Fournisseurs"
+        "ownAppSetupLink": "La configurer dans Fournisseurs",
+        "loadFailed": "Échec du chargement des options d’application Microsoft"
       }
     },
     "gmail": {
@@ -885,6 +867,7 @@
         "saved": "Boîte aux lettres d'envoi mise à jour."
       },
       "diagnosticsButton": "Exécuter le diagnostic des e-mails sortants",
+      "diagnosticsDescription": "Vérifiez pas à pas les paramètres d’envoi enregistrés. Vous pouvez aussi envoyer un message de test.",
       "saveSettings": "Enregistrer les paramètres d’envoi",
       "discardChanges": "Abandonner les modifications",
       "unsaved": "Modifications non enregistrées",
@@ -980,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Ajouter une règle",
+      "addRule": "Nouvelle règle",
       "aiClassify": "Classer avec l'IA",
       "aiClassifyUpsell": "Nécessite le module complémentaire Assistant IA",
       "extractAssign": "Attribuer le client à partir du texte extrait",
@@ -1074,7 +1057,8 @@
         "order": "• Les règles s'exécutent de haut en bas sur les nouveaux e-mails entrants ; la première règle correspondante s'applique.",
         "replies": "• Les réponses aux tickets existants deviennent toujours des commentaires — les règles ne les touchent jamais."
       },
-      "title": "Fonctionnement"
+      "title": "Fonctionnement",
+      "description": "Ce que les règles font d'un e-mail, et ce qu'elles ne touchent pas."
     },
     "loading": "Chargement des règles entrantes...",
     "menu": {
@@ -1123,7 +1107,8 @@
       "to": "À",
       "contactEmail": "e-mail du contact",
       "deviceName": "nom de l’appareil",
-      "ambiguous": "{{target}} correspond à {{count}} clients — aucune attribution"
+      "ambiguous": "{{target}} correspond à {{count}} clients — aucune attribution",
+      "subjectPlaceholder": "Alerte critique (Acme Corp) - Détection EDR"
     }
   },
   "errors": {
@@ -1215,8 +1200,7 @@
       "allMailboxes": "Toutes les boîtes",
       "allReasons": "Tous les motifs",
       "allStatuses": "Tous les statuts",
-      "ticket": "Filtré sur un ticket",
-      "clearTicket": "Afficher tous les tickets"
+      "ticket": "Filtré sur un ticket"
     },
     "status": {
       "open": "Ouvert",
@@ -1235,6 +1219,12 @@
     "reasons": {
       "unauthorized_thread_header_sender": "L'expéditeur ne figure pas sur le ticket",
       "reply_outside_sender_audience": "Réponse hors de l'audience de la notification",
+      "reply_to_named_conversation": "Réponse à une conversation nommée",
+      "conversation_reply_unserved": "Traitement des réponses aux conversations indisponible",
+      "conversation_reply_evidence_invalid": "Impossible d'associer de façon sûre la réponse à une conversation",
+      "conversation_reply_sender_unauthenticated": "Expéditeur de la réponse à une conversation non authentifié",
+      "conversation_reply_identity_conflict": "La réponse à une conversation est en conflit avec un message déjà accepté",
+      "conversation_reply_follow_up_unavailable": "Ticket de suivi indisponible",
       "co_managed_token_refused": "Lien de réponse de cogestion refusé",
       "co_managed_token_unserved": "Fil de cogestion non accepté ici",
       "co_managed_sender_unauthenticated": "Expéditeur de cogestion non vérifié"

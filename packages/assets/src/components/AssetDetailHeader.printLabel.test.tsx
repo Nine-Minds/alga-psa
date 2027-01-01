@@ -1,13 +1,14 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
+import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { AssetDetailHeader } from './AssetDetailHeader';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key);
@@ -17,9 +18,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _v, size: _s, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
+vi.mock('@alga-psa/ui/components/PrintButton', () => ({ usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }) }));
 vi.mock('@alga-psa/ui/components/BackNav', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui', () => ({ DeleteEntityDialog: () => null }));
+vi.mock('@alga-psa/ui', () => ({ DeleteEntityDialog: () => null, useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/IconPicker', () => ({ getIconComponent: () => () => null }));
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
@@ -30,7 +31,7 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuSeparator: () => null,
 }));
 vi.mock('./shared/StatusBadge', () => ({ StatusBadge: () => null }));
-vi.mock('./shared/useAssetTypeOptions', () => ({ useAssetTypeRegistry: () => [] }));
+vi.mock('./shared/useAssetTypeOptions', () => ({ useAssetTypeLabel: () => (type: string) => type }));
 vi.mock('./RemoteAccessButton', () => ({ RemoteAccessButton: () => null }));
 vi.mock('../context/AssetCrossFeatureContext', () => ({ useAssetCrossFeature: () => ({ renderQuickAddTicket: () => null }) }));
 vi.mock('../actions/remoteAccessLinkActions', () => ({ hasRemoteAccessLinks: vi.fn(async () => false) }));
@@ -56,5 +57,23 @@ describe('AssetDetailHeader print label', () => {
     const dialog = screen.getByTestId('label-dialog');
     expect(dialog.getAttribute('data-label-class')).toBe('asset-identity');
     expect(JSON.parse(dialog.getAttribute('data-ids')!)).toEqual(['asset-123']);
+  });
+
+  it('names the asset once, with its type and facts, and keeps the other actions in the row', () => {
+    const asset = {
+      asset_id: 'asset-123', asset_type: 'workstation', name: 'WS-1', asset_tag: 'T1', serial_number: 'S9', status: 'active',
+      client: { client_id: 'c1', client_name: 'Emerald City' }, location: 'Tower',
+    } as any;
+    render(<AssetDetailHeader asset={asset} />);
+
+    const row = document.querySelector('[data-page-header]') as HTMLElement;
+    expect(screen.getAllByText('WS-1')).toHaveLength(1);
+    expect(row).toContainElement(screen.getByRole('heading', { level: 1, name: 'WS-1' }));
+    expect(row).toContainElement(screen.getByText('workstation'));
+    for (const id of ['edit-asset-action', 'delete-asset-action', 'create-ticket-header-btn']) {
+      expect(row).toContainElement(document.getElementById(id));
+    }
+    expect(document.getElementById('reboot-device-action')).toBeNull();
+    expect(document.getElementById('asset-facts')).toHaveTextContent(/S9.*Emerald City.*Tower/);
   });
 });

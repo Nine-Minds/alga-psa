@@ -215,6 +215,8 @@ interface CacheEntry {
 interface CapabilityRegistry {
   gates: Map<CapabilityKey, CapabilityGateDefinition>;
   cache: Map<string, CacheEntry>;
+  /** Bumped by every invalidation, so a read that started before one is not cached after it. */
+  generation: number;
 }
 
 const REGISTRY_KEY = Symbol.for('alga.core.capabilityRegistry');
@@ -234,7 +236,7 @@ const everyTenant: EligibilityResolver = async () => true;
 const CAPABILITY_SEEDS = {
   'co-managed': {},
   'co-managed-seat': {},
-  'ticket-conversations': { featureFlag: 'release-v2-0-feature', eligibility: everyTenant },
+  'ticket-conversations': { featureFlag: 'ticket-conversations', eligibility: everyTenant },
 } as const satisfies Record<CapabilityKey, Omit<CapabilityGateDefinition, 'capability'>>;
 
 function registry(): CapabilityRegistry {
@@ -246,7 +248,7 @@ function registry(): CapabilityRegistry {
     for (const capability of CAPABILITY_KEYS) {
       gates.set(capability, { capability, ...CAPABILITY_SEEDS[capability] });
     }
-    host[REGISTRY_KEY] = { gates, cache: new Map() };
+    host[REGISTRY_KEY] = { gates, cache: new Map(), generation: 0 };
   }
   return host[REGISTRY_KEY]!;
 }
@@ -315,6 +317,7 @@ export function capabilityResolverStatus(capability: CapabilityKey): {
 
 /** Drop cached decisions for a capability, optionally for one tenant only. */
 export function invalidateCapability(capability: CapabilityKey, tenantId?: string): void {
+  registry().generation += 1;
   const { cache } = registry();
   for (const key of [...cache.keys()]) {
     const [cap, , tenant] = key.split('|');
@@ -498,6 +501,7 @@ async function servesBatch(
       for (const t of misses) results.set(t, decision(capability, 'serves', null, false, 'resolver-unregistered'));
     } else {
       let participating: Set<string> | null = null;
+      const { generation } = registry();
       try {
         const returned = await gate.participation({ tenantIds: misses });
         // Defensive intersect: a resolver can never serve a tenant it was not asked about.
@@ -513,6 +517,8 @@ async function servesBatch(
             : decision(capability, 'serves', null, false, 'not-participating');
         results.set(t, d);
       }
+      // State changed while we were reading: answer this call, but do not remember the answer.
+      if (registry().generation !== generation) return tenantIds.map((t) => results.get(t)!);
     }
     for (const t of misses) writeCache(cacheKey(capability, 'serves', t, state), results.get(t)!);
   }

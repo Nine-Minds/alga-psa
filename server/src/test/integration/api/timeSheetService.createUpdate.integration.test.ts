@@ -302,16 +302,41 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(rows[0].id).toBe(created.id);
   });
 
-  it('generic PUT only updates notes and rejects lifecycle fields', async () => {
+  it('update writes only lifecycle fields even when called with unvalidated properties', async () => {
     const f = await seed();
     const service = serviceFor(f.tenantId);
     const ctx = contextFor(f.tenantId, f.actor);
     const created = await service.create({ period_id: f.periodId }, ctx);
 
-    const updated = await service.update(created.id, { notes: 'updated' }, ctx);
+    grants.byUser.set(f.actor, new Set(['time_sheet:submit']));
+    await tenantTable(f.tenantId, 'time_entries').insert({
+      tenant: f.tenantId, entry_id: uuidv4(), user_id: f.actor, time_sheet_id: created.id,
+      work_item_id: uuidv4(), work_item_type: 'ad_hoc', approval_status: 'DRAFT',
+      start_time: '2026-01-06T09:00:00Z', end_time: '2026-01-06T10:00:00Z',
+      work_date: '2026-01-06', work_timezone: 'UTC', billable_duration: 60,
+    });
 
-    expect(updated).toMatchObject({ id: created.id, approval_status: 'DRAFT', notes: 'updated' });
-    expect(() => updateTimeSheetSchema.parse({ approval_status: 'APPROVED' })).toThrow();
+    const update = {
+      approval_status: 'SUBMITTED' as const,
+      notes: 'unsupported notes',
+      user_id: f.subject,
+      updated_at: new Date(),
+    };
+    const updated = await service.update(created.id, update, ctx);
+
+    expect(updated).toMatchObject({ id: created.id, user_id: f.actor, approval_status: 'SUBMITTED' });
+    expect(updated).not.toHaveProperty('notes');
+    const [row] = await sheetsFor(f.tenantId, f.actor);
+    expect(row).toMatchObject({ id: created.id, period_id: f.periodId, approval_status: 'SUBMITTED' });
+    expect(row.notes ?? null).toBeNull();
+  });
+
+  it('a status request by a caller without approve rights is refused and changes nothing', async () => {
+    const f = await seed();
+    const service = serviceFor(f.tenantId);
+    const ctx = contextFor(f.tenantId, f.actor);
+    const created = await service.create({ period_id: f.periodId }, ctx);
+
     const entryId = uuidv4();
     await tenantTable(f.tenantId, 'time_entries').insert({
       tenant: f.tenantId, entry_id: entryId, user_id: f.actor, time_sheet_id: created.id,
@@ -327,7 +352,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const beforeComments = await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: created.id }).select('*');
 
     await expect(service.update(created.id, { approval_status: 'APPROVED' } as any, ctx))
-      .rejects.toMatchObject({ statusCode: 400 });
+      .rejects.toMatchObject({ statusCode: 403 });
     expect(await tenantTable(f.tenantId, 'time_sheets').where({ id: created.id }).first()).toEqual(beforeSheet);
     expect(await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: created.id }).select('*')).toEqual(beforeEntries);
     expect(await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: created.id }).select('*')).toEqual(beforeComments);

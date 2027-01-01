@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priorytet",
       "dueDate": "Termin",
+      "client": "Klient",
+      "assignee": "Osoba przypisana",
+      "boardOrProject": "Tablica / projekt",
+      "created": "Utworzono",
       "actions": "Akcje"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "print": "Drukuj"
+      "print": "Drukuj",
+      "loadingMore": "Ładowanie…",
+      "loadMoreSchedule": "Wczytaj więcej aktywności harmonogramu"
     },
     "viewSwitcher": {
       "flat": "Płaska",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Dodaj aktywność",
-      "addButton": "Dodaj",
+      "addButton": "Dodaj aktywność",
       "markDone": "Oznacz jako ukończone",
       "markNotDone": "Oznacz jako nieukończone",
       "convertToTicket": "Konwertuj na zgłoszenie",
@@ -154,7 +160,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Powiązane oferty",
     "openOpportunity": "Otwórz szansę",
-    "opportunityNotFound": "Nie znaleziono szansy."
+    "opportunityNotFound": "Nie znaleziono szansy.",
+    "scheduleEntrySearchTruncated": "Wyniki kalendarza są niepełne. Otwórz kalendarz, aby znaleźć ten wpis."
   },
   "groupedView": {
     "addGroup": "Dodaj grupę",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Szukaj zadań...",
-        "filters": "Filtry",
         "refresh": "Odśwież",
         "sortBy": "Sortuj według:",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Powiadomienia",
       "actions": {
         "refresh": "Odśwież",
-        "reset": "Resetuj",
         "viewAll": "Wyświetl wszystko"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Kategoria",
-          "categoryPlaceholder": "Wybierz kategorię...",
           "allCategories": "Wszystkie kategorie",
           "categories": {
             "tickets": "Zgłoszenia",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Typy:",
       "tickets": "Zgłoszenia:",
       "tasks": "Zadania:",
       "priority": "Priorytet",
@@ -352,12 +355,8 @@
       "showClosed": "Pokaż zamknięte",
       "search": "Szukaj",
       "client": "Klient",
-      "dueDateShort": "Termin",
       "createdShort": "Utworzono",
       "tags": "Tagi",
-      "tagsSelected": "{{count}} tagów",
-      "tasksCompact": "Zadania",
-      "ticketsCompact": "Zgłoszenia",
       "opportunityScope": "Praca nad szansą"
     },
     "activityTypeOptions": {
@@ -367,26 +366,11 @@
       "workflowTask": "Zadania workflow"
     },
     "placeholders": {
-      "allBoards": "Wszystkie tablice",
-      "allStatuses": "Wszystkie statusy",
-      "allProjects": "Wszystkie projekty",
-      "allPriorities": "Wszystkie priorytety",
-      "selectPriority": "Wybierz priorytet...",
+      "loadingOptions": "Ładowanie…",
       "search": "Szukaj aktywności...",
       "searchBoards": "Szukaj tablic...",
       "searchStatuses": "Szukaj statusów...",
-      "searchProjects": "Szukaj projektów...",
-      "allClients": "Wszyscy klienci",
-      "fromDateShort": "Od",
-      "projectTaskTags": "Filtruj tagi zadań...",
-      "ticketTags": "Filtruj tagi zgłoszeń...",
-      "toDateShort": "Do"
-    },
-    "actions": {
-      "reset": "Resetuj",
-      "clearClient": "Wyczyść filtr klienta",
-      "clearDueDate": "Wyczyść filtr terminu",
-      "clearCreatedDate": "Wyczyść filtr daty utworzenia"
+      "searchProjects": "Szukaj projektów..."
     },
     "statusClosedSuffix": " (zamknięte)",
     "summary": {
@@ -421,6 +405,15 @@
       "assigned": "Przypisane kroki szansy",
       "owned": "Kroki własnych szans",
       "all": "Przypisane lub własne kroki szansy"
+    },
+    "names": {
+      "types": "Typy",
+      "ticketStatus": "Status zgłoszenia",
+      "ticketTags": "Tagi zgłoszeń",
+      "taskTags": "Tagi zadań",
+      "allTypes": "Wszystkie typy",
+      "board": "Tablica",
+      "project": "Projekt"
     }
   },
   "actions": {

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 
 /**
  * One tenant's products, vendors, stock, orders, bills, materials and document layouts: at least
@@ -208,7 +210,10 @@ const NOT_COMPARED = new Set(['tenant', 'updated_at']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /** Every row of the fixture's tables with each identity spelled as it was at the source, to compare whole. */
-export async function commerceRows(db: Knex, tenant: string, restored: boolean): Promise<Record<string, unknown[]>> {
+export const commerceRows = (db: Knex, tenant: string, restored: boolean) =>
+  rowsAsAtSource(db, tenant, restored, [...COMMERCE_TABLES, 'service_catalog', 'quote_items', 'quotes', 'invoices', 'invoice_charges', 'client_billing_profiles']);
+
+export async function rowsAsAtSource(db: Knex, tenant: string, restored: boolean, tables: readonly string[]): Promise<Record<string, any[]>> {
   const origin = new Map<string, string>();
   if (restored) {
     for (const row of await db('migration_identity_mappings').where({ tenant }).select('source_record_id', 'target_entity_id')) {
@@ -216,9 +221,9 @@ export async function commerceRows(db: Knex, tenant: string, restored: boolean):
       if (/^[0-9a-f-]{36}$/i.test(row.source_record_id)) origin.set(row.target_entity_id, row.source_record_id);
     }
   }
-  const result: Record<string, unknown[]> = {};
-  for (const table of [...COMMERCE_TABLES, 'service_catalog', 'quote_items', 'quotes', 'invoices', 'invoice_charges', 'client_billing_profiles']) {
-    const rows = await db(table).where({ tenant });
+  const own = tenantDb(db, tenant), result: Record<string, any[]> = {};
+  for (const table of tables) {
+    const rows: Record<string, unknown>[] = await ownRows(own, table).select('*');
     result[table] = rows.map(row => {
       const compared = Object.fromEntries(Object.entries(row).filter(([column]) => !NOT_COMPARED.has(column)));
       return JSON.parse(JSON.stringify(compared).replace(UUID, id => origin.get(id) ?? id));

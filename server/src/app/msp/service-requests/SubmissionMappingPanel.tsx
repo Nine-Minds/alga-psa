@@ -203,38 +203,51 @@ export function SubmissionMappingPanel({
     {
       title: t('editor.submissions.mapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string | null) => questionLabel(value),
     },
     {
       title: t('editor.submissions.mapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
+      keep: 6,
       render: (value: string, record) => `${destinationLabel(value)} · ${fieldLabel(value, record.targetFieldKey)}`,
     },
     {
       title: t('editor.submissions.mapping.columns.target'),
       dataIndex: 'resolvedTargetDisplay',
+      kind: 'text',
+      keep: 1,
       render: (value: string | null) => value ?? t('editor.submissions.mapping.unresolvedTarget'),
     },
     {
       title: t('editor.submissions.mapping.columns.before'),
       dataIndex: 'beforeValue',
+      kind: 'text',
+      keep: 5,
       sortable: false,
       render: (value: unknown) => formatValue(value, empty),
     },
     {
       title: t('editor.submissions.mapping.columns.after'),
       dataIndex: 'afterValue',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (value: unknown) => formatValue(value, empty),
     },
     {
       title: t('editor.submissions.mapping.columns.status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value: string) => t(`editor.submissions.mapping.status.${value}`, { defaultValue: value }),
     },
     {
       title: t('editor.submissions.mapping.columns.detail'),
       dataIndex: 'errorDetail',
+      kind: 'longText',
+      keep: 4,
       sortable: false,
       render: (value: string | null) => value ?? empty,
     },
@@ -255,10 +268,10 @@ export function SubmissionMappingPanel({
     );
 
   return (
-    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-3 pt-2">
+    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-block pt-2">
       <div className="text-sm font-semibold">{t('editor.submissions.mapping.title')}</div>
       <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.description')}</p>
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {withNoMappingTooltip(
           <Button
             id={`service-request-submission-mapping-preview-${submissionId}`}
@@ -282,7 +295,7 @@ export function SubmissionMappingPanel({
       </div>
 
       {preview && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="text-sm font-medium">
             {t('editor.submissions.mapping.previewTitle', { version: preview.mappingVersionNumber })}
           </div>
@@ -301,7 +314,7 @@ export function SubmissionMappingPanel({
           <div className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.noRuns')}</div>
         ) : (
           runs.map((run) => (
-            <div key={run.application_id} className="space-y-1">
+            <div key={run.application_id} className="space-y-fact">
               <div className="text-sm">
                 <span className="font-medium">
                   {t('editor.submissions.mapping.runLabel', {

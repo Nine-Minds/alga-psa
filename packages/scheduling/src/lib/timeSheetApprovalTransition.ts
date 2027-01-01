@@ -3,6 +3,12 @@ import { withTransaction, tenantDb } from '@alga-psa/db';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { Knex } from 'knex';
 import { commercialEntriesOnly } from './timeApprovalScope';
+import {
+  isSoleTimeApprover,
+  SOLE_APPROVER_SELF_APPROVAL_COMMENT,
+  TIME_SHEET_APPROVE_PERMISSION,
+  type TimeApprovalPermission,
+} from './soleTimeApprover';
 
 /**
  * The time-sheet lifecycle engine. Every native change to a sheet's approval state, and every
@@ -51,8 +57,22 @@ export interface TimeSheetLifecycleActor {
   userId: string;
   /** Set when a service principal acts on behalf of `userId`; approvals record it as `approved_via_principal_id`. */
   viaPrincipalUserId?: string | null;
+  /**
+   * The permission that makes someone an approver on this surface (default `time_sheet:approve`); the
+   * sole-approver decision asks who else holds it.
+   */
+  approvalPermission?: TimeApprovalPermission;
   hasPermission(permission: TimeSheetLifecyclePermission, trx: Knex.Transaction): Promise<boolean>;
-  assertSubject(rule: TimeSheetSubjectRule, subjectUserId: string, trx: Knex.Transaction): Promise<void>;
+  /**
+   * `allowSelfApproval` is decided by the engine inside the locked transition (see `isSoleTimeApprover`) and
+   * is true only when the actor owns the time and no other active approver could approve it.
+   */
+  assertSubject(
+    rule: TimeSheetSubjectRule,
+    subjectUserId: string,
+    trx: Knex.Transaction,
+    options?: { allowSelfApproval?: boolean },
+  ): Promise<void>;
 }
 
 type SheetRow = Record<string, any>;
@@ -71,6 +91,8 @@ interface TransitionRule {
   subject: TimeSheetSubjectRule;
   /** Approvals must be recorded against a human approver. */
   humanApprover?: boolean;
+  /** The sole active approver may approve their own time (audited); everyone else stays blocked. */
+  soleApproverMaySelfApprove?: boolean;
   /** Refuse when the sheet has no entries. */
   requireEntries?: boolean;
   /** Refuse when the transition would reopen or resubmit invoiced time. */
@@ -119,6 +141,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'approve',
     subject: 'approveSubject',
     humanApprover: true,
+    soleApproverMaySelfApprove: true,
     viaPrincipalColumn: 'approved_via_principal_id',
     entries: 'all',
     commercialOnly: true,
@@ -163,6 +186,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'approve',
     subject: 'approveSubject',
     humanApprover: true,
+    soleApproverMaySelfApprove: true,
     entries: { from: ['SUBMITTED'] },
     entryStatus: 'APPROVED',
     sheetPatch: () => null,
@@ -223,6 +247,7 @@ export async function runTimeSheetTransition(input: {
   authorizeEntry?: (
     trx: Knex.Transaction,
     entry: { entry_id: string; user_id: string; work_item_type?: string | null; work_item_id?: string | null },
+    options: { allowSelfApproval: boolean },
   ) => Promise<void>;
   /** Structured submission / approval history row (`time_sheet_notes`), written in the same transaction. */
   note?: {
@@ -261,7 +286,11 @@ export async function runTimeSheetTransition(input: {
     if (!await actor.hasPermission(rule.permission, trx)) {
       throw new TimeSheetTransitionError('forbidden', PERMISSION_DENIED[operation], operation);
     }
-    await actor.assertSubject(rule.subject, sheet.user_id, trx);
+    // Decided here, under the sheet and entry locks, so it cannot go stale before the write below.
+    const allowSelfApproval = rule.soleApproverMaySelfApprove === true
+      && sheet.user_id === actor.userId
+      && await isSoleTimeApprover(trx, tenant, sheet.user_id, actor.approvalPermission ?? TIME_SHEET_APPROVE_PERMISSION);
+    await actor.assertSubject(rule.subject, sheet.user_id, trx, { allowSelfApproval });
 
     const current = sheet.approval_status as TimeSheetLifecycleStatus;
     if (!rule.from.includes(current)) {
@@ -297,7 +326,7 @@ export async function runTimeSheetTransition(input: {
       if (targets.some((entry) => entry.billing_mode === 'operational')) {
         throw new TimeSheetTransitionError('wrong_state', 'Operational time entries are not part of approval', operation, current);
       }
-      for (const target of targets) await input.authorizeEntry?.(trx, target);
+      for (const target of targets) await input.authorizeEntry?.(trx, target, { allowSelfApproval });
       const selectedLinked = await scopedDb.table('invoice_time_entries').whereIn('entry_id', targetIds).first('entry_id');
       if (targets.some((entry) => entry.invoiced) || selectedLinked) {
         throw new TimeSheetTransitionError('invoiced', 'This time entry has already been invoiced and cannot be modified.', operation, current);
@@ -358,6 +387,18 @@ export async function runTimeSheetTransition(input: {
         comment: history,
         created_at: trx.fn.now(),
         is_approver: rule.approverHistory,
+        tenant,
+      });
+    }
+
+    if (allowSelfApproval) {
+      await scopedDb.table('time_sheet_comments').insert({
+        comment_id: uuidv4(),
+        time_sheet_id: timeSheetId,
+        user_id: actor.userId,
+        comment: SOLE_APPROVER_SELF_APPROVAL_COMMENT,
+        created_at: trx.fn.now(),
+        is_approver: true,
         tenant,
       });
     }

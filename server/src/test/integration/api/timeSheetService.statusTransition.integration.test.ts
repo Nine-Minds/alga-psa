@@ -9,9 +9,8 @@ import { ConflictError, ForbiddenError } from '@/lib/api/middleware/apiMiddlewar
 
 /**
  * alga-2026-0003017: time_sheets.approval_status is derived state. PUT /api/v1/time-sheets/:id is a thin wrapper
- * over TimeSheetService.update, which refuses approval_status outright: every status change runs through
- * TimeSheetService's transition verbs, i.e. the row-locked lifecycle engine (capability + from-state + side effects).
- * These drive the service against real Postgres.
+ * over TimeSheetService.update, so these drive the service against real Postgres. Every status change must run the
+ * transition table in services/timeSheetStatus.ts (capability + from-state + side effects).
  */
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
@@ -37,6 +36,11 @@ vi.mock('server/src/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(grants.check),
 }));
+// The delegation core reads permissions through the package's own rbac module.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(grants.check),
+}));
 
 // Who counts as a seat technician is decided elsewhere (timeEntryMode); only the guard's effect is under test.
 const seat = vi.hoisted(() => ({ userIds: new Set<string>() }));
@@ -50,23 +54,6 @@ vi.mock('@alga-psa/scheduling/lib/seatTimeAccess', async (importOriginal) => {
     },
   };
 });
-
-// The service and the delegation core read RBAC through these entry points.
-vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>
-    grants.byUser.get(user.user_id)?.has(`${resource}:${action}`) ?? false),
-}));
-vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>
-    grants.byUser.get(user.user_id)?.has(`${resource}:${action}`) ?? false),
-}));
-vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>
-    grants.byUser.get(user.user_id)?.has(`${resource}:${action}`) ?? false),
-}));
 
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
@@ -119,10 +106,9 @@ async function seed() {
     start_date: '2026-01-05',
     end_date: '2026-01-12',
   });
-  grants.byUser.set(owner, new Set(['time_sheet:read', 'time_sheet:update', 'time_sheet:submit']));
-  // read_all lets the scoped read admit the sheet, so the denial under test is the missing manage grant.
-  grants.byUser.set(other, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit']));
-  grants.byUser.set(approver, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
+  grants.byUser.set(owner, new Set(['time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(other, new Set(['time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(approver, new Set(['time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
   return { tenantId, owner, approver, other, periodId };
 }
 
@@ -175,7 +161,7 @@ function serviceFor(tenantId: string): TimeSheetService {
 const contextFor = (tenantId: string, userId: string) =>
   ({ tenant: tenantId, userId, user: { user_id: userId, tenant: tenantId, user_type: 'internal' } }) as any;
 
-describe('TimeSheetService lifecycle moves only through the transition verbs; update never writes approval_status (real Postgres)', () => {
+describe('TimeSheetService.update approval_status is a requested transition (real Postgres)', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
   });
@@ -191,39 +177,66 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
     if (db) await db.destroy();
   });
 
-  it.each(['DRAFT', 'SUBMITTED', 'APPROVED', 'CHANGES_REQUESTED'] as const)(
-    '1. update refuses approval_status %s outright, for any caller, and touches nothing (notes included)',
-    async (requested) => {
-      const f = await seed();
-      grants.byUser.get(f.approver)!.add('time_sheet:manage');
-      const sheet = await seedSheet(f, f.owner, 'SUBMITTED', { entries: 2, notes: 'original' });
-      const before = { sheet: await sheetRow(f.tenantId, sheet.id), entries: await entryRows(f.tenantId, sheet.id) };
+  it('1. an owner without time_sheet:approve cannot approve their own DRAFT sheet via update (403, nothing touched)', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'DRAFT');
+    const before = { sheet: await sheetRow(f.tenantId, sheet.id), entries: await entryRows(f.tenantId, sheet.id) };
 
-      for (const caller of [f.owner, f.approver]) {
-        await expect(
-          serviceFor(f.tenantId).update(sheet.id, { notes: 'changed', approval_status: requested } as any, contextFor(f.tenantId, caller))
-        ).rejects.toMatchObject({ statusCode: 400, name: 'ValidationError' });
-      }
+    await expect(
+      serviceFor(f.tenantId).update(sheet.id, { approval_status: 'APPROVED' }, contextFor(f.tenantId, f.owner))
+    ).rejects.toBeInstanceOf(ForbiddenError);
 
-      expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before.sheet);
-      expect(await entryRows(f.tenantId, sheet.id)).toEqual(before.entries);
-    },
-  );
+    expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before.sheet);
+    expect(await entryRows(f.tenantId, sheet.id)).toEqual(before.entries);
+  });
 
-  it('2. the dedicated verbs are the only way to move a sheet: an owner submits their own DRAFT sheet, not another user\'s', async () => {
+  it('2. an approver updating a SUBMITTED sheet to APPROVED yields exactly the state the approve verb produces', async () => {
+    const f = await seed();
+    const viaUpdate = await seedSheet(f, f.owner, 'SUBMITTED', { entries: 2 });
+    const distinctPeriodId = uuidv4();
+    await tenantTable(f.tenantId, 'time_periods').insert({
+      tenant: f.tenantId, period_id: distinctPeriodId, start_date: '2026-01-13', end_date: '2026-01-20',
+    });
+    const viaVerb = await seedSheet(f, f.owner, 'SUBMITTED', { entries: 2, periodId: distinctPeriodId });
+    const svc = serviceFor(f.tenantId);
+    const ctx = contextFor(f.tenantId, f.approver);
+
+    await svc.update(viaUpdate.id, { approval_status: 'APPROVED' }, ctx);
+    await svc.approveTimeSheet(viaVerb.id, {} as any, ctx);
+
+    const normSheet = (r: any, id: string) => {
+      const { id: _id, period_id: _periodId, approved_at, ...rest } = r;
+      expect(approved_at).toBeInstanceOf(Date);
+      expect(r.id).toBe(id);
+      return rest;
+    };
+    const normEntries = (rows: any[]) =>
+      rows.map(({ entry_id, time_sheet_id, updated_at, created_at, ...rest }) => rest);
+
+    const a = await sheetRow(f.tenantId, viaUpdate.id);
+    const b = await sheetRow(f.tenantId, viaVerb.id);
+    expect(a.approval_status).toBe('APPROVED');
+    expect(a.approved_by).toBe(f.approver);
+    expect(normSheet(a, viaUpdate.id)).toEqual(normSheet(b, viaVerb.id));
+    const ea = await entryRows(f.tenantId, viaUpdate.id);
+    expect(ea.every((e) => e.approval_status === 'APPROVED')).toBe(true);
+    expect(normEntries(ea)).toEqual(normEntries(await entryRows(f.tenantId, viaVerb.id)));
+  });
+
+  it('3. an owner submits their own DRAFT sheet with entries (submitted_at set); the same PUT on another user\'s sheet is 403', async () => {
     const f = await seed();
     const mine = await seedSheet(f, f.owner, 'DRAFT');
     const theirs = await seedSheet(f, f.other, 'DRAFT');
     const svc = serviceFor(f.tenantId);
 
-    const submitted = await svc.submitTimeSheet(mine.id, {} as any, contextFor(f.tenantId, f.owner));
-    expect(submitted.approval_status).toBe('SUBMITTED');
+    const updated = await svc.update(mine.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner));
+    expect(updated.approval_status).toBe('SUBMITTED');
     expect((await sheetRow(f.tenantId, mine.id)).submitted_at).toBeInstanceOf(Date);
 
-    // approve alone is not enough for another user's sheet: it also needs read_all or being their manager.
-    grants.byUser.get(f.owner)!.add('time_sheet:approve');
+    // PUT keeps its own guard: another user's sheet needs time_sheet:manage, whatever /submit would allow.
+    grants.byUser.get(f.owner)!.add('time_sheet:approve').add('time_sheet:read_all');
     await expect(
-      svc.submitTimeSheet(theirs.id, {} as any, contextFor(f.tenantId, f.owner))
+      svc.update(theirs.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner))
     ).rejects.toBeInstanceOf(ForbiddenError);
     const row = await sheetRow(f.tenantId, theirs.id);
     expect(row.approval_status).toBe('DRAFT');
@@ -250,7 +263,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       expect((await submitAs(f, sheet.id, f.owner)).approval_status).toBe('SUBMITTED');
     });
 
-    it('an owner holding only time_sheet:update is 403 through submit and PUT carrying approval_status is 400, and the row is unchanged', async () => {
+    it('an owner holding only time_sheet:update is 403 through submit and through PUT, and the row is unchanged', async () => {
       const f = await seed();
       grants.byUser.set(f.owner, new Set(['time_sheet:update']));
       const sheet = await seedSheet(f, f.owner, 'DRAFT');
@@ -259,7 +272,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       await expect(submitAs(f, sheet.id, f.owner)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(
         serviceFor(f.tenantId).update(sheet.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner))
-      ).rejects.toMatchObject({ statusCode: 400, name: 'ValidationError' });
+      ).rejects.toBeInstanceOf(ForbiddenError);
       expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
     });
 
@@ -307,7 +320,52 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
     });
   });
 
-  it('3. an approver approves a SUBMITTED sheet and every commercial entry on it', async () => {
+  it('4. supplying the current status is a no-op', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'DRAFT');
+    const before = await sheetRow(f.tenantId, sheet.id);
+
+    const updated = await serviceFor(f.tenantId).update(
+      sheet.id,
+      { approval_status: 'DRAFT' },
+      contextFor(f.tenantId, f.owner)
+    );
+
+    expect(updated.approval_status).toBe('DRAFT');
+    expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
+  });
+
+  it('5. a refused transition preserves the existing sheet', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
+    const before = await sheetRow(f.tenantId, sheet.id);
+
+    await expect(
+      serviceFor(f.tenantId).update(
+        sheet.id,
+        { approval_status: 'APPROVED' },
+        contextFor(f.tenantId, f.owner)
+      )
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
+  });
+
+  it('6. APPROVED from CHANGES_REQUESTED is 409, and so is re-opening to DRAFT', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'CHANGES_REQUESTED');
+    const svc = serviceFor(f.tenantId);
+
+    await expect(
+      svc.update(sheet.id, { approval_status: 'APPROVED' }, contextFor(f.tenantId, f.approver))
+    ).rejects.toBeInstanceOf(ConflictError);
+    await expect(
+      svc.update(sheet.id, { approval_status: 'DRAFT' }, contextFor(f.tenantId, f.approver))
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('CHANGES_REQUESTED');
+  });
+
+  it('7. an approver approves a SUBMITTED sheet and every commercial entry on it', async () => {
     const f = await seed();
     const sheet = await seedSheet(f, f.owner, 'SUBMITTED', { entries: 2 });
 
@@ -320,7 +378,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
     expect((await entryRows(f.tenantId, sheet.id)).every((e) => e.approval_status === 'APPROVED')).toBe(true);
   });
 
-  it('4. approve is a 409 from CHANGES_REQUESTED and nothing moves', async () => {
+  it('8. approve is a 409 from CHANGES_REQUESTED and nothing moves', async () => {
     const f = await seed();
     const sheet = await seedSheet(f, f.owner, 'CHANGES_REQUESTED');
 
@@ -338,7 +396,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
 
       await expect(
-        serviceFor(f.tenantId).update(sheet.id, { notes: 'hijacked' }, contextFor(f.tenantId, f.other))
+        serviceFor(f.tenantId).update(sheet.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.other))
       ).rejects.toBeInstanceOf(ForbiddenError);
 
       expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('original');
@@ -360,20 +418,24 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       const sheet = await seedSheet(f, f.owner, 'APPROVED', { notes: 'original' });
 
       await expect(
-        serviceFor(f.tenantId).update(sheet.id, { notes: 'rewritten' }, contextFor(f.tenantId, f.owner))
-      ).rejects.toThrow();
+        serviceFor(f.tenantId).update(sheet.id, { approval_status: 'APPROVED' }, contextFor(f.tenantId, f.owner))
+      ).rejects.toBeInstanceOf(ConflictError);
 
       expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('original');
     });
 
-    it('d. a time_sheet:manage holder can edit another user\'s sheet', async () => {
+    it('d. a manager with submit and read_all can submit another user\'s sheet', async () => {
       const f = await seed();
-      grants.byUser.set(f.other, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:manage']));
+      grants.byUser.set(f.other, new Set(['time_sheet:update', 'time_sheet:manage', 'time_sheet:submit', 'time_sheet:read_all']));
       const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
+      const input = { approval_status: 'SUBMITTED' as const, notes: 'ignored' };
 
-      await serviceFor(f.tenantId).update(sheet.id, { notes: 'edited by admin' }, contextFor(f.tenantId, f.other));
+      const updated = await serviceFor(f.tenantId).update(sheet.id, input, contextFor(f.tenantId, f.other));
 
-      expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('edited by admin');
+      expect(updated).not.toHaveProperty('notes');
+      expect(await sheetRow(f.tenantId, sheet.id)).toMatchObject({
+        user_id: f.owner, approval_status: 'SUBMITTED', notes: 'original',
+      });
     });
   });
 
@@ -416,6 +478,24 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       expect(comments).toHaveLength(1);
       expect(comments[0].comment).toBe('Changes requested: r\n\nDetails: d');
       expect(comments[0].is_approver).toBe(true);
+    });
+
+    it('update to CHANGES_REQUESTED without a reason is a 400 and writes nothing', async () => {
+      const f = await seed();
+      const sheet = await seedSheet(f, f.owner, 'SUBMITTED', { notes: 'original' });
+
+      await expect(
+        serviceFor(f.tenantId).update(
+          sheet.id,
+          { approval_status: 'CHANGES_REQUESTED' },
+          contextFor(f.tenantId, f.approver)
+        )
+      ).rejects.toMatchObject({ statusCode: 400, name: 'ValidationError' });
+
+      const row = await sheetRow(f.tenantId, sheet.id);
+      expect(row.approval_status).toBe('SUBMITTED');
+      expect(row.notes).toBe('original');
+      expect(await commentsFor(f.tenantId, sheet.id)).toHaveLength(0);
     });
   });
 });

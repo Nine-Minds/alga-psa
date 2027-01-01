@@ -22,6 +22,10 @@
       "status": "Stato",
       "priority": "Priorità",
       "dueDate": "Data di scadenza",
+      "client": "Cliente",
+      "assignee": "Assegnatario",
+      "boardOrProject": "Bacheca / progetto",
+      "created": "Creato",
       "actions": "Azioni"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "print": "Stampa"
+      "print": "Stampa",
+      "loadingMore": "Caricamento…",
+      "loadMoreSchedule": "Carica altre attività di pianificazione"
     },
     "viewSwitcher": {
       "flat": "Piatta",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Aggiungi attività",
-      "addButton": "Aggiungi",
+      "addButton": "Aggiungi attività",
       "markDone": "Segna come completato",
       "markNotDone": "Segna come non completato",
       "convertToTicket": "Converti in ticket",
@@ -154,7 +160,8 @@
     "contact": "Contatto",
     "linkedQuotes": "Preventivi collegati",
     "openOpportunity": "Apri opportunità",
-    "opportunityNotFound": "Opportunità non trovata."
+    "opportunityNotFound": "Opportunità non trovata.",
+    "scheduleEntrySearchTruncated": "I risultati del calendario sono incompleti. Apri il calendario per trovare questa voce."
   },
   "groupedView": {
     "addGroup": "Aggiungi gruppo",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Cerca attività...",
-        "filters": "Filtri",
         "refresh": "Aggiorna",
         "sortBy": "Ordina per:",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Notifiche",
       "actions": {
         "refresh": "Aggiorna",
-        "reset": "Reimposta",
         "viewAll": "Visualizza tutto"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Categoria",
-          "categoryPlaceholder": "Seleziona la categoria...",
           "allCategories": "Tutte le categorie",
           "categories": {
             "tickets": "Ticket",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Tipi:",
       "tickets": "Ticket:",
       "tasks": "Attività:",
       "priority": "Priorità",
@@ -352,12 +355,8 @@
       "showClosed": "Mostra chiuse",
       "search": "Cerca",
       "client": "Cliente",
-      "dueDateShort": "Scadenza",
       "createdShort": "Creato",
       "tags": "Tag",
-      "tagsSelected": "{{count}} tag",
-      "tasksCompact": "Attività",
-      "ticketsCompact": "Ticket",
       "opportunityScope": "Lavoro sulla trattativa"
     },
     "activityTypeOptions": {
@@ -367,26 +366,11 @@
       "workflowTask": "Attività del workflow"
     },
     "placeholders": {
-      "allBoards": "Tutte le bacheche",
-      "allStatuses": "Tutti gli stati",
-      "allProjects": "Tutti i progetti",
-      "allPriorities": "Tutte le priorità",
-      "selectPriority": "Seleziona la priorità...",
+      "loadingOptions": "Caricamento…",
       "search": "Cerca attività...",
       "searchBoards": "Cerca bacheche...",
       "searchStatuses": "Cerca stati...",
-      "searchProjects": "Cerca progetti...",
-      "allClients": "Tutti i clienti",
-      "fromDateShort": "Dal",
-      "projectTaskTags": "Filtra tag delle attività...",
-      "ticketTags": "Filtra tag dei ticket...",
-      "toDateShort": "Al"
-    },
-    "actions": {
-      "reset": "Reimposta",
-      "clearClient": "Rimuovi filtro cliente",
-      "clearDueDate": "Cancella filtro data di scadenza",
-      "clearCreatedDate": "Cancella filtro data di creazione"
+      "searchProjects": "Cerca progetti..."
     },
     "statusClosedSuffix": " (chiuso)",
     "summary": {
@@ -411,6 +395,15 @@
       "assigned": "Passi assegnati",
       "owned": "Passi delle trattative di cui sono responsabile",
       "all": "Passi assegnati o delle mie trattative"
+    },
+    "names": {
+      "types": "Tipi",
+      "ticketStatus": "Stato del ticket",
+      "ticketTags": "Tag dei ticket",
+      "taskTags": "Tag delle attività",
+      "allTypes": "Tutti i tipi",
+      "board": "Bacheca",
+      "project": "Progetto"
     }
   },
   "actions": {

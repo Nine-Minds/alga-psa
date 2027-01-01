@@ -1,17 +1,16 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/types';
+import { ITicketListItem, ITicketCategory } from '@alga-psa/types';
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
-import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
-import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { getTicketsForListWithCursor } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { XCircle } from 'lucide-react';
 import { useDrawer } from "@alga-psa/ui";
 import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
@@ -35,14 +34,9 @@ import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
 import { getClientById } from '@alga-psa/clients/actions/queryActions';
-import { TagFilter } from '@alga-psa/ui/components';
-import MultiUserPicker from '@alga-psa/ui/components/MultiUserPicker';
 import { MspClientCrossFeatureProvider } from './MspClientCrossFeatureProvider';
-import {
-  isTicketStatusOpenFilter,
-  TICKET_STATUS_FILTER_OPEN,
-} from '@alga-psa/tickets/lib';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useTicketTabList } from './useTicketTabList';
 
 interface ContactTicketsProps {
   contactId: string;
@@ -62,22 +56,11 @@ interface ContactTicketsProps {
   initialUsers?: IUser[];
 }
 
+const NO_TAGS: string[] = [];
+
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
-
-const useDebounce = <T,>(value: T, delay: number): T => {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [value, delay]);
-  return debouncedValue;
-};
 
 const MspContactTickets: React.FC<ContactTicketsProps> = ({
   contactId,
@@ -93,6 +76,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   initialUsers = []
 }) => {
   const { t } = useTranslation('msp/contacts');
+  const { t: translateTicket } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
   const router = useRouter();
   const [tickets, setTickets] = useState<ITicketListItem[]>([]);
@@ -103,35 +87,17 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   const ticketTagsRef = useRef<Record<string, ITag[]>>({});
   const { openDrawer } = useDrawer();
 
-  // Filter states
-  const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState<string>(TICKET_STATUS_FILTER_OPEN);
-  const [selectedPriority, setSelectedPriority] = useState<string>('all');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [boardFilterState, setBoardFilterState] = useState<'active' | 'inactive' | 'all'>('active');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>([]);
-  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
-  const [includeUnassigned, setIncludeUnassigned] = useState<boolean>(false);
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  const debouncedSearchQuery = useDebounce(searchQuery, 500);
-
-  // Reset pagination when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedBoard, selectedStatus, selectedPriority, selectedCategories, debouncedSearchQuery, boardFilterState, selectedTags, selectedAssignees, includeUnassigned]);
+  const { list, ticketFilters } = useTicketTabList({
+    id: 'contact-tickets',
+    searchPlaceholder: t('contactTabs.tickets.filters.searchPlaceholder', { defaultValue: 'Search tickets...' }),
+    boards: initialBoards,
+    statuses: initialStatuses,
+    priorities: initialPriorities,
+    categories: initialCategories,
+    tags: initialTags,
+    users: initialUsers,
+  });
+  const selectedTags = list.query.values.tags ?? NO_TAGS;
 
   // Pre-fetch tag permissions
   useTagPermissions(['ticket']);
@@ -160,21 +126,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
     try {
       setIsLoading(true);
 
-      const filters: ITicketListFilters = {
-        contactId: contactId, // Filter by contact instead of client
-        boardId: selectedBoard || undefined,
-        statusId: selectedStatus,
-        priorityId: selectedPriority,
-        categoryId: selectedCategories.length > 0 ? selectedCategories[0] : undefined,
-        searchQuery: debouncedSearchQuery,
-        boardFilterState: boardFilterState,
-        showOpenOnly: isTicketStatusOpenFilter(selectedStatus),
-        tags: selectedTags.length > 0 ? selectedTags : undefined,
-        assignedToIds: selectedAssignees.length > 0 ? selectedAssignees : undefined,
-        includeUnassigned: includeUnassigned,
-      };
-
-      const result = await getTicketsForListWithCursor(filters, cursor);
+      const result = await getTicketsForListWithCursor({ ...ticketFilters, contactId }, cursor);
       if (isReturnedActionError(result)) {
         handleError(getErrorMessage(result));
         if (resetTickets) {
@@ -196,7 +148,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [contactId, currentUser, selectedBoard, selectedStatus, selectedPriority, selectedCategories, debouncedSearchQuery, boardFilterState, selectedTags, selectedAssignees, includeUnassigned]);
+  }, [contactId, currentUser, ticketFilters]);
 
   // Load tickets when filters change
   useEffect(() => {
@@ -273,15 +225,6 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
     }
   }, [openDrawer]);
 
-  // Initialize available tags from props (only once)
-  const tagsInitializedRef = useRef(false);
-  useEffect(() => {
-    if (!tagsInitializedRef.current && initialTags.length > 0) {
-      setAllUniqueTags(initialTags);
-      tagsInitializedRef.current = true;
-    }
-  }, [initialTags]);
-
   // Fetch tags for tickets
   useEffect(() => {
     const fetchTags = async () => {
@@ -322,42 +265,10 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
       onTagsChange: handleTagsChange,
       showClient: true, // Show client column in contact view
       onClientClick: handleClientClick,
+      t: translateTicket,
       locale,
       dateFormat,
-    }), [initialCategories, initialCategoryAliases, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, locale, dateFormat]);
-
-  const handleCategorySelect = (
-    selectedCategories: string[],
-    excludedCategories: string[]
-  ) => {
-    setSelectedCategories(selectedCategories);
-    setExcludedCategories(excludedCategories);
-  };
-
-  const isFiltered = useMemo(() => {
-    return selectedBoard !== null ||
-      selectedStatus !== TICKET_STATUS_FILTER_OPEN ||
-      selectedPriority !== 'all' ||
-      selectedCategories.length > 0 ||
-      excludedCategories.length > 0 ||
-      searchQuery !== '' ||
-      selectedTags.length > 0 ||
-      selectedAssignees.length > 0 ||
-      includeUnassigned;
-  }, [selectedBoard, selectedStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery, selectedTags, selectedAssignees, includeUnassigned]);
-
-  const resetFilters = () => {
-    setSelectedBoard(null);
-    setSelectedStatus(TICKET_STATUS_FILTER_OPEN);
-    setSelectedPriority('all');
-    setSelectedCategories([]);
-    setExcludedCategories([]);
-    setSearchQuery('');
-    setBoardFilterState('active');
-    setSelectedTags([]);
-    setSelectedAssignees([]);
-    setIncludeUnassigned(false);
-  };
+    }), [initialCategories, initialCategoryAliases, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, translateTicket, locale, dateFormat]);
 
   // Tickets are created via the create-ticket modal route now. This list fetches
   // client-side, so it won't react to router.refresh(); reload it on the cross-feature
@@ -383,138 +294,33 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
   return (
     <ReflectionContainer id="contact-tickets" label="Contact tickets">
-      <div className="bg-white shadow rounded-lg">
+      <ListCard>
         {/* Sticky Header and Filters */}
-        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
-          <div className="flex justify-between items-center mb-4">
+        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-tile border-b border-gray-100" data-list-toolbar>
+          <div className="flex justify-between items-center mb-head">
             <h3 className="text-lg font-semibold text-gray-900">{t('contactTabs.tickets.title', { defaultValue: 'Contact tickets' })}</h3>
-            <Button
+            <CreateButton
               id="add-contact-ticket-btn"
               onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName }, contact: { id: contactId, name: contactName } }))}
               className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
-            >
-              {t('contactTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
-            </Button>
-          </div>
-
-          {/* Filters */}
-          <div className="flex items-center gap-4">
-            {initialBoards.length > 0 && (
-              <BoardPicker
-                id="contact-tickets-board-picker"
-                boards={initialBoards}
-                selectedBoardId={selectedBoard}
-                onSelect={(boardId) => setSelectedBoard(boardId)}
-                filterState={boardFilterState}
-                onFilterStateChange={setBoardFilterState}
-              />
-            )}
-
-            {initialStatuses.length > 0 && (
-              <CustomSelect
-                id="contact-tickets-status-select"
-                options={initialStatuses}
-                value={selectedStatus}
-                onValueChange={(value) => setSelectedStatus(value)}
-                placeholder={t('contactTabs.tickets.filters.statusPlaceholder', { defaultValue: 'Select status' })}
-              />
-            )}
-
-            {initialPriorities.length > 0 && (
-              <CustomSelect
-                id="contact-tickets-priority-select"
-                options={initialPriorities}
-                value={selectedPriority}
-                onValueChange={(value) => setSelectedPriority(value)}
-                placeholder={t('contactTabs.tickets.filters.allPriorities', { defaultValue: 'All priorities' })}
-              />
-            )}
-
-            {initialUsers.length > 0 && (
-              <MultiUserPicker
-                id="contact-tickets-assignee-filter"
-                users={initialUsers}
-                values={selectedAssignees}
-                onValuesChange={setSelectedAssignees}
-                filterMode={true}
-                includeUnassigned={includeUnassigned}
-                onUnassignedChange={setIncludeUnassigned}
-                placeholder={t('contactTabs.tickets.filters.allAssignees', { defaultValue: 'All assignees' })}
-                showSearch={true}
-                compactDisplay={true}
-              />
-            )}
-
-            <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-
-            {initialCategories.length > 0 && (
-              <CategoryPicker
-                id="contact-tickets-category-picker"
-                categories={initialCategories}
-                selectedCategories={selectedCategories}
-                excludedCategories={excludedCategories}
-                onSelect={handleCategorySelect}
-                placeholder={t('contactTabs.tickets.filters.categoryPlaceholder', { defaultValue: 'Filter by category' })}
-                multiSelect={true}
-                showExclude={true}
-                showReset={true}
-                allowEmpty={true}
-                className="text-sm min-w-[200px]"
-              />
-            )}
-
-            <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-
-            <SearchInput
-              id="contact-tickets-search-input"
-              placeholder={t('contactTabs.tickets.filters.searchPlaceholder', { defaultValue: 'Search tickets...' })}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-              className="h-[38px] min-w-[350px] text-sm w-full"
-              containerClassName=""
+              label={t('contactTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
             />
-
-            {allUniqueTags.length > 0 && (
-              <TagFilter
-                tags={allUniqueTags}
-                selectedTags={selectedTags}
-                onToggleTag={(tag: string) => {
-                  setSelectedTags(prev =>
-                    prev.includes(tag)
-                      ? prev.filter(t => t !== tag)
-                      : [...prev, tag]
-                  );
-                }}
-                onClearTags={() => setSelectedTags([])}
-              />
-            )}
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className={`shrink-0 flex items-center gap-1 ${isFiltered ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-                disabled={!isFiltered}
-                id="contact-tickets-reset-filters-btn"
-              >
-                <XCircle className="h-4 w-4" />
-                {t('contactTabs.tickets.filters.reset', { defaultValue: 'Reset' })}
-              </Button>
           </div>
+
+          <ListFilterToolbar controller={list} />
         </div>
 
         {/* Tickets Table */}
-        <div className="p-6">
+        <div className="p-card">
           {isLoading && tickets.length === 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {[...Array(5)].map((_, i) => (
                 <div key={i} className="h-16 skeleton-fill rounded w-full animate-pulse"></div>
               ))}
             </div>
           ) : tickets.length === 0 ? (
-            <div className="text-center py-8 bg-gray-50 rounded-lg">
-              <p className="text-gray-600 mb-4">{t('contactTabs.tickets.empty', { defaultValue: 'No tickets found for this contact' })}</p>
+            <div className="text-center p-empty bg-gray-50 rounded-lg">
+              <p className="text-gray-600 mb-block">{t('contactTabs.tickets.empty', { defaultValue: 'No tickets found for this contact' })}</p>
             </div>
           ) : (
             <>
@@ -535,15 +341,13 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                 })()}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
+                currentPage={Math.min(list.query.page, Math.max(1, Math.ceil(tickets.length / list.query.pageSize)))}
               />
 
               {/* Load More Button */}
               {nextCursor && (
-                <div className="flex justify-center mt-4">
+                <div className="flex justify-center mt-block">
                   <Button
                     id="contact-tickets-load-more-btn"
                     onClick={() => loadTickets(nextCursor)}
@@ -558,7 +362,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
           )}
         </div>
 
-      </div>
+      </ListCard>
     </ReflectionContainer>
   );
 };

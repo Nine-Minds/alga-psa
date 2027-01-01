@@ -1399,7 +1399,10 @@ async function applyContactPatch(
       [contact.contact_name_id],
       eventKeys,
       async () => {
-        await ContactModel.updateContact(contact.contact_name_id, patch as never, tenant, trx);
+        await ContactModel.updateContact(contact.contact_name_id, patch as never, tenant, trx, {
+          actorUserId,
+          source: 'hudu_sync',
+        });
       },
       { actorUserId }
     );

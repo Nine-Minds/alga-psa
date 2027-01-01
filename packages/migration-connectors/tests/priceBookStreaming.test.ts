@@ -23,8 +23,10 @@ async function directory() {
 function records(path: string) {
   const reader = new AmpSqliteReader(path);
   try {
+    // A table newer than the version a package declares is left out of it.
+    const present = reader.tableNames();
     return JSON.stringify(Object.fromEntries([...AMP_CONTENT_TABLES, 'package_diagnostics' as const]
-      .map(table => [table, reader.allRows(table)])));
+      .filter(table => present.includes(table)).map(table => [table, reader.allRows(table)])));
   } finally { reader.close(); }
 }
 

@@ -6,6 +6,7 @@ import IntegrationsSettingsPage from './IntegrationsSettingsPage';
 
 const actions = vi.hoisted(() => ({ status: vi.fn(), save: vi.fn() }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams('category=accounting&accounting_integration=xero'),
 }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));

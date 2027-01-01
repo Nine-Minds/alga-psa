@@ -488,7 +488,9 @@
     "collapseSection": "Collapse {{section}}",
     "expandSection": "Expand {{section}}",
     "appLogoAlt": "{{appName}} logo",
-    "poweredBy": "Powered by"
+    "poweredBy": "Powered by",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Powered by AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -520,6 +522,7 @@
       "importExport": "Import/export",
       "email": "Email",
       "integrations": "Integrations",
+      "mcpServer": "MCP server",
       "extensions": "Extensions",
       "experimentalFeatures": "Experimental features",
       "profile": "Profile",
@@ -733,7 +736,8 @@
       "opportunity": "New opportunity",
       "project": "Add new project",
       "service": "Add new service"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -762,6 +766,7 @@
     "emptyBroadenQuery": "Try a broader query.",
     "emptyRemoveFilter": "Try removing the type filter.",
     "error": "Search failed. Try again.",
+    "unnamedRequest": "Unnamed request",
     "filters": {
       "all": "All",
       "client": "Clients",
@@ -909,7 +914,7 @@
       "openContact": "Open contact",
       "openClient": "Open client",
       "newTicket": "New ticket",
-      "createContact": "Create contact",
+      "createContact": "New contact",
       "dismiss": "Dismiss",
       "answer": "Answer",
       "answerFailed": "The PBX could not answer the call",

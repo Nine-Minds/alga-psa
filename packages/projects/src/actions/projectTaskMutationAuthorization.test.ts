@@ -23,7 +23,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
     const builder: any = {
       where: () => builder,
-      first: async () => name.includes('project_phases') ? { project_id: 'p1' } : undefined,
+      first: async () => name.includes('project_phases') || name === 'project_tasks as pt' ? { project_id: 'p1' } : undefined,
       select: () => ({ first: async () => undefined }),
     };
     return builder;
@@ -36,39 +36,41 @@ vi.mock('../models/projectTask', () => ({ default: {
     Object.assign(state.task, changes);
     return { ...state.task };
   },
-  addTask: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => {
-    state.writes.push('task');
-    state.persistedNewTaskPhase = phaseId;
-    Object.assign(state.task, input);
-    return { ...state.task };
-  },
-  prepareTaskInsert: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => ({
-    ...input,
-    task_id: 'generated-task-id',
-    tenant: 't1',
-    phase_id: phaseId,
-    wbs_code: '1.1.1',
-    order_key: 'a0',
-    task_type_key: input.task_type_key || 'task',
-    actual_hours: 0,
-    service_id: input.service_id || null,
-    created_at: new Date('2026-12-04T00:00:00.000Z'),
-    updated_at: new Date('2026-12-04T00:00:00.000Z'),
-  }),
-  insertPreparedTask: async (_trx: unknown, _tenant: string, input: Record<string, unknown>) => {
-    state.writes.push('task');
-    state.persistedNewTaskPhase = input.phase_id as string;
-    Object.assign(state.task, input);
-    return { ...state.task };
-  },
   getChecklistItems: async () => state.checklist.map((item) => ({ ...item })),
-  deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
-  addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
+} }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  createProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, input: { phaseId: string; data: Record<string, unknown> }, options: { beforeInsert: (row: Record<string, unknown>) => Promise<void> }) => {
+    const row = {
+      ...input.data,
+      task_id: 'generated-task-id',
+      tenant: 't1',
+      phase_id: input.phaseId,
+      wbs_code: '1.1.1',
+      order_key: 'a0',
+      task_type_key: input.data.task_type_key || 'task',
+      actual_hours: 0,
+      service_id: input.data.service_id || null,
+      created_at: new Date('2026-12-04T00:00:00.000Z'),
+      updated_at: new Date('2026-12-04T00:00:00.000Z'),
+    };
+    await options.beforeInsert(row);
+    state.writes.push('task');
+    state.persistedNewTaskPhase = input.phaseId;
+    Object.assign(state.task, row);
+    return { ...state.task };
+  },
+  deleteProjectTasks: async () => { state.writes.push('task-delete'); },
+  saveProjectTaskChecklist: async (_trx: unknown, _tenant: string, _actor: unknown, { taskId, items }: { taskId: string; items: typeof state.checklist }) => {
+    state.writes.push('checklist-save');
+    state.persistedChecklistTaskIds.push(taskId);
+    state.checklist = items.map((item) => ({ ...item }));
+  },
+  addProjectTaskChecklistItems: async (_trx: unknown, _tenant: string, _actor: unknown, { taskId, items }: { taskId: string; items: typeof state.checklist }) => {
     state.writes.push('checklist-add');
     state.persistedChecklistTaskIds.push(taskId);
-    state.checklist.push({ ...input } as typeof state.checklist[number]);
+    state.checklist.push(...items);
   },
-} }));
+}));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ phase_id: 'phase1', project_id: 'p1' }),
@@ -81,7 +83,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 
-import { addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+import { addTaskToPhase, deleteTask, updateTaskWithChecklist } from './projectTaskActions';
 
 const item = (name: string) => ({ item_name: name, description: 'item description', assigned_to: null, completed: false, due_date: null, order_number: 1 });
 
@@ -156,7 +158,12 @@ describe('task mutations enforce effective project update authorization before p
     await updateTaskWithChecklist('task1', { task_name: 'after', checklist_items: [] } as any);
     expect(state.task.task_name).toBe('after');
     expect(state.checklist).toEqual([]);
-    expect(state.writes).toContain('checklist-delete');
+    expect(state.writes).toContain('checklist-save');
+  });
+
+  it('updateTaskWithChecklist passes the stored item ids on, so the items can keep them', async () => {
+    await updateTaskWithChecklist('task1', { checklist_items: [{ ...item('kept'), checklist_item_id: 'item1' }, item('new')] } as any);
+    expect(state.checklist).toEqual([{ ...item('kept'), checklist_item_id: 'item1' }, item('new')]);
   });
 
   it('updateTaskWithChecklist leaves checklist rows untouched when checklist_items is omitted', async () => {
@@ -231,5 +238,16 @@ describe('task mutations enforce effective project update authorization before p
     expect(state.task.task_name).toBe('before');
     expect(state.checklist).toEqual([]);
     expect(state.persistedChecklistTaskIds).toEqual([]);
+  });
+
+  it('deleteTask removes the task when unrestricted', async () => {
+    await deleteTask('task1');
+    expect(state.writes).toEqual(['task-delete']);
+  });
+
+  it('deleteTask is refused when the tags it removes are redacted', async () => {
+    state.decision = { allowed: true, redactedFields: ['tag_mappings.tag_id'] };
+    await deleteTask('task1');
+    expect(state.writes).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ Use **Search licenses** and the **Client** filter to narrow the list. The pencil
 
 ## Create a license
 
-Select **Create License**.
+Select **New license**.
 
 ![The Create license dialog with name, client, seats, manufacturer, vendor, who it is licensed to, cost and dates](./images/license-form.png)
 
@@ -60,4 +60,4 @@ A stored product key is hidden on the license page; only its last four character
 
 ## Permissions
 
-Viewing licenses needs license read permission. **Create License**, editing, deleting and checking seats in and out need the matching create, update and delete permissions; buttons you cannot use are hidden.
+Viewing licenses needs license read permission. **New license**, editing, deleting and checking seats in and out need the matching create, update and delete permissions; buttons you cannot use are hidden.

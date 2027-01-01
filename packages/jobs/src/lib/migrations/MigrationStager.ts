@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import {
   AmpSqliteReader,
   validateAmpPackage,
   type AmpDiagnostic,
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
+import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isExternalPsaSource } from './sourceTypes';
 import { EXCLUSION_REPORT_PREFIX, parsePullOptionsRecord, migrationPhaseFor, migrationTargetPolicies } from './types';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
@@ -114,6 +115,10 @@ export class MigrationStager {
           excluded.add('catalog_prices');
           excluded.add('vendor_products');
         }
+        // The review named the records of a type this installation does not have; the package keeps them.
+        if (migrationTargetPolicies(job)?.transfer) {
+          for (const entity of AMP_OPTIONAL_DOMAIN_TABLES) if (validation.rowCounts[entity] && !await trx.schema.hasTable(WORKSPACE_MAPPING[entity].table)) excluded.add(entity);
+        }
         const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');
@@ -122,7 +127,11 @@ export class MigrationStager {
         await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`amp-stage:${this.tenant}:${migrationJobId}`]);
 
         await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
-        for (const sha256 of reader.attachmentDigests()) {
+        // Only the bytes of ordinary attachments are staged. A protected file's bytes stay in the
+        // package: nothing here may make them readable, so they never reach the database.
+        const presentTables = reader.tableNames();
+        const staging = new Set(presentTables.includes('attachments') ? reader.allRows('attachments').map(row => String(row.sha256)) : []);
+        for (const sha256 of reader.attachmentDigests().filter(digest => staging.has(digest))) {
           const content = readFileSync(reader.attachmentPath(sha256)!);
           await db.table('migration_staged_attachments').insert({ tenant: this.tenant, migration_job_id: migrationJobId, sha256, size: content.length, content });
         }
@@ -149,7 +158,6 @@ export class MigrationStager {
             attachmentIndex.set(key, attachment);
           } else directAttachments += 1;
         }
-        const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
           if (excluded.has(entityType)) continue;
           // A package whose documents all hang off tickets, comments or projects
@@ -268,8 +276,10 @@ export class MigrationStager {
           }
           if (paged && exclusions.length) await flushPage();
         }
+        const protectedFileCount = presentTables.includes('protected_files') ? reader.rowCount('protected_files') : 0;
         await db.table('migration_reports').insert({ ...report, report_type: 'inspection',
-          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions, exclusionPages, attachmentExclusionCount }) });
+          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions, exclusionPages, attachmentExclusionCount,
+            ...(protectedFileCount ? { protectedFileCount } : {}) }) });
         await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           state: 'needs_configuration',
           package_id: manifest.package_id,
