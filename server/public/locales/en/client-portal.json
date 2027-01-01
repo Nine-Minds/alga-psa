@@ -284,7 +284,9 @@
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
           "failed": "Service request failed: {{name}}",
-          "cancelled": "Service request cancelled: {{name}}"
+          "cancelled": "Service request cancelled: {{name}}",
+          "awaiting_payment": "Service request waiting for payment: {{name}}",
+          "unpaid": "Service request not paid: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",

@@ -13,6 +13,7 @@ import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailL
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import {
@@ -30,7 +31,9 @@ import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '../services/algapay/hostedLinkResolver';
+import { authorizeInvoicesForZip } from '../lib/invoiceZipAuthorization';
 import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
@@ -119,37 +122,48 @@ export const scheduleInvoiceZipAction = withAuth(async (
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
+  // The portal has its own single-invoice download.
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
+  }
 
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
   }
-  const steps = [
-    ...invoiceIds.map((id, index) => ({
-      stepName: `Process Invoice ${index + 1}`,
-      type: 'invoice_processing',
-      metadata: { invoiceId: id, tenantId: tenant },
-    })),
-    {
-      stepName: 'Create ZIP Archive',
-      type: 'zip_creation',
-      metadata: { tenantId: tenant },
-    },
-  ];
-
-  const jobData: InitialJobData = {
-    requesterId: user.user_id,
-    user_id: user.user_id,
-    tenantId: tenant,
-    invoiceIds,
-    steps,
-    metadata: {
-      user_id: user.user_id,
-      invoice_count: invoiceIds.length,
-      tenantId: tenant,
-    },
-  };
+  const uniqueInvoiceIds = [...new Set(invoiceIds)];
 
   try {
+    const { knex } = await createTenantKnex();
+    if (!await authorizeInvoicesForZip(knex, tenant, user, uniqueInvoiceIds)) {
+      return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
+    }
+
+    const steps = [
+      ...uniqueInvoiceIds.map((id, index) => ({
+        stepName: `Process Invoice ${index + 1}`,
+        type: 'invoice_processing',
+        metadata: { invoiceId: id, tenantId: tenant },
+      })),
+      {
+        stepName: 'Create ZIP Archive',
+        type: 'zip_creation',
+        metadata: { tenantId: tenant },
+      },
+    ];
+
+    const jobData: InitialJobData = {
+      requesterId: user.user_id,
+      user_id: user.user_id,
+      tenantId: tenant,
+      invoiceIds: uniqueInvoiceIds,
+      steps,
+      metadata: {
+        user_id: user.user_id,
+        invoice_count: uniqueInvoiceIds.length,
+        tenantId: tenant,
+      },
+    };
+
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_zip', jobData);
     if (!scheduledJobId) {
       return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
@@ -693,7 +707,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
       const readCollection = async () => {
-        if (!algaPayEnabled) return null;
+        if (!algaPayEnabled) {
+          if (communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenant, invoiceId)) {
+            throw new Error('Invoice email is suppressed while repayment collection is held.');
+          }
+          return null;
+        }
         const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
         if (collection.reason) {
           throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);

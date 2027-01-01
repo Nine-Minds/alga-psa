@@ -68,10 +68,6 @@ export {
   type UpdateMappingData
 } from './externalMappingActions';
 export {
-  configureGmailProvider,
-  type ConfigureGmailProviderResult
-} from './email-actions/configureGmailProvider';
-export {
   getEmailProviders,
   upsertEmailProvider,
   createEmailProvider,
@@ -130,9 +126,6 @@ export {
   getAvailableStatuses,
   getCategoriesByBoard
 } from './email-actions/ticketFieldOptionsActions';
-export {
-  setupPubSub
-} from './email-actions/setupPubSub';
 export {
   initiateEmailOAuth
 } from './email-actions/oauthActions';

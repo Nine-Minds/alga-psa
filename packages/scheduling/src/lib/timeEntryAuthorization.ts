@@ -71,6 +71,11 @@ export interface AuthorizeTimeEntryMutationInput extends BuildTimeEntryAuthoriza
   action: TimeEntryMutationAction;
   /** Explicit mutation kind; defaults to `'approve'` when `action === 'approve'`. */
   mutationKind?: string;
+  /**
+   * `approve` only: the caller proved (inside the locked lifecycle transition, see `isSoleTimeApprover`) that
+   * the subject is the sole approver, so the not-self-approver rules must not deny approving their own entry.
+   */
+  allowSelfApproval?: boolean;
   requestCache?: AuthorizationRequestCache;
   /**
    * Optional additional managed user ids (e.g. team-manager relationships from `resolveManagedSubjectUserIds`)
@@ -129,7 +134,9 @@ export async function authorizeTimeEntryMutation(
       ...(input.entryId ? { id: input.entryId } : {}),
     },
     record,
-    ...(mutationKind ? { mutation: { kind: mutationKind, record } } : {}),
+    ...(mutationKind
+      ? { mutation: { kind: mutationKind, record, ...(input.allowSelfApproval === true ? { allowSelfApproval: true } : {}) } }
+      : {}),
     requestCache,
     knex: conn as Knex,
   };

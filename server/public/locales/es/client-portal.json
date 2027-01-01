@@ -284,7 +284,9 @@
           "pending": "Solicitud de servicio enviada: {{name}}",
           "succeeded": "Solicitud de servicio cumplida: {{name}}",
           "failed": "Solicitud de servicio fallida: {{name}}",
-          "cancelled": "Solicitud de servicio cancelada: {{name}}"
+          "cancelled": "Solicitud de servicio cancelada: {{name}}",
+          "awaiting_payment": "Solicitud de servicio esperando el pago: {{name}}",
+          "unpaid": "Solicitud de servicio no pagada: {{name}}"
         },
         "appointment": {
           "_default": "Cita: {{name}}",
