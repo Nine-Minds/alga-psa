@@ -76,7 +76,10 @@ vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartS
 import Projects from './Projects';
 import { searchProjectListIds } from '../actions/projectActions';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 describe('Projects page actions', () => {
   const sharedTasks = () => document.getElementById('co-managed-shared-tasks-link');
