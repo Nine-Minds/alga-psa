@@ -4,10 +4,12 @@ vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) 
   const actual = await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
   return {
     ...actual,
-    // Stands in for the scoped lock: an out-of-scope contact is not found.
-    authorizeRecordMutation: async (trx: any, { recordId }: { recordId: string }) => {
-      if (!await scopePermitsMock('contact', recordId)) throw new actual.RecordMutationNotFoundError('contact');
-      return trx('contacts').where({ contact_name_id: recordId }).first();
+    // Stands in for the scoped lock: an out-of-scope record is not found.
+    authorizeRecordMutation: async (trx: any, { resourceType, recordId }: { resourceType: 'client' | 'contact'; recordId: string }) => {
+      if (!await scopePermitsMock(resourceType, recordId)) throw new actual.RecordMutationNotFoundError(resourceType);
+      return resourceType === 'client'
+        ? trx('clients').where({ client_id: recordId }).first()
+        : trx('contacts').where({ contact_name_id: recordId }).first();
     },
   };
 });
@@ -98,6 +100,7 @@ describe('contactActions contact group assignment guardrails', () => {
       if (table === 'contacts') {
         return { where: () => ({ forUpdate: () => ({ first: async () => ({ client_id: 'client-a' }) }), first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }) }) };
       }
+      if (table === 'clients') return { where: () => ({ first: async () => ({ client_id: 'client-a' }) }) };
       if (table === 'client_portal_visibility_groups') return { where: groupWhereMock };
       // No write may reach the memberships.
       throw new Error(`Unexpected table: ${table}`);
@@ -118,11 +121,13 @@ describe('contactActions contact group assignment guardrails', () => {
 
   it('a contact outside the caller\'s client scope reads as not found and is never written', async () => {
     const tables: string[] = [];
-    scopePermitsMock.mockResolvedValueOnce(false);
+    // The client is allowed, the contact is not.
+    scopePermitsMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<unknown>) =>
       callback((table: string) => {
         tables.push(table);
-        return { where: () => ({ first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }) }) };
+        const row = { contact_name_id: 'contact-1', client_id: 'client-a' };
+        return { where: () => ({ first: async () => row }) };
       }));
 
     const { setContactGroupsForContact } = await import('./contactActions');

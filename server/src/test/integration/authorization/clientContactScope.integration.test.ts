@@ -16,6 +16,8 @@ import { createTenant, createUser } from '../../../../test-utils/testDataFactory
 import {
   createAuthorizationBundle,
   createBundleAssignment,
+  ensureDraftBundleRevision,
+  listBundleRulesForRevision,
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
@@ -1092,6 +1094,106 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await memberships()).toEqual([viaRest.group_id]);
       await rest.delete(clients.a, viaRest.group_id, true, context);
       expect(await memberships()).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('T035 requires update on the contact\'s client, not only the contact, to replace its groups', async () => {
+      const userId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Nia', last_name: 'Narrow' });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `narrow-client-writes-${mark}`, actorUserId: adminId });
+      const key = { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId };
+      const rule = (resourceType: 'client' | 'contact', action: 'read' | 'update', selectedClientIds: string[], ruleId?: string) =>
+        upsertBundleRule(db, {
+          ...key, ruleId, resourceType, action, templateKey: 'selected_clients', config: { selectedClientIds },
+          actorUserId: adminId,
+        });
+      await rule('client', 'read', [clients.a]);
+      await rule('contact', 'read', [clients.a]);
+      await rule('contact', 'update', [clients.a]);
+      await rule('client', 'update', [clients.b]);
+      await publishBundleRevision(db as any, { ...key, actorUserId: adminId });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: adminId });
+
+      const groups = { held: uuidv4(), next: uuidv4() };
+      await db('client_portal_visibility_groups').insert(Object.entries(groups).map(([name, group_id]) => ({
+        tenant, group_id, client_id: clients.a, name: `T035 ${name} ${mark}`,
+      })));
+      onTestFinished(async () => {
+        await setContactGroups(db, tenant, contacts.a1);
+        await db('client_portal_visibility_groups').where({ tenant }).whereLike('name', `T035%${mark}`).del();
+      });
+      await setContactGroups(db, tenant, contacts.a1, groups.held);
+      const memberships = () => db('client_portal_visibility_group_contacts')
+        .where({ tenant, contact_name_id: contacts.a1 }).select('group_id', 'contact_name_id', 'created_at');
+      const before = await memberships();
+
+      asUser(userId);
+      const notFound = { actionError: 'Contact not found', messageKey: 'msp/contacts:errors.contact.notFound' };
+      expect(await setContactGroupsForContact(contacts.a1, [groups.next])).toMatchObject(notFound);
+      expect(await setContactGroupsForContact(contacts.a1, [])).toMatchObject(notFound);
+      expect(await memberships()).toEqual(before);
+
+      // The same user and contact, now also allowed to update the client.
+      const draft = await ensureDraftBundleRevision(db, { tenant, bundleId: bundle.bundleId, actorUserId: adminId });
+      key.revisionId = draft.revisionId;
+      // Rules on the same action intersect, so widen the existing client update rule.
+      const [clientUpdate] = (await listBundleRulesForRevision(db, key))
+        .filter((row) => row.resourceType === 'client' && row.action === 'update');
+      await rule('client', 'update', [clients.a], clientUpdate.ruleId);
+      await publishBundleRevision(db as any, { ...key, actorUserId: adminId });
+
+      const queries: Array<{ sql: string; __knexTxId?: string }> = [];
+      const capture = (query: typeof queries[number]) => queries.push(query);
+      db.on('query', capture);
+      try {
+        expect(await setContactGroupsForContact(contacts.a1, [groups.next])).toBeUndefined();
+      } finally {
+        db.off('query', capture);
+      }
+      expect((await memberships()).map((row) => row.group_id)).toEqual([groups.next]);
+      const clientLock = queries.findIndex(({ sql }) => /from "clients".*for update/i.test(sql));
+      const contactLock = queries.findIndex(({ sql }) => /from "contacts".*for update/i.test(sql));
+      const write = queries.findIndex(({ sql }) => /^(insert into|delete from) "client_portal_visibility_group_contacts"/i.test(sql));
+      expect(clientLock).toBeGreaterThanOrEqual(0);
+      expect(contactLock).toBeGreaterThan(clientLock);
+      expect(write).toBeGreaterThan(contactLock);
+      expect(queries[write].__knexTxId).toBeTruthy();
+      expect(queries[clientLock].__knexTxId).toBe(queries[write].__knexTxId);
+      expect(queries[contactLock].__knexTxId).toBe(queries[write].__knexTxId);
+    }, HOOK_TIMEOUT);
+
+    it('T035 refuses a contact moved to another client while its first client was being locked', async () => {
+      const userId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Mo', last_name: 'Mover' });
+      const contactId = uuidv4();
+      const groupId = uuidv4();
+      await insertContact(tenant, contactId, `Moving contact ${mark}`, clients.a, `moving-${contactId}@example.com`);
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: groupId, client_id: clients.a, name: `T035 move ${mark}` });
+      onTestFinished(async () => {
+        await setContactGroups(db, tenant, contactId);
+        await db('client_portal_visibility_groups').where({ tenant, group_id: groupId }).del();
+        await db('contacts').where({ tenant, contact_name_id: contactId }).del();
+      });
+      // No bundle or portfolio narrows this user, so both clients are writable.
+      asUser(userId);
+
+      let pending: ReturnType<typeof setContactGroupsForContact> | undefined;
+      try {
+        await withTransaction(db, async (mover) => {
+          const { rows: [owner] } = await mover.raw('select pg_backend_pid() as pid');
+          await mover('clients').where({ tenant, client_id: clients.a }).forUpdate().first();
+          pending = setContactGroupsForContact(contactId, [groupId]);
+          await vi.waitFor(async () => {
+            // Not on `mover`: a transaction keeps its first snapshot of pg_stat_activity.
+            const { rows } = await db.raw(
+              'select query from pg_stat_activity where ? = any(pg_blocking_pids(pid))', [owner.pid]);
+            expect(rows.map((row: { query: string }) => row.query))
+              .toEqual([expect.stringMatching(/from "clients".*for update/i)]);
+          }, { timeout: 10_000 });
+          await mover('contacts').where({ tenant, contact_name_id: contactId }).update({ client_id: clients.b });
+        });
+        expect(await pending).toMatchObject({ messageKey: 'msp/contacts:errors.contact.notFound' });
+      } finally {
+        await pending?.catch(() => undefined);
+      }
+      expect(await db('client_portal_visibility_group_contacts').where({ tenant, contact_name_id: contactId })).toEqual([]);
     }, HOOK_TIMEOUT);
 
     it('T007 and T008 conceal hidden contacts and require a readable destination on move', async () => {

@@ -313,5 +313,13 @@
     "featureIds": [
       "F029"
     ]
+  },
+  {
+    "id": "T035",
+    "description": "DB integration: setContactGroupsForContact for a user who may update the contact but not its client returns not found for a new group and for an empty set and changes no membership; with client update allowed it succeeds, locking the client before the contact on the write transaction. A contact moved while the action waits on its first client's lock returns not found and writes nothing.",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
   }
 ]

@@ -19,6 +19,7 @@ const gateNames = new Set([
   'resolveContactAndVerifyPermission',
   'authorizeGroupRecordWrite',
   'authorizeMembershipWrite',
+  'authorizeContactGroupsWrite',
 ]);
 
 const gatedActions: Record<string, readonly string[]> = {
@@ -325,6 +326,26 @@ const calls = (...names: string[]): Exception['check'] => {
   return hasCall;
 };
 
+/** The `resourceType` of each `authorizeRecordMutation` call under a node, in source order. */
+function authorizedResources(node: ts.Node): string[] {
+  const found: string[] = [];
+  const visit = (child: ts.Node) => {
+    if (ts.isCallExpression(child) && child.expression.getText() === 'authorizeRecordMutation') {
+      const input = child.arguments[1];
+      if (input && ts.isObjectLiteralExpression(input)) {
+        for (const property of input.properties) {
+          if (ts.isPropertyAssignment(property) && property.name.getText() === 'resourceType') {
+            found.push(property.initializer.getText());
+          }
+        }
+      }
+    }
+    ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return found;
+}
+
 const contractWrites: Exception = {
   reason: 'Writes a contract or assignment under the independent contract RBAC checks in clientContractActions.ts:49.',
   check: calls('assertCanCreateClientContracts', 'assertCanUpdateClientContracts'),
@@ -536,6 +557,16 @@ it('T005 classifies every action export and checks the write gates and exception
     .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name)!;
   expect(calls('authorizeRecordMutation')(helper('authorizeGroupRecordWrite'))).toBe(true);
   expect(calls('authorizeGroupRecordWrite')(helper('authorizeMembershipWrite'))).toBe(true);
+
+  // Replacing a contact's groups locks its client and then the contact.
+  const contactFile = join(actionRoot, 'contact-actions/contactActions.tsx');
+  const contactSource = ts.createSourceFile(contactFile, sources.get(contactFile)!, ts.ScriptTarget.Latest, true);
+  const setGroups = contactSource.statements.find((node) => ts.isVariableStatement(node)
+    && node.declarationList.declarations[0].name.getText() === 'setContactGroupsForContact')!;
+  const groupsGate = contactSource.statements
+    .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'authorizeContactGroupsWrite')!;
+  expect(calls('authorizeContactGroupsWrite')(setGroups)).toBe(true);
+  expect(authorizedResources(groupsGate)).toEqual(["'client'", "'contact'"]);
 
   const importer = resolve(actionRoot, '../lib/recordsImport/clientRowImporter.ts');
   const source = ts.createSourceFile(importer, readFileSync(importer, 'utf8'), ts.ScriptTarget.Latest, true);

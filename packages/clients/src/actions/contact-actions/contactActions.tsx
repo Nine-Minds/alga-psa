@@ -1600,6 +1600,37 @@ export const getContactGroupIdsForContact = withAuth(async (
   }
 });
 
+/**
+ * MSP gate for replacing a contact's groups: update on the contact's client, then on the contact. That is
+ * the lock order of `addContactToGroup` and `ContactGroupService.replaceForContact`.
+ */
+async function authorizeContactGroupsWrite(
+  user: any,
+  trx: Knex.Transaction,
+  tenant: string,
+  contactId: string
+): Promise<void> {
+  const message = `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`;
+  await assertMspPermission(user, 'contact', 'update', message, trx);
+
+  const current = await tenantScopedTable(trx, 'contacts', tenant)
+    .where({ contact_name_id: contactId })
+    .first('client_id');
+  const clientId: string | null = current?.client_id ?? null;
+  const requestCache = new RequestLocalAuthorizationCache();
+  if (clientId) {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
+    });
+  }
+  const contact = await authorizeRecordMutation(trx, {
+    tenant, user, resourceType: 'contact', action: 'update', recordId: contactId, requestCache,
+  });
+  // Moved to another client while the first client was being locked.
+  if (contact.client_id !== clientId) throw new RecordMutationNotFoundError('contact');
+  if (!clientId) throw await contactError('errors.contact.notAssociatedWithClient');
+}
+
 /** Makes `groupIds` the contact's whole set of groups; all of them must belong to the contact's client. */
 export const setContactGroupsForContact = withAuth(async (
   user,
@@ -1611,7 +1642,11 @@ export const setContactGroupsForContact = withAuth(async (
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
+      if (isMspUser(user)) {
+        await authorizeContactGroupsWrite(user, trx, tenant, contactId);
+      } else {
+        await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
+      }
       try {
         await replaceContactGroups(trx, tenant, { contactId, groupIds, createdBy: user.user_id });
       } catch (error) {

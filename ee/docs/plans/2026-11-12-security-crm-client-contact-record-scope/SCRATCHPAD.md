@@ -268,3 +268,9 @@ Other "fails on `main`" notes below come from local comparison runs that may hav
 - A mismatched requester reached the MSP UI and the portal as an unhandled error; both mappers now return an action error.
 - The auto-close warning loaded the requester named by the event payload by ID alone. It now also requires the ticket's current `client_id`, and sends the requester nothing when the ticket is gone. Contact group copies are unaffected.
 - Other requester lookups in notification code were checked. `internalNotificationSubscriber` and `webhookTicketPayload` read `contact_name_id` from the stored ticket row (not the event payload), which the foreign key covers; adding the explicit client match there is a follow-up. `surveySubscriber` also reads the stored row.
+
+### Repair: client gate in `setContactGroupsForContact`
+
+The MSP path authorized only the contact, because `resolveContactAndVerifyPermission` does. It now has its own gate, `authorizeContactGroupsWrite`: coarse contact update, then the client and then the contact through `authorizeRecordMutation` with one cache, refusing if the contact's client changed in between. The shared helper is unchanged for its other callers, and portal administrators still use it. T035 covers this. With the client step removed, both T035 cases and the T005 pin failed.
+
+A test that polls `pg_stat_activity` must not do it inside the lock-holding transaction: the view is frozen at the transaction's first read.
