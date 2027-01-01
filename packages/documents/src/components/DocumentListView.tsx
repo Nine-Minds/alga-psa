@@ -56,7 +56,7 @@ export default function DocumentListView({
   }
 
   return (
-    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
+    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>

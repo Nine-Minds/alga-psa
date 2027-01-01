@@ -149,7 +149,7 @@ export default function DocumentsPageSkeleton(): React.JSX.Element {
         </div>
         
         {/* Skeleton for documents content */}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card">
             <CardColumns wide>
               <DocumentsGridSkeleton />
