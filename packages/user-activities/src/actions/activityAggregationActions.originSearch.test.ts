@@ -18,8 +18,9 @@ beforeEach(async () => {
   fixture = itilSqliteKnex(); state.db = fixture.db; state.searchOrigins = true;
   const execute = (fixture.db.client as any)._query;
   (fixture.db.client as any)._query = (_: unknown, query: any) => execute(_, { ...query, sql: query.sql.replace(/\bilike\b/gi, 'like') });
-  fixture.sqlite.exec(`CREATE TABLE tickets (tenant text, ticket_id text, ticket_number text, title text, client_id text, contact_name_id text, status_id text, priority_id text, assigned_to text);
+  fixture.sqlite.exec(`CREATE TABLE tickets (tenant text, ticket_id text, ticket_number text, title text, client_id text, contact_name_id text, status_id text, priority_id text, assigned_to text, board_id text);
     CREATE TABLE ticket_resources (tenant text, ticket_id text, assigned_to text, additional_user_id text);
+    CREATE TABLE boards (tenant text, board_id text, board_name text);
     CREATE TABLE clients (tenant text, client_id text, client_name text);
     CREATE TABLE contacts (tenant text, contact_name_id text, full_name text);
     CREATE TABLE statuses (tenant text, status_id text, name text, is_closed boolean);

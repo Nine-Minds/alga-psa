@@ -42,8 +42,7 @@ describe('McpEventsCard', () => {
   };
 
   it('is off by default and turns on at once, showing the count and the link', async () => {
-    const onSubscriptionsChanged = vi.fn();
-    render(<McpEventsCard onSubscriptionsChanged={onSubscriptionsChanged} />);
+    render(<McpEventsCard />);
     const control = await switchOf();
     expect(control).toHaveAttribute('aria-checked', 'false');
     expect(await screen.findByText('mcpServer.events.active:3')).toBeInTheDocument();
@@ -53,7 +52,7 @@ describe('McpEventsCard', () => {
     await userEvent.setup().click(control);
     await waitFor(() => expect(control).toHaveAttribute('aria-checked', 'true'));
     expect(writes).toEqual([{ enabled: true }]);
-    expect(onSubscriptionsChanged).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getWebhookStatsSnapshot).toHaveBeenCalledTimes(2));
   });
 
   it('asks before it turns off, and writes nothing when cancelled', async () => {

@@ -4,18 +4,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ActivitiesCardsView } from './ActivitiesCardsView';
 import { ActivitiesDataTableSection } from './ActivitiesDataTableSection';
 import { LayoutGrid, List } from 'lucide-react';
 import { ActivityType } from '@alga-psa/types';
-import { useActivityFilterState } from '../hooks/useActivityFilterState';
-import { useActivityFilterOptions } from '../hooks/useActivityFilterOptions';
+import { useActivityListViews, type LoadedActivityListViews } from '../hooks/useActivityListViews';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ACTIVITY_BOARD_PARAM, parseActivityKey } from '../lib/activityBoardLink';
 
-export function UserActivitiesDashboard() {
+interface UserActivitiesDashboardProps {
+  /** Left out for a person who may not use saved views. */
+  initialListViews?: LoadedActivityListViews;
+}
+
+export function UserActivitiesDashboard({ initialListViews }: UserActivitiesDashboardProps) {
   const { t } = useTranslation('msp/user-activities');
   const searchParams = useSearchParams();
   // Bell "View all notifications" deep-links here with ?focus=notifications. Treat it
@@ -39,6 +43,7 @@ export function UserActivitiesDashboard() {
   type UserActivitiesViewMode = 'cards' | 'table';
 
   // Use the custom hook for view mode preference
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const {
     value: viewMode,
     setValue: setViewModePreference
@@ -57,9 +62,9 @@ export function UserActivitiesDashboard() {
   const [ephemeralView, setEphemeralView] = useState<UserActivitiesViewMode | null>(null);
 
   // One filter model for the whole screen: the table and the cards share it, so switching
-  // views keeps the filters and "View All" carries them over.
-  const filterState = useActivityFilterState();
-  const filterOptions = useActivityFilterOptions(filterState.filters.types);
+  // views keeps the filters and "View All" carries them over. The saved view goes with it.
+  const list = useActivityListViews(initialListViews);
+  const { filterState } = list;
   const { filters, hasOverride, setOverrideFilters, clearOverride } = filterState;
 
   // Generic handler for "View All" clicks
@@ -100,8 +105,7 @@ export function UserActivitiesDashboard() {
       id="all-activities-table-section"
       focusActivityKey={focusActivityKey}
       onFocusConsumed={handleFocusConsumed}
-      filterState={filterState}
-      filterOptions={filterOptions}
+      {...list}
     />
   );
 
@@ -133,8 +137,7 @@ export function UserActivitiesDashboard() {
   } else {
     mainContent = (
       <ActivitiesCardsView
-        filterState={filterState}
-        filterOptions={filterOptions}
+        {...list}
         focusNotifications={focusNotifications}
         onViewAll={handleViewAll}
       />
@@ -142,9 +145,8 @@ export function UserActivitiesDashboard() {
   }
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
+    <ListPage>
+      <ListPageHeading
         title={t('dashboard.title', { defaultValue: 'User activities' })}
         actions={
           <ViewSwitcher
@@ -156,6 +158,6 @@ export function UserActivitiesDashboard() {
       />
 
       {mainContent}
-    </div>
+    </ListPage>
   );
 }

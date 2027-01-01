@@ -7,18 +7,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return settingsTabMetadata('email');
 }
 
-interface QuarantineQueueRouteProps {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}
-
 // Sits under the Email settings tab (/msp/settings/email). Admin-only: the
 // queue's server actions require ticket_settings:update.
-export default async function InboundQuarantineQueueRoute({ searchParams }: QuarantineQueueRouteProps) {
-  const params = searchParams ? await searchParams : {};
-  const ticketId = typeof params.ticketId === 'string' ? params.ticketId : undefined;
+export default function InboundQuarantineQueueRoute() {
   return (
     <SettingsTab tabId="email">
-      <InboundQuarantineQueue initialTicketId={ticketId} />
+      <InboundQuarantineQueue />
     </SettingsTab>
   );
 }

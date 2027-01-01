@@ -1,0 +1,104 @@
+[
+  {
+    "id": "F001",
+    "description": "EntityDeletionConfig (packages/types/src/deletion.ts) gains an optional declaration of the external mapping alga_entity_type values an entity owns",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "deleteEntityWithValidation deletes tenant_external_entity_mappings rows for the deleted entity id and its declared types (live and tombstoned, all integration types) after performDelete, inside the same transaction",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements",
+      "Data / API / Integrations"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "The service deletion config declares mapping type 'service'",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "The client deletion config declares mapping type 'client'",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "The asset deletion config declares mapping type 'asset' and deleteAsset's hand-written tenant_external_entity_mappings delete is removed",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Service.delete owns all reference clean-up for a deleted service; the clean-up duplicated in deleteProductPermanently is folded into it",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Any dependency checkProductCanBeDeleted enforces that the service deletion config lacks is added to the config",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "deleteProductPermanently delegates to the validated service delete used by deleteService",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "deleteServiceAsync (packages/clients/src/lib/billingHelpers.ts) delegates to the validated service delete",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Requirements"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "ServiceCatalogService.delete and ProductCatalogService.delete delegate to the validated service delete and return a conflict error listing blockers when deletion is refused",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Requirements",
+      "Data / API / Integrations"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "OpenAPI descriptions for DELETE /api/v1/services/{id} and DELETE /api/v1/products/{id} document the conflict response",
+    "implemented": false,
+    "prdRefs": [
+      "Data / API / Integrations"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "Data migration removes service mappings whose alga_entity_id has no service_catalog row in the same tenant, iterating tenants with single-shard deletes; down is a no-op",
+    "implemented": false,
+    "prdRefs": [
+      "Requirements",
+      "Rollout / Migration"
+    ]
+  }
+]

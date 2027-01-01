@@ -61,6 +61,15 @@ describe('halopsa-rest', () => {
     }
   });
 
+  it('keeps first-column lookups for repeated columns in Items.csv', async () => {
+    const { byId } = await convert({
+      'Items.csv': 'id,name,baseprice,sales_currency_code_name,name,baseprice\n51,First label,13.40,USD,Last label,99.00\n',
+      'ItemSuppliers.csv': null,
+    });
+    expect(byId('products', '51')).toMatchObject({ name: 'First label' });
+    expect(byId('catalog_prices', '51')).toMatchObject({ rate_minor: 1340, currency: 'USD' });
+  });
+
   it('produces a conforming package with the expected rows', async () => {
     const { outputPath, rowCounts, tables } = await convert();
     expect(rowCounts).toMatchObject(EXPECTED_COUNTS);
@@ -141,7 +150,7 @@ describe('halopsa-rest', () => {
   it.each(['', 'maybe'])('treats an action with visibility "%s" as internal and says so', async (hidden) => {
     const { byId, diagnostics } = await convert({ 'Actions.csv': await append('Actions.csv', `1003,2,2026-06-04T09:00:00Z,Password is swordfish,Note,${hidden},Omar,0,8,8,,,,`) });
     expect(byId('ticket_comments', '1003-2').is_internal).toBe(1);
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'HALO_VISIBILITY_UNKNOWN', sourceRow: 6, params: expect.objectContaining({ feed: 'Actions.csv' }) }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'HALO_VISIBILITY_UNKNOWN', sourceRow: 7, params: expect.objectContaining({ feed: 'Actions.csv' }) }));
   });
 
   it('takes time from actions: the visit when it spans the time, else the action', async () => {
@@ -277,12 +286,12 @@ describe('halopsa-rest', () => {
     found('HALO_INVALID_DATE', { feed: 'Tickets.csv', column: 'last_update', value: 'yesterday' });
     found('HALO_INVALID_DATE', { feed: 'Contracts.csv', column: 'end_date' });
     found('CSV_INVALID_NUMBER', { feed: 'Actions.csv', column: 'timetaken' });
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CSV_MISSING_REQUIRED', sourceRow: 5, params: expect.objectContaining({ feed: 'Tickets.csv', columns: 'id' }) }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CSV_MISSING_REQUIRED', sourceRow: 6, params: expect.objectContaining({ feed: 'Tickets.csv', columns: 'id' }) }));
   });
 
   it('reports the row in the file, not the row among those that had time', async () => {
     const { diagnostics } = await convert({ 'Actions.csv': await append('Actions.csv', '1003,2,,No date,Note,false,Omar,0,8,8,1,true,,') });
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CSV_MISSING_REQUIRED', entityType: 'time_entries', sourceRow: 6 }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CSV_MISSING_REQUIRED', entityType: 'time_entries', sourceRow: 7 }));
   });
 
   it('drops an amount rather than guess its currency', async () => {

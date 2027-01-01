@@ -19,6 +19,7 @@ import { buildAppointmentRequestReviewUrl } from '@alga-psa/core';
 import { resolveAppointmentApproverUserIds } from '@alga-psa/msp-composition/scheduling/appointmentApprovers';
 import logger from '@alga-psa/core/logger';
 import { z } from 'zod';
+import { resolveAppUrl } from '@alga-psa/core/deploymentUrls';
 
 // Rate limiter for public appointment requests (IP-based)
 // 5 requests per hour per IP address
@@ -301,7 +302,7 @@ export async function POST(req: NextRequest) {
         duration: service.default_duration || 60,
         referenceNumber: referenceNumber,
         responseTime: '24 hours',
-        portalLink: process.env.NEXT_PUBLIC_APP_URL || 'https://app.algapsa.com',
+        portalLink: resolveAppUrl(),
         contactEmail: tenantSettings.contactEmail,
         contactPhone: tenantSettings.contactPhone
       }, {

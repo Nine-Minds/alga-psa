@@ -62,6 +62,7 @@ export interface LabelResolutionMap {
   contact?: Map<string, string>;
   location?: Map<string, string>;
   billingProfile?: Map<string, string>;
+  contactGroup?: Map<string, string>;
 }
 
 function labelFor(map: Map<string, string> | undefined, id: unknown): string | null {
@@ -148,6 +149,10 @@ export function buildCuratedTicketDiff(
         entry.oldLabel = labelFor(labels?.contact, oldValue);
         entry.newLabel = labelFor(labels?.contact, newValue);
         break;
+      case 'contact_group_id':
+        entry.oldLabel = labelFor(labels?.contactGroup, oldValue);
+        entry.newLabel = labelFor(labels?.contactGroup, newValue);
+        break;
       default:
         break;
     }
@@ -232,7 +237,7 @@ export async function buildCuratedTicketDiffWithLabels(
     }
   };
 
-  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, billingProfiles] = await Promise.all([
+  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, billingProfiles, contactGroups] = await Promise.all([
     tryResolve('statuses', 'status_id', 'name', collect('status_id')),
     tryResolve('priorities', 'priority_id', 'priority_name', collect('priority_id')),
     tryResolve('users', 'user_id', 'first_name', [
@@ -249,6 +254,7 @@ export async function buildCuratedTicketDiffWithLabels(
     tryResolve('contacts', 'contact_name_id', 'full_name', collect('contact_name_id')),
     tryResolve('client_locations', 'location_id', 'location_name', collect('location_id'), 'address_line1'),
     tryResolve('client_billing_profiles', 'billing_profile_id', 'name', collect('billing_profile_id')),
+    tryResolve('client_portal_visibility_groups', 'group_id', 'name', collect('contact_group_id')),
   ]);
 
   labels.status = statuses;
@@ -261,6 +267,7 @@ export async function buildCuratedTicketDiffWithLabels(
   labels.contact = contacts;
   labels.location = locations;
   labels.billingProfile = billingProfiles;
+  labels.contactGroup = contactGroups;
 
   return buildCuratedTicketDiff(current, update, labels);
 }

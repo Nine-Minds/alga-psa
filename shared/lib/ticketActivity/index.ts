@@ -40,12 +40,16 @@ export type { LabelResolutionMap } from './curatedTicketDiff';
 
 export {
   readTicketActivity,
+  readTicketSlaEvents,
   buildUnifiedTicketTimeline,
   mergeTimelineEntries,
+  TICKET_TIMELINE_SLA_EVENT_TYPES,
 } from './readTicketActivity';
 export type {
   TicketTimelineEntry,
   TicketTimelineEntryType,
   TicketTimelineTimeEntry,
   TicketTimelineAlert,
+  TicketTimelineSlaEvent,
+  TicketTimelineSlaEventKind,
 } from './readTicketActivity';

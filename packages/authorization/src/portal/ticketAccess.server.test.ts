@@ -65,6 +65,15 @@ describe('ticketAccess.server', () => {
     state.visibility = { ...scope, watchGrant: true };
     expect(await canWriteTicket({} as any, 't', 'u1', 't1')).toBe(true);
   });
+  it('client: the ticket\'s contact group admits a member to read and write, on an allowed board only', async () => {
+    state.ticket = { ...ticket, contact_group_id: 'g1' };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
+    state.visibility = { ...scope, visibilityGroupIds: ['g1'] };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);
+    expect(await canWriteTicket({} as any, 't', 'u1', 't1')).toBe(true);
+    state.visibility = { ...scope, visibilityGroupIds: ['g1'], visibleBoardIds: ['b2'] };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
+  });
   it('client: client scope, other client, no contact and unresolved context', async () => {
     state.visibility = { ...scope, effectiveTicketScope: 'client' };
     expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);

@@ -21,7 +21,7 @@ const hoisted = vi.hoisted(() => {
     getConnection: vi.fn(async () => ({ marker: 'db' })),
     listPendingRecordings: vi.fn(async () => [{ meeting_id: 'native-1' }]),
     listPendingCleanup: vi.fn(async () => [{ meeting_id: 'native-cleanup-1' }]),
-    fetchArtifacts: vi.fn(async () => ({})),
+    fetchArtifacts: vi.fn(async () => ({ meeting: {}, failures: [] as Array<Record<string, unknown>> })),
     cleanup: vi.fn(async () => undefined),
   };
 });
@@ -47,7 +47,7 @@ vi.mock('@alga-psa/clients/models', () => ({
 }));
 vi.mock('@alga-psa/ee-microsoft-teams/lib', () => ({ resolveTeamsMeetingGraphConfig: vi.fn(async () => ({ clientId: 'c' })) }));
 vi.mock('@alga-psa/clients/lib/onlineMeetingArtifactCapture', () => ({
-  fetchAndPersistMeetingArtifacts: hoisted.fetchArtifacts, isRecordingFetchDue: () => true,
+  captureMeetingArtifacts: hoisted.fetchArtifacts,
 }));
 vi.mock('@alga-psa/scheduling/actions', () => ({ buildTeamsArtifactCaptureDeps: vi.fn(async () => ({})) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingCleanupHandler', () => ({ teamsMeetingCleanupHandler: hoisted.cleanup }));

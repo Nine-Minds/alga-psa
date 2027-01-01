@@ -2,6 +2,7 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
 import { verifyRegisterUser } from '@alga-psa/auth/actions';
 import VerifyEmailRedirect from './VerifyEmailRedirect';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,28 +33,28 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
   }
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--color-border-50))] flex items-center justify-center">
-      <div className="bg-card p-8 rounded-lg shadow-lg max-w-md text-center">
+    <PublicPage className="bg-[rgb(var(--color-border-50))]">
+      <div className="bg-card p-empty rounded-lg shadow-lg text-center">
         {token ? (
           verificationSuccess ? (
             <>
-              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-4">{t('verifyEmail.welcomeTitle', 'Welcome!')}</h1>
-              <p className="text-[rgb(var(--color-text-700))] mb-6">
+              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-head">{t('verifyEmail.welcomeTitle', 'Welcome!')}</h1>
+              <p className="text-[rgb(var(--color-text-700))] mb-block">
                 {t('verifyEmail.welcomeMessage', 'Your email has been successfully verified. You will be redirected to the sign in page shortly.')}
               </p>
             </>
           ) : (
             <>
-              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-4">{t('verifyEmail.processErrorTitle', 'Process error!')}</h1>
-              <p className="text-[rgb(var(--color-text-700))] mb-6">
+              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-head">{t('verifyEmail.processErrorTitle', 'Process error!')}</h1>
+              <p className="text-[rgb(var(--color-text-700))] mb-block">
                 {verificationMessage}
               </p>
             </>
           )
         ) : (
           <>
-            <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-4">{t('verifyEmail.errorTitle', 'Error!')}</h1>
-            <p className="text-[rgb(var(--color-text-700))] mb-6">
+            <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-head">{t('verifyEmail.errorTitle', 'Error!')}</h1>
+            <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('verifyEmail.tokenRequiredMessage', 'Verification process required a token. Please try again.')}
             </p>
           </>
@@ -64,6 +65,6 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
           <VerifyEmailRedirect />
         </I18nWrapper>
       </div>
-    </div>
+    </PublicPage>
   );
 }

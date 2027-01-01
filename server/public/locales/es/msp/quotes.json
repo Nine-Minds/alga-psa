@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicar",
       "back": "Atrás",
-      "moreActions": "Más acciones",
       "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
       "convertToSalesOrder": "Convertir a orden de venta",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Editar cotización",
-      "editTemplate": "Editar plantilla de cotización",
       "newQuote": "Nueva cotización",
       "newTemplate": "Nueva plantilla de cotización",
       "quote": "Cotización",
@@ -278,15 +276,13 @@
       "newTemplate": "Nueva plantilla de cotización",
       "editQuote": "Editar cotización",
       "newQuote": "Nueva cotización",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Total de la cotización"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nueva cotización",
       "newQuoteTemplate": "Nueva plantilla de cotización"
     },
     "subtitle": {
-      "template": "Plantilla · {{description}}",
       "forClient": "Para {{clientName}}",
       "expires": "Caduca el {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "recurrente y único",
       "mixRecurring": "recurrente",
       "mixOneTime": "único",
-      "addLocation": "+ Añadir ubicación",
+      "addLocation": "Agregar ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
     "locations": {
@@ -393,7 +389,9 @@
       "standardLayout": "Estándar",
       "customLayout": "Personalizado",
       "tenantDefault": "Predeterminado del tenant",
-      "changeLayout": "Cambiar"
+      "changeLayout": "Cambiar",
+      "totalsError": "No se pudieron calcular los impuestos y los totales, y se ocultan hasta la siguiente actualización correcta: edite de nuevo las partidas o recargue la página.",
+      "hidden": "Oculto"
     },
     "sectionTitles": {
       "title": "Títulos de sección de cotización agrupada",
@@ -402,6 +400,14 @@
       "oneTimeLabel": "Título de la sección única",
       "monthlyPlaceholder": "Mensual",
       "oneTimePlaceholder": "Único"
+    },
+    "taxAreas": {
+      "changed_one": "Se cambió el área fiscal de {{count}} línea para que coincida con {{clientName}}.",
+      "changed_other": "Se cambió el área fiscal de {{count}} líneas para que coincida con {{clientName}}.",
+      "kept_one": "{{count}} línea conserva su propia área fiscal ({{areas}}). Compruebe que sea correcta para {{clientName}}.",
+      "kept_other": "{{count}} líneas conservan su propia área fiscal ({{areas}}). Compruebe que sea correcta para {{clientName}}.",
+      "useClientArea": "Usar el área fiscal de {{clientName}}",
+      "newClient": "el nuevo cliente"
     }
   },
   "quoteDetail": {
@@ -552,10 +558,12 @@
         "viewed": "Vista",
         "contractDeleted": "Contrato convertido eliminado"
       }
+    },
+    "banners": {
+      "convertedTitle": "Cotización convertida"
     }
   },
   "quoteLineItems": {
-    "title": "Artículos de línea",
     "actions": {
       "addDiscount": "Agregar descuento",
       "collapse": "Colapsar",
@@ -593,7 +601,8 @@
       "taxable": "Sujeto a impuestos",
       "ungroupedItems": "Artículos desagrupados",
       "itemCount_one": "{{count}} artículo",
-      "itemCount_other": "{{count}} artículos"
+      "itemCount_other": "{{count}} artículos",
+      "hidden": "Oculto"
     },
     "placeholders": {
       "phaseSection": "p.ej. Descubrimiento, implementación, en curso",
@@ -640,10 +649,22 @@
       "quoteWideHint": "Los descuentos se aplican a toda la cotización, por lo que no están vinculados a una ubicación.",
       "removeGroup": "Eliminar ubicación",
       "subtotal": "Subtotal de ubicación",
-      "addLocationButton": "+ Añadir ubicación",
+      "addLocationButton": "Agregar ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Añada una segunda ubicación en la configuración del cliente para habilitar cotizaciones multi-sede.",
       "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
+    },
+    "productDescription": {
+      "edited": "Editada para esta cotización",
+      "label": "Descripción del producto",
+      "matchesProduct": "Coincide con el producto",
+      "productGone": "El producto ya no está en el catálogo",
+      "useCurrent": "Usar la descripción actual del producto"
+    },
+    "taxUnresolved": {
+      "badge": "Sin tipo impositivo para {{region}}",
+      "badgeNoRegion": "Tasa de impuesto predeterminada no disponible",
+      "totalsNote": "No se pudo calcular el impuesto de algunas líneas. Esas líneas muestran 0 de impuesto."
     },
     "image": {
       "afterSave": "La imagen actual del producto se usará después de guardar.",
@@ -755,7 +776,6 @@
   },
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
-    "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -799,7 +819,7 @@
       "description": "Utilice Guardar como plantilla a partir de una cotización para crear su primera plantilla reutilizable."
     },
     "actions": {
-      "createQuoteFromTemplate": "Crear cotización a partir de plantilla",
+      "createQuoteFromTemplate": "Nueva cotización a partir de plantilla",
       "delete": "Borrar",
       "editTemplate": "Editar plantilla",
       "templateActions": "Acciones de plantilla"
@@ -922,12 +942,8 @@
   },
   "templatesPage": {
     "title": "Diseños de cotización",
-    "description": "Diseñe los diseños utilizados para representar los archivos PDF de cotizaciones y las vistas previas.",
     "actions": {
       "openMenu": "abrir menú"
-    },
-    "cards": {
-      "availableLayouts": "Diseños disponibles"
     },
     "dialogs": {
       "deleteConfirm": "¿Está seguro de que desea eliminar \"{{name}}\"?"
@@ -961,6 +977,7 @@
       "formInvalid": "El formulario de cotización contiene valores no válidos. Revíselo e inténtelo de nuevo.",
       "notFoundRefresh": "No se encontró la cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "itemNotFoundRefresh": "No se encontró la línea de la cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
+      "linesChangedRefresh": "Las líneas de la cotización cambiaron desde que se cargó. Actualice la página e inténtelo de nuevo.",
       "templateNotFoundRefresh": "No se encontró la plantilla de cotización. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "invalidValue": "Uno de los valores de cotización seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "La cotización, cliente, contacto o servicio seleccionado ya no existe. Actualice la página e inténtelo de nuevo.",
@@ -970,7 +987,11 @@
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
       "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
-      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional.",
+      "hiddenPriceNotEditable": "Un precio o coste de esta cotización está oculto para usted, por lo que no se puede cambiar. Actualice la página y vuelva a guardar.",
+      "hiddenPriceTemplateUnmatched": "Algunos precios o costes de esta plantilla están ocultos para usted y estas líneas no se pueden asociar con ella. Actualice la página y vuelva a elegir la plantilla. Si sigue ocurriendo, pida a alguien que pueda verlos que cree la cotización.",
+      "templateLinesMismatch": "Estas líneas ya no coinciden con la plantilla. Actualice la página y vuelva a elegir la plantilla.",
+      "hiddenPriceCurrency": "Los precios de esta plantilla están ocultos para usted, por lo que no se pueden copiar a esta moneda. Use la moneda de la plantilla o pida a alguien que pueda ver los precios que cree la cotización."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"
