@@ -89,7 +89,7 @@ function ActivityShapeInput({ id, row, field, label, value, scenarioEpoch, onCha
       id={id}
       data-activity-shape
       size="sm"
-      containerClassName="min-w-0 basis-28"
+      containerClassName="min-w-0 basis-36"
       label={label}
       maxDecimals={6}
       error={error}
