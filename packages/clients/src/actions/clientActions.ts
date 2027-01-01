@@ -572,7 +572,7 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
     console.log('Updated client data:', updatedClientWithLogo);
     // Client-portal updates return the portal user's own client unchanged; MSP callers get the billing projection.
-    return isClientPortalUpdate ? updatedClientWithLogo : projectClientForSubject(user, updatedClientWithLogo, db);
+    return isClientPortalUpdate ? updatedClientWithLogo : await projectClientForSubject(user, updatedClientWithLogo, db);
   } catch (error) {
     console.error('Error updating client:', error);
     if (error instanceof ClientStructuralError) {

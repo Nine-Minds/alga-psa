@@ -1557,13 +1557,15 @@ export class BillingEngine {
     billingCycleId: string,
     options: CalculateBillingOptions = {},
   ): Promise<IBillingResult & { error?: string }> {
+    let client: IClient | undefined;
+    let billingPeriod: IBillingPeriod;
     try {
       await this.initKnex();
       if (!this.tenant) {
         throw new Error("tenant context not found");
       }
       const db = tenantDb(this.knex, this.tenant);
-      const client = await db
+      client = await db
         .table<IClient>("clients")
         .where({ client_id: clientId })
         .first();
@@ -1655,19 +1657,12 @@ export class BillingEngine {
         };
       }
 
-      const billingPeriod: IBillingPeriod = {
+      billingPeriod = {
         startDate: periodStartDate,
         endDate: periodEndDate,
       };
       console.log(
         `Consistent billing period: ${billingPeriod.startDate} to ${billingPeriod.endDate}`,
-      );
-
-      return this.calculateBillingForPreparedPeriod(
-        clientId,
-        billingPeriod,
-        client,
-        options,
       );
     } catch (err) {
       console.error("Error in calculateBilling:", err);
@@ -1684,6 +1679,14 @@ export class BillingEngine {
             : "An error occurred while calculating billing",
       };
     }
+
+    // Calculation rejections reach callers that handle rollout and catalog pricing errors.
+    return this.calculateBillingForPreparedPeriod(
+      clientId,
+      billingPeriod,
+      client,
+      options,
+    );
   }
 
   private async calculateBillingForPreparedPeriod(
