@@ -118,6 +118,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const [phoneNumbers, setPhoneNumbers] = useState<ContactPhoneNumberInput[]>([]);
   const [phoneValidationErrors, setPhoneValidationErrors] = useState<string[]>([]);
   const [emailValidationErrors, setEmailValidationErrors] = useState<string[]>([]);
+  const [emailConflict, setEmailConflict] = useState<{ address: string; message: string } | null>(null);
   const [customPhoneTypeSuggestions, setCustomPhoneTypeSuggestions] = useState<string[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
@@ -243,6 +244,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       setPhoneNumbers([]);
       setPhoneValidationErrors([]);
       setEmailValidationErrors([]);
+      setEmailConflict(null);
       if (!selectedClientId) {
         setClientId(null);
       }
@@ -344,8 +346,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     return nextError;
   };
 
-  const reportEmailError = (message: string) => {
-    flushSync(() => setFieldErrors(previous => ({ ...previous, contact_email: message })));
+  const reportEmailError = (message: string, address = emailState.email) => {
+    flushSync(() => setEmailConflict({ address, message }));
     form.current?.check();
   };
 
@@ -442,14 +444,17 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         });
 
         const { code, detail } = parseContactActionError(submitError.message);
-        // The key marks the generic result (a holder outside the user's scope); the prefix alone marks an
-        // in-scope collision, where the existing contact may be offered.
+        // Resolve the submitted index before matching against the draft, which can include omitted rows.
+        const conflictAddress = addContactResult.additionalEmailIndex === undefined
+          ? sanitizedEmails.email
+          : sanitizedEmails.additional_email_addresses[addContactResult.additionalEmailIndex]?.email_address;
+        // Only a plain duplicate without the generic key allows a scoped lookup.
         const isGenericInUse = addContactResult.errorKey === CONTACT_EMAIL_IN_USE_MESSAGE_KEY;
         let inScopeDuplicateWithoutContact = false;
         if (!isGenericInUse && code === 'EMAIL_EXISTS') {
           let found: IContact | null = null;
           try {
-            found = await findContactByEmailAddress(emailState.email.trim());
+            if (conflictAddress) found = await findContactByEmailAddress(conflictAddress);
           } catch (lookupError) {
             console.error('Error looking up the existing contact:', lookupError);
           }
@@ -465,7 +470,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
           errorDescription = genericEmailInUse;
           toast({ title: errorTitle, description: errorDescription, variant: 'destructive' });
-          reportEmailError(errorDescription);
+          if (conflictAddress) reportEmailError(errorDescription, conflictAddress);
+          else setError(errorDescription);
           setIsSubmitting(false);
           return;
         }
@@ -677,6 +683,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 value={emailState}
                 onChange={(value) => {
                   setEmailState(value);
+                  setEmailConflict(null);
                   // Keeps the warning slot below in step with the primary address.
                   setFieldWarnings(prev => ({
                     ...prev,
@@ -689,6 +696,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   }
                 }}
                 customTypeSuggestions={[]}
+                emailConflict={emailConflict}
                 errorMessages={emailValidationErrors.length ? emailValidationErrors : fieldErrors.contact_email ? [fieldErrors.contact_email] : []}
                 onValidationChange={setEmailValidationErrors}
               />

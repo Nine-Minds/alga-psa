@@ -317,7 +317,7 @@ async function prefixedContactActionErrorFrom(error: unknown, fallback: string):
 
 export type AddContactResult =
   | { success: true; contact: IContact }
-  | { success: false; error: string; errorKey?: string };
+  | { success: false; error: string; errorKey?: string; additionalEmailIndex?: number };
 
 function getDerivedDefaultPhone(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
   return contact.default_phone_number
@@ -614,7 +614,9 @@ export const addContact = withAuth(async (
     // The create command owns permission, client scope, the duplicate check, the insert and the
     // contact-created event, in that order.
     const created = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const contact = await createContactAs(trx, { tenant, actor: user, input: createInput });
+      const contact = await createContactAs(trx, {
+        tenant, actor: user, input: createInput, identifyConflictingEmailRow: true,
+      });
       // Same transaction as the contact: a cross-client location rolls the contact back too.
       const locations = contactData.locations === undefined
         ? []
@@ -628,12 +630,16 @@ export const addContact = withAuth(async (
   } catch (err) {
     console.error('Error adding contact:', err);
 
-    if (isContactEmailInUseError(err)) {
-      // Keeps the EMAIL_EXISTS prefix for legacy callers; the key is what the form branches on.
+    // A constraint refusal for an additional address says nothing about read scope.
+    // Return the submitted row with the generic key so the form never looks up its holder.
+    const additionalEmailIndex = err instanceof Error && 'additionalEmailIndex' in err
+      && typeof err.additionalEmailIndex === 'number' ? err.additionalEmailIndex : undefined;
+    if (isContactEmailInUseError(err) || additionalEmailIndex !== undefined) {
       return {
         success: false,
         error: `EMAIL_EXISTS: ${await contactText('errors.contact.emailInUse')}`,
         errorKey: CONTACT_EMAIL_IN_USE_MESSAGE_KEY,
+        ...(additionalEmailIndex !== undefined && { additionalEmailIndex }),
       };
     }
 

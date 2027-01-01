@@ -27,6 +27,8 @@ export interface CreateContactAsParams {
    * validated; the command's authorization steps are unchanged. `findOrCreateContactAs` ignores it.
    */
   allowMissingEmail?: boolean;
+  /** Only the contact form needs a submitted row index on an additional email collision. */
+  identifyConflictingEmailRow?: boolean;
 }
 
 /** The one stable code of the generic duplicate-email result. S3, S4 and S6 match on this. */
@@ -164,7 +166,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, allowMissingEmail }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, allowMissingEmail, identifyConflictingEmailRow }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -177,7 +179,7 @@ export async function createContactAs(
     }
   }
 
-  return insertContact(trx, tenant, actor, input, allowMissingEmail);
+  return insertContact(trx, tenant, actor, input, { allowMissingEmail, identifyConflictingEmailRow });
 }
 
 async function insertContact(
@@ -185,12 +187,10 @@ async function insertContact(
   tenant: string,
   actor: ContactCreateActor,
   input: CreateContactInput,
-  allowMissingEmail = false,
+  options: Pick<CreateContactAsParams, 'allowMissingEmail' | 'identifyConflictingEmailRow'> = {},
 ): Promise<IContact> {
-  // The model's options are passed only for the one caller that relaxes the email rule; every other create
-  // reaches the model exactly as before.
-  const created = allowMissingEmail
-    ? await ContactModel.createContact(input, tenant, trx, { allowMissingEmail: true })
+  const created = options.allowMissingEmail || options.identifyConflictingEmailRow
+    ? await ContactModel.createContact(input, tenant, trx, options)
     : await ContactModel.createContact(input, tenant, trx);
   queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;

@@ -175,6 +175,39 @@ describe('QuickAddContact client scope', () => {
     expect(hoisted.addContact).not.toHaveBeenCalled();
   });
 
+  it('links a server collision to the submitted additional address without disclosing its holder', async () => {
+    hoisted.getContactFormContext.mockResolvedValue({ canCreateClient: true, fixedClient: null });
+    hoisted.addContact.mockResolvedValue({
+      success: false,
+      error: 'EMAIL_EXISTS: This email address is already in use.',
+      errorKey: IN_USE_KEY,
+      additionalEmailIndex: 1,
+    });
+    render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} />);
+    const add = await screen.findByRole('button', { name: 'Add email' });
+    fireEvent.click(add);
+    fireEvent.change(document.getElementById('quick-add-contact-email-additional-email-0') as HTMLInputElement, {
+      target: { value: 'unique@acme.com' },
+    });
+    fireEvent.click(add);
+    const conflicting = document.getElementById('quick-add-contact-email-additional-email-1') as HTMLInputElement;
+    fireEvent.change(conflicting, { target: { value: 'billing@acme.com' } });
+    fillAndSubmit();
+
+    expect(await screen.findByText('This email address is already in use.')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('pat@acme.com')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByDisplayValue('unique@acme.com')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(conflicting).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Email address' }));
+    expect(conflicting).toHaveFocus();
+    expect(hoisted.findContactByEmailAddress).not.toHaveBeenCalled();
+    expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
+
+    fireEvent.change(conflicting, { target: { value: 'corrected@acme.com' } });
+    expect(conflicting).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('This email address is already in use.')).toBeNull();
+  });
+
   it('in-scope duplicate offers the existing contact; choosing it calls onContactAdded', async () => {
     hoisted.getContactFormContext.mockResolvedValue({ canCreateClient: true, fixedClient: null });
     const existing = { contact_name_id: 'c-existing', full_name: 'Pat Existing', tags: [] };

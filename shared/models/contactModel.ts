@@ -970,7 +970,7 @@ export class ContactModel {
     input: CreateContactInput,
     tenant: string,
     trx: Knex.Transaction,
-    options: { allowMissingEmail?: boolean } = {}
+    options: { allowMissingEmail?: boolean; identifyConflictingEmailRow?: boolean } = {}
   ): Promise<IContact> {
     // Only the ticket CSV import (a contact name and no email) passes allowMissingEmail. It skips the
     // email-required check and nothing else; a supplied email is still validated and checked for duplicates.
@@ -1056,7 +1056,7 @@ export class ContactModel {
     try {
       await tenantScopedTable(trx, 'contacts', tenant).insert(insertData);
       await this.replacePhoneNumbers(contactId, tenant, validatedInput.phone_numbers, trx, now);
-      await this.replaceAdditionalEmailAddresses(contactId, tenant, validatedInput.additional_email_addresses, trx, now);
+      await this.replaceAdditionalEmailAddresses(contactId, tenant, validatedInput.additional_email_addresses, trx, now, options);
 
       const hydratedContact = await this.getContactById(contactId, tenant, trx);
       if (!hydratedContact) {
@@ -1420,7 +1420,8 @@ export class ContactModel {
     tenant: string,
     additionalEmailAddresses: PreparedEmailAddressInput[] | ContactEmailAddressInput[] | undefined,
     trx: Knex.Transaction,
-    now: string = new Date().toISOString()
+    now: string = new Date().toISOString(),
+    options: { identifyConflictingEmailRow?: boolean } = {}
   ): Promise<IContactEmailAddress[]> {
     const preparedRows = this.isPreparedEmailAddressInputArray(additionalEmailAddresses)
       ? additionalEmailAddresses
@@ -1448,19 +1449,33 @@ export class ContactModel {
 
     const customTypeMap = await this.ensureCustomEmailTypeDefinitions(preparedRows, tenant, trx, now);
 
-    await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).insert(
-      preparedRows.map((row) => ({
-        tenant,
-        contact_additional_email_address_id: row.contact_additional_email_address_id || uuidv4(),
-        contact_name_id: contactId,
-        email_address: row.email_address,
-        canonical_type: row.canonical_type,
-        custom_email_type_id: row.normalized_custom_type ? customTypeMap.get(row.normalized_custom_type)?.contact_email_type_id ?? null : row.custom_email_type_id ?? null,
-        display_order: row.display_order,
-        created_at: now,
-        updated_at: now,
-      }))
-    );
+    const rows = preparedRows.map((row) => ({
+      tenant,
+      contact_additional_email_address_id: row.contact_additional_email_address_id || uuidv4(),
+      contact_name_id: contactId,
+      email_address: row.email_address,
+      canonical_type: row.canonical_type,
+      custom_email_type_id: row.normalized_custom_type ? customTypeMap.get(row.normalized_custom_type)?.contact_email_type_id ?? null : row.custom_email_type_id ?? null,
+      display_order: row.display_order,
+      created_at: now,
+      updated_at: now,
+    }));
+
+    if (options.identifyConflictingEmailRow) {
+      // A batch refusal (especially the cross-table trigger) doesn't identify the row.
+      // Keep the inserts in the create transaction and report only the submitted index.
+      for (const [additionalEmailIndex, row] of rows.entries()) {
+        try {
+          await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).insert(row);
+        } catch (err) {
+          const message = contactEmailConflictMessage(err);
+          if (!message) throw err;
+          throw Object.assign(new Error(message), { additionalEmailIndex });
+        }
+      }
+    } else {
+      await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).insert(rows);
+    }
 
     return this.getAdditionalEmailAddressesForContact(contactId, tenant, trx);
   }

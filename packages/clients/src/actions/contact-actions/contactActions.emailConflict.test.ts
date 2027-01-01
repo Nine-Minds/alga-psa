@@ -1,3 +1,5 @@
+import type { Knex } from 'knex';
+import type { CreateContactAsParams } from '@alga-psa/shared/models/contactCreateCommand';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
@@ -6,14 +8,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
   assertContactCreateAllowed: vi.fn(async () => undefined),
   isContactEmailInUseError: (error: unknown) => (error as { code?: unknown } | null)?.code === 'CONTACT_EMAIL_IN_USE',
-  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => (globalThis as any).__createContactMock(input, tenant, trx),
+  createContactAs: (trx: unknown, { tenant, input, identifyConflictingEmailRow }: CreateContactAsParams) =>
+    createContactMock(input, tenant, trx, { identifyConflictingEmailRow }),
 }));
 
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const withTransactionMock = vi.fn();
 const assertMspPermissionMock = vi.fn();
 const createContactMock = vi.fn();
-(globalThis as any).__createContactMock = (...args: any[]) => createContactMock(...args);
 const getContactByIdMock = vi.fn();
 const updateContactMock = vi.fn();
 
@@ -130,6 +132,41 @@ describe('contact action email conflict handling', () => {
     })).resolves.toEqual({
       success: false,
       error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
+    });
+  });
+
+  it.each([
+    ['additional', 1, additionalEmailUniqueError()],
+    ['primary', 0, new Error('An additional email address already exists as a contact primary email in this tenant')],
+  ] as const)('returns only the submitted row and generic refusal when it conflicts with another %s email', async (_, index, conflict) => {
+    const { ContactModel } = await vi.importActual<typeof import('@alga-psa/shared/models/contactModel')>(
+      '@alga-psa/shared/models/contactModel'
+    );
+    const insert = vi.fn(async (row: { display_order?: number }) => {
+      if (row.display_order === index) throw conflict;
+    });
+    const trx = () => ({
+      where: vi.fn().mockReturnThis(),
+      first: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn(),
+      insert,
+    });
+    createContactMock.mockImplementationOnce((input, tenant, _trx, options) =>
+      ContactModel.createContact(input, tenant, trx as unknown as Knex.Transaction, options)
+    );
+
+    await expect(addContact({
+      full_name: 'Alice Example',
+      email: 'alice@example.com',
+      additional_email_addresses: [
+        { email_address: 'unique@example.com', canonical_type: 'work' },
+        { email_address: 'billing@example.com', canonical_type: 'work' },
+      ],
+    })).resolves.toEqual({
+      success: false,
+      error: 'EMAIL_EXISTS: This email address is already in use.',
+      errorKey: 'msp/contacts:errors.contact.emailInUse',
+      additionalEmailIndex: index,
     });
   });
 

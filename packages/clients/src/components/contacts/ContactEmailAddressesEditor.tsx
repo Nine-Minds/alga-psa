@@ -741,6 +741,7 @@ interface ContactEmailAddressesEditorProps {
   customTypeSuggestions?: string[];
   disabled?: boolean;
   errorMessages?: string[];
+  emailConflict?: { address: string; message: string } | null;
   onValidationChange?: (errors: string[]) => void;
 }
 
@@ -755,6 +756,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   customTypeSuggestions = [],
   disabled = false,
   errorMessages,
+  emailConflict,
   onValidationChange,
 }) => {
   const { t } = useTranslation('msp/contacts');
@@ -1094,13 +1096,21 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   const offersKeepOldPrimaryEmail = shouldOfferKeepOldPrimaryEmail(savedPrimaryEmail, primaryEmail);
 
   const inForm = useInForm();
-  // Server collisions have no local validation issue and refer to the primary address.
   const issuesByMessage = new Map(validationIssues.map(issue => [issue.message, issue]));
   const fieldErrors = new Map<number | null, { address?: string; customLabel?: string }>();
   if (inForm) {
     for (const message of displayedErrors) {
       const { rowIndex = null, field = 'address' } = issuesByMessage.get(message) ?? {};
       fieldErrors.set(rowIndex, { ...fieldErrors.get(rowIndex), [field]: message });
+    }
+    if (emailConflict) {
+      const address = normalizeEmailAddress(emailConflict.address);
+      const rowIndex = normalizeEmailAddress(primaryEmail) === address
+        ? null
+        : draftRows.findIndex(row => normalizeEmailAddress(row.email_address) === address);
+      if (rowIndex !== -1) {
+        fieldErrors.set(rowIndex, { ...fieldErrors.get(rowIndex), address: emailConflict.message });
+      }
     }
   }
 
