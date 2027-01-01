@@ -110,6 +110,18 @@ async function readOverviewDependency<T>(relation: string, query: PromiseLike<T>
   }
 }
 
+function openAttemptSchedule(open: { attempt_id: string; status: string; scheduled_for: Date | string; updated_at: Date | string }) {
+  if (open.status !== 'processing') return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString() };
+  // Already claimed, perhaps early through "charge now". Ask Stripe now: waiting for the due date
+  // would let a consent change cancel the attempt first.
+  const processingStartedAt = new Date(open.updated_at).toISOString();
+  return { attemptId: open.attempt_id, scheduledFor: processingStartedAt, processingStartedAt };
+}
+
+function intentStillOpen(attemptId: string, intent: Stripe.PaymentIntent): Error {
+  return new Error(`Stripe intent ${intent.id} is still ${intent.status} for auto-pay attempt ${attemptId}`);
+}
+
 export class AutopayService {
 
   private constructor(private readonly tenantId: string, private readonly knex: Knex) {}
@@ -159,9 +171,11 @@ export class AutopayService {
       created_at: this.knex.fn.now(), updated_at: this.knex.fn.now() };
     await this.table('billing_profile_autopay').insert(enrollment)
       .onConflict(['tenant', 'billing_profile_id']).merge({
-        ...enrollment,
+        // Citus accepts only immutable expressions here, so reuse the inserted values.
+        ...Object.fromEntries(Object.keys(enrollment).map((column) => [column, this.knex.raw('excluded.??', [column])])),
         // A reauthorization must get a new identity even if the clock repeats a timestamp.
-        authorized_at: this.knex.raw("greatest(excluded.authorized_at, billing_profile_autopay.authorized_at + interval '1 microsecond')"),
+        // Added in UTC because timestamptz plus an interval is not immutable.
+        authorized_at: this.knex.raw("greatest(excluded.authorized_at, ((billing_profile_autopay.authorized_at at time zone 'UTC') + interval '1 microsecond') at time zone 'UTC')"),
       });
     await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
   }
@@ -387,10 +401,7 @@ export class AutopayService {
 
   async prepareInvoiceAutopay(invoiceId: string, resumeProtectedAttempt = false): Promise<{ status: 'skip'; reason: string } | { attemptId: string; scheduledFor: string; processingStartedAt?: string }> {
     const recovering = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId, status: 'processing' }).first();
-    const processing = () => ({
-      attemptId: recovering.attempt_id, scheduledFor: new Date(recovering.scheduled_for).toISOString(),
-      processingStartedAt: new Date(recovering.updated_at).toISOString(),
-    });
+    const processing = () => openAttemptSchedule(recovering);
     if (recovering?.submission_pending != null) return processing();
 
     const ownership = await this.readAutopayOwnership(invoiceId);
@@ -416,8 +427,7 @@ export class AutopayService {
     const open = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId }).whereIn('status', ['scheduled', 'processing']).first();
     if (open) {
       if (!invoice) throw new Error(`Invoice ${invoiceId} not found`);
-      return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString(),
-        processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
+      return openAttemptSchedule(open);
     }
     if (!invoice || invoice.status !== 'sent' || invoice.invoice_type === 'credit_note') return { status: 'skip', reason: 'invoice_ineligible' };
     if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, invoiceId)) {
@@ -483,9 +493,13 @@ export class AutopayService {
       return this.outcomeForExistingAttempt(attemptId, attempt);
     }
     let ordinary = false;
+    let claimedHere = false;
+    let unchargedIntent: Stripe.PaymentIntent | undefined;
     const cannotSubmit = async (reason: AutopayCancellationReason) => {
       if (replay) return this.outcomeForExistingAttempt(attemptId, attempt);
       if (!ordinary) return this.cancelAttempt(attempt, reason);
+      // A missing intent is not proof that nothing was charged.
+      if (!claimedHere && !unchargedIntent) return this.outcomeForExistingAttempt(attemptId, attempt);
       await this.cancelProcessingAttemptById(attemptId);
       return { status: 'cancelled', reason } as const;
     };
@@ -513,13 +527,38 @@ export class AutopayService {
       }
       return this.outcomeForExistingAttempt(attemptId, attempt);
     }
-    const resumingOrdinaryDebit = !initialCreditResolved && attempt.status === 'processing';
     if (!initialCreditResolved && attempt.status === 'scheduled') {
-      await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
-        .update({ status: 'processing', updated_at: this.knex.fn.now() });
+      claimedHere = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
+        .update({ status: 'processing', updated_at: this.knex.fn.now() }) === 1;
       attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
       if (attempt?.is_ach) return this.executeAchAttempt(attempt);
       if (attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
+    }
+    // Lookup before cancel. An attempt this call did not claim may already have charged the
+    // card, and card rows carry no submission marker, so only Stripe can say what happened.
+    if (ordinary && !claimedHere) {
+      let intent: Stripe.PaymentIntent | null | undefined;
+      try {
+        intent = await createStripePaymentProvider(this.tenantId)
+          .retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id ?? null, { firstMatch: true });
+      } catch (error) {
+        logger.error('[AutopayService] Stripe intent lookup failed; attempt left processing', { tenantId: this.tenantId, attemptId, error });
+        return this.outcomeForExistingAttempt(attemptId, attempt);
+      }
+      if (intent?.status === 'succeeded') {
+        const paymentService = await PaymentService.create(this.tenantId);
+        const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id,
+          amount: Number(intent.amount_received || intent.amount), currency: attempt.currency,
+          paymentIntentId: intent.id, attemptId });
+        if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
+        await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
+          .update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
+        return { status: 'succeeded' };
+      }
+      if (intent && intent.status !== 'requires_payment_method' && intent.status !== 'canceled') {
+        return this.outcomeForExistingAttempt(attemptId, attempt);
+      }
+      unchargedIntent = intent ?? undefined;
     }
     if (!initialCreditResolved) {
       const current = await resolveInvoiceCollectionOwner({
@@ -527,7 +566,7 @@ export class AutopayService {
         failClosedOnDirectLookupError: true,
       });
       if (current.reason === 'provider-error' || current.reason === 'credit-held') {
-        if (resumingOrdinaryDebit) return this.outcomeForExistingAttempt(attemptId, attempt);
+        if (!claimedHere && attempt.status === 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
         return cannotSubmit('not_direct_owner');
       }
       if (!ownerPermitsDirectAutopay(current)) return cannotSubmit('not_direct_owner');
@@ -569,7 +608,8 @@ export class AutopayService {
     if (!method?.external_payment_method_id || !method.external_customer_id) return cannotSubmit('no_chargeable_method');
     // A profile change raced the card claim. No bank debit may use the card path.
     if (method.type === 'bank_account') return cannotSubmit('no_chargeable_method');
-    if (ordinary) {
+    // A declined intent belongs to the card already on the row, not the one enrolled now.
+    if (ordinary && !unchargedIntent) {
       await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
         .update({ payment_method_id: method.payment_method_id });
     }
@@ -589,27 +629,13 @@ export class AutopayService {
       amount = await this.readRecoveredCollectionBalance(attempt.invoice_id);
       if (amount <= 0) return cannotSubmit('no_balance');
     }
-    // Past Stripe's idempotency window an ordinary debit is only looked up.
-    if (ordinary && pastReplayWindow) {
-      const intent = await createStripePaymentProvider(this.tenantId)
-        .retrieveAttemptPaymentIntent(attemptId, null, { firstMatch: true });
-      if (!intent) return this.outcomeForExistingAttempt(attemptId, attempt);
-      if (intent.status === 'succeeded') {
-        const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id,
-          amount: Number(intent.amount_received || intent.amount), currency: attempt.currency,
-          paymentIntentId: intent.id, attemptId });
-        if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
-        await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
-          .update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
-        return { status: 'succeeded' };
-      }
-      if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
-        return this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id,
-          failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
-          message: intent.last_payment_error?.message });
-      }
-      return this.outcomeForExistingAttempt(attemptId, attempt);
+    if (unchargedIntent) {
+      return this.failAttempt(attempt, { status: 'failed', paymentIntentId: unchargedIntent.id,
+        failureCode: unchargedIntent.last_payment_error?.code, declineCode: unchargedIntent.last_payment_error?.decline_code,
+        message: unchargedIntent.last_payment_error?.message });
     }
+    // Stripe may have dropped the idempotency key by now, so a replay could charge twice.
+    if (ordinary && pastReplayWindow) return this.outcomeForExistingAttempt(attemptId, attempt);
     const claimRecovered = (stage: boolean, reservation?: AutopaySubmissionReservation) => this.knex.transaction<'changed' | 'cancelled' | 'claimed'>(async (trx) => {
       const guarded = new AutopayService(this.tenantId, trx);
       const lockedInvoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id })
@@ -910,8 +936,7 @@ export class AutopayService {
     }
     if (open) {
       if (!invoice) throw new Error(`Invoice ${invoiceId} not found`);
-      return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString(),
-        processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
+      return openAttemptSchedule(open);
     }
     const verifiedRemainder = (collection?.verifiedBalanceDue ?? 0) > 0 &&
       invoice?.status === 'partially_applied' && Boolean(invoice.finalized_at);
@@ -1451,8 +1476,10 @@ export class AutopayService {
       try {
         if (attempt.status === 'processing' && attempt.stripe_submission_started_at) await this.reconcileAttempt(attempt.attempt_id, true);
         else await flushStripeAchEffects(this.knex, this.tenantId, attempt.attempt_id);
-      } catch {
-        logger.warn('[Stripe ACH] Reconciliation will retry', { tenantId: this.tenantId, attemptId: attempt.attempt_id });
+      } catch (error) {
+        // Code and name only: Stripe and database messages can carry payment details.
+        const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
+        logger.warn('[Stripe ACH] Reconciliation will retry', { tenantId: this.tenantId, attemptId: attempt.attempt_id, errorCode: code, errorName: name });
       }
     }
   }
@@ -1670,6 +1697,8 @@ export class AutopayService {
       return result.status === 'processing' ? unresolved : result;
     }
     if (reservation) await this.bindObservedIntent(attempt, reservation, intent.id, false);
+    // Protected recovery keeps waiting. Any other workflow would treat unresolved as failed here.
+    if (noIntentFound && !('recoveryPending' in unresolved)) throw intentStillOpen(attemptId, intent);
     return unresolved;
   }
 
@@ -1715,6 +1744,9 @@ export class AutopayService {
     if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
       return fail({ status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message });
     }
+    // The 72-hour limit is for a missing intent. This one can still take the money, so fail the workflow
+    // instead of cancelling and sending a pay link. The hourly job starts it again and asks Stripe again.
+    if (noIntentFound) throw intentStillOpen(attemptId, intent);
     return unresolved;
   }
 
@@ -2303,40 +2335,44 @@ export class AutopayService {
   }
 
   private invoicesWithEligibleReconcileEnrollment(
-    { profileId, paymentMethodId, originalScheduledAt }: {
+    { profileId, paymentMethodId, originalScheduledAt, finalizedSince }: {
       profileId?: string;
       paymentMethodId?: string;
       originalScheduledAt?: Knex.QueryBuilder;
+      finalizedSince?: Date;
     } = {},
   ) {
-    return this.table('invoices').whereExists((enrollment) => enrollment
-      .select(this.knex.raw('1')).from('billing_profile_autopay as ba')
-      .whereRaw('ba.tenant = invoices.tenant')
-      .whereRaw(`ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (
-        SELECT cbp.billing_profile_id FROM client_billing_profiles cbp
-        WHERE cbp.tenant = invoices.tenant AND cbp.client_id = invoices.client_id AND cbp.is_default = true LIMIT 1
-      ))`)
-      .where('ba.is_enabled', true)
-      .modify((query) => {
-        if (profileId) query.where('ba.billing_profile_id', profileId);
-        if (paymentMethodId) query.where('ba.payment_method_id', paymentMethodId);
-        if (originalScheduledAt) {
-          query.whereRaw("invoices.finalized_at >= (?) - interval '7 days'", [originalScheduledAt])
-            .where('ba.authorized_at', '<=', originalScheduledAt);
-        } else {
-          query.whereRaw("invoices.finalized_at >= now() - interval '7 days'");
-        }
-      })
-      .whereRaw('ba.authorized_at <= invoices.finalized_at'));
+    const db = tenantDb(this.knex, this.tenantId);
+    const query = this.table('invoices');
+    // Joins, not correlated subqueries: Citus only plans these distributed tables joined on `tenant`.
+    db.tenantJoin(query, 'client_billing_profiles as default_profile', 'default_profile.client_id', 'invoices.client_id', {
+      type: 'left', rootTenantColumn: 'invoices.tenant', on: (join) => join.andOnVal('default_profile.is_default', true),
+    });
+    // The invoice's own profile wins; the client default applies only when it has none.
+    query.join('billing_profile_autopay as ba', (join) => join.on('ba.tenant', '=', 'invoices.tenant')
+      .andOn('ba.billing_profile_id', '=', this.knex.raw('COALESCE(??, ??)', ['invoices.billing_profile_id', 'default_profile.billing_profile_id'])));
+    query.where('ba.is_enabled', true)
+      // Compared in SQL: a JS Date would drop the microseconds at the boundary.
+      .whereRaw('ba.authorized_at <= invoices.finalized_at');
+    if (profileId) query.where('ba.billing_profile_id', profileId);
+    if (paymentMethodId) query.where('ba.payment_method_id', paymentMethodId);
+    if (originalScheduledAt) {
+      query.whereRaw("invoices.finalized_at >= (?) - interval '7 days'", [originalScheduledAt])
+        .where('ba.authorized_at', '<=', originalScheduledAt);
+    } else {
+      query.where('invoices.finalized_at', '>=', finalizedSince ?? this.knex.raw("now() - interval '7 days'"));
+    }
+    return query;
   }
 
-  async listAutopayReconcileWork(): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean; resumeProtectedAttempt?: true }>> {
+  /** `finalizedSince` widens the missed-invoice window for a reviewed backfill; the hourly schedule never passes it. */
+  async listAutopayReconcileWork(options: { finalizedSince?: Date } = {}): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean; resumeProtectedAttempt?: true }>> {
     const open: Array<{ invoice_id: string; status: string; is_ach: boolean; submission_pending: boolean | null; submission_reservation: AutopaySubmissionReservation | null }> =
       await this.table('invoice_autopay_attempts').whereIn('status', ['scheduled', 'processing'])
         .select('invoice_id', 'status', 'is_ach', 'submission_pending', 'submission_reservation');
     const processingAttempts = new Map(open.filter((row) => row.status === 'processing').map((row) => [row.invoice_id, row]));
     const protectedInvoices = new Set(open.filter((row) => row.status === 'processing' && row.submission_pending != null).map((row) => row.invoice_id));
-    const missed = await this.invoicesWithEligibleReconcileEnrollment()
+    const missed = await this.invoicesWithEligibleReconcileEnrollment({ finalizedSince: options.finalizedSince })
       .where({ 'invoices.status': 'sent' }).whereNotNull('invoices.finalized_at')
       .whereNotExists(function (this: Knex.QueryBuilder) { this.select(1).from('invoice_autopay_attempts as aa').whereRaw('aa.tenant = invoices.tenant').whereRaw('aa.invoice_id = invoices.invoice_id'); })
       .select('invoices.invoice_id');

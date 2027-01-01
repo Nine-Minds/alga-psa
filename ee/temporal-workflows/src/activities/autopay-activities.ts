@@ -2,6 +2,8 @@ import { ApplicationFailure } from '@temporalio/common';
 import { AutopayService } from '@ee/lib/payments/AutopayService';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { getConnection } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import type { Knex } from 'knex';
 import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { getTemporalClient } from '@ee/lib/temporal/client';
 
@@ -55,48 +57,97 @@ export async function cancelAutopayAttempt(input: { tenantId: string; invoiceId:
   return (await AutopayService.create(input.tenantId)).cancelAttemptById(input.attemptId);
 }
 
+type ReconcileStage = 'setup' | 'ach' | 'list';
+
+function errorDetails(error: unknown) {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return { errorCode: code, errorMessage: typeof message === 'string' ? message : String(error) };
+}
+
+/**
+ * Tenants with auto-pay on, or with bank debits and effects still outstanding.
+ * Cross-tenant reads. `payment_provider_configs` is local on Citus and the other
+ * tables are distributed, so each is read on its own and never joined.
+ */
+async function listAutopayReconcileTenants(knex: Knex): Promise<string[]> {
+  const enabled: Array<{ tenant: string }> = await knex('payment_provider_configs')
+    .where({ provider_type: 'stripe', is_enabled: true })
+    .whereRaw("settings->>'autopayEnabled' = 'true'")
+    .distinct('tenant');
+  // Independent of the provider config: turning auto-pay off cannot strand a submitted debit.
+  const outstandingAch: Array<{ tenant: string }> = await knex('invoice_autopay_attempts')
+    .where('is_ach', true)
+    .whereRaw("(status = 'processing' OR ach_effects <> '{}'::jsonb)")
+    .distinct('tenant');
+  const ids = [...new Set([...enabled, ...outstandingAch].map((row) => row.tenant))];
+  if (ids.length === 0) return [];
+  const tenants: Array<{ tenant: string }> = await knex('tenants').whereIn('tenant', ids).select('tenant');
+  return tenants.map((row) => row.tenant);
+}
+
+/**
+ * Tenants holding a protected card debit, which still needs reconciliation after
+ * auto-pay is disabled. Each read joins distributed tables on `tenant` only.
+ */
+async function listProtectedAttemptTenants(knex: Knex): Promise<string[]> {
+  const protectedCardAttempts = () => knex('invoice_autopay_attempts as aa')
+    .where({ 'aa.status': 'processing', 'aa.is_ach': false }).distinct('aa.tenant');
+  const delegatedAttempts = () => protectedCardAttempts().join('algapay_invoice_delegations as d', (join) => {
+    join.on('d.tenant', '=', 'aa.tenant').andOn('d.invoice_id', '=', 'aa.invoice_id');
+  });
+  const pending: Array<{ tenant: string }> = await protectedCardAttempts().whereNotNull('aa.submission_pending');
+  const released: Array<{ tenant: string }> = await delegatedAttempts().whereRaw(`(d.coordination_state->>'initial_credit_resolved' = 'true'
+    OR d.coordination_state->>'initial_credit_released_to_direct' = 'true')`);
+  const held: Array<{ tenant: string }> = await delegatedAttempts().join('algapay_command_outbox as c', (join) => {
+    join.on('c.tenant', '=', 'd.tenant').andOn('c.delegation_id', '=', 'd.delegation_id');
+  }).where('c.status', 'held_for_credit');
+  const ids = [...new Set([...pending, ...released, ...held].map((row) => row.tenant))];
+  if (ids.length === 0) return [];
+  const tenants: Array<{ tenant: string }> = await knex('tenants').whereIn('tenant', ids).select('tenant');
+  return tenants.map((row) => row.tenant);
+}
+
 export async function listAutopayReconcileWork() {
   const knex = await getConnection();
-  const enabledTenants: Array<{ tenant: string }> = await knex('tenants').whereExists(function (this: any) {
-    this.select(knex.raw('1')).from('payment_provider_configs as ppc')
-      .whereRaw('ppc.tenant = tenants.tenant')
-      .where({ 'ppc.provider_type': 'stripe', 'ppc.is_enabled': true })
-      .whereRaw("ppc.settings->>'autopayEnabled' = 'true'");
-  }).orWhereExists(function (this: any) {
-    this.select(knex.raw('1')).from('invoice_autopay_attempts as ach')
-      .whereRaw('ach.tenant = tenants.tenant').where('ach.is_ach', true)
-      .whereRaw("(ach.status = 'processing' OR ach.ach_effects <> '{}'::jsonb)");
-  }).select('tenant');
-  // A protected debit still needs reconciliation after autopay is disabled.
-  // Such a tenant contributes only those attempts.
-  const protectedTenants: Array<{ tenant: string }> = await knex('tenants').whereExists(function (this: any) {
-    this.select(knex.raw('1')).from('invoice_autopay_attempts as aa')
-      .whereRaw('aa.tenant = tenants.tenant')
-      .where({ 'aa.status': 'processing', 'aa.is_ach': false })
-      .where(function (this: any) {
-        this.whereNotNull('aa.submission_pending').orWhereExists(function (this: any) {
-          this.select(knex.raw('1')).from('algapay_invoice_delegations as d')
-            .whereRaw('d.tenant = aa.tenant')
-            .whereRaw('d.invoice_id = aa.invoice_id')
-            .whereRaw(`(d.coordination_state->>'initial_credit_resolved' = 'true'
-              OR d.coordination_state->>'initial_credit_released_to_direct' = 'true'
-              OR EXISTS (SELECT 1 FROM algapay_command_outbox c WHERE c.tenant = d.tenant
-                AND c.delegation_id = d.delegation_id AND c.status = 'held_for_credit'))`);
-        });
-      });
-  }).select('tenant');
-  const enabled = new Set(enabledTenants.map(({ tenant }) => tenant));
-  const tenants = [...new Set([...enabled, ...protectedTenants.map(({ tenant }) => tenant)])];
+  const enabled = new Set(await listAutopayReconcileTenants(knex));
+  // A disabled tenant contributes only its protected attempts.
+  const tenants = [...new Set([...enabled, ...await listProtectedAttemptTenants(knex)])];
+  let held = 0;
+  const failures: unknown[] = [];
+  const logFailure = (tenantId: string, stage: ReconcileStage, error: unknown) =>
+    logger.error('[autopay-reconcile] Tenant step failed', { tenantId, stage, ...errorDetails(error) });
   const results = await Promise.all(tenants.map(async (tenant) => {
-    if (await isHeldForTenantImport(knex, tenant)) return [];
-    const service = await AutopayService.create(tenant);
-    // ACH recovery reads existing submissions even when the original workflow
-    // completed or auto-pay is disabled. This does not start another debit.
-    if (enabled.has(tenant)) await service.reconcileStripeAchWork();
-    return (await service.listAutopayReconcileWork())
-      .filter((item) => enabled.has(tenant) || item.resumeProtectedAttempt)
-      .map((item) => ({ ...item, tenantId: tenant }));
+    let stage: ReconcileStage = 'setup';
+    try {
+      if (await isHeldForTenantImport(knex, tenant)) {
+        held += 1;
+        return [];
+      }
+      const service = await AutopayService.create(tenant);
+      // ACH recovery reads existing submissions even when the original workflow
+      // completed or auto-pay is disabled. This does not start another debit.
+      // Its failure must not hide the tenant's missed invoices.
+      if (enabled.has(tenant)) {
+        try {
+          await service.reconcileStripeAchWork();
+        } catch (error) {
+          logFailure(tenant, 'ach', error);
+        }
+      }
+      stage = 'list';
+      return (await service.listAutopayReconcileWork())
+        .filter((item) => enabled.has(tenant) || item.resumeProtectedAttempt)
+        .map((item) => ({ ...item, tenantId: tenant }));
+    } catch (error) {
+      failures.push(error);
+      logFailure(tenant, stage, error);
+      return [];
+    }
   }));
+  // A query the database rejects fails for every tenant. Reporting success then would hide it.
+  if (failures.length > 0 && failures.length === tenants.length - held) {
+    throw new Error(`Auto-pay reconcile failed for every attempted tenant (${failures.length})`, { cause: failures[0] });
+  }
   const candidates = results.flat();
   const client = await getTemporalClient();
   const filtered = await Promise.all(candidates.map(async (item) => {
@@ -108,7 +159,11 @@ export async function listAutopayReconcileWork() {
         || (item.resumeProtectedAttempt && status === 'COMPLETED') ? item : null;
     } catch (error) {
       if ((error as any)?.name === 'WorkflowNotFoundError') return item;
-      throw error;
+      // The next hourly run checks this invoice again.
+      logger.error('[autopay-reconcile] Could not describe the invoice workflow', {
+        tenantId: item.tenantId, invoiceId: item.invoiceId, ...errorDetails(error),
+      });
+      return null;
     }
   }));
   return filtered.filter(Boolean);

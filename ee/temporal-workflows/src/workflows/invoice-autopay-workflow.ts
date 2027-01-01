@@ -1,4 +1,4 @@
-import { condition, continueAsNew, defineSignal, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
+import { condition, continueAsNew, defineSignal, log, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
 
 export interface InvoiceAutopayInput { tenantId: string; invoiceId: string; resumeProtectedAttempt?: true }
 export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string; processingStartedAt?: string }
@@ -145,8 +145,16 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
 
 export async function autopayReconcileWorkflow(): Promise<void> {
   const work = await activities.listAutopayReconcileWork();
-  await Promise.all(work.map((item) => activities.startInvoiceAutopayWorkflow({
+  // One start that exhausts its retries must not abandon the others.
+  const starts = await Promise.allSettled(work.map((item) => activities.startInvoiceAutopayWorkflow({
     tenantId: item.tenantId, invoiceId: item.invoiceId,
     ...(item.resumeProtectedAttempt && { resumeProtectedAttempt: true }),
   })));
+  starts.forEach((start, index) => {
+    if (start.status !== 'rejected') return;
+    const { tenantId, invoiceId } = work[index];
+    // ActivityFailure's own message is generic; the reason is its cause.
+    const reason = (start.reason as { cause?: Error })?.cause ?? start.reason;
+    log.error('Could not start the invoice auto-pay workflow', { tenantId, invoiceId, error: String((reason as Error)?.message ?? reason) });
+  });
 }

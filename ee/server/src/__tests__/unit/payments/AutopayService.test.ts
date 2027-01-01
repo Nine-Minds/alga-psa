@@ -55,6 +55,7 @@ import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoic
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import type { PaymentWebhookEvent } from '@alga-psa/types';
 import { AutopayService } from '../../../lib/payments/AutopayService';
+import { createStripePaymentProvider } from '../../../lib/payments/StripePaymentProvider';
 
 function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent', attemptStatus = 'processing') {
   const attempt = {
@@ -208,6 +209,134 @@ describe('AutopayService single-attempt executor', () => {
     await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
     expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1', null, { firstMatch: true });
     expect(stripeCharge).not.toHaveBeenCalled();
+  });
+
+  describe('restarted card attempt: Stripe is asked before anything is cancelled', () => {
+    // Recent on purpose: card rows carry no submission marker, so age proves nothing.
+    function restarted(change: 'consent-withdrawn' | 'card-removed') {
+      const fixture = makeKnex();
+      const table = fixture.knex.table;
+      fixture.knex.table = (name: string) => {
+        const query = table(name);
+        if (name === (change === 'consent-withdrawn' ? 'billing_profile_autopay' : 'payment_methods')) {
+          query.first = async () => undefined;
+        }
+        return query;
+      };
+      vi.mocked(getConnection).mockResolvedValue(fixture.knex);
+      return fixture;
+    }
+
+    const expectNoCancelChargeOrEmail = (updates: Array<{ values: Record<string, any> }>) => {
+      expect(updates.filter(({ values }) => values.status === 'cancelled')).toEqual([]);
+      expect(stripeCharge).not.toHaveBeenCalled();
+      expect(sendEmail).not.toHaveBeenCalled();
+    };
+
+    it.each(['consent-withdrawn', 'card-removed'] as const)('records an unrecorded successful charge after %s', async (change) => {
+      const { updates } = restarted(change);
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount: 5000, amount_received: 5000 });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
+
+      expect(recordAutoPaySuccess).toHaveBeenCalledExactlyOnceWith({ invoiceId: 'invoice-1', amount: 5000,
+        currency: 'USD', paymentIntentId: 'pi-1', attemptId: 'attempt-1' });
+      expect(updates).toMatchObject([{ values: { status: 'succeeded', payment_intent_id: 'pi-1' } }]);
+      expectNoCancelChargeOrEmail(updates);
+    });
+
+    it('leaves the attempt processing when a successful charge cannot be recorded', async () => {
+      const { updates } = restarted('consent-withdrawn');
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount_received: 5000 });
+      recordAutoPaySuccess.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
+      expect(updates).toEqual([]);
+    });
+
+    it.each(['lookup', 'provider creation'])('stays processing when the %s fails', async (failure) => {
+      const { updates } = restarted('consent-withdrawn');
+      const error = new Error('Stripe configuration not found');
+      if (failure === 'lookup') retrieveAttemptPaymentIntent.mockRejectedValueOnce(error);
+      else vi.mocked(createStripePaymentProvider).mockImplementationOnce(() => { throw error; });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+      expect(updates).toEqual([]);
+      expectNoCancelChargeOrEmail(updates);
+    });
+
+    it.each([
+      ['no intent', null],
+      ['a processing intent', { id: 'pi-1', status: 'processing' }],
+      ['an intent requiring action', { id: 'pi-1', status: 'requires_action' }],
+    ])('stays processing with %s even though consent is withdrawn', async (_label, intent) => {
+      const { updates } = restarted('consent-withdrawn');
+      retrieveAttemptPaymentIntent.mockResolvedValue(intent);
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+      expectNoCancelChargeOrEmail(updates);
+    });
+
+    it('still cancels a never-submitted attempt that is no longer eligible', async () => {
+      const { attempt, updates } = restarted('consent-withdrawn');
+      attempt.status = 'scheduled';
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'cancelled', reason: 'no_chargeable_method' });
+      expect(retrieveAttemptPaymentIntent).not.toHaveBeenCalled();
+      expect(updates.at(-1)?.values).toMatchObject({ status: 'cancelled' });
+      expect(stripeCharge).not.toHaveBeenCalled();
+    });
+
+    it.each(['requires_payment_method', 'canceled'])('cancels once Stripe reports %s and consent is withdrawn', async (status) => {
+      const { updates } = restarted('consent-withdrawn');
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'cancelled', reason: 'no_chargeable_method' });
+      expect(updates).toMatchObject([{ values: { status: 'cancelled' } }]);
+      expect(stripeCharge).not.toHaveBeenCalled();
+    });
+
+    it('fails an eligible attempt whose charge was declined, without charging or parking the newly enrolled card', async () => {
+      const { updates } = makeKnexAsConnection();
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'requires_payment_method',
+        last_payment_error: { code: 'authentication_required' } });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'failed' });
+      expect(stripeCharge).not.toHaveBeenCalled();
+      expect(updates.find((u) => u.table === 'payment_methods')?.where).toContainEqual({ payment_method_id: 'pm-old' });
+    });
+
+    it.each(['processing', 'requires_action'])('never gives up on a %s intent after 72 hours', async (status) => {
+      const { updates } = makeKnexAsConnection();
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.reconcileAttempt('attempt-1')).resolves.toMatchObject({ status: 'unresolved' });
+      await expect(service.reconcileAttempt('attempt-1', true)).rejects.toThrow(`still ${status}`);
+      expectNoCancelChargeOrEmail(updates);
+    });
+
+    it('retrieves a known intent by id', async () => {
+      const { attempt } = restarted('consent-withdrawn');
+      Object.assign(attempt, { payment_intent_id: 'pi-known' });
+      const service = await AutopayService.create('tenant-1');
+
+      await service.executeAttempt('attempt-1');
+      expect(retrieveAttemptPaymentIntent).toHaveBeenCalledExactlyOnceWith('attempt-1', 'pi-known', { firstMatch: true });
+    });
+
+    function makeKnexAsConnection() {
+      const fixture = makeKnex();
+      vi.mocked(getConnection).mockResolvedValue(fixture.knex);
+      return fixture;
+    }
   });
 
   it('does not create a pay link or fallback side effects for an already paid invoice', async () => {
