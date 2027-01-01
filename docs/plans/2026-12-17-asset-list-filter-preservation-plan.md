@@ -1,3 +1,5 @@
+> **Scope note:** the URL-state half of this plan (list state in the address, `BackNav` restore, SSR initial state) was superseded by main's #5187 (`useListController`, `recordHref`, `listAddress`, `ASSET_LIST_PARAMS`). This PR now only adds `returnFilters` through the detail, edit, drawer and delete flows (`packages/assets/src/lib/returnFilters.ts`) and the GUID guard on the `clientId`/`groupId` params. Sections below that describe `assetListUrlState`, `initialListState` or `restoreReturnFilters` are historical.
+
 # 2026-12-17 — Preserve Assets list filters across detail/edit navigation
 
 Card: 766f6eac-7476-41ac-875f-557172bca5f0 — "Assets list: preserve active filters across detail and edit navigation"
