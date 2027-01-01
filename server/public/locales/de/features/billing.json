@@ -578,6 +578,42 @@
       "transferred": "Übertragen",
       "transaction": "Guthabenaktivität",
       "balance": "Saldo {{amount}}"
+    },
+    "client": {
+      "title": "Guthaben und Erstattungen",
+      "policyAutomatic": "Guthaben wird automatisch auf berechtigte Rechnungen angerechnet.",
+      "policyStaff": "Ihr Anbieter rechnet Ihr Guthaben auf Rechnungen an.",
+      "refundCredit": "Erstattungsguthaben (verfällt nie)",
+      "neverExpires": "Verfällt nie",
+      "includesNeverExpires": "Enthält {{amount}} Guthaben, das nie verfällt",
+      "held": "{{amount}} zurückgehalten, derzeit nicht verfügbar",
+      "onHold": "Zurückgehalten",
+      "none": "Kein verfügbares Guthaben",
+      "repaymentDue": "Erneute Zahlung fällig",
+      "amountDue": "Jetzt fälliger Betrag: {{amount}}",
+      "remaining": "{{amount}} verbleibend",
+      "remainingHeld": "{{amount}} verbleibend, zurückgehalten",
+      "fromInvoice": "Aus Rechnung",
+      "usedOnInvoice": "Verrechnet mit Rechnung",
+      "restoredFromInvoice": "Von Rechnung zurückgebucht",
+      "creditNote": "Gutschrift",
+      "invoiceHistory": "Erstattungen und Guthaben zu dieser Rechnung",
+      "historyFailed": "Der Guthabenverlauf konnte nicht geladen werden.",
+      "method": {
+        "card": "ursprüngliche Karte",
+        "bankAccount": "ursprüngliches Bankkonto",
+        "original": "ursprüngliche Zahlungsmethode"
+      },
+      "event": {
+        "cashReturned": "Erstattet an: {{method}}",
+        "repayment": "Rückzahlung: erstattet an {{method}}",
+        "cashInProgress": "Erstattung läuft: {{method}}",
+        "cashNotCompleted": "Erstattung nicht abgeschlossen: {{method}}",
+        "refundCreditIssued": "Erstattungsguthaben gutgeschrieben",
+        "creditIssued": "Guthaben gutgeschrieben",
+        "creditApplied": "Guthaben verrechnet",
+        "creditRestored": "Guthaben wiederhergestellt"
+      }
     }
   },
   "dashboard": {

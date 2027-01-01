@@ -626,3 +626,12 @@ Adds to the list above, which stands.
 | ESLint on the 14 changed TypeScript files | 0 errors, 260 warnings. |
 
 For the database suites outside the upload harness, set `TEST_DB_PORT` to the throwaway port. `ampWorkspace.db.test.ts` also needs `AMP_WORKSPACE_TEST_DATABASE` naming a migrated `amp_*_test` database (cloned here from the upload suite's). No browser or running-application check was made.
+
+## Second merge of main (2027-01-01)
+
+Main conflicted after #5046 landed, which bounds RMM alert rule patterns on its own matcher.
+
+- RMM rules now use main's files unchanged: `legacyMessagePattern.ts`, `conditionsInput.ts`, `contracts.ts` and `ruleEvaluator.ts`. This branch's `legacyRegex.ts` is gone. Main's version also keeps old rules readable, marks them in the rule list, and limits the work one alert may cause.
+- The other audited patterns (email, Entra, workflows, forms) keep `packages/predicates/src/linearRegex.ts`.
+- Two limits differ between the matchers: RMM patterns may be 512 characters, others 1,024 unless stated. RMM patterns are limited by program size and not by capture group count.
+- `scimLastAdmin.integration.test.ts` came from main and mocked `tryConsume`. SCIM on this branch calls `tryConsumeAtomic`, so the mock was updated.

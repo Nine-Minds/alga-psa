@@ -89,7 +89,7 @@ describe('rule conditions schema', () => {
 
     const rejected = rmmAlertRuleConditionsSchema.safeParse(opened);
     expect(rejected.error?.issues[0]).toEqual(expect.objectContaining({
-      params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternInvalid' },
+      params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternUnsupported' },
     }));
 
     const { legacyMessagePattern: _removed, ...repaired } = opened;

@@ -188,7 +188,17 @@ vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkActions', () => ({
   removeExternalLink: vi.fn(),
   updateExternalLink: vi.fn(),
 }));
-vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
+vi.mock('@alga-psa/assets/lib/assetReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/assets/lib/assetReadAuthorization')>(),
+  resolveAuthorizationSubjectForUser: async (
+    knex: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[0],
+    tenant: string,
+    user: Parameters<typeof import('@alga-psa/authorization/subject').resolveAuthorizationSubject>[1]['user'],
+    apiKeyId?: string,
+  ) => {
+    const { resolveAuthorizationSubject } = await import('@alga-psa/authorization/subject');
+    return resolveAuthorizationSubject(knex, { tenant, user, apiKeyId });
+  },
   resolveAssetAuthorizationRecords: vi.fn(async (_knex: unknown, _tenant: string, rows: { asset_id: string }[]) =>
     new Map(rows.map((row) => [row.asset_id, state.assetAuthorizationRecords.get(row.asset_id) ?? { id: row.asset_id }]))),
 }));

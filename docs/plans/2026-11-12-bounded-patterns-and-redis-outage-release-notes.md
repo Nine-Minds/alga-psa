@@ -9,7 +9,7 @@ It accepts less syntax than before. The new rules apply as soon as this release 
 
 - Lookahead (`(?=…)`, `(?!…)`) and lookbehind (`(?<=…)`, `(?<!…)`)
 - Backreferences (`\1`, `\k<name>`)
-- Very long patterns. The limit is 512 characters for inbound email rules, 2,000 for workflow text steps and 1,024 elsewhere.
+- Very long patterns. The limit is 512 characters for inbound email and RMM alert rules, 2,000 for workflow text steps and 1,024 elsewhere.
 - Very complex patterns, for example large counted repetitions or more than 50 capture groups
 
 **What happens to a saved pattern that no longer works:**
@@ -23,9 +23,9 @@ It accepts less syntax than before. The new rules apply as soon as this release 
 | Workflow text step | The step fails and names the pattern. |
 | Workflow run redaction | All keys are masked. |
 
-An RMM alert rule cannot take a new pattern. To repair one, open it in the alert rule editor, select **Remove** beside
-"Legacy message regex", add conditions that match the same alerts, and save. The rule cannot be saved while the old pattern is
-still there.
+The alert rule list marks an RMM rule whose pattern will not run. Such a rule cannot take a new pattern. To repair one, open
+it in the alert rule editor, select **Remove** beside "Legacy message regex", add conditions that match the same alerts, and
+save. The rule cannot be saved while the old pattern is still there.
 
 ### Before the production release
 

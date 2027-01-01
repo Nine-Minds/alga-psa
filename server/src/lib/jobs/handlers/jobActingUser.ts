@@ -1,5 +1,6 @@
 import { getUserWithRoles, runWithTenant } from '@alga-psa/db';
 import { runWithApiKeyUser } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
 
 /**
  * Run a job handler as the user who enqueued it.
@@ -12,7 +13,7 @@ import { runWithApiKeyUser } from '@alga-psa/auth';
  */
 export async function runAsJobActingUser<T>(
   params: { jobName: string; tenantId: string; userId: string | undefined },
-  fn: () => Promise<T>
+  fn: (user: IUserWithRoles) => Promise<T>
 ): Promise<T> {
   const { jobName, tenantId, userId } = params;
   if (!userId) {
@@ -26,6 +27,6 @@ export async function runAsJobActingUser<T>(
         `${jobName} could not resolve an active acting user ${userId} for tenant ${tenantId}`
       );
     }
-    return runWithApiKeyUser(user, fn);
+    return runWithApiKeyUser(user, () => fn(user));
   });
 }

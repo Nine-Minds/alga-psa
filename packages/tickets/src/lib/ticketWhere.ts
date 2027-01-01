@@ -4,15 +4,8 @@ import type { PredicateClause, PredicateGroup } from '@alga-psa/predicates';
 import { ticketQuerySchema } from './ticketQuerySchema';
 
 /** Wire/storage shape of `ITicketListFilters.where`: a flat `and` group of clauses on known paths. */
-export const TICKET_WHERE_MAX_CLAUSES = 50;
-/** Most values a `ticket_id in [...]` clause may carry (live-change focus; also caps `newTicketIds`). */
-export const TICKET_WHERE_MAX_TICKET_IDS = 200;
-
-/** Message for a `ticket_id` clause carrying more than TICKET_WHERE_MAX_TICKET_IDS values, else null. */
-export const ticketIdClauseIssue = (clause: PredicateClause): string | null =>
-  clause.path === 'ticket_id' && Array.isArray(clause.value) && clause.value.length > TICKET_WHERE_MAX_TICKET_IDS
-    ? `A ticket_id clause may list at most ${TICKET_WHERE_MAX_TICKET_IDS} values`
-    : null;
+import { TICKET_WHERE_MAX_CLAUSES, ticketIdClauseIssue } from './ticketWhereUrl';
+export { TICKET_WHERE_MAX_CLAUSES, TICKET_WHERE_MAX_TICKET_IDS, ticketIdClauseIssue } from './ticketWhereUrl';
 
 /**
  * Ticket `where` is one flat `and` group in storage, URLs and the toolbar. The predicate model

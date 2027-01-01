@@ -272,6 +272,15 @@ async function main(): Promise<void> {
       process.exit(1);
     }
 
+    // Warn (once, warn-only) when mail looks intended but its credential is missing. This worker
+    // otherwise reaches the system provider factory only on its first email. Never blocks boot.
+    try {
+      const { warnOnceIfSystemEmailIntendedButMissing } = await import('@alga-psa/email');
+      warnOnceIfSystemEmailIntendedButMissing();
+    } catch (error) {
+      logger.warn("Could not check system email configuration:", error);
+    }
+
     // Initialize job handlers for the generic job workflow
     try {
       await initializeJobHandlersForWorker();
