@@ -283,7 +283,7 @@ export default function DocumentsPage() {
       )}
 
       {/* Right Column - Documents */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1">
         <Card className="p-card">
           {displayError ? (
             <Alert variant="destructive">

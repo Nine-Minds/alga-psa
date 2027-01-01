@@ -56,7 +56,8 @@ export default function DocumentListView({
   }
 
   return (
-    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-x-auto">
+    // Contained, so that a long file name makes the table scroll here and not the page wider.
+    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-x-auto [contain:inline-size]">
       <Table>
         <TableHeader>
           <TableRow>

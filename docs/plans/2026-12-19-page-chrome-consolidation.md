@@ -1070,7 +1070,22 @@ same `measurePage()`, at 1440 px in light:
 | Project | Kanban, List, Timeline, Billing | 0; the board and the chart scroll in their own frame |
 | Portal project | Kanban, List | 0; the board scrolls in its own frame |
 
-1024 px and the dark theme were not run again. Both looks also found these:
+In narrow windows the fix for List view must not cost the documents their room: the filters keep their
+width, so a documents column that may shrink goes down to nothing. Only the frame of the table leaves the
+width of its content out (`contain: inline-size`); the column stays as wide as the folders and the buttons
+beside them. Documents, both panes open, in light:
+
+| Window | Filters, documents: List | Filters, documents: Grid | Page scrolls sideways |
+|---|---|---|---|
+| 390 px, side menu closed | 205, 461 | 205, 442 | Yes, as before; folders, documents and page buttons are all reached |
+| 768 px, side menu open | 205, 461 | 205, 442 | Yes, as before; the same |
+| 768 px, side menu closed | 208, 461 | 226, 442 | No |
+| 820 px, side menu closed | 260, 461 | 278, 442 | No |
+| 1024 px, side menu open | 272, 461 | 290, 442 | No |
+| 1024 px, side menu closed | 320, 604 | 320, 604 | No |
+| 1440 px, side menu open | 320, 828 | 320, 828 | No |
+
+The other pages were not run again at 1024 px, and nothing was in the dark theme. Both looks also found these:
 
 | Page | What | Value | Now |
 |---|---|---|---|
