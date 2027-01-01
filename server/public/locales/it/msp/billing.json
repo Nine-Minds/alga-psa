@@ -1240,7 +1240,20 @@
       "lastKnownOutcome": "Ultimo esito noto: {{outcome}}.",
       "savedReceiptsFailed": "Impossibile caricare alcune ricevute salvate.",
       "retrySavedReceipts": "Riprova a caricare le ricevute salvate",
-      "repaymentConfirmation": "Conferma in {{currency}}: rimborsa {{cash}} sul metodo di pagamento originale e richiedi il pagamento del saldo risultante di {{due}}."
+      "repaymentConfirmation": "Conferma in {{currency}}: rimborsa {{cash}} sul metodo di pagamento originale e richiedi il pagamento del saldo risultante di {{due}}.",
+      "repaymentWait": {
+        "queued": "Un rimborso di {{amount}} è in attesa. Alga lo ha messo in coda e lo invierà a breve.",
+        "closing_request": "Un rimborso di {{amount}} è in attesa. Alga sta chiudendo la vecchia richiesta di pagamento e invierà il rimborso quando AlgaPay ne confermerà la chiusura.",
+        "active_payment": "Un rimborso di {{amount}} è in attesa. Un pagamento sulla vecchia richiesta è ancora in corso. Alga chiuderà la richiesta e invierà il rimborso al termine di quel pagamento.",
+        "request_mismatch": "Un rimborso di {{amount}} è in attesa. La richiesta di pagamento in AlgaPay non corrisponde a questa fattura, quindi il rimborso non è stato inviato. Controlli la richiesta in AlgaPay.",
+        "close_not_permitted": "Un rimborso di {{amount}} è in attesa. Alga non è autorizzata a chiudere la vecchia richiesta di pagamento. Autorizzi di nuovo la connessione AlgaPay con le autorizzazioni per le richieste di pagamento.",
+        "connection_unavailable": "Un rimborso di {{amount}} è in attesa. AlgaPay non è raggiungibile tramite questa connessione. Se il problema persiste, controlli la connessione AlgaPay.",
+        "refund_failed": "Un rimborso di {{amount}} non è riuscito. Riprovi il rimborso o sblocchi l'incasso del saldo invariato.",
+        "needs_review": "Un rimborso di {{amount}} è sospeso e non riprenderà da solo. Esamini il pagamento prima di intraprendere altre azioni.",
+        "actionRequired": "È richiesto l'intervento del personale.",
+        "noAction": "Non è necessaria alcuna azione."
+      },
+      "missingRequestGrant": "Autorizzi di nuovo la connessione AlgaPay con le autorizzazioni per le richieste di pagamento prima di richiedere un rimborso di restituzione."
     },
     "alerts": {
       "openReviewQueue": "Apri coda di revisione",

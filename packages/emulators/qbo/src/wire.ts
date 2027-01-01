@@ -12,6 +12,8 @@ const ENTITY_PATHS: Record<string, string> = {
   invoice: 'Invoice',
   creditmemo: 'CreditMemo',
   payment: 'Payment',
+  refundreceipt: 'RefundReceipt',
+  account: 'Account',
 };
 
 function entityTypeFromPath(pathSegment: string): string {
@@ -145,7 +147,12 @@ export function wire(router: Router, core: QboEmulatorCore, _env: HostEnv): void
     const body = req.body ?? {};
 
     if (operation === 'create') {
-      res.json({ [entityType]: await simOf(res).client.create(entityType, body) });
+      const requestId = typeof req.query.requestid === 'string' ? req.query.requestid : undefined;
+      res.json({ [entityType]: await simOf(res).client.create(entityType, body, requestId) });
+      return;
+    }
+    if (operation === 'update' && req.query.include === 'void' && entityType === 'Payment') {
+      res.json({ [entityType]: await simOf(res).client.voidPayment(String(body.Id), String(body.SyncToken)) });
       return;
     }
     if (operation === 'update') {

@@ -1240,7 +1240,20 @@
       "lastKnownOutcome": "Dernier résultat connu : {{outcome}}.",
       "savedReceiptsFailed": "Certains reçus enregistrés n’ont pas pu être chargés.",
       "retrySavedReceipts": "Réessayer de charger les reçus enregistrés",
-      "repaymentConfirmation": "Confirmer en {{currency}} : rembourser {{cash}} avec le mode de paiement d’origine et demander le règlement du solde de {{due}}."
+      "repaymentConfirmation": "Confirmer en {{currency}} : rembourser {{cash}} avec le mode de paiement d’origine et demander le règlement du solde de {{due}}.",
+      "repaymentWait": {
+        "queued": "Un remboursement de {{amount}} est en attente. Alga l'a mis en file d'attente et l'enverra sous peu.",
+        "closing_request": "Un remboursement de {{amount}} est en attente. Alga ferme l'ancienne demande de paiement et enverra le remboursement dès qu'AlgaPay aura confirmé sa fermeture.",
+        "active_payment": "Un remboursement de {{amount}} est en attente. Un paiement sur l'ancienne demande est encore en cours. Alga fermera la demande et enverra le remboursement à la fin de ce paiement.",
+        "request_mismatch": "Un remboursement de {{amount}} est en attente. La demande de paiement dans AlgaPay ne correspond pas à cette facture ; le remboursement n'a donc pas été envoyé. Vérifiez la demande dans AlgaPay.",
+        "close_not_permitted": "Un remboursement de {{amount}} est en attente. Alga n'est pas autorisé à fermer l'ancienne demande de paiement. Autorisez à nouveau la connexion AlgaPay avec les droits sur les demandes de paiement.",
+        "connection_unavailable": "Un remboursement de {{amount}} est en attente. AlgaPay est inaccessible via cette connexion. Vérifiez la connexion AlgaPay si le problème persiste.",
+        "refund_failed": "Un remboursement de {{amount}} a échoué. Relancez le remboursement ou débloquez l'encaissement du solde inchangé.",
+        "needs_review": "Un remboursement de {{amount}} est suspendu et ne reprendra pas de lui-même. Examinez le paiement avant toute autre action.",
+        "actionRequired": "Une intervention de l'équipe est requise.",
+        "noAction": "Aucune action n'est nécessaire."
+      },
+      "missingRequestGrant": "Autorisez à nouveau la connexion AlgaPay avec les droits sur les demandes de paiement avant de demander un remboursement de restitution."
     },
     "alerts": {
       "openReviewQueue": "Ouvrir la file d’examen",

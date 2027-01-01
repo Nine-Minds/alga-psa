@@ -41,6 +41,41 @@ async function createProduct(name: string): Promise<string> {
   return serviceId;
 }
 
+async function setTenantCurrency(currency: string | null): Promise<void> {
+  await trx('default_billing_settings').where({ tenant }).del();
+  if (currency) await trx('default_billing_settings').insert({ tenant, default_currency_code: currency });
+}
+
+async function createVendorId(name: string): Promise<string> {
+  const result = await createVendorCore(trx, tenant, { vendor_name: name });
+  if (result.ok !== true) throw new Error('create failed');
+  return result.vendor.vendor_id;
+}
+
+/** A price list row written directly, so its currency and age are exactly as stated. */
+async function seedOffer(
+  vendorId: string,
+  currency: string,
+  options: { unit_cost?: number | null; updated_at?: string } = {},
+): Promise<string> {
+  const serviceId = await createProduct(`Priced in ${currency}`);
+  await trx('vendor_products').insert({
+    tenant,
+    vendor_id: vendorId,
+    service_id: serviceId,
+    unit_cost: options.unit_cost === undefined ? 100 : options.unit_cost,
+    cost_currency: currency,
+    updated_at: options.updated_at ?? '2026-01-01T00:00:00Z',
+  });
+  return serviceId;
+}
+
+/** Save a new entry naming no currency and return the currency it was stored with. */
+async function newEntryCurrency(vendorId: string): Promise<string> {
+  const serviceId = await createProduct('New entry');
+  return (await upsertVendorProductCore(trx, tenant, { vendor_id: vendorId, service_id: serviceId, unit_cost: 500 })).cost_currency;
+}
+
 async function thrown(work: () => Promise<unknown>): Promise<VendorCoreError> {
   try {
     await work();
@@ -192,6 +227,7 @@ describe('vendor cores (DB)', () => {
     const v = await createVendorCore(trx, tenant, { vendor_name: 'Currency Vendor' });
     if (v.ok !== true) throw new Error('create failed');
     const serviceId = await createProduct('Currency Product');
+    await setTenantCurrency('CHF');
 
     const offer = await upsertVendorProductCore(trx, tenant, { vendor_id: v.vendor.vendor_id, service_id: serviceId, unit_cost: 100 });
     expect(offer.cost_currency).toMatch(/^[A-Z]{3}$/);
@@ -202,6 +238,80 @@ describe('vendor cores (DB)', () => {
       .toMatchObject({ kind: 'not_found', code: 'vendor_not_found' });
     expect(await thrown(() => upsertVendorProductCore(trx, tenant, { vendor_id: v.vendor.vendor_id, service_id: randomUUID() })))
       .toMatchObject({ kind: 'not_found', code: 'product_not_found' });
+  });
+
+  it('currency: an explicit one wins over the entry, the vendor and the tenant', async () => {
+    await setTenantCurrency('GBP');
+    const vendorId = await createVendorId('Explicit Vendor');
+    const serviceId = await seedOffer(vendorId, 'EUR');
+
+    const saved = await upsertVendorProductCore(trx, tenant, { vendor_id: vendorId, service_id: serviceId, cost_currency: 'CAD' });
+    expect(saved.cost_currency).toBe('CAD');
+    const added = await upsertVendorProductCore(trx, tenant, { vendor_id: vendorId, service_id: await createProduct('Explicit'), cost_currency: 'JPY' });
+    expect(added.cost_currency).toBe('JPY');
+  });
+
+  it('currency: an existing entry keeps its own, and is never refused for want of a tenant default', async () => {
+    await setTenantCurrency(null);
+    const vendorId = await createVendorId('Keeping Vendor');
+    const serviceId = await seedOffer(vendorId, 'SEK', { unit_cost: null });
+    await seedOffer(vendorId, 'EUR');
+
+    for (const cost_currency of [undefined, '  ']) {
+      const saved = await upsertVendorProductCore(trx, tenant, { vendor_id: vendorId, service_id: serviceId, unit_cost: 900, cost_currency });
+      expect(saved.cost_currency).toBe('SEK');
+    }
+  });
+
+  it('currency: a new entry takes the vendor price list currency over the tenant default', async () => {
+    await setTenantCurrency('GBP');
+    const vendorId = await createVendorId('Euro Vendor');
+    await seedOffer(vendorId, 'EUR');
+    expect(await newEntryCurrency(vendorId)).toBe('EUR');
+  });
+
+  it('currency: mixed vendor currencies go to the most used, then to the most recently updated', async () => {
+    await setTenantCurrency('GBP');
+    const mostUsed = await createVendorId('Mostly Euro');
+    await seedOffer(mostUsed, 'EUR');
+    await seedOffer(mostUsed, 'EUR');
+    await seedOffer(mostUsed, 'USD', { updated_at: '2026-06-01T00:00:00Z' });
+    expect(await newEntryCurrency(mostUsed)).toBe('EUR');
+
+    const tied = await createVendorId('Evenly Split');
+    await seedOffer(tied, 'EUR', { updated_at: '2026-02-01T00:00:00Z' });
+    await seedOffer(tied, 'USD', { updated_at: '2026-03-01T00:00:00Z' });
+    expect(await newEntryCurrency(tied)).toBe('USD');
+  });
+
+  it('currency: unpriced entries do not give a vendor a currency, so the tenant default applies', async () => {
+    await setTenantCurrency('GBP');
+    const vendorId = await createVendorId('Unpriced Vendor');
+    await seedOffer(vendorId, 'EUR', { unit_cost: null });
+    expect(await newEntryCurrency(vendorId)).toBe('GBP');
+  });
+
+  it('currency: with neither source the save is refused and nothing changes, whatever other vendors and tenants price in', async () => {
+    await setTenantCurrency(null);
+    const other = await createVendorId('Priced Elsewhere');
+    const vendorId = await createVendorId('No Currency Vendor');
+    const serviceId = await createProduct('Refused Product');
+    await upsertVendorProductCore(trx, tenant, { vendor_id: other, service_id: serviceId, unit_cost: 100, cost_currency: 'EUR', is_preferred: true });
+    await trx('product_inventory_settings').insert({ tenant, service_id: serviceId, preferred_vendor_id: other });
+
+    // Another tenant pricing the same vendor id must have no say.
+    const otherTenant = await createInventoryTestTenant(knex);
+    const otherProduct = await trx('service_catalog').where({ tenant: otherTenant }).first('service_id');
+    await trx('vendors').insert({ tenant: otherTenant, vendor_id: vendorId, vendor_name: 'Same id elsewhere' });
+    await trx('vendor_products').insert({ tenant: otherTenant, vendor_id: vendorId, service_id: otherProduct.service_id, unit_cost: 100, cost_currency: 'NOK' });
+
+    const refused = await thrown(() => upsertVendorProductCore(trx, tenant, { vendor_id: vendorId, service_id: serviceId, unit_cost: 200, is_preferred: true }));
+    expect(refused).toMatchObject({ kind: 'validation', code: 'cost_currency_required', details: { field: 'cost_currency' } });
+
+    expect(await trx('vendor_products').where({ tenant, vendor_id: vendorId })).toHaveLength(0);
+    const preferred = await trx('vendor_products').where({ tenant, service_id: serviceId, is_preferred: true }).select('vendor_id');
+    expect(preferred.map((row) => row.vendor_id)).toEqual([other]);
+    expect((await trx('product_inventory_settings').where({ tenant, service_id: serviceId }).first()).preferred_vendor_id).toBe(other);
   });
 
   it('T004: deleting a price list entry stops purchase order lines defaulting from it', async () => {

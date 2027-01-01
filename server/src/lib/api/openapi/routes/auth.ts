@@ -326,7 +326,7 @@ export function registerAuthRoutes(
     responses: {
       200: {
         description:
-          'HTML popup callback page. The embedded postMessage payload carries status only: success, provider=microsoft and providerId, or an error code and description. Tokens, code and state are never included.',
+          'HTML popup callback page. The embedded postMessage payload carries status only: success, provider=microsoft and providerId on success, or an error code and guidance on failure. Tokens, token expiry, code and state are never included.',
         contentType: 'text/html',
         schema: OAuthHtmlResponse,
       },
