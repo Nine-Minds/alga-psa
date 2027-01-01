@@ -33,6 +33,7 @@ import {
   deleteExternalLinkRow,
   findLinksByExternalRecord,
   insertExternalLink,
+  isExternalLinkChanged,
   loadTenantExternalSystems,
   lockExternalLink,
   prepareExternalLink,
@@ -269,9 +270,9 @@ export const updateExternalLink = withAuth(
             },
           });
         }
-        return { row, systems };
+        return { row, systems, changed: isExternalLinkChanged(existing, row) };
       });
-      await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_UPDATED', tenant, result.row, user.user_id);
+      if (result.changed) await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_UPDATED', tenant, result.row, user.user_id);
       return toView(result.row, result.systems);
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);

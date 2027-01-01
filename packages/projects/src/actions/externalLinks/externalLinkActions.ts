@@ -19,6 +19,7 @@ import {
   deleteExternalLinkRow,
   findLinksByExternalRecord,
   insertExternalLink,
+  isExternalLinkChanged,
   loadTenantExternalSystems,
   lockExternalLink,
   normalizeLinkEntityType,
@@ -328,7 +329,9 @@ export const updateProjectExternalLink = withAuth(
     runLinkAction(user, tenant, 'update', async (trx) => {
       const existing = await loadWritableLink(user, trx, tenant, linkId);
       const row = await applyExternalLinkUpdate(trx, tenant, existing, patch);
-      queueExternalLinkEvent(trx, 'UPDATED', tenant, row, { type: 'user', userId: user.user_id });
+      if (isExternalLinkChanged(existing, row)) {
+        queueExternalLinkEvent(trx, 'UPDATED', tenant, row, { type: 'user', userId: user.user_id });
+      }
       return toView(row, await loadTenantExternalSystems(trx, tenant));
     }),
 );
