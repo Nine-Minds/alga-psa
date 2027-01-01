@@ -162,13 +162,13 @@ describe('ticket last-updated-by', () => {
     const ticketId = await insertTicket(db, fixture, { updated_by: userA.user_id });
 
     await db.transaction(async (trx) => {
-      await TicketModel.updateTicket(ticketId, { title: 'Workflow edit', updated_by: userB.user_id } as any, fixture.tenantId, trx);
+      await TicketModel.updateTicket(ticketId, { title: 'Workflow edit', updated_by: userB.user_id } as any, fixture.tenantId, trx, TEST_ACTIVITY);
     });
     expect((await getTicket(ticketId)).updated_by).toBe(userB.user_id);
 
     // Inbound webhook: no updated_by in the input and no userId parameter.
     await db.transaction(async (trx) => {
-      await TicketModel.updateTicket(ticketId, { title: 'Webhook edit' } as any, fixture.tenantId, trx);
+      await TicketModel.updateTicket(ticketId, { title: 'Webhook edit' } as any, fixture.tenantId, trx, TEST_ACTIVITY);
     });
     const row = await getTicket(ticketId);
     expect(row.title).toBe('Webhook edit');
@@ -283,3 +283,6 @@ describe('ticket last-updated-by', () => {
     expect(actor).toEqual({ kind: 'user', name: 'Beatrice Second' });
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };
