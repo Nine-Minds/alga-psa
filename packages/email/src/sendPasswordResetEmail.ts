@@ -1,5 +1,3 @@
-'use server'
-
 import { EMAIL_TEMPLATE_RENDER_FAILED } from './renderEmailTemplate';
 import { getSystemEmailService, TenantEmailService } from './index';
 import { DatabaseTemplateProcessor } from './templateProcessors';
