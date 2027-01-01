@@ -1808,8 +1808,13 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       sendEmail.mockResolvedValueOnce({ success: true });
       await expect(deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
       expect(sendEmail).toHaveBeenCalledTimes(2);
-      const corrected = await doc();
-      const sent = sendEmail.mock.calls[1][0].attachments[0].content;
+      const { attachments, invoicePdfReservation: correctedReservation } = sendEmail.mock.calls[1][0];
+      const corrected = await db('documents').where({
+        tenant: TENANT, document_id: correctedReservation.documentId, file_id: correctedReservation.fileId,
+      }).first();
+      expect(corrected).toMatchObject({ is_client_visible: true, generation_sha256: correctedReservation.sha256 });
+      expect(correctedReservation.attemptId).not.toBe(reservation.attemptId);
+      const sent = attachments[0].content;
       expect(sent).toEqual(await storage.download(corrected.storage_path));
       expect(sha256(sent)).toBe(corrected.generation_sha256);
       expect(await pdfText(sent)).toContain(text);
