@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
@@ -275,8 +276,8 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
       </Button>
       <Button
         id="kb-import-submit"
-        onClick={handleImport}
-        disabled={files.length === 0 || importing}
+        type="submit" form="kb-import-form"
+        disabled={importing}
       >
         {importing
           ? progress
@@ -342,8 +343,10 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
         </div>
       ) : (
         // Upload view
-        <div className="space-y-field">
-          {/* Drop zone */}
+        <Form id="kb-import-form" onSubmit={() => { if (!importing) void handleImport(); }}>
+          <FormField label={t('importDialog.dropzone.title', { defaultValue: 'Drop files here or click to browse' })}
+            required error={files.length ? null : t('common:form.missing.selectFile')}
+          >
           <div
             className={`border-2 border-dashed rounded-lg p-empty text-center cursor-pointer transition-colors ${
               dragActive
@@ -356,9 +359,6 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             onDragLeave={handleDragLeave}
           >
             <Upload className="w-8 h-8 mx-auto mb-head text-muted-foreground" />
-            <p className="text-sm font-medium">
-              {t('importDialog.dropzone.title', { defaultValue: 'Drop files here or click to browse' })}
-            </p>
             <p className="text-xs text-muted-foreground mt-fact">
               {t('importDialog.dropzone.formats', { defaultValue: 'Supports .md and .html files' })}
             </p>
@@ -372,6 +372,8 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             />
           </div>
 
+          </FormField>
+
           {/* File list */}
           {files.length > 0 && (
             <div className="max-h-40 overflow-y-auto space-y-fact">
@@ -382,7 +384,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
                 >
                   <FileText className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                   <span className="text-sm flex-1 truncate">{file.name}</span>
-                  <button
+                  <button type="button"
                     onClick={() => removeFile(i)}
                     className="text-muted-foreground hover:text-destructive"
                   >
@@ -411,7 +413,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             </FormField>
           </FormRow>
 
-        </div>
+        </Form>
       )}
     </Dialog>
   );

@@ -49,7 +49,7 @@ export default function FolderManager({
   );
 
   return (
-    <Dialog title={t('documents.folderManager.title', 'Create new folder')} isOpen={open} onClose={onClose} footer={footer}>
+    <Dialog title={t('documents.folderManager.title', 'New folder')} isOpen={open} onClose={onClose} footer={footer}>
       <DialogContent>
         <Form id="folder-manager-form" onSubmit={() => void (handleCreate)()}>
 
