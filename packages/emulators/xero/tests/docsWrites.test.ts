@@ -156,6 +156,18 @@ describe(`validation (${DOCS}api/accounting/invoices#post-invoices)`, () => {
     expect(summarized.body.Invoices.map((invoice: any) => invoice.InvoiceNumber)).toEqual(['INV-0001', 'BAD', 'INV-0002']);
   });
 
+  // Not documented: how an unknown InvoiceID in a batch is reported. It refuses the request in both modes.
+  it.each(['', '?summarizeErrors=false'])('saves nothing and uses no number when a batch%s fails outright', async (query) => {
+    const unknown = body({ InvoiceID: '11111111-1111-4111-8111-111111111111' });
+    const reply = await xero.api('POST', `/Invoices${query}`, { Invoices: [body(), unknown] });
+    expect(reply.status).toBe(404);
+    // An unexpected error part of the way through rolls back too.
+    const broken = await xero.api('POST', `/Invoices${query}`, { Invoices: [body(), body({ LineItems: [null] })] });
+    expect(broken.status).toBe(500);
+    expect(await xero.state('invoices')).toEqual([]);
+    expect((await xero.invoice()).InvoiceNumber).toBe('INV-0001');
+  });
+
   // guides/oauth2/limits#request-size-limit: 10MB
   it('accepts a request larger than 100kB', async () => {
     await xero.invoice({ LineItems: Array.from({ length: 60 }, () => line({ Description: 'd'.repeat(4000) })) });

@@ -472,6 +472,11 @@ beforeAll(async () => {
     clientId: XERO_CLIENT_ID,
     xeroTenantIds: [xeroTenantId],
   })).ok).toBe(true);
+  // One Xero tenant serves every test here, so together they pass 60 calls a minute.
+  // The limits have their own emulator tests.
+  expect((await controlPost('/control/xero/actions/set-rate-limits', {
+    minute: 100_000, day: 1_000_000, appMinute: 1_000_000,
+  })).ok).toBe(true);
   ctx = await helpers.beforeAll({
     cleanupTables: [
       'accounting_export_errors',

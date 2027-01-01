@@ -57,9 +57,9 @@ Each row is pinned by a test that names its page. Paths are under
 | Dates | `/Date(ms+0000)/` with `DateString`, `DueDateString` and `UpdatedDateUTCString`. | [requests and responses](https://developer.xero.com/documentation/api/accounting/requests-and-responses) |
 | `Idempotency-Key` | On POST and PUT (ignored on DELETE). Keys belong to the app; the response, errors included, is replayed for six minutes; a different body, method or URL, or a key over 128 characters, is a 400. | [idempotency](https://developer.xero.com/documentation/guides/idempotent-requests/idempotency) |
 | Statuses | Create as DRAFT, SUBMITTED or AUTHORISED; documented transitions only; paid and part-paid invoices take only the listed fields. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices) |
-| Updates | Omitted fields are kept. Lines match by `LineItemID`; lines without an ID are new; lines left out of a sent list are deleted. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices) |
+| Updates | Omitted invoice fields are kept, and all lines when `LineItems` is not sent. Sent lines match by `LineItemID`; lines without an ID are new; lines left out are deleted. Fields omitted *within* a sent line are not covered: see below. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices) |
 | Request forms | PUT creates only (invoices and contacts); POST to `/Invoices/{id or number}` and `/Contacts/{id}`; a bare single object. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices), [contacts](https://developer.xero.com/documentation/api/accounting/contacts) |
-| Validation | `Type`, `Contact` and a line to create; number and reference 255, description 1–4000 characters; one invalid item refuses the batch unless `summarizeErrors=false`; 10MB request limit. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices), [limits](https://developer.xero.com/documentation/guides/oauth2/limits) |
+| Validation | `Type`, `Contact` and a line to create; number and reference 255, description 1–4000 characters; one invalid item refuses the batch unless `summarizeErrors=false`, and a refused batch saves nothing; 10MB request limit. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices), [limits](https://developer.xero.com/documentation/guides/oauth2/limits) |
 | Amounts | `UnitAmount` to two decimals unless `unitdp=4`; line totals include `DiscountRate`/`DiscountAmount` (ACCREC only). | [rounding](https://developer.xero.com/documentation/guides/how-to-guides/rounding-in-xero), [invoices](https://developer.xero.com/documentation/api/accounting/invoices) |
 | Tax | An omitted `TaxType` takes the account's default (`set-account-tax-type`; NONE until set). Tax is rounded per line; inclusive net is `round(line / (1 + rate), 2)`. AVALARA is refused. | [tax](https://developer.xero.com/documentation/guides/how-to-guides/tax-in-xero), [types](https://developer.xero.com/documentation/api/accounting/types), [tax rates](https://developer.xero.com/documentation/api/accounting/taxrates) |
 | Invoice fields | `AmountDue`, `AmountPaid`, `AmountCredited`, `CurrencyCode`, GUID identifiers, no `NetAmount`. | [invoices](https://developer.xero.com/documentation/api/accounting/invoices) |
@@ -112,6 +112,12 @@ Taken from Xero's documentation and OpenAPI files, or assumed:
 - All error messages other than the two idempotency ones are the emulator's own.
 - `X-Rate-Limit-Problem` values, that refused calls count nothing, and that a
   limit window starts with its first call.
+- On an unpaid invoice, a line sent with only some of its fields replaces the
+  stored line: omitted quantity, price, account and tax are not carried over
+  (`Quantity` becomes 1 and the amount 0). On a paid or part-paid invoice the
+  omitted fields are kept, since only descriptive ones may change there.
+- An unknown `InvoiceID` in a batch answers 404 for the whole request, also with
+  `summarizeErrors=false`.
 - A change made in the same second as `If-Modified-Since` is returned.
 - Every amount is rounded to two decimals, zero-decimal currencies included.
 - Not modelled: `RoundingAmount`/`EnteredTotal`, access-token JWT claims
@@ -150,3 +156,7 @@ Taken from Xero's documentation and OpenAPI files, or assumed:
 16. Do `where` and `IDs` contact requests hide archived contacts without
     `includeArchived`? (Emulator: no.)
 17. Do unpaged credit note lists include line items? (Emulator: yes.)
+18. On an unpaid invoice, are fields omitted from a line sent with its
+    `LineItemID` kept or reset? (Emulator: reset.)
+19. How is an unknown `InvoiceID` in a batch reported, with and without
+    `summarizeErrors=false`? (Emulator: 404 for the request, nothing saved.)

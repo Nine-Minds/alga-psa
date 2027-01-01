@@ -26,6 +26,12 @@ describe(`contacts (${DOCS}api/accounting/contacts)`, () => {
     expect((await contacts()).map((contact: any) => contact.Name).sort()).toEqual(['Docs Customer', 'Taken']);
   });
 
+  it.each(['', '?summarizeErrors=false'])('saves no contact when a batch%s fails outright', async (query) => {
+    const reply = await xero.api('POST', `/Contacts${query}`, { Contacts: [{ Name: 'Half' }, null] });
+    expect(reply.status).toBe(500);
+    expect((await contacts()).map((contact: any) => contact.Name)).toEqual(['Docs Customer']);
+  });
+
   it('refuses a name over 255 characters', async () => {
     expect((await save({ Name: 'n'.repeat(255) })).status).toBe(200);
     expect((await save({ Name: 'n'.repeat(256) })).status).toBe(400);

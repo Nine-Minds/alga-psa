@@ -723,34 +723,39 @@ export class XeroEmulatorCore implements EmulatorCore {
     }
     const data = this.org(xeroTenantId);
     const before = { invoices: new Map(data.invoices), counter: this.invoiceNumberCounter };
-    const elements: XeroRecord[] = [];
-    const results = payloads.map((payload) => {
-      try {
-        return { invoice: this.submitInvoice(xeroTenantId, payload, write) };
-      } catch (error) {
-        if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
-        const errors = (error.body.Elements as XeroRecord[] | undefined)?.[0]?.ValidationErrors
-          ?? [{ Message: String(error.body.Detail) }];
-        elements.push({
-          ...(payload.InvoiceID ? { InvoiceID: payload.InvoiceID } : {}),
-          ...(payload.InvoiceNumber ? { InvoiceNumber: payload.InvoiceNumber } : {}),
-          ValidationErrors: errors,
+    // Whatever ends the request, a 400, a 404 or an unexpected error, nothing of the batch is kept.
+    try {
+      const elements: XeroRecord[] = [];
+      const results = payloads.map((payload) => {
+        try {
+          return { invoice: this.submitInvoice(xeroTenantId, payload, write) };
+        } catch (error) {
+          if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
+          const errors = (error.body.Elements as XeroRecord[] | undefined)?.[0]?.ValidationErrors
+            ?? [{ Message: String(error.body.Detail) }];
+          elements.push({
+            ...(payload.InvoiceID ? { InvoiceID: payload.InvoiceID } : {}),
+            ...(payload.InvoiceNumber ? { InvoiceNumber: payload.InvoiceNumber } : {}),
+            ValidationErrors: errors,
+          });
+          return { invoice: payload, errors };
+        }
+      });
+      if (elements.length && write.summarizeErrors !== false) {
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: elements[0].ValidationErrors[0].Message,
+          Elements: elements,
         });
-        return { invoice: payload, errors };
       }
-    });
-    if (elements.length && write.summarizeErrors !== false) {
+      return results;
+    } catch (error) {
       data.invoices = before.invoices;
       this.invoiceNumberCounter = before.counter;
-      throw new XeroWireError(400, {
-        Type: 'ValidationException',
-        Title: 'A validation exception occurred',
-        Status: 400,
-        Detail: elements[0].ValidationErrors[0].Message,
-        Elements: elements,
-      });
+      throw error;
     }
-    return results;
   }
 
   invoiceByIdOrNumber(xeroTenantId: string, identifier: string): XeroRecord {
@@ -1208,28 +1213,32 @@ export class XeroEmulatorCore implements EmulatorCore {
   ): Array<{ contact: XeroRecord; errors?: Array<{ Message: string }> }> {
     const data = this.org(xeroTenantId);
     const before = new Map(data.contacts);
-    const elements: XeroRecord[] = [];
-    const results = payloads.map((payload) => {
-      try {
-        return { contact: this.submitContact(xeroTenantId, payload, write) };
-      } catch (error) {
-        if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
-        const errors = [{ Message: String(error.body.Detail) }];
-        elements.push({ ...(payload.Name ? { Name: payload.Name } : {}), ValidationErrors: errors });
-        return { contact: payload, errors };
-      }
-    });
-    if (elements.length && write.summarizeErrors !== false) {
-      data.contacts = before;
-      throw new XeroWireError(400, {
-        Type: 'ValidationException',
-        Title: 'A validation exception occurred',
-        Status: 400,
-        Detail: elements[0].ValidationErrors[0].Message,
-        Elements: elements,
+    try {
+      const elements: XeroRecord[] = [];
+      const results = payloads.map((payload) => {
+        try {
+          return { contact: this.submitContact(xeroTenantId, payload, write) };
+        } catch (error) {
+          if (!(error instanceof XeroWireError) || error.status !== 400) throw error;
+          const errors = [{ Message: String(error.body.Detail) }];
+          elements.push({ ...(payload.Name ? { Name: payload.Name } : {}), ValidationErrors: errors });
+          return { contact: payload, errors };
+        }
       });
+      if (elements.length && write.summarizeErrors !== false) {
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: elements[0].ValidationErrors[0].Message,
+          Elements: elements,
+        });
+      }
+      return results;
+    } catch (error) {
+      data.contacts = before;
+      throw error;
     }
-    return results;
   }
 
   contactByIdOrNumber(xeroTenantId: string, identifier: string): XeroRecord {
