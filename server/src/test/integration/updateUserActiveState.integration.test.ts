@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -88,7 +88,11 @@ async function seedUser(isInactive: boolean): Promise<void> {
 const storedActiveState = async () =>
   (await db('users').where({ tenant: context.tenant, user_id: context.userId }).first()).is_inactive;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://app.example.test');
+});
+afterEach(() => vi.unstubAllEnvs());
 
 it.each([null, 'false', 0, 'true'])('refuses the active state %j and leaves the stored value alone', async (value) => {
   await seedUser(false);
