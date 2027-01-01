@@ -19,6 +19,10 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
+  recordBundleMembershipChanges,
+  recordTicketUpdateActivity,
+  buildCuratedTicketDiff,
+  hasCuratedChanges,
   type TicketActivityActorInfo,
   type TicketActivitySource,
 } from '@alga-psa/shared/lib/ticketActivity';
@@ -441,6 +445,8 @@ export async function applyClosedMasterChoice(
           // received the mirrored resolution is exactly that case.
           response_state: null,
           updated_by: actor.userId ?? null,
+          // Timeline: the CLOSED entry written just below carries this exact stamp
+          // (`occurredAt`), so this write is not silent.
           updated_at: occurredAt,
         });
 
@@ -724,7 +730,7 @@ export async function attachChildrenToBundle(
   }
 
   const master = (await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'master_ticket_id')
+    .select('ticket_id', 'ticket_number', 'master_ticket_id')
     .where({ ticket_id: params.masterTicketId })
     .first()) as BundleTicketRow | undefined;
   if (!master) {
@@ -822,6 +828,8 @@ export async function attachChildrenToBundle(
     }
   }
 
+  // The stamp below and the BUNDLE_CHILD_ADDED entry on each child share `occurredAt`: that entry is
+  // the child's one timeline entry for this write (the master is not stamped here).
   const updatedChildrenCount = await tenantScopedTable(trx, 'tickets', tenant)
     .whereIn('ticket_id', childIds)
     .whereNull('master_ticket_id')
@@ -857,6 +865,10 @@ export async function attachChildrenToBundle(
       actor: params.actor,
       source,
       occurredAt,
+      // The move itself, with the master as a ticket number so the entry reads "added to bundle under T…".
+      changes: {
+        master_ticket_id: { old: null, new: params.masterTicketId, newLabel: master.ticket_number ?? null },
+      },
       details: {
         master_was_closed: context.isClosed,
         closed_master_choice: closedMasterChoice,
@@ -937,6 +949,9 @@ export type PromoteBundleMasterParams = {
   oldMasterTicketId: string;
   newMasterTicketId: string;
   actorUserId: string | null;
+  /** Who is promoting, for the timeline entries (one per re-pointed ticket, stamped at the same time). */
+  actor: TicketActivityActorInfo;
+  source: TicketActivitySource | string;
 };
 
 /**
@@ -953,7 +968,7 @@ export async function promoteBundleMaster(
   tenant: string,
   params: PromoteBundleMasterParams
 ): Promise<{ oldMasterTicketId: string; newMasterTicketId: string }> {
-  const { oldMasterTicketId, newMasterTicketId, actorUserId } = params;
+  const { oldMasterTicketId, newMasterTicketId, actorUserId, actor, source } = params;
 
   const oldMaster = await tenantScopedTable(trx, 'tickets', tenant)
     .select('ticket_id', 'master_ticket_id')
@@ -999,6 +1014,12 @@ export async function promoteBundleMaster(
       });
   }
 
+  const siblingRows = await tenantScopedTable(trx, 'tickets', tenant)
+    .where({ master_ticket_id: oldMasterTicketId })
+    .andWhereNot({ ticket_id: newMasterTicketId })
+    .select('ticket_id');
+
+  // Timeline: recordBundleMembershipChanges below writes one entry per stamped ticket at `now`.
   // Re-point children to new master (including old master)
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ master_ticket_id: oldMasterTicketId })
@@ -1026,6 +1047,31 @@ export async function promoteBundleMaster(
       updated_by: actorUserId,
       updated_at: now,
     });
+
+  // One entry per stamped ticket, at the stamp: the siblings change master, the promoted child
+  // becomes the master, the old master becomes a child. Every caller of this function gets them.
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: siblingRows.map((row: { ticket_id: string }) => ({ ticketId: row.ticket_id, fromMasterId: oldMasterTicketId, toMasterId: newMasterTicketId })),
+    actor,
+    source,
+    occurredAt: now,
+  });
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: [{ ticketId: newMasterTicketId, fromMasterId: oldMasterTicketId, toMasterId: null }],
+    actor,
+    source,
+    occurredAt: now,
+    role: 'promoted',
+  });
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: [{ ticketId: oldMasterTicketId, fromMasterId: null, toMasterId: newMasterTicketId }],
+    actor,
+    source,
+    occurredAt: now,
+  });
 
   return { oldMasterTicketId, newMasterTicketId };
 }
@@ -1121,6 +1167,8 @@ export async function bundleTicketsUnderRequestedMaster(
     oldMasterTicketId: existingMasterId,
     newMasterTicketId: requestedMasterId,
     actorUserId,
+    actor: attachParams.actor,
+    source: attachParams.source ?? TICKET_ACTIVITY_SOURCE.UI,
   });
   publications.push({
     eventType: 'TICKET_MERGED',
@@ -1344,7 +1392,9 @@ async function prepareChildResourceReassignments(
   return async () => {
     for (const finalize of finalizers) await finalize();
     for (const child of children) {
-      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined);
+      // The caller owns the stamp (the bulk UPDATE) and the entry (recordPropagatedChildActivities folds
+      // assigned_team_id into the child's propagation entry), so the drop neither stamps nor records.
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined, false, undefined, false);
     }
   };
 }
@@ -1374,6 +1424,59 @@ function groupChildPatches(patches: Map<string, Record<string, unknown>>) {
     groups.set(key, group);
   }
   return groups.values();
+}
+
+/**
+ * A propagated child write stamps `updated_at`, so it must change something the timeline records.
+ * Drops the patch of a child it would not change (no stamp, no entry) so a no-op never moves
+ * Last Updated.
+ */
+function dropUnchangedChildPatches(
+  patches: Map<string, Record<string, unknown>>,
+  children: ReadonlyArray<Record<string, unknown>>,
+): void {
+  for (const child of children) {
+    const id = child.ticket_id as string;
+    const fields = patches.get(id);
+    if (fields && !hasCuratedChanges(buildCuratedTicketDiff(child, fields))) patches.delete(id);
+  }
+}
+
+/**
+ * One timeline entry per propagated child, at the stamp the child was written with. The master has
+ * its own BUNDLE_STATUS_PROPAGATED entry; this is the child's own entry for the change to it.
+ */
+async function recordPropagatedChildActivities(
+  trx: Knex.Transaction,
+  ctx: BundleStatusPropagationContext,
+  masterId: string,
+  children: ReadonlyArray<Record<string, unknown>>,
+  patches: Map<string, Record<string, unknown>>,
+  occurredAt: string,
+): Promise<void> {
+  const isSystem = ctx.isSystemActor === true;
+  const actor: TicketActivityActorInfo = isSystem
+    ? { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM }
+    : { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: ctx.user.user_id, displayName: propagationDisplayName(ctx.user) };
+  for (const child of children) {
+    const fields = patches.get(child.ticket_id as string);
+    if (!fields) continue;
+    // An unassignment drops the child's team too (dropTicketTeamOnUnassignment, without its own entry):
+    // name it in this one entry. Same condition as childPublishes.
+    const patch = fields.assigned_to === null && child.assigned_to && child.assigned_team_id
+      ? { ...fields, assigned_team_id: null }
+      : fields;
+    await recordTicketUpdateActivity(trx, {
+      tenant: ctx.tenant,
+      ticketId: child.ticket_id as string,
+      before: child,
+      patch,
+      actor,
+      source: ctx.source ?? (isSystem ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI),
+      occurredAt,
+      details: { bundle_propagation: true, master_ticket_id: masterId },
+    });
+  }
 }
 
 /** Records the assignee change of each child whose assignee a propagated write actually changed. */
@@ -1680,6 +1783,7 @@ export async function propagateBundleMasterStatus(
       if (child.is_closed) delete fields.status_id;
       patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, fields));
     }
+    dropUnchangedChildPatches(patches, childRows);
     const fieldsForChild = (child: Record<string, unknown>) => patches.get(child.ticket_id as string)!;
 
     const childPublishes = childRows
@@ -1707,11 +1811,14 @@ export async function propagateBundleMasterStatus(
           ...group.fields,
           ...ticketStatusClockPatch(trx, group.fields.status_id as string | null | undefined),
           updated_by: ctx.user.user_id,
+          // Timeline: recordPropagatedChildActivities writes each child's entry at this exact stamp.
           updated_at: updatedAt,
         });
     }
     await finalizeChildResources();
     await recordChildAssigneeChanges(trx, ctx.tenant, childRows, propagateFields);
+    // Each child written above has one timeline entry at its stamp (`updatedAt`).
+    await recordPropagatedChildActivities(trx, ctx, masterId, childRows, patches, updatedAt);
 
     for (const before of childSnapshots.values()) {
       await publishTicketTransitionsAfterCommit(trx, {
@@ -1779,6 +1886,7 @@ export async function propagateBundleMasterStatus(
     closed_at: crossesBoundary === 'close' ? master?.closed_at ?? null : null,
     closed_by: crossesBoundary === 'close' ? master?.closed_by ?? null : null,
     updated_by: ctx.user.user_id,
+    // Timeline: recordPropagatedChildActivities writes each child's entry at this exact stamp.
     updated_at: propagateUpdatedAt,
   };
   if (Object.prototype.hasOwnProperty.call(updateData, 'assigned_to')) {
@@ -1791,6 +1899,7 @@ export async function propagateBundleMasterStatus(
   for (const child of affected) {
     patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, propagate));
   }
+  dropUnchangedChildPatches(patches, affected as unknown as Array<Record<string, unknown>>);
   const propagateForChild = (childId: string) => patches.get(childId)!;
 
   const childPublishes = affected
@@ -1820,6 +1929,8 @@ export async function propagateBundleMasterStatus(
   }
   await finalizeChildResources();
   await recordChildAssigneeChanges(trx, ctx.tenant, affected, propagate);
+  // Each child written above has one timeline entry at its stamp (`propagateUpdatedAt`).
+  await recordPropagatedChildActivities(trx, ctx, masterId, affected as unknown as Array<Record<string, unknown>>, patches, propagateUpdatedAt);
 
   for (const before of propagateSnapshots.values()) {
     await publishTicketTransitionsAfterCommit(trx, {
