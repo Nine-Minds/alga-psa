@@ -23,6 +23,7 @@ const getMicrosoftEmailAdminConsentUrl = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 
+import { initiateCalendarOAuth, createCalendarProvider } from '@alga-psa/ee-calendar/actions';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import { getMicrosoftCalendarSetupStatus } from '@alga-psa/ee-calendar/lib/actions/integrations/calendarSetupActions';
 
@@ -35,6 +36,23 @@ function setStatus(status: Record<string, unknown>) {
 
 describe('MicrosoftCalendarProviderForm', () => {
   const assign = vi.fn();
+
+  /** Clicks Connect with a fake popup so callback messages can come from it. */
+  async function connectWithPopup() {
+    const popup = { closed: false, close: vi.fn() } as unknown as Window;
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.mocked(createCalendarProvider).mockResolvedValue({ success: true, provider: { id: 'prov-1' } } as any);
+    vi.mocked(initiateCalendarOAuth).mockResolvedValue({ success: true, authUrl: 'https://login.example/authorize', state: 's' } as any);
+    await userEvent.click(document.getElementById('microsoft-authorize-button')!);
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    return popup;
+  }
+
+  function postFromPopup(popup: Window, data: Record<string, unknown>, origin = 'http://localhost:3000') {
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin, source: popup as any }));
+    });
+  }
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -92,13 +110,10 @@ describe('MicrosoftCalendarProviderForm', () => {
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
     expect(screen.queryByText('Administrator approval is pending.')).toBeNull();
 
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        data: {
-          type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false,
-          error: 'pending_admin_consent', errorDescription: 'Microsoft needs a Microsoft 365 administrator to approve this app',
-        },
-      }));
+    const popup = await connectWithPopup();
+    postFromPopup(popup, {
+      type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false,
+      error: 'pending_admin_consent', errorDescription: 'Microsoft needs a Microsoft 365 administrator to approve this app',
     });
 
     await waitFor(() => expect(screen.getByText('Administrator approval is pending.')).toBeInTheDocument());
@@ -115,13 +130,48 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready' });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'token_exchange_failed', errorDescription: 'Boom' },
-      }));
-    });
+    const popup = await connectWithPopup();
+    postFromPopup(popup, { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'token_exchange_failed', errorDescription: 'Boom' });
     await waitFor(() => expect(screen.getByText('Boom')).toBeInTheDocument());
     expect(screen.queryByText('Administrator approval is pending.')).toBeNull();
+  });
+
+  it('ignores callback messages that did not come from the popup it opened or from another origin', async () => {
+    setStatus({ ready: true, state: 'ready' });
+    renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
+    await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
+    const popup = await connectWithPopup();
+    const data = { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'x', errorDescription: 'Spoofed' };
+    // Another window (no/foreign source) on the right origin.
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: 'http://localhost:3000', source: window as any }));
+    });
+    // The popup itself, but from the wrong origin.
+    postFromPopup(popup, data, 'https://evil.example');
+    expect(screen.queryByText('Spoofed')).toBeNull();
+  });
+
+  it('accepts a success message from its popup and reuses the provider ID it carries', async () => {
+    setStatus({ ready: true, state: 'ready' });
+    const onSuccess = vi.fn();
+    renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" onSuccess={onSuccess} />);
+    await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
+    const popup = await connectWithPopup();
+    const data = { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: true, providerId: 'prov-from-callback' };
+
+    postFromPopup(popup, data, 'https://evil.example');
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: 'http://localhost:3000', source: window as any }));
+    });
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    postFromPopup(popup, data);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(document.getElementById('microsoft-authorize-button')!);
+    await waitFor(() => expect(initiateCalendarOAuth).toHaveBeenLastCalledWith(
+      expect.objectContaining({ calendarProviderId: 'prov-from-callback' }),
+    ));
   });
 
   it('keeps the not-configured alert, pointing at the Microsoft section', async () => {
@@ -173,20 +223,23 @@ describe('MicrosoftCalendarProviderForm', () => {
     expect(document.getElementById('microsoft-calendar-scopes')).not.toBeNull();
   });
 
-  const consentFailure = () => act(() => {
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'pending_admin_consent', errorDescription: 'x' },
-    }));
-  });
+  /** The callback's admin-consent result, sent by the popup Connect opened. */
+  async function consentFailure() {
+    const popup = await connectWithPopup();
+    postFromPopup(popup, {
+      type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false,
+      error: 'pending_admin_consent', errorDescription: 'x',
+    });
+  }
 
   it('T010: admin-approval error shows the message and the consent link to a user who can manage provider settings', async () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
     getMicrosoftEmailAdminConsentUrl.mockResolvedValue({ success: true, url: 'https://login.microsoftonline.com/x/adminconsent' } as any);
-    const open = vi.fn().mockReturnValue({ focus: vi.fn() });
-    Object.defineProperty(window, 'open', { configurable: true, value: open });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
+    const open = vi.fn().mockReturnValue({ focus: vi.fn() });
+    Object.defineProperty(window, 'open', { configurable: true, value: open });
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     await userEvent.click(document.getElementById('microsoft-calendar-admin-consent-approve')!);
@@ -197,11 +250,11 @@ describe('MicrosoftCalendarProviderForm', () => {
   it('T010: shows the link error and opens nothing when the approval link cannot be created', async () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
     getMicrosoftEmailAdminConsentUrl.mockResolvedValue({ success: false } as any);
-    const open = vi.fn();
-    Object.defineProperty(window, 'open', { configurable: true, value: open });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
+    const open = vi.fn();
+    Object.defineProperty(window, 'open', { configurable: true, value: open });
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     await userEvent.click(document.getElementById('microsoft-calendar-admin-consent-approve')!);
@@ -219,7 +272,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: false });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     expect(document.getElementById('microsoft-calendar-admin-consent-approve')).toBeNull();
@@ -231,7 +284,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     expect(document.getElementById('microsoft-calendar-admin-consent-approve')).toBeNull();

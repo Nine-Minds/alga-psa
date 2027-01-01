@@ -405,7 +405,7 @@
       "resendCount_other": "{{count}}-mal erneut gesendet",
       "unusable": {
         "contactInactive": "Dieser Kontakt ist inaktiv, daher kann der Link nicht verwendet werden. Aktivieren Sie den Kontakt wieder und senden Sie dann eine neue Einladung.",
-        "emailChanged": "Diese Einladung ging an eine Adresse, die der Kontakt nicht mehr hat, daher funktioniert der Link nicht mehr. Senden Sie die Einladung erneut, damit ein neuer Link an die aktuelle Adresse des Kontakts geht."
+        "emailChanged": "Dieser Link ist abgelaufen, weil er an eine frühere Haupt-E-Mail-Adresse gesendet wurde. Senden Sie die Einladung erneut, um einen neuen Link an die aktuelle Haupt-E-Mail-Adresse zu senden."
       }
     },
     "actions": {

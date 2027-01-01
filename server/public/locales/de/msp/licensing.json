@@ -996,6 +996,7 @@
       "noTasks": "Dieses Projekt enthält keine Aufgaben, die Sie sehen können.",
       "assignment": "Zuweisung",
       "assignedTo": "Zugewiesen an {{name}}",
+      "assignmentUnavailable": "Zuweisung nicht verfügbar",
       "assignedHidden": "Zugewiesen (Name ausgeblendet)",
       "assignConflict": "Diese Aufgabe wurde von jemand anderem zugewiesen oder geändert. Sie wurde neu geladen; versuchen Sie es erneut, falls nötig.",
       "assignFailed": "Diese Aufgabe konnte nicht zugewiesen werden.",
@@ -1084,7 +1085,9 @@
         "capabilityUnavailable": "Dies ist für Ihren Arbeitsbereich derzeit nicht verfügbar.",
         "notAvailable": "Dieses Ticket wird nicht mehr geteilt oder ist für Sie nicht mehr verfügbar.",
         "readOnly": "Dieses Ticket ist derzeit schreibgeschützt, daher kann diese Änderung nicht vorgenommen werden."
-      }
+      },
+      "sharingLocked": "Einige Felder können aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht geändert werden.",
+      "sharingRefused": "Ihre Änderungen wurden aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht gespeichert."
     },
     "callout": {
       "title": "Kundentickets brauchen Sie",

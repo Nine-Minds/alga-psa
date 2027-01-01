@@ -1,3 +1,4 @@
+import { createAlgaPayRepaymentReleaseHandler, createAlgaPayRetiredRepaymentWithdrawalHandler } from './repaymentReleaseHandler';
 import { z } from 'zod';
 import {
   AlgaPayValidationError,
@@ -20,18 +21,23 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+  buildAlgaPayWithdrawIdempotencyKey,
   buildDelegationPatchFromRemoteRequest,
   evaluateRenewalPreconditions,
   isDelegationAuthorityExpired,
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
+import { hasLiveRepaymentClose } from './repaymentRefundState';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+
+const REPAYMENT_HOLD_REASON = 'repayment_collection_hold';
+const REPAYMENT_REFUND_OWNS_CLOSE = 'repayment_refund_owns_close';
 
 /**
  * Outbox command handlers for Slice S9 delegation consistency
@@ -188,6 +194,10 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
         };
       }
 
+      if (delegation.coordination_state?.repayment_hold_adjustment_id) {
+        return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
+      }
+
       if (delegation.state === 'paid' || delegation.state === 'withdrawn') {
         return {
           outcome: 'park',
@@ -195,6 +205,11 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
             delegation.state === 'paid' ? 'remote_already_settled' : 'remote_already_withdrawn',
           detail: `Cannot amend a payment request in terminal state "${delegation.state}".`,
         };
+      }
+
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
       }
 
       // Reject a stale amend command server-side instead of sending an outdated
@@ -256,6 +271,10 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
         ...(payload.reason !== undefined ? { reason: payload.reason } : {}),
       });
 
+      const latest = await ctx.store.findDelegationById(ctx.tenant, delegation.delegation_id);
+      if (latest?.coordination_state?.repayment_hold_adjustment_id) {
+        return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
+      }
       const updated = await ctx.client.patchPaymentRequest(
         delegation.remote_request_id,
         patchBody,
@@ -498,6 +517,11 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         });
       }
 
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
+      }
+
       const localVersion = payload.local_change_version ??
         Number(ctx.command.idempotency_key.match(/:v(\d+)$/)?.[1] ?? 0);
       const latestVersion = normalizeCoordinationState(delegation.coordination_state).pending_local_change_version ?? 0;
@@ -546,6 +570,30 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
           errorCode: 'active_attempt_reservation',
           delayMs: DEFER_DELAY_MS,
         };
+      }
+
+      // A queued repayment refund closes the request itself and tolerates the
+      // payer finishing first; this command would park and flag that outcome.
+      if (payload.reason === REPAYMENT_HOLD_REASON) {
+        if (await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+            ? hasLiveRepaymentClose(tx.knexTx, ctx.tenant, ctx.connectionId, delegation.delegation_id)
+            : false)) {
+          return { outcome: 'defer', errorCode: REPAYMENT_REFUND_OWNS_CLOSE, delayMs: DEFER_DELAY_MS };
+        }
+        // The refund may have finished the job while this command waited. Local
+        // state follows the invoice balance after posting, so ask AlgaPay.
+        if (ctx.command.last_error_code === REPAYMENT_REFUND_OWNS_CLOSE) {
+          const remote = await ctx.client.getPaymentRequest(delegation.remote_request_id);
+          if (remote.request_id === delegation.remote_request_id &&
+              (remote.state === 'paid' || remote.state === 'withdrawn')) {
+            return {
+              outcome: 'succeeded',
+              delegationPatch: buildDelegationPatchFromRemoteRequest(delegation, remote, ctx.clock().toISOString(), {
+                writerGeneration: ctx.route.writerGeneration,
+              }),
+            };
+          }
+        }
       }
 
       const body: WithdrawPaymentRequestRequest = WithdrawPaymentRequestRequestSchema.parse({
@@ -717,6 +765,11 @@ export function createAlgaPayPaymentRequestRenewHandler(): AlgaPayCommandHandler
         });
       }
 
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
+      }
+
       const [activeReservations, openCommands] = await Promise.all([
         ctx.store
           .listActiveAttemptReservationsByTenant(ctx.tenant)
@@ -741,6 +794,9 @@ export function createAlgaPayPaymentRequestRenewHandler(): AlgaPayCommandHandler
         ignoreCommandId: ctx.command.command_id,
       });
       if (!gate.allowed) {
+        if (gate.code === 'repayment_collection_held') {
+          return { outcome: 'cancelled', errorCode: gate.code };
+        }
         if (gate.code === 'renewal_terminal_state') {
           return {
             outcome: 'park',
@@ -932,6 +988,34 @@ export function createAlgaPayPaymentRequestReadStatusHandler(): AlgaPayCommandHa
       const latestDelegation =
         (await ctx.store.findDelegationById(ctx.tenant, delegation.delegation_id)) ?? delegation;
 
+      if (latestDelegation.coordination_state?.repayment_hold_adjustment_id &&
+          remote.request_id === latestDelegation.remote_request_id &&
+          remote.revision >= latestDelegation.revision &&
+          !['paid', 'withdrawn'].includes(remote.state)) {
+        // Revoke the old request (including a partly paid one). The existing
+        // withdrawal handler preserves active-attempt conflicts for reconciliation.
+        const localVersion = latestDelegation.coordination_state.pending_local_change_version ?? 1;
+        await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
+          // While a repayment refund is queued, it owns closing this request.
+          if (tx.knexTx && await hasLiveRepaymentClose(
+              tx.knexTx, ctx.tenant, ctx.connectionId, latestDelegation.delegation_id)) return;
+          await tx.insertCommand(ctx.tenant, {
+            connectionId: ctx.connectionId,
+            delegationId: latestDelegation.delegation_id,
+            operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+            idempotencyKey: buildAlgaPayWithdrawIdempotencyKey(latestDelegation.delegation_id, remote.revision, localVersion),
+            payload: {
+              version: 1,
+              invoice_id: latestDelegation.invoice_id,
+              if_match_revision: remote.revision,
+              requires_zero_balance: false,
+              reason: REPAYMENT_HOLD_REASON,
+            },
+            nextAttemptAt: ctx.clock(),
+          });
+        });
+      }
+
       return {
         outcome: 'succeeded',
         delegationPatch: buildDelegationPatchFromRemoteRequest(
@@ -959,5 +1043,7 @@ export function registerAlgaPayDelegationMutationHandlers(
   registry.registerCommandHandler(createAlgaPayPaymentRequestWithdrawHandler(), options);
   registry.registerCommandHandler(createAlgaPayPaymentRequestRenewHandler(), options);
   registry.registerCommandHandler(createAlgaPayPaymentRequestReadStatusHandler(), options);
+  registry.registerCommandHandler(createAlgaPayRepaymentReleaseHandler(), options);
+  registry.registerCommandHandler(createAlgaPayRetiredRepaymentWithdrawalHandler(), options);
   return registry;
 }

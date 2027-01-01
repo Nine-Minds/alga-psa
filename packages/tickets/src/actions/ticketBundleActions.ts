@@ -17,6 +17,7 @@ import type { ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_SOURCE,
+  recordBundleMembershipChanges,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 import {
@@ -225,7 +226,7 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
   const data = findTicketByNumberSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -416,7 +417,7 @@ export const getBundleMasterClosedContextAction = withAuth(async (
   const data = getBundleMasterClosedContextSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -470,6 +471,8 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
       oldMasterTicketId: data.oldMasterTicketId,
       newMasterTicketId: data.newMasterTicketId,
       actorUserId: user.user_id,
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
     });
   });
 
@@ -572,13 +575,22 @@ export const removeChildFromBundleAction = withAuth(async (user, { tenant }, inp
 
     const masterTicketId = child.master_ticket_id;
 
+    const removedAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ ticket_id: data.childTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: removedAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: [{ ticketId: data.childTicketId, fromMasterId: masterTicketId, toMasterId: null }],
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: removedAt,
+    });
 
     // A detached child is no longer closed "by" this master: revert its active
     // propagation row so a later master reopen cannot reopen it.
@@ -635,7 +647,7 @@ export const getBundleMasterStatusAction = withAuth(async (
   const data = getBundleMasterStatusSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -669,7 +681,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
   const data = searchEligibleChildTicketsSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -754,13 +766,22 @@ export const unbundleMasterTicketAction = withAuth(async (user, { tenant }, inpu
       .where({ master_ticket_id: data.masterTicketId });
     const childTicketIds = childTicketRows.map((r: any) => r.ticket_id);
 
+    const unbundledAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ master_ticket_id: data.masterTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: unbundledAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: childTicketIds.map((childId: string) => ({ ticketId: childId, fromMasterId: data.masterTicketId, toMasterId: null })),
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: unbundledAt,
+    });
 
     // Unbundling detaches every child: revert their active propagation rows so
     // a later reopen of this (now standalone) ticket cannot touch them.

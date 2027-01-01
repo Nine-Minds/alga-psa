@@ -76,6 +76,13 @@ export interface AdjustmentAccountingProvider {
   /** Opt into the second cash step only when the destination requires a note followed by a refund. */
   cashNoteRefund: boolean;
   supportsStep(step: AdjustmentAccountingStep): boolean;
+  /**
+   * Optional check made before a write when the record is absent. Return a
+   * stable reason when this destination cannot perform this particular request
+   * (capability, permission or mapping): the step is blocked and nothing is
+   * written.
+   */
+  writeRefusal?(request: AdjustmentAccountingStepRequest): Promise<string | undefined>;
   lookup(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingLookup>;
   /**
    * Read current credit, invoice and allocation evidence from the bound
