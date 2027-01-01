@@ -65,7 +65,7 @@ function CategoryNode({
             )}
           </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
         {isExpanded && hasChildren ? (
           <FolderOpen className="w-4 h-4 text-amber-500" />
@@ -143,7 +143,7 @@ export default function KBCategoryTree({
           }`}
           onClick={() => onSelectCategory?.(null)}
         >
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
           <Folder className="w-4 h-4 text-gray-400" />
           <span className={`text-sm ${selectedCategoryId === null ? 'font-medium' : ''}`}>
             {t('categoryTree.allCategories', { defaultValue: 'All categories' })}

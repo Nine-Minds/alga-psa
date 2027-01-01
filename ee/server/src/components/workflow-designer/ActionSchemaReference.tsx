@@ -140,7 +140,7 @@ const SchemaFieldRow: React.FC<{
             )}
           </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
 
         <span className="font-medium text-gray-800">{field.name}</span>

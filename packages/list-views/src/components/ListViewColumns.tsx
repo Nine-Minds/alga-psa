@@ -171,7 +171,7 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
           <ul className={`${listClass} pb-fact`} data-automation-id={`${id}-columns-hidden`}>
             {hidden.map((column) => (
               <li key={column.id} data-column-id={column.id} className={MENU_ROW}>
-                {canMove && <span className="w-7 shrink-0" />}
+                {canMove && <span className="w-control-xs shrink-0" />}
                 <Checkbox
                   id={idOf(column)}
                   label={columnName(column, labelOf(column))}

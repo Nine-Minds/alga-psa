@@ -65,7 +65,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
       </CardHeader>
       <CardContent>
         <div className="flex items-center space-x-toolbar">
-          <div className="p-inset rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
+          <div className="p-toolbar rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
             {loading ? (
               <Spinner size="md" className="text-[rgb(var(--color-primary-500))]" />
             ) : (

@@ -180,9 +180,9 @@ export default function FolderTreeView({
         <div
           id={`folder-item-${node.path.replace(/\//g, '-')}`}
           className={`
- flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer group
- hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
- ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
+            flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer group
+            hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
+            ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
           `}
           style={{ paddingLeft: `${level * 20 + 12}px` }}
           onClick={() => onFolderSelect(node.path)}
@@ -204,7 +204,7 @@ export default function FolderTreeView({
               )}
             </Button>
           )}
-          {!hasChildren && <div className="w-5" />}
+          {!hasChildren && <div className="w-control-xs shrink-0" />}
 
           {isExpanded ? (
             <FolderOpen className="w-4 h-4 text-blue-500" />
@@ -282,9 +282,9 @@ export default function FolderTreeView({
       <div
         id="folder-root"
         className={`
- flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer
- hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
- ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
+          flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer
+          hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
+          ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
         `}
         onClick={() => onFolderSelect(null)}
       >

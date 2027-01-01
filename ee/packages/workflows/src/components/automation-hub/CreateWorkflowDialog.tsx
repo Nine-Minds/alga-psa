@@ -151,8 +151,8 @@ export default function CreateWorkflowDialog({
               >
                 <div className="flex items-start gap-block">
                   <div className={`
- flex-shrink-0 p-inset rounded-lg
- ${selectedType === option.type
+                    flex-shrink-0 p-toolbar rounded-lg
+                    ${selectedType === option.type
                       ? 'bg-[rgb(var(--color-primary-100))] text-[rgb(var(--color-primary-600))]'
                       : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]'
                     }

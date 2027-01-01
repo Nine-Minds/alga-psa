@@ -5880,7 +5880,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
               <>
                 {activeWorkflowRecord && (
                   <Badge
-                    className={` ${workflowValidationBadge.className}`}
+                    className={workflowValidationBadge.className}
                     title={activeWorkflowRecord.validated_at
                       ? t('designer.toolbar.validation.lastValidated', {
                         defaultValue: 'Last validated: {{timestamp}}',
@@ -5895,7 +5895,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 {activeWorkflowRecord && (
                   <Badge
                     id="workflow-designer-publish-status"
-                    className={` ${
+                    className={`${
                       activeWorkflowRecord.published_version
                         ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
                         : 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]'
@@ -8750,7 +8750,7 @@ const SchemaFieldRow: React.FC<{
             )}
           </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
 
         <span className="font-medium text-gray-800">{field.name}</span>

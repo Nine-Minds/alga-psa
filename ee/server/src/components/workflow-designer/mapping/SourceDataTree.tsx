@@ -197,8 +197,8 @@ const TreeNode: React.FC<{
       <div
         onClick={handleClick}
         className={`
- flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
- ${isSelected ? 'bg-primary-100 text-primary-800' : 'hover:bg-gray-100'}
+          flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
+          ${isSelected ? 'bg-primary-100 text-primary-800' : 'hover:bg-gray-100'}
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
           ${isDimmed ? 'opacity-40' : ''}
         `}
@@ -221,7 +221,7 @@ const TreeNode: React.FC<{
             )}
           </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
 
         {/* Type icon */}
@@ -424,8 +424,8 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                         <div
                           onClick={() => !disabled && onSelectField(stepVarPath)}
                           className={`
- flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
- ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
+                            flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
+                            ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
                             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
                           `}
                         >
@@ -472,8 +472,8 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.itemVar)}
                     className={`
- flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
- ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
+                      flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
+                      ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
                     {getTypeIcon(context.forEach.itemType || 'any')}
@@ -487,8 +487,8 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.indexVar)}
                     className={`
- flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
- ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
+                      flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
+                      ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
                     <Hash className="w-3.5 h-3.5 text-blue-600" />

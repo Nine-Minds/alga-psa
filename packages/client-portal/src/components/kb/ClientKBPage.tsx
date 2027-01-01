@@ -84,7 +84,7 @@ function CategoryTreeNode({
             )}
           </Button>
         )}
-        {!hasChildren && <span className="w-4" />}
+        {!hasChildren && <span className="w-control-xs shrink-0" />}
         {isExpanded && hasChildren ? (
           <FolderOpen className="w-4 h-4 text-amber-500" />
         ) : hasChildren ? (
@@ -126,7 +126,7 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
     >
       <CardContent>
         <div className="flex items-start gap-block">
-          <div className="flex-shrink-0 p-inset bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-toolbar bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
           </div>
           <div className="flex-1 min-w-0">

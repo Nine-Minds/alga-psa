@@ -121,7 +121,7 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
             )}
           </Button>
         )}
-        {!hasChildren && <span className="w-4" />}
+        {!hasChildren && <span className="w-control-xs shrink-0" />}
         <FolderOpen className="w-4 h-4 text-muted-foreground" />
         <span className="text-sm truncate">{node.name}</span>
       </div>

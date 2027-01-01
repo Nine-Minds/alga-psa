@@ -102,7 +102,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
                 <p className={`text-2xl font-bold mt-label ${metric.color}`}>{metric.value}</p>
                 <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
-              <div className={`p-inset rounded-lg ${metric.bgColor}`}>
+              <div className={`p-toolbar rounded-lg ${metric.bgColor}`}>
                 <metric.icon className={`h-5 w-5 ${metric.color}`} />
               </div>
             </div>

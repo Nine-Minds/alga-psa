@@ -1074,7 +1074,10 @@ narrower than what stood there, or not as square:
 | Search in the side menu, asset timeline, pricing schedule, time sheet | The icon, marker or button stood over the text | In one flex row with it |
 | Invoice in the portal, task lists | Rows of a bundle and of a status lost their indent | `indent` |
 | Unit history | The dots stood beside their line | On it |
-| 30 round or square grounds of an icon (surveys, billing overview, sign-in, knowledge base) | 12 at the sides and 8 above: an oval | 8 or 12 on all sides |
+| 36 round or square grounds of an icon (surveys, billing overview, sign-in, knowledge base, SLA, patch status, new workflow) | 12 at the sides and 8 above: an oval | 8 or 12 on all sides |
+| 15 chips with a fill of their own (documents, time sheets, webhooks, extensions, RMM status) | A gray border in some of their states | No border in any state |
+| Due date in the portal, state of a project | Plain text became a filled chip | Plain text; only an overdue or due-soon date is a chip |
+| Seven folder and field trees, hidden columns of a list view | The space that stands in for a toggle or handle kept its old width, so names did not line up | `w-control-xs`, as wide as the button |
 | Document preview of a portal task | Two round buttons touched | 8 apart |
 | Survey answer, maintenance calendar | Stars and dots spread out, the stars over three rows | 2 apart |
 | Quote approvals | The settings above the list stood on the edge of the card: a class of the page replaced the padding of `ListToolbarSurface` | The card's padding; the shared part keeps its own |

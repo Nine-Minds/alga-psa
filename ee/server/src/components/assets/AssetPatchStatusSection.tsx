@@ -184,7 +184,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
           <div className="grid grid-cols-2 gap-block">
             {/* OS Patches */}
             <div className="flex items-start gap-block">
-              <div className={`p-inset rounded-lg ${
+              <div className={`p-toolbar rounded-lg ${
                 patchData.pendingOsPatches > 0 ? 'bg-amber-500/15' : 'bg-emerald-500/15'
               }`}>
                 {patchData.pendingOsPatches > 0 ? (
@@ -202,7 +202,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
             {/* Software Patches */}
             <div className="flex items-start gap-block">
-              <div className={`p-inset rounded-lg ${
+              <div className={`p-toolbar rounded-lg ${
                 patchData.pendingSoftwarePatches > 0 ? 'bg-blue-500/15' : 'bg-emerald-500/15'
               }`}>
                 {patchData.pendingSoftwarePatches > 0 ? (
