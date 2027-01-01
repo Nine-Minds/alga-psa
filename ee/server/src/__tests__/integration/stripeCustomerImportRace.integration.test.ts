@@ -23,6 +23,9 @@ import { PAYMENT_CUSTOMER_LINK_INDEX } from '../../lib/payments/paymentCustomerL
  * the executor suite this one cannot run inside a rolled-back transaction.
  */
 const PERMISSIONS = { createClient: true, createProfile: true };
+/** The tenant's verified Stripe account. */
+const ACCOUNT_ID = 'acct_test';
+const PROVIDER_CONFIG = { secretKey: 'sk_test_tenant', webhookSecret: '', publishableKey: 'pk_test', accountId: ACCOUNT_ID };
 let db: Knex;
 const tenants: string[] = [];
 
@@ -88,7 +91,7 @@ function fakeStripe(account: Record<string, StripeCustomerSnapshot>, writes: str
 async function importer(tenant: string, account: Record<string, StripeCustomerSnapshot>, customerId: string, target: RowTarget,
   gateway?: StripeImportGateway) {
   const writes: string[] = [];
-  const service = new StripeCustomerImportService(tenant, db, gateway ?? fakeStripe(account, writes));
+  const service = new StripeCustomerImportService(tenant, db, gateway ?? fakeStripe(account, writes), ACCOUNT_ID);
   const alga = redactAlgaState(await service.loadAlgaState(PERMISSIONS));
   const customers = (await service.readCustomers([customerId])).flatMap((r) => (r.snapshot ? [redactCustomer(r.snapshot)] : []));
   const input = { rowId: customerId, customerId, target };
@@ -156,6 +159,7 @@ describe('Competing Stripe customer imports (DB integration)', () => {
     };
     const provider = new StripePaymentProvider(tenant);
     (provider as any).stripe = stripe;
+    (provider as any).config = PROVIDER_CONFIG;
     await expect(provider.getOrCreateCustomer(won.clientId, 'ap@race.test', 'A', won.profileId)).resolves.toBe('cus_race1');
     expect(stripe.customers.create).not.toHaveBeenCalled();
   });
@@ -271,12 +275,14 @@ describe('Payment links and the one-customer rule (DB integration)', () => {
       customers: {
         retrieve: vi.fn(), update: vi.fn(),
         list: vi.fn(async () => ({ data: [{ id: customerId,
-          metadata: { tenant_id: tenant, client_id: target.clientId, billing_profile_id: target.profileId } }] })),
+          metadata: { tenant_id: tenant, client_id: target.clientId, billing_profile_id: target.profileId,
+            stripe_account_id: ACCOUNT_ID } }] })),
         create: vi.fn(async () => ({ id: 'cus_fresh' })),
       },
     };
     const provider = new StripePaymentProvider(tenant);
     (provider as any).stripe = stripe;
+    (provider as any).config = PROVIDER_CONFIG;
     return { stripe, link: () => provider.getOrCreateCustomer(target.clientId, 'ap@race.test', 'A', target.profileId) };
   }
 
