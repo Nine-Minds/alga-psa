@@ -56,16 +56,17 @@ export default function CoManagedSeatSharedProjects({ arrangementId, onChanged }
   };
 
   const columns: ColumnDefinition<Project>[] = [
-    { title: t('seatProjects.columnProject', { defaultValue: 'Project' }), dataIndex: 'projectName',
+    { title: t('seatProjects.columnProject', { defaultValue: 'Project' }), dataIndex: 'projectName', kind: 'name',
       render: (name: string, row: Project) => <span>{name}{row.isInactive && <>{' '}<Badge variant="secondary" size="sm">{t('seatProjects.inactive', { defaultValue: 'Inactive' })}</Badge></>}</span> },
-    { title: t('seatProjects.columnShared', { defaultValue: 'Shared with technicians' }), dataIndex: 'shared',
+    { title: t('seatProjects.columnShared', { defaultValue: 'Shared with technicians' }), dataIndex: 'shared', kind: 'status',
+    keep: 'always',
       render: (_: boolean, row: Project) => <Switch id={`co-managed-seat-project-share-${row.projectId}`} checked={row.shared}
         disabled={busyProject === row.projectId}
         aria-label={t('seatProjects.shareLabel', { name: row.projectName, defaultValue: 'Share {{name}} with technicians' })}
         onCheckedChange={(next: boolean) => void toggle(row, next)} /> },
   ];
 
-  return <div id="co-managed-seat-shared-projects" className="space-y-3">
+  return <div id="co-managed-seat-shared-projects" className="space-y-block">
     {message && <Alert variant="destructive"><AlertDescription id="co-managed-seat-shared-projects-message">{message}</AlertDescription></Alert>}
     <p className="text-sm">{t('seatProjects.intro', { defaultValue: "Technicians see only the projects you share. Unsharing takes effect on their next request." })}</p>
     {projects === null && !message && <p role="status">{t('seatProjects.loading', { defaultValue: 'Loading projects…' })}</p>}

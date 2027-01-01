@@ -3,6 +3,7 @@
 import React from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { EntraCippConnectionView } from './entraConsoleModel';
 
@@ -18,9 +19,9 @@ interface EntraCippConnectionDetailsProps {
 // LEVERAGE: pattern label-value-row — a third copy of the console's KeyValue row; a shared row primitive in @alga-psa/ui would remove these.
 function Row({ id, label, value }: { id: string; label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-sm" id={id}>
-      <span className="flex-shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate text-right" title={value}>{value}</span>
+    <div className="flex flex-wrap gap-x-2 text-sm" id={id}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words">{value}</span>
     </div>
   );
 }
@@ -42,10 +43,10 @@ export function EntraCippConnectionDetails({
   const na = t('integrations.entra.settings.connection.notAvailable');
 
   return (
-    <div id={`${idPrefix}-cipp-details`}>
+    <div className="space-y-fact" id={`${idPrefix}-cipp-details`}>
       {view.authType ? (
-        <div className="flex items-center justify-between gap-3 py-1 text-sm" id={`${idPrefix}-cipp-auth-type`}>
-          <span className="flex-shrink-0 text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 text-sm" id={`${idPrefix}-cipp-auth-type`}>
+          <span className="text-muted-foreground">
             {t('integrations.entra.settings.connection.authTypeLabel')}
           </span>
           {view.isLegacy ? (
@@ -77,20 +78,22 @@ export function EntraCippConnectionDetails({
         </>
       ) : null}
       {view.isLegacy ? (
-        <div className="mt-2 space-y-2" id={`${idPrefix}-cipp-legacy-notice`}>
+        <div className="space-y-field" id={`${idPrefix}-cipp-legacy-notice`}>
           <p className="text-sm text-muted-foreground">
             {t('integrations.entra.settings.connection.legacyNotice')}
           </p>
-          <Button
-            id={`${idPrefix}-cipp-reconnect`}
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onReconnect}
-            disabled={disabled}
-          >
-            {t('integrations.entra.settings.connection.reconnectCipp')}
-          </Button>
+          <SettingsRow>
+            <Button
+              id={`${idPrefix}-cipp-reconnect`}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onReconnect}
+              disabled={disabled}
+            >
+              {t('integrations.entra.settings.connection.reconnectCipp')}
+            </Button>
+          </SettingsRow>
         </div>
       ) : null}
     </div>

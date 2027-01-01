@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -48,36 +48,34 @@ export function TimeEntryDurationFields({
   const minutesLabel = t('common.units.minutesShort', { defaultValue: 'm' });
   const durationLabel = t('timeEntryForm.labels.duration', { defaultValue: 'Duration' });
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-2">
-        <Input
+    <div className="flex flex-wrap items-center gap-toolbar">
+      <div className="flex items-center gap-toolbar">
+        <NumericInput
           id={hoursId}
-          type="number"
-          min="0"
+          maxDecimals={0}
+          min={0}
+          unit={hoursLabel}
           aria-label={`${durationLabel} (${hoursLabel})`}
           value={hours}
-          onChange={(e) => onDurationChange('hours', e.target.value)}
+          onChange={(value) => onDurationChange('hours', value?.toString() ?? '')}
           disabled={disabled}
           containerClassName="w-[5.5rem]"
-          className="text-center"
         />
-        <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{hoursLabel}</span>
-        <Input
+        <NumericInput
           id={minutesId}
-          type="number"
-          min="0"
-          max="59"
+          maxDecimals={0}
+          min={0}
+          max={59}
+          unit={minutesLabel}
           aria-label={`${durationLabel} (${minutesLabel})`}
           value={minutes}
-          onChange={(e) => onDurationChange('minutes', e.target.value)}
+          onChange={(value) => onDurationChange('minutes', value?.toString() ?? '')}
           disabled={disabled}
           containerClassName="w-[4.5rem]"
-          className="text-center"
         />
-        <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{minutesLabel}</span>
       </div>
       {billable && (
-        <div className="inline-flex h-10 items-center gap-3 px-1">
+        <div className="inline-flex h-control items-center gap-toolbar px-1">
           <Switch
             id={billable.id}
             checked={billable.checked}

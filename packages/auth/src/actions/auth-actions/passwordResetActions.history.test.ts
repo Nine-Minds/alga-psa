@@ -3,23 +3,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // getPasswordResetHistory is callable by action ID from any signed-in browser,
 // so the permission check inside it is the only thing between a client portal
 // user and another user's reset history.
-const { actor, hasPermissionMock, getResetHistoryMock } = vi.hoisted(() => ({
+const { actor, createTenantKnex, getCurrentUser, hasPermissionMock, getResetHistoryMock } = vi.hoisted(() => ({
   actor: { user_id: 'actor-1', tenant: 'tenant-1', user_type: 'internal' },
+  createTenantKnex: vi.fn(),
+  getCurrentUser: vi.fn(),
   hasPermissionMock: vi.fn(),
   getResetHistoryMock: vi.fn(),
 }));
 
-vi.mock('../../lib/withAuth', () => ({
-  withAuth:
-    (fn: any) =>
-    (...args: any[]) =>
-      fn(actor, { tenant: actor.tenant }, ...args),
+vi.mock('../../lib/getCurrentUser', () => ({ getCurrentUserWithRevocationCheck: getCurrentUser }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex,
+  runWithTenant: (_tenant: string, run: () => unknown) => run(),
+}));
+vi.mock('@alga-psa/licensing/billing-catalog-scope', () => ({
+  runWithBillingCatalogRequest: (run: () => unknown) => run(),
 }));
 vi.mock('../../lib/rbac', () => ({ hasPermission: hasPermissionMock }));
 vi.mock('@alga-psa/auth', () => ({ PasswordResetService: { getResetHistory: getResetHistoryMock } }));
 vi.mock('../useRegister', () => ({ recoverPassword: vi.fn() }));
 vi.mock('../../lib/passwordReset', () => ({ redeemResetToken: vi.fn() }));
 
+import { AuthenticationError } from '../../lib/withAuth';
 import { getPasswordResetHistory } from './passwordResetActions';
 
 const CREATED = new Date('2020-01-01T00:00:00Z');
@@ -42,19 +47,35 @@ function tokenRow(overrides: Record<string, unknown>) {
   };
 }
 
+const knex = {};
+
 beforeEach(() => {
+  createTenantKnex.mockReset().mockResolvedValue({ knex });
+  getCurrentUser.mockReset().mockResolvedValue(actor);
   hasPermissionMock.mockReset().mockResolvedValue(true);
   getResetHistoryMock.mockReset().mockResolvedValue([]);
 });
 
 describe('getPasswordResetHistory', () => {
+  it('rejects unauthenticated callers before opening a connection or reading history', async () => {
+    getCurrentUser.mockResolvedValue(null);
+
+    await expect(getPasswordResetHistory('target-1')).rejects.toBeInstanceOf(AuthenticationError);
+    expect(createTenantKnex).not.toHaveBeenCalled();
+    expect(hasPermissionMock).not.toHaveBeenCalled();
+    expect(getResetHistoryMock).not.toHaveBeenCalled();
+  });
+
   it('refuses a caller without security_settings:read before reading anything', async () => {
     hasPermissionMock.mockResolvedValue(false);
 
     const result = await getPasswordResetHistory('target-1');
 
-    expect(result).toEqual({ permissionError: expect.stringContaining('Permission denied') });
-    expect(hasPermissionMock.mock.calls).toEqual([[actor, 'security_settings', 'read']]);
+    expect(result).toEqual({
+      permissionError: 'Permission denied: You do not have permission to view password reset history.',
+    });
+    expect(createTenantKnex).toHaveBeenCalledExactlyOnceWith(actor.tenant);
+    expect(hasPermissionMock).toHaveBeenCalledExactlyOnceWith(actor, 'security_settings', 'read', knex);
     expect(getResetHistoryMock).not.toHaveBeenCalled();
   });
 
@@ -74,7 +95,8 @@ describe('getPasswordResetHistory', () => {
 
     const result = await getPasswordResetHistory('target-1');
 
-    expect(getResetHistoryMock.mock.calls).toEqual([['target-1', 'tenant-1']]);
+    expect(getResetHistoryMock).toHaveBeenCalledExactlyOnceWith('target-1', actor.tenant);
+    expect(hasPermissionMock).toHaveBeenCalledBefore(getResetHistoryMock);
     const common = { email: 'target@example.test', created_at: CREATED };
     expect(result).toEqual([
       { ...common, token_id: 'used', expires_at: PAST, used_at: CREATED, status: 'used' },

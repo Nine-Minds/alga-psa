@@ -45,7 +45,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     i18n: { language: 'en' },
   }),
   useFormatters: () => ({
-    formatCurrency: (amount: number) => `$${Number(amount).toFixed(2)}`,
+    // Keeps the plain `$` form the other tests assert, but lets yen keep its own shape.
+    formatCurrency: (amount: number, currency?: string) =>
+      currency === 'JPY'
+        ? new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
+        : `$${Number(amount).toFixed(2)}`,
     formatDate: (date: unknown) => String(date),
     formatCalendarDate: (date: unknown) => String(date),
     formatNumber: (value: number) => String(value),
@@ -397,6 +401,133 @@ describe('QuoteDetail accepted optional item review state', () => {
 });
 
 
+// alga-2026-0003920: stored line amounts are minor units and must not render 100x too large.
+describe('QuoteDetail line amounts', () => {
+  const line = (id: string, total: number, extra: Record<string, unknown> = {}) => ({
+    quote_item_id: id,
+    description: id,
+    quantity: 1,
+    unit_price: total,
+    total_price: total,
+    is_optional: false,
+    is_selected: true,
+    is_recurring: false,
+    is_discount: false,
+    billing_method: 'fixed',
+    ...extra,
+  });
+
+  const renderQuote = async (overrides: Record<string, unknown>) => {
+    getQuoteMock.mockResolvedValue({
+      quote_id: 'quote-lines-1',
+      quote_number: 'Q-0200',
+      version: 1,
+      client_id: 'client-1',
+      title: 'Line amounts',
+      quote_date: '2026-03-10T00:00:00.000Z',
+      valid_until: '2026-03-25T00:00:00.000Z',
+      status: 'accepted',
+      currency_code: 'USD',
+      subtotal: 0,
+      discount_total: 0,
+      tax: 0,
+      total_amount: 0,
+      quote_items: [],
+      activities: [],
+      ...overrides,
+    });
+    const QuoteDetail = (await import('../../src/components/billing-dashboard/quotes/QuoteDetail')).default;
+    render(<QuoteDetail quoteId="quote-lines-1" onBack={vi.fn()} onEdit={vi.fn()} onSelectVersion={vi.fn()} />);
+    await screen.findByText('Line amounts');
+  };
+
+  /** Unit price and line amount cells of the row with this description. */
+  const rowAmounts = (description: string) => {
+    const row = screen.getByText(description, { selector: 'td > div' }).closest('tr')!;
+    return Array.from(row.cells).slice(3).map((cell) => cell.textContent);
+  };
+
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    listQuoteVersionsMock.mockResolvedValue([]);
+    getQuoteApprovalSettingsMock.mockResolvedValue({ approvalRequired: false });
+    getAllContactsMock.mockResolvedValue([]);
+  });
+
+  it('shows the rate and a negative amount for a percentage discount', async () => {
+    await renderQuote({
+      quote_items: [
+        line('Support', 15000),
+        line('Ten percent off', 1500, { is_discount: true, discount_type: 'percentage', discount_percentage: 10, unit_price: 0 }),
+      ],
+    });
+
+    expect(rowAmounts('Ten percent off')).toEqual(['10%', '-$15.00']);
+  });
+
+  it('shows each location subtotal in major units, matching its rows', async () => {
+    await renderQuote({
+      quote_items: [
+        line('North setup', 12345, { location_id: 'location-north' }),
+        line('North cabling', 5000, { location_id: 'location-north' }),
+        line('South setup', 17965, { location_id: 'location-south' }),
+        line('South cabling', 35, { location_id: 'location-south' }),
+      ],
+    });
+
+    const subtotals = screen.getAllByText('Location subtotal').map((label) => label.nextElementSibling?.textContent);
+    expect(subtotals).toEqual(['$173.45', '$180.00']);
+    expect(rowAmounts('North setup')).toEqual(['$123.45', '$123.45']);
+    expect(rowAmounts('North cabling')).toEqual(['$50.00', '$50.00']);
+    expect(rowAmounts('South setup')).toEqual(['$179.65', '$179.65']);
+    expect(rowAmounts('South cabling')).toEqual(['$0.35', '$0.35']);
+  });
+
+  it('shows conversion dialog amounts in major units', async () => {
+    getQuoteConversionPreviewMock.mockResolvedValue({
+      quote_id: 'quote-lines-1',
+      available_actions: ['contract', 'invoice', 'sales_order'],
+      contract_items: [line('Contract line', 12345, { is_recurring: true })],
+      invoice_items: [line('Invoice line', 17965)],
+      sales_order_items: [line('Sales order line', 4250)],
+      excluded_items: [],
+      contract_discounts: [{ quote_item_id: 'discount-1', line_quote_item_id: 'Contract line', description: 'Loyalty discount', line_description: 'Contract line', discount_type: 'fixed', percentage: null, amount: 1500 }],
+      contract_monthly_before_discounts: 12345,
+      contract_monthly_total: 10845,
+      existing_sales_order: null,
+    });
+    await renderQuote({ quote_items: [line('Support', 15000, { is_recurring: true })] });
+
+    (await screen.findByText('Convert to…')).click();
+
+    const amountLine = async (description: string) =>
+      (await screen.findByText(description)).nextElementSibling?.textContent;
+    expect(await amountLine('Contract line')).toContain('• $123.45');
+    expect(await amountLine('Invoice line')).toContain('• $179.65');
+    expect(await amountLine('Sales order line')).toContain('• $42.50');
+    expect(await amountLine('Loyalty discount')).toContain('• -$15.00');
+    expect(screen.getByTestId('quote-conversion-contract-monthly-total').textContent)
+      .toBe('Monthly total after discounts: $108.45');
+  });
+
+  it('keeps yen amounts whole in rows and totals', async () => {
+    await renderQuote({
+      currency_code: 'JPY',
+      subtotal: 5000,
+      total_amount: 5000,
+      quote_items: [line('Yen line', 5000)],
+    });
+
+    expect(rowAmounts('Yen line')).toEqual(['¥5,000', '¥5,000']);
+    const totals = screen
+      .getAllByText('Total', { selector: 'div' })
+      .map((label) => label.nextElementSibling?.textContent);
+    expect(totals).toEqual(['¥5,000', '¥5,000']);
+  });
+});
+
 // alga-2026-0002597: sole-approver notice, Request Changes from the UI, MSP "Mark as accepted".
 describe('QuoteDetail approval + mark-accepted workflow', () => {
   const buildQuote = (status: string) => ({
@@ -502,4 +633,142 @@ describe('QuoteDetail approval + mark-accepted workflow', () => {
       expect(screen.queryByRole('button', { name: 'Mark as accepted' })).toBeNull();
     },
   );
+});
+
+describe('QuoteDetail amounts the user cannot read', () => {
+  const lineAmounts = (amount: number | null | undefined) =>
+    amount === undefined ? {} : { unit_price: amount, total_price: amount };
+  const line = (id: string, amount: number | null | undefined, extra: Record<string, unknown> = {}) => ({
+    quote_item_id: id,
+    description: id,
+    quantity: 1,
+    is_optional: false,
+    is_selected: true,
+    is_recurring: false,
+    is_discount: false,
+    billing_method: 'fixed',
+    ...lineAmounts(amount),
+    ...extra,
+  });
+  const summary = (amount: number | null | undefined) =>
+    amount === undefined ? {} : { subtotal: amount, discount_total: amount, tax: amount, total_amount: amount };
+
+  const renderQuote = async (amount: number | null | undefined, items: Array<Record<string, unknown>>) => {
+    getQuoteMock.mockResolvedValue({
+      quote_id: 'quote-hidden-1',
+      quote_number: 'Q-0200',
+      version: 1,
+      client_id: 'client-1',
+      title: 'Restricted quote',
+      quote_date: '2026-03-10T00:00:00.000Z',
+      valid_until: '2026-03-25T00:00:00.000Z',
+      status: 'accepted',
+      currency_code: 'USD',
+      quote_items: items,
+      activities: [],
+      ...summary(amount),
+    });
+    const QuoteDetail = (await import('../../src/components/billing-dashboard/quotes/QuoteDetail')).default;
+    render(<QuoteDetail quoteId="quote-hidden-1" onBack={vi.fn()} />);
+    await screen.findByText('Subtotal');
+  };
+
+  const cells = (description: string) =>
+    Array.from(screen.getByText(description, { selector: 'td div' }).closest('tr')!.querySelectorAll('td'))
+      .slice(-2)
+      .map((cell) => cell.textContent);
+  const figure = (label: string) =>
+    screen.getAllByText(label, { selector: 'div' }).map((node) => node.nextElementSibling?.textContent);
+
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    listQuoteVersionsMock.mockResolvedValue([]);
+    getQuoteApprovalSettingsMock.mockResolvedValue({ approvalRequired: false });
+    getAllContactsMock.mockResolvedValue([]);
+  });
+
+  it.each([
+    ['null', 'Hidden', null],
+    ['absent', 'Hidden', undefined],
+    ['a real zero', '$0.00', 0],
+  ])('shows %s line and summary amounts as %s in the read view', async (_name, shown, amount) => {
+    await renderQuote(amount, [line('Only line', amount)]);
+
+    expect(cells('Only line')).toEqual([shown, shown]);
+    for (const label of ['Subtotal', 'Discounts', 'Tax']) expect(figure(label)).toEqual([shown]);
+    expect(figure('Total').filter((text) => text !== undefined)).toEqual(expect.arrayContaining([shown]));
+    if (shown === 'Hidden') expect(screen.queryByText('$0.00')).toBeNull();
+    else expect(screen.queryByText('Hidden')).toBeNull();
+  });
+
+  it('hides a location subtotal that counts a hidden line, and only that one', async () => {
+    await renderQuote(0, [
+      line('Visible at A', 500, { location_id: 'location-a' }),
+      line('Hidden at A', null, { location_id: 'location-a' }),
+      line('Zero at B', 0, { location_id: 'location-b' }),
+      // Lines that the subtotal does not count cannot hide it.
+      line('Declined at B', null, { location_id: 'location-b', is_optional: true, is_selected: false }),
+      line('Discount at B', null, { location_id: 'location-b', is_discount: true }),
+    ]);
+
+    expect(figure('Location subtotal')).toEqual(['Hidden', '$0.00']);
+    // Stored amounts are minor units.
+    expect(cells('Visible at A')).toEqual(['$5.00', '$5.00']);
+  });
+
+  it('shows a discount line with a hidden percentage and amount as Hidden, not 0%', async () => {
+    await renderQuote(0, [
+      line('Hidden discount', null, { is_discount: true, discount_type: 'percentage' }),
+    ]);
+
+    expect(cells('Hidden discount')).toEqual(['Hidden', 'Hidden']);
+  });
+
+  it.each([
+    ['null', 'Hidden', null],
+    ['absent', 'Hidden', undefined],
+    ['a real zero', '$0.00', 0],
+  ])('shows %s conversion preview amounts as %s', async (_name, shown, amount) => {
+    const previewLine = (id: string, target: string) => {
+      const { unit_price: _unit, ...item } = { unit_price: undefined, ...line(id, amount), target };
+      return item;
+    };
+    const discount = (id: string, extra: Record<string, unknown>) => ({
+      quote_item_id: id,
+      line_quote_item_id: 'contract-line',
+      description: id,
+      line_description: `${id} target`,
+      discount_type: 'fixed',
+      percentage: null,
+      ...(amount === undefined ? {} : { amount }),
+      billing_frequency: 'monthly',
+      ...extra,
+    });
+    getQuoteConversionPreviewMock.mockResolvedValue({
+      quote_id: 'quote-hidden-1',
+      available_actions: ['contract'],
+      contract_items: [previewLine('contract-line', 'contract')],
+      invoice_items: [previewLine('invoice-line', 'invoice')],
+      sales_order_items: [previewLine('order-line', 'sales_order')],
+      excluded_items: [],
+      // A hidden percentage arrives with its key left out.
+      contract_discounts: [discount('fixed-off', {}), discount('percent-off', { discount_type: 'percentage', percentage: undefined })],
+      ...(amount === undefined ? {} : { contract_monthly_total: amount }),
+      existing_sales_order: null,
+    });
+    await renderQuote(100, [line('Recurring', 100, { is_recurring: true })]);
+    fireEvent.click(await screen.findByText('Convert to…'));
+
+    const monthly = await screen.findByTestId('quote-conversion-contract-monthly-total');
+    expect(monthly.textContent).toBe(`Monthly total after discounts: ${shown}`);
+    for (const id of ['contract-line', 'invoice-line', 'order-line']) {
+      expect(screen.getByText(id).nextElementSibling?.textContent?.endsWith(`• ${shown}`)).toBe(true);
+    }
+    const signed = shown === 'Hidden' ? 'Hidden' : `-${shown}`;
+    for (const id of ['fixed-off', 'percent-off']) {
+      expect(screen.getByText(id).nextElementSibling?.textContent).toBe(`${id} target • ${signed}`);
+    }
+  });
 });

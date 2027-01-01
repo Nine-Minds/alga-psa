@@ -171,8 +171,8 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {...withDataAutomationId({ id: `${id}-time-entries` })}
       className={
         isBento
-          ? 'border-t border-[rgb(var(--color-border-100))] pt-3 space-y-2'
-          : 'border-t pt-4 space-y-3'
+          ? 'space-y-fact'
+          : 'border-t pt-block space-y-block'
       }
     >
       <div className="flex items-center justify-between">
@@ -180,7 +180,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           className={
             isBento
               ? 'text-sm text-[rgb(var(--color-text-500))]'
-              : 'text-sm font-medium flex items-center gap-2'
+              : 'text-sm font-medium flex items-center gap-toolbar'
           }
         >
           {!isBento && <Clock className="w-4 h-4 text-[rgb(var(--color-text-700))]" />}
@@ -298,7 +298,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {summary.othersHiddenCount > 0 && (
         <div
           {...withDataAutomationId({ id: `${id}-time-entries-others-anonymized` })}
-          className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-sm text-muted-foreground flex items-center gap-2"
+          className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-sm text-muted-foreground flex items-center gap-toolbar"
         >
           <EyeOff className="w-3.5 h-3.5 flex-shrink-0" />
           <span>
@@ -363,9 +363,9 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
   return (
     <li
       {...withDataAutomationId({ id })}
-      className="text-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 space-y-1"
+      className="text-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 space-y-fact"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <span className="font-medium text-[rgb(var(--color-text-900))]">
           {showUserName
             ? entry.user_name || t('timeEntries.unknownUser', 'Unknown user')
@@ -377,7 +377,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
             </>
           )}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {canEdit && (
             <button
               {...withDataAutomationId({ id: `${id}-edit` })}
@@ -421,7 +421,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
       {showUserName && (
         <div className="text-xs text-muted-foreground">{startLabel}</div>
       )}
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-toolbar text-xs text-muted-foreground">
         <span className="truncate">
           {entry.service_name || t('timeEntries.noService', 'No service')}
         </span>

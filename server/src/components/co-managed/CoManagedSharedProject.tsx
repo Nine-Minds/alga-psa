@@ -26,7 +26,7 @@ function TaskAside({ handle, task, customerTenant, relationshipId, userId }: {
   const [historyKey, bumpHistory] = useReducer((n: number) => n + 1, 0);
   useEffect(() => handle.subscribe(() => { rerender(); bumpHistory(); }), [handle]);
   const baseline = handle.baselineOf(task.task_id);
-  return <div id="co-managed-task-aside" className="space-y-6">
+  return <div id="co-managed-task-aside" className="space-y-block">
     <CoManagedProjectTaskAssignment customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} userId={userId}
       revision={baseline?.revision ?? null} assigneeName={baseline?.assigneeName ?? null} isAssigned={baseline?.isAssigned ?? false} assignedToMe={baseline?.assignedToMe ?? false} canAssign={!handle.source.screen.readOnly}
       onChanged={() => { void handle.refresh(); }} />
@@ -68,9 +68,9 @@ export default function CoManagedSharedProject({ customerTenant, relationshipId,
   const paramsRef = useRef<{ projectId: string; params: Promise<{ id: string }> } | null>(null);
   if (!paramsRef.current || paramsRef.current.projectId !== projectId) paramsRef.current = { projectId, params: Promise.resolve({ id: projectId }) };
 
-  if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="p-6 text-sm">{t('coManaged.loading')}</p>;
+  if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="text-sm">{t('coManaged.loading')}</p>;
   if (state.status === 'missing') {
-    return <div id="co-managed-shared-project-missing" className="flex min-w-0 items-start gap-3 p-6">
+    return <div id="co-managed-shared-project-missing" className="flex min-w-0 items-start gap-toolbar">
       <BackNav id="co-managed-shared-project-back" href={BACK_HREF} backTo="sharedTasks" />
       <Alert variant="destructive" className="min-w-0 flex-1"><AlertDescription>
         {t('coManaged.sharedTasks.projectNotFound', { defaultValue: 'This project is not available. It may no longer be shared with you.' })}</AlertDescription></Alert>

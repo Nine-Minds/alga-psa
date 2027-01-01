@@ -11,11 +11,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import salesbuildr, { SALESBUILDR_DEFAULT_API_KEY, type SalesbuildrEmulatorCore } from '@alga-psa/emulator-salesbuildr';
 import { SalesbuildrClient, overrideTransport } from '@alga-psa/ee-salesbuildr/lib/client';
-import { confirmSingleMatches, decideRecord, listRecords, settingsChoices, validateSettings } from '@alga-psa/ee-salesbuildr/lib/admin';
-import { countLinks } from '@alga-psa/ee-salesbuildr/lib/links';
+import {
+  confirmSingleMatches, decideRecord, getOpportunityConflict, listRecords, resolveOpportunityConflict, settingsChoices, validateSettings,
+} from '@alga-psa/ee-salesbuildr/lib/admin';
+import {
+  MAX_INBOUND_ATTEMPTS, claimInbound, hasInbound, hasNewHints, hasWaitingOrder, ignoreInbound, listOrders, orderOrigins, orderSummary, retryInbound,
+  retryStuckOpportunities, saveInboundHint, saveInboundSnapshot, stuckOpportunities, updateInbound,
+} from '@alga-psa/ee-salesbuildr/lib/inbound';
+import { countLinks, getLinks, insertLinks, lockLink } from '@alga-psa/ee-salesbuildr/lib/links';
+import { mayExistAlready } from '@alga-psa/ee-salesbuildr/lib/opportunityNamesakes';
 import {
   activateSalesbuildr, claimSalesbuildrRun, completeSalesbuildrSetup, deactivateSalesbuildr, finishSalesbuildrRun, getSalesbuildrIntegration,
-  heartbeatSalesbuildrRun, listSalesbuildrScheduleStates, releaseSalesbuildrRun, saveSalesbuildrConnection, saveSalesbuildrSettings,
+  heartbeatSalesbuildrRun, listSalesbuildrScheduleStates, recordSalesbuildrWebhook, recordSalesbuildrWebhookRefused, releaseSalesbuildrRun, saveSalesbuildrConnection,
+  saveSalesbuildrSettings,
 } from '@alga-psa/ee-salesbuildr/lib/repository';
 import { SalesbuildrSyncRun } from '@alga-psa/ee-salesbuildr/lib/sync';
 import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
@@ -23,6 +31,9 @@ import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 const migration = createRequire(import.meta.url)(
   '../../../ee/server/migrations/20261217130000_create_salesbuildr_integrations.cjs'
 ) as { up: (db: Knex) => Promise<void>; down: (db: Knex) => Promise<void> };
+const inboundMigration = createRequire(import.meta.url)(
+  '../../../ee/server/migrations/20261224180000_create_salesbuildr_inbound_records.cjs'
+) as typeof migration;
 
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `salesbuildr_test_${randomUUID().replaceAll('-', '')}`;
@@ -33,7 +44,7 @@ const scope = { tenant, realm: HOST };
 
 const DISTRIBUTED = ['clients', 'contacts', 'contact_phone_numbers', 'service_catalog', 'service_prices', 'catalog_price_books', 'service_categories',
   'product_inventory_settings', 'stock_levels', 'stock_locations', 'migration_identity_mappings', 'migration_jobs', 'migration_record_outcomes',
-  'default_billing_settings', 'tenant_external_entity_mappings'];
+  'default_billing_settings', 'tenant_external_entity_mappings', 'opportunities', 'boards', 'service_types'];
 
 let admin: Knex;
 let db: Knex;
@@ -48,6 +59,18 @@ async function run() {
   core.requests.length = 0;
   return new SalesbuildrSyncRun({ knex: db, integration, client: client(), deadline: Date.now() + 60_000 }).run();
 }
+/** The knex handle of a process that dies as it distributes the table. */
+const stopsBeforeDistribute = () => new Proxy(db, {
+  get: (target, key) => key === 'raw'
+    ? (sql: string, ...rest: any[]) => {
+      if (sql.includes('create_distributed_table')) throw new Error('worker lost');
+      return (target.raw as any)(sql, ...rest);
+    }
+    : (target as any)[key],
+});
+const constraints = async (table: string) => (await db.raw(
+  'SELECT conname FROM pg_constraint WHERE conrelid = ?::regclass ORDER BY conname', [table],
+)).rows.map((row: { conname: string }) => row.conname);
 const distributed = async (table: string) => citus
   && (await db.raw('SELECT 1 FROM pg_dist_partition WHERE logicalrelid = ?::regclass', [table])).rows.length === 1;
 
@@ -91,6 +114,11 @@ beforeAll(async () => {
     CREATE TABLE migration_jobs (tenant uuid, migration_job_id uuid, price_book_id uuid, PRIMARY KEY (tenant, migration_job_id));
     CREATE TABLE migration_record_outcomes (tenant uuid, migration_record_outcome_id uuid, migration_job_id uuid, action text, target_entity_type text,
       target_entity_id uuid, PRIMARY KEY (tenant, migration_record_outcome_id));
+    CREATE TABLE opportunities (tenant uuid, opportunity_id uuid, opportunity_number text, client_id uuid, contact_id uuid, title text, expected_close_date date,
+      status text DEFAULT 'open', stage text DEFAULT 'identified', mrr_cents bigint DEFAULT 0, nrr_cents bigint DEFAULT 0, hardware_cents bigint DEFAULT 0,
+      currency_code text DEFAULT 'USD', values_locked_by_quote boolean DEFAULT false, updated_at timestamptz DEFAULT now(), PRIMARY KEY (tenant, opportunity_id));
+    CREATE TABLE boards (tenant uuid, board_id uuid, board_name text, is_inactive boolean, PRIMARY KEY (tenant, board_id));
+    CREATE TABLE service_types (tenant uuid, id uuid, name text, is_active boolean DEFAULT true, PRIMARY KEY (tenant, id));
     CREATE TABLE default_billing_settings (tenant uuid PRIMARY KEY, default_currency_code text);
     CREATE TABLE tenant_external_entity_mappings (id uuid DEFAULT gen_random_uuid(), tenant uuid, integration_type varchar(50) NOT NULL, alga_entity_type varchar(50) NOT NULL,
       alga_entity_id varchar(255) NOT NULL, external_entity_id varchar(255) NOT NULL, external_realm_id varchar(255), sync_status varchar(20), last_synced_at timestamptz,
@@ -130,14 +158,7 @@ afterAll(async () => {
 describe('salesbuildr', { shuffle: false }, () => {
 describe('migration', () => {
   it('finishes on the next run after stopping between create and distribute', async () => {
-    const stopped = new Proxy(db, {
-      get: (target, key) => key === 'raw'
-        ? (sql: string, ...rest: any[]) => {
-          if (sql.includes('create_distributed_table')) throw new Error('worker lost');
-          return (target.raw as any)(sql, ...rest);
-        }
-        : (target as any)[key],
-    });
+    const stopped = stopsBeforeDistribute();
     if (citus) await expect(migration.up(stopped)).rejects.toThrow('worker lost');
     else await migration.up(stopped);
     expect(await db.schema.hasTable('salesbuildr_integrations')).toBe(true);
@@ -146,12 +167,119 @@ describe('migration', () => {
     await migration.up(db);
     await migration.up(db);
     expect(await distributed('salesbuildr_integrations')).toBe(citus);
-    const { rows } = await db.raw("SELECT conname FROM pg_constraint WHERE conrelid = 'salesbuildr_integrations'::regclass ORDER BY conname");
-    expect(rows.map((row: { conname: string }) => row.conname)).toEqual([
+    expect(await constraints('salesbuildr_integrations')).toEqual([
       'salesbuildr_integrations_pkey', 'salesbuildr_integrations_tenant_foreign', 'salesbuildr_integrations_tenant_unique',
     ]);
   });
+
+  it('adds the inbound records and the webhook state, and finishes after a stop', async () => {
+    const stopped = stopsBeforeDistribute();
+    if (citus) await expect(inboundMigration.up(stopped)).rejects.toThrow('worker lost');
+    else await inboundMigration.up(stopped);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(false);
+
+    await inboundMigration.up(db);
+    await inboundMigration.up(db);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(citus);
+    expect(await constraints('salesbuildr_inbound_records')).toEqual([
+      'salesbuildr_inbound_records_pkey', 'salesbuildr_inbound_records_tenant_foreign',
+    ]);
+    expect(await db.schema.hasColumn('salesbuildr_integrations', 'webhook_last_received_at')).toBe(true);
+
+    await inboundMigration.down(db);
+    expect(await db.schema.hasTable('salesbuildr_inbound_records')).toBe(false);
+    expect(await db.schema.hasColumn('salesbuildr_integrations', 'webhook_last_event')).toBe(false);
+    await inboundMigration.up(db);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(citus);
+  });
 });
+
+/** Everything read from Salesbuildr: hints, orders, two-way opportunities and a conflict. */
+async function comingBack(clientId: string): Promise<void> {
+  const [boardId, serviceTypeId, opportunityId, userId] = Array.from({ length: 4 }, () => randomUUID());
+  const [first, second] = ['Qualification', 'Proposal'].map((name) => core.createStage({ name }).id);
+  await db('boards').insert({ tenant, board_id: boardId, board_name: 'Orders' });
+  await db('service_types').insert({ tenant, id: serviceTypeId, name: 'Hardware' });
+  await db('opportunities').insert({ tenant, opportunity_id: opportunityId, opportunity_number: 'OPP-1', client_id: clientId, title: 'Tea party', mrr_cents: 1000 });
+  const current = (await getSalesbuildrIntegration(db, tenant))!.settings;
+  const settings = await validateSettings(db, tenant, {
+    ...current,
+    intake: { enabled: true, oneTimeProducts: 'ticket_materials', ticketBoardId: boardId, createMissingProducts: true, productServiceTypeId: serviceTypeId },
+    opportunities: { enabled: true, stageMap: { identified: first, proposed: second } },
+  }, { userId, current, keeps: { intake: true, opportunities: true } });
+  expect(settings).toMatchObject({ intake: { userId, ticketBoardId: boardId, productServiceTypeId: serviceTypeId }, opportunities: { userId } });
+  await saveSalesbuildrSettings(db, tenant, settings);
+
+  const company = (await getLinks(db, scope, 'client', [clientId])).get(clientId)!.externalId;
+  const deal = core.seed('opportunity', { name: 'Elsewhere' }).id;
+  const hinted = core.orderQuote(core.seed('quote', { companyId: company, opportunityId: deal, items: [{ name: 'Setup', price: 5, quantity: 1 }] }).id);
+  const polled = core.orderQuote(core.seed('quote', { companyId: company }).id);
+  const hint = { kind: 'quote' as const, externalId: hinted.id, source: 'webhook' as const, event: 'quote.ordered', eventId: 'evt-1' };
+  await saveInboundHint(db, scope, hint);
+  await saveInboundHint(db, scope, hint);
+  expect(await hasNewHints(db, scope, ['quote'])).toBe(true);
+  await recordSalesbuildrWebhook(db, tenant, 'quote.ordered');
+  await recordSalesbuildrWebhookRefused(db, tenant);
+  expect(await run()).toMatchObject({ status: 'completed' });
+  expect(await hasNewHints(db, scope, ['quote'])).toBe(false);
+  expect(await hasInbound(db, scope, ['quote', 'opportunity'], 'pending_apply')).toBe(true);
+  expect([await hasWaitingOrder(db, scope, deal), await hasWaitingOrder(db, scope, 'opp-other')]).toEqual([true, false]);
+
+  // One of two jobs gets a record; a final outcome survives a later delivery and a later read.
+  const claims = await Promise.all([1, 2].map(() => claimInbound(db, scope, 'quote', hinted.id)));
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  await updateInbound(db, scope, 'quote', hinted.id, { status: 'imported', result: { quote_id: randomUUID() }, error: null, processed: true });
+  await saveInboundHint(db, scope, hint);
+  await saveInboundSnapshot(db, scope, { kind: 'quote', externalId: hinted.id, source: 'poll', status: 'pending_apply', title: 'Again', snapshot: {}, hash: 'x' });
+  await updateInbound(db, scope, 'quote', polled.id, { status: 'attention', error: { code: 'no_lines', at: new Date().toISOString() }, processed: true });
+  expect(await orderSummary(db, scope)).toMatchObject({ waiting: 0, attention: 1, imported: 1, lastImported: { title: 'Again' } });
+  expect((await listOrders(db, scope, { attentionOnly: true, page: 1, pageSize: 10 })).rows).toMatchObject([{ externalId: polled.id, error: { code: 'no_lines' } }]);
+  expect(await ignoreInbound(db, scope, polled.id)).toBe(true);
+  expect(await retryInbound(db, scope, polled.id)).toBe(true);
+  expect(await ignoreInbound(db, { ...scope, tenant: otherTenant }, polled.id)).toBe(false);
+
+  // The opportunity went out; both sides now change its value.
+  const remote = core.findByExt('opportunity', `alga-${opportunityId}`)!;
+  expect(remote).toMatchObject({ pipelineStageId: first, monthlyRevenue: 10 });
+  await db('opportunities').where({ tenant, opportunity_id: opportunityId }).update({ mrr_cents: 2000 });
+  core.patch('opportunity', remote.id, { monthlyRevenue: 30 });
+  expect(await run()).toMatchObject({ status: 'completed', results: { opportunity: { conflicts: 1 }, report: { pushed: 1 } } });
+  expect(core.syncStates.get(`quote/${hinted.id}`)).toMatchObject({ state: 'ok' });
+  expect((await settingsChoices(db, tenant, { locations: false })).stages).toEqual([{ id: first, name: 'Qualification' }]);
+  expect((await listRecords(db, scope, 'opportunity', { filter: 'review', page: 1, pageSize: 10, onlyIds: null })).rows).toMatchObject([{ algaId: opportunityId, status: 'conflict' }]);
+  const link = (await getLinks(db, scope, 'opportunity', [opportunityId])).get(opportunityId)!;
+  const view = await getOpportunityConflict(db, scope, link.id, settings.opportunities.stageMap);
+  const value = view.items.find((item) => item.item === 'value')!;
+  expect([view.alga.monthly, view.remote.monthly, value.needsChoice]).toEqual([2000, 3000, true]);
+  await db.transaction((trx) => resolveOpportunityConflict(trx, scope, { linkId: link.id, choices: { value: 'alga' }, seen: { value: value.seen } }, settings.opportunities.stageMap, userId));
+  expect(await run()).toMatchObject({ status: 'completed', results: { opportunity: { conflicts: 0 } } });
+  expect(remote.monthlyRevenue).toBe(20);
+
+  // A deal that AlgaPSA has closed is offered as the match, not created again.
+  const lostId = randomUUID();
+  await db('opportunities').insert({ tenant, opportunity_id: lostId, opportunity_number: 'OPP-2', client_id: clientId, title: 'Caucus race', status: 'lost' });
+  const again = core.seed('opportunity', { name: 'Caucus race', companyId: company }).id;
+  expect(await run()).toMatchObject({ status: 'completed' });
+  expect((await getLinks(db, scope, 'opportunity', [lostId])).get(lostId)).toMatchObject({ status: 'proposed', metadata: { candidates: [{ id: again }] } });
+  const newcomer = { externalId: again, clientId, name: 'Caucus race' };
+  expect(await db.transaction((trx) => mayExistAlready(trx, scope, newcomer))).toBe(true);
+  expect(await db.transaction((trx) => mayExistAlready(trx, scope, { ...newcomer, externalId: 'opp-other', name: 'Lobster quadrille' }))).toBe(false);
+
+  // One the web app gave up on is named on the screen and read again on request.
+  await updateInbound(db, scope, 'opportunity', again, { status: 'failed', attempts: MAX_INBOUND_ATTEMPTS });
+  expect(await stuckOpportunities(db, scope)).toEqual({ total: 1, names: ['Caucus race'] });
+  expect(await retryStuckOpportunities(db, scope)).toBe(1);
+  expect(await orderOrigins(db, scope)).toContainEqual({ externalId: polled.id, quoteId: null, companyId: company });
+
+  // One Salesbuildr record is linked once, whoever asks.
+  const born = core.seed('opportunity', { name: 'Croquet', companyId: company }).id;
+  const adopt = (algaId: string) => db.transaction((trx) => insertLinks(trx, scope, 'opportunity', [{ algaId, externalId: born, status: 'synced', metadata: { name: 'Croquet' } }]));
+  const [mine, other] = [randomUUID(), randomUUID()];
+  await adopt(mine);
+  await adopt(other);
+  expect((await db.transaction((trx) => lockLink(trx, scope, 'opportunity', { externalId: born })))?.algaId).toBe(mine);
+  await saveSalesbuildrSettings(db, tenant, current);
+}
 
 describe('sync and mapping queries', { shuffle: false }, () => {
   it('upserts one connection per tenant and claims one run', async () => {
@@ -222,6 +350,8 @@ describe('sync and mapping queries', { shuffle: false }, () => {
 
     expect(await run()).toMatchObject({ status: 'completed' });
     expect(core.requests).toEqual([]);
+
+    await comingBack(clientId);
 
     await db('contacts').where({ tenant, contact_name_id: contactId }).delete();
     await decideRecord(db, scope, 'service', products[5], { type: 'exclude' });

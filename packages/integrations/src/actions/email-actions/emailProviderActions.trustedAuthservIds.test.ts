@@ -36,20 +36,29 @@ function makeTable(name: string) {
     Object.assign(p, extra);
     return p;
   };
+  let providerIds: string[] | undefined;
   const chain: any = {
+    whereIn: (_column: string, ids: string[]) => {
+      providerIds = ids;
+      return chain;
+    },
     where: () => chain,
     forUpdate: () => chain,
     orderBy: () => chain,
     // IMAP config reads honour the explicit column list, so a column the loader forgets to
     // select is missing from the result exactly as it would be against Postgres.
-    select: (...cols: any[]) => thenable(() => seed().rows ?? [], {
-      first: async () => {
+    select: (...cols: string[]) => {
+      const selectedRow = () => {
         const row = seed().first;
-        const wanted = cols.flat().filter((c) => typeof c === 'string');
-        if (name !== 'imap_email_provider_config' || !row || wanted.length === 0) return row;
-        return Object.fromEntries(Object.entries(row).filter(([key]) => wanted.includes(key)));
-      },
-    }),
+        if (name !== 'imap_email_provider_config' || !row || cols.length === 0) return row;
+        return Object.fromEntries(Object.entries(row).filter(([key]) => cols.includes(key)));
+      };
+      return thenable(() => {
+        if (!providerIds) return seed().rows ?? [];
+        const row = selectedRow();
+        return row && providerIds.includes(row.email_provider_id) ? [row] : [];
+      }, { first: async () => selectedRow() });
+    },
     first: async () => seed().first,
     update: (values: any) => {
       mocks.updates.push([name, values]);

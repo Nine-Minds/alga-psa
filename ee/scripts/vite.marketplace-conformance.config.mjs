@@ -16,6 +16,7 @@ export default {
       { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantDb.ts') },
       { find: /^@alga-psa\/db\/tenantTableManifest$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantTableManifest.ts') },
       { find: /^@alga-psa\/db\/tenantTableMetadata$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantTableMetadata.ts') },
+      { find: /^@alga-psa\/db\/writeOrigin$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/writeOrigin.ts') },
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/db/src/$1') },
       { find: /^@alga-psa\/core\/secrets$/, replacement: path.resolve(repoRoot, 'packages/core/src/lib/secrets/index.ts') },
       { find: /^@alga-psa\/core\/logger$/, replacement: path.resolve(repoRoot, 'packages/core/src/lib/logger.ts') },

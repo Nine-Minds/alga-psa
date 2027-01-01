@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { AlgaPayPayoutView } from '../../../services/algapay/operationsReadModel';
@@ -58,9 +58,9 @@ export function AlgaPayPayoutsPanel({
   };
 
   return (
-    <div id="algapay-payouts-panel" className="space-y-4">
+    <div id="algapay-payouts-panel" className="space-y-block">
       <Card id="algapay-payouts-card">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 p-4 pb-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-toolbar">
           <div>
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('payments.payouts.title', { defaultValue: 'Merchant payouts' })}
@@ -88,11 +88,11 @@ export function AlgaPayPayoutsPanel({
             </Button>
           ) : null}
         </CardHeader>
-        <CardContent className="p-4 pt-0">
+        <CardContent className="pt-0">
           {payouts.length === 0 ? (
             <div
               id="algapay-payouts-empty"
-              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-6 text-center text-xs text-[rgb(var(--color-text-500))]"
+              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-empty text-center text-xs text-[rgb(var(--color-text-500))]"
             >
               {t('payments.payouts.empty', {
                 defaultValue: 'No payouts have been recorded yet.',
@@ -122,7 +122,7 @@ export function AlgaPayPayoutsPanel({
                         </span>
                       </TableCell>
                       <TableCell>
-                        <div className="space-y-1">
+                        <div className="space-y-fact">
                           <Badge variant={payoutBadgeVariant(payout.status)} size="sm">
                             {translatePayoutStatus(payout.status)}
                           </Badge>
@@ -195,25 +195,22 @@ export function AlgaPayPayoutsPanel({
         }
       >
         {selectedPayout ? (
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-[rgb(var(--color-text-900))]">
-                  {t('payments.payouts.drawerTitle', { defaultValue: 'Payout details' })} ·{' '}
-                  {selectedPayout.payoutId}
-                </h3>
+          <div className="space-y-block">
+            <DrawerHeader
+              title={`${t('payments.payouts.drawerTitle', { defaultValue: 'Payout details' })} · ${selectedPayout.payoutId}`}
+              badges={(
                 <Badge variant={payoutBadgeVariant(selectedPayout.status)} size="sm">
                   {translatePayoutStatus(selectedPayout.status)}
                 </Badge>
-              </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))]">
-                {t('payments.payouts.arrivalDate', { defaultValue: 'Arrival date:' })}{' '}
-                {selectedPayout.arrivalDate}
-                {selectedPayout.paidAt
-                  ? ` · ${t('payments.payouts.paidAt', { defaultValue: 'Paid:' })} ${formatAlgaPayTimestamp(selectedPayout.paidAt, locale)}`
-                  : ''}
-              </p>
-            </div>
+              )}
+            />
+            <p className="text-xs text-[rgb(var(--color-text-500))]">
+              {t('payments.payouts.arrivalDate', { defaultValue: 'Arrival date:' })}{' '}
+              {selectedPayout.arrivalDate}
+              {selectedPayout.paidAt
+                ? ` · ${t('payments.payouts.paidAt', { defaultValue: 'Paid:' })} ${formatAlgaPayTimestamp(selectedPayout.paidAt, locale)}`
+                : ''}
+            </p>
 
             {selectedPayout.failureReason ? (
               <Alert variant="destructive" id="algapay-payout-failure-alert">
@@ -223,7 +220,7 @@ export function AlgaPayPayoutsPanel({
               </Alert>
             ) : null}
 
-            <div className="grid grid-cols-3 gap-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-xs">
+            <div className="grid grid-cols-3 gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs">
               <div>
                 <div className="text-[rgb(var(--color-text-500))]">
                   {t('payments.payouts.columns.gross', { defaultValue: 'Gross' })}

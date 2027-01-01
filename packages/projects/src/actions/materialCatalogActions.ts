@@ -1,5 +1,7 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import { hasCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
@@ -150,9 +152,11 @@ export const searchServiceCatalogForPicker = withAuth(async (
 ): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return { items: [], totalCount: 0 };
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    const costPolicy = await catalogCostPolicyForUser(user, trx);
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    return { items: items.map(costPolicy.project) as CatalogPickerItem[], totalCount };
   });
 });
 
@@ -163,6 +167,7 @@ export const getServicePrices = withAuth(async (
 ): Promise<IServicePrice[]> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return [];
   return withTransaction(db, async (trx: Knex.Transaction) => {
     return queryServicePrices(trx, tenant, serviceId);
   });
@@ -181,7 +186,9 @@ export const listProjectMaterials = withAuth(async (
     return await withTransaction(db, async (trx) => {
       await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
       await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-      return await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      const costPolicy = await catalogCostPolicyForUser(user, trx);
+      const materials = await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      return materials.map(costPolicy.project);
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);

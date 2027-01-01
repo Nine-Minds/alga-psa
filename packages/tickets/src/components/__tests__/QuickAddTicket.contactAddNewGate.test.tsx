@@ -60,6 +60,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: vi.fn().mockResolvedValue([]),
   getClientLocations: vi.fn().mockResolvedValue([]),
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
@@ -179,7 +180,7 @@ const ASSET_FIXTURES = [
 ];
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  // The footer (Create / Create + View) is a prop, not a child.
+  // The footer (Save / Save and open) is a prop, not a child.
   Dialog: ({ isOpen, children, title, footer }: { isOpen: boolean; children: React.ReactNode; title?: React.ReactNode; footer?: React.ReactNode }) =>
     isOpen ? (
       <div role="dialog">
@@ -306,11 +307,6 @@ vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
 
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: () => <div data-testid="text-editor" />,
-}));
-
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({

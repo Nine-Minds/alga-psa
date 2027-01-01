@@ -86,6 +86,21 @@ export interface AdjustmentQuoteState {
   policy: CreditDrawdownPolicy;
 }
 
+export function maximumSettlementGross(
+  capacity: {
+    payment: { remaining: number };
+    allocation: { remaining: number };
+    invoice: { original: number; remaining: number };
+  },
+  mode: AlgapayAdjustmentMode,
+) {
+  return Math.min(
+    capacity.payment.remaining,
+    capacity.allocation.remaining,
+    mode === 'repayment' ? capacity.invoice.original : capacity.invoice.remaining,
+  );
+}
+
 export function calculateSettlementCapacity(state: AdjustmentQuoteState, mode: AlgapayAdjustmentMode) {
   const { source, commitments } = state;
   function capacity(original: number, relevant: readonly SettlementCommitment[]) {
@@ -105,19 +120,12 @@ export function calculateSettlementCapacity(state: AdjustmentQuoteState, mode: A
   // Repayments, returns and lost disputes spend only their original settlement's
   // headroom, so a replacement settlement can still correct the sale.
   const invoice = commitments.filter(row => row.source.invoiceId === source.invoiceId && !row.restoresReceivable);
-  const invoiceCapacity = capacity(state.invoiceGross, invoice);
-  const paymentCapacity = capacity(source.settled, payment);
-  const allocationCapacity = capacity(source.allocated, allocation);
-  return {
-    payment: paymentCapacity,
-    allocation: allocationCapacity,
-    invoice: invoiceCapacity,
-    maximumGross: Math.min(
-      paymentCapacity.remaining,
-      allocationCapacity.remaining,
-      mode === 'repayment' ? state.invoiceGross : invoiceCapacity.remaining,
-    ),
+  const details = {
+    payment: capacity(source.settled, payment),
+    allocation: capacity(source.allocated, allocation),
+    invoice: capacity(state.invoiceGross, invoice),
   };
+  return { ...details, maximumGross: maximumSettlementGross(details, mode) };
 }
 
 const allocationModes = {

@@ -323,6 +323,13 @@
     "installUnexpected": "Unexpected error during installation",
     "finalizeRequireManifest": "Please paste the manifest JSON before finalizing.",
     "finalizeProvidedFailed": "Failed to finalize with provided manifest",
+    "errors": {
+      "versionExists": "Version \"{{version}}\" already exists for this extension. Publish a new version and try again.",
+      "entryUnassigned": "This extension is not assigned to your workspace, so you cannot upload new versions of it. Contact support to have it assigned to your workspace.",
+      "publisherRequired": "Your workspace has more than one extension with this name. Add a publisher to the manifest and try again.",
+      "packageMissing": "The extension was not installed because your workspace has no copy of the bundle for this version. Upload the bundle again as a new version.",
+      "packageCheckFailed": "The extension was not installed because its bundle could not be checked in storage. If this keeps happening, contact support."
+    },
     "pro": {
       "title": "Extensions (Pro)",
       "description": "Extension installation and management are available in AlgaPSA Pro.",

@@ -29,6 +29,7 @@ import {
   type ChatTicketCardContext,
 } from '../teams/teamsPsaData';
 import { buildProactiveTicketChannelCard } from '../teams/bot/teamsAdaptiveCards';
+import { resolveTeamsBrandName } from '../teams/teamsBranding';
 import { sendBotActivity, type SendBotActivityInput } from '../teams/bot/teamsBotConnector';
 import { getLatestTeamsConversationReferenceImpl } from '../teams/bot/teamsConversationReferences';
 import {
@@ -56,6 +57,8 @@ interface TeamsIntegrationRow {
   allowed_actions?: unknown;
   app_id: string | null;
   package_metadata: unknown;
+  branding_enabled?: boolean | null;
+  branding?: unknown;
 }
 
 interface MicrosoftProfileRow {
@@ -573,6 +576,7 @@ export async function deliverTeamsNotificationImpl(
   const psaUrl = /^https?:\/\//i.test(link)
     ? link
     : `${baseUrl.replace(/\/+$/, '')}${link.startsWith('/') ? '' : '/'}${link}`;
+  const brandName = resolveTeamsBrandName(integration);
   const now = new Date().toISOString();
 
   safePublishNotificationWorkflowEvent({
@@ -601,6 +605,7 @@ export async function deliverTeamsNotificationImpl(
       knex,
       enabledCapabilities,
       allowedActions: integration.allowed_actions,
+      brandName,
       recipientLink,
       teamsDeepLink,
       psaUrl,
@@ -615,6 +620,7 @@ export async function deliverTeamsNotificationImpl(
     profile,
     recipientLink,
     teamsDeepLink,
+    brandName,
     now,
     retry: options.retry,
   });
@@ -628,6 +634,7 @@ export async function deliverTeamsNotificationImpl(
       knex,
       enabledCapabilities,
       allowedActions: integration.allowed_actions,
+      brandName,
       recipientLink,
       teamsDeepLink,
       psaUrl,
@@ -645,10 +652,12 @@ async function deliverTeamsActivityFeedNotification(params: {
   profile: MicrosoftProfileRow;
   recipientLink: TeamsRecipientLink;
   teamsDeepLink: string;
+  brandName: string;
   now: string;
   retry?: TeamsGraphRetryOptions;
 }): Promise<TeamsNotificationDeliveryResult> {
   const { notification, category, profile, recipientLink, teamsDeepLink, now } = params;
+  const fallbackTitle = `${params.brandName} notification`;
   const activityType = mapCategoryToActivityType(category);
 
   try {
@@ -670,12 +679,12 @@ async function deliverTeamsActivityFeedNotification(params: {
         body: JSON.stringify({
           topic: {
             source: 'text',
-            value: normalizeString(notification.title) || 'AlgaPSA notification',
+            value: normalizeString(notification.title) || fallbackTitle,
             webUrl: teamsDeepLink,
           },
           activityType,
           previewText: {
-            content: normalizeString(notification.message) || normalizeString(notification.title) || 'AlgaPSA notification',
+            content: normalizeString(notification.message) || normalizeString(notification.title) || fallbackTitle,
           },
           recipient: {
             '@odata.type': 'microsoft.graph.aadUserNotificationRecipient',
@@ -843,8 +852,9 @@ function buildTeamsBotDmNotificationActivity(params: {
   notification: TeamsNotificationInput;
   teamsDeepLink: string;
   psaUrl: string;
+  brandName: string;
 }): TeamsBotDmActivity {
-  const title = normalizeString(params.notification.title) || 'AlgaPSA notification';
+  const title = normalizeString(params.notification.title) || `${params.brandName} notification`;
   const message = normalizeString(params.notification.message) || title;
 
   return {
@@ -862,7 +872,7 @@ function buildTeamsBotDmNotificationActivity(params: {
             { type: 'TextBlock', text: message, wrap: true },
           ],
           actions: [
-            { type: 'Action.OpenUrl', title: 'Open in AlgaPSA', url: params.teamsDeepLink },
+            { type: 'Action.OpenUrl', title: `Open in ${params.brandName}`, url: params.teamsDeepLink },
             { type: 'Action.OpenUrl', title: 'Open in browser', url: params.psaUrl },
           ],
         },
@@ -1019,6 +1029,7 @@ async function buildActionableTicketBotDmActivity(params: {
   conversationId: string;
   teamsDeepLink: string;
   psaUrl: string;
+  brandName: string;
 }): Promise<TeamsBotDmActivity | null> {
   const { notification, category } = params;
   const ticketId = extractTicketIdFromNotification(notification);
@@ -1136,6 +1147,7 @@ async function buildActionableTicketBotDmActivity(params: {
     allowedActions,
     openUrl,
     idempotencyKey,
+    brandName: params.brandName,
   });
 
   return {
@@ -1154,6 +1166,7 @@ async function deliverTeamsBotDmNotification(params: {
   recipientLink: TeamsRecipientLink;
   teamsDeepLink: string;
   psaUrl: string;
+  brandName: string;
   now: string;
   /** Publish workflow notification events. False when the activity-feed leg already reports them. */
   publishEvents: boolean;
@@ -1190,11 +1203,13 @@ async function deliverTeamsBotDmNotification(params: {
         conversationId: conversationReference.conversationId,
         teamsDeepLink: params.teamsDeepLink,
         psaUrl: params.psaUrl,
+        brandName: params.brandName,
       })) ??
       buildTeamsBotDmNotificationActivity({
         notification,
         teamsDeepLink: params.teamsDeepLink,
         psaUrl: params.psaUrl,
+        brandName: params.brandName,
       });
 
     const sendResult = await sendBotActivity({

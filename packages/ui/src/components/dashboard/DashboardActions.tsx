@@ -7,7 +7,7 @@ export function DashboardActions() {
   const { t } = useTranslation('client-portal');
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
       <Button 
         id="create-ticket-button" 
         className="w-full font-medium"

@@ -57,3 +57,21 @@ describe('mint lifetime', () => {
     expect(delta).toBeLessThan(48 * 3600_000 + 5000);
   });
 });
+
+it('T009 retries only the live recipient uniqueness conflict, including the Citus suffix', async () => {
+  const { replaceLiveQuoteAccessLink } = await import('./quoteAccessLinks');
+  const conflict = Object.assign(new Error('concurrent replacement'), {
+    code: '23505', constraint: 'quote_access_links_one_live_recipient_102345',
+  });
+  const replacement = { token: 'test-token', link: { link_id: 'new-link' } };
+  const transaction = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValueOnce(replacement);
+  const connection = { transaction } as any;
+  const input = { quote: { quote_id: 'quote', valid_until: null } as any, recipient: { email: 'signer@example.invalid' } };
+
+  await expect(replaceLiveQuoteAccessLink(connection, 'tenant', input)).resolves.toEqual(replacement);
+  expect(transaction).toHaveBeenCalledTimes(2);
+
+  transaction.mockReset().mockRejectedValue(conflict);
+  await expect(replaceLiveQuoteAccessLink(connection, 'tenant', input)).rejects.toBe(conflict);
+  expect(transaction).toHaveBeenCalledTimes(3);
+});
