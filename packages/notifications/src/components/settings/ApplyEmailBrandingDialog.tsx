@@ -7,7 +7,7 @@ import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Label } from "@alga-psa/ui/components/Label";
+import { Form } from '@alga-psa/ui/components/Form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
@@ -240,6 +240,7 @@ export function ApplyEmailBrandingDialog({
   };
 
   const handleApply = async () => {
+    if (applying || selectedRows === 0 || languages.length === 0) return;
     setApplying(true);
     setError(null);
     try {
@@ -338,9 +339,9 @@ export function ApplyEmailBrandingDialog({
       {!result && (
         <Button
           id="confirm-apply-email-branding"
-          type="button"
-          disabled={applying || selectedRows === 0 || languages.length === 0}
-          onClick={handleApply}
+          type="submit"
+          form="apply-branding-form"
+          disabled={applying}
         >
           {applying
             ? t('notifications.emailBranding.actions.applying', 'Applying...')
@@ -367,12 +368,6 @@ export function ApplyEmailBrandingDialog({
       footer={footer}
     >
       <DialogContent className="space-y-field">
-        {error && (
-          <div id="apply-email-branding-error" className="rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
         {summary ? (
           <div id="apply-email-branding-summary" className="space-y-block">
             <p className="text-sm">
@@ -405,9 +400,10 @@ export function ApplyEmailBrandingDialog({
             )}
           </div>
         ) : (
-          <>
-            <div>
-              <Label>{t('notifications.emailBranding.apply.languages', 'Languages')}</Label>
+          <Form id="apply-branding-form" error={error} onSubmit={handleApply}>
+            <FormField label={t('notifications.emailBranding.apply.languages', 'Languages')} required
+              error={languages.length ? null : t('common:form.missing.selectOption')}
+            >
               <div className="mt-label flex flex-wrap gap-toolbar">
                 {status.availableLanguages.map((code) => (
                   <FormField key={code} layout="inline" label={t(`notifications.emailTemplatesUi.languages.${code}`, code.toUpperCase())}>
@@ -419,9 +415,11 @@ export function ApplyEmailBrandingDialog({
                   </FormField>
                 ))}
               </div>
-            </div>
+            </FormField>
 
-            <div className="space-y-field">
+            <FormField label={t('notifications.sections.emailTemplates.title', 'Email templates')} required
+              error={selectedRows ? null : t('common:form.missing.selectOption')}
+            >
               {TEMPLATE_GROUP_ORDER.map((state) => {
                 const entries = groups[state];
                 if (entries.length === 0) return null;
@@ -539,8 +537,8 @@ export function ApplyEmailBrandingDialog({
                   </div>
                 );
               })}
-            </div>
-          </>
+            </FormField>
+          </Form>
         )}
       </DialogContent>
 
