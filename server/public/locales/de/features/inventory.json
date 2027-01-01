@@ -542,6 +542,7 @@
       "invalidAssetRole": "Wählen Sie eine gültige Asset-Rolle."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Neue Bestellung",
       "cancelledCannotEdit": "Diese Bestellung ist storniert und kann nicht bearbeitet werden.",
       "cancelledCannotReceive": "Diese Bestellung ist storniert und kann keinen Bestand vereinnahmen.",
       "currencyRequired": "Wählen Sie eine Währung aus, bevor Sie die Bestellung anlegen.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "Die Link-Vorlage dieses Systems kann nicht für einen Lieferantenvorgang verwendet werden."
     },
     "salesOrders": {
+    "newDialogTitle": "Neuer Kundenauftrag",
       "clientRequired": "Wählen Sie einen Kunden aus, bevor Sie den Kundenauftrag anlegen.",
       "conflict": "Diese Kundenauftragsaktualisierung steht im Konflikt mit einem vorhandenen Datensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "currencyRequired": "Wählen Sie eine Währung aus, bevor Sie den Kundenauftrag anlegen.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Wählen Sie sowohl einen Lieferanten als auch ein Produkt aus, bevor Sie das Angebot speichern."
     },
     "vendors": {
+    "newDialogTitle": "Neuer Lieferant",
       "duplicateName": "Ein Lieferant mit dem Namen „{{name}}“ existiert bereits",
       "hasOpenPurchaseOrders": "Ein Lieferant mit offenen Bestellungen kann nicht deaktiviert werden",
       "nameRequired": "Der Name des Lieferanten ist erforderlich",
@@ -945,7 +948,7 @@
         "productType": "Produkttyp"
       },
       "noServiceTypes": "Erstellen Sie unter „Abrechnung“ einen Produkttyp, bevor Sie ein Kit erstellen.",
-      "title": "Kit erstellen",
+      "title": "Neues Set",
       "validation": {
         "costInvalid": "Die Kit-Kosten müssen ein gültiger Betrag sein.",
         "nameRequired": "Der Kit-Name ist erforderlich.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Kontakte für diesen Kunden konnten nicht geladen werden."
   },
   "locations": {
+    "newDialogTitle": "Neuer Standort",
     "addLocation": "Standort hinzufügen",
     "newLocation": "Neuer Standort",
     "addressLabel": "Adresse (optional)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Die Direktversand-PO konnte nicht erstellt werden.",
     "createPoDialog": {
       "note": "Bestellt die volle Menge der Position ({{quantity}}) beim Lieferanten, direkt an den Kunden versendet. Sobald der Lieferant versendet, verwenden Sie \"Versand bestätigen\", um die Position als ausgeliefert zu markieren.",
-      "title": "Direktversand-PO erstellen — {{name}}",
+      "title": "Neue Direktlieferbestellung — {{name}}",
       "vendor": "Lieferant",
       "vendorPlaceholder": "Lieferant auswählen…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Rechnung",
-      "createTitle": "Lieferantenrechnung hinzufügen",
+      "createTitle": "Neue Lieferantenrechnung",
       "detailTitle": "Rechnung {{number}} — {{vendor}}"
     },
     "export": {

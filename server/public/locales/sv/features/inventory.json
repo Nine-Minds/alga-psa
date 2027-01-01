@@ -542,6 +542,7 @@
       "invalidAssetRole": "Välj en giltig tillgångsroll."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Ny inköpsorder",
       "cancelledCannotEdit": "Inköpsordern är annullerad och kan inte redigeras.",
       "cancelledCannotReceive": "Inköpsordern är annullerad och kan inte ta emot varor.",
       "currencyRequired": "Välj en valuta innan du skapar inköpsordern.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "Det systemets länkmall kan inte användas för ett leverantörsärende."
     },
     "salesOrders": {
+    "newDialogTitle": "Ny försäljningsorder",
       "clientRequired": "Välj en kund innan du skapar försäljningsordern.",
       "conflict": "Den här uppdateringen av försäljningsordern står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
       "currencyRequired": "Välj en valuta innan du skapar försäljningsordern.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Välj både en leverantör och en produkt innan du sparar erbjudandet."
     },
     "vendors": {
+    "newDialogTitle": "Ny leverantör",
       "duplicateName": "En leverantör med namnet ”{{name}}” finns redan",
       "hasOpenPurchaseOrders": "Det går inte att inaktivera en leverantör med öppna inköpsorder",
       "nameRequired": "Leverantörsnamn krävs",
@@ -945,7 +948,7 @@
         "productType": "Produkttyp"
       },
       "noServiceTypes": "Skapa en produkttyp under Fakturering innan du skapar ett paket.",
-      "title": "Skapa paket",
+      "title": "Nytt paket",
       "validation": {
         "costInvalid": "Paketkostnaden måste vara ett giltigt belopp.",
         "nameRequired": "Paketnamn krävs.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Kunde inte läsa in kontakter för denna kund."
   },
   "locations": {
+    "newDialogTitle": "Ny plats",
     "addLocation": "Lägg till plats",
     "newLocation": "Ny plats",
     "addressLabel": "Adress (valfri)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Det gick inte att skapa inköpsordern för direktleverans.",
     "createPoDialog": {
       "note": "Beställer radens hela antal ({{quantity}}) från leverantören för leverans direkt till kunden. När leverantören skickat varorna använder du ”Bekräfta leverans” för att markera raden som levererad.",
-      "title": "Skapa inköpsorder för direktleverans – {{name}}",
+      "title": "Ny direktleveransorder — {{name}}",
       "vendor": "Leverantör",
       "vendorPlaceholder": "Välj en leverantör…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "Inköpsorder {{number}}",
     "dialog": {
       "billTitle": "Leverantörsfaktura",
-      "createTitle": "Lägg till leverantörsfaktura",
+      "createTitle": "Ny leverantörsfaktura",
       "detailTitle": "Leverantörsfaktura {{number}} – {{vendor}}"
     },
     "export": {

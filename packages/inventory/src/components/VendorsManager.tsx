@@ -227,7 +227,7 @@ export function VendorsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
+        title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.newDialogTitle', 'New vendor')}
         id="vendor-dialog"
         footer={
             <FormActions

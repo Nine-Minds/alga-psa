@@ -720,7 +720,7 @@ export function PurchaseOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
+        title={t('purchaseOrders.newDialogTitle', 'New purchase order')}
         id="purchase-order-dialog"
         footer={
           <FormActions

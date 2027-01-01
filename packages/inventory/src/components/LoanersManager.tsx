@@ -610,7 +610,7 @@ export function LoanersManager({
             }}
           />
           </FormField>
-          <FormField label={t('loaners.fields.client', 'Client')}>
+          <FormField required error={loanClientId ? null : t('loaners.chooseClient', 'Choose a client.')} label={t('loaners.fields.client', 'Client')}>
             <ClientPicker
               id="loaner-loan-client"
               selectedClientId={loanClientId}

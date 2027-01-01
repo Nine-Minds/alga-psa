@@ -300,6 +300,15 @@ describe('LoanersManager — optional contact support and ledger-backed views', 
     expect(container.querySelector('tbody tr')?.getAttribute('data-unit-id')).toBe('u-overdue');
   });
 
+  it('links the missing client and keeps the loan action guarded', async () => {
+    const { container } = render(<LoanersManager initialLoaners={[]} />);
+    fireEvent.click(container.querySelector('#loaners-add-button')!);
+    fireEvent.change(container.querySelector('#loaner-loan-unit')!, { target: { value: 'unit-1' } });
+    fireEvent.click(container.querySelector('#loaner-loan-save')!);
+    await waitFor(() => expect(container.querySelector('[data-field-link]')?.textContent).toContain('Client'));
+    expect(mocks.loanOut).not.toHaveBeenCalled();
+  });
+
   it('loads contacts for the selected client, submits contact_name_id, and supports clearing back to client-level loan', async () => {
     const { container } = render(<LoanersManager initialLoaners={[]} />);
 

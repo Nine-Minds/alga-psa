@@ -542,6 +542,7 @@
       "invalidAssetRole": "Wybierz prawidłową rolę zasobu."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Nowe zamówienie zakupu",
       "cancelledCannotEdit": "To zamówienie zakupu jest anulowane i nie można go edytować.",
       "cancelledCannotReceive": "To zamówienie zakupu jest anulowane i nie może przyjąć zapasu.",
       "currencyRequired": "Wybierz walutę przed utworzeniem zamówienia zakupu.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "Szablonu linku tego systemu nie można użyć dla sprawy dostawcy."
     },
     "salesOrders": {
+    "newDialogTitle": "Nowe zamówienie sprzedaży",
       "clientRequired": "Wybierz klienta przed utworzeniem zamówienia sprzedaży.",
       "conflict": "Ta aktualizacja zamówienia sprzedaży koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "currencyRequired": "Wybierz walutę przed utworzeniem zamówienia sprzedaży.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Wybierz zarówno dostawcę, jak i produkt przed zapisaniem oferty."
     },
     "vendors": {
+    "newDialogTitle": "Nowy dostawca",
       "duplicateName": "Dostawca o nazwie „{{name}}” już istnieje",
       "hasOpenPurchaseOrders": "Nie można dezaktywować dostawcy z otwartymi zamówieniami zakupu",
       "nameRequired": "Nazwa dostawcy jest wymagana",
@@ -945,7 +948,7 @@
         "productType": "Typ produktu"
       },
       "noServiceTypes": "Przed utworzeniem zestawu utwórz typ produktu w Rozliczeniach.",
-      "title": "Utwórz zestaw",
+      "title": "Nowy zestaw",
       "validation": {
         "costInvalid": "Koszt zestawu musi być prawidłową kwotą.",
         "nameRequired": "Nazwa zestawu jest wymagana.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Nie udało się wczytać kontaktów dla tego klienta."
   },
   "locations": {
+    "newDialogTitle": "Nowa lokalizacja",
     "addLocation": "Dodaj lokalizację",
     "newLocation": "Nowa lokalizacja",
     "addressLabel": "Adres (opcjonalnie)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Nie udało się utworzyć PO drop-ship.",
     "createPoDialog": {
       "note": "Zamawia pełną ilość linii ({{quantity}}) u dostawcy, wysyłaną bezpośrednio do klienta. Gdy dostawca wyśle, użyj „Potwierdź wysyłkę”, aby oznaczyć linię jako zrealizowaną.",
-      "title": "Utwórz PO drop-ship — {{name}}",
+      "title": "Nowe zamówienie z wysyłką bezpośrednią — {{name}}",
       "vendor": "Dostawca",
       "vendorPlaceholder": "Wybierz dostawcę…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Rachunek",
-      "createTitle": "Dodaj rachunek dostawcy",
+      "createTitle": "Nowa faktura dostawcy",
       "detailTitle": "Rachunek {{number}} — {{vendor}}"
     },
     "export": {

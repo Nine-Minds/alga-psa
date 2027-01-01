@@ -799,7 +799,7 @@ export function SalesOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('salesOrders.addSalesOrder', 'Add sales order')}
+        title={t('salesOrders.newDialogTitle', 'New sales order')}
         id="sales-order-dialog"
         footer={
             <FormActions

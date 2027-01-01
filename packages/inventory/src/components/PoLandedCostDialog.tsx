@@ -1,6 +1,6 @@
 'use client';
 
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -131,8 +131,9 @@ export function PoLandedCostDialog({
     });
   }, [lines, unapplied, unappliedTotal]);
 
+  const entryForm = React.useRef<FormHandle>(null);
   const add = async () => {
-    if (!po) return;
+    if (!po || busy || !entryForm.current?.check()) return;
     const dollars = Number(form.amount);
     if (!Number.isFinite(dollars) || dollars <= 0) {
       toast.error(t('poLandedCost.amountRequired', 'Amount must be greater than 0.'));
@@ -284,7 +285,8 @@ export function PoLandedCostDialog({
           )}
         </p>
 
-        <div className="border rounded p-tile space-y-field">
+        <div className="border rounded p-tile">
+          <Form nested ref={entryForm} onSubmit={add}>
           <div className="grid grid-cols-4 gap-field">
             <FormField label={t('poLandedCost.columns.type', 'Type')}>
               <CustomSelect
@@ -298,7 +300,7 @@ export function PoLandedCostDialog({
               ]}
             />
             </FormField>
-            <FormField label={t('poLandedCost.fields.amount', 'Amount ({{currency}})', { currency })}>
+            <FormField required error={Number.isFinite(Number(form.amount)) && Number(form.amount) > 0 ? null : t('poLandedCost.amountRequired', 'Amount must be greater than 0.')} label={t('poLandedCost.fields.amount', 'Amount ({{currency}})', { currency })}>
               <CurrencyInput
               id="landed-cost-amount"
               currencyCode={currency}
@@ -326,10 +328,11 @@ export function PoLandedCostDialog({
             </FormField>
           </div>
           <div className="flex justify-end">
-            <Button id="landed-cost-add" variant="outline" size="sm" onClick={add} disabled={busy !== null}>
+            <Button type="button" id="landed-cost-add" variant="outline" size="sm" onClick={add} disabled={busy !== null}>
               {busy === 'add' ? t('poLandedCost.actions.adding', 'Adding…') : t('poLandedCost.actions.addEntry', 'Add entry')}
             </Button>
           </div>
+          </Form>
         </div>
 
         {preview.length > 0 && (

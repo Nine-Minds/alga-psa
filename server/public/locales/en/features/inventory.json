@@ -542,6 +542,7 @@
       "invalidAssetRole": "Choose a valid asset role."
     },
     "purchaseOrders": {
+    "newDialogTitle": "New purchase order",
       "cancelledCannotEdit": "This purchase order is cancelled and cannot be edited.",
       "cancelledCannotReceive": "This purchase order is cancelled and cannot receive stock.",
       "currencyRequired": "Select a currency before creating the purchase order.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "That system's link template can't be used for a vendor case."
     },
     "salesOrders": {
+    "newDialogTitle": "New sales order",
       "clientRequired": "Select a client before creating the sales order.",
       "conflict": "This sales order update conflicts with an existing record. Please refresh and try again.",
       "currencyRequired": "Select a currency before creating the sales order.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Choose both a vendor and a product before saving the offer."
     },
     "vendors": {
+    "newDialogTitle": "New vendor",
       "duplicateName": "A vendor named \"{{name}}\" already exists",
       "hasOpenPurchaseOrders": "Cannot deactivate a vendor with open purchase orders",
       "nameRequired": "Vendor name is required",
@@ -945,7 +948,7 @@
         "productType": "Product type"
       },
       "noServiceTypes": "Create a product type in Billing before creating a kit.",
-      "title": "Create kit",
+      "title": "New kit",
       "validation": {
         "costInvalid": "Kit cost must be a valid amount.",
         "nameRequired": "Kit name is required.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Couldn't load contacts for this client."
   },
   "locations": {
+    "newDialogTitle": "New location",
     "addLocation": "Add location",
     "newLocation": "New location",
     "addressLabel": "Address (optional)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Couldn't create the drop-ship PO.",
     "createPoDialog": {
       "note": "Orders the line's full quantity ({{quantity}}) from the vendor, shipped straight to the client. Once the vendor ships, use \"Confirm shipment\" to mark the line fulfilled.",
-      "title": "Create drop-ship PO — {{name}}",
+      "title": "New drop-ship PO — {{name}}",
       "vendor": "Vendor",
       "vendorPlaceholder": "Select a vendor…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Bill",
-      "createTitle": "Add vendor bill",
+      "createTitle": "New vendor bill",
       "detailTitle": "Bill {{number}} — {{vendor}}"
     },
     "export": {

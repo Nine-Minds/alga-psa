@@ -527,7 +527,7 @@ export function StockLocationsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
+        title={editing ? t('locations.editLocation', 'Edit location') : t('locations.newDialogTitle', 'New location')}
         id="stock-location-dialog"
         footer={
           <FormActions
@@ -611,36 +611,44 @@ export function StockLocationsManager({
             onChange={(e) => setForm({ ...form, address_line1: e.target.value })}
           />
           </FormField>
-          <Input
-            id="stock-location-address2"
-            placeholder={t('locations.suitePlaceholder', 'Suite, unit, floor (optional)')}
-            value={form.address_line2}
-            onChange={(e) => setForm({ ...form, address_line2: e.target.value })}
-          />
+          <FormField label={t('locations.suitePlaceholder', 'Suite, unit, floor (optional)')}>
+            <Input
+              id="stock-location-address2"
+              placeholder={t('locations.suitePlaceholder', 'Suite, unit, floor (optional)')}
+              value={form.address_line2}
+              onChange={(e) => setForm({ ...form, address_line2: e.target.value })}
+            />
+          </FormField>
           <div className="flex gap-toolbar">
             <div className="flex-1">
-              <Input
-                id="stock-location-city"
-                placeholder={t('locations.cityPlaceholder', 'City')}
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-              />
+              <FormField label={t('locations.cityPlaceholder', 'City')}>
+                <Input
+                  id="stock-location-city"
+                  placeholder={t('locations.cityPlaceholder', 'City')}
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                />
+              </FormField>
             </div>
             <div className="w-20">
-              <Input
-                id="stock-location-state"
-                placeholder={t('locations.statePlaceholder', 'State')}
-                value={form.state_province}
-                onChange={(e) => setForm({ ...form, state_province: e.target.value })}
-              />
+              <FormField label={t('locations.statePlaceholder', 'State')}>
+                <Input
+                  id="stock-location-state"
+                  placeholder={t('locations.statePlaceholder', 'State')}
+                  value={form.state_province}
+                  onChange={(e) => setForm({ ...form, state_province: e.target.value })}
+                />
+              </FormField>
             </div>
             <div className="w-28">
-              <Input
-                id="stock-location-postal"
-                placeholder={t('locations.zipPlaceholder', 'ZIP')}
-                value={form.postal_code}
-                onChange={(e) => setForm({ ...form, postal_code: e.target.value })}
-              />
+              <FormField label={t('locations.zipPlaceholder', 'ZIP')}>
+                <Input
+                  id="stock-location-postal"
+                  placeholder={t('locations.zipPlaceholder', 'ZIP')}
+                  value={form.postal_code}
+                  onChange={(e) => setForm({ ...form, postal_code: e.target.value })}
+                />
+              </FormField>
             </div>
           </div>
           {form.location_type !== 'client_site' && (

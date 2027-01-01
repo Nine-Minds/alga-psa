@@ -542,6 +542,7 @@
       "invalidAssetRole": "Kies een geldige assetrol."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Nieuwe inkooporder",
       "cancelledCannotEdit": "Deze inkooporder is geannuleerd en kan niet worden bewerkt.",
       "cancelledCannotReceive": "Deze inkooporder is geannuleerd en kan geen voorraad ontvangen.",
       "currencyRequired": "Selecteer een valuta voordat u de inkooporder aanmaakt.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "De linksjabloon van dat systeem kan niet voor een leveranciersdossier worden gebruikt."
     },
     "salesOrders": {
+    "newDialogTitle": "Nieuwe verkooporder",
       "clientRequired": "Selecteer een klant voordat u de verkooporder aanmaakt.",
       "conflict": "Deze verkooporderupdate is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
       "currencyRequired": "Selecteer een valuta voordat u de verkooporder aanmaakt.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Kies zowel een leverancier als een product voordat u de aanbieding opslaat."
     },
     "vendors": {
+    "newDialogTitle": "Nieuwe leverancier",
       "duplicateName": "Er bestaat al een leverancier met de naam '{{name}}'",
       "hasOpenPurchaseOrders": "Een leverancier met openstaande inkooporders kan niet worden gedeactiveerd",
       "nameRequired": "Leveranciersnaam is verplicht",
@@ -945,7 +948,7 @@
         "productType": "Producttype"
       },
       "noServiceTypes": "Maak in Facturatie een producttype voordat u een kit maakt.",
-      "title": "Kit maken",
+      "title": "Nieuwe set",
       "validation": {
         "costInvalid": "De kitkosten moeten een geldig bedrag zijn.",
         "nameRequired": "Kitnaam is verplicht.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Kan contactpersonen voor deze klant niet laden."
   },
   "locations": {
+    "newDialogTitle": "Nieuwe locatie",
     "addLocation": "Locatie toevoegen",
     "newLocation": "Nieuwe locatie",
     "addressLabel": "Adres (optioneel)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Kon de dropship-inkooporder niet aanmaken.",
     "createPoDialog": {
       "note": "Bestelt de volledige hoeveelheid van de regel ({{quantity}}) bij de leverancier, rechtstreeks verzonden naar de klant. Zodra de leverancier verzendt, gebruikt u \"Verzending bevestigen\" om de regel als uitgevoerd te markeren.",
-      "title": "Dropship-inkooporder aanmaken — {{name}}",
+      "title": "Nieuwe bestelling voor directe levering — {{name}}",
       "vendor": "Leverancier",
       "vendorPlaceholder": "Selecteer een leverancier…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Factuur",
-      "createTitle": "Leveranciersfactuur toevoegen",
+      "createTitle": "Nieuwe leveranciersfactuur",
       "detailTitle": "Factuur {{number}} — {{vendor}}"
     },
     "export": {

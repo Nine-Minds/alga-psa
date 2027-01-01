@@ -127,7 +127,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
         />
       }
     >
-      <Form id="new-warranty-claim-dialog-form" onSubmit={() => void save()}>
+      <Form error={error} id="new-warranty-claim-dialog-form" onSubmit={() => void save()}>
         <FormField label={t('rma.warranty.claim.search', 'Find equipment')}>
           <SearchInput
             id="rma-new-claim-search"
@@ -184,11 +184,6 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
         <p className="text-xs text-gray-500">
           {t('rma.warranty.claim.stockHint', 'Devices sold from stock cannot be claimed here. Use Open RMA from the stock unit instead.')}
         </p>
-        {error && (
-          <p id="rma-new-claim-error" role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
-        )}
       </Form>
     </Dialog>
   );

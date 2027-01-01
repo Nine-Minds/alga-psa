@@ -840,7 +840,7 @@ export function StockUnitsManager({
                   onValueChange={(v) => setRestockLocationId(v)}
                 />
                 </FormField>
-                <FormField label={t('stockUnits.restock.quantity', 'Quantity')}>
+                <FormField required error={Number.isFinite(Number(restockQuantity)) && Number(restockQuantity) > 0 ? null : t('stockUnits.restock.quantityInvalid', 'Enter a quantity greater than zero.')} label={t('stockUnits.restock.quantity', 'Quantity')}>
                   <NumericInput
                   id="restock-quantity"
                   maxDecimals={0}
@@ -852,7 +852,7 @@ export function StockUnitsManager({
               </>
             )}
 
-            <FormField label={t('stockUnits.restock.fee', 'Restocking fee')}>
+            <FormField error={Number.isFinite(Number(restockFee)) && Number(restockFee) >= 0 ? null : t('stockUnits.restock.feeInvalid', 'Restocking fee must be a non-negative amount.')} label={t('stockUnits.restock.fee', 'Restocking fee')}>
               <CurrencyInput
               id="restock-fee"
               currencyCode={defaultCurrencyCode}
@@ -862,8 +862,8 @@ export function StockUnitsManager({
             </FormField>
 
             {/* A non-serialized fee needs a client to bill; the serialized path derives it from the unit. */}
-            {restockMode === 'quantity' && restockFee.trim() !== '' && Number(restockFee) > 0 && (
-              <FormField label={t('stockUnits.restock.feeClient', 'Bill restocking fee to')}>
+            {restockMode === 'quantity' && Number.isFinite(Number(restockFee)) && toMinorUnits(Number(restockFee), undefined, defaultCurrencyCode) > 0 && (
+              <FormField required error={restockClientId ? null : t('stockUnits.restock.chooseClient', 'Choose the client to bill the restocking fee to.')} label={t('stockUnits.restock.feeClient', 'Bill restocking fee to')}>
                 <ClientPicker
                   id="restock-client"
                   selectedClientId={restockClientId}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -139,7 +139,9 @@ export function ImportOpeningBalances({
     URL.revokeObjectURL(url);
   };
 
+  const importForm = useRef<FormHandle>(null);
   const runValidate = async () => {
+    if (!importForm.current?.check()) return;
     if (!csvText.trim()) {
       toast.error(t('import_.chooseFileFirst', 'Choose a CSV file first.'));
       return;
@@ -225,7 +227,7 @@ export function ImportOpeningBalances({
       id="import-opening-dialog"
       footer={footer}
     >
-      <Form id="import-opening-balances-form" onSubmit={() => void (runImport)()}>
+      <Form ref={importForm} error={!run.shown && run.error} id="import-opening-balances-form" onSubmit={() => void (runImport)()}>
       {run.shown && (
         <RecordsImportProgress
           idPrefix="opening-balances"
@@ -236,9 +238,6 @@ export function ImportOpeningBalances({
         />
       )}
       {!run.shown && <div className="space-y-field">
-        {run.error && (
-          <Alert variant="destructive" id="import-start-error"><AlertDescription>{run.error}</AlertDescription></Alert>
-        )}
         <p className="text-sm text-muted-foreground">
           {t('import_.intro.text', 'Stand up day-one stock from a CSV. Every row lands as a real ledger receipt tagged with the batch label — rows with a serial number become individual units, rows without become bulk quantities.')}{' '}
           {t('import_.intro.repeat', 'A product at a location is added once per batch label, and a serial number once, so the same file can be imported again safely.')}{' '}
@@ -249,7 +248,9 @@ export function ImportOpeningBalances({
         </p>
 
         <div className="flex items-end gap-block flex-wrap">
-          <FormField label={t('import_.fields.csvFile', 'CSV file')}>
+          <FormField label={t('import_.fields.csvFile', 'CSV file')} required
+            error={readError || (!csvText.trim() ? t('import_.chooseFileFirst', 'Choose a CSV file first.') : null)}
+          >
             <input
               id="import-file-input"
               ref={fileRef}
@@ -288,9 +289,6 @@ export function ImportOpeningBalances({
           </label>
         </div>
 
-        {readError && (
-          <Alert variant="destructive" id="import-read-error"><AlertDescription>{readError}</AlertDescription></Alert>
-        )}
         {contents && (
           <CsvFileFormatControls
             id="opening-balances"
@@ -312,7 +310,7 @@ export function ImportOpeningBalances({
         )}
 
         <div className="flex items-center gap-toolbar">
-          <Button id="import-validate" variant="outline" onClick={runValidate} disabled={validating || !csvText}>
+          <Button id="import-validate" variant="outline" onClick={runValidate} disabled={validating || !run.ready}>
             {validating ? t('import_.actions.validating', 'Validating…') : t('import_.actions.validate', 'Validate')}
           </Button>
           {fileName && <span className="text-xs text-muted-foreground">{fileName}</span>}

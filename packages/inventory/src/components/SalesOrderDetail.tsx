@@ -839,6 +839,9 @@ export function SalesOrderDetail({
                     />
                   </FormField>
                 )}
+                <FormField label={t('common:form.label.unit', 'Unit')} required
+                  error={selectedUnits.size ? null : t('salesOrders.selectUnit', 'Select at least one unit.')}
+                >
                 <SearchInput
                   id="so-fulfill-unit-search"
                   placeholder={t('salesOrders.fulfillDialog.searchPlaceholder', 'Search serial or MAC')}
@@ -880,6 +883,7 @@ export function SalesOrderDetail({
                     </label>
                   ))}
                 </div>
+                </FormField>
                 {hardHeldCount > 0 && (
                   <p className="text-xs text-gray-500">
                     {hardHeldCount === 1
@@ -899,7 +903,13 @@ export function SalesOrderDetail({
               </div>
             ) : (
               <div className="space-y-field">
-                <FormField label={t('common.quantity', 'Quantity')}>
+                <FormField label={t('common.quantity', 'Quantity')} required
+                  error={!Number.isInteger(Number(fulfillQty)) || Number(fulfillQty) <= 0
+                    ? t('salesOrders.qtyPositiveInteger', 'Quantity must be a positive whole number.')
+                    : Number(fulfillQty) > remainingOf(fulfillLine)
+                      ? t('salesOrders.onlyRemaining', 'Only {{remaining}} remaining on this line.', { remaining: remainingOf(fulfillLine) })
+                      : null}
+                >
                   <NumericInput
                   id="so-fulfill-quantity"
                   maxDecimals={0}
@@ -969,28 +979,36 @@ export function SalesOrderDetail({
                 {serialRows.map((row, idx) => (
                   <div key={idx} className="grid grid-cols-12 gap-2">
                     <div className="col-span-6">
-                      <Input
-                        id={`so-dropship-serial-${idx}`}
-                        placeholder={t('salesOrders.dropShipDialog.serialPlaceholder', 'Serial number')}
-                        value={row.serial_number}
-                        onChange={(e) =>
-                          setSerialRows((rows) =>
-                            rows.map((r, i) => (i === idx ? { ...r, serial_number: e.target.value } : r)),
-                          )
-                        }
-                      />
+                      <FormField label={t('salesOrders.dropShipDialog.serialPlaceholder', 'Serial number')}
+                        required={idx === 0 && !serialRows.slice(1).some(row => row.serial_number.trim())}
+                        error={idx === 0 && !serialRows.some(row => row.serial_number.trim())
+                          ? t('salesOrders.enterSerial', 'Enter at least one serial number.') : null}
+                      >
+                        <Input
+                          id={`so-dropship-serial-${idx}`}
+                          placeholder={t('salesOrders.dropShipDialog.serialPlaceholder', 'Serial number')}
+                          value={row.serial_number}
+                          onChange={(e) =>
+                            setSerialRows((rows) =>
+                              rows.map((r, i) => (i === idx ? { ...r, serial_number: e.target.value } : r)),
+                            )
+                          }
+                        />
+                      </FormField>
                     </div>
                     <div className="col-span-5">
-                      <Input
-                        id={`so-dropship-mac-${idx}`}
-                        placeholder={t('salesOrders.dropShipDialog.macPlaceholder', 'MAC (optional)')}
-                        value={row.mac_address}
-                        onChange={(e) =>
-                          setSerialRows((rows) =>
-                            rows.map((r, i) => (i === idx ? { ...r, mac_address: e.target.value } : r)),
-                          )
-                        }
-                      />
+                      <FormField label={t('salesOrders.dropShipDialog.macPlaceholder', 'MAC (optional)')}>
+                        <Input
+                          id={`so-dropship-mac-${idx}`}
+                          placeholder={t('salesOrders.dropShipDialog.macPlaceholder', 'MAC (optional)')}
+                          value={row.mac_address}
+                          onChange={(e) =>
+                            setSerialRows((rows) =>
+                              rows.map((r, i) => (i === idx ? { ...r, mac_address: e.target.value } : r)),
+                            )
+                          }
+                        />
+                      </FormField>
                     </div>
                     <div className="col-span-1">
                       <Button
@@ -1031,7 +1049,7 @@ export function SalesOrderDetail({
         onClose={() => setCreatePoLine(null)}
         title={
           createPoLine
-            ? t('salesOrders.createPoDialog.title', 'Create drop-ship PO — {{name}}', {
+            ? t('salesOrders.createPoDialog.title', 'New drop-ship PO — {{name}}', {
                 name: createPoLine.service_name || createPoLine.service_id,
               })
             : ''
@@ -1055,7 +1073,7 @@ export function SalesOrderDetail({
                 quantity: Number(createPoLine.quantity_ordered),
               })}
             </p>
-            <FormField label={t('salesOrders.createPoDialog.vendor', 'Vendor')}>
+            <FormField required error={createPoVendorId ? null : t('salesOrders.pickVendor', 'Pick the vendor that will ship this line.')} label={t('salesOrders.createPoDialog.vendor', 'Vendor')}>
               <CustomSelect
               id="so-create-dropship-po-vendor"
               placeholder={t('salesOrders.createPoDialog.vendorPlaceholder', 'Select a vendor…')}

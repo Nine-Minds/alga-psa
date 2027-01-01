@@ -542,6 +542,7 @@
       "invalidAssetRole": "Choisissez un rôle d’actif valide."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Nouveau bon de commande",
       "cancelledCannotEdit": "Ce bon de commande est annulé et ne peut pas être modifié.",
       "cancelledCannotReceive": "Ce bon de commande est annulé et ne peut pas recevoir de stock.",
       "currencyRequired": "Sélectionnez une devise avant de créer le bon de commande.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "Le modèle de lien de ce système ne peut pas être utilisé pour un dossier fournisseur."
     },
     "salesOrders": {
+    "newDialogTitle": "Nouvelle commande client",
       "clientRequired": "Sélectionnez un client avant de créer la commande client.",
       "conflict": "Cette mise à jour de la commande client est en conflit avec un enregistrement existant. Veuillez actualiser la page et réessayer.",
       "currencyRequired": "Sélectionnez une devise avant de créer la commande client.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Choisissez à la fois un fournisseur et un produit avant d'enregistrer l'offre."
     },
     "vendors": {
+    "newDialogTitle": "Nouveau fournisseur",
       "duplicateName": "Un fournisseur nommé « {{name}} » existe déjà",
       "hasOpenPurchaseOrders": "Impossible de désactiver un fournisseur ayant des bons de commande ouverts",
       "nameRequired": "Le nom du fournisseur est obligatoire",
@@ -945,7 +948,7 @@
         "productType": "Type de produit"
       },
       "noServiceTypes": "Créez un type de produit dans Facturation avant de créer un kit.",
-      "title": "Créer un kit",
+      "title": "Nouveau kit",
       "validation": {
         "costInvalid": "Le coût du kit doit être un montant valide.",
         "nameRequired": "Le nom du kit est requis.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Impossible de charger les contacts de ce client."
   },
   "locations": {
+    "newDialogTitle": "Nouvel emplacement",
     "addLocation": "Ajouter un emplacement",
     "newLocation": "Nouvel emplacement",
     "addressLabel": "Adresse (facultatif)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Impossible de créer le PO en livraison directe.",
     "createPoDialog": {
       "note": "Commande la quantité totale de la ligne ({{quantity}}) auprès du fournisseur, expédiée directement au client. Une fois que le fournisseur a expédié, utilisez « Confirmer l'expédition » pour marquer la ligne comme livrée.",
-      "title": "Créer un PO en livraison directe — {{name}}",
+      "title": "Nouveau bon de commande en livraison directe — {{name}}",
       "vendor": "Fournisseur",
       "vendorPlaceholder": "Sélectionnez un fournisseur…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Facture",
-      "createTitle": "Ajouter une facture fournisseur",
+      "createTitle": "Nouvelle facture fournisseur",
       "detailTitle": "Facture {{number}} — {{vendor}}"
     },
     "export": {

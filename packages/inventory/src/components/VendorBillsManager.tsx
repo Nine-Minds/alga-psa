@@ -442,7 +442,7 @@ export function VendorBillsManager({
       </ListCard>
 
       {/* ---- Create dialog ---- */}
-      <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog"  footer={
+      <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'New vendor bill')} id="vendor-bill-create-dialog"  footer={
           <FormActions
             id="vendor-bills-manager"
             form="vendor-bills-manager-form"
@@ -472,7 +472,7 @@ export function VendorBillsManager({
           />
           </FormField>
           {!form.po_id && (
-            <FormField label={t('vendorBills.fields.vendor', 'Vendor')}>
+            <FormField required error={form.po_id || form.vendor_id ? null : t('vendorBills.pickVendor')} label={t('vendorBills.fields.vendor', 'Vendor')}>
               <CustomSelect
               id="vendor-bill-vendor"
               placeholder={t('vendorBills.fields.vendorPlaceholder', 'Select a vendor…')}

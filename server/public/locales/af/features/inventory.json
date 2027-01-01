@@ -542,6 +542,7 @@
       "serializedUnitsExist": "Hierdie produk het eenhede met reeksnommers. Skuif die eenhede, stel dit uit diens of verwyder dit voordat u reeksnommernasporing deaktiveer."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Nuwe aankoopbestelling",
       "cancelledCannotEdit": "Hierdie aankoopbestelling is gekanselleer en kan nie gewysig word nie.",
       "cancelledCannotReceive": "Hierdie aankoopbestelling is gekanselleer. Geen voorraad kan daarteen ontvang word nie.",
       "currencyRequired": "Kies ’n geldeenheid voordat u die aankoopbestelling skep.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "Die stelsel se skakelsjabloon kan nie vir ’n verskaffersaak gebruik word nie."
     },
     "salesOrders": {
+    "newDialogTitle": "Nuwe verkoopsbestelling",
       "clientRequired": "Kies ’n kliënt voordat u die verkoopsbestelling skep.",
       "conflict": "Hierdie wysiging aan die verkoopsbestelling bots met ’n bestaande rekord. Verfris en probeer weer.",
       "currencyRequired": "Kies ’n geldeenheid voordat u die verkoopsbestelling skep.",
@@ -735,6 +737,7 @@
       "vendorAndProductRequired": "Kies ’n verskaffer en ’n produk voordat u die aanbod stoor."
     },
     "vendors": {
+    "newDialogTitle": "Nuwe verskaffer",
       "duplicateName": "’n Verskaffer met die naam “{{name}}” bestaan reeds.",
       "hasOpenPurchaseOrders": "’n Verskaffer met oop aankoopbestellings kan nie gedeaktiveer word nie.",
       "nameRequired": "Die verskaffer se naam word vereis.",
@@ -945,7 +948,7 @@
         "productType": "Produktipe"
       },
       "noServiceTypes": "Skep ’n produktipe in Rekeningadministrasie voordat u ’n stel skep.",
-      "title": "Skep stel",
+      "title": "Nuwe stel",
       "validation": {
         "costInvalid": "Die koste van die stel moet ’n geldige bedrag wees.",
         "nameRequired": "Die stel se naam word vereis.",
@@ -1119,6 +1122,7 @@
     }
   },
   "locations": {
+    "newDialogTitle": "Nuwe ligging",
     "addLocation": "Voeg ligging by",
     "newLocation": "Nuwe ligging",
     "addressLabel": "Adres (opsioneel)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Die aankoopbestelling vir regstreekse versending kon nie geskep word nie.",
     "createPoDialog": {
       "note": "Bestel die volle hoeveelheid op die reël ({{quantity}}) by die verskaffer vir regstreekse versending aan die kliënt. Kies “Bevestig versending” sodra die verskaffer die goedere versend het om die reël as uitgevoer te merk.",
-      "title": "Skep aankoopbestelling vir regstreekse versending — {{name}}",
+      "title": "Nuwe direkte afleweringsbestelling — {{name}}",
       "vendor": "Verskaffer",
       "vendorPlaceholder": "Kies ’n verskaffer…"
     },
@@ -2124,7 +2128,7 @@
     "detailPo": "Aankoopbestelling {{number}}",
     "dialog": {
       "billTitle": "Faktuur",
-      "createTitle": "Voeg verskaffersfaktuur by",
+      "createTitle": "Nuwe verskaffersfaktuur",
       "detailTitle": "Faktuur {{number}} — {{vendor}}"
     },
     "export": {

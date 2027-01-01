@@ -833,7 +833,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         id="kit-create-dialog"
         isOpen={createOpen}
         onClose={closeCreateDialog}
-        title={t('kits.create.title', { defaultValue: 'Create kit' })}
+        title={t('kits.create.title', { defaultValue: 'New kit' })}
         footer={(
           <FormActions
             id="kit-manager"

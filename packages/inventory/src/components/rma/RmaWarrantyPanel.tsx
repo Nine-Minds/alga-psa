@@ -427,41 +427,47 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
   ];
 
   const dateField = (id: string, label: string, key: 'return_by' | 'warranty_end_date', required = false) => (
-    <DatePicker
-      id={id}
-      label={label}
-      required={required}
-      clearable
-      value={fromYmd(form[key])}
-      onChange={(d: Date | undefined) => set(key, toYmd(d))}
-    />
+    <FormField label={label} required={required} error={required && !form[key] ? t('common:form.missing.enterValue') : null}
+      help={key === 'return_by' && action === 'receive_replacement' ? t('rma.warranty.returnByHint') : undefined}>
+      <DatePicker
+        id={id}
+        clearable
+        value={fromYmd(form[key])}
+        onChange={(d: Date | undefined) => set(key, toYmd(d))}
+      />
+    </FormField>
   );
 
   const vendorField = (required: boolean) => (
-    <CustomSelect
-      id="rma-warranty-vendor"
-      label={t('rma.fields.vendor', 'Vendor')}
-      required={required}
-      value={form.vendor_id}
-      placeholder={t('rma.fields.vendorPlaceholder', 'Select a vendor…')}
-      options={vendorOptions}
-      onValueChange={(v: string) => set('vendor_id', v)}
-    />
+    <FormField label={t('rma.fields.vendor', 'Vendor')} required={required} error={required && !form.vendor_id ? t('rma.pickVendor', 'Pick a vendor.') : null}>
+      <CustomSelect
+        id="rma-warranty-vendor"
+        value={form.vendor_id}
+        placeholder={t('rma.fields.vendorPlaceholder', 'Select a vendor…')}
+        options={vendorOptions}
+        onValueChange={(v: string) => set('vendor_id', v)}
+      />
+    </FormField>
   );
   const locationField = (
-    <CustomSelect
-      id="rma-warranty-location"
-      label={t('rma.fields.location', 'Location')}
-      value={form.location_id}
-      placeholder={t('rma.fields.locationPlaceholder', 'Select a location…')}
-      options={locationOptions}
-      onValueChange={(v: string) => set('location_id', v)}
-    />
+    <FormField label={t('rma.fields.location', 'Location')}>
+      <CustomSelect
+        id="rma-warranty-location"
+        value={form.location_id}
+        placeholder={t('rma.fields.locationPlaceholder', 'Select a location…')}
+        options={locationOptions}
+        onValueChange={(v: string) => set('location_id', v)}
+      />
+    </FormField>
   );
   const inboundFields = (
     <>
-      <Input id="rma-warranty-inbound-carrier" label={t('rma.warranty.fields.inboundCarrier', 'Inbound carrier')} value={form.inbound_carrier} onChange={(e) => set('inbound_carrier', e.target.value)} />
-      <Input id="rma-warranty-inbound-tracking" label={t('rma.warranty.fields.inboundTracking', 'Inbound tracking number')} value={form.inbound_tracking_number} onChange={(e) => set('inbound_tracking_number', e.target.value)} />
+      <FormField label={t('rma.warranty.fields.inboundCarrier', 'Inbound carrier')}>
+        <Input id="rma-warranty-inbound-carrier" value={form.inbound_carrier} onChange={(e) => set('inbound_carrier', e.target.value)} />
+      </FormField>
+      <FormField label={t('rma.warranty.fields.inboundTracking', 'Inbound tracking number')}>
+        <Input id="rma-warranty-inbound-tracking" value={form.inbound_tracking_number} onChange={(e) => set('inbound_tracking_number', e.target.value)} />
+      </FormField>
     </>
   );
 
@@ -472,22 +478,29 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         return (
           <>
             {vendorField(true)}
-            <Input id="rma-warranty-reference" label={t('rma.warranty.fields.vendorRef', 'Vendor RMA reference')} value={form.rma_reference} onChange={(e) => set('rma_reference', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.vendorRef', 'Vendor RMA reference')}>
+              <Input id="rma-warranty-reference" value={form.rma_reference} onChange={(e) => set('rma_reference', e.target.value)} />
+            </FormField>
             {dateField('rma-warranty-return-by', t('rma.warranty.fields.returnBy', 'Return by'), 'return_by')}
-            <TextArea id="rma-warranty-ship-to" label={t('rma.warranty.fields.returnShipTo', 'Return ship-to')} value={form.return_ship_to} onChange={(e) => set('return_ship_to', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.returnShipTo', 'Return ship-to')}>
+              <TextArea id="rma-warranty-ship-to" value={form.return_ship_to} onChange={(e) => set('return_ship_to', e.target.value)} />
+            </FormField>
           </>
         );
       case 'deny':
-        return <TextArea id="rma-warranty-denial-reason" label={t('rma.warranty.fields.denialReason', 'Denial reason')} required value={form.reason} onChange={(e) => set('reason', e.target.value)} />;
+        return <FormField label={t('rma.warranty.fields.denialReason', 'Denial reason')} required error={form.reason.trim() ? null : t('common:form.missing.enterValue')}>
+          <TextArea id="rma-warranty-denial-reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} />
+        </FormField>;
       case 'cancel':
         return (
-          <CustomSelect
-            id="rma-warranty-cancel-reason"
-            label={t('rma.warranty.fields.cancelReason', 'Reason')}
-            value={form.reason}
-            options={['cancelled', 'duplicate'].map((v) => ({ value: v, label: CLOSE_REASON_LABELS[v] }))}
-            onValueChange={(v: string) => set('reason', v)}
-          />
+          <FormField label={t('rma.warranty.fields.cancelReason', 'Reason')}>
+            <CustomSelect
+              id="rma-warranty-cancel-reason"
+              value={form.reason}
+              options={['cancelled', 'duplicate'].map((v) => ({ value: v, label: CLOSE_REASON_LABELS[v] }))}
+              onValueChange={(v: string) => set('reason', v)}
+            />
+          </FormField>
         );
       case 'mark_device_received':
         return <p className="text-sm text-gray-600">{t('rma.warranty.confirmReceived', 'Confirm the device is in the office. Its custody must be in the office.')}</p>;
@@ -495,19 +508,31 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         return (
           <>
             {vendorField(!rma.vendor_id)}
-            <Input id="rma-warranty-carrier" label={t('rma.warranty.fields.carrier', 'Carrier')} required value={form.carrier} onChange={(e) => set('carrier', e.target.value)} />
-            <Input id="rma-warranty-tracking" label={t('rma.warranty.fields.tracking', 'Tracking number')} required value={form.tracking_number} onChange={(e) => set('tracking_number', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.carrier', 'Carrier')} required error={form.carrier.trim() ? null : t('common:form.missing.enterValue')}>
+              <Input id="rma-warranty-carrier" value={form.carrier} onChange={(e) => set('carrier', e.target.value)} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.tracking', 'Tracking number')} required error={form.tracking_number.trim() ? null : t('common:form.missing.enterValue')}>
+              <Input id="rma-warranty-tracking" value={form.tracking_number} onChange={(e) => set('tracking_number', e.target.value)} />
+            </FormField>
             {dateField('rma-warranty-return-by', t('rma.warranty.fields.returnBy', 'Return by'), 'return_by', true)}
-            <Input id="rma-warranty-reference" label={t('rma.warranty.fields.vendorRef', 'Vendor RMA reference')} value={form.rma_reference} onChange={(e) => set('rma_reference', e.target.value)} />
-            <TextArea id="rma-warranty-ship-to" label={t('rma.warranty.fields.returnShipTo', 'Return ship-to')} value={form.return_ship_to} onChange={(e) => set('return_ship_to', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.vendorRef', 'Vendor RMA reference')}>
+              <Input id="rma-warranty-reference" value={form.rma_reference} onChange={(e) => set('rma_reference', e.target.value)} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.returnShipTo', 'Return ship-to')}>
+              <TextArea id="rma-warranty-ship-to" value={form.return_ship_to} onChange={(e) => set('return_ship_to', e.target.value)} />
+            </FormField>
           </>
         );
       case 'ship_dead_unit_to_vendor':
         return (
           <>
             <p className="text-sm text-gray-600">{t('rma.warranty.confirmShipDeadUnit', 'Ship the dead unit back to the vendor. The device in custody is recorded as with the vendor.')}</p>
-            <Input id="rma-warranty-carrier" label={t('rma.warranty.fields.carrier', 'Carrier')} required value={form.carrier} onChange={(e) => set('carrier', e.target.value)} />
-            <Input id="rma-warranty-tracking" label={t('rma.warranty.fields.tracking', 'Tracking number')} required value={form.tracking_number} onChange={(e) => set('tracking_number', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.carrier', 'Carrier')} required error={form.carrier.trim() ? null : t('common:form.missing.enterValue')}>
+              <Input id="rma-warranty-carrier" value={form.carrier} onChange={(e) => set('carrier', e.target.value)} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.tracking', 'Tracking number')} required error={form.tracking_number.trim() ? null : t('common:form.missing.enterValue')}>
+              <Input id="rma-warranty-tracking" value={form.tracking_number} onChange={(e) => set('tracking_number', e.target.value)} />
+            </FormField>
             {dateField('rma-warranty-return-by', t('rma.warranty.fields.returnBy', 'Return by'), 'return_by')}
           </>
         );
@@ -516,18 +541,18 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
       case 'receive_replacement':
         return (
           <>
-            <Input id="rma-warranty-replacement-serial" label={t('rma.warranty.fields.replacementSerial', 'Replacement serial')} required value={form.replacement_serial_number} onChange={(e) => set('replacement_serial_number', e.target.value)} />
-            <Input id="rma-warranty-model" label={t('rma.warranty.fields.model', 'Model')} value={form.model} onChange={(e) => set('model', e.target.value)} />
-            <Input id="rma-warranty-manufacturer" label={t('rma.warranty.fields.manufacturer', 'Manufacturer')} value={form.manufacturer} onChange={(e) => set('manufacturer', e.target.value)} />
+            <FormField label={t('rma.warranty.fields.replacementSerial', 'Replacement serial')} required error={form.replacement_serial_number.trim() ? null : t('common:form.missing.enterValue')}>
+              <Input id="rma-warranty-replacement-serial" value={form.replacement_serial_number} onChange={(e) => set('replacement_serial_number', e.target.value)} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.model', 'Model')}>
+              <Input id="rma-warranty-model" value={form.model} onChange={(e) => set('model', e.target.value)} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.manufacturer', 'Manufacturer')}>
+              <Input id="rma-warranty-manufacturer" value={form.manufacturer} onChange={(e) => set('manufacturer', e.target.value)} />
+            </FormField>
             {dateField('rma-warranty-warranty-end', t('rma.warranty.fields.warrantyEnd', 'Warranty end date'), 'warranty_end_date')}
-            {rma.rma_type === 'advance_replacement' && (
-              <div className="space-y-1">
-                {/* DatePicker's `label` is accessibility-only, so name the field visibly. */}
-                <div className="text-sm font-medium text-gray-700">{t('rma.warranty.fields.returnBy', 'Return by')}</div>
-                {dateField('rma-warranty-return-by', t('rma.warranty.fields.returnBy', 'Return by'), 'return_by')}
-                <p className="text-xs text-gray-500">{t('rma.warranty.returnByHint', 'The date the vendor needs the dead unit shipped by, counted from delivery of this replacement. Leave it as is to keep the date from approval.')}</p>
-              </div>
-            )}
+            {rma.rma_type === 'advance_replacement' &&
+              dateField('rma-warranty-return-by', t('rma.warranty.fields.returnBy', 'Return by'), 'return_by')}
             {inboundFields}
             {locationField}
           </>
@@ -544,22 +569,29 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
       case 'charge_vendor_non_return':
         return (
           <div className="grid gap-field sm:grid-cols-2">
-            <CurrencyInput id="rma-warranty-vendor-charge-amount" label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')} currencyCode={form.chargeCurrency || undefined} min={0} value={textToNumber(form.chargeAmount)} onChange={(value) => set('chargeAmount', numberToText(value))} />
-            <CurrencyPicker id="rma-warranty-vendor-charge-currency" label={t('rma.warranty.fields.vendorChargeCurrency', 'Currency')} value={form.chargeCurrency} onValueChange={(value) => set('chargeCurrency', value)} placeholder={t('rma.warranty.fields.selectCurrency', 'Select currency')} />
+            <FormField label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')}>
+              <CurrencyInput id="rma-warranty-vendor-charge-amount" currencyCode={form.chargeCurrency || undefined} min={0} value={textToNumber(form.chargeAmount)} onChange={(value) => set('chargeAmount', numberToText(value))} />
+            </FormField>
+            <FormField label={t('rma.warranty.fields.vendorChargeCurrency', 'Currency')}>
+              <CurrencyPicker id="rma-warranty-vendor-charge-currency" value={form.chargeCurrency} onValueChange={(value) => set('chargeCurrency', value)} placeholder={t('rma.warranty.fields.selectCurrency', 'Select currency')} />
+            </FormField>
             <p className="text-xs text-gray-500 sm:col-span-2">{t('rma.warranty.vendorChargeHint', 'Recording this charge closes the overdue vendor return obligation. It does not record shipment or receipt.')}</p>
           </div>
         );
       case 'return_to_client':
-        return <Input id="rma-warranty-counterparty" label={t('rma.warranty.fields.counterparty', 'Returned to')} value={form.counterparty} onChange={(e) => set('counterparty', e.target.value)} />;
+        return <FormField label={t('rma.warranty.fields.counterparty', 'Returned to')}>
+          <Input id="rma-warranty-counterparty" value={form.counterparty} onChange={(e) => set('counterparty', e.target.value)} />
+        </FormField>;
       case 'close':
         return (
-          <CustomSelect
-            id="rma-warranty-close-reason"
-            label={t('rma.warranty.fields.closeReason', 'Closed reason')}
-            value={form.reason}
-            options={['resolved', 'vendor_credited', 'cancelled', 'duplicate'].map((v) => ({ value: v, label: CLOSE_REASON_LABELS[v] }))}
-            onValueChange={(v: string) => set('reason', v)}
-          />
+          <FormField label={t('rma.warranty.fields.closeReason', 'Closed reason')}>
+            <CustomSelect
+              id="rma-warranty-close-reason"
+              value={form.reason}
+              options={['resolved', 'vendor_credited', 'cancelled', 'duplicate'].map((v) => ({ value: v, label: CLOSE_REASON_LABELS[v] }))}
+              onValueChange={(v: string) => set('reason', v)}
+            />
+          </FormField>
         );
     }
   };

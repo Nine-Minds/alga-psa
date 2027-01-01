@@ -35,7 +35,6 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data }: any)
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: ({ id, checked, onCheckedChange }: any) => <input id={id} type="checkbox" role="switch" checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} /> }));
 vi.mock('@alga-psa/ui/components/Progress', () => ({ Progress: () => null }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children, id }: any) => <div id={id}>{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
 
 import { RecordsImportClientProvider } from '@alga-psa/ui/context/RecordsImportContext';
 import { ImportOpeningBalances } from './ImportOpeningBalances';
@@ -167,11 +166,17 @@ describe('ImportOpeningBalances with a background import', () => {
       fireEvent.change(byId('import-file-input'), { target: { files: [{ name: 'stock.csv', arrayBuffer: async () => bytesOf(csv).buffer }] } });
     });
     await pick(`${HEADER}\n`);
-    expect(byId('import-read-error')).toHaveTextContent('This file is empty');
+    expect(byId('import-validate')).toBeEnabled();
+    await click('import-validate');
+    expect(screen.getByText(/This file is empty/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'CSV file' })).toHaveAttribute('data-field-link');
     await pick(`${HEADER}\nA-1,,Main\n`);
-    expect(byId('import-read-error')).toBeNull();
+    expect(screen.queryByText(/This file is empty/)).toBeNull();
     expect(byId('opening-balances-csv-uneven-rows')).toHaveTextContent('No row has as many columns');
-    expect(byId('import-validate')).toBeDisabled();
+    expect(byId('import-validate')).toBeEnabled();
+    await click('import-validate');
+    expect(screen.getByText('Choose a CSV file first.')).toBeVisible();
+    expect(actions.validateOpeningBalanceImport).not.toHaveBeenCalled();
   });
 
   it('has nothing to import when every row is bad, or the file cannot be read', async () => {
@@ -219,7 +224,7 @@ describe('ImportOpeningBalances with a background import', () => {
     await choose();
     await click('import-validate');
     await click('import-apply');
-    expect(byId('import-start-error')).toHaveTextContent('Another import is still running.');
+    expect(screen.getByText('Another import is still running.')).toBeVisible();
     expect(byId('import-apply')).toBeEnabled();
   });
 

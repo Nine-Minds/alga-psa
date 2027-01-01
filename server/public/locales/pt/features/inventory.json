@@ -542,6 +542,7 @@
       "invalidAssetRole": "Escolha uma função de ativo válida."
     },
     "purchaseOrders": {
+    "newDialogTitle": "Novo pedido de compra",
       "cancelledCannotEdit": "Este pedido de compra está cancelado e não pode ser editado.",
       "cancelledCannotReceive": "Este pedido de compra está cancelado e não pode receber estoque.",
       "currencyRequired": "Selecione uma moeda antes de criar o pedido de compra.",
@@ -628,6 +629,7 @@
       "vendorSystemTemplateInvalid": "O modelo de link desse sistema não pode ser usado para um caso de fornecedor."
     },
     "salesOrders": {
+    "newDialogTitle": "Novo pedido de venda",
       "clientRequired": "Selecione um cliente antes de criar o pedido de venda.",
       "conflict": "Esta atualização do pedido de venda está em conflito com um registro existente. Atualize a página e tente novamente.",
       "currencyRequired": "Selecione uma moeda antes de criar o pedido de venda.",
@@ -716,6 +718,7 @@
       "vendorAndProductRequired": "Escolha um fornecedor e um produto antes de salvar a oferta."
     },
     "vendors": {
+    "newDialogTitle": "Novo fornecedor",
       "duplicateName": "Já existe um fornecedor chamado \"{{name}}\"",
       "hasOpenPurchaseOrders": "Não é possível desativar um fornecedor com pedidos de compra em aberto",
       "nameRequired": "O nome do fornecedor é obrigatório",
@@ -945,7 +948,7 @@
         "productType": "Tipo de produto"
       },
       "noServiceTypes": "Crie um tipo de produto em Faturamento antes de criar um kit.",
-      "title": "Criar kit",
+      "title": "Novo kit",
       "validation": {
         "costInvalid": "O custo do kit deve ser um valor válido.",
         "nameRequired": "O nome do kit é obrigatório.",
@@ -1119,6 +1122,7 @@
     "loadContactsFailed": "Não foi possível carregar os contatos deste cliente."
   },
   "locations": {
+    "newDialogTitle": "Novo local",
     "addLocation": "Adicionar localização",
     "newLocation": "Nova localização",
     "addressLabel": "Endereço (opcional)",
@@ -1610,7 +1614,7 @@
     "createDropShipPoError": "Não foi possível criar o PO de entrega direta.",
     "createPoDialog": {
       "note": "Pede a quantidade total da linha ({{quantity}}) ao fornecedor, enviada diretamente ao cliente. Assim que o fornecedor enviar, use \"Confirmar envio\" para marcar a linha como atendida.",
-      "title": "Criar PO de entrega direta — {{name}}",
+      "title": "Novo pedido de envio direto — {{name}}",
       "vendor": "Fornecedor",
       "vendorPlaceholder": "Selecione um fornecedor…"
     },
@@ -2074,7 +2078,7 @@
     "detailPo": "PO {{number}}",
     "dialog": {
       "billTitle": "Fatura",
-      "createTitle": "Adicionar fatura de fornecedor",
+      "createTitle": "Nova fatura de fornecedor",
       "detailTitle": "Fatura {{number}} — {{vendor}}"
     },
     "export": {
