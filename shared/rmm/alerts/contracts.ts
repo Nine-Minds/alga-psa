@@ -24,6 +24,8 @@ export interface NormalizedRmmAlertEvent {
   kind: NormalizedRmmAlertEventKind;
   externalAlertId: string;
   externalDeviceId?: string | null;
+  /** When supplied, asset linking requires an exact external realm match. */
+  assetMappingRealmId?: string;
   /**
    * Stable identity of the firing condition on a device, used for dedup
    * (e.g. NinjaOne statusCode falling back to activityType). When absent the

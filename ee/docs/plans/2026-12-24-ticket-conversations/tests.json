@@ -221,7 +221,7 @@
   {
     "id": "T023",
     "description": "Test mailbox on both inbound paths: vendor reply, new colleague, duplicate delivery and files each land once in the right conversation; an automatic reply raises no attention",
-    "implemented": false,
+    "implemented": true,
     "coverage": {
       "S25": "PostgreSQL tests exercise legacy and durable publication into the intended private conversation, HTML-only Gmail content, authenticated colleagues, and exactly-once effects across redelivery and cross-path replay. Attachments and automatic mail are assigned to S26."
     },

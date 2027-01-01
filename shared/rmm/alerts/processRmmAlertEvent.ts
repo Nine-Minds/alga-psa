@@ -17,12 +17,11 @@ import { findMatchingWindow } from './windowMatcher';
 import { addAlertInternalNote, createTicketForAlert, providerLabel } from './ticketCreator';
 import { publishRmmTicketCreated } from './ticketCreatedEvent';
 import { isTicketUntouched } from './untouched';
-import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '../../lib/tickets/ticketLifecycleEvents';
-import { ticketUpdateStamp } from '../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../lib/ticketActivity';
 import { conditionTriggerDisposition } from './conditionLifecycle';
 import { buildTicketClosedPayload } from '../../lib/tickets/ticketWorkflowEventPayloads';
 
@@ -79,13 +78,16 @@ async function resolveAlertContext(knex: Knex, event: NormalizedRmmAlertEvent): 
   let mappingDefaultContactId: string | null = null;
 
   if (event.externalDeviceId) {
-    const mapping = await db.table('tenant_external_entity_mappings')
+    const assetMappings = db.table('tenant_external_entity_mappings')
       .where({
         integration_type: event.provider,
         alga_entity_type: 'asset',
         external_entity_id: event.externalDeviceId,
-      })
-      .first('alga_entity_id');
+      });
+    if (event.assetMappingRealmId !== undefined) {
+      assetMappings.where({ external_realm_id: event.assetMappingRealmId });
+    }
+    const mapping = await assetMappings.first('alga_entity_id');
     if (mapping?.alga_entity_id) {
       const asset = await db.table('assets')
         .where({ asset_id: mapping.alga_entity_id })
@@ -425,9 +427,15 @@ async function processReset(
           if (statusId) {
             const transitionBefore = await captureTicketTransitionSnapshot(trx, event.tenantId, existing.ticket_id);
             // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-            await db.table('tickets')
-              .where({ ticket_id: existing.ticket_id })
-              .update({ status_id: statusId, ...ticketStatusClockPatch(trx, statusId), ...ticketUpdateStamp(trx, null) });
+            await applyTicketPatch(trx, {
+              tenant: event.tenantId,
+              ticketId: existing.ticket_id,
+              patch: { status_id: statusId },
+              actor: { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM, userId: null },
+              source: TICKET_ACTIVITY_SOURCE.SYSTEM,
+              stampUserId: null,
+              details: { trigger: 'rmm_alert_auto_resolve' },
+            });
             await publishTicketTransitionsAfterCommit(trx, {
               tenant: event.tenantId,
               before: transitionBefore,

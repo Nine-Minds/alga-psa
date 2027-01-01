@@ -670,6 +670,7 @@
       "create": "Aanmaken",
       "update": "Bijwerken",
       "delete": "Verwijderen",
+      "create_task": "Taak aanmaken",
       "approve": "Goedkeuren"
     },
     "portfolio": {

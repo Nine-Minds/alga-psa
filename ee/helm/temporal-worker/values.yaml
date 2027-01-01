@@ -269,6 +269,10 @@ stripe:
     key: "STRIPE_SECRET_KEY"
   # Master billing tenant ID (organization tenant ID for billing operations)
   masterBillingTenantId: ""  # Should be set via override or secret
+  # Stripe account ID (acct_...) that belongs to the platform, used by tenant auto-pay. Not a secret.
+  # Required on hosted installs and wherever a platform Stripe key is configured.
+  # Must match the value on the application server.
+  platformAccountId: ""
 
 # Application configuration
 applicationUrl: ""  # Set to your application URL (e.g., https://example.com)
