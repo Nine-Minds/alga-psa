@@ -60,8 +60,8 @@
     },
     {
       "name": "timeEntry.approve",
-      "statements": 22,
-      "locks": 0
+      "statements": 23,
+      "locks": 2
     },
     {
       "name": "invoice.generate",
@@ -95,8 +95,8 @@
     }
   ],
   "totals": {
-    "statements": 502,
-    "locks": 26
+    "statements": 503,
+    "locks": 28
   },
   "denylist": [
     "^co_managed_",
