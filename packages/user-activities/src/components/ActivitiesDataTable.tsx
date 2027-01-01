@@ -283,7 +283,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       dataIndex: 'createdAt',
       kind: 'date',
       keep: 8,
-      render: (_value, record) => formatUserDate(record.createdAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+      render: (_value, record) => record.createdAt ? formatUserDate(record.createdAt, { month: 'short', day: 'numeric', year: 'numeric' }) : '',
     },
     {
       title: t('table.columns.actions', { defaultValue: 'Actions' }),

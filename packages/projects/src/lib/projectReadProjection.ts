@@ -1,6 +1,76 @@
+import type { Knex } from 'knex';
 import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
-import type { IProject } from '@alga-psa/types';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
+import type { IProject, IUserWithRoles } from '@alga-psa/types';
+import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
+import { isProjectFamilyFieldHidden } from '@alga-psa/types';
+import { projectHiddenEditFields } from '@alga-psa/co-managed/projectFieldMask';
+import ProjectModel from '../models/project';
+import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
+
+/**
+ * The one loader for project rows that leave a read surface. It decides each project from its identity columns only,
+ * groups the allowed ids by redaction set, and loads each group through `ProjectModel.getMaskedByIds`, which NULLs
+ * every hidden column in the SELECT from a fail-closed column allow-list. Denied projects are omitted, as is a project
+ * whose identity the redactions hide. A caller's own redaction hint is unioned with the kernel's, so it can only hide
+ * more. Results keep the order of `projectIds`, each with the redaction set that applied to it.
+ */
+export async function loadAuthorizedProjectProjections(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectIds: string[],
+  callerRedactions: Record<string, string[]> = {}
+): Promise<Array<{ project: IProject; redactedFields: string[] }>> {
+  const ids = Array.from(new Set(projectIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (ids.length === 0) return [];
+
+  const decisions = await authorizeProjectsByIds(trx, tenant, user, ids);
+  const groups = new Map<string, { redactedFields: string[]; ids: string[] }>();
+  for (const { project, redactedFields, allowed } of decisions) {
+    if (!allowed || !project.project_id) continue;
+    const id = project.project_id!;
+    const fields = Array.from(new Set([...redactedFields, ...(callerRedactions[id] ?? [])])).sort();
+    if (projectIdentityHidden(fields)) continue;
+    const key = JSON.stringify(fields);
+    const group = groups.get(key) ?? { redactedFields: fields, ids: [] };
+    group.ids.push(id);
+    groups.set(key, group);
+  }
+
+  const byId = new Map<string, { project: IProject; redactedFields: string[] }>();
+  for (const { ids: groupIds, redactedFields } of groups.values()) {
+    const projects = redactedFields.length
+      ? await ProjectModel.getMaskedByIds(trx, tenant, groupIds, redactedFields)
+      : await ProjectModel.getByIds(trx, tenant, groupIds);
+    const hiddenEditFields = redactedFields.length ? [...projectHiddenEditFields(redactedFields)] : [];
+    for (const masked of projects) {
+      const project = omitMaskedSourceColumns(masked, redactedFields);
+      byId.set(masked.project_id, {
+        project: hiddenEditFields.length ? { ...project, hiddenEditFields } : project,
+        redactedFields,
+      });
+    }
+  }
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * The SQL mask nulls hidden columns. A column the redactions name directly is omitted from the record, as REST
+ * omits it; derived display values stay as masked nulls so readers can tell a hidden value from an empty one.
+ */
+const DERIVED_DISPLAY_FIELDS: ReadonlySet<string> = new Set([
+  'client_name', 'contact_name', 'status_name', 'is_closed', 'assigned_to_first_name', 'assigned_to_last_name',
+]);
+
+function omitMaskedSourceColumns(masked: IProject, redactedFields: readonly string[]): IProject {
+  if (redactedFields.length === 0) return masked;
+  const projected: Record<string, unknown> = { ...masked };
+  for (const [key, value] of Object.entries(projected)) {
+    if (value == null && key !== 'project_id' && !DERIVED_DISPLAY_FIELDS.has(key) && isProjectFieldRedacted(redactedFields, key)) delete projected[key];
+  }
+  return projected as unknown as IProject;
+}
 
 export type ProjectReadDecision = {
   allowed: boolean;
@@ -54,41 +124,20 @@ export function isProjectReadFieldHidden(redactedFields: readonly string[], fiel
 }
 
 export function isProjectFieldRedacted(redactedFields: readonly string[], field: string): boolean {
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === 'projects.*' || redacted === 'project.*' ||
-    redacted === field || redacted === `projects.${field}` || redacted === `project.${field}`
-  );
+  return isProjectFamilyFieldHidden(redactedFields, 'projects', field);
 }
 
 export function isWholeProjectRedacted(redactedFields: readonly string[]): boolean {
   return redactedFields.some((field) => field === '*' || field === 'projects.*' || field === 'project.*');
 }
 
-/** Canonical singular aliases shared by child reads and child writes. */
-export function canonicalProjectChildResource(resource: string): string {
-  const aliases: Record<string, string> = {
-    statuses: 'status',
-    standard_statuses: 'standard_status',
-  };
-  return aliases[resource] ?? (resource.endsWith('ies')
-    ? `${resource.slice(0, -3)}y`
-    : resource.endsWith('s')
-      ? resource.slice(0, -1)
-      : resource);
-}
-
-/** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
+/** The alias table shared by child reads and child writes: one decision per (resource, field). */
 export function isProjectChildFieldRedacted(
   redactedFields: readonly string[],
   resource: string,
   field: string,
 ): boolean {
-  const childResource = canonicalProjectChildResource(resource);
-  const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-    candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-  );
+  return isProjectFamilyFieldHidden(redactedFields, resource, field);
 }
 
 export function assertProjectFieldsWritable(redactedFields: readonly string[], fields: readonly string[]): void {
@@ -111,17 +160,7 @@ export function assertProjectChildFieldsWritable(
   resource: string,
   fields: readonly string[],
 ): void {
-  const childResource = canonicalProjectChildResource(resource);
-  const hidden = fields.filter((field) => {
-    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
-      return isProjectChildFieldRedacted(redactedFields, resource, field);
-    }
-    const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-    return redactedFields.some((redacted) =>
-      redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-      candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-    );
-  });
+  const hidden = fields.filter((field) => isProjectChildFieldRedacted(redactedFields, resource, field));
   if (hidden.length > 0) {
     throw new Error(`Permission denied: Cannot update redacted project field${hidden.length === 1 ? '' : 's'}`);
   }

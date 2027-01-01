@@ -101,6 +101,8 @@ export interface IProject extends TenantEntity, ITaggable {
   client_name?: string;
   /** Logo of the project's client; attached per list by project list actions (D5). */
   client_logo_url?: string | null;
+  /** Effective field restrictions for project edit controls. */
+  hiddenEditFields?: string[];
   wbs_code: string;
   is_inactive: boolean;
   status: string;
@@ -146,6 +148,10 @@ export interface IProjectTask extends TenantEntity, ITaggable {
   estimated_hours: number | null;
   actual_hours: number | null;
   project_status_mapping_id: string;
+  /** The reader's authorization masks status information. */
+  status_hidden?: true;
+  /** Projected fields and collections the native editor must omit. */
+  hidden_fields?: readonly string[];
   created_at: Date;
   updated_at: Date;
   wbs_code: string;

@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch,
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { summarizeTaskCompletion, taskCompletionPercent } from '../lib/taskCompletionSummary';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -35,7 +36,7 @@ import { TaskTypeSelector } from './TaskTypeSelector';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions';
 import { highlightSearchMatch } from '../lib/searchUtils';
-import { createFallbackStatus, FALLBACK_STATUS_MAPPING_ID, partitionStatusScope } from '../lib/statusScopeUtils';
+import { createFallbackStatus, createHiddenStatus, FALLBACK_STATUS_MAPPING_ID, HIDDEN_STATUS_MAPPING_ID, partitionStatusScope } from '../lib/statusScopeUtils';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -241,7 +242,8 @@ interface PhaseGroup {
   statusGroups: { status: ProjectStatus; tasks: IProjectTask[] }[];
   totalTasks: number;
   completedTasks: number;
-  completionPercentage: number;
+  /** Null when a task's status is hidden from the reader, so progress cannot be shown. */
+  completionPercentage: number | null;
 }
 
 export default function TaskListView({
@@ -646,7 +648,7 @@ export default function TaskListView({
       // Include ALL statuses for each phase (even empty ones) to enable drag-and-drop
       const statusGroups: { status: ProjectStatus; tasks: IProjectTask[] }[] = phaseStatuses.map(status => {
         const statusTasks = phaseTasks
-          .filter(task => task.project_status_mapping_id === status.project_status_mapping_id)
+          .filter(task => !task.status_hidden && task.project_status_mapping_id === status.project_status_mapping_id)
           // Sort by order_key to match the reordering system (not wbs_code)
           .sort((a, b) => (a.order_key || '').localeCompare(b.order_key || ''));
         return { status, tasks: statusTasks };
@@ -655,18 +657,20 @@ export default function TaskListView({
       // Legacy orphans: tasks whose mapping id is outside the phase's effective
       // scope must stay visible. Append a labelled fallback group so they are
       // never silently dropped from the list.
-      const { orphanTasks } = partitionStatusScope(phaseStatuses, phaseTasks);
+      const hiddenTasks = phaseTasks.filter(task => task.status_hidden);
+      if (hiddenTasks.length > 0) {
+        statusGroups.push({ status: createHiddenStatus(t('projectDetail.statusHidden', 'Status hidden')), tasks: hiddenTasks });
+      }
+      const { orphanTasks } = partitionStatusScope(phaseStatuses, phaseTasks.filter(task => !task.status_hidden));
       if (orphanTasks.length > 0) {
         statusGroups.push({ status: createFallbackStatus(), tasks: orphanTasks });
       }
 
-      // Calculate completion stats
-      const completedTasks = phaseTasks.filter(task =>
-        closedStatusIds.has(task.project_status_mapping_id)
-      ).length;
-      const completionPercentage = phaseTasks.length > 0
-        ? Math.round((completedTasks / phaseTasks.length) * 100)
-        : 0;
+      // Completion counts only visible statuses; a hidden status makes the ratio unknown rather than 0%.
+      const completion = summarizeTaskCompletion(phaseTasks, task => closedStatusIds.has(task.project_status_mapping_id));
+      const completedTasks = completion.closed;
+      const percent = taskCompletionPercent(completion);
+      const completionPercentage = percent === null ? null : Math.round(percent);
 
       groups.push({
         phase,
@@ -678,7 +682,7 @@ export default function TaskListView({
     });
 
     return groups;
-  }, [phases, filteredTasks, statuses, statusesByPhase]);
+  }, [phases, filteredTasks, statuses, statusesByPhase, t]);
 
   // Auto-expand phases/statuses. By default we only expand the FIRST phase that
   // has tasks: rendering every phase's rows at once (each with its own assignee
@@ -967,7 +971,7 @@ export default function TaskListView({
 
   const handleStatusDragOver = useCallback((e: React.DragEvent<HTMLTableRowElement>, statusId: string, phaseId: string) => {
     // The fallback group is not a real status target; never drop into it.
-    if (statusId === FALLBACK_STATUS_MAPPING_ID) {
+    if (statusId === FALLBACK_STATUS_MAPPING_ID || statusId === HIDDEN_STATUS_MAPPING_ID) {
       e.preventDefault();
       return;
     }
@@ -1025,7 +1029,7 @@ export default function TaskListView({
     e.preventDefault();
 
     // The fallback group is not a real status target; never drop into it.
-    if (statusId === FALLBACK_STATUS_MAPPING_ID) {
+    if (statusId === FALLBACK_STATUS_MAPPING_ID || statusId === HIDDEN_STATUS_MAPPING_ID) {
       setDragOverStatus(null);
       setDropIndicatorIndex(null);
       return;
@@ -1446,12 +1450,23 @@ export default function TaskListView({
                               {/* Completion percentage */}
                               {phaseGroup.totalTasks > 0 && (
                                 <div className="text-right min-w-[80px]">
-                                  <div className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
-                                    {phaseGroup.completionPercentage}%
-                                  </div>
-                                  <div className="text-xs text-[rgb(var(--color-text-500))]">
-                                    {t('phases.completion', 'Complete')}
-                                  </div>
+                                  {phaseGroup.completionPercentage === null ? (
+                                    <div
+                                      id={`phase-completion-hidden-${phaseGroup.phase.phase_id}`}
+                                      className="text-sm font-medium text-[rgb(var(--color-text-600))]"
+                                    >
+                                      {t('projectDetail.completionHidden', 'Progress not available')}
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <div className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
+                                        {phaseGroup.completionPercentage}%
+                                      </div>
+                                      <div className="text-xs text-[rgb(var(--color-text-500))]">
+                                        {t('phases.completion', 'Complete')}
+                                      </div>
+                                    </>
+                                  )}
                                 </div>
                               )}
 
@@ -1495,7 +1510,7 @@ export default function TaskListView({
                           </div>
 
                           {/* Progress bar */}
-                          {phaseGroup.totalTasks > 0 && (
+                          {phaseGroup.totalTasks > 0 && phaseGroup.completionPercentage !== null && (
                             <div className="mt-block">
                               <ProgressBar percentage={phaseGroup.completionPercentage} />
                             </div>
@@ -1604,7 +1619,7 @@ export default function TaskListView({
                                 className={`bg-[rgb(var(--color-card))] hover:bg-[rgb(var(--color-border-50)/0.82)] group transition-colors ${
                                   isDragging ? 'opacity-50' : ''
                                 } ${showDropIndicator ? 'bg-primary-50' : ''}`}
-                                draggable={!!onTaskMove}
+                                draggable={!!onTaskMove && !task.status_hidden}
                                 onDragStart={(e) => handleDragStart(e, task)}
                                 onDragEnd={handleDragEnd}
                                 onDragOver={(e) => handleDragOver(e, statusGroup.status.project_status_mapping_id, phaseGroup.phase.phase_id, taskIndex)}
@@ -1710,8 +1725,8 @@ export default function TaskListView({
                                     case 'status': {
                                       const status = statusGroup.status;
                                       const statusColor = status.color || '#6B7280';
-                                      if (onTaskUpdate) {
-                                        const phaseStatusOptions = phaseGroup.statusGroups.map(sg => sg.status);
+                                      if (onTaskUpdate && !task.status_hidden) {
+                                        const phaseStatusOptions = statusesByPhase[phaseGroup.phase.phase_id] ?? statuses;
                                         return (
                                           <td key="status" className={`py-list-row px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <TaskStatusSelect

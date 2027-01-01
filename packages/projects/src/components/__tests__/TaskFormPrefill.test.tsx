@@ -249,6 +249,63 @@ describe('TaskForm prefillData', () => {
     expect(nameField.value).toBe('Prefilled Task');
   });
 
+  it('creates a task when the phase WBS value is redacted', async () => {
+    render(
+      <TicketIntegrationProvider value={mockCtx}>
+        <TaskForm
+          phase={{ ...phase, wbs_code: null } as unknown as IProjectPhase}
+          onClose={() => undefined}
+          onSubmit={() => undefined}
+          projectStatuses={projectStatuses}
+          users={users}
+          mode="create"
+          onPhaseChange={() => undefined}
+          inDrawer
+          prefillData={{
+            task_name: 'Masked WBS task',
+            description: '',
+            assigned_to: null,
+            due_date: null,
+            estimated_hours: 0,
+          }}
+        />
+      </TicketIntegrationProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(addTaskToPhaseMock).toHaveBeenCalled());
+    expect(addTaskToPhaseMock.mock.calls.at(-1)?.[0]).toBe('phase-1');
+    expect(addTaskToPhaseMock.mock.calls.at(-1)?.[1]).toHaveProperty('wbs_code', '');
+  });
+
+  it('submits a masked-status phase without a status ID and forwards only the projected creation response', async () => {
+    const onSubmit = vi.fn();
+    const onClose = vi.fn();
+    addTaskToPhaseMock.mockResolvedValue({
+      task_id: 'new-task', task_name: 'Combined policy task', wbs_code: null, project_status_mapping_id: null,
+    });
+    render(
+      <TicketIntegrationProvider value={mockCtx}>
+        <TaskForm
+          phase={{ ...phase, wbs_code: null } as unknown as IProjectPhase}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          projectStatuses={[]}
+          users={users}
+          mode="create"
+          onPhaseChange={() => undefined}
+          inDrawer
+          prefillData={{ task_name: 'Combined policy task', description: '', assigned_to: null, due_date: null, estimated_hours: 0 }}
+        />
+      </TicketIntegrationProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(addTaskToPhaseMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('project_status_mapping_id');
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ wbs_code: null, project_status_mapping_id: null }));
+  });
+
   it('initializes description from prefillData', () => {
     render(
       <TicketIntegrationProvider value={mockCtx}>

@@ -42,10 +42,11 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 vi.mock('@alga-psa/tickets/lib/liveUpdates', async (importOriginal) => ({ ...(await importOriginal<any>()), publishTicketUpdate: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => db, destroyAdminConnection: async () => {} }));
 
-const admit = async (db: Knex, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) => {
-  const run = (trx: Knex.Transaction) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields: [] });
-  return (db as any).isTransaction ? run(db as Knex.Transaction) : db.transaction(run);
-};
+// Hoisted: the vi.mock factories below run before module-level consts are initialised.
+const admit = vi.hoisted(() => async (db: any, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) => {
+  const run = (trx: any) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields: [] });
+  return db.isTransaction ? run(db) : db.transaction(run);
+});
 vi.mock('../../../../packages/co-managed/src/sharedWork', async (importOriginal) => ({ ...(await importOriginal<any>()), withCoManagedSharedWork: admit }));
 vi.mock('../../../../packages/co-managed/src/customerWork', async (importOriginal) => ({ ...(await importOriginal<any>()), withCoManagedCustomerTicket: admit }));
 vi.mock('../../../../packages/co-managed/src/sharedWorkIdentity', async (importOriginal) => ({ ...(await importOriginal<any>()), assertCoManagedSessionUnexpired: async () => {} }));

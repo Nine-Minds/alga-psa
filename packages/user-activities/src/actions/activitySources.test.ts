@@ -73,7 +73,7 @@ async function asked(run: (filters: ActivityFilters) => Promise<unknown>, filter
 describe('sources that know the client of an item', () => {
   const sources: Array<[string, (filters: ActivityFilters) => Promise<unknown>, string[]]> = [
     ['tickets', (filters) => fetchTicketActivities(USER, TENANT, filters), ['"tickets"."client_id"']],
-    ['project tasks', (filters) => fetchProjectActivities(USER, TENANT, filters), ['"projects"."client_id"']],
+    // Project tasks filter by client after the record-level projection (see activityAggregationMapping.test.ts).
     ['time entries', (filters) => fetchTimeEntryActivities(USER, TENANT, filters), ['"tickets"."client_id"', '"projects"."client_id"']],
     ['deal steps', (filters) => fetchOpportunityActivities(USER, TENANT, filters), ['"o"."client_id"']],
   ];
@@ -199,8 +199,6 @@ describe('what the optional columns show', () => {
   it('keeps an item without a client or a board in the list', async () => {
     const [tickets] = await asked((filters) => fetchTicketActivities(USER, TENANT, filters), {});
     expect(tickets.sql).toMatch(/left join "boards"/);
-    const [tasks] = await asked((filters) => fetchProjectActivities(USER, TENANT, filters), {});
-    expect(tasks.sql).toMatch(/left join "clients"/);
   });
 
   it('names the client of a deal step', async () => {

@@ -116,7 +116,7 @@ interface TaskFormProps {
   phase: IProjectPhase;
   phases?: IProjectPhase[];
   onClose: () => void;
-  onSubmit: (task: IProjectTask | null) => void;
+  onSubmit: (task: IProjectTask | null, reason?: 'moved') => void;
   projectStatuses: ProjectStatus[];
   defaultStatus?: ProjectStatus;
   users: IUser[];
@@ -127,7 +127,7 @@ interface TaskFormProps {
   prefillData?: TaskFormPrefillData;
   onCommentCountChange?: (taskId: string, count: number) => void;
   /** Asked before an edit is saved; resolving false keeps the form open. */
-  confirmBeforeSave?: (taskId: string, change: { start_date: Date | null; due_date: Date | null; project_status_mapping_id: string }) => Promise<boolean>;
+  confirmBeforeSave?: (taskId: string, change: Pick<Partial<IProjectTask>, 'start_date' | 'due_date' | 'project_status_mapping_id'>) => Promise<boolean>;
   printButton?: React.ReactNode;
   printableHeader?: React.ReactNode;
   printTitle?: string;
@@ -181,7 +181,11 @@ export default function TaskForm({
   // for the service a task inherits; the service field is hidden by the same screen, so nothing renders from it.
   const offersServiceCatalog = projectScreenOffers(screen, 'service_catalog');
   const frozen = (field: string) => screen.frozenFields.includes(field) || screen.readOnly;
-  const hidden = (field: string) => screen.hiddenFields.includes(field);
+  const hidden = (field: string) => screen.hiddenFields.includes(field)
+    || task?.hidden_fields?.includes(field)
+    || (field === 'project_status_mapping_id' && task?.status_hidden);
+  const writable = (field: string) => !hidden(field) && !frozen(field);
+  const checklistHidden = hidden('checklist_items');
   // Hidden fields render nothing; frozen ones render but cannot be operated (fieldset disables native controls, pointer-events covers editors/pickers).
   const fieldGate = (field: string, node: React.ReactNode): React.ReactNode =>
     hidden(field) ? null : frozen(field) ? (
@@ -243,6 +247,7 @@ export default function TaskForm({
     return saved;
   };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
+  const initialChecklistItems = useRef(checklistItems);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
   // The rows of the last checklist save, kept so a retry can tell which of its new rows were stored.
   const sentChecklistRef = useRef<typeof checklistItems>([]);
@@ -352,7 +357,6 @@ export default function TaskForm({
   // the wrapper, not the original mousedown target — so we capture that origin
   // here on mousedown and use it to gate dragstart.
   const checklistDragOriginIsHandleRef = useRef(false);
-  const [isCrossProjectMove, setIsCrossProjectMove] = useState<boolean>(false);
   const [selectedDuplicatePhaseId, setSelectedDuplicatePhaseId] = useState<string | null>(null);
   const [showDuplicateConfirm, setShowDuplicateConfirm] = useState(false); // State for duplicate dialog
   const [showDependencyConfirmation, setShowDependencyConfirmation] = useState(false);
@@ -393,11 +397,9 @@ export default function TaskForm({
   const { openDrawer, closeDrawer } = useDrawer();
   const { renderPrioritySelect, deleteTicket } = useTicketIntegration();
 
-  // A shared task can have a masked status. Leave the selection empty until the user chooses a replacement.
-  const [selectedStatusId, setSelectedStatusId] = useState<string>(
-    sharedMode && task
-      ? task.project_status_mapping_id ?? ''
-      : task?.project_status_mapping_id || defaultStatus?.project_status_mapping_id || projectStatuses[0]?.project_status_mapping_id
+  const [selectedStatusId, setSelectedStatusId] = useState<string | undefined>(
+    task ? task.project_status_mapping_id ?? undefined
+      : defaultStatus?.project_status_mapping_id ?? projectStatuses[0]?.project_status_mapping_id
   );
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -551,18 +553,13 @@ export default function TaskForm({
             }
           }
 
-          // Use checklist items and resources from the task object if they exist
-          if (task.checklist_items !== undefined) {
-            console.log('Using checklist items from task object');
-            setChecklistItems(task.checklist_items);
-          } else {
-            // Only fetch if not available on the task object
-            console.log('Fetching checklist items from API');
-            const existingChecklistItems = await projectSource.tasks.checklist(task.task_id);
-            if (isReturnedActionError(existingChecklistItems)) {
-              toast.error(getErrorMessage(existingChecklistItems));
+          if (!checklistHidden) {
+            const items = task.checklist_items ?? await projectSource.tasks.checklist(task.task_id);
+            if (isReturnedActionError(items)) {
+              toast.error(getErrorMessage(items));
             } else {
-              setChecklistItems(existingChecklistItems);
+              initialChecklistItems.current = items;
+              setChecklistItems(items);
             }
           }
 
@@ -589,7 +586,7 @@ export default function TaskForm({
       }
     };
     fetchInitialData();
-  }, [task?.task_id, sharedMode, projectSource, offersServiceCatalog]);
+  }, [task?.task_id, sharedMode, projectSource, offersServiceCatalog, checklistHidden]);
 
   useEffect(() => {
     if (sharedMode) return;
@@ -741,53 +738,11 @@ export default function TaskForm({
     // Update phase ID
     setSelectedPhaseId(phaseId);
 
-    // Find the project ID of the selected phase
-    const findProjectId = (options: TreeSelectOption<ProjectTreeTypes>[]): string | undefined => {
-      for (const opt of options) {
-        if (opt.type === 'project' && opt.children?.some(child => child.value === phaseId)) {
-          return opt.value;
-        }
-        if (opt.children) {
-          const found = findProjectId(opt.children);
-          if (found) return found;
-        }
-      }
-      return undefined;
-    };
-
-    const newProjectId = findProjectId(projectTreeOptions);
-    const currentProjectId = phase.project_id;
-    const isMovingToNewProject = Boolean(newProjectId && currentProjectId !== newProjectId);
-    setIsCrossProjectMove(isMovingToNewProject);
-
-    // Update status ID based on the following priority:
-    // 1. Status from path (if explicitly selected)
-    // 2. For same-project moves:
-    //    a. Current task's status (if valid)
-    //    b. Default status
-    //    c. First available status
-    // 3. For cross-project moves:
-    //    Let moveTaskToPhase handle status mapping
-    if (statusId) {
-      // Status explicitly selected
-      setSelectedStatusId(statusId);
-    } else if (!isCrossProjectMove) {
-      // Same project move - try to keep current status if valid
-      const currentStatusId = task?.project_status_mapping_id;
-      const currentStatusValid = currentStatusId && projectStatuses.some(s => s.project_status_mapping_id === currentStatusId);
-
-      if (currentStatusValid) {
-        setSelectedStatusId(currentStatusId);
-      } else if (defaultStatus?.project_status_mapping_id) {
-        setSelectedStatusId(defaultStatus.project_status_mapping_id);
-      } else if (projectStatuses.length > 0) {
-        setSelectedStatusId(projectStatuses[0].project_status_mapping_id);
-      }
-    } else {
-      // Cross-project move - let moveTaskToPhase handle status mapping
-      // Keep the current status ID until moveTaskToPhase determines the new one
-      setSelectedStatusId(task?.project_status_mapping_id || projectStatuses[0]?.project_status_mapping_id);
-    }
+    // An explicit destination status belongs to the selected phase. When only the phase
+    // was picked, the server resolves its effective status from the stored mapping.
+    setSelectedStatusId((phaseId !== phase.phase_id || writable('project_status_mapping_id'))
+      ? statusId ?? (phaseId === phase.phase_id ? task?.project_status_mapping_id ?? undefined : undefined)
+      : undefined);
 
     // Show move confirmation if it's a different phase
     if (phaseId !== phase.phase_id) {
@@ -800,60 +755,12 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    if (!task || !writable('phase_id') || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const recoveredTask = await recoverDescriptionSave();
-      // For cross-project moves, let moveTaskToPhase handle status mapping
-      const movedTask = recoveredTask?.phase_id === selectedPhaseId && (isCrossProjectMove || recoveredTask.project_status_mapping_id === selectedStatusId)
-        ? recoveredTask
-        : await moveTaskToPhase(
-        task.task_id,
-        selectedPhaseId,
-        isCrossProjectMove ? undefined : selectedStatusId // Only pass status ID for same-project moves
-      );
-      if (isReturnedActionError(movedTask)) {
-        toast.error(getErrorMessage(movedTask));
-        return;
-      }
-
-      if (!movedTask) throw new Error('Task move failed. Please retry.');
-      if (movedTask) {
-        // For cross-project moves, use the status mapping that moveTaskToPhase determined
-        // Update our local state to match the new status
-        if (isCrossProjectMove) {
-          setSelectedStatusId(movedTask.project_status_mapping_id);
-        }
-
-        const checklistToSave = await checklistForSave(movedTask.task_id);
-        // Update task with all fields preserved
-        const taskData: Partial<IProjectTask> = {
-          task_name: taskName,
-          ...liveDescription(),
-          assigned_to: assignedUser || null,
-          assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
-          start_date: startDate || null,
-          due_date: dueDate || null,
-          checklist_items: checklistToSave,
-          phase_id: selectedPhaseId,
-          project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
-          task_type_key: selectedTaskType
-        };
-        const updatedTask = await updateTaskWithChecklist(movedTask.task_id, taskData, ...descriptionUploads.saveArgs());
-        if (isReturnedActionError(updatedTask)) {
-          toast.error(getErrorMessage(updatedTask));
-          return;
-        }
-        if (!updatedTask) throw new Error('Task save failed. Please retry.');
-        descriptionUploads.recordSavedTask(updatedTask.task_id);
-        await descriptionUploads.reconcileSaved();
-        onSubmit(updatedTask);
-      }
-
-      toast.success(taskFormT('movedSuccess', 'Task moved successfully'));
-      onClose();
+      await saveNativeEdit(task, recoveredTask);
     } catch (error) {
       handleError(error, taskFormT('moveFailed', 'Failed to move task'));
     } finally {
@@ -985,9 +892,9 @@ export default function TaskForm({
     setHasAttemptedSubmit(true);
 
     const errors: string[] = [];
-    if (!taskName.trim()) errors.push(taskFormT('taskNameRequired', 'Task name'));
+    if (!hidden('task_name') && !taskName.trim()) errors.push(taskFormT('taskNameRequired', 'Task name'));
     const currentAgents = [...taskResources, ...tempTaskResources];
-    if (currentAgents.length > 0 && !assignedUser) {
+    if (!hidden('assigned_to') && currentAgents.length > 0 && !assignedUser) {
       toast.error(taskFormT('primaryAgentRequired', 'Primary agent is required when additional agents are assigned'));
       return;
     }
@@ -1022,6 +929,118 @@ export default function TaskForm({
     setPendingSubmit(null);
   };
 
+  const getTaskEditChanges = (task: IProjectTask) => {
+    const liveBlocks = (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent;
+    const descriptionSerialized = isTaskRichTextEmpty(liveBlocks) ? '' : serializeTaskRichTextContent(liveBlocks);
+    const loadedDescriptionSerialized = initialDescriptionSerializedRef.current
+      ?? (!(task.description_rich_text ?? task.description)
+        ? ''
+        : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
+    const baseline = initialChecklistItems.current;
+    const checklistModified = writable('checklist_items') &&
+      (checklistItems.length !== baseline.length || checklistItems.some((item, i) => {
+        const original = baseline[i];
+        return item.checklist_item_id !== original.checklist_item_id
+          || item.item_name !== original.item_name || item.completed !== original.completed;
+      }));
+
+    return computeTaskEditChanges(task, {
+      taskName,
+      descriptionSerialized,
+      loadedDescriptionSerialized,
+      statusId: selectedStatusId,
+      phaseId: selectedPhaseId,
+      assignedTo: assignedUser || null,
+      assignedTeamId,
+      estimatedHours: estimatedHours ?? 0,
+      startDate,
+      dueDate,
+      priorityId: selectedPriorityId,
+      taskTypeKey: selectedTaskType,
+      serviceId: selectedServiceId,
+      checklistItems,
+      checklistModified,
+      // Native-loaded collections are not loaded in an admitted edit; they are only sent when this form loaded them.
+      resources: resourcesLoaded && taskResources.length !== initialTaskResources.length ? taskResources : undefined,
+      tags: undefined,
+      dependencies: undefined,
+      ticketLinks: undefined,
+    });
+  };
+
+  /** True when the form holds edits other than the destination itself, which a move saves along with it. */
+  const hasEditsBesidesMove = (task: IProjectTask): boolean => {
+    const { phase_id: _phase, project_status_mapping_id: _status, ...edits } = getTaskEditChanges(task);
+    return Object.values(edits).some((value) => value !== undefined) || descriptionUploads.saveArgs().length > 0;
+  };
+
+  const saveNativeEdit = async (task: IProjectTask, recoveredTask: IProjectTask | null) => {
+    const changes = getTaskEditChanges(task);
+    const { phase_id, project_status_mapping_id, resources, ...fields } = changes;
+    const movePhase = writable('phase_id') && typeof phase_id === 'string' ? phase_id : undefined;
+    const status = writable('project_status_mapping_id') && (project_status_mapping_id || movePhase)
+      ? selectedStatusId : undefined;
+    const patch = Object.fromEntries(Object.entries(fields).filter(([field]) =>
+      writable(field) && (field !== 'description' || writable('description_rich_text')))) as Partial<IProjectTask>;
+    const uploadArgs = descriptionUploads.saveArgs();
+    if (writable('description') && writable('description_rich_text') && ('description' in patch || uploadArgs.length > 0)) {
+      Object.assign(patch, liveDescription());
+    }
+    if ('start_date' in patch) patch.start_date = startDate ?? null;
+    if ('due_date' in patch) patch.due_date = dueDate ?? null;
+
+    const guardedChanges = {
+      ...('start_date' in patch ? { start_date: patch.start_date } : {}),
+      ...('due_date' in patch ? { due_date: patch.due_date } : {}),
+      ...(status ? { project_status_mapping_id: status } : {}),
+    };
+    if (confirmBeforeSave && !(await confirmBeforeSave(task.task_id, guardedChanges))) return;
+
+    const moving = Boolean(movePhase || status);
+    let result: IProjectTask | null = task;
+
+    // Unsaved edits are saved first, in the project the reader could edit them in. A move that follows may land
+    // where some of those fields are restricted, and an edit must never be dropped after the fact. If the save
+    // fails nothing has moved and the form stays open with every edit still in it.
+    if (Object.keys(patch).length) {
+      const editPatch = { ...patch };
+      if (editPatch.checklist_items !== undefined) {
+        editPatch.checklist_items = await checklistForSave(task.task_id);
+      }
+      const updated = await updateTaskWithChecklist(task.task_id, editPatch, ...uploadArgs);
+      if (isReturnedActionError(updated)) {
+        toast.error(getErrorMessage(updated));
+        return;
+      }
+      if (!updated) throw new Error('Task save failed. Please retry.');
+      descriptionUploads.recordSavedTask(updated.task_id);
+      await descriptionUploads.reconcileSaved();
+      result = updated;
+    }
+
+    if (tempTaskResources.length > 0 && writable('resources') && !task.hidden_fields?.includes('resources')) {
+      const resourceResult = await addTaskResourcesAction(task.task_id, tempTaskResources.map(r => r.additional_user_id));
+      if (isReturnedActionError(resourceResult)) toast.error(getErrorMessage(resourceResult));
+    }
+
+    if (moving) {
+      const targetPhaseId = movePhase ?? task.phase_id;
+      const moved = recoveredTask?.phase_id === targetPhaseId && (!status || recoveredTask.project_status_mapping_id === status)
+        ? recoveredTask
+        : await moveTaskToPhase(task.task_id, targetPhaseId, status);
+      if (isReturnedActionError(moved)) {
+        // The edits above are already saved; the form stays open so the move can be retried.
+        toast.error(getErrorMessage(moved));
+        return;
+      }
+      result = moved;
+    }
+
+    if (moving) onSubmit(result, 'moved');
+    else onSubmit(result);
+    onClose();
+  };
+
   const performSubmit = async () => {
     // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
     if (screen.readOnly || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
@@ -1043,41 +1062,7 @@ export default function TaskForm({
         setConflictTask(undefined);
         setEditError(null);
 
-        const liveBlocks = (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent;
-        const descriptionSerialized = isTaskRichTextEmpty(liveBlocks) ? '' : serializeTaskRichTextContent(liveBlocks);
-        const loadedDescriptionSerialized = initialDescriptionSerializedRef.current
-          ?? (!(task.description_rich_text ?? task.description)
-            ? ''
-            : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
-        const checklistModified =
-          checklistItems.length !== (task.checklist_items?.length ?? 0) ||
-          checklistItems.some((item, i) => {
-            const original = task.checklist_items?.[i];
-            return !original || item.item_name !== original.item_name || item.completed !== original.completed;
-          });
-
-        const changes = computeTaskEditChanges(task, {
-          taskName,
-          descriptionSerialized,
-          loadedDescriptionSerialized,
-          statusId: selectedStatusId,
-          phaseId: selectedPhaseId,
-          assignedTo: finalAssignedTo,
-          assignedTeamId,
-          estimatedHours: estimatedHours ?? 0,
-          startDate,
-          dueDate,
-          priorityId: selectedPriorityId,
-          taskTypeKey: selectedTaskType,
-          serviceId: selectedServiceId,
-          checklistItems,
-          checklistModified,
-          // Native-loaded collections are not loaded in an admitted edit; they are only sent when this form loaded them.
-          resources: resourcesLoaded && taskResources.length !== initialTaskResources.length ? taskResources : undefined,
-          tags: undefined,
-          dependencies: undefined,
-          ticketLinks: undefined,
-        });
+        const changes = getTaskEditChanges(task);
 
         const signature = taskEditSignature(task.task_id, changes);
         if (editOperationRef.current?.signature !== signature) {
@@ -1107,91 +1092,15 @@ export default function TaskForm({
         return;
       }
 
-      if (mode === 'edit' && task?.task_id && confirmBeforeSave) {
-        const proceed = await confirmBeforeSave(task.task_id, {
-          start_date: startDate ?? null,
-          due_date: dueDate ?? null,
-          project_status_mapping_id: selectedStatusId,
-        });
-        if (!proceed) return;
-      }
-
       if (mode === 'edit' && task?.task_id) {
-        // Check if phase or status actually changed
-        const phaseChanged = task.phase_id !== selectedPhaseId;
-        const statusChanged = task.project_status_mapping_id !== selectedStatusId;
-
-        let taskToUpdate = task;
-
-        // Only call moveTaskToPhase if phase or status actually changed
-        if (phaseChanged || statusChanged) {
-          // Phase or status changed - handle the move
-          const movedTask = await moveTaskToPhase(
-            task.task_id,
-            selectedPhaseId,
-            isCrossProjectMove ? undefined : selectedStatusId
-          );
-          if (isReturnedActionError(movedTask)) {
-            toast.error(getErrorMessage(movedTask));
-            return;
-          }
-
-          if (movedTask) {
-            taskToUpdate = movedTask;
-            // For cross-project moves, use the status mapping that moveTaskToPhase determined
-            if (isCrossProjectMove) {
-              setSelectedStatusId(movedTask.project_status_mapping_id);
-            }
-          }
-        }
-
-        const checklistToSave = await checklistForSave(taskToUpdate.task_id);
-        // Always update the task data (whether moved or not)
-        const taskData: Partial<IProjectTask> = {
-          task_name: taskName,
-          ...liveDescription(),
-          assigned_to: finalAssignedTo,
-          assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
-          start_date: startDate || null,
-          due_date: dueDate || null,
-          priority_id: selectedPriorityId,
-          checklist_items: checklistToSave,
-          project_status_mapping_id: statusChanged ? taskToUpdate.project_status_mapping_id : task.project_status_mapping_id,
-          task_type_key: selectedTaskType,
-          order_key: task.order_key, // Always preserve the original order_key
-          service_id: selectedServiceId
-        };
-        resultTask = await updateTaskWithChecklist(taskToUpdate.task_id, taskData, ...descriptionUploads.saveArgs());
-        if (isReturnedActionError(resultTask)) {
-          toast.error(getErrorMessage(resultTask));
-          return;
-        }
-
-        if (!resultTask) throw new Error('Task save failed. Please retry.');
-        descriptionUploads.recordSavedTask(resultTask.task_id);
-
-        // Save any temporarily stored additional agents (added while task had no primary agent)
-        if (tempTaskResources.length > 0) {
-          try {
-            const resourceResult = await addTaskResourcesAction(taskToUpdate.task_id, tempTaskResources.map(r => r.additional_user_id));
-            if (isReturnedActionError(resourceResult)) {
-              toast.error(getErrorMessage(resourceResult));
-            }
-          } catch (agentError) {
-            console.error('Failed to add additional agents:', agentError);
-          }
-        }
-
-        await descriptionUploads.reconcileSaved();
-        onSubmit(resultTask);
-        onClose();
+        await saveNativeEdit(task, recoveredTask);
       } else {
         // Create mode
         const taskData = {
           task_name: taskName,
-          project_status_mapping_id: selectedStatusId,
-          wbs_code: `${phase.wbs_code}.0`,
+          ...(projectStatuses.length && selectedStatusId ? { project_status_mapping_id: selectedStatusId } : {}),
+          // The server generates the authoritative WBS code; the phase value may be redacted.
+          wbs_code: '',
           ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
@@ -1318,6 +1227,7 @@ export default function TaskForm({
             linkingFailed = true;
           }
 
+          let readableTags: typeof resultTask.tags = [];
           // Reconcile tags even when another linking step failed. Read mappings
           // on retry instead of trusting cached additions or their responses.
           let createdTags: typeof resultTask.tags = [];
@@ -1343,6 +1253,10 @@ export default function TaskForm({
                   count: pendingTags.length - createdTags.length,
                 }));
               }
+              if (createdTags.length) {
+                const tags = await findTagsByEntityId(resultTask.task_id, 'project_task');
+                if (Array.isArray(tags)) readableTags = tags;
+              }
             } catch (tagError) {
               handleError(tagError, taskFormT('linkingPartialFailure', 'Task created but failed to link some items'));
               linkingFailed = true;
@@ -1352,9 +1266,9 @@ export default function TaskForm({
           if (linkingFailed) return;
           await descriptionUploads.reconcileSaved();
           // Submit task with tags
-          onSubmit({ ...resultTask, tags: createdTags });
-          onClose();
+          onSubmit({ ...resultTask, tags: readableTags });
         }
+        onClose();
       }
     } catch (error) {
       handleError(error, taskFormT('saveFailed', 'Failed to save task'));
@@ -1416,8 +1330,8 @@ export default function TaskForm({
         ? ''
         : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
     if (currentDescriptionSerialized !== originalDescriptionSerialized) return true;
-    if (selectedPhaseId !== task.phase_id) return true;
-    if ((selectedStatusId || null) !== normalizeNullable(task.project_status_mapping_id)) return true;
+    if (writable('phase_id') && selectedPhaseId !== task.phase_id) return true;
+    if (writable('project_status_mapping_id') && (selectedStatusId || null) !== normalizeNullable(task.project_status_mapping_id)) return true;
     // Use || 0 to handle null/undefined consistently with initial state
     if ((estimatedHours ?? 0) !== (Number(task.estimated_hours) / 60 || 0)) return true;
     if (normalizeNullable(assignedUser) !== normalizeNullable(task.assigned_to)) return true;
@@ -1425,15 +1339,7 @@ export default function TaskForm({
     if (normalizeNullable(selectedPriorityId) !== normalizeNullable(task.priority_id)) return true;
     if (normalizeNullable(selectedServiceId) !== normalizeNullable(task.service_id)) return true;
 
-    // Compare checklist items - use 0 as fallback for undefined length
-    if (checklistItems.length !== (task.checklist_items?.length ?? 0)) return true;
-    for (let i = 0; i < checklistItems.length; i++) {
-      const current = checklistItems[i];
-      const original = task.checklist_items?.[i];
-      if (!original) return true;
-      if (current.item_name !== original.item_name) return true;
-      if (current.completed !== original.completed) return true;
-    }
+    if (getTaskEditChanges(task).checklist_items !== undefined) return true;
 
     // Compare resources - use initialTaskResources to compare against the loaded state
     // Only compare if resources have been loaded to avoid false positives during initial load
@@ -2133,18 +2039,18 @@ export default function TaskForm({
                     {printButton}
                   </span>
                 )}
-                {!hidden('project_status_mapping_id') && (
+                {projectStatuses.length > 0 && fieldGate('project_status_mapping_id', (
                   <TaskStatusSelect
                     id="task-status-select"
-                    value={selectedStatusId}
+                    value={selectedStatusId ?? ''}
                     statuses={projectStatuses}
                     onValueChange={setSelectedStatusId}
                     disabled={isSubmitting || frozen('project_status_mapping_id')}
                   />
-                )}
+                ))}
               </div>
             </div>
-            <TextArea
+            {!hidden('task_name') && <TextArea
               value={taskName}
               onChange={(e) => {
                 setTaskName(e.target.value);
@@ -2156,7 +2062,7 @@ export default function TaskForm({
               }`}
               rows={1}
               disabled={frozen('task_name')}
-            />
+            />}
           </div>
 
           {/* Full width Description */}
@@ -2938,13 +2844,20 @@ export default function TaskForm({
           onClose={() => {
             setShowMoveConfirmation(false);
             setSelectedPhase(phase);
+            setSelectedPhaseId(phase.phase_id);
+            setSelectedStatusId(task?.project_status_mapping_id ?? undefined);
           }}
           onConfirm={handleMoveConfirm}
           title={taskFormT('movingTitle', 'Move task')}
-          message={taskFormT('moveMessage', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"?', {
-            taskName,
-            phaseName: selectedPhase.phase_name,
-          })}
+          message={task && showMoveConfirmation && hasEditsBesidesMove(task)
+            ? taskFormT('moveMessageWithEdits', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"? Your unsaved changes will be saved first.', {
+              taskName,
+              phaseName: selectedPhase.phase_name,
+            })
+            : taskFormT('moveMessage', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"?', {
+              taskName,
+              phaseName: selectedPhase.phase_name,
+            })}
           confirmLabel={taskFormT('move', 'Move')}
           cancelLabel={t('common:actions.cancel', 'Cancel')}
         />

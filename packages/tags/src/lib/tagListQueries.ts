@@ -3,6 +3,8 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { ITag, IUserWithRoles, TaggedEntityType } from '@alga-psa/types';
 import { resolveTagReadScope } from './tagReadScope';
 import { applyUsableDefinitionScope, isTagWriteGoverned } from './tagWriteScope';
+import { hasPermissionAsync } from './authHelpers';
+import { readableProjectIdsForTags, readableProjectTaskIdsForTags } from './projectFamilyTagReadability';
 
 /**
  * Distinct tag definitions of one entity type that the user may see: the body of the
@@ -37,8 +39,11 @@ export async function loadTagsByType(
     // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
     // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
     const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
+    const isProjectFamily = entityType === 'project' || entityType === 'project_task';
+    if (isProjectFamily && (!await hasPermissionAsync(user, 'tag', 'read', trx)
+      || !await hasPermissionAsync(user, 'project', 'read', trx))) return [];
     const definitions = await scopedDb.table('tag_definitions as td')
-      .distinctOn('td.tag_text')
+      .modify((query) => { if (!isProjectFamily) query.distinctOn('td.tag_text'); })
       .select('td.*')
       .where('td.tagged_type', entityType)
       .modify((query) => {
@@ -52,8 +57,41 @@ export async function loadTagsByType(
       .orderBy('td.tag_text', 'asc')
       .orderBy('td.created_at', 'asc');
 
+    let visibleDefinitions = definitions;
+    if (isProjectFamily && definitions.length > 0) {
+      const definitionIds = definitions.map((definition: { tag_id: string }) => definition.tag_id);
+      const allMappings = scopedDb.table('tag_mappings as tm').whereIn('tm.tag_id', definitionIds);
+      const mappings = await allMappings.clone()
+        .where('tm.tagged_type', entityType)
+        .modify((query) => readScope?.applyToMappings(query, 'tm'))
+        .select<Array<{ tag_id: string; tagged_id: string }>>('tm.tag_id', 'tm.tagged_id');
+      const readableIds = entityType === 'project'
+        ? await readableProjectIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id))
+        : await readableProjectTaskIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id));
+      const visibleDefinitionIds = new Set(mappings
+        .filter((mapping) => readableIds.has(mapping.tagged_id))
+        .map((mapping) => mapping.tag_id));
+
+      // References independently qualify definitions for callers with tenant-wide tag read.
+      // A narrowed reader still needs a readable mapping, or the governed unmapped allowance.
+      const referencedDefinitionIds = new Set(readScope ? [] : await scopedDb.table('tag_references')
+        .whereIn('tag_id', definitionIds)
+        .distinct()
+        .pluck<string[]>('tag_id'));
+      const mappedDefinitionIds = new Set(seatChoices ? await allMappings.distinct().pluck<string[]>('tm.tag_id') : []);
+      const visibleTexts = new Set<string>();
+      visibleDefinitions = definitions.filter((definition: { tag_id: string; tag_text: string }) => {
+        const visible = visibleDefinitionIds.has(definition.tag_id)
+          || referencedDefinitionIds.has(definition.tag_id)
+          || (seatChoices && !mappedDefinitionIds.has(definition.tag_id));
+        if (!visible || visibleTexts.has(definition.tag_text)) return false;
+        visibleTexts.add(definition.tag_text);
+        return true;
+      });
+    }
+
     // Convert to ITag format (use definition ID as tag_id since these are unique)
-    return definitions.map((def: any) => ({
+    return visibleDefinitions.map((def: any) => ({
       tag_id: def.tag_id,
       tenant,
       board_id: def.board_id || undefined,

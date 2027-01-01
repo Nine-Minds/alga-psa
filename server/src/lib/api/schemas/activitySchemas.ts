@@ -249,8 +249,8 @@ export const activitySchema = z
     actions: z.array(activityActionSchema),
     isClosed: z.boolean().optional(),
     tenant: z.string(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
+    createdAt: z.string().nullable(),
+    updatedAt: z.string().nullable(),
   })
   .passthrough();
 

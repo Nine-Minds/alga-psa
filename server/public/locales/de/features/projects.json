@@ -190,7 +190,8 @@
     "serviceLabel": "Standard-Service (für Zeiterfassung)",
     "noService": "Kein Service",
     "servicePlaceholder": "Standard-Service auswählen",
-    "serviceHelp": "Wird für Zeiteinträge in diesem Projekt verwendet, wenn weder die Aufgabe noch ihre Phase einen Service festlegt."
+    "serviceHelp": "Wird für Zeiteinträge in diesem Projekt verwendet, wenn weder die Aufgabe noch ihre Phase einen Service festlegt.",
+    "clientChangeRequiresContactAccess": "Zum Ändern des Kunden ist Zugriff auf den Projektkontakt erforderlich."
   },
   "projectDetail": {
     "permissionDenied": "Sie haben keine Berechtigung, dieses Projekt anzuzeigen.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
     "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
     "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden.",
-    "primaryAssigneeFilter": "Nur Hauptverantwortliche"
+    "primaryAssigneeFilter": "Nur Hauptverantwortliche",
+    "statusHidden": "Status ausgeblendet",
+    "completionHidden": "Fortschritt nicht verfügbar"
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "Sie haben {{count}} Dokumente, die {{cleanupType}} wurden:",
     "documentsCleanupIntro_many": "Sie haben {{count}} Dokumente, die {{cleanupType}} wurden:",
     "ticketCleanupFailure_few": "{{count}} Tickets konnten nicht gelöscht werden",
-    "ticketCleanupFailure_many": "{{count}} Tickets konnten nicht gelöscht werden"
+    "ticketCleanupFailure_many": "{{count}} Tickets konnten nicht gelöscht werden",
+    "moveMessageWithEdits": "Möchten Sie die Aufgabe „{{taskName}}“ wirklich zur Phase „{{phaseName}}“ verschieben? Ihre nicht gespeicherten Änderungen werden zuerst gespeichert."
   },
   "taskDependencies": {
     "title": "Abhängigkeiten",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Budgetierte Stunden: {{spent}} von {{budgeted}} Stunden verbraucht",
       "budgetHoursHidden": "Budgetierte Stunden sind durch die Kundenportal-Einstellungen dieses Projekts ausgeblendet",
       "recentlyCompleted": "Kürzlich abgeschlossen: {{items}}",
-      "portalLink": "Ein Link zum Projekt im Kundenportal"
+      "portalLink": "Ein Link zum Projekt im Kundenportal",
+      "progressHidden": "Gesamtfortschritt: nicht verfügbar"
     },
     "errors": {
       "loadRecipient": "Empfängerinformationen konnten nicht geladen werden",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
-  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt",
+  "taskCompletionHidden": "Der Aufgabenfortschritt ist für dieses Projekt nicht verfügbar"
 }

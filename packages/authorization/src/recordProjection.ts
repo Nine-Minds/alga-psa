@@ -1,4 +1,4 @@
-import { EXTENSION_TABLE_BY_ASSET_TYPE } from '@alga-psa/types';
+import { EXTENSION_TABLE_BY_ASSET_TYPE, projectFamilyCollectionNames, projectFamilyFieldNames, projectFieldPathsOverlap } from '@alga-psa/types';
 
 /** A redaction entry that cannot be evaluated must fail closed. */
 export class InvalidRedactionError extends Error {
@@ -22,28 +22,11 @@ export function isReadFieldHidden(
   names: readonly string[],
   { includeAncestors = true }: { includeAncestors?: boolean } = {},
 ): boolean {
-  const overlaps = (pattern: string, source: string): boolean => {
-    const segments = pattern.split('.');
-    const sourceSegments = source.split('.');
-    // A wildcard spans zero or more whole path segments, including omitted
-    // collection indexes such as tasks.*.due_date -> tasks.0.due_date.
-    let next = Array<boolean>(sourceSegments.length + 1).fill(true);
-    for (let i = segments.length - 1; i >= 0; i--) {
-      const current = Array<boolean>(sourceSegments.length + 1).fill(false);
-      for (let j = sourceSegments.length - 1; j >= 0; j--) {
-        current[j] = segments[i] === '*'
-          ? next[j] || current[j + 1]
-          : segments[i] === sourceSegments[j] && ((includeAncestors && j + 1 === sourceSegments.length) || next[j + 1]);
-      }
-      next = current;
-    }
-    return next[0];
-  };
   return redactions.some(redaction => {
     if (typeof redaction !== 'string') throw new InvalidRedactionError();
     if (redaction === '*' || redaction === 'fields') return true;
     const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
-    return names.some(name => overlaps(path, name));
+    return names.some(name => projectFieldPathsOverlap(path, name, { includeAncestors }));
   });
 }
 
@@ -513,6 +496,20 @@ export const PROJECT_IDENTITY_ALIASES = ids(
   'project_id', 'projectId', 'projects.project_id', 'values.project_id', 'id',
   'project_number', 'projects.project_number',
 );
+export function projectIdentityHidden(redactions: readonly string[]): boolean {
+  return isRecordSuppressed(redactions.map(field =>
+    typeof field === 'string' ? field.replace(/^(?:(?:fields|values)\.)+/, '') : field
+  ), { resource: PROJECT_RESOURCE_ALIASES, identifier: PROJECT_IDENTITY_ALIASES, fields: {}, derived: {} });
+}
+
+export function projectTaskIdentityHidden(redactions: readonly string[]): boolean {
+  const fields = redactions.map(field =>
+    typeof field === 'string' ? field.replace(/^(?:(?:fields|values)\.)+/, '') : field
+  );
+  return projectIdentityHidden(fields) || isResourceHidden(fields, TASK_RESOURCE_ALIASES)
+    || isReadFieldHidden(fields, ['taskId', ...projectFamilyFieldNames('project_tasks', 'task_id')]);
+}
+
 export const TICKET_IDENTITY_ALIASES = ids(
   'ticket_id', 'tickets.ticket_id', 'values.ticket_id', 'ticket_number', 'tickets.ticket_number', 'ticket', 'ticketId',
 );
@@ -984,7 +981,8 @@ export const ASSET_NOTE_RESPONSE_SOURCE: RedactableRecordSource = {
 };
 /** Alias lists a reader's redactions are matched against, one per display name. */
 /** The whole task resource; a reader who has either hidden may not read or write the task at all. */
-export const TASK_RESOURCE_ALIASES = ['tasks', 'project_tasks'] as const;
+/** Every spelling of the task resource, from the one project alias table. */
+export const TASK_RESOURCE_ALIASES: readonly string[] = projectFamilyCollectionNames('project_tasks');
 export const TASK_NAME_ALIASES = ['task_name', 'values.task_name', 'project_tasks.task_name', ...TASK_RESOURCE_ALIASES] as const;
 export const PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
 export const PHASE_NAME_ALIASES = ['phase_name', 'values.phase_name', 'project_phases.phase_name', 'phaseName'] as const;
@@ -1183,7 +1181,8 @@ function sourceAliases(definition: ResourceDefinition, sources: readonly string[
   }))];
 }
 
-function fieldAliases(resource: ProjectableResource, field: string): readonly string[] {
+/** Canonical field paths for consumers that project records directly in SQL. */
+export function recordReadFieldAliases(resource: ProjectableResource, field: string): readonly string[] {
   const definition = DEFINITIONS[resource];
   const dependencies = Object.hasOwn(definition.fields, field) ? definition.fields[field] : [];
   return [...new Set(sourceAliases(definition, [field, ...dependencies]))];
@@ -1317,8 +1316,8 @@ function projectNestedValue(
   return Object.fromEntries(Object.entries(value).flatMap(([field, nestedValue]) => {
     const path = `${parentPath}.${field}`;
     const aliases = resource === 'service_request_submission'
-      ? [...fieldAliases(resource, path), ...recordProjectionFieldAliases(resource, `values.${path}`)]
-      : fieldAliases(resource, path);
+      ? [...recordReadFieldAliases(resource, path), ...recordProjectionFieldAliases(resource, `values.${path}`)]
+      : recordReadFieldAliases(resource, path);
     if (isReadFieldHidden(redactedFields, [path, ...aliases])) return [];
     return [[field, projectNestedValue(resource, nestedValue, path, redactedFields)]];
   }));

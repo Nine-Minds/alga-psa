@@ -1,3 +1,4 @@
+import { PROJECT_TASK_STATUS_ALIASES, projectFamilyCollectionNames, projectFamilyFieldNames } from '@alga-psa/types';
 import {
   PHASE_NAME_ALIASES,
   PROJECT_CLIENT_IDENTITY_FIELDS,
@@ -16,7 +17,10 @@ export const isCoManagedTaskResourceHidden = (redactedFields: readonly string[])
   if (typeof field !== 'string') throw new CoManagedSharedWorkError();
   return field === '*' || field === 'fields' || (CO_MANAGED_TASK_RESOURCE_ALIASES as readonly string[]).includes(field.startsWith('fields.') ? field.slice(7) : field);
 });
-export const CO_MANAGED_TASK_NAME_ALIASES = ['task_name', 'taskName', 'values.task_name', 'values.taskName', 'project_tasks.task_name', 'tasks.task_name'] as const;
+// One shared alias table names the task fields; the camel-case display names are the only local additions.
+export const CO_MANAGED_TASK_NAME_ALIASES: readonly string[] = [...new Set([
+  'taskName', 'values.taskName', 'values.task_name', ...projectFamilyFieldNames('project_tasks', 'task_name'),
+])];
 export const CO_MANAGED_PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'values.projectName', 'projects.project_name', 'project', 'project_id'] as const;
 export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = expandCoManagedPolicyAliases([
   'client_name', 'customerName', 'clientName', 'tenants.client_name', 'clients.client_name', 'organization_name',
@@ -52,6 +56,7 @@ const CO_MANAGED_TASK_FIELD_SOURCES: Record<string, readonly string[]> = {
  * Do not use this for project admission: a whole-task redaction matches these paths too. */
 export function coManagedTaskFieldAliases(field: string): readonly string[] {
   return expandCoManagedPolicyAliases([
+    ...projectFamilyFieldNames('project_tasks', field),
     ...coManagedEditFieldPaths(field),
     ...(Object.hasOwn(CO_MANAGED_TASK_FIELD_SOURCES, field) ? CO_MANAGED_TASK_FIELD_SOURCES[field] : []),
     ...(Object.hasOwn(CO_MANAGED_AUDIT_DERIVED_ALIASES, field) ? CO_MANAGED_AUDIT_DERIVED_ALIASES[field] : []),
@@ -73,8 +78,7 @@ export function isCoManagedProjectOrganizationNameHidden(redactedFields: readonl
 /** Canonical sources for task fields, shared by read projection and write admission.
  * Status is derived from a mapping and either a custom or standard status. */
 const TASK_FIELD_DERIVED_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  project_status_mapping_id: ['status', 'selectedStatus', 'status_id', 'status_name', 'custom_name', 'standard_status_id',
-    'project_status_mappings', 'statuses', 'standard_statuses'],
+  project_status_mapping_id: PROJECT_TASK_STATUS_ALIASES,
 };
 export function coManagedEditFieldPaths(field: string): string[] {
   return [field, `values.${field}`, `tasks.${field}`, `project_tasks.${field}`,
@@ -83,7 +87,7 @@ export function coManagedEditFieldPaths(field: string): string[] {
 /** Reader aliases for stored values whose source is represented by a derived display field. */
 export const CO_MANAGED_STORED_FIELD_ALIASES: Record<string, readonly string[]> = {
   msp_assignee: CO_MANAGED_ASSIGNEE_NAME_ALIASES,
-  project_status_mapping_id: ['status', 'status_name', 'status_id', 'selectedStatus', 'statuses', 'standard_statuses', 'custom_name', 'project_status_mappings'],
+  project_status_mapping_id: PROJECT_TASK_STATUS_ALIASES,
 };
 
 export const CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES = CO_MANAGED_ORGANIZATION_NAME_ALIASES;
@@ -156,8 +160,8 @@ export const CO_MANAGED_PHASE_FIELD_SOURCE: CoManagedFieldSource = {
   identifier: ['phase_id', 'phaseId', 'project_phases.phase_id', ...PROJECT_REFERENCE_ALIASES],
 };
 export const CO_MANAGED_TASK_FIELD_SOURCE: CoManagedFieldSource = {
-  resource: ['tasks', 'project_tasks'], title: CO_MANAGED_TASK_NAME_ALIASES, description: ['description', 'values.description', 'project_tasks.description', 'tasks.description'],
-  identifier: ['task_id', 'taskId', 'project_tasks.task_id', 'tasks.task_id', ...PROJECT_REFERENCE_ALIASES],
+  resource: projectFamilyCollectionNames('project_tasks'), title: CO_MANAGED_TASK_NAME_ALIASES, description: projectFamilyFieldNames('project_tasks', 'description'),
+  identifier: ['taskId', ...projectFamilyFieldNames('project_tasks', 'task_id'), ...PROJECT_REFERENCE_ALIASES],
 };
 
 /**

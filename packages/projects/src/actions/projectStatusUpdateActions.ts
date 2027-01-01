@@ -4,12 +4,13 @@ import Handlebars from 'handlebars';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
-import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
-import { isProjectReadFieldHidden, projectAuthorizedRecord } from '../lib/projectReadProjection';
+import { assertProjectMutationAllowed } from '../lib/projectReadAuthorization';
+import { isProjectReadFieldHidden, loadAuthorizedProjectProjections } from '../lib/projectReadProjection';
+import { fetchProjectMetrics, fetchRecentlyCompleted } from '../lib/projectStatusUpdateRead';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { isValidEmail } from '@alga-psa/core';
 import logger from '@alga-psa/core/logger';
 import { StaticTemplateProcessor, TenantEmailService, resolveTenantCompanyName } from '@alga-psa/email';
@@ -27,9 +28,6 @@ import {
 } from '@alga-psa/types';
 
 const TEMPLATE_NAME = 'project-status-update';
-/** How far back "recently completed" reaches, and how many entries it carries. */
-const RECENT_WINDOW_DAYS = 30;
-const RECENT_ITEM_LIMIT = 8;
 
 export type ProjectStatusUpdateActionError = ActionMessageError | ActionPermissionError;
 
@@ -47,7 +45,8 @@ export interface ProjectStatusUpdateRecipient {
   showBudgetHours: boolean;
   showPhases: boolean;
   showTasks: boolean;
-  taskCompletionPercent: number;
+  /** Null when the reader's restrictions keep the ratio from being shown. */
+  taskCompletionPercent: number | null;
   tasksClosed: number;
   tasksTotal: number;
   budgetedHours?: number;
@@ -106,59 +105,51 @@ async function resolveProjectPortalUrl(knex: Knex, tenant: string, projectId: st
   return `${getBaseUrl()}${path}?tenant=${buildTenantPortalSlug(tenant)}`;
 }
 
-async function fetchProjectRow(knex: Knex, tenant: string, projectId: string): Promise<ProjectRow | undefined> {
-  const scopedDb = tenantDb(knex, tenant);
-  const query = scopedDb.table('projects as p').select(
-    'p.project_id',
-    'p.project_name',
-    'p.project_number',
-    'p.client_id',
-    'p.assigned_to',
-    'p.contact_name_id',
-    'p.budgeted_hours',
-    'p.client_portal_config',
-    'c.client_name',
-    'ct.full_name as contact_full_name',
-    'ct.email as contact_email',
-    'dcl.email as client_location_email',
-  );
-  scopedDb.tenantJoin(query, 'clients as c', 'p.client_id', 'c.client_id', { type: 'left' });
-  scopedDb.tenantJoin(query, 'contacts as ct', 'p.contact_name_id', 'ct.contact_name_id', { type: 'left' });
-  scopedDb.tenantJoin(query, 'client_locations as dcl', 'p.client_id', 'dcl.client_id', {
-    type: 'left',
-    on(join) {
-      join
-        .andOn('dcl.is_default', '=', knex.raw('true'))
-        .andOn('dcl.is_active', '=', knex.raw('true'));
-    },
-  });
-
-  return query.where('p.project_id', projectId).first() as Promise<ProjectRow | undefined>;
-}
-
+/**
+ * The project as this reader may see it, through the shared masked loader: a hidden column never leaves the
+ * database, so the contact and default client location are looked up only from the identifiers that survived.
+ */
 async function readStatusUpdateProject(knex: Knex, tenant: string, user: IUserWithRoles, projectId: string) {
-  const row = await fetchProjectRow(knex, tenant, projectId);
-  if (!row) return { kind: 'error', error: actionError('Project not found', 'projects:errors.project.notFound') } as const;
+  const [authorized] = await withTransaction(knex, (trx) =>
+    loadAuthorizedProjectProjections(trx, tenant, user, [projectId]));
+  if (!authorized) return { kind: 'error', error: actionError('Project not found', 'projects:errors.project.notFound') } as const;
 
-  const authorize = await createProjectReadAuthorizer(knex, tenant, user);
-  const decision = await authorize(row);
-  const project = projectAuthorizedRecord(row, decision);
-  if (!project) {
-    return { kind: 'error', error: permissionError('Permission denied: Cannot read project', 'projects:errors.permissions.readProject') } as const;
-  }
+  const { project: masked, redactedFields } = authorized;
+  const scopedDb = tenantDb(knex, tenant);
+  const [contact, location] = await Promise.all([
+    masked.contact_name_id
+      ? scopedDb.table('contacts').where({ contact_name_id: masked.contact_name_id }).first('full_name', 'email')
+      : undefined,
+    masked.client_id
+      ? scopedDb.table('client_locations').where({ client_id: masked.client_id, is_default: true, is_active: true }).first('email')
+      : undefined,
+  ]);
+  const project: ProjectRow = {
+    project_id: masked.project_id,
+    project_name: masked.project_name,
+    project_number: masked.project_number ?? null,
+    client_id: masked.client_id,
+    assigned_to: masked.assigned_to ?? null,
+    budgeted_hours: masked.budgeted_hours ?? null,
+    client_portal_config: masked.client_portal_config ?? null,
+    client_name: masked.client_name ?? null,
+    contact_full_name: (contact as { full_name?: string | null } | undefined)?.full_name ?? null,
+    contact_email: (contact as { email?: string | null } | undefined)?.email ?? null,
+    client_location_email: (location as { email?: string | null } | undefined)?.email ?? null,
+  };
 
   const config = portalConfig(project);
-  const budgetVisible = !isProjectReadFieldHidden(decision.redactedFields, 'budgeted_hours');
+  const budgetVisible = !isProjectReadFieldHidden(redactedFields, 'budgeted_hours');
   return {
     kind: 'ok',
     project,
-    row,
+    redactedFields,
     budgetVisible,
     config: {
       ...config,
       show_budget_hours: config.show_budget_hours && budgetVisible,
-      show_phases: config.show_phases && !isRecordFieldHidden('phase', 'phase_name', decision.redactedFields),
-      show_tasks: config.show_tasks && !isRecordFieldHidden('task', 'task_name', decision.redactedFields),
+      show_phases: config.show_phases && !isRecordFieldHidden('phase', 'phase_name', redactedFields),
+      show_tasks: config.show_tasks && !isRecordFieldHidden('task', 'task_name', redactedFields),
     },
   } as const;
 }
@@ -198,127 +189,6 @@ function portalConfig(project: ProjectRow): IClientPortalConfig {
  */
 async function fetchSenderCompanyName(knex: Knex, tenant: string): Promise<string> {
   return (await resolveTenantCompanyName(knex, tenant)) || 'Your Company';
-}
-
-/** Task and hour metrics, mirroring calculateProjectCompletion's queries. */
-async function fetchProjectMetrics(knex: Knex, tenant: string, project: ProjectRow) {
-  const scopedDb = tenantDb(knex, tenant);
-
-  const taskQuery = scopedDb.table('project_tasks as t');
-  scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-  scopedDb.tenantJoin(
-    taskQuery,
-    'project_status_mappings as psm',
-    't.project_status_mapping_id',
-    'psm.project_status_mapping_id',
-    { type: 'left' },
-  );
-  scopedDb.tenantJoin(taskQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  scopedDb.tenantJoin(taskQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', {
-    type: 'left',
-  });
-
-  const timeQuery = scopedDb.table('time_entries as te');
-  scopedDb.tenantJoin(timeQuery, 'project_tasks as t', 'te.work_item_id', 't.task_id', {
-    on(join) {
-      join.andOn('te.work_item_type', '=', knex.raw("'project_task'"));
-    },
-  });
-  scopedDb.tenantJoin(timeQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-
-  const [taskRow, timeRow] = await Promise.all([
-    taskQuery
-      .where('ph.project_id', project.project_id)
-      .select(
-        knex.raw('COUNT(*)::int as total_tasks'),
-        knex.raw('SUM(CASE WHEN COALESCE(s.is_closed, ss.is_closed, false) THEN 1 ELSE 0 END)::int as closed_tasks'),
-      )
-      .first(),
-    timeQuery
-      .where('ph.project_id', project.project_id)
-      .select(knex.raw('COALESCE(SUM(te.billable_duration), 0) as spent_minutes'))
-      .first(),
-  ]);
-
-  const tasksTotal = Number((taskRow as any)?.total_tasks ?? 0) || 0;
-  const tasksClosed = Number((taskRow as any)?.closed_tasks ?? 0) || 0;
-  const budgetedHours = (Number(project.budgeted_hours ?? 0) || 0) / 60;
-  const spentHours = (Number((timeRow as any)?.spent_minutes ?? 0) || 0) / 60;
-
-  return {
-    tasksTotal,
-    tasksClosed,
-    taskCompletionPercent: tasksTotal > 0 ? Math.round((tasksClosed / tasksTotal) * 100) : 0,
-    budgetedHours,
-    spentHours,
-    budgetPercent: budgetedHours > 0 ? Math.min(100, Math.round((spentHours / budgetedHours) * 100)) : null,
-  };
-}
-
-/**
- * Recently finished work the client is already allowed to see. Phases and tasks
- * are each gated on the portal config, so a project that hides its task list
- * never ships task names out by email.
- */
-async function fetchRecentlyCompleted(
-  knex: Knex,
-  tenant: string,
-  project: ProjectRow,
-  config: IClientPortalConfig,
-  locale: string,
-): Promise<string[]> {
-  const scopedDb = tenantDb(knex, tenant);
-  const since = knex.raw(`NOW() - INTERVAL '${RECENT_WINDOW_DAYS} days'`);
-  const entries: Array<{ name: string; completedAt: Date | string }> = [];
-
-  if (config.show_phases) {
-    const phases = await scopedDb.table('project_phases')
-      .where({ project_id: project.project_id })
-      .whereNotNull('completed_at')
-      .where('completed_at', '>=', since)
-      .select('phase_name', 'completed_at')
-      .orderBy('completed_at', 'desc')
-      .limit(RECENT_ITEM_LIMIT);
-    for (const row of phases as any[]) {
-      entries.push({ name: row.phase_name, completedAt: row.completed_at });
-    }
-  }
-
-  if (config.show_tasks) {
-    const taskQuery = scopedDb.table('project_tasks as t');
-    scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-    scopedDb.tenantJoin(
-      taskQuery,
-      'project_status_mappings as psm',
-      't.project_status_mapping_id',
-      'psm.project_status_mapping_id',
-      { type: 'left' },
-    );
-    scopedDb.tenantJoin(taskQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-    scopedDb.tenantJoin(taskQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', {
-      type: 'left',
-    });
-
-    const tasks = await taskQuery
-      .where('ph.project_id', project.project_id)
-      .whereRaw('COALESCE(s.is_closed, ss.is_closed, false)')
-      .where('t.updated_at', '>=', since)
-      .select('t.task_name', 't.updated_at')
-      .orderBy('t.updated_at', 'desc')
-      .limit(RECENT_ITEM_LIMIT);
-    for (const row of tasks as any[]) {
-      entries.push({ name: row.task_name, completedAt: row.updated_at });
-    }
-  }
-
-  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-  return entries
-    .sort((left, right) => new Date(right.completedAt).getTime() - new Date(left.completedAt).getTime())
-    .slice(0, RECENT_ITEM_LIMIT)
-    .map((entry) => {
-      const date = new Date(entry.completedAt);
-      return Number.isNaN(date.getTime()) ? entry.name : `${entry.name} — ${formatter.format(date)}`;
-    });
 }
 
 interface StatusUpdateTemplate {
@@ -368,15 +238,15 @@ export const getProjectStatusUpdateRecipient = withAuth(
 
     const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
     if (read.kind === 'error') return read.error;
-    const { project, config, budgetVisible } = read;
+    const { project, config, budgetVisible, redactedFields } = read;
     const { recipientEmail, recipientName, recipientSource } = resolveRecipient(project);
     const locale = recipientEmail
       ? await resolveEmailLocale(tenant, { email: recipientEmail, userType: 'client', clientId: project.client_id })
       : 'en';
 
     const [metrics, recentlyCompleted, portalUrl, companyName] = await Promise.all([
-      fetchProjectMetrics(knex, tenant, project),
-      fetchRecentlyCompleted(knex, tenant, project, config, locale),
+      fetchProjectMetrics(knex, tenant, project, redactedFields),
+      fetchRecentlyCompleted(knex, tenant, project, config, locale, redactedFields),
       resolveProjectPortalUrl(knex, tenant, projectId),
       fetchSenderCompanyName(knex, tenant),
     ]);
@@ -425,9 +295,10 @@ export const sendProjectStatusUpdate = withAuth(
 
     const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
     if (read.kind === 'error') return read.error;
-    const { project, row, config } = read;
-    const authorizeUpdate = await createProjectReadAuthorizer(knex, tenant, user as IUserWithRoles, 'update');
-    if (!(await authorizeUpdate(row)).allowed) {
+    const { project, config, redactedFields } = read;
+    try {
+      await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'update');
+    } catch {
       return permissionError('Permission denied: Cannot update project', 'projects:errors.permissions.updateProject');
     }
 
@@ -446,8 +317,8 @@ export const sendProjectStatusUpdate = withAuth(
     });
 
     const [metrics, recentlyCompleted, portalUrl, template, companyName] = await Promise.all([
-      fetchProjectMetrics(knex, tenant, project),
-      fetchRecentlyCompleted(knex, tenant, project, config, locale),
+      fetchProjectMetrics(knex, tenant, project, redactedFields),
+      fetchRecentlyCompleted(knex, tenant, project, config, locale, redactedFields),
       resolveProjectPortalUrl(knex, tenant, projectId),
       getStatusUpdateTemplate(knex, tenant, locale),
       fetchSenderCompanyName(knex, tenant),
@@ -468,8 +339,8 @@ export const sendProjectStatusUpdate = withAuth(
       },
       client: { name: project.client_name || '' },
       progress: {
-        percent: `${metrics.taskCompletionPercent}%`,
-        tasks: `${metrics.tasksClosed} / ${metrics.tasksTotal}`,
+        percent: metrics.taskCompletionPercent === null ? '—' : `${metrics.taskCompletionPercent}%`,
+        tasks: metrics.taskCompletionPercent === null ? '—' : `${metrics.tasksClosed} / ${metrics.tasksTotal}`,
       },
       // Budget hours are internal unless the project explicitly publishes them
       // to the client portal.

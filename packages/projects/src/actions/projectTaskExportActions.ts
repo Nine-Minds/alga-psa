@@ -4,10 +4,13 @@ import type { ITag, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
-import { readProjectRecord } from '../lib/projectReadAuthorization';
+import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
+import { loadAuthorizedProjectProjections } from '../lib/projectReadProjection';
+import { loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
+import { loadAuthorizedProjectTasks, projectTaskHiddenFields } from '../lib/projectTaskReadProjection';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
+import { isProjectFamilyFieldHidden } from '@alga-psa/types';
 import { Knex } from 'knex';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
@@ -39,6 +42,26 @@ const CSV_FIELDS = [
   'created_at',
   'updated_at',
 ] as const;
+
+/** The masked task fields each CSV column is derived from; a column is blank when any of them is hidden. */
+const CSV_SOURCE_FIELDS: Record<string, readonly string[]> = {
+  task_name: ['task_name'],
+  description: ['description', 'description_rich_text'],
+  status: ['project_status_mapping_id', 'status_name'],
+  is_closed: ['project_status_mapping_id', 'is_closed'],
+  task_type: ['task_type_key'],
+  priority: ['priority_id', 'priority_name'],
+  assigned_to: ['assigned_to'],
+  assigned_team: ['assigned_team_id'],
+  start_date: ['start_date'],
+  due_date: ['due_date'],
+  estimated_hours: ['estimated_hours'],
+  actual_hours: ['actual_hours'],
+  checklist_progress: ['checklist_items'],
+  tags: ['tags'],
+  created_at: ['created_at'],
+  updated_at: ['updated_at'],
+};
 
 const CSV_HEADERS: Record<string, string> = {
   task_name: 'Task Name',
@@ -112,14 +135,16 @@ interface TaskRow {
   priority_id: string | null;
   task_type_key: string;
   tenant: string;
+  // Derived display values from the masked task projection: null when the reader's restrictions hide them.
+  assigned_to_name: string | null;
+  status_name: string | null;
+  is_closed: boolean | null;
+  priority_name: string | null;
 }
 
 interface NameLookups {
-  users: Record<string, string>;
   teams: Record<string, string>;
   phases: Record<string, string>;
-  statuses: Record<string, { name: string; is_closed: boolean }>;
-  priorities: Record<string, string>;
   taskTypes: Record<string, string>;
 }
 
@@ -178,19 +203,14 @@ function taskToRow(
   taskTags: Record<string, ITag[]>,
   checklistCounts: Record<string, ChecklistCounts>,
 ): Record<string, string> {
-  const assignedToName = task.assigned_to
-    ? lookups.users[task.assigned_to] || ''
-    : '';
+  const assignedToName = task.assigned_to_name?.trim() ? task.assigned_to_name : '';
   const assignedTeamName = task.assigned_team_id
     ? lookups.teams[task.assigned_team_id] || ''
     : '';
   const phaseName = lookups.phases[task.phase_id] || '';
-  const statusInfo = lookups.statuses[task.project_status_mapping_id];
-  const statusName = statusInfo?.name || '';
-  const isClosed = statusInfo?.is_closed ? 'Yes' : 'No';
-  const priorityName = task.priority_id
-    ? lookups.priorities[task.priority_id] || ''
-    : '';
+  const statusName = task.status_name || '';
+  const isClosed = task.is_closed ? 'Yes' : 'No';
+  const priorityName = task.priority_name || '';
 
   const tags = (taskTags[task.task_id] || []).map(t => t.tag_text).join(', ');
 
@@ -228,45 +248,24 @@ async function resolveNameLookups(
   trx: Knex.Transaction,
   tenant: string,
   tasks: TaskRow[],
+  projectId: string,
+  redactedFields: string[],
 ): Promise<NameLookups> {
-  const userIds = new Set<string>();
   const teamIds = new Set<string>();
   const phaseIds = new Set<string>();
-  const statusMappingIds = new Set<string>();
-  const priorityIds = new Set<string>();
 
   for (const t of tasks) {
-    if (t.assigned_to) userIds.add(t.assigned_to);
     if (t.assigned_team_id) teamIds.add(t.assigned_team_id);
     phaseIds.add(t.phase_id);
-    statusMappingIds.add(t.project_status_mapping_id);
-    if (t.priority_id) priorityIds.add(t.priority_id);
   }
 
   const lookups: NameLookups = {
-    users: {},
     teams: {},
     phases: {},
-    statuses: {},
-    priorities: {},
     taskTypes: {},
   };
 
   const promises: Promise<void>[] = [];
-
-  // Resolve user names
-  if (userIds.size > 0) {
-    promises.push(
-      tenantScopedTable(trx, 'users', tenant)
-        .select('user_id', trx.raw("CONCAT(first_name, ' ', last_name) as full_name"))
-        .whereIn('user_id', Array.from(userIds))
-        .then((users: Array<{ user_id: string; full_name?: string | null }>) => {
-          for (const u of users) {
-            lookups.users[u.user_id] = u.full_name || '';
-          }
-        })
-    );
-  }
 
   // Resolve team names
   if (teamIds.size > 0) {
@@ -282,57 +281,14 @@ async function resolveNameLookups(
     );
   }
 
-  // Resolve phase names
+  // Phase names come from the masked phase loader; a hidden name is never selected.
   if (phaseIds.size > 0) {
     promises.push(
-      tenantScopedTable(trx, 'project_phases', tenant)
-        .select('phase_id', 'phase_name')
-        .whereIn('phase_id', Array.from(phaseIds))
-        .then((phases: Array<{ phase_id: string; phase_name?: string | null }>) => {
-          for (const p of phases) {
-            lookups.phases[p.phase_id] = p.phase_name || '';
-          }
-        })
-    );
-  }
-
-  // Resolve status names via project_status_mappings
-  if (statusMappingIds.size > 0) {
-    const db = tenantDb(trx, tenant);
-    const statusMappingsQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant)
-      .whereIn('psm.project_status_mapping_id', Array.from(statusMappingIds))
-      .select(
-        'psm.project_status_mapping_id',
-        trx.raw("COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as status_name"),
-        trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed'),
-      );
-    db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-    db.tenantJoin(statusMappingsQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-
-    promises.push(
-      statusMappingsQuery
-        .then((rows: Array<{ project_status_mapping_id: string; status_name?: string | null; is_closed?: boolean | null }>) => {
-          for (const r of rows) {
-            lookups.statuses[r.project_status_mapping_id] = {
-              name: r.status_name || '',
-              is_closed: Boolean(r.is_closed),
-            };
-          }
-        })
-    );
-  }
-
-  // Resolve priority names
-  if (priorityIds.size > 0) {
-    promises.push(
-      tenantScopedTable(trx, 'priorities', tenant)
-        .select('priority_id', 'priority_name')
-        .whereIn('priority_id', Array.from(priorityIds))
-        .then((priorities: Array<{ priority_id: string; priority_name?: string | null }>) => {
-          for (const p of priorities) {
-            lookups.priorities[p.priority_id] = p.priority_name || '';
-          }
-        })
+      loadAuthorizedProjectPhases(trx, tenant, projectId, redactedFields).then((phases) => {
+        for (const p of phases) {
+          if (phaseIds.has(p.phase_id)) lookups.phases[p.phase_id] = p.phase_name || '';
+        }
+      })
     );
   }
 
@@ -379,27 +335,18 @@ export const exportProjectTasksToCSV = withAuth(async (
       }
 
       // project:read is tenant-wide; the export dumps one project's tasks, so the
-      // caller also has to be allowed to read that specific project record.
-      const { decision } = await readProjectRecord(trx, tenant, _user as IUserWithRoles, projectId);
+      // caller also has to be allowed to read that specific project record. Tasks are read through the
+      // shared masked loader: a hidden column is never selected, so it cannot reach the file.
+      const [authorized] = await loadAuthorizedProjectProjections(trx, tenant, _user as IUserWithRoles, [projectId]);
+      if (!authorized) throw new Error('Permission denied: Cannot read project');
 
       let tasks: TaskRow[];
 
       if (taskIds && taskIds.length > 0) {
-        // Export only the explicitly selected tasks, scoped to this project's phases
-        const projectPhases = await tenantScopedTable(trx, 'project_phases', tenant)
-          .where({ project_id: projectId })
-          .select('phase_id') as PhaseIdRow[];
-
-        const projectPhaseIds = projectPhases.map(p => p.phase_id);
-        if (projectPhaseIds.length === 0) {
-          return { csv: '', count: 0 };
-        }
-
-        tasks = await tenantScopedTable(trx, 'project_tasks', tenant)
-          .whereIn('task_id', taskIds)
-          .whereIn('phase_id', projectPhaseIds)
-          .orderBy(['phase_id', 'order_key'])
-          .limit(MAX_EXPORT_ROWS) as TaskRow[];
+        // Export only the explicitly selected tasks, scoped to this project
+        tasks = await loadAuthorizedProjectTasks(
+          trx, tenant, projectId, authorized.redactedFields, taskIds, undefined, { limit: MAX_EXPORT_ROWS },
+        ) as unknown as TaskRow[];
       } else {
         // Get phases for this project, filtered to selected ones
         const phases = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -407,16 +354,16 @@ export const exportProjectTasksToCSV = withAuth(async (
           .whereIn('phase_id', selectedPhaseIds)
           .select('phase_id') as PhaseIdRow[];
 
-        const phaseIds = phases.map(p => p.phase_id);
-        if (phaseIds.length === 0) {
+        const phaseIds = new Set(phases.map(p => p.phase_id));
+        if (phaseIds.size === 0) {
           return { csv: '', count: 0 };
         }
 
-        // Get all tasks for selected phases
-        tasks = await tenantScopedTable(trx, 'project_tasks', tenant)
-          .whereIn('phase_id', phaseIds)
-          .orderBy(['phase_id', 'order_key'])
-          .limit(MAX_EXPORT_ROWS) as TaskRow[];
+        // The phase filter and the row cap are applied in SQL, before any task is read.
+        tasks = await loadAuthorizedProjectTasks(
+          trx, tenant, projectId, authorized.redactedFields, undefined, undefined,
+          { phaseIds: [...phaseIds], limit: MAX_EXPORT_ROWS },
+        ) as unknown as TaskRow[];
       }
 
       if (tasks.length === 0) {
@@ -425,19 +372,21 @@ export const exportProjectTasksToCSV = withAuth(async (
 
       const taskRowIds = tasks.map(t => t.task_id);
 
+      // What the reader's restrictions withhold is decided once, from the shared task projection. A withheld
+      // collection is not loaded at all, so neither its rows nor anything derived from them reaches the file.
+      const hiddenTaskFields = projectTaskHiddenFields(authorized.redactedFields);
+
       // Resolve lookups, tags, and checklist counts in parallel
       const [lookups, tagsResult, checklistRows] = await Promise.all([
-        resolveNameLookups(trx, tenant, tasks),
-        findTagsByEntityIds(taskRowIds, 'project_task').catch(() => []),
-        tenantScopedTable(trx, 'task_checklist_items', tenant)
-          .whereIn('task_id', taskRowIds)
-          .select('task_id', 'completed'),
+        resolveNameLookups(trx, tenant, tasks, projectId, authorized.redactedFields),
+        hiddenTaskFields.has('tags') ? Promise.resolve([]) : findTagsByEntityIds(taskRowIds, 'project_task').catch(() => []),
+        hiddenTaskFields.has('checklist_items')
+          ? Promise.resolve([] as Array<{ task_id: string; completed: boolean }>)
+          : tenantScopedTable(trx, 'task_checklist_items', tenant)
+            .whereIn('task_id', taskRowIds)
+            .select('task_id', 'completed') as Promise<Array<{ task_id: string; completed: boolean }>>,
       ]);
       const tagsArray = isTagActionError(tagsResult) ? [] : tagsResult;
-      if (isTagActionError(tagsResult)) {
-        console.warn('[exportProjectTasksCsv] Failed to load task tags:', tagsResult);
-      }
-
       // Build tag map
       const taskTags: Record<string, ITag[]> = {};
       for (const tag of tagsArray) {
@@ -466,12 +415,11 @@ export const exportProjectTasksToCSV = withAuth(async (
         ? selectedFields.filter(f => allFieldKeys.includes(f))
         : [...CSV_FIELDS] as string[];
 
+      const phaseNameHidden = coManagedProjectFamilyMask(authorized.redactedFields, 'project_phase').title
+        || isProjectFamilyFieldHidden(authorized.redactedFields, 'project_phases', 'phase_name');
       const hiddenFields = new Set(requestedFields.filter(field =>
-        isRecordFieldHidden('task', field, decision.redactedFields)
-        || (field === 'phase' && isRecordFieldHidden('phase', 'phase_name', decision.redactedFields))
-        || (field === 'assigned_team' && isRecordFieldHidden('task', 'assigned_team_id', decision.redactedFields))
-        || (field === 'priority' && isRecordFieldHidden('task', 'priority_id', decision.redactedFields))
-        || (field === 'status' && isRecordFieldHidden('task', 'status_name', decision.redactedFields))
+        (field === 'phase' && phaseNameHidden)
+        || (CSV_SOURCE_FIELDS[field] ?? [field]).some(source => hiddenTaskFields.has(source))
       ));
 
       if (requestedFields.length === 0) {

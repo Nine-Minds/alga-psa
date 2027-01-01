@@ -14,6 +14,8 @@
   },
   "errors": {
     "permissions": {
+      "moveTaskNumbering": "You don’t have permission to move this task because phase numbering is restricted. Contact your administrator for access.",
+      "createTaskNumbering": "You don’t have permission to create tasks in this project because task numbering is restricted. Contact your administrator for access.",
       "descriptionImages": "Permission denied: You cannot use these task description images.",
       "createProject": "Permission denied: Cannot create project",
       "readProject": "Permission denied: Cannot read project",

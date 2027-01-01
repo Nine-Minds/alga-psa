@@ -15,14 +15,14 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { TagManager } from '@alga-psa/tags/components';
-import { updateProject, getProjectStatuses } from '../actions/projectActions';
+import { updateProject, getProjectStatuses, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions } from '../actions/projectActions';
 import { releaseAllProjectStaging } from '../actions/stagingActions';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { loadServiceOptions } from '../lib/serviceOptions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
-import { findTagsByEntityId, isTagActionError } from '@alga-psa/tags/actions';
+import { isTagActionError } from '@alga-psa/tags/actions';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { toast } from 'react-hot-toast';
 import {
@@ -71,9 +71,17 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   // Initialize tag permissions for project tags
   useTagPermissions(['project']);
   
-  const [project, setProject] = useState<IProject>(initialProject);
+  const [changes, setChanges] = useState<Partial<IProject>>({});
+  const project = { ...initialProject, ...changes };
   const isVisible = (field: typeof EDITABLE_PROJECT_FIELDS[number]) => Object.hasOwn(initialProject, field);
-  const showContact = isVisible('contact_name_id');
+  const canEdit = (field: keyof IProject) => !initialProject.hiddenEditFields?.includes(field);
+  const canEditClient = canEdit('client_id');
+  const canEditContact = isVisible('contact_name_id') && canEdit('contact_name_id');
+  const canEditManager = canEdit('assigned_to');
+  const canEditStatus = canEdit('status');
+  const nameRequired = isVisible('project_name') && canEdit('project_name') && !project.project_name?.trim();
+  const statusRequired = isVisible('status') && canEditStatus && !project.status;
+  const clientRequired = isVisible('client_id') && canEditClient && !project.client_id;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -85,6 +93,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
+  const [availableProjectTags, setAvailableProjectTags] = useState<ITag[]>([]);
   const [showClientPortalConfig, setShowClientPortalConfig] = useState(false);
   // Status column edits are staged inside the editor and written by Save Changes.
   const statusSettingsRef = useRef<ProjectTaskStatusSettingsHandle>(null);
@@ -95,12 +104,14 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [allUsers, projectStatusesResult, projectTagsData, servicesResponse] = await Promise.all([
-          getAllUsersBasic(),
-          getProjectStatuses(),
-          initialProject.project_id ? findTagsByEntityId(initialProject.project_id, 'project') : Promise.resolve([]),
+        const [allUsers, projectStatusesResult, projectTagsData, projectTagSuggestions, servicesResponse] = await Promise.all([
+          canEditManager ? getAllUsersBasic() : Promise.resolve([]),
+          canEditStatus ? getProjectStatuses() : Promise.resolve([]),
+          initialProject.project_id ? getAuthorizedProjectTags([initialProject.project_id]) : Promise.resolve([]),
+          getAuthorizedProjectTagSuggestions(),
           loadServiceOptions()
         ]);
+        setAvailableProjectTags(projectTagSuggestions);
         setUsers(allUsers);
         setServices(servicesResponse);
         if (isActionPermissionError(projectStatusesResult)) {
@@ -119,9 +130,10 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       }
     };
     fetchData();
-  }, [initialProject.project_id]);
+  }, [initialProject.project_id, canEditManager, canEditStatus]);
 
   useEffect(() => {
+    if (!canEditContact) return;
     const fetchContacts = async () => {
       try {
         const contactsData = project.client_id 
@@ -136,8 +148,8 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         setContacts([]);
       }
     };
-    if (showContact) fetchContacts();
-  }, [project.client_id, showContact, getContactsByClient, getAllContacts]);
+    fetchContacts();
+  }, [project.client_id, canEditContact, getContactsByClient, getAllContacts]);
 
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
@@ -151,13 +163,13 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
     // Validate required fields
     const errors: string[] = [];
-    if (isVisible('project_name') && !project.project_name?.trim()) {
+    if (nameRequired) {
       errors.push(t('fields.projectName', 'Project name'));
     }
-    if (isVisible('status') && !project.status) {
+    if (statusRequired) {
       errors.push(t('fields.status', 'Status'));
     }
-    if (isVisible('client_id') && !project.client_id) {
+    if (clientRequired) {
       errors.push(t('projectList.columns.client', 'Client'));
     }
 
@@ -177,17 +189,14 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         return;
       }
 
-      // An omitted field is outside this editor’s projection. Send only visible edits.
-      const changes = Object.fromEntries(EDITABLE_PROJECT_FIELDS.flatMap(field =>
-        isVisible(field) && !Object.is(project[field], initialProject[field]) ? [[field, project[field]]] : []
-      ));
+      // An omitted field is outside this editor’s projection. Send only edits to fields it may change.
       if (Object.keys(changes).length === 0) {
         onSave(initialProject);
         return;
       }
       const updatedProject = await updateProject(project.project_id, changes);
       if (isReturnedActionError(updatedProject)) {
-        handleError(getErrorMessage(updatedProject));
+        handleError(updatedProject);
         return;
       }
 
@@ -240,25 +249,20 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setProject(prev => ({
-      ...prev,
-      [name]: value,
-    }));
+  const editFields = (patch: Partial<IProject>) => {
+    const permitted = Object.fromEntries(Object.entries(patch).filter(([field]) => canEdit(field as keyof IProject)));
+    setChanges(prev => ({ ...prev, ...permitted }));
     setHasChanges(true);
     clearErrorIfSubmitted();
   };
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    editFields({ [e.target.name]: e.target.value });
+  };
+
   const handleClientSelect = (clientId: string | null) => {
-    setProject(prev => ({
-      ...prev,
-      client_id: clientId || '',
-      // Reset contact when client changes
-      ...(showContact ? { contact_name_id: null, contact_name: null } : {}),
-    }));
-    setHasChanges(true);
-    clearErrorIfSubmitted();
+    if (!canEditContact) return;
+    editFields({ client_id: clientId || '', contact_name_id: null });
   };
 
   return (
@@ -283,6 +287,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <TextArea
               id="project_name"
+              disabled={!canEdit('project_name')}
               name="project_name"
               value={project.project_name}
               onChange={handleInputChange}
@@ -301,6 +306,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <TextArea
               id="description"
+              disabled={!canEdit('description')}
               name="description"
               value={project.description || ''}
               onChange={handleInputChange}
@@ -310,14 +316,12 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             />
           </div>)}
 
-          {isVisible('status') && (<div>
+          {isVisible('status') && canEditStatus && (<div>
             <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.statusLabel', 'Status *')}</label>
             <CustomSelect
               value={project.status}
               onValueChange={(value) => {
-                setProject(prev => ({ ...prev, status: value }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ status: value });
               }}
               options={statuses.map((status): SelectOption => ({
                 value: status.status_id,
@@ -328,13 +332,14 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             />
           </div>)}
 
-          {isVisible('client_id') && (<div>
+          {isVisible('client_id') && canEditClient && (<div>
             <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('quickAdd.clientLabel', 'Client *')}
             </label>
             <ClientPicker
               id='client-picker'
               selectedClientId={project.client_id}
+              disabled={!canEditContact}
               onSelect={handleClientSelect}
               filterState="all"
               onFilterStateChange={() => {}}
@@ -342,32 +347,33 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               onClientTypeFilterChange={() => {}}
               className={hasAttemptedSubmit && !project.client_id ? 'ring-1 ring-red-500 rounded-md' : ''}
             />
+            {!canEditContact && (
+              <p className="mt-help text-sm text-muted-foreground">
+                {t('projectEdit.clientChangeRequiresContactAccess', 'Changing the client requires access to the project contact.')}
+              </p>
+            )}
           </div>)}
 
-          {showContact && (<div>
+          {isVisible('contact_name_id') && canEditContact && (<div>
             <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.contactLabel', 'Contact')}</label>
             <CustomSelect
               value={project.contact_name_id || ''}
               onValueChange={(value) => {
-                setProject(prev => ({ ...prev, contact_name_id: value }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ contact_name_id: value || null });
               }}
               options={contacts}
               placeholder={t('projectEdit.contactPlaceholder', 'Select contact')}
             />
           </div>)}
 
-          {isVisible('assigned_to') && (<div>
+          {isVisible('assigned_to') && canEditManager && (<div>
             <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('fields.projectManager', 'Project manager')}
             </label>
             <UserPicker
               value={project.assigned_to || ''}
               onValueChange={(value) => {
-                setProject(prev => ({ ...prev, assigned_to: value || null }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ assigned_to: value || null });
               }}
               users={users}
               getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
@@ -383,18 +389,14 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <NumericInput
               id="budgeted_hours"
+              disabled={!canEdit('budgeted_hours')}
               name="budgeted_hours"
               min={0}
               step={0.25}
               // Stored in minutes; an empty field is stored as null
               value={project.budgeted_hours ? project.budgeted_hours / 60 : undefined}
               onChange={(hours) => {
-                setProject(prev => ({
-                  ...prev,
-                  budgeted_hours: hours === undefined ? null : Math.round(hours * 60),
-                }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ budgeted_hours: hours === undefined ? null : Math.round(hours * 60) });
               }}
             />
           </div>)}
@@ -405,11 +407,10 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <CustomSelect
               id="project-service-select"
+              disabled={!canEdit('service_id')}
               value={project.service_id || ''}
               onValueChange={(value) => {
-                setProject(prev => ({ ...prev, service_id: value || null }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ service_id: value || null });
               }}
               options={[
                 { value: '', label: t('projectEdit.noService', 'No service') },
@@ -432,6 +433,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               entityId={project.project_id}
               entityType="project"
               initialTags={projectTags}
+              availableTags={availableProjectTags}
               onTagsChange={(tags) => {
                 console.log('Tags changed in ProjectDetailsEdit:', tags);
                 setProjectTags(tags);
@@ -448,14 +450,10 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </label>
               <DatePicker
                 id="start_date"
+                disabled={!canEdit('start_date')}
                 value={project.start_date ? new Date(project.start_date) : undefined}
                 onChange={(date) => {
-                  setProject(prev => ({
-                    ...prev,
-                    start_date: date || null,
-                  }));
-                  setHasChanges(true);
-                  clearErrorIfSubmitted();
+                  editFields({ start_date: date || null });
                 }}
               />
             </div>)}
@@ -466,14 +464,10 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </label>
               <DatePicker
                 id="end_date"
+                disabled={!canEdit('end_date')}
                 value={project.end_date ? new Date(project.end_date) : undefined}
                 onChange={(date) => {
-                  setProject(prev => ({
-                    ...prev,
-                    end_date: date || null,
-                  }));
-                  setHasChanges(true);
-                  clearErrorIfSubmitted();
+                  editFields({ end_date: date || null });
                 }}
               />
             </div>)}
@@ -487,11 +481,10 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </span>
             <Switch
               id="is_inactive"
+              disabled={!canEdit('is_inactive')}
               checked={!project.is_inactive}
               onCheckedChange={(checked) => {
-                setProject(prev => ({ ...prev, is_inactive: !checked }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
+                editFields({ is_inactive: !checked });
               }}
             />
           </div>)}
@@ -521,13 +514,12 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               <Settings className="h-4 w-4" />
               <span>{t('projectEdit.clientPortalVisibility', 'Client portal visibility')}</span>
             </button>
-            {showClientPortalConfig && (
+            {showClientPortalConfig && canEdit('client_portal_config') && (
               <div className="mt-block">
                 <ClientPortalConfigEditor
                   config={project.client_portal_config || DEFAULT_CLIENT_PORTAL_CONFIG}
                   onChange={(config) => {
-                    setProject(prev => ({ ...prev, client_portal_config: config }));
-                    setHasChanges(true);
+                    editFields({ client_portal_config: config });
                   }}
                   disabled={isSubmitting}
                 />

@@ -1,5 +1,11 @@
 import type { Knex } from 'knex';
+import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
+import { projectIdentityHidden, projectTaskIdentityHidden, recordReadFieldAliases } from '@alga-psa/authorization/recordProjection';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
+import { coManagedConversationBodySources } from './conversationPolicy';
+export { coManagedProjectTagsHidden } from '@alga-psa/types';
+import { isProjectReadFieldHidden } from '@alga-psa/types';
+export { coManagedFieldAliases } from './sharedWorkProjection';
 import {
   CO_MANAGED_ASSIGNEE_NAME_ALIASES,
   CO_MANAGED_ORGANIZATION_NAME_ALIASES,
@@ -13,6 +19,21 @@ import {
   coManagedTaskFieldAliases,
   type CoManagedFieldDescriptor,
 } from './sharedWorkProjection';
+
+const projectTitleAliases = recordReadFieldAliases('project', 'project_name');
+// A task row carries its project's name too. Redacting that one column hides the name on a project row as well,
+// but redacting the whole task resource hides task data only, so a project row answers to the name alone.
+const FOREIGN_PROJECT_TITLE_ALIASES = projectTitleAliases.filter((alias) => alias.startsWith('project_tasks.'));
+const OWN_PROJECT_TITLE_ALIASES = projectTitleAliases.filter((alias) => !FOREIGN_PROJECT_TITLE_ALIASES.includes(alias));
+
+const taskCommentBodyAliases = [
+  'comments', 'comment_content', ...coManagedConversationBodySources,
+  ...['content', ...coManagedConversationBodySources].map((field) => `project_task_comments.${field}`),
+];
+
+export function projectTaskCommentBodyHidden(redactedFields: readonly string[]): boolean {
+  return isCoManagedReadFieldHidden(redactedFields, taskCommentBodyAliases);
+}
 
 export type CoManagedProjectFamilyKind = 'project' | 'project_phase' | 'project_task';
 
@@ -35,14 +56,20 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
   return {
     source,
     neutralTitle: isTask ? 'Project task' : isPhase ? 'Project phase' : 'Project',
-    dropRow: isCoManagedResourceHidden(redactedFields, resource.resource)
+    dropRow: (isTask ? projectTaskIdentityHidden(redactedFields) : projectIdentityHidden(redactedFields))
+      || isCoManagedResourceHidden(redactedFields, resource.resource)
       || Object.values(columns).some(descriptor => descriptor.required && hidden(coManagedFieldAliases(descriptor)))
       || (isTask && hidden(coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_id)))
       || Boolean(indexPlumbing && hidden([...indexPlumbing, `${source}.updated_at`, `${source}.created_at`])),
-    title: hidden(['title', ...coManagedFieldAliases(title)]),
+    title: kind === 'project'
+      ? hidden(['title', ...coManagedFieldAliases({ ...title, sources: title.sources.filter((alias) => !FOREIGN_PROJECT_TITLE_ALIASES.includes(alias)) })])
+        || FOREIGN_PROJECT_TITLE_ALIASES.some((alias) => redactedFields.includes(alias))
+      : hidden(['title', ...coManagedFieldAliases(title)]),
     subtitle: kind === 'project'
       ? hidden(['subtitle', ...coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_number)])
-      : hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES]),
+      : hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES.filter((alias) => !FOREIGN_PROJECT_TITLE_ALIASES.includes(alias)), ...OWN_PROJECT_TITLE_ALIASES])
+        || FOREIGN_PROJECT_TITLE_ALIASES.some((alias) => redactedFields.includes(alias))
+        || (isTask && hidden(FOREIGN_PROJECT_TITLE_ALIASES)),
     body: hidden(['body', ...coManagedFieldAliases(columns.description)]),
   };
 }
@@ -60,9 +87,11 @@ const physicalColumns = (table: string, fields: readonly string[]) =>
 const project = (field: string, sources?: readonly string[], options?: Pick<CoManagedFieldDescriptor, 'required' | 'dependsOn'>) =>
   coManagedColumn('projects', field, sources, options);
 const projectStatus = project('status', ['status_id', 'statuses.status_id']);
-const projectStatusName = project('status_name', ['statuses.name'], { dependsOn: [projectStatus] });
+const projectStatusName = project('status_name', ['statuses.name', ...recordReadFieldAliases('project', 'status_name')], { dependsOn: [projectStatus] });
 const projectManager = project('manager_name', [
   ...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to', 'projects.assigned_to', 'assigned_to_first_name', 'assigned_to_last_name',
+  ...recordReadFieldAliases('project', 'assigned_user'), ...recordReadFieldAliases('project', 'assigned_to_first_name'),
+  ...recordReadFieldAliases('project', 'assigned_to_last_name'), 'projects.assigned_user_name',
 ]);
 export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   ...physicalColumns('projects', ['project_number', 'wbs_code', 'is_inactive', 'start_date', 'end_date', 'created_at', 'updated_at',
@@ -73,10 +102,10 @@ export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   description: project('description', CO_MANAGED_PROJECT_FIELD_SOURCE.description),
   status: projectStatus,
   status_name: projectStatusName,
-  is_closed: project('is_closed', ['status_is_closed', 'statuses.is_closed'], { dependsOn: [projectStatusName] }),
+  is_closed: project('is_closed', ['status_is_closed', 'statuses.is_closed', ...recordReadFieldAliases('project', 'is_closed')], { dependsOn: [projectStatusName] }),
   completion_timestamps: project('completion_timestamps', [], { dependsOn: [projectStatus] }),
-  client_name: project('client_name', [...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id', 'projects.client_id']),
-  contact_name: project('contact_name', ['contact_name_id', 'projects.contact_name_id', 'contacts.full_name']),
+  client_name: project('client_name', [...recordReadFieldAliases('project', 'client_name'), ...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id', 'projects.client_id', 'clients.client_id']),
+  contact_name: project('contact_name', [...recordReadFieldAliases('project', 'contact_name'), 'contact_name_id', 'projects.contact_name_id', 'contacts.full_name']),
   assigned_to: project('assigned_to', CO_MANAGED_ASSIGNEE_NAME_ALIASES),
   manager_name: projectManager,
   assigned_to_first_name: project('assigned_to_first_name', ['users.first_name'], { dependsOn: [projectManager] }),
@@ -158,4 +187,41 @@ const PROJECT_COLLABORATION_FIELDS = { canCollaborate: coManagedColumn('co_manag
 
 export function projectCoManagedProjectCollaboration(redactions: readonly string[], canCollaborate: boolean): boolean {
   return projectCoManagedRow(redactions, PROJECT_COLLABORATION_FIELDS, { canCollaborate })?.canCollaborate === true;
+}
+
+/** True when a reader's redactions hide one plain column of a project-family table (`column`, `values.column`, `table.column`, plus extra aliases). */
+export function coManagedColumnHidden(redactedFields: readonly string[], table: string, column: string,
+  extraAliases: readonly string[] = []): boolean {
+  return isCoManagedReadFieldHidden(redactedFields, [column, `values.${column}`, `${table}.${column}`, ...extraAliases]);
+}
+
+/** Status metadata and task rows are two projections of the same mapping; hiding either one's sources hides the other. */
+const statusMappingFields = ['project_id', 'phase_id', 'is_standard', 'display_order', 'is_visible'];
+const statusDefinitionFields = [
+  'name', 'board_id', 'status_type', 'item_type', 'is_default', 'order_number', 'created_by',
+  'is_custom', 'created_at', 'updated_at', 'color', 'icon', 'portal_selectable', 'display_order',
+];
+export const PROJECT_TASK_STATUS_HIDING_ALIASES = [...PROJECT_TASK_STATUS_ALIASES, ...statusMappingFields, ...statusDefinitionFields, ...taskStatusAliases];
+
+// A whole status-definition table hides the statuses, but a redaction of one of its columns (`statuses.is_closed`) hides
+// only that column, so those bare table names match whole-resource redactions alone. The mapping table is structural:
+// a redaction of any of its columns hides the statuses.
+const STATUS_TABLE_NAMES: readonly string[] = ['statuses', 'standard_statuses'];
+
+export function projectStatusesHidden(redactedFields: readonly string[]): boolean {
+  return isCoManagedReadFieldHidden(redactedFields, PROJECT_TASK_STATUS_HIDING_ALIASES.filter((alias) => !STATUS_TABLE_NAMES.includes(alias)))
+    || isProjectReadFieldHidden(redactedFields.map((field) => field.replace(/^fields\./, '')), STATUS_TABLE_NAMES, { includeAncestors: false });
+}
+
+/** Project fields whose values or lookup labels are withheld from the editor. */
+export function projectHiddenEditFields(redactedFields: readonly string[]): Set<string> {
+  const hidden = coManagedHiddenColumns(redactedFields, CO_MANAGED_PROJECT_COLUMNS);
+  const mask = coManagedProjectFamilyMask(redactedFields, 'project');
+  if (mask.title) hidden.add('project_name');
+  if (mask.body) hidden.add('description');
+  if (hidden.has('client_name')) hidden.add('client_id');
+  if (hidden.has('contact_name')) hidden.add('contact_name_id');
+  if (hidden.has('manager_name')) hidden.add('assigned_to');
+  if (hidden.has('status_name') || hidden.has('is_closed')) hidden.add('status');
+  return hidden;
 }

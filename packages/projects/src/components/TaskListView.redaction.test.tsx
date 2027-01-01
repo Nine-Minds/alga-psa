@@ -2,10 +2,13 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { IProjectPhase, IProjectTask } from '@alga-psa/types';
+import type { IProjectPhase, IProjectTask, ProjectStatus } from '@alga-psa/types';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string | { defaultValue?: string }) =>
-  typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key }) }));
+// `t` is referenced by memoised groups, so it must be stable across renders as it is in i18next.
+const stableT = vi.hoisted(() => (key: string, fallback?: string | { defaultValue?: string }) =>
+  typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key);
+const stableTranslation = vi.hoisted(() => ({ t: stableT }));
+vi.mock('react-i18next', () => ({ useTranslation: () => stableTranslation }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: () => '' }),
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
@@ -82,4 +85,18 @@ it('renders and searches rich descriptions only when the projected task contains
   expect(screen.getByRole('button', { name: 'Visible task' })).toBeTruthy();
   expect(unfiltered.container.textContent).not.toContain('Sensitive rollout');
   expect(unfiltered.container.textContent).not.toContain('Markdown fallback');
+});
+
+it('shows neutral phase progress, not 0%, when a task status is hidden from the reader', () => {
+  const closed = { project_status_mapping_id: 'map-done', is_closed: true, name: 'Done' } as unknown as ProjectStatus;
+  const visible = { task_id: 'task-1', phase_id: 'phase-1', task_name: 'Visible task', project_status_mapping_id: 'map-done' } as IProjectTask;
+  const allowed = { ...listProps(visible), statuses: [closed] };
+  const view = render(<TaskListView {...allowed} />);
+  expect(view.container.textContent).toContain('100%');
+  expect(view.container.textContent).not.toContain('Progress not available');
+
+  const hiddenStatus = { task_id: 'task-1', phase_id: 'phase-1', task_name: 'Visible task', status_hidden: true } as IProjectTask;
+  view.rerender(<TaskListView {...allowed} tasks={[hiddenStatus]} />);
+  expect(view.container.querySelector('#phase-completion-hidden-phase-1')?.textContent).toBe('Progress not available');
+  expect(view.container.textContent).not.toMatch(/\d+%/);
 });

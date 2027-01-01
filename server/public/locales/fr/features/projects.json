@@ -190,7 +190,8 @@
     "serviceLabel": "Service par défaut (pour les saisies de temps)",
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
-    "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service."
+    "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service.",
+    "clientChangeRequiresContactAccess": "Modifier le client nécessite l'accès au contact du projet."
   },
   "projectDetail": {
     "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
     "taskDuplicateFailed": "Échec de la duplication de la tâche.",
     "taskDeleteFailed": "Échec de la suppression de la tâche.",
-    "primaryAssigneeFilter": "Assigné principal uniquement"
+    "primaryAssigneeFilter": "Assigné principal uniquement",
+    "statusHidden": "Statut masqué",
+    "completionHidden": "Progression non disponible"
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "Vous avez {{count}} documents qui ont été {{cleanupType}} :",
     "documentsCleanupIntro_many": "Vous avez {{count}} documents qui ont été {{cleanupType}} :",
     "ticketCleanupFailure_few": "{{count}} tickets n’ont pas pu être supprimés",
-    "ticketCleanupFailure_many": "{{count}} tickets n’ont pas pu être supprimés"
+    "ticketCleanupFailure_many": "{{count}} tickets n’ont pas pu être supprimés",
+    "moveMessageWithEdits": "Voulez-vous vraiment déplacer la tâche « {{taskName}} » vers la phase « {{phaseName}} » ? Vos modifications non enregistrées seront d’abord enregistrées."
   },
   "taskDependencies": {
     "title": "Dépendances",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Heures budgétées : {{spent}} sur {{budgeted}} heures utilisées",
       "budgetHoursHidden": "Les heures budgétées sont masquées par les paramètres du portail client de ce projet",
       "recentlyCompleted": "Terminé récemment : {{items}}",
-      "portalLink": "Un lien vers le projet dans le portail client"
+      "portalLink": "Un lien vers le projet dans le portail client",
+      "progressHidden": "Progression globale : non disponible"
     },
     "errors": {
       "loadRecipient": "Échec du chargement des informations du destinataire",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Nom de la tâche masqué",
     "clickToEdit": "Cliquer pour modifier"
   },
-  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet",
+  "taskCompletionHidden": "La progression des tâches n’est pas disponible pour ce projet"
 }

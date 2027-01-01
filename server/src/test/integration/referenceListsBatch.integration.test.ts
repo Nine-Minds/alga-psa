@@ -64,6 +64,20 @@ vi.mock('../../../../packages/projects/src/lib/projectReadAuthorization', async 
     },
   };
 });
+// The masked project loaders decide through `authorizeProjectsByIds`; layer the same extra redactions onto it.
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/projectReadAuthorization')>();
+  return {
+    ...actual,
+    authorizeProjectsByIds: async (...args: Parameters<typeof actual.authorizeProjectsByIds>) => {
+      const decisions = await actual.authorizeProjectsByIds(...args);
+      return decisions.map((decision) => {
+        const extra = ref.extraRedactions.get(decision.project.project_id ?? '');
+        return extra ? { ...decision, redactedFields: [...decision.redactedFields, ...extra] } : decision;
+      });
+    },
+  };
+});
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishEvent: vi.fn(async () => undefined),

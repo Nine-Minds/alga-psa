@@ -21721,9 +21721,13 @@ components:
         tenant:
           type: string
         createdAt:
-          type: string
+          type:
+            - string
+            - "null"
         updatedAt:
-          type: string
+          type:
+            - string
+            - "null"
       required:
         - id
         - title
@@ -21824,9 +21828,13 @@ components:
               tenant:
                 type: string
               createdAt:
-                type: string
+                type:
+                  - string
+                  - "null"
               updatedAt:
-                type: string
+                type:
+                  - string
+                  - "null"
             required:
               - id
               - title
@@ -21974,9 +21982,13 @@ components:
                         tenant:
                           type: string
                         createdAt:
-                          type: string
+                          type:
+                            - string
+                            - "null"
                         updatedAt:
-                          type: string
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - title
@@ -22092,9 +22104,13 @@ components:
             tenant:
               type: string
             createdAt:
-              type: string
+              type:
+                - string
+                - "null"
             updatedAt:
-              type: string
+              type:
+                - string
+                - "null"
           required:
             - id
             - title

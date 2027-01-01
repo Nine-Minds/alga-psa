@@ -31,9 +31,8 @@ const REQUIRED_TASK_COLUMNS = ['task_name', 'wbs_code', 'project_status_mapping_
 
 /** The columns a task edit may write. Null clears the optional ones and is ignored for the rest. */
 export function editableTaskColumns(taskData: Partial<IProjectTask>): ProjectTaskPatch {
-  // A service left undefined by the form means "no service of its own".
-  const data = 'service_id' in taskData ? { ...taskData, service_id: taskData.service_id ?? null } : taskData;
-  return Object.fromEntries(Object.entries(data).filter(([key, value]) =>
+  // Undefined leaves a column alone (a reader who cannot see it never sends it); the form clears a service with null.
+  return Object.fromEntries(Object.entries(taskData).filter(([key, value]) =>
     value !== undefined
       && (NULLABLE_TASK_COLUMNS.includes(key) || (value !== null && REQUIRED_TASK_COLUMNS.includes(key)))));
 }
@@ -52,6 +51,9 @@ const ProjectTaskModel = {
   ): Promise<IProjectTask> => {
     if (!tenant) {
       throw new Error('Tenant context is required');
+    }
+    if (!taskData.project_status_mapping_id) {
+      throw new Error('No valid status mapping found for task creation');
     }
     return withTransaction(knexOrTrx, (trx) => createProjectTask(trx, tenant, actor, { phaseId, data: taskData }));
   },

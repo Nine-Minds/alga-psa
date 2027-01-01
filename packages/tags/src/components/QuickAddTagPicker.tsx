@@ -14,6 +14,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 interface QuickAddTagPickerProps {
   id?: string;
   entityType: TaggedEntityType;
+  availableTags?: ITag[];
   pendingTags: PendingTag[];
   onPendingTagsChange: (tags: PendingTag[]) => void;
   placeholder?: string;
@@ -34,6 +35,7 @@ interface QuickAddTagPickerProps {
 export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   id = 'quick-add-tag-picker',
   entityType,
+  availableTags,
   pendingTags,
   onPendingTagsChange,
   placeholder,
@@ -51,14 +53,14 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Use context if available, otherwise fetch locally (unless seeded or deferred).
-  const tagContext = useTags(!skipAutoLoad && initialTags === undefined);
+  const tagContext = useTags(!skipAutoLoad && availableTags === undefined && initialTags === undefined);
   const [localTags, setLocalTags] = useState<ITag[]>([]);
-  const existingTags = initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
+  const existingTags = availableTags ?? initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
 
   // Fetch existing tags for this entity type when component mounts
   useEffect(() => {
     // Skip local fetch while parent bootstrap is loading, when seeded, or when TagContext manages tags.
-    if (skipAutoLoad || initialTags !== undefined || tagContext) return;
+    if (availableTags !== undefined || skipAutoLoad || initialTags !== undefined || tagContext) return;
 
     const fetchTags = async () => {
       if (isLoadingTags) return;
@@ -77,7 +79,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       }
     };
     fetchTags();
-  }, [entityType, skipAutoLoad, initialTags, tagContext]);
+  }, [availableTags, entityType, skipAutoLoad, initialTags, tagContext]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {

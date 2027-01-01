@@ -214,12 +214,12 @@ vi.mock('@alga-psa/ui/components/TreeSelect', () => ({
 
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
   // The form renders a start-date and a due-date picker; tell them apart by id.
-  DatePicker: ({ value, id, maxDate }: { value?: Date; id?: string; maxDate?: Date }) => (
+  DatePicker: ({ value, id, maxDate, onChange }: { value?: Date; id?: string; maxDate?: Date; onChange: (date?: Date) => void }) => (
     <input
       data-testid={id === 'task-start-date-picker' ? 'start-date' : 'due-date'}
       data-max-date={maxDate ? maxDate.toISOString() : ''}
       value={value ? value.toISOString() : ''}
-      readOnly
+      onChange={event => onChange(event.target.value ? new Date(event.target.value) : undefined)}
     />
   )
 }));
@@ -365,28 +365,25 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(created.container.querySelector('#task-created-at')).toBeNull();
   });
 
-  it('saves the start date with the task', async () => {
-    const { container } = renderForm();
+  it('saves only the changed start date', async () => {
+    const onClose = vi.fn();
+    const { container } = renderForm({ onClose });
+    const newStart = '2026-10-02T00:00:00.000Z';
+    fireEvent.change(screen.getByTestId('start-date'), { target: { value: newStart } });
     submit(container);
-    await vi.waitFor(() =>
-      expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledWith(
-        'task-1',
-        expect.objectContaining({ start_date: START, due_date: DUE })
-      )
-    );
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledWith('task-1', { start_date: new Date(newStart) });
   });
 
-  it('asks the dependency guard with the dates and status being saved, and saves when it agrees', async () => {
+  it('asks the dependency guard with only the fields being saved', async () => {
     const confirmBeforeSave = vi.fn().mockResolvedValue(true);
-    const { container } = renderForm({ confirmBeforeSave });
+    const onClose = vi.fn();
+    const { container } = renderForm({ confirmBeforeSave, onClose });
+    fireEvent.change(screen.getByTestId('due-date'), { target: { value: '' } });
     submit(container);
-    await vi.waitFor(() => expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledTimes(1));
-    expect(confirmBeforeSave).toHaveBeenCalledWith('task-1', {
-      start_date: START,
-      due_date: DUE,
-      project_status_mapping_id: 'status-1'
-    });
-    // The guard is asked first.
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenCalledWith('task-1', { due_date: null });
+    expect(confirmBeforeSave).toHaveBeenCalledWith('task-1', { due_date: null });
     expect(confirmBeforeSave.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(projectTaskActions.updateTaskWithChecklist).mock.invocationCallOrder[0]
     );

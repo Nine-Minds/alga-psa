@@ -24,7 +24,14 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async () => async (project: { project_id?: string }) => testState.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
+  authorizeProjectsByIds: async (trx: Knex.Transaction, tenant: string, _user: unknown, ids: string[]) => {
+    const projects = await trx('projects').where({ tenant }).whereIn('project_id', ids).select('project_id');
+    return projects.map(project => ({
+      project,
+      governed: false,
+      ...(testState.decisions.get(project.project_id) ?? { allowed: true, redactedFields: [] }),
+    }));
+  },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 

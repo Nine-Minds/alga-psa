@@ -173,6 +173,7 @@
     "statusPlaceholder": "⟦Şḗŀḗƈŧ şŧȧŧŭş⟧",
     "contactLabel": "⟦Ƈȯƞŧȧƈŧ⟧",
     "contactPlaceholder": "⟦Şḗŀḗƈŧ ƈȯƞŧȧƈŧ⟧",
+    "clientChangeRequiresContactAccess": "⟦Ƈħȧƞɠīƞɠ ŧħḗ ƈŀīḗƞŧ řḗʠŭīřḗş ȧƈƈḗşş ŧȯ ŧħḗ ƥřȯĵḗƈŧ ƈȯƞŧȧƈŧ.⟧",
     "budgetedHoursLabel": "⟦Ɓŭḓɠḗŧḗḓ ħȯŭřş⟧",
     "tagsLabel": "⟦Ŧȧɠş⟧",
     "startDatePlaceholder": "⟦Şḗŀḗƈŧ şŧȧřŧ ḓȧŧḗ⟧",
@@ -199,6 +200,7 @@
     "searchTasksPlaceholder": "⟦Şḗȧřƈħ ŧȧşķş...⟧",
     "caseSensitive": "⟦Ƈȧşḗ şḗƞşīŧīṽḗ⟧",
     "wholeWord": "⟦Ẇħȯŀḗ ẇȯřḓ⟧",
+    "statusHidden": "⟦Şŧȧŧŭş ħīḓḓḗƞ⟧",
     "selectPhaseToViewKanban": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȯř ƈřḗȧŧḗ ȧ ƥħȧşḗ ŧȯ ṽīḗẇ ŧħḗ Ķȧƞƀȧƞ ƀȯȧřḓ.⟧",
     "selectPhaseToAddCard": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ƈȧřḓ.⟧",
     "selectPhaseToAddTask": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ŧȧşķ.⟧",
@@ -311,7 +313,8 @@
     "taskDuplicateLoadFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧȧşķ ḓḗŧȧīŀş ƒȯř ḓŭƥŀīƈȧŧīȯƞ.⟧",
     "taskDuplicateFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓŭƥŀīƈȧŧḗ ŧȧşķ.⟧",
     "taskDeleteFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ.⟧",
-    "primaryAssigneeFilter": "⟦Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ⟧"
+    "primaryAssigneeFilter": "⟦Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ⟧",
+    "completionHidden": "⟦Ƥřȯɠřḗşş ƞȯŧ ȧṽȧīŀȧƀŀḗ⟧"
   },
   "taskForm": {
     "addTitle": "⟦Ȧḓḓ ƞḗẇ ŧȧşķ⟧",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "⟦Ẏȯŭ ħȧṽḗ {{count}} ḓȯƈŭḿḗƞŧş ŧħȧŧ ẇḗřḗ {{cleanupType}}:⟧",
     "documentsCleanupIntro_many": "⟦Ẏȯŭ ħȧṽḗ {{count}} ḓȯƈŭḿḗƞŧş ŧħȧŧ ẇḗřḗ {{cleanupType}}:⟧",
     "ticketCleanupFailure_few": "⟦{{count}} ŧīƈķḗŧş ƈȯŭŀḓ ƞȯŧ ƀḗ ḓḗŀḗŧḗḓ⟧",
-    "ticketCleanupFailure_many": "⟦{{count}} ŧīƈķḗŧş ƈȯŭŀḓ ƞȯŧ ƀḗ ḓḗŀḗŧḗḓ⟧"
+    "ticketCleanupFailure_many": "⟦{{count}} ŧīƈķḗŧş ƈȯŭŀḓ ƞȯŧ ƀḗ ḓḗŀḗŧḗḓ⟧",
+    "moveMessageWithEdits": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḿȯṽḗ ŧȧşķ \"{{taskName}}\" ŧȯ ƥħȧşḗ \"{{phaseName}}\"? Ẏȯŭř ŭƞşȧṽḗḓ ƈħȧƞɠḗş ẇīŀŀ ƀḗ şȧṽḗḓ ƒīřşŧ.⟧"
   },
   "taskDependencies": {
     "title": "⟦Ḓḗƥḗƞḓḗƞƈīḗş⟧",
@@ -1970,7 +1974,8 @@
       "budgetHours": "⟦Ɓŭḓɠḗŧ ħȯŭřş: {{spent}} ȯƒ {{budgeted}} ħȯŭřş ŭşḗḓ⟧",
       "budgetHoursHidden": "⟦Ɓŭḓɠḗŧ ħȯŭřş ȧřḗ ħīḓḓḗƞ ƀẏ ŧħīş ƥřȯĵḗƈŧ’ş ƈŀīḗƞŧ ƥȯřŧȧŀ şḗŧŧīƞɠş⟧",
       "recentlyCompleted": "⟦Řḗƈḗƞŧŀẏ ƈȯḿƥŀḗŧḗḓ: {{items}}⟧",
-      "portalLink": "⟦Ȧ ŀīƞķ ŧȯ ŧħḗ ƥřȯĵḗƈŧ īƞ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧"
+      "portalLink": "⟦Ȧ ŀīƞķ ŧȯ ŧħḗ ƥřȯĵḗƈŧ īƞ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "progressHidden": "⟦Ȯṽḗřȧŀŀ ƥřȯɠřḗşş: ƞȯŧ ȧṽȧīŀȧƀŀḗ⟧"
     },
     "errors": {
       "loadRecipient": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ řḗƈīƥīḗƞŧ īƞƒȯřḿȧŧīȯƞ⟧",
@@ -2299,5 +2304,6 @@
     "hiddenName": "⟦Ŧȧşķ ƞȧḿḗ ħīḓḓḗƞ⟧",
     "clickToEdit": "⟦Ƈŀīƈķ ŧȯ ḗḓīŧ⟧"
   },
-  "taskCompletionHelp": "⟦Şħȯẇş ŧħḗ ƥḗřƈḗƞŧȧɠḗ ȯƒ ƈȯḿƥŀḗŧḗḓ ŧȧşķş ȧƈřȯşş ŧħḗ ḗƞŧīřḗ ƥřȯĵḗƈŧ⟧"
+  "taskCompletionHelp": "⟦Şħȯẇş ŧħḗ ƥḗřƈḗƞŧȧɠḗ ȯƒ ƈȯḿƥŀḗŧḗḓ ŧȧşķş ȧƈřȯşş ŧħḗ ḗƞŧīřḗ ƥřȯĵḗƈŧ⟧",
+  "taskCompletionHidden": "⟦Ŧȧşķ ƥřȯɠřḗşş īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƥřȯĵḗƈŧ⟧"
 }

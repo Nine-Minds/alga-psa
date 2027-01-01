@@ -111,7 +111,8 @@ describe('T020: MSP reads omit redacted fields like REST', () => {
     const restProjection = projectApiRecord(resource, unrestricted, redactedFields);
     expect(restProjection).not.toBeNull();
     if (resource !== 'ticket') {
-      expect(keys(redacted)).toEqual(keys(restProjection));
+      // `hiddenEditFields` only names the fields an edit form must disable; it carries no value.
+      expect(keys(redacted).filter((key) => key !== 'hiddenEditFields')).toEqual(keys(restProjection));
     }
   }
 

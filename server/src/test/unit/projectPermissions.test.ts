@@ -100,6 +100,33 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   })
 }));
 
+// The kernel-backed read path is covered by its own suites; here it grants the model's rows so this
+// file keeps testing the role/permission gates in front of it.
+vi.mock('@alga-psa/projects/lib/projectReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/projects/lib/projectReadAuthorization')>();
+  const { default: Model } = await import('@alga-psa/projects/models/project');
+  return {
+    ...actual,
+    authorizeProjectsByIds: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+      ids.map((projectId) => ({ projectId, allowed: true, redactedFields: [] }))),
+    assertProjectMutationAllowed: vi.fn(async (trx: unknown, tenant: string, _user: unknown, projectId: string) => ({
+      ...(await Model.getByIdRecord(trx as never, tenant, projectId)),
+      redactedFields: [],
+    })),
+  };
+});
+
+vi.mock('@alga-psa/projects/lib/projectReadProjection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/projects/lib/projectReadProjection')>();
+  const { default: Model } = await import('@alga-psa/projects/models/project');
+  return {
+    ...actual,
+    // The fake query builder resolves no id rows, so the grant is the model's whole record set.
+    loadAuthorizedProjectProjections: vi.fn(async (trx: unknown, tenant: string) =>
+      (await Model.getAllRecords(trx as never, tenant)).map((project: unknown) => ({ project, redactedFields: [] }))),
+  };
+});
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));

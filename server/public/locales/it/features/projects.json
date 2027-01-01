@@ -190,7 +190,8 @@
     "serviceLabel": "Servizio predefinito (per registrazioni ore)",
     "noService": "Nessun servizio",
     "servicePlaceholder": "Seleziona servizio predefinito",
-    "serviceHelp": "Usato per le registrazioni ore su questo progetto quando né l’attività né la sua fase impostano un servizio."
+    "serviceHelp": "Usato per le registrazioni ore su questo progetto quando né l’attività né la sua fase impostano un servizio.",
+    "clientChangeRequiresContactAccess": "Per modificare il cliente è necessario l'accesso al contatto del progetto."
   },
   "projectDetail": {
     "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Impossibile caricare i dettagli dell'attività da duplicare.",
     "taskDuplicateFailed": "Impossibile duplicare l'attività.",
     "taskDeleteFailed": "Impossibile eliminare l'attività.",
-    "primaryAssigneeFilter": "Solo assegnatario principale"
+    "primaryAssigneeFilter": "Solo assegnatario principale",
+    "statusHidden": "Stato nascosto",
+    "completionHidden": "Avanzamento non disponibile"
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "Hai {{count}} documenti che sono stati {{cleanupType}}:",
     "documentsCleanupIntro_many": "Hai {{count}} documenti che sono stati {{cleanupType}}:",
     "ticketCleanupFailure_few": "Impossibile eliminare {{count}} ticket",
-    "ticketCleanupFailure_many": "Impossibile eliminare {{count}} ticket"
+    "ticketCleanupFailure_many": "Impossibile eliminare {{count}} ticket",
+    "moveMessageWithEdits": "Vuoi davvero spostare l’attività “{{taskName}}” nella fase “{{phaseName}}”? Le modifiche non salvate verranno prima salvate."
   },
   "taskDependencies": {
     "title": "Dipendenze",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Ore a budget: {{spent}} di {{budgeted}} ore utilizzate",
       "budgetHoursHidden": "Le ore a budget sono nascoste dalle impostazioni del portale clienti di questo progetto",
       "recentlyCompleted": "Completato di recente: {{items}}",
-      "portalLink": "Un collegamento al progetto nel portale clienti"
+      "portalLink": "Un collegamento al progetto nel portale clienti",
+      "progressHidden": "Avanzamento complessivo: non disponibile"
     },
     "errors": {
       "loadRecipient": "Impossibile caricare le informazioni del destinatario",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Nome dell’attività nascosto",
     "clickToEdit": "Fai clic per modificare"
   },
-  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto"
+  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto",
+  "taskCompletionHidden": "L’avanzamento delle attività non è disponibile per questo progetto"
 }

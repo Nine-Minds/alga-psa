@@ -190,7 +190,8 @@
     "serviceLabel": "Servicio predeterminado (para partes de tiempo)",
     "noService": "Sin servicio",
     "servicePlaceholder": "Seleccionar servicio predeterminado",
-    "serviceHelp": "Se usa en los partes de tiempo de este proyecto cuando ni la tarea ni su fase definen un servicio."
+    "serviceHelp": "Se usa en los partes de tiempo de este proyecto cuando ni la tarea ni su fase definen un servicio.",
+    "clientChangeRequiresContactAccess": "Cambiar el cliente requiere acceso al contacto del proyecto."
   },
   "projectDetail": {
     "permissionDenied": "No tiene permiso para ver este proyecto.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "No se pudieron cargar los detalles de la tarea para duplicarla.",
     "taskDuplicateFailed": "Error al duplicar la tarea.",
     "taskDeleteFailed": "No se pudo eliminar la tarea.",
-    "primaryAssigneeFilter": "Solo asignado principal"
+    "primaryAssigneeFilter": "Solo asignado principal",
+    "statusHidden": "Estado oculto",
+    "completionHidden": "Progreso no disponible"
   },
   "taskForm": {
     "addTitle": "Agregar tarea",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "Tiene {{count}} documentos que fueron {{cleanupType}}:",
     "documentsCleanupIntro_many": "Tiene {{count}} documentos que fueron {{cleanupType}}:",
     "ticketCleanupFailure_few": "No se pudieron eliminar {{count}} tickets",
-    "ticketCleanupFailure_many": "No se pudieron eliminar {{count}} tickets"
+    "ticketCleanupFailure_many": "No se pudieron eliminar {{count}} tickets",
+    "moveMessageWithEdits": "¿Seguro que quiere mover la tarea «{{taskName}}» a la fase «{{phaseName}}»? Sus cambios sin guardar se guardarán primero."
   },
   "taskDependencies": {
     "title": "Dependencias",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Horas presupuestadas: {{spent}} de {{budgeted}} horas utilizadas",
       "budgetHoursHidden": "Las horas presupuestadas están ocultas por la configuración del portal de cliente de este proyecto",
       "recentlyCompleted": "Completado recientemente: {{items}}",
-      "portalLink": "Un enlace al proyecto en el portal de cliente"
+      "portalLink": "Un enlace al proyecto en el portal de cliente",
+      "progressHidden": "Progreso general: no disponible"
     },
     "errors": {
       "loadRecipient": "No se pudo cargar la información del destinatario",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Nombre de la tarea oculto",
     "clickToEdit": "Haga clic para editar"
   },
-  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto"
+  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto",
+  "taskCompletionHidden": "El progreso de las tareas no está disponible para este proyecto"
 }

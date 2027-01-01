@@ -7,6 +7,7 @@ import type { Knex } from 'knex';
 import type { IProject, IProjectPhase } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { compareWbsCodes } from '../lib/orderingUtils';
 
 function tenantScopedTable<Row extends object = Record<string, any>>(
   conn: Knex | Knex.Transaction,
@@ -40,20 +41,7 @@ export const getPhases = async (
       .where('project_id', projectId)
       .orderBy('wbs_code') as IProjectPhase[];
 
-    // Sort phases by numeric values in WBS code
-    return phases.sort((a, b) => {
-      const aNumbers = a.wbs_code.split('.').map((n: string): number => parseInt(n));
-      const bNumbers = b.wbs_code.split('.').map((n: string): number => parseInt(n));
-
-      for (let i = 0; i < Math.max(aNumbers.length, bNumbers.length); i++) {
-        const aNum = aNumbers[i] || 0;
-        const bNum = bNumbers[i] || 0;
-        if (aNum !== bNum) {
-          return aNum - bNum;
-        }
-      }
-      return 0;
-    });
+    return phases.sort((a, b) => compareWbsCodes(a.wbs_code, b.wbs_code));
   } catch (error) {
     console.error('Error getting project phases:', error);
     throw error;

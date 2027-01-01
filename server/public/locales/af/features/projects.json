@@ -190,7 +190,8 @@
     "serviceLabel": "Verstekdiens (vir tydinskrywings)",
     "noService": "Geen diens",
     "servicePlaceholder": "Kies verstekdiens",
-    "serviceHelp": "Die verstekdiens geld vir tydinskrywings op hierdie projek as daar geen diens vir die taak of die fase ingestel is nie."
+    "serviceHelp": "Die verstekdiens geld vir tydinskrywings op hierdie projek as daar geen diens vir die taak of die fase ingestel is nie.",
+    "clientChangeRequiresContactAccess": "Om die kliënt te verander, is toegang tot die projekkontak nodig."
   },
   "projectDetail": {
     "permissionDenied": "U het nie toestemming om hierdie projek te bekyk nie.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Die taakbesonderhede vir die duplikaat kon nie gelaai word nie.",
     "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
     "taskDeleteFailed": "Die taak kon nie geskrap word nie.",
-    "primaryAssigneeFilter": "Slegs primêre toegewysde persoon"
+    "primaryAssigneeFilter": "Slegs primêre toegewysde persoon",
+    "statusHidden": "Status versteek",
+    "completionHidden": "Vordering nie beskikbaar nie"
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "U het {{count}} dokumente wat {{cleanupType}} is:",
     "documentsCleanupIntro_many": "U het {{count}} dokumente wat {{cleanupType}} is:",
     "ticketCleanupFailure_few": "{{count}} ondersteuningskaartjies kon nie geskrap word nie.",
-    "ticketCleanupFailure_many": "{{count}} ondersteuningskaartjies kon nie geskrap word nie."
+    "ticketCleanupFailure_many": "{{count}} ondersteuningskaartjies kon nie geskrap word nie.",
+    "moveMessageWithEdits": "Is u seker u wil taak “{{taskName}}” na fase “{{phaseName}}” skuif? Wysigings wat nog nie gestoor is nie, sal eers gestoor word."
   },
   "taskDependencies": {
     "title": "Afhanklikhede",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Begrote ure gebruik: {{spent}} van {{budgeted}}",
       "budgetHoursHidden": "Die projek se instellings vir die kliënteportaal versteek die begrote ure.",
       "recentlyCompleted": "Onlangs voltooi: {{items}}",
-      "portalLink": "’n Skakel na die projek in die kliënteportaal"
+      "portalLink": "’n Skakel na die projek in die kliënteportaal",
+      "progressHidden": "Algehele vordering: nie beskikbaar nie"
     },
     "errors": {
       "loadRecipient": "Die ontvangerbesonderhede kon nie gelaai word nie.",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Taaknaam versteek",
     "clickToEdit": "Klik om te wysig"
   },
-  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"
+  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek",
+  "taskCompletionHidden": "Taakvordering is nie vir hierdie projek beskikbaar nie"
 }

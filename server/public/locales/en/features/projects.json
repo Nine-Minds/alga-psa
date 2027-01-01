@@ -173,6 +173,7 @@
     "statusPlaceholder": "Select status",
     "contactLabel": "Contact",
     "contactPlaceholder": "Select contact",
+    "clientChangeRequiresContactAccess": "Changing the client requires access to the project contact.",
     "budgetedHoursLabel": "Budgeted hours",
     "tagsLabel": "Tags",
     "startDatePlaceholder": "Select start date",
@@ -199,6 +200,7 @@
     "searchTasksPlaceholder": "Search tasks...",
     "caseSensitive": "Case sensitive",
     "wholeWord": "Whole word",
+    "statusHidden": "Status hidden",
     "selectPhaseToViewKanban": "Please select or create a phase to view the Kanban board.",
     "selectPhaseToAddCard": "Please select a phase before adding a card.",
     "selectPhaseToAddTask": "Please select a phase before adding a task.",
@@ -311,7 +313,8 @@
     "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
     "taskDuplicateFailed": "Failed to duplicate task.",
     "taskDeleteFailed": "Failed to delete task.",
-    "primaryAssigneeFilter": "Primary assignee only"
+    "primaryAssigneeFilter": "Primary assignee only",
+    "completionHidden": "Progress not available"
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "You have {{count}} documents that were {{cleanupType}}:",
     "documentsCleanupIntro_many": "You have {{count}} documents that were {{cleanupType}}:",
     "ticketCleanupFailure_few": "{{count}} tickets could not be deleted",
-    "ticketCleanupFailure_many": "{{count}} tickets could not be deleted"
+    "ticketCleanupFailure_many": "{{count}} tickets could not be deleted",
+    "moveMessageWithEdits": "Are you sure you want to move task \"{{taskName}}\" to phase \"{{phaseName}}\"? Your unsaved changes will be saved first."
   },
   "taskDependencies": {
     "title": "Dependencies",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Budget hours: {{spent}} of {{budgeted}} hours used",
       "budgetHoursHidden": "Budget hours are hidden by this project’s client portal settings",
       "recentlyCompleted": "Recently completed: {{items}}",
-      "portalLink": "A link to the project in the client portal"
+      "portalLink": "A link to the project in the client portal",
+      "progressHidden": "Overall progress: not available"
     },
     "errors": {
       "loadRecipient": "Failed to load recipient information",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Task name hidden",
     "clickToEdit": "Click to edit"
   },
-  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project",
+  "taskCompletionHidden": "Task progress is not available for this project"
 }

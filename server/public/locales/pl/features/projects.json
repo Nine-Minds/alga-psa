@@ -190,7 +190,8 @@
     "serviceLabel": "Domyślna usługa (dla wpisów czasu)",
     "noService": "Brak usługi",
     "servicePlaceholder": "Wybierz domyślną usługę",
-    "serviceHelp": "Używana we wpisach czasu tego projektu, gdy ani zadanie, ani jego faza nie ustawia usługi."
+    "serviceHelp": "Używana we wpisach czasu tego projektu, gdy ani zadanie, ani jego faza nie ustawia usługi.",
+    "clientChangeRequiresContactAccess": "Zmiana klienta wymaga dostępu do kontaktu projektu."
   },
   "projectDetail": {
     "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
@@ -311,7 +312,9 @@
     "taskDeleteFailed": "Nie udało się usunąć zadania.",
     "taskTypeFallback": "Zadanie",
     "loadingTimeline": "Ładowanie harmonogramu...",
-    "primaryAssigneeFilter": "Tylko główny przypisany"
+    "primaryAssigneeFilter": "Tylko główny przypisany",
+    "statusHidden": "Status ukryty",
+    "completionHidden": "Postęp niedostępny"
   },
   "taskForm": {
     "addTitle": "Dodaj nowe zadanie",
@@ -436,7 +439,8 @@
     "serviceInheritedFromProject": "Dziedziczy {{service}} z projektu.",
     "startDateLabel": "Data rozpoczęcia",
     "taskStartDateLabel": "Data rozpoczęcia zadania",
-    "startDatePlaceholder": "Wybierz datę rozpoczęcia"
+    "startDatePlaceholder": "Wybierz datę rozpoczęcia",
+    "moveMessageWithEdits": "Czy na pewno chcesz przenieść zadanie „{{taskName}}” do fazy „{{phaseName}}”? Niezapisane zmiany zostaną najpierw zapisane."
   },
   "taskDependencies": {
     "title": "Zależności",
@@ -1972,7 +1976,8 @@
       "budgetHours": "Godziny budżetowe: wykorzystano {{spent}} z {{budgeted}} godzin",
       "budgetHoursHidden": "Godziny budżetowe są ukryte przez ustawienia portalu klienta tego projektu",
       "recentlyCompleted": "Ostatnio ukończone: {{items}}",
-      "portalLink": "Link do projektu w portalu klienta"
+      "portalLink": "Link do projektu w portalu klienta",
+      "progressHidden": "Postęp ogólny: niedostępny"
     },
     "errors": {
       "loadRecipient": "Nie udało się załadować informacji o odbiorcy",
@@ -2301,5 +2306,6 @@
     "hiddenName": "Nazwa zadania jest ukryta",
     "clickToEdit": "Kliknij, aby edytować"
   },
-  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie",
+  "taskCompletionHidden": "Postęp zadań nie jest dostępny dla tego projektu"
 }

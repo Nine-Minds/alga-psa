@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ getProjectMetadata: vi.fn() }));
-vi.mock('../actions/projectActions', () => ({ getProjectMetadata: h.getProjectMetadata, updateProject: vi.fn() }));
+vi.mock('../actions/projectActions', () => ({ getProjectMetadata: h.getProjectMetadata, updateProject: vi.fn(), getAuthorizedProjectTagSuggestions: async () => [] }));
 vi.mock('./ProjectInfo', () => ({ default: ({ project }: any) => <div data-testid="project-info">{project.project_name}</div> }));
 vi.mock('./ProjectDetail', () => ({ default: ({ onUrlUpdate }: any) => <button onClick={() => onUrlUpdate('phase-2', 'task-1')}>open task</button> }));
 vi.mock('./TaskShareActionsContext', () => ({ TaskShareActionsProvider: ({ children }: any) => children }));

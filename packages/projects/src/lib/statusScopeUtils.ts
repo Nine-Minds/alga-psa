@@ -5,6 +5,7 @@ import type { IProjectTask, ProjectStatus } from '@alga-psa/types';
  * group rendered when phase tasks reference a status mapping outside the
  * phase's effective scope. Nothing is persisted with this id.
  */
+export const HIDDEN_STATUS_MAPPING_ID = '__status_hidden__';
 export const FALLBACK_STATUS_MAPPING_ID = '__needs_status_assignment__';
 
 export function isFallbackStatus(status: { project_status_mapping_id?: string | null }): boolean {
@@ -25,6 +26,16 @@ export function createFallbackStatus(): ProjectStatus {
     display_order: Number.MAX_SAFE_INTEGER,
     is_standard: false,
     is_closed: false,
+  };
+}
+
+export function createHiddenStatus(label: string): ProjectStatus {
+  return {
+    ...createFallbackStatus(),
+    project_status_mapping_id: HIDDEN_STATUS_MAPPING_ID,
+    status_id: HIDDEN_STATUS_MAPPING_ID,
+    name: label,
+    custom_name: label,
   };
 }
 

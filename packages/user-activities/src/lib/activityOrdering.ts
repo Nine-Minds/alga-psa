@@ -15,7 +15,7 @@ export function sortActivityResults(
       if (a.dueDate && b.dueDate) return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
       if (a.dueDate) return -1;
       if (b.dueDate) return 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return (b.createdAt ? Date.parse(b.createdAt) : -Infinity) - (a.createdAt ? Date.parse(a.createdAt) : -Infinity);
     });
     return ordered;
   }
@@ -41,7 +41,7 @@ export function sortActivityResults(
         if (!bHas) return -1;
         return (new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime()) * direction;
       }
-      case 'createdAt': return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * direction;
+      case 'createdAt': return ((a.createdAt ? Date.parse(a.createdAt) : -Infinity) - (b.createdAt ? Date.parse(b.createdAt) : -Infinity)) * direction;
       case 'clientName': {
         if (!a.clientName || !b.clientName) return Number(!a.clientName) - Number(!b.clientName);
         return compareStrings(a.clientName, b.clientName) * direction;

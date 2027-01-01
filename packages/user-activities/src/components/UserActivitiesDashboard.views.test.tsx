@@ -123,6 +123,13 @@ const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
 const button = () => $('#user-activities-view-picker-trigger')!;
 const isDotted = () => Boolean($('[data-automation-id="user-activities-view-picker-dirty-dot"]'));
 const address = () => new URLSearchParams(window.location.search);
+// Project tasks are never served from the client cache, so the page's follow-up base load is a second,
+// identical request. Every load carries the same filters.
+const expectDefaultLoads = () => {
+  const loads = loadedFilters();
+  expect(loads.length).toBeGreaterThan(0);
+  for (const load of loads) expect(load).toEqual({ types: DEFAULT_TABLE_TYPES, isClosed: false });
+};
 const loadedFilters = () => mocks.fetch.mock.calls.map(([filters]) => {
   const { sortBy: _by, sortDirection: _direction, targetUserId: _user, includeAssigneeNames: _names, ...rest } = filters;
   return rest;
@@ -232,7 +239,7 @@ describe('what a visit opens with', () => {
 
   it('opens the page itself without any of them', async () => {
     await open('');
-    expect(loadedFilters()).toEqual([{ types: DEFAULT_TABLE_TYPES, isClosed: false }]);
+    expectDefaultLoads();
     expect(isDotted()).toBe(false);
     expect(address().toString()).toBe('');
   });
@@ -326,11 +333,11 @@ describe('a link wins for its visit', () => {
   it('to no view, or to one activity: the page as it was left', async () => {
     mocks.prefs = { activitiesAppliedListView: { viewId: null, changed: false } };
     await open('?view=none', { start: 'closed' });
-    expect(loadedFilters()).toEqual([{ types: DEFAULT_TABLE_TYPES, isClosed: false }]);
+    expectDefaultLoads();
     cleanup();
     mocks.fetch.mockClear();
     await open('?activity=ticket:t1', { start: 'closed' });
-    expect(loadedFilters()).toEqual([{ types: DEFAULT_TABLE_TYPES, isClosed: false }]);
+    expectDefaultLoads();
   });
 
   it('to a view that is private or gone: says so and opens as without a link', async () => {

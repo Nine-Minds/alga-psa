@@ -42,8 +42,9 @@ export function computeTaskEditChanges(task: IProjectTask, v: TaskEditFormValues
   if (v.phaseId && v.phaseId !== task.phase_id) changes.phase_id = v.phaseId;
   if (norm(v.assignedTo) !== norm(task.assigned_to)) changes.assigned_to = norm(v.assignedTo);
   if (norm(v.assignedTeamId) !== norm(task.assigned_team_id)) changes.assigned_team_id = norm(v.assignedTeamId);
-  const minutes = Math.round(v.estimatedHours * 60);
-  if (minutes !== (Number(task.estimated_hours) || 0)) changes.estimated_hours = minutes;
+  if (v.estimatedHours !== (Number(task.estimated_hours) / 60 || 0)) {
+    changes.estimated_hours = Math.round(v.estimatedHours * 60);
+  }
   if (toIso(v.startDate) !== toIso(task.start_date as Date | string | null)) changes.start_date = toIso(v.startDate);
   if (toIso(v.dueDate) !== toIso(task.due_date as Date | string | null)) changes.due_date = toIso(v.dueDate);
   if (norm(v.priorityId) !== norm(task.priority_id)) changes.priority_id = norm(v.priorityId);

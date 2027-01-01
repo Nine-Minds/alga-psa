@@ -190,7 +190,8 @@
     "serviceLabel": "Standaardservice (voor tijdinvoer)",
     "noService": "Geen service",
     "servicePlaceholder": "Standaardservice selecteren",
-    "serviceHelp": "Wordt gebruikt voor tijdinvoer op dit project wanneer noch de taak noch de fase een service instelt."
+    "serviceHelp": "Wordt gebruikt voor tijdinvoer op dit project wanneer noch de taak noch de fase een service instelt.",
+    "clientChangeRequiresContactAccess": "Voor het wijzigen van de klant is toegang tot de projectcontactpersoon nodig."
   },
   "projectDetail": {
     "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Kan de taakdetails voor het dupliceren niet laden.",
     "taskDuplicateFailed": "Kon taak niet dupliceren.",
     "taskDeleteFailed": "Kan taak niet verwijderen.",
-    "primaryAssigneeFilter": "Alleen primaire toegewezen persoon"
+    "primaryAssigneeFilter": "Alleen primaire toegewezen persoon",
+    "statusHidden": "Status verborgen",
+    "completionHidden": "Voortgang niet beschikbaar"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "U heeft {{count}} documenten die {{cleanupType}} zijn:",
     "documentsCleanupIntro_many": "U heeft {{count}} documenten die {{cleanupType}} zijn:",
     "ticketCleanupFailure_few": "{{count}} tickets konden niet worden verwijderd",
-    "ticketCleanupFailure_many": "{{count}} tickets konden niet worden verwijderd"
+    "ticketCleanupFailure_many": "{{count}} tickets konden niet worden verwijderd",
+    "moveMessageWithEdits": "Weet u zeker dat u taak “{{taskName}}” naar fase “{{phaseName}}” wilt verplaatsen? Uw niet-opgeslagen wijzigingen worden eerst opgeslagen."
   },
   "taskDependencies": {
     "title": "Afhankelijkheden",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Begrote uren: {{spent}} van {{budgeted}} uur gebruikt",
       "budgetHoursHidden": "Begrote uren zijn verborgen door de klantportaalinstellingen van dit project",
       "recentlyCompleted": "Onlangs afgerond: {{items}}",
-      "portalLink": "Een link naar het project in het klantportaal"
+      "portalLink": "Een link naar het project in het klantportaal",
+      "progressHidden": "Totale voortgang: niet beschikbaar"
     },
     "errors": {
       "loadRecipient": "Ontvangersgegevens konden niet worden geladen",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Taaknaam verborgen",
     "clickToEdit": "Klik om te bewerken"
   },
-  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"
+  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project",
+  "taskCompletionHidden": "De voortgang van taken is niet beschikbaar voor dit project"
 }

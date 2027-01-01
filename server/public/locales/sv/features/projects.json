@@ -190,7 +190,8 @@
     "serviceLabel": "Standardtjänst (för tidposter)",
     "noService": "Ingen tjänst",
     "servicePlaceholder": "Välj standardtjänst",
-    "serviceHelp": "Används för tidposter i det här projektet när varken uppgiften eller dess fas anger någon tjänst."
+    "serviceHelp": "Används för tidposter i det här projektet när varken uppgiften eller dess fas anger någon tjänst.",
+    "clientChangeRequiresContactAccess": "Att ändra kunden kräver åtkomst till projektkontakten."
   },
   "projectDetail": {
     "permissionDenied": "Du har inte behörighet att visa det här projektet.",
@@ -311,7 +312,9 @@
     "taskDuplicateLoadFailed": "Det gick inte att läsa in uppgiftsinformationen för duplicering.",
     "taskDuplicateFailed": "Det gick inte att duplicera uppgiften.",
     "taskDeleteFailed": "Det gick inte att radera uppgiften.",
-    "primaryAssigneeFilter": "Endast huvudansvarig"
+    "primaryAssigneeFilter": "Endast huvudansvarig",
+    "statusHidden": "Status dold",
+    "completionHidden": "Framsteg är inte tillgängligt"
   },
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
@@ -436,7 +439,8 @@
     "documentsCleanupIntro_few": "Du har {{count}} dokument som har {{cleanupType}}:",
     "documentsCleanupIntro_many": "Du har {{count}} dokument som har {{cleanupType}}:",
     "ticketCleanupFailure_few": "Det gick inte att radera {{count}} ärenden",
-    "ticketCleanupFailure_many": "Det gick inte att radera {{count}} ärenden"
+    "ticketCleanupFailure_many": "Det gick inte att radera {{count}} ärenden",
+    "moveMessageWithEdits": "Vill du verkligen flytta uppgiften ”{{taskName}}” till fasen ”{{phaseName}}”? Dina osparade ändringar sparas först."
   },
   "taskDependencies": {
     "title": "Beroenden",
@@ -1970,7 +1974,8 @@
       "budgetHours": "Budgeterade timmar: {{spent}} av {{budgeted}} timmar förbrukade",
       "budgetHoursHidden": "Budgeterade timmar döljs av projektets kundportalinställningar",
       "recentlyCompleted": "Nyligen slutförda: {{items}}",
-      "portalLink": "En länk till projektet i kundportalen"
+      "portalLink": "En länk till projektet i kundportalen",
+      "progressHidden": "Total framsteg: inte tillgängligt"
     },
     "errors": {
       "loadRecipient": "Det gick inte att läsa in mottagaruppgifter",
@@ -2299,5 +2304,6 @@
     "hiddenName": "Uppgiftsnamnet är dolt",
     "clickToEdit": "Klicka för att redigera"
   },
-  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet",
+  "taskCompletionHidden": "Uppgiftsframsteg är inte tillgängligt för det här projektet"
 }

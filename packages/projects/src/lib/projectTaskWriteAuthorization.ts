@@ -7,12 +7,13 @@ import {
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import ProjectModel from '../models/project';
+import { projectTaskHiddenFields } from './projectTaskReadProjection';
 import { createProjectReadAuthorizer } from './projectReadAuthorization';
 import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from './projectReadProjection';
 
 /**
- * Task writes for a subject a built-in rule resolver governs (a co-managed seat technician working a shared project).
- * Every function here returns before it reads anything for every other user, so the MSP task paths pay nothing.
+ * Task field restrictions apply to every editor. Governed technicians also
+ * need write admission and may change only the fields their role permits.
  */
 
 /**
@@ -63,9 +64,8 @@ export async function assertTaskWriteAllowedOnProject(
  * The task fields a governed subject may change through the task edit: the work's status, who has it, its checklist.
  * Tags are listed too, to match the screen, though they are written through the tag actions (which hold their own
  * record-scope and visibility checks), never through this edit. Everything
- * else on the task (name, description, dates, phase, hours, service) is the MSP's to plan. The edit form submits the
- * whole task, so a field outside this list is refused only when its value differs from what is stored, and a closed
- * field (never sent to the subject) is refused whenever it is named.
+ * else on the task (name, description, dates, phase, hours, service) is the MSP's to plan.
+ * Unchanged values from legacy callers are accepted for visible fields.
  */
 export const GOVERNED_TASK_WRITABLE_FIELDS: readonly string[] = Object.freeze([
   'project_status_mapping_id', 'assigned_to', 'checklist_items', 'tags',
@@ -80,15 +80,17 @@ const comparable = (value: unknown): string => {
   return date && !Number.isNaN(date.getTime()) ? date.toISOString() : text;
 };
 
-export function assertGovernedTaskFieldsWritable(
+export function assertTaskFieldsWritable(
   existing: Record<string, unknown>,
   data: Record<string, unknown>,
-  closedFields: readonly string[],
+  redactedFields: readonly string[],
+  governed = false,
 ): void {
+  const closedFields = projectTaskHiddenFields(redactedFields);
   for (const [field, value] of Object.entries(data)) {
     if (value === undefined) continue;
-    if (closedFields.includes(field)) throw new Error('Permission denied: Cannot update project');
-    if (GOVERNED_TASK_WRITABLE_FIELDS.includes(field)) continue;
+    if (closedFields.has(field)) throw new Error('Permission denied: Cannot update project');
+    if (!governed || GOVERNED_TASK_WRITABLE_FIELDS.includes(field)) continue;
     if (comparable(value) !== comparable(existing[field])) throw new Error('Permission denied: Cannot update project');
   }
 }
@@ -137,6 +139,6 @@ export async function assertTaskEditAllowed(
   const redactions = [...(read.redactedFields ?? []), ...(update.redactedFields ?? [])];
   if (!update.allowed || isWholeProjectRedacted(redactions)) throw new Error('Permission denied: Cannot update project');
   assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(patch));
-  if (read.governed) assertGovernedTaskFieldsWritable(task, patch, redactions);
+  assertTaskFieldsWritable(task, patch, redactions, read.governed);
   await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], read);
 }
