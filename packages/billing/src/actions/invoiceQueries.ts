@@ -12,7 +12,8 @@ import {
   IInvoice,
   InvoiceViewModel,
   IInvoiceCharge,
-  InvoiceBundleRowsLayout
+  InvoiceBundleRowsLayout,
+  WasmInvoiceViewModel,
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
@@ -23,6 +24,8 @@ import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplat
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
+import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
+import { findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   permissionError,
@@ -723,7 +726,7 @@ export const fetchInvoicesByClient = withAuth(async (
     });
 
     // Map to view models without line items
-    return Promise.all(uniqueInvoices.map(invoice => {
+    return await Promise.all(uniqueInvoices.map(invoice => {
       const clientProperties = invoice.properties as { logo?: string } || {};
       
       // Format location address
@@ -824,7 +827,7 @@ export const fetchInvoicesByContract = withAuth(async (
         .orderBy('invoices.invoice_date', 'desc');
     });
 
-    return Promise.all(invoices.map((invoice) => {
+    return await Promise.all(invoices.map((invoice) => {
       const clientProperties = invoice.properties as { logo?: string } || {};
 
       return getBasicInvoiceViewModel(invoice, {
@@ -899,7 +902,7 @@ export const getInvoiceForRendering = withAuth(async (
     if (bundleRowsLayout !== undefined) {
       invoice.bundle_rows_layout = bundleRowsLayout;
     }
-    return enrichInvoiceWithProjectRenderingData(
+    return await enrichInvoiceWithProjectRenderingData(
       knex,
       tenant,
       invoiceId,
@@ -911,11 +914,13 @@ export const getInvoiceForRendering = withAuth(async (
   }
 });
 
+export type EnrichedInvoiceViewModel = WasmInvoiceViewModel & { canVoidExportedDraft: boolean };
+
 export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   user,
   { tenant },
   invoiceId: string
-): Promise<import('@alga-psa/types').WasmInvoiceViewModel | null | ActionPermissionError> => {
+): Promise<EnrichedInvoiceViewModel | null | ActionPermissionError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -968,7 +973,12 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   }
 
   await enrichInvoiceViewModelWithLocations(knex, tenant, viewModel, invoiceId);
-  return viewModel;
+  const canVoidExportedDraft = !isClientUserType(user.user_type)
+    && dbInvoiceData.status === 'draft'
+    && !dbInvoiceData.finalized_at
+    && await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)
+    && !(await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, dbInvoiceData));
+  return { ...viewModel, canVoidExportedDraft };
 }));
 
 /**

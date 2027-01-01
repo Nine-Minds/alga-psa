@@ -80,6 +80,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   // EE-only, as Community has no tax provider. Every minute so a draft gets its tax soon after
   // an outage; the tick only wakes tenants with queued work.
   { jobName: 'tax-provider-operations', cron: '* * * * *' },
+  // Every minute; the tick only wakes tenants with a request abandoned mid-execution.
+  { jobName: 'service-request-recovery', cron: '* * * * *' },
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },

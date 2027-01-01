@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
       "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
+      "INVALID_DEFAULT_TAX_RATE": "Der Standardsteuersatz kann nicht auf diesen Kunden angewendet werden. Prüfen Sie den Standardsteuersatz und die Steuereinstellungen des Kunden und versuchen Sie es erneut.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
       "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",
       "INVOICE_NUMBER_CONFLICT": "Diese Rechnungsnummer wird bereits verwendet.",
@@ -587,6 +588,7 @@
       "bulkFinalizeFailed": "Ausgewählte Rechnungen konnten nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       "pdfFailed": "PDF konnte nicht generiert werden. Bitte versuchen Sie es erneut.",
       "reverseFailed": "Rechnungsentwürfe konnten nicht storniert werden. Bitte versuchen Sie es erneut.",
+      "reverseInvoiceFailed": "Rechnungsentwurf {{invoiceNumber}} konnte nicht rückgängig gemacht werden. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} Rechnung wurde übersprungen, da sie auf den Import der externen Steuer wartet. Importieren Sie die Steuer aus Ihrem Buchhaltungssystem oder wechseln Sie zur internen Steuer und schließen Sie sie dann einzeln ab.",
       "bulkFinalizePendingTax_other": "{{count}} Rechnungen wurden übersprungen, da sie auf den Import der externen Steuer warten. Importieren Sie die Steuer aus Ihrem Buchhaltungssystem oder wechseln Sie zur internen Steuer und schließen Sie sie dann einzeln ab.",
       "bulkFinalizeSkipped_one": "{{count}} Rechnung konnte nicht abgeschlossen werden und wurde übersprungen.",
@@ -1099,6 +1101,20 @@
         "return": "Rückgabegebühr",
         "dispute": "Streitfallgebühr",
         "payout": "Auszahlungsgebühr"
+      },
+      "repaymentWait": {
+        "queued": "Eine Erstattung über {{amount}} steht aus. Alga hat sie eingereiht und sendet sie in Kürze.",
+        "closing_request": "Eine Erstattung über {{amount}} steht aus. Alga schließt die alte Zahlungsanforderung und sendet die Erstattung, sobald AlgaPay die Schließung bestätigt.",
+        "active_payment": "Eine Erstattung über {{amount}} steht aus. Eine Zahlung zur alten Anforderung läuft noch. Alga schließt die Anforderung und sendet die Erstattung, sobald diese Zahlung abgeschlossen ist.",
+        "request_mismatch": "Eine Erstattung über {{amount}} steht aus. Die Zahlungsanforderung in AlgaPay passt nicht zu dieser Rechnung, daher wurde die Erstattung nicht gesendet. Prüfen Sie die Anforderung in AlgaPay.",
+        "close_not_permitted": "Eine Erstattung über {{amount}} steht aus. Alga darf die alte Zahlungsanforderung nicht schließen. Autorisieren Sie die AlgaPay-Verbindung erneut mit Berechtigungen für Zahlungsanforderungen.",
+        "connection_unavailable": "Eine Erstattung über {{amount}} steht aus. AlgaPay ist über diese Verbindung nicht erreichbar. Prüfen Sie die AlgaPay-Verbindung, falls dies anhält.",
+        "refund_failed": "Eine Erstattung über {{amount}} ist fehlgeschlagen. Wiederholen Sie die Erstattung oder geben Sie den Einzug des unveränderten Saldos frei.",
+        "needs_review": "Eine Erstattung über {{amount}} ist angehalten und wird nicht von selbst fortgesetzt. Prüfen Sie die Zahlung, bevor Sie weitere Schritte unternehmen.",
+        "actionRequired": "Ein Eingreifen durch Mitarbeitende ist erforderlich.",
+        "noAction": "Es ist keine Aktion erforderlich.",
+        "since": "Ausstehend seit {{date}}.",
+        "nextCheck": "Nächste Prüfung {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3169,6 +3185,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formatierte Ticketbeschreibung",
         "description": "Strukturierte Ticketbeschreibung für formatierte Textelemente auf ganzseitigen Kunden-Arbeitsblättern."
+      },
+      "label_ownershipNote": {
+        "label": "Eigentumshinweis",
+        "description": "Datenpfad: {{path}}"
       }
     },
     "canvas": {
@@ -3825,6 +3845,9 @@
       "unfinalizeFailed": "Die Finalisierung der Rechnung konnte wegen eines unerwarteten Datenfehlers nicht aufgehoben werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "paidOrCancelled": "Eine bezahlte oder stornierte Rechnung kann nicht geändert werden",
       "syncedVoidInstead": "Diese Rechnung ist mit einem Buchhaltungssystem synchronisiert – stornieren Sie sie, statt sie zu löschen.",
+      "syncedCannotReopen": "Diese Rechnung ist mit einem Buchhaltungssystem synchronisiert und kann nicht erneut geöffnet werden. Stornieren Sie sie und stellen Sie sie neu aus oder erstellen Sie eine Gutschrift über die Differenz.",
+      "syncedAdjustmentsLocked": "Diese Rechnung ist mit einem Buchhaltungssystem synchronisiert. Anpassungen sind gesperrt. Stornieren Sie sie und stellen Sie sie neu aus oder erstellen Sie eine Gutschrift über die Differenz.",
+      "syncedTaxSourceLocked": "Diese Rechnung ist mit einem Buchhaltungssystem synchronisiert. Die Steuerquelle kann nicht geändert werden. Stornieren Sie die Rechnung und stellen Sie sie neu aus.",
       "invalidValue": "Einer der ausgewählten Rechnungswerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Die ausgewählte Rechnung, der Kunde, Vertrag oder Abrechnungsdatensatz existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Es existiert bereits eine widersprüchliche Rechnung. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -3832,7 +3855,8 @@
       "missingFieldNamed": "Erforderliches Rechnungsfeld fehlt: {{field}}.",
       "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
       "deleteNotDraft": "Nur Rechnungsentwürfe können gelöscht werden; stornieren Sie die Rechnung stattdessen.",
-      "deleteHasPayments": "Rechnungen mit erfassten Zahlungen können nicht gelöscht werden."
+      "deleteHasPayments": "Rechnungen mit erfassten Zahlungen können nicht gelöscht werden.",
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattung oder -Rückgabe erfasst. Die Finalisierung kann nicht aufgehoben und die Rechnung nicht gelöscht werden."
     },
     "billingCycle": {
       "notFoundRefresh": "Abrechnungszeitraum nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -3880,7 +3904,10 @@
       "paymentsRecordedMixed": "Machen Sie die Zahlungen zu dieser Rechnung ({{sources}}) rückgängig, bevor Sie sie stornieren.",
       "creditNoteCreditApplied": "Für diese Gutschrift wurde bereits Guthaben verwendet. Heben Sie die Guthabenverwendung auf, bevor Sie stornieren.",
       "activeAttemptReservation": "Für diese Rechnung läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung stornieren.",
-      "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren."
+      "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren.",
+      "linkedRefundNote": "Diese Gutschrift dokumentiert eine AlgaPay-Erstattungskorrektur. Sie kann weder storniert noch gelöscht, zurückgesetzt oder geändert werden.",
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen.",
+      "algaPayCreditInAccounting": "Für diese Rechnung wurde AlgaPay-Guthaben verwendet, das in Ihrem Buchhaltungssystem erfasst ist oder sein kann. Sie kann daher nicht nur in AlgaPSA storniert werden. Stornieren Sie sie stattdessen in beiden Systemen: Verwenden Sie die normale Stornierung, die das Guthaben in der Buchhaltung zurückgibt. Wenn Sie Xero verwenden, stornieren Sie die Rechnung anschließend selbst in Xero, nachdem das Guthaben zurückgegeben wurde."
     },
     "reversePayment": {
       "permissionDenied": "Zugriff verweigert: Zum Stornieren von Rechnungszahlungen ist die Berechtigung für Rechnungszahlungen erforderlich.",

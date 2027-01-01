@@ -94,7 +94,7 @@ export const getClientDocuments = withAuth(
       throw new Error('Insufficient permissions to view documents');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
       const scopedDb = tenantDb(trx, tenant);
 
@@ -198,7 +198,7 @@ export const getClientDocumentFolders = withAuth(
       throw new Error('Insufficient permissions to view document folders');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
       const clientId = visibility.clientId;
       const scopedDb = tenantDb(trx, tenant);
@@ -277,7 +277,7 @@ export const downloadClientDocument = withAuth(
       throw new Error('Insufficient permissions to download documents');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const document = await resolveClientPortalDocument(trx, tenant, user as IUser, documentId);
       if (!document) throw new Error('Document not found or access denied');
       return document;

@@ -16,9 +16,13 @@ vi.mock('@alga-psa/email/senderActions', () => ({
 
 const actionMocks = vi.hoisted(() => ({
   createQuote: vi.fn(),
+  calculateQuoteDraftTax: vi.fn(),
   createQuoteFromTemplate: vi.fn(),
   addQuoteItem: vi.fn(),
   updateQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
+  createQuoteRevision: vi.fn(),
+  duplicateQuote: vi.fn(),
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
   getQuoteApprovalSettings: vi.fn(),
@@ -28,7 +32,6 @@ const actionMocks = vi.hoisted(() => ({
   getContactsForPicker: vi.fn(),
   getDefaultBillingSettings: vi.fn(),
   updateQuoteItem: vi.fn(),
-  calculateQuoteDraftTax: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
@@ -37,6 +40,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 
 vi.mock('../../../actions/quoteActions', () => ({
+  calculateQuoteDraftTax: (...args: unknown[]) => actionMocks.calculateQuoteDraftTax(...args),
   createQuote: (...args: unknown[]) => actionMocks.createQuote(...args),
   createQuoteFromTemplate: (...args: unknown[]) => actionMocks.createQuoteFromTemplate(...args),
   updateQuote: (...args: unknown[]) => actionMocks.updateQuote(...args),
@@ -48,9 +52,9 @@ vi.mock('../../../actions/quoteActions', () => ({
   convertQuoteToContract: vi.fn(),
   convertQuoteToInvoice: vi.fn(),
   convertQuoteToSalesOrder: vi.fn(),
-  createQuoteRevision: vi.fn(),
+  createQuoteRevision: (...args: unknown[]) => actionMocks.createQuoteRevision(...args),
   downloadQuotePdf: vi.fn(),
-  duplicateQuote: vi.fn(),
+  duplicateQuote: (...args: unknown[]) => actionMocks.duplicateQuote(...args),
   getQuoteConversionPreview: vi.fn(),
   markQuoteAccepted: vi.fn(),
   removeQuoteItem: vi.fn(),
@@ -58,10 +62,10 @@ vi.mock('../../../actions/quoteActions', () => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: (...args: unknown[]) => actionMocks.saveQuoteWithItems(...args),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuoteItem: (...args: unknown[]) => actionMocks.updateQuoteItem(...args),
-  calculateQuoteDraftTax: (...args: unknown[]) => actionMocks.calculateQuoteDraftTax(...args),
   getQuoteLineImages: vi.fn(async () => ({})),
 }));
 vi.mock('../../../actions/taxSettingsActions', () => ({
@@ -689,6 +693,246 @@ describe('QuoteForm multi-location editing (alga-2026-0002902)', () => {
   });
 });
 
+const storedLine = (id: string, overrides: Record<string, unknown> = {}) => ({
+  quote_item_id: id,
+  quote_id: 'quote-1',
+  description: id,
+  quantity: 1,
+  unit_price: 1000,
+  is_optional: false,
+  is_selected: true,
+  is_recurring: false,
+  ...overrides,
+});
+
+const SAVED_DRAFT = {
+  quote_id: 'quote-1',
+  quote_number: 'Q-001',
+  status: 'draft',
+  client_id: 'client-1',
+  title: 'Saved draft',
+  quote_date: '2026-12-01',
+  valid_until: '2027-01-31',
+  currency_code: 'USD',
+  quote_items: [
+    storedLine('item-a', { location_id: 'loc-a' }),
+    storedLine('item-b', { location_id: 'loc-b' }),
+    storedLine('item-gone', { location_id: 'loc-a' }),
+  ],
+};
+
+describe('QuoteForm saving a stored draft', () => {
+  const onSaved = vi.fn();
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockImplementation(async (clientId: string) =>
+      (clientId === 'client-2' ? CLIENT_2_LOCATIONS : CLIENT_1_LOCATIONS));
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 200, totalPages: 1 });
+    actionMocks.getQuote.mockResolvedValue(SAVED_DRAFT);
+    actionMocks.saveQuoteWithItems.mockResolvedValue(SAVED_DRAFT);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const switchClientAndEdit = async () => {
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(editorProps?.items).toHaveLength(3));
+    await act(async () => {
+      (document.getElementById('quote-client-pick-client-2') as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(currentItems().every((item) => item.location_id === 'loc-c')).toBe(true));
+    await setItems([
+      ...currentItems().filter((item) => item.local_id !== 'item-gone'),
+      draft({ local_id: 'new-line', location_id: 'loc-d' }),
+      draft({ local_id: 'new-discount', is_discount: true, discount_type: 'percentage', discount_percentage: 10, applies_to_item_id: 'new-line' }),
+    ]);
+  };
+
+  const clickSave = async () => {
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+  };
+
+  it('sends the new client, the re-sited lines and the removals in one request', async () => {
+    await switchClientAndEdit();
+    await clickSave();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+    const [quoteId, input] = actionMocks.saveQuoteWithItems.mock.calls[0];
+    expect(quoteId).toBe('quote-1');
+    expect(input.quote).toMatchObject({ client_id: 'client-2', title: 'Saved draft' });
+    expect(input.removed_item_ids).toEqual(['item-gone']);
+    expect(input.items.map((item: any) => [item.local_id, item.quote_item_id, item.location_id, item.applies_to_item_id])).toEqual([
+      ['item-a', 'item-a', 'loc-c', null],
+      ['item-b', 'item-b', 'loc-c', null],
+      ['new-line', undefined, 'loc-d', null],
+      ['new-discount', undefined, null, 'new-line'],
+    ]);
+    expect(actionMocks.updateQuote).not.toHaveBeenCalled();
+    expect(actionMocks.addQuoteItem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Revise', 'rejected', 'quote-form-revise', 'createQuoteRevision'],
+    ['Duplicate', 'draft', 'quote-form-duplicate', 'duplicateQuote'],
+  ] as const)('%s opens the newly created quote', async (_label, status, buttonId, action) => {
+    actionMocks.getQuote.mockResolvedValue({ ...SAVED_DRAFT, status });
+    actionMocks[action].mockResolvedValue({ ...SAVED_DRAFT, quote_id: 'quote-2', status: 'draft' });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(document.getElementById(buttonId)).not.toBeNull());
+
+    await act(async () => {
+      (document.getElementById(buttonId) as HTMLButtonElement).click();
+    });
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(actionMocks[action]).toHaveBeenCalledWith('quote-1');
+    expect(onSaved.mock.calls).toEqual([['quote-2']]);
+  });
+
+  it('shows a returned error, keeps the edits and sends them again on retry', async () => {
+    actionMocks.saveQuoteWithItems.mockResolvedValueOnce({ actionError: 'Quote lines changed. Please refresh and try again.' });
+    await switchClientAndEdit();
+    await clickSave();
+
+    await waitFor(() => expect(document.body.textContent).toContain('Quote lines changed. Please refresh and try again.'));
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(currentItems().map((item) => item.local_id)).toEqual(['item-a', 'item-b', 'new-line', 'new-discount']);
+    expect(currentItems().map((item) => item.location_id)).toEqual(['loc-c', 'loc-c', 'loc-d', undefined]);
+
+    await clickSave();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expect(actionMocks.saveQuoteWithItems.mock.calls[1]).toEqual(actionMocks.saveQuoteWithItems.mock.calls[0]);
+  });
+});
+
+describe('QuoteForm with prices and costs the user cannot read', () => {
+  // The read projection leaves hidden keys out altogether.
+  const withoutMoney = ({ unit_price: _price, total_price: _total, cost: _cost, cost_currency: _currency, ...line }: any) => line;
+  const storedLine = {
+    quote_item_id: 'tmpl-item-1', quote_id: 'template-1', description: 'Managed endpoints', quantity: 2,
+    unit_price: 2500, total_price: 5000, cost: 900, cost_currency: 'USD', display_order: 0,
+    is_optional: false, is_selected: true, is_recurring: false,
+  };
+  const template = (line: any) => ({
+    quote_id: 'template-1', title: 'Hidden prices', currency_code: 'USD', is_template: true, quote_items: [line],
+  });
+  const onSaved = vi.fn();
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getClientByIdForBilling.mockResolvedValue(null);
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockResolvedValue(CLIENT_1_LOCATIONS);
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [template(storedLine), { quote_id: 'empty', title: 'Empty', quote_items: [] }] });
+    actionMocks.createQuoteFromTemplate.mockResolvedValue({ quote_id: 'quote-new', quote_items: [] });
+    actionMocks.calculateQuoteDraftTax.mockResolvedValue({
+      rows: {},
+      totals: { subtotal: 0, discount_total: 0, tax: 0, total_amount: 0, optional_subtotal: 0, optional_tax: 0, optional_total: 0 },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const pickTemplate = async (templateId: string) => {
+    await act(async () => {
+      fireEvent.change(document.getElementById('quote-form-template-picker') as HTMLSelectElement, { target: { value: templateId } });
+    });
+  };
+  const save = async () => {
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+  };
+  const expectNoMoney = (row: any) => {
+    expect(row).not.toHaveProperty('unit_price');
+    expect(row).not.toHaveProperty('cost');
+    expect(row).not.toHaveProperty('cost_currency');
+  };
+
+  it('creates from a template without sending hidden values, naming the template line of each row', async () => {
+    actionMocks.getQuote.mockResolvedValue(template(withoutMoney(storedLine)));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    for (const figure of ['Quote totalHidden', 'SubtotalHidden']) expect(document.body.textContent).toContain(figure);
+    // The engine is never given a number for the hidden price, and its figures over that row are not shown.
+    await waitFor(() => expect(actionMocks.calculateQuoteDraftTax).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ quantity: 2 })] }),
+    ), { timeout: 3000 });
+    expect(actionMocks.calculateQuoteDraftTax.mock.lastCall![0].items[0]).not.toHaveProperty('unit_price');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.getAttribute('aria-busy')).toBe('false'), { timeout: 3000 });
+    for (const figure of ['Quote totalHidden', 'SubtotalHidden', 'TaxHidden']) expect(document.body.textContent).toContain(figure);
+
+    await setItems([...currentItems(), draft({ local_id: 'added', unit_price: 0 })]);
+    await save();
+
+    await waitFor(() => expect(actionMocks.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, input] = actionMocks.createQuoteFromTemplate.mock.calls[0];
+    expect(input.items[0].template_item_id).toBe('tmpl-item-1');
+    expectNoMoney(input.items[0]);
+    // A row the user added says so, and a real 0 is sent as 0.
+    expect(input.items[1]).toMatchObject({ template_item_id: null, unit_price: 0 });
+  });
+
+  it('leaves the line unmarked when its template id cannot be read', async () => {
+    const { quote_item_id: _id, ...anonymous } = withoutMoney(storedLine);
+    actionMocks.getQuote.mockResolvedValue(template(anonymous));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    await save();
+
+    await waitFor(() => expect(actionMocks.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    expect(actionMocks.createQuoteFromTemplate.mock.calls[0][1].items[0]).not.toHaveProperty('template_item_id');
+  });
+
+  it('drops the hidden rows when switching to a template without lines', async () => {
+    actionMocks.getQuote.mockImplementation(async (id: string) => (id === 'empty'
+      ? { quote_id: 'empty', title: 'Empty', quote_items: [] }
+      : template(withoutMoney(storedLine))));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    await setItems([...currentItems(), draft({ local_id: 'added' })]);
+
+    await pickTemplate('empty');
+    await waitFor(() => expect(currentItems().map((item) => item.local_id)).toEqual(['added']));
+  });
+
+  it('saves a stored quote without the hidden values and keeps them hidden afterwards', async () => {
+    const stored = { ...SAVED_DRAFT, quote_items: [withoutMoney({ ...storedLine, location_id: 'loc-a' })] };
+    actionMocks.getQuote.mockResolvedValue(stored);
+    actionMocks.saveQuoteWithItems.mockResolvedValue(stored);
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(editorProps?.items).toHaveLength(1));
+
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expectNoMoney(actionMocks.saveQuoteWithItems.mock.calls[0][1].items[0]);
+    expect(currentItems()[0]).toMatchObject({ price_hidden: true, cost_hidden: true });
+    expectNoMoney(currentItems()[0]);
+  });
+});
+
 describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
   const savedLine = (id: string, taxRegion: string, overrides: Record<string, unknown> = {}) => ({
     quote_item_id: id,
@@ -751,16 +995,7 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
           : {}),
       };
     });
-    actionMocks.updateQuote.mockImplementation(async (_id: string, input: any) => ({
-      ...SAVED_QUOTE,
-      client_id: input.client_id,
-      ...(input.client_id === 'client-2' ? { tax_area_changes: CHANGES } : {}),
-    }));
-    actionMocks.updateQuoteItem.mockImplementation(async (id: string, payload: any) => ({
-      ...SAVED_LINES.find((line) => line.quote_item_id === id),
-      ...payload,
-      quote_item_id: id,
-    }));
+    actionMocks.saveQuoteWithItems.mockResolvedValue(SAVED_QUOTE);
   });
 
   afterEach(() => {
@@ -781,10 +1016,11 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
     await click('quote-client-pick-client-2');
     await waitFor(() => expect(currentItems()[0].location_id).toBe('loc-c'));
   };
-  const sentRegions = () => actionMocks.updateQuoteItem.mock.calls
-    .map(([id, payload]: any[]) => [id, payload.tax_region]);
+  // The editor saves once; the server drops the old client's areas inside that save.
+  const sentRegions = () => (actionMocks.saveQuoteWithItems.mock.lastCall?.[1].items ?? [])
+    .map((item: any) => [item.quote_item_id, item.tax_region]);
 
-  it('names the changed and kept lines before saving, and sends the old area back only for kept ones', async () => {
+  it('names the changed and kept lines before saving, and sends the lines as drafted', async () => {
     const view = await renderSaved();
     await pickClientTwo();
 
@@ -793,7 +1029,7 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
 
     await click('quote-form-save');
     await waitFor(() => expect(sentRegions()).toHaveLength(3));
-    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', 'TX'], ['discount-1', null]]);
+    expect(sentRegions()).toEqual([['item-ny', 'NY'], ['item-tx', 'TX'], ['discount-1', 'NY']]);
   });
 
   it("uses the new client's area for the kept lines when the user asks", async () => {
@@ -810,27 +1046,21 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
 
     await click('quote-form-save');
     await waitFor(() => expect(sentRegions()).toHaveLength(3));
-    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', null], ['discount-1', null]]);
+    expect(sentRegions()).toEqual([['item-ny', 'NY'], ['item-tx', null], ['discount-1', 'NY']]);
   });
 
-  it('does not write the old area back when saving again after a failed line write', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('sends the same lines again after a failed save, which wrote nothing', async () => {
     await renderSaved();
     await pickClientTwo();
-    actionMocks.updateQuoteItem.mockRejectedValueOnce(new Error('line write failed'));
+    actionMocks.saveQuoteWithItems.mockResolvedValueOnce({ actionError: 'line write failed' });
 
     await click('quote-form-save');
-    await waitFor(() => expect(actionMocks.updateQuoteItem).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1));
     await waitFor(() => expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(false));
-    expect(currentItems().map((item) => item.tax_region)).toEqual([null, 'TX', null]);
 
-    // The quote already holds the new client, so this save reports no change.
-    actionMocks.updateQuote.mockResolvedValueOnce({ ...SAVED_QUOTE, client_id: 'client-2' });
-    actionMocks.updateQuoteItem.mockClear();
     await click('quote-form-save');
-    await waitFor(() => expect(sentRegions()).toHaveLength(3));
-    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', 'TX'], ['discount-1', null]]);
-    consoleError.mockRestore();
+    await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(2));
+    expect(actionMocks.saveQuoteWithItems.mock.calls[1]).toEqual(actionMocks.saveQuoteWithItems.mock.calls[0]);
   });
 
   it('shows no notice and keeps every saved area when the client is unchanged', async () => {

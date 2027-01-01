@@ -153,7 +153,7 @@ export async function GET(
       const denial = await coManagedWorkspaceDenial(tenant);
       if (denial) return denial;
       const authorizedDocument = await withTransaction(knex, async (trx) =>
-        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id)
+        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id, { allowServiceRequestCommentAttachments: true })
       );
       if (!authorizedDocument) {
         // Another profile's invoice file answers like a file that does not exist.
