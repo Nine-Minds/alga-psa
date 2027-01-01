@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import { tenantDb } from '@alga-psa/db';
 import { getFieldType, resolveFieldType } from '@alga-psa/ui/form-fields';
 import { resolveLookupLabels, type LookupRequester } from './lookupFields';
@@ -21,7 +22,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
   definition_version_id: string;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status: ServiceRequestSubmissionExecutionStatus;
   execution_error_summary: string | null;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
@@ -35,7 +36,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
 export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
   request_name?: string;
-  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status?: ServiceRequestSubmissionExecutionStatus;
   submitted_at?: Date | string;
   /** Null when no ticket was created, omitted when the reference is redacted. */
   created_ticket_id?: string | null;
@@ -56,7 +57,7 @@ export interface ServiceRequestClientSubmissionDetail {
   withheld_answer_keys?: string[];
   /** Present only when policy withholds the snapshot, including when no answers remain. */
   answer_fields_without_snapshot?: SubmissionAnswerFieldWithoutSnapshot[];
-  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status?: ServiceRequestSubmissionExecutionStatus;
   created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
   ticket_number?: string | null;
@@ -118,7 +119,7 @@ export interface ServiceRequestAdminDefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status: ServiceRequestSubmissionExecutionStatus;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: Date;

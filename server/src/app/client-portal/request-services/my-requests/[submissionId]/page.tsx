@@ -63,7 +63,15 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
     succeeded: t('myRequests.statuses.succeeded'),
     failed: t('myRequests.statuses.failed'),
     cancelled: t('myRequests.statuses.cancelled'),
+    awaiting_payment: t('myRequests.statuses.awaiting_payment'),
+    unpaid: t('myRequests.statuses.unpaid'),
   });
+  // What an unfinished order means for the customer; the badge alone does not say.
+  const paymentNote = submission.execution_status === 'awaiting_payment'
+    ? t('submittedBanner.awaitingPaymentBody')
+    : submission.execution_status === 'unpaid'
+      ? t('submittedBanner.unpaidBody')
+      : null;
   const unnamedAttachmentLabel = t('submissionDetail.unnamedAttachment');
   // Answers read back in the client's own language, the way the ticket this request created
   // already renders them: a checked box is "Ja" in German, not "Yes".
@@ -99,6 +107,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             <Badge variant={status.tone}>{status.label}</Badge>
           </p>
         )}
+        {paymentNote && <p className="text-sm">{paymentNote}</p>}
         {submission.created_ticket_id && (
           <p className="text-sm">
             {t('ticketReference.label')}{' '}

@@ -27,7 +27,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 const labels = {
   request: 'Request', unnamedRequest: 'Unnamed request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
   noTicket: 'No ticket', details: 'Details', view: 'View', viewTicket: 'View ticket', unknownDate: 'Unknown date',
-  statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled' },
+  statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled', awaiting_payment: 'Waiting for payment', unpaid: 'Not paid' },
 };
 
 function cell(row: string, column: string) {
@@ -43,6 +43,7 @@ it('leaves hidden status empty in the shared My Requests and recent requests tab
   render(<MyRequestsTable labels={labels} rows={[
     makeRow('Masked request A'), makeRow('Masked request B'), makeRow('Pending request', 'pending'),
     makeRow('Successful request', 'succeeded'), makeRow('Failed request', 'failed'), makeRow('Cancelled request', 'cancelled'),
+    makeRow('Unpaid request', 'unpaid'), makeRow('Awaiting request', 'awaiting_payment'),
   ]} />);
   for (const name of ['Masked request A', 'Masked request B']) {
     expect(cell(name, labels.status)).toBeEmptyDOMElement();

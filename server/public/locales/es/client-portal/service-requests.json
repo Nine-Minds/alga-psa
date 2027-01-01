@@ -57,7 +57,9 @@
       "pending": "Pendiente",
       "succeeded": "Completada",
       "failed": "Fallida",
-      "cancelled": "Cancelada"
+      "cancelled": "Cancelada",
+      "awaiting_payment": "Esperando el pago",
+      "unpaid": "No pagado"
     },
     "noTicket": "Sin ticket"
   },
@@ -76,7 +78,9 @@
       "service_request_submission_created": "Solicitud enviada",
       "service_request_submission_execution_succeeded": "Procesamiento completado",
       "service_request_submission_execution_failed": "Error en el procesamiento",
-      "service_request_submission_cancelled": "Solicitud cancelada"
+      "service_request_submission_cancelled": "Solicitud cancelada",
+      "service_request_submission_awaiting_payment": "Esperando el pago",
+      "service_request_submission_payment_not_completed": "El pago no se completó"
     },
     "unnamedAttachment": "Archivo adjunto",
     "lookupUnavailable": "(ya no está disponible)"
@@ -98,7 +102,11 @@
     "pendingTitle": "Solicitud recibida",
     "pendingBody": "Su solicitud se recibió y todavía se está procesando.",
     "cancelledTitle": "Solicitud cancelada",
-    "cancelledBody": "Esta solicitud se canceló y no se está procesando. Póngase en contacto con su proveedor de servicios si tiene preguntas."
+    "cancelledBody": "Esta solicitud se canceló y no se está procesando. Póngase en contacto con su proveedor de servicios si tiene preguntas.",
+    "awaitingPaymentTitle": "Esperando el pago",
+    "awaitingPaymentBody": "Hemos recibido su pedido. No estará completo hasta que se confirme el pago y se emita su licencia.",
+    "unpaidTitle": "No pagado",
+    "unpaidBody": "El proceso de pago de este pedido terminó sin que se realizara el pago. Puede volver a hacer el pedido."
   },
   "ticketReference": {
     "label": "Ticket",

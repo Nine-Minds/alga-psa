@@ -7,12 +7,13 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
-import { getSubmissionStatusPresentation } from '../submissionStatusPresentation';
+import { getSubmissionStatusPresentation, type ServiceRequestStatusLabels } from '../submissionStatusPresentation';
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 
 export interface MyRequestsTableRow {
   submission_id: string;
   request_name?: string;
-  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status?: ServiceRequestSubmissionExecutionStatus;
   submitted_at?: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
@@ -30,12 +31,7 @@ interface MyRequestsTableLabels {
   /** Link text when a ticket exists but its number is unavailable. */
   viewTicket: string;
   unknownDate: string;
-  statuses: {
-    pending: string;
-    succeeded: string;
-    failed: string;
-    cancelled: string;
-  };
+  statuses: ServiceRequestStatusLabels;
 }
 
 interface MyRequestsTableProps {

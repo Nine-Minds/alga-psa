@@ -1,4 +1,6 @@
-export type ServiceRequestExecutionStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
+
+export type ServiceRequestExecutionStatus = ServiceRequestSubmissionExecutionStatus;
 
 /** Each tone is a Badge variant, so the caller renders it without a second mapping. */
 export type ServiceRequestStatusTone = 'success' | 'error' | 'warning' | 'default-muted';
@@ -8,6 +10,8 @@ export interface ServiceRequestStatusLabels {
   succeeded: string;
   failed: string;
   cancelled: string;
+  awaiting_payment: string;
+  unpaid: string;
 }
 
 /**
@@ -25,6 +29,11 @@ export function getSubmissionStatusPresentation(
       return { tone: 'success', label: labels.succeeded };
     case 'failed':
       return { tone: 'error', label: labels.failed };
+    // Never looks finished: the order is complete only once the license is issued.
+    case 'awaiting_payment':
+      return { tone: 'warning', label: labels.awaiting_payment };
+    case 'unpaid':
+      return { tone: 'warning', label: labels.unpaid };
     // A request that was retired, not one that went wrong: neutral, never alarming.
     case 'cancelled':
       return { tone: 'default-muted', label: labels.cancelled };

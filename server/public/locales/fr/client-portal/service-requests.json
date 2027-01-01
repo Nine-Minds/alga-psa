@@ -57,7 +57,9 @@
       "pending": "En attente",
       "succeeded": "Réussie",
       "failed": "Échouée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "awaiting_payment": "En attente de paiement",
+      "unpaid": "Non payée"
     },
     "noTicket": "Pas de ticket"
   },
@@ -76,7 +78,9 @@
       "service_request_submission_created": "Demande envoyée",
       "service_request_submission_execution_succeeded": "Traitement terminé",
       "service_request_submission_execution_failed": "Échec du traitement",
-      "service_request_submission_cancelled": "Demande annulée"
+      "service_request_submission_cancelled": "Demande annulée",
+      "service_request_submission_awaiting_payment": "En attente de paiement",
+      "service_request_submission_payment_not_completed": "Le paiement n'a pas abouti"
     },
     "unnamedAttachment": "Pièce jointe",
     "lookupUnavailable": "(n'est plus disponible)"
@@ -98,7 +102,11 @@
     "pendingTitle": "Demande reçue",
     "pendingBody": "Votre demande a été reçue et est encore en cours de traitement.",
     "cancelledTitle": "Demande annulée",
-    "cancelledBody": "Cette demande a été annulée et n'est pas en cours de traitement. Contactez votre prestataire de services si vous avez des questions."
+    "cancelledBody": "Cette demande a été annulée et n'est pas en cours de traitement. Contactez votre prestataire de services si vous avez des questions.",
+    "awaitingPaymentTitle": "En attente de paiement",
+    "awaitingPaymentBody": "Votre commande a été reçue. Elle ne sera terminée qu'une fois votre paiement confirmé et votre licence délivrée.",
+    "unpaidTitle": "Non payée",
+    "unpaidBody": "La page de paiement de cette commande s'est fermée sans paiement. Vous pouvez repasser la commande."
   },
   "ticketReference": {
     "label": "Ticket",

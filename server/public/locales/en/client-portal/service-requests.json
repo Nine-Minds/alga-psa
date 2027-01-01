@@ -57,7 +57,9 @@
       "pending": "Pending",
       "succeeded": "Succeeded",
       "failed": "Failed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "awaiting_payment": "Waiting for payment",
+      "unpaid": "Not paid"
     },
     "noTicket": "No ticket"
   },
@@ -76,7 +78,9 @@
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
       "service_request_submission_execution_failed": "Request processing failed",
-      "service_request_submission_cancelled": "Request cancelled"
+      "service_request_submission_cancelled": "Request cancelled",
+      "service_request_submission_awaiting_payment": "Waiting for payment",
+      "service_request_submission_payment_not_completed": "Payment was not completed"
     },
     "unnamedAttachment": "Attachment",
     "lookupUnavailable": "(no longer available)"
@@ -98,7 +102,11 @@
     "pendingTitle": "Request received",
     "pendingBody": "Your request was received and is still being processed.",
     "cancelledTitle": "Request cancelled",
-    "cancelledBody": "This request was cancelled and is not being processed. Contact your service provider if you have questions."
+    "cancelledBody": "This request was cancelled and is not being processed. Contact your service provider if you have questions.",
+    "awaitingPaymentTitle": "Waiting for payment",
+    "awaitingPaymentBody": "Your order was received. It is not complete until your payment is confirmed and your license is issued.",
+    "unpaidTitle": "Not paid",
+    "unpaidBody": "The checkout for this order ended without payment. You can place the order again."
   },
   "ticketReference": {
     "label": "Ticket",

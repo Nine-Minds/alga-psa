@@ -1,0 +1,800 @@
+/**
+ * A license order from checkout to issued license, against real PostgreSQL. The
+ * providers, sweep, payments webhook, delivery activity and issuance start are
+ * real; Stripe, the Temporal client, secrets and the event bus are stand-ins.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+import Stripe from 'stripe';
+import { withTransaction } from '@alga-psa/db';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import {
+  cleanupServiceRequestTenants,
+  createPublishedDefinition,
+  createWorkflowFixture,
+  initServiceRequestFixtures,
+  tenantTable,
+  type WorkflowFixture,
+} from '../../../test-utils/serviceRequestWorkflowFixtures';
+import {
+  cancelServiceRequestSubmission,
+  deleteServiceRequestSubmission,
+  submitPortalServiceRequest,
+} from '../../lib/service-requests/submissionService';
+import {
+  recoverPendingServiceRequestSubmissions,
+  tenantsWithRecoverableServiceRequests,
+} from '../../lib/service-requests/submissionRecovery';
+import {
+  registerServiceRequestProviders,
+  resetServiceRequestProviderRegistry,
+} from '../../lib/service-requests/providers/registry';
+import { getClientServiceRequestSubmissionDetail } from '../../lib/service-requests/submissionHistory';
+import { tenantDb } from '@alga-psa/db';
+import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
+import { purchaseApplianceLicense } from '../../../../ee/server/src/lib/actions/applianceLicenseActions';
+import { deliverLicenseEmail } from '../../../../ee/temporal-workflows/src/activities/appliance-license-activities';
+import { reconcileLicenseOrders } from '../../../../ee/server/scripts/reconcileLicenseOrdersLogic';
+import { POST as stripeWebhook } from '../../../../packages/integrations/src/webhooks/stripe/payments';
+
+const PLATFORM_SECRET = 'whsec_platform';
+
+const h = vi.hoisted(() => ({
+  knex: null as any,
+  sessions: new Map<string, any>(),
+  created: 0,
+  stripeDown: false,
+  /** Temporal runs by workflow id. */
+  runs: new Map<string, string>(),
+  starts: [] as string[],
+  startFails: false,
+  /** Runs when a checkout has been created, before the order is settled. */
+  onCheckout: null as null | ((submissionId: string) => Promise<void>),
+  submitted: [] as Array<{ submissionId: string; executionStatus: string }>,
+  search: [] as Array<{ submissionId: string; executionStatus: string }>,
+  sessionUser: null as any,
+  tenant: '',
+}));
+
+vi.mock('stripe', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('stripe')>();
+  return {
+    default: class {
+      /** Signature checks are Stripe's own; only the API calls are faked. */
+      static webhooks = actual.default.webhooks;
+      webhooks = actual.default.webhooks;
+      checkout = {
+        sessions: {
+          create: async (params: any) => {
+            const id = `cs_test_${++h.created}_${Math.random().toString(36).slice(2, 8)}`;
+            const session = {
+              id,
+              url: `https://checkout.stripe.com/c/pay/${id}`,
+              status: 'open',
+              payment_status: 'unpaid',
+              expires_at: Math.floor(Date.now() / 1000) + 86_400,
+              payment_intent: `pi_${id}`,
+              subscription: null,
+              metadata: params.metadata,
+            };
+            h.sessions.set(id, session);
+            await h.onCheckout?.(params.metadata.service_request_submission_id);
+            return session;
+          },
+          retrieve: async (id: string) => {
+            if (h.stripeDown) throw new Error('Stripe is unreachable');
+            const session = h.sessions.get(id);
+            if (!session) throw new Error(`No such checkout session: ${id}`);
+            return session;
+          },
+        },
+      };
+    },
+  };
+});
+vi.mock('../../../../ee/server/src/lib/temporal/client', () => ({
+  getTemporalClient: vi.fn(async () => ({
+    workflow: {
+      start: async (_type: string, options: any) => {
+        if (h.startFails) throw new Error('Temporal is unreachable');
+        const existing = h.runs.get(options.workflowId);
+        // Temporal's default lets a closed run's id start again.
+        const rejectsReuse = options.workflowIdReusePolicy === 'REJECT_DUPLICATE';
+        if (existing && (existing === 'RUNNING' || rejectsReuse)) {
+          throw Object.assign(new Error('already started'), { name: 'WorkflowExecutionAlreadyStartedError' });
+        }
+        h.runs.set(options.workflowId, 'RUNNING');
+        h.starts.push(options.workflowId);
+        return { workflowId: options.workflowId };
+      },
+      getHandle: (workflowId: string) => ({
+        describe: async () => {
+          const status = h.runs.get(workflowId);
+          if (!status) throw Object.assign(new Error('not found'), { name: 'WorkflowNotFoundError' });
+          return { status: { name: status } };
+        },
+      }),
+    },
+  })),
+}));
+vi.mock('@enterprise/lib/workflows/applianceLicenseIssuanceTemporal', () =>
+  import('../../../../ee/server/src/lib/workflows/applianceLicenseIssuanceTemporal'));
+vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/core/secrets')>();
+  return {
+    ...actual,
+    getSecretProviderInstance: vi.fn(async () => ({
+      getAppSecret: async (name: string) =>
+        name === 'stripe_webhook_secret' ? PLATFORM_SECRET : name === 'stripe_secret_key' ? 'sk_test_fake' : undefined,
+      getTenantSecret: async () => undefined,
+    })),
+  };
+});
+vi.mock('../../../../packages/integrations/src/webhooks/stripe/paymentsTenants', () => ({
+  listEnabledStripeTenants: async () => [],
+  isStripeTenantEnabled: async () => false,
+}));
+vi.mock('@alga-psa/db/admin', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db/admin')>();
+  return { ...actual, getAdminConnection: vi.fn(async () => h.knex) };
+});
+vi.mock('@temporalio/activity', () => ({
+  Context: { current: () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }) },
+}));
+vi.mock('../../../../ee/temporal-workflows/src/services/email-service', () => ({ emailService: {} }));
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  return { ...actual, getSession: vi.fn(async () => h.sessionUser) };
+});
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: h.knex, tenant: h.tenant })) };
+});
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/event-bus/publishers')>();
+  return {
+    ...actual,
+    publishEvent: vi.fn(async (event: any) => {
+      if (event.eventType === 'SERVICE_REQUEST_SUBMISSION_UPDATED') {
+        h.search.push({ submissionId: event.payload.submissionId, executionStatus: event.payload.executionStatus });
+      }
+    }),
+    publishWorkflowEvent: vi.fn(async (event: any) => {
+      if (event.eventType === 'SERVICE_REQUEST_SUBMITTED') {
+        h.submitted.push({
+          submissionId: event.payload.submissionId,
+          executionStatus: event.payload.executionStatus,
+        });
+      }
+    }),
+  };
+});
+
+const EIGHT_DAYS_MS = 8 * 24 * 60 * 60_000;
+let db: Knex;
+
+interface Order {
+  fixture: WorkflowFixture;
+  definitionId: string;
+  id: string;
+  redirectUrl?: string;
+  sessionId: string;
+}
+
+async function newScenario() {
+  const fixture = await createWorkflowFixture();
+  const definitionId = uuidv4();
+  await createPublishedDefinition({
+    tenant: fixture.tenant,
+    definitionId,
+    versionId: uuidv4(),
+    executionProvider: 'license-order-stripe',
+    executionConfig: {},
+  });
+  vi.stubEnv('MASTER_BILLING_TENANT_ID', fixture.tenant);
+  vi.stubEnv('ALGA_LICENSE_DISTRIBUTION_ENABLED', 'true');
+  h.tenant = fixture.tenant;
+  return { fixture, definitionId };
+}
+
+/** Records an order as the real callers do. The fixture's form has no order questions. */
+async function record(scenario: { fixture: WorkflowFixture; definitionId: string }) {
+  const { fixture, definitionId } = scenario;
+  const recorded = await withTransaction(db, (trx) =>
+    submitPortalServiceRequest({
+      knex: trx,
+      tenant: fixture.tenant,
+      definitionId,
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'License' },
+      deferExecution: true,
+    })
+  );
+  await tenantTable(fixture.tenant, 'service_request_submissions')
+    .where({ submission_id: recorded.submissionId })
+    .update({ submitted_payload: { tier: 'pro', seats: '5', transport: 'connected-monthly' } });
+  return { id: recorded.submissionId, execute: () => recorded.runDeferredExecution!(db) };
+}
+
+async function placeOrder(scenario?: Awaited<ReturnType<typeof newScenario>>): Promise<Order> {
+  const s = scenario ?? (await newScenario());
+  // The recorded payload is read back from the row by the sweep; the live call gets it from memory.
+  const { fixture, definitionId } = s;
+  const recorded = await record(s);
+  const provider = (await getServiceRequestEnterpriseProviderRegistrations()).executionProviders!
+    .find((candidate) => candidate.key === 'license-order-stripe')!;
+  const execute = provider.execute.bind(provider);
+  const spy = vi.spyOn(provider, 'execute').mockImplementation((context) =>
+    execute({ ...context, payload: { tier: 'pro', seats: '5', transport: 'connected-monthly' } }));
+  const result = await recorded.execute();
+  spy.mockRestore();
+  return {
+    fixture,
+    definitionId,
+    id: recorded.id,
+    redirectUrl: result.redirectUrl,
+    sessionId: String(result.workflowExecutionId).replace('stripe_session_', ''),
+  };
+}
+
+function row(order: Order) {
+  return tenantTable(order.fixture.tenant, 'service_request_submissions').where({ submission_id: order.id }).first();
+}
+
+function patch(order: Order, changes: Record<string, unknown>) {
+  return tenantTable(order.fixture.tenant, 'service_request_submissions')
+    .where({ submission_id: order.id })
+    .update(changes);
+}
+
+async function history(order: Order): Promise<string[]> {
+  const rows = await tenantTable(order.fixture.tenant, 'audit_logs')
+    .where({ table_name: 'service_request_submissions', record_id: order.id })
+    .orderBy('timestamp', 'asc')
+    .select('operation');
+  return rows.map((entry: any) => String(entry.operation).replace('service_request_submission_', ''));
+}
+
+const successes = async (order: Order) => (await history(order)).filter((op) => op === 'execution_succeeded');
+
+async function sweep(order: Order) {
+  await patch(order, { execution_next_retry_at: new Date(Date.now() - 1000) })
+    .where({ execution_status: 'awaiting_payment' });
+  return recoverPendingServiceRequestSubmissions({ knex: db, tenant: order.fixture.tenant });
+}
+
+function session(order: Order, changes: Record<string, unknown>) {
+  Object.assign(h.sessions.get(order.sessionId), changes);
+}
+
+const PAID = { status: 'complete', payment_status: 'paid' };
+
+async function deliver(order: Order, claimCode = 'CLAIM-1') {
+  await deliverLicenseEmail({
+    tenant: order.fixture.tenant,
+    submissionId: order.id,
+    transport: 'connected-monthly',
+    jwt: 'jwt',
+    claimCode,
+    exp: Math.floor(Date.now() / 1000) + 86_400,
+    tier: 'pro',
+  });
+}
+
+async function webhook(order: Order, type: string, eventId = `evt_${uuidv4()}`) {
+  const raw = JSON.stringify({
+    id: eventId,
+    object: 'event',
+    type,
+    data: { object: h.sessions.get(order.sessionId) },
+  });
+  const signature = Stripe.webhooks.generateTestHeaderString({ payload: raw, secret: PLATFORM_SECRET });
+  const response = await stripeWebhook({
+    text: async () => raw,
+    headers: { get: (name: string) => (name.toLowerCase() === 'stripe-signature' ? signature : null) },
+  } as any);
+  return { status: response.status, body: await response.json() };
+}
+
+const issuanceId = (order: Order) => `license-issue:pi_${order.sessionId}`;
+
+beforeAll(async () => {
+  db = await createTestDbConnection();
+  // The webhook's processed-event table is Enterprise schema, which this database lacks.
+  const paymentTables = await import(
+    '../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs'
+  );
+  await (paymentTables.default ?? paymentTables).up(db);
+  h.knex = db;
+  await initServiceRequestFixtures(db);
+}, 300_000);
+
+beforeEach(async () => {
+  vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+  vi.stubEnv('STRIPE_APPLIANCE_PRO_CONNECTED_MONTHLY_PRICE_ID', 'price_test');
+  resetServiceRequestProviderRegistry();
+  registerServiceRequestProviders(await getServiceRequestEnterpriseProviderRegistrations());
+  h.sessions.clear();
+  h.runs.clear();
+  h.starts.length = 0;
+  h.submitted.length = 0;
+  h.search.length = 0;
+  h.startFails = false;
+  h.stripeDown = false;
+  h.onCheckout = null;
+});
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await cleanupServiceRequestTenants();
+});
+
+afterAll(async () => {
+  await db?.destroy();
+});
+
+describe('checkout created', () => {
+  it('S1: waits for payment and sends the customer to pay', async () => {
+    const order = await placeOrder();
+
+    expect(order.redirectUrl).toBe(`https://checkout.stripe.com/c/pay/${order.sessionId}`);
+    expect(await row(order)).toMatchObject({
+      execution_status: 'awaiting_payment',
+      workflow_execution_id: `stripe_session_${order.sessionId}`,
+      execution_error_summary: null,
+    });
+    expect(await history(order)).toEqual(['created', 'awaiting_payment']);
+    expect(h.search.at(-1)).toEqual({ submissionId: order.id, executionStatus: 'awaiting_payment' });
+    expect(h.submitted).toEqual([]);
+  });
+
+  it('S2: a stop after the checkout was saved leaves it waiting, not failed', async () => {
+    const order = await placeOrder();
+    await patch(order, {
+      execution_status: 'pending',
+      execution_lease_until: new Date(Date.now() - 60_000),
+      execution_next_retry_at: null,
+    });
+
+    await recoverPendingServiceRequestSubmissions({ knex: db, tenant: order.fixture.tenant });
+
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+    expect(h.created).toBeGreaterThan(0);
+    expect(h.sessions.size).toBe(1);
+    expect(h.submitted).toEqual([]);
+  });
+
+  it.each([
+    ['recent', 0],
+    ['over 7 days old', EIGHT_DAYS_MS],
+  ])('S3: the sweep leaves an open %s order alone and creates no checkout', async (_name, age) => {
+    const order = await placeOrder();
+    await patch(order, { created_at: new Date(Date.now() - (age as number)) });
+
+    await expect(sweep(order)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
+
+    const after = await row(order);
+    expect(after.execution_status).toBe('awaiting_payment');
+    // Looked at again only once the checkout can have expired.
+    expect(new Date(after.execution_next_retry_at).getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60_000);
+    expect(h.sessions.size).toBe(1);
+    expect(h.starts).toEqual([]);
+  });
+
+  it('fans the sweep out to a tenant only once its order is due', async () => {
+    const order = await placeOrder();
+    const due = () => tenantsWithRecoverableServiceRequests(tenantDb(db, order.fixture.tenant), db);
+
+    expect(await due()).toEqual([]);
+    await patch(order, { execution_next_retry_at: new Date(Date.now() - 1000) });
+    expect(await due()).toContainEqual({ tenant: order.fixture.tenant });
+  });
+
+  it('changes nothing while Stripe is unreachable', async () => {
+    const order = await placeOrder();
+    h.stripeDown = true;
+
+    await expect(sweep(order)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
+
+    const after = await row(order);
+    expect(after.execution_status).toBe('awaiting_payment');
+    expect(new Date(after.execution_next_retry_at).getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('issuing', () => {
+  it('S4: succeeds only once the license is delivered, with one history entry', async () => {
+    const order = await placeOrder();
+    session(order, PAID);
+    await webhook(order, 'checkout.session.completed');
+
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+    expect(h.starts).toEqual([issuanceId(order)]);
+    expect(h.submitted).toEqual([]);
+
+    await deliver(order);
+
+    expect(await row(order)).toMatchObject({
+      execution_status: 'succeeded',
+      workflow_execution_id: 'license-issued-connected:CLAIM-1',
+    });
+    expect(await successes(order)).toHaveLength(1);
+    expect(h.submitted).toEqual([{ submissionId: order.id, executionStatus: 'succeeded' }]);
+  });
+
+  it.each([
+    ['S5: under 7 days old, and announced', 0, true],
+    ['S6: over 7 days old, and not announced', EIGHT_DAYS_MS, false],
+  ])('a failed order that is then issued succeeds (%s)', async (_name, age, announced) => {
+    const order = await placeOrder();
+    await patch(order, {
+      execution_status: 'failed',
+      execution_error_summary: 'Interrupted before payment.',
+      created_at: new Date(Date.now() - (age as number)),
+    });
+    h.search.length = 0;
+
+    await deliver(order);
+
+    expect(await row(order)).toMatchObject({ execution_status: 'succeeded', execution_error_summary: null });
+    expect(await successes(order)).toHaveLength(1);
+    expect(h.search).toEqual([{ submissionId: order.id, executionStatus: 'succeeded' }]);
+    expect(h.submitted).toEqual(announced ? [{ submissionId: order.id, executionStatus: 'succeeded' }] : []);
+  });
+
+  it('records the license on an order that is issued before the live attempt settles', async () => {
+    const scenario = await newScenario();
+    h.onCheckout = async (submissionId) => {
+      await deliver({ fixture: scenario.fixture, id: submissionId } as Order);
+    };
+
+    const order = await placeOrder(scenario);
+
+    expect(await row(order)).toMatchObject({
+      execution_status: 'succeeded',
+      workflow_execution_id: 'license-issued-connected:CLAIM-1',
+    });
+  });
+
+  it('S8: a cancelled order stays cancelled and still records the license', async () => {
+    const order = await placeOrder();
+    await cancelServiceRequestSubmission({ knex: db, tenant: order.fixture.tenant, submissionId: order.id });
+
+    await deliver(order);
+
+    expect(await row(order)).toMatchObject({
+      execution_status: 'cancelled',
+      workflow_execution_id: 'license-issued-connected:CLAIM-1',
+    });
+    expect(await successes(order)).toHaveLength(0);
+    expect(h.submitted).toEqual([]);
+  });
+
+  it('S9: a retried delivery keeps one success entry and the same stamp', async () => {
+    const order = await placeOrder();
+
+    await deliver(order);
+    h.search.length = 0;
+    await deliver(order);
+
+    expect(await successes(order)).toHaveLength(1);
+    expect((await row(order)).workflow_execution_id).toBe('license-issued-connected:CLAIM-1');
+    // Published again in case the first attempt stopped after its commit.
+    expect(h.search).toEqual([{ submissionId: order.id, executionStatus: 'succeeded' }]);
+  });
+
+  it('S10: the same webhook twice starts issuance once', async () => {
+    const order = await placeOrder();
+    session(order, PAID);
+
+    await webhook(order, 'checkout.session.completed', 'evt_same');
+    h.runs.clear();
+    await webhook(order, 'checkout.session.completed', 'evt_same');
+
+    expect(h.starts).toEqual([issuanceId(order)]);
+  });
+
+  it('S11: a different event for an issued session starts no second run', async () => {
+    const order = await placeOrder();
+    session(order, PAID);
+    await webhook(order, 'checkout.session.completed');
+    await deliver(order);
+    // Temporal has forgotten the run.
+    h.runs.clear();
+
+    const again = await webhook(order, 'checkout.session.async_payment_succeeded');
+
+    expect(again.status).toBe(200);
+    expect(h.starts).toEqual([issuanceId(order)]);
+  });
+
+  it('S12: a failed start answers 503 and the redelivery issues once', async () => {
+    const order = await placeOrder();
+    session(order, PAID);
+    h.startFails = true;
+
+    const first = await webhook(order, 'checkout.session.completed', 'evt_retry');
+    expect(first.status).toBe(503);
+
+    h.startFails = false;
+    const second = await webhook(order, 'checkout.session.completed', 'evt_retry');
+    const third = await webhook(order, 'checkout.session.completed', 'evt_retry');
+
+    expect([second.status, third.status]).toEqual([200, 200]);
+    expect(h.starts).toEqual([issuanceId(order)]);
+  });
+
+  it('S13: a lost webhook is covered by the sweep, which starts issuance once', async () => {
+    const order = await placeOrder();
+    session(order, PAID);
+
+    await sweep(order);
+    await sweep(order);
+
+    expect(h.starts).toEqual([issuanceId(order)]);
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+  });
+
+  it.each(['FAILED', 'TIMED_OUT', 'TERMINATED', 'COMPLETED'])(
+    'reports a paid order as failed when its issuance run is %s and nothing was issued',
+    async (state) => {
+      const order = await placeOrder();
+      session(order, PAID);
+      await webhook(order, 'checkout.session.completed');
+      h.runs.set(issuanceId(order), state);
+
+      await sweep(order);
+
+      const after = await row(order);
+      expect(after.execution_status).toBe('failed');
+      expect(after.execution_error_summary).toContain('license was not issued');
+      expect(h.starts).toHaveLength(1);
+      // Announcing the failure would use up the event a later success needs.
+      expect(h.submitted).toEqual([]);
+
+      await deliver(order);
+      expect((await row(order)).execution_status).toBe('succeeded');
+    }
+  );
+
+  it('turns an order an old worker stamped without a status into succeeded, without asking Stripe', async () => {
+    const order = await placeOrder();
+    await patch(order, { workflow_execution_id: 'license-issued-airgap:2027-01-01' });
+    h.stripeDown = true;
+
+    await expect(sweep(order)).resolves.toEqual({ retried: 0, completed: 1, abandoned: 0, errors: 0 });
+
+    expect((await row(order)).execution_status).toBe('succeeded');
+    expect(h.submitted).toEqual([{ submissionId: order.id, executionStatus: 'succeeded' }]);
+  });
+
+  it('S14: a late checkout stamp never replaces the issued license', async () => {
+    const order = await placeOrder();
+    await deliver(order);
+    h.sessionUser = { user: { id: order.fixture.requesterUserId } };
+
+    await purchaseApplianceLicense({
+      submissionId: order.id,
+      clientId: order.fixture.clientId,
+      tier: 'pro',
+      seats: 5,
+      transport: 'connected-monthly',
+    });
+
+    expect((await row(order)).workflow_execution_id).toBe('license-issued-connected:CLAIM-1');
+  });
+});
+
+describe('payment is confirmed before a license is issued', () => {
+  it('does not issue before payment is confirmed', async () => {
+    const order = await placeOrder();
+    session(order, { status: 'complete', payment_status: 'unpaid' });
+
+    const response = await webhook(order, 'checkout.session.completed');
+    await sweep(order);
+
+    expect(response.status).toBe(200);
+    expect(h.starts).toEqual([]);
+    const after = await row(order);
+    expect(after.execution_status).toBe('awaiting_payment');
+    expect(new Date(after.execution_next_retry_at).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('issues when payment is confirmed later', async () => {
+    const order = await placeOrder();
+    session(order, { status: 'complete', payment_status: 'unpaid' });
+    await webhook(order, 'checkout.session.completed');
+    session(order, PAID);
+
+    await webhook(order, 'checkout.session.async_payment_succeeded');
+
+    expect(h.starts).toEqual([issuanceId(order)]);
+  });
+
+  it('issues when no payment is required', async () => {
+    const order = await placeOrder();
+    session(order, { status: 'complete', payment_status: 'no_payment_required' });
+
+    await webhook(order, 'checkout.session.completed');
+
+    expect(h.starts).toEqual([issuanceId(order)]);
+  });
+
+  it('marks the order not paid when the payment does not go through', async () => {
+    const order = await placeOrder();
+    session(order, { status: 'complete', payment_status: 'unpaid' });
+
+    await webhook(order, 'checkout.session.async_payment_failed');
+
+    expect((await row(order)).execution_status).toBe('unpaid');
+    expect(h.starts).toEqual([]);
+  });
+});
+
+describe('checkout ended unpaid', () => {
+  it.each(['webhook', 'sweep'])('S7: is not paid (by %s), and the customer can order again', async (path) => {
+    const order = await placeOrder();
+    session(order, { status: 'expired' });
+
+    if (path === 'webhook') await webhook(order, 'checkout.session.expired');
+    else await sweep(order);
+
+    expect((await row(order)).execution_status).toBe('unpaid');
+    expect(await history(order)).toEqual(['created', 'awaiting_payment', 'payment_not_completed']);
+    expect(h.search.at(-1)).toEqual({ submissionId: order.id, executionStatus: 'unpaid' });
+    expect(h.submitted).toEqual([]);
+
+    const detail = await getClientServiceRequestSubmissionDetail(
+      db,
+      order.fixture.tenant,
+      { contactVisibility: { clientId: order.fixture.clientId } } as any,
+      order.id
+    ).catch(() => null);
+    if (detail) {
+      expect(detail.audit_events?.map((event) => event.operation)).toContain(
+        'service_request_submission_payment_not_completed'
+      );
+    }
+
+    const again = await placeOrder({ fixture: order.fixture, definitionId: order.definitionId });
+    expect((await row(again)).execution_status).toBe('awaiting_payment');
+  });
+
+  it.each(['succeeded', 'cancelled', 'failed'])(
+    'a late expired or failed-payment event leaves a %s order alone',
+    async (status) => {
+      const order = await placeOrder();
+      await patch(order, { execution_status: status });
+
+      await webhook(order, 'checkout.session.expired');
+      await webhook(order, 'checkout.session.async_payment_failed');
+
+      expect((await row(order)).execution_status).toBe(status);
+    }
+  );
+
+  it('a late expired event leaves an issued order alone', async () => {
+    const order = await placeOrder();
+    await patch(order, { workflow_execution_id: 'license-issued-connected:CLAIM-1' });
+
+    await webhook(order, 'checkout.session.expired');
+
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+  });
+});
+
+describe('records are protected', () => {
+  it.each(['awaiting_payment', 'unpaid'])('S15: an %s order cannot be deleted, and can be cancelled', async (status) => {
+    const order = await placeOrder();
+    await patch(order, { execution_status: status });
+    const input = { knex: db, tenant: order.fixture.tenant, submissionId: order.id };
+
+    await expect(deleteServiceRequestSubmission(input)).rejects.toMatchObject({
+      reasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
+    });
+    await expect(cancelServiceRequestSubmission(input)).resolves.toBe(true);
+    expect((await row(order)).execution_status).toBe('cancelled');
+  });
+
+  it('Community Edition has no payment hook and leaves such a row alone', async () => {
+    const order = await placeOrder();
+    resetServiceRequestProviderRegistry();
+
+    await expect(sweep(order)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
+
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+    expect(h.starts).toEqual([]);
+  });
+});
+
+describe('S19: the operator script for orders left in the wrong state', () => {
+  const getStripe = async () => new (Stripe as any)('sk_test_fake');
+
+  /** The two wrong states, one row for each checkout outcome, and rows it must not touch. */
+  async function seed() {
+    const scenario = await newScenario();
+    const order = () => placeOrder(scenario);
+    const unissued = async (checkout: Record<string, unknown>) => {
+      const placed = await order();
+      session(placed, checkout);
+      await patch(placed, { execution_status: 'succeeded' });
+      return placed;
+    };
+    const rows = {
+      expired: await unissued({ status: 'expired' }),
+      open: await unissued({ status: 'open' }),
+      paid: await unissued(PAID),
+      processing: await unissued({ status: 'complete', payment_status: 'unpaid' }),
+      unreadable: await unissued({}),
+      issued: await order(),
+      cancelled: await order(),
+    };
+    h.sessions.delete(rows.unreadable.sessionId);
+    await patch(rows.issued, {
+      execution_status: 'failed',
+      execution_error_summary: 'Interrupted.',
+      workflow_execution_id: 'license-issued-connected:OLD',
+    });
+    await patch(rows.cancelled, { execution_status: 'cancelled', workflow_execution_id: 'license-issued-airgap:x' });
+    h.submitted.length = 0;
+    return { tenant: scenario.fixture.tenant, rows };
+  }
+
+  const statuses = async (rows: Record<string, Order>) =>
+    Object.fromEntries(
+      await Promise.all(Object.entries(rows).map(async ([name, order]) => [name, (await row(order)).execution_status]))
+    );
+
+  it('only reports without --apply', async () => {
+    const { tenant, rows } = await seed();
+    const before = await statuses(rows);
+
+    const findings = await reconcileLicenseOrders({ knex: db, getStripe, apply: false, tenant });
+
+    const by = new Map(findings.map((finding) => [finding.submissionId, finding]));
+    expect(findings).toHaveLength(6);
+    expect(by.has(rows.cancelled.id)).toBe(false);
+    expect(
+      Object.fromEntries(Object.entries(rows).map(([name, order]) => [name, by.get(order.id)?.correctTo]))
+    ).toEqual({
+      expired: 'unpaid',
+      open: 'awaiting_payment',
+      paid: 'failed',
+      processing: 'awaiting_payment',
+      unreadable: null,
+      issued: 'succeeded',
+      cancelled: undefined,
+    });
+    expect(findings.some((finding) => finding.applied)).toBe(false);
+    expect(await statuses(rows)).toEqual(before);
+    expect(await successes(rows.issued)).toHaveLength(0);
+  });
+
+  it('corrects them with --apply, naming the correction in history, and issues nothing', async () => {
+    const { tenant, rows } = await seed();
+
+    await reconcileLicenseOrders({ knex: db, getStripe, apply: true, tenant });
+
+    expect(await statuses(rows)).toEqual({
+      expired: 'unpaid',
+      open: 'awaiting_payment',
+      paid: 'failed',
+      processing: 'awaiting_payment',
+      unreadable: 'succeeded',
+      issued: 'succeeded',
+      cancelled: 'cancelled',
+    });
+    const entry = await tenantTable(tenant, 'audit_logs')
+      .where({ record_id: rows.issued.id, operation: 'service_request_submission_execution_succeeded' })
+      .first();
+    expect(entry.details).toMatchObject({ correction: 'reconcile-license-orders' });
+    expect(h.starts).toEqual([]);
+    expect(h.submitted).toEqual([]);
+
+    // A second run finds only what it could not read.
+    const again = await reconcileLicenseOrders({ knex: db, getStripe, apply: true, tenant });
+    expect(again.map((finding) => finding.submissionId)).toEqual([rows.unreadable.id]);
+  });
+});

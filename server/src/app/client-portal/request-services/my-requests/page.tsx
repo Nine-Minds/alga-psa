@@ -66,6 +66,8 @@ export default async function MyServiceRequestsPage() {
               succeeded: t('myRequests.statuses.succeeded'),
               failed: t('myRequests.statuses.failed'),
               cancelled: t('myRequests.statuses.cancelled'),
+              awaiting_payment: t('myRequests.statuses.awaiting_payment'),
+              unpaid: t('myRequests.statuses.unpaid'),
             },
           }}
         />
