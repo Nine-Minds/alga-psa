@@ -114,13 +114,14 @@ Opening and working a ticket needs only the `ticket` permissions. The pickers ar
 | Insert a canned response | `canned_response:read` | Not available |
 | Close a ticket | `ticket:update` | The change is refused |
 | Close a ticket that fails its close rules | `ticket:close_override` | The change is refused |
+| Correct a ticket's recorded SLA outcome | `ticket:correct_sla` and `ticket:update` | The correction is refused |
 | See time entries | `time_entry:read` | The section is empty |
 | Log time | `time_entry:create` and `client:read` | See [Time entry](#time-entry-approvals-schedule-and-dispatch) |
 | See documents | `document:read` | The section is empty |
 | Upload a document | `document:create` | The upload is refused |
 | See linked assets | `asset:read` | The section is empty |
 | Link an asset | `asset:update` | The change is refused |
-| Unlink an asset | `asset:delete` | The change is refused |
+| Unlink an asset | `asset:delete`, or `ticket:update` and `asset:read` for a ticket and asset that access rules let the user update and read | The change is refused |
 | Add or remove materials | `ticket:update` | The change is refused |
 | Pick a product or service for materials | `service:read` and `inventory:read` | The picker is empty |
 | See linked project tasks | `project:read` | The badge is empty |
@@ -143,7 +144,7 @@ The Recurring Tickets, Ticket Templates and Canned Responses menu entries are hi
 Three defaults catch people out:
 
 - **The default Technician cannot assign tickets to other users from Quick Add or bulk assign.** The role has no `user:read`. The assignee dropdown on an open ticket still works.
-- **Only Admin can pick materials from stock or unlink assets by default.** Those need `inventory:read` and `asset:delete`.
+- **Only Admin can pick materials from stock by default.** That needs `inventory:read`.
 - **Service Requests run on the service catalog permissions.** Only Admin can create or edit them by default.
 
 ## Clients, contacts, interactions and opportunities
@@ -591,7 +592,7 @@ Asset permissions also control documents and tickets linked to assets. A user wi
 | Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Reboot, scripts and remote sessions also need `rmm:execute_command`, for every RMM provider; refresh does not. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
 | Print labels | `asset:read` | The action is refused |
 | Link an asset to a ticket | `asset:update` | The change is refused |
-| Unlink an asset from a ticket | `asset:delete` | The change is refused |
+| Unlink an asset from a ticket | `asset:delete`, or (internal users) `ticket:update` on that ticket and `asset:read` on that asset, including under access rules | The change is refused |
 
 - **Access rules apply to each asset's RMM actions.** Holding `asset:update` is not enough on its own: refresh, reboot, scripts, remote session types and remote session URLs (including NinjaOne remote access) are decided per asset, using the authorization bundles assigned to the user, their roles and teams, or the API key. An asset the bundle does not let the user read answers as if it did not exist, so asset ids cannot be probed. An asset they can read but not update answers `Permission denied: Cannot update assets`. On the asset page, a refused reboot or refresh shows that reason instead of a generic error.
 
@@ -631,9 +632,10 @@ A restricted password is visible only to its owner and the users and teams it is
 | Edit, publish, archive or review an article | `document:update` |
 | Delete an article | `document:delete` |
 
-Two things to know:
+Three things to know:
 
-- **Only Admin can unlink assets from tickets or delete maintenance schedules by default.** Both need `asset:delete`.
+- **Only Admin can delete maintenance schedules by default.** That needs `asset:delete`.
+- **Ticket staff can unlink an asset from a ticket without `asset:delete`.** An internal user needs to be able to update the ticket and read the asset. Unlinking an asset from a project still needs `asset:delete`.
 - **RMM commands need `rmm:execute_command`.** This covers reboot, scripts and remote control on devices from every RMM provider. Only Admin has it by default.
 
 ## Inventory, purchasing and sales orders

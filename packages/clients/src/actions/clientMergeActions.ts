@@ -4,6 +4,7 @@ import { Knex } from 'knex';
 import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { getApiKeyUserOverride, withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientMergedPayload } from '@alga-psa/workflow-streams';
 import {
@@ -86,6 +87,21 @@ async function assertCanMergeRmmRecords(
   }
 }
 
+/** Both clients have to be ones this user may work with, as over REST. */
+async function assertClientsInScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: any,
+  { sourceClientId, targetClientId }: { sourceClientId: string; targetClientId: string },
+): Promise<void> {
+  const scope = await createClientScopeContext(trx, tenant, user);
+  for (const clientId of [sourceClientId, targetClientId]) {
+    if (!(await scope.permits('client', clientId))) {
+      throw new Error('Permission denied: This client is outside your client scope.');
+    }
+  }
+}
+
 /**
  * A dry run. Returns the counts, the profiles that would move, the contracts
  * with their suggested date treatment and any blockers, and writes nothing —
@@ -105,6 +121,7 @@ export const previewClientMerge = withAuth(async (
     await assertCanMerge(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertClientsInScope(trx, tenant, user, input);
       await assertCanMergeRmmRecords(trx, tenant, user, input.sourceClientId);
       return previewClientMergeInternal(trx, tenant, input);
     });
@@ -124,6 +141,7 @@ export const mergeClientIntoParent = withAuth(async (
     await assertCanMerge(user);
     const { knex } = await createTenantKnex();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertClientsInScope(trx, tenant, user, input);
       await assertCanMergeRmmRecords(trx, tenant, user, input.sourceClientId);
       return executeClientMerge(trx, tenant, user.user_id, input);
     });

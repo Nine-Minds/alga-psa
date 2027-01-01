@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -12,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, Edit, Copy, Trash2 } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Plus } from 'lucide-react';
 import type { ColumnDefinition, IQuoteListItem } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -90,27 +91,35 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      kind: 'name' as const,
       render: (value: string | null | undefined) => value || '—',
     },
     {
       title: t('common.columns.items', { defaultValue: 'Items' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 1,
       render: (_: unknown, record: IQuoteListItem) => formatCurrency(Number(record.total_amount ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.currency', { defaultValue: 'Currency' }),
       dataIndex: 'currency_code',
+      kind: 'identifier',
+      keep: 2,
       render: (value: string | null | undefined) => value || 'USD',
     },
     {
       title: t('common.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
+      keep: 3,
       render: (value: string | null | undefined) => value ? formatDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (_: unknown, record: IQuoteListItem) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -118,7 +127,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
               <Button
                 id={`template-row-actions-${record.quote_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('quoteTemplates.actions.templateActions', { defaultValue: 'Template actions' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -127,21 +136,21 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={() => onEdit(record.quote_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Edit className="h-4 w-4" />
                 {t('quoteTemplates.actions.editTemplate', { defaultValue: 'Edit template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => onCreateFromTemplate(record.quote_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
-                <Copy className="h-4 w-4" />
-                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'Create quote from template' })}
+                <Plus className="h-4 w-4" />
+                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'New quote from template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setDeleteDialogState({ isOpen: true, quoteId: record.quote_id })}
-                className="flex items-center gap-2 text-destructive focus:text-destructive"
+                className="flex items-center gap-toolbar text-destructive focus:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
                 {t('quoteTemplates.actions.delete', { defaultValue: 'Delete' })}
@@ -156,7 +165,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
   if (isLoading) {
     return (
       <LoadingIndicator
-        className="py-12 text-muted-foreground"
+        className="py-empty text-muted-foreground"
         layout="stacked"
         spinnerProps={{ size: 'md' }}
         text={t('quoteTemplates.loading', { defaultValue: 'Loading templates...' })}
@@ -169,9 +178,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
     <ListPage edge="shell">
       {onNewTemplate && (
         <PageHeaderActions>
-          <Button id="quote-templates-new" onClick={onNewTemplate}>
-            {t('common.actions.newTemplate', { defaultValue: 'New template' })}
-          </Button>
+          <CreateButton id="quote-templates-new" onClick={onNewTemplate} label={t('common.actions.newTemplate', { defaultValue: 'New template' })} />
         </PageHeaderActions>
       )}
       <p className="mb-head text-sm text-muted-foreground">

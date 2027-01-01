@@ -292,6 +292,8 @@ describe('runEntraPreflight', () => {
       'create',
       'link',
       'needs_decision',
+      'conflict',
+      'dismissed',
       'no_change',
       'mark_inactive',
     ]);

@@ -1,9 +1,8 @@
 {
   "management": {
     "title": "Diensversoeke",
-    "showArchived": "Wys geargiveerde definisies",
     "showArchivedWithCount": "Wys geargiveerde definisies ({{count}})",
-    "createBlank": "Skep leë vorm",
+    "createBlank": "Nuwe diensversoek",
     "startFromExample": "Begin met ’n voorbeeld",
     "loading": "Diensversoeke word gelaai…",
     "columns": {
@@ -756,7 +755,7 @@
       "choiceLabel": "Keuse {{index}}",
       "newChoice": "Keuse {{index}}",
       "removeChoice": "Verwyder hierdie keuse",
-      "addChoice": "Voeg ’n keuse by",
+      "addChoice": "Voeg keuse by",
       "checkTheAnswer": "Kontroleer die antwoord",
       "checkHelp": {
         "default": "Laat ’n veld leeg om daardie kontrole oor te slaan.",
@@ -796,7 +795,7 @@
         "at-most": "hoogstens",
         "at-least": "minstens"
       },
-      "addVisibilityRule": "Voeg ’n voorwaarde by",
+      "addVisibilityRule": "Voeg voorwaarde by",
       "formSettings": {
         "title": "Die hele vorm",
         "description": "Hoe die vorm lyk en wat gebeur nadat dit gestuur is.",
@@ -1021,6 +1020,10 @@
     "noAccess": {
       "title": "U kan nie diensversoeke indien nie",
       "description": "Om ’n versoek namens ’n kliënt se kontakpersoon in te dien, moet u toestemming hê om ondersteuningskaartjies te skep en kliënte en kontakpersone te bekyk. Vra ’n administrateur om toegang te verleen."
-    }
+    },
+    "failedTitle": "Versoek gestoor, maar verwerking het misluk",
+    "failedBody": "Die versoek is gestoor, maar die verwerking het misluk. Sien die versoek se indieningsbesonderhede vir die rede.",
+    "pendingTitle": "Versoek gestoor",
+    "pendingBody": "Die versoek is gestoor en word steeds verwerk."
   }
 }

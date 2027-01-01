@@ -59,6 +59,31 @@ describe('document room credential renewal lifecycle', () => {
     `], { cwd: __dirname, timeout: 10_000, stdio: 'pipe' });
   });
 
+  it('renewal closes the live socket ahead of expiry, then reconnects with the new credential', async () => {
+    // Ordinary use: a 900s credential is rotated ~14 minutes in by closing the
+    // socket, which the provider reports as 'disconnected'. Editors must treat
+    // that as planned, not as a lost connection.
+    vi.useFakeTimers();
+    const provider = createProvider();
+    const socket = new EventEmitter() as EventEmitter & { webSocket: object | null };
+    socket.webSocket = {};
+    (provider.configuration as any).websocketProvider = socket;
+    provider.disconnect.mockImplementation(() => { queueMicrotask(() => socket.emit('close')); });
+    const issue = vi.fn()
+      .mockResolvedValueOnce({ token: 'first', expiresAt: Date.now() + 900_000 })
+      .mockResolvedValueOnce({ token: 'second', expiresAt: Date.now() + 900_000 });
+    const connection = startDocumentRoomConnection(provider, issue, vi.fn());
+    await connection.ready;
+    expect(provider.disconnect).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(900_000 - 60_000);
+
+    expect(provider.disconnect).toHaveBeenCalledTimes(1);
+    expect(provider.connect).toHaveBeenCalledTimes(2);
+    expect(provider.configuration).toMatchObject({ token: 'second' });
+    connection.stop();
+  });
+
   it('bounds transient renewal retries and reports an actionable exhausted state', async () => {
     vi.useFakeTimers();
     const provider = createProvider();

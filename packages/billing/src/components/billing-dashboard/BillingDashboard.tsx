@@ -23,6 +23,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
 import ContractReports from './reports/ContractReports';
+import { isBillingRecordOpen } from './openBillingRecord';
 import { billingTabDefinitions, BillingTabValue } from './billingTabsConfig';
 import InvoicingHub from './InvoicingHub';
 import ServiceCatalogManager from '../settings/billing/ServiceCatalogManager';
@@ -42,6 +43,7 @@ import { isEnterprise } from '@alga-psa/core';
 import QuotesTab from './quotes/QuotesTab';
 import QuoteDocumentTemplatesPage from './quotes/QuoteDocumentTemplatesPage';
 import QuoteTemplatesList from './quotes/QuoteTemplatesList';
+import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
@@ -204,12 +206,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   return (
     <PageHeaderActionsScope>
       <ListPage edge="shell">
-        <ListPageHeading
-          title={headingTab
-            ? t(headingTab.labelKey, { defaultValue: headingTab.label })
-            : t('dashboard.title', { defaultValue: 'Billing' })}
-          actions={<PageHeaderActionsOutlet />}
-        />
+        {!isBillingRecordOpen(currentTab, searchParams) && (
+          <ListPageHeading
+            title={headingTab
+              ? t(headingTab.labelKey, { defaultValue: headingTab.label })
+              : t('dashboard.title', { defaultValue: 'Billing' })}
+            actions={<PageHeaderActionsOutlet />}
+          />
+        )}
 
         {error && (
           <Alert variant="destructive" className="mb-block">
@@ -314,7 +318,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           )}
 
           <Tabs.Content value="tax-rates">
-            <div className="space-y-block">
+            <SettingsSections>
               <TaxDelegationBanner
                 settingsRevision={taxSettingsRevision}
                 onSettingsChanged={invalidateTaxSettings}
@@ -329,7 +333,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
               />
               <CatalogTaxRateBackfill />
               <TaxRegionsAndRates />
-            </div>
+            </SettingsSections>
           </Tabs.Content>
 
           <Tabs.Content value="contract-lines">

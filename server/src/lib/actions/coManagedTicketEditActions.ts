@@ -4,11 +4,12 @@ import { withAuth } from '@alga-psa/auth';
 import { requireCapabilityForAction } from '@alga-psa/core/capability/server';
 import { createTenantKnex } from '@alga-psa/db';
 import { CoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
-import { getCoManagedTicketEditor, searchCoManagedTicketEditOptions, editCoManagedTicket,
-  CoManagedTicketEditError, CoManagedSharedWorkError, type CoManagedSharedResource, type CoManagedTicketEditRequest,
+import { getCoManagedTicketEditor, searchCoManagedTicketEditOptions, editCoManagedTicket, checkCoManagedTicketClosure,
+  CoManagedTicketEditError, CoManagedSharedWorkError, CoManagedSharingRestrictionError, type CoManagedSharedResource, type CoManagedTicketEditRequest,
   type CoManagedTicketEditReceipt } from '@alga-psa/co-managed';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { TicketCloseValidationError } from '@alga-psa/tickets/lib/validateTicketClosure';
+import type { TicketClosureCheckResult } from '@alga-psa/tickets/actions/close-rules/closeRuleActions';
+import { evaluateTicketCloseRules, pickCloseRulePendingFields, TicketCloseValidationError } from '@alga-psa/tickets/lib/validateTicketClosure';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 
 export const getSharedTicketEditorAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource) => {
@@ -24,8 +25,35 @@ export const searchSharedTicketEditOptionsAction = withAuth(async (user, { tenan
   return searchCoManagedTicketEditOptions(knex, actor, resource, input);
 });
 
+export const checkSharedTicketClosureAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource,
+  statusId: string, pendingChanges?: Record<string, unknown> | null): Promise<TicketClosureCheckResult | 'sharingRestricted' | null> => {
+  await requireCapabilityForAction('co-managed', tenant, 'admits');
+  try {
+    const actor = await coManagedBrowserActor(user, tenant), { knex } = await createTenantKnex(tenant);
+    const pending = pickCloseRulePendingFields(pendingChanges);
+    if ('assigned_to' in pending || pending.subcategory_id != null) return null;
+    const { subcategory_id: _subcategory, ...classification } = pending;
+    return await checkCoManagedTicketClosure(knex, actor, resource, statusId, classification, async (context, closingTicket) => {
+      if (!closingTicket) return { wouldClose: false, allowed: true, failures: [], canOverride: false };
+      const failures = await evaluateTicketCloseRules(context.trx, context.resource.tenant, closingTicket);
+      // Match the shared writer's opaque closeRules result. Gate details can reveal
+      // redacted customer fields or activity. Shared edits do not carry override options.
+      return {
+        wouldClose: true,
+        allowed: failures.length === 0,
+        failures: failures.length ? [{ rule: 'required_fields', message: 'The ticket does not meet its board’s close rules.' }] : [],
+        canOverride: false,
+      };
+    });
+  } catch (error) {
+    if (error instanceof CoManagedSharingRestrictionError) return 'sharingRestricted';
+    if (error instanceof CoManagedSharedWorkError || error instanceof CoManagedLifecycleError || error instanceof CoManagedTicketEditError) return null;
+    throw error;
+  }
+});
+
 export type SharedTicketEditResult = { ok: true; receipt: CoManagedTicketEditReceipt } |
-  { ok: false; code: 'invalid' | 'conflict' | 'operationConflict' | 'forbidden' | 'readOnly' | 'closeRules' | 'unknownOutcome' };
+  { ok: false; code: 'invalid' | 'conflict' | 'operationConflict' | 'forbidden' | 'sharingRestricted' | 'readOnly' | 'closeRules' | 'unknownOutcome' };
 
 export const saveSharedTicketEditAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource,
   request: CoManagedTicketEditRequest): Promise<SharedTicketEditResult> => {
@@ -39,6 +67,7 @@ export const saveSharedTicketEditAction = withAuth(async (user, { tenant }, reso
     });
     return { ok: true, receipt };
   } catch (error) {
+    if (error instanceof CoManagedSharingRestrictionError) return { ok: false, code: 'sharingRestricted' };
     if (error instanceof CoManagedSharedWorkError) return { ok: false, code: 'forbidden' };
     if (error instanceof CoManagedLifecycleError) return { ok: false, code: 'readOnly' };
     if (error instanceof TicketCloseValidationError) return { ok: false, code: 'closeRules' };

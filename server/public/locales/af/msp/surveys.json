@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "Alle sjablone",
-        "allTechnicians": "Alle tegnici",
-        "allClients": "Alle kliënte"
+        "allTechnicians": "Alle tegnici"
       },
       "actions": {
-        "apply": "Pas toe",
         "reset": "Stel terug"
       }
     },

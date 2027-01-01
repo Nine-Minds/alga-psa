@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -26,6 +27,7 @@ import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/di
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 /**
  * ProjectStatusSettings - Manages project-level statuses
@@ -106,6 +108,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
         toast.error(statusActionErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       setStatuses(statuses.map((status): IStatus =>
         status.status_id === updatedStatus.status_id ? updatedStatus : status
       ));
@@ -170,6 +173,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
       setStatuses(statuses.filter(s => s.status_id !== statusToDelete.status_id));
       toast.success(t('settings.statuses.status_deleted_success', 'Status "{{statusName}}" deleted successfully', {
         statusName: statusToDelete.name,
@@ -280,14 +284,13 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('tasks.taskName', 'Name'),
       dataIndex: 'name',
-      width: '30%',
-      minWidth: '180px',
+      kind: 'name',
     },
     {
       title: t('tasks.status', 'Status'),
       dataIndex: 'is_closed',
-      width: '40%',
-      minWidth: '300px',
+      kind: 'status',
+      keep: 1,
       render: (value, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <span className="text-sm mr-2">
@@ -310,14 +313,14 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('settings.statuses.order', 'Order'),
       dataIndex: 'order_number',
-      width: '10%',
-      minWidth: '110px',
+      kind: 'number',
+      keep: 2,
       render: (value) => value || 0,
     },
     {
       title: t('templates.list.columns.actions', 'Actions'),
       dataIndex: 'action',
-      width: '10%',
+      kind: 'actions',
       render: (_, item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -376,15 +379,14 @@ export function ProjectStatusSettings(): React.JSX.Element {
       />
 
       <SettingsRow>
-        <Button
+        <CreateButton
           id='add-project-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-        >
-          <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add status')}
-        </Button>
+          label={t('settings.statuses.create_new', 'New status')}
+        />
         <Button
           id='import-project-statuses-button'
           onClick={handleImportStatuses}

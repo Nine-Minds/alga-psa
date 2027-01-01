@@ -8,6 +8,7 @@ const actions = vi.hoisted(() => ({
   boards: vi.fn(), projects: vi.fn(), handoff: vi.fn(), choices: vi.fn(), revokeSeat: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
 }));
 vi.mock('@/lib/actions/coManagedSeatActions', () => ({
@@ -83,6 +84,16 @@ describe('seat arrangement panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change seats' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(actions.resize).toHaveBeenCalledWith({ arrangementId: panel().arrangementId, seats: 5, expectedSeats: 3 });
+  });
+
+  it('leaves an emptied seat count empty and sends nothing', () => {
+    mount();
+    const seats = screen.getByLabelText('Seats allocated');
+    fireEvent.change(seats, { target: { value: '' } });
+    fireEvent.blur(seats);
+    expect(seats).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Change seats' })).toBeDisabled();
+    expect(actions.resize).not.toHaveBeenCalled();
   });
 
   it('names a refused resize', async () => {
@@ -199,7 +210,7 @@ describe('seat arrangement panel', () => {
     mount();
     actions.choices.mockResolvedValue([{ contactId: 'c-zoe', name: 'Zoe New', email: 'zoe@s34-review.example', blocker: null }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a contact' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Add new contact/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /New contact/ }));
     expect(quickAdd.props).toMatchObject({ isOpen: true, selectedClientId: panel().clientId });
     fireEvent.click(await screen.findByRole('button', { name: 'Create Zoe' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Invite technician' })).not.toBeDisabled());

@@ -24,6 +24,7 @@ vi.mock('../../actions/invoiceCopyRecipientActions', () => actions);
 vi.mock('../../lib/billingHelpers', () => ({ getTaxRatesAsync: vi.fn(async () => []), setClientTemplateAsync: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({}),
   useTranslation: () => ({
     t: (key: string, options?: string | { defaultValue?: string }) =>
       (typeof options === 'string' ? options : options?.defaultValue) ?? key,

@@ -758,6 +758,8 @@
           "reviewQueue": "{{count}} tożsamości czeka na decyzję.",
           "reviewQueueAtLeast": "Co najmniej {{count}} tożsamości czeka na decyzję.",
           "reviewQueueDetail": "Dwa lub więcej kontaktów ma ten sam e-mail Microsoft, więc nic się z nimi nie dzieje, dopóki nie wybierzesz.",
+          "reviewQueueDetailConflict": "Ich e-mail należy już do kontaktu u innego klienta, więc zostali pominięci i nic nie powiązano ani nie utworzono. Sprawdź każdą pozycję, a potem ją odrzuć.",
+          "reviewQueueDetailMixed": "Niektóre mają ten sam adres e-mail Microsoft co kilka kontaktów. Inne używają adresu, który należy już do kontaktu w innej firmie. Nic się z nimi nie stanie, dopóki nie wybierzesz.",
           "reviewQueueOne": "{{count}} tożsamość czeka na decyzję.",
           "scheduleNotApplied": "Synchronizacja automatyczna jest włączona, ale harmonogram nigdy nie został zastosowany.",
           "scheduleNotAppliedDetail": "Do tego czasu nic nie uruchomi się samo. Zapisz harmonogram ponownie, aby spróbować jeszcze raz.",
@@ -866,7 +868,8 @@
             "scheduled": "Zaplanowane"
           },
           "title": "Historia synchronizacji",
-          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV."
+          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV.",
+          "previewsHidden": "Podglądy ukryte"
         },
         "lastRun": {
           "columns": {
@@ -993,6 +996,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "Ten adres e-mail należy już do kontaktu u innego klienta (lub bez klienta), więc synchronizacja go nie połączy. Trafiają do kolejki przeglądu.",
+            "label": "E-mail należy do innego klienta"
+          },
+          "dismissed": {
+            "description": "Adres e-mail należy do kontaktu innego klienta, a element do przeglądu został już odrzucony. Synchronizacja je pomija i niczego nie dodaje do kolejki.",
+            "label": "Wcześniej odrzucone"
+          },
           "create": {
             "description": "Żaden kontakt tego klienta nie pasuje do adresu e-mail, więc zostałby utworzony nowy.",
             "label": "Nowe kontakty"
@@ -1067,6 +1078,7 @@
           "legacySeatReviewMany": "{{count}} niepowiązanych starszych stanowisk współzarządzanych oznaczonych do ręcznej weryfikacji (pozostawione bez zmian)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail u innego klienta",
           "joins": {
             "label": "Dołączenia i powroty",
             "description": "Nowe kontakty zostaną utworzone, istniejące powiązane lub nieaktywne ponownie włączone u tego klienta.",
@@ -1100,6 +1112,10 @@
           "unchanged": {
             "label": "Bez zmian",
             "description": "Już powiązane z tym klientem bez zmian do synchronizacji."
+          },
+          "dismissed": {
+            "label": "Wcześniej odrzucone",
+            "description": "Adres e-mail należy do kontaktu innego klienta, a operator już odrzucił element do przeglądu. Synchronizacja je pomija i niczego nie dodaje do kolejki."
           },
           "ambiguous": {
             "label": "Wymaga decyzji",
@@ -1174,7 +1190,18 @@
         },
         "loading": "Ładowanie kolejki…",
         "noEmailIdentity": "Brak tożsamości e-mail",
+        "owner": {
+          "additionalNote": "Adres jest dodatkowym adresem e-mail tego kontaktu.",
+          "at": "Należy do {{name}} w firmie {{client}}",
+          "hidden": "Należy do kontaktu innego klienta, którego nie możesz wyświetlić.",
+          "inactiveNote": "Ten kontakt jest nieaktywny.",
+          "noClient": "Należy do {{name}} (bez klienta)"
+        },
         "queuedAt": "{{identity}} · w kolejce {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail należy do innego klienta",
+          "multipleEmailMatches": "Pasuje wiele kontaktów"
+        },
         "scopedToMappedClient": "Opcje istniejących kontaktów są ograniczone do tego zmapowanego klienta.",
         "success": {
           "dismissed": "Odrzucono {{identity}}. Nie wróci przy następnej synchronizacji.",
@@ -1192,10 +1219,15 @@
           "all": "Wszystkie ({{count}})",
           "conflicts": "Konflikty własności ({{count}})",
           "access": "Nierozwiązany dostęp ({{count}})",
+          "emailOwned": "E-mail u innego klienta ({{count}})",
           "incomplete": "Nieukończone uzgodnienia ({{count}})",
           "matches": "Dopasowania kontaktów ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Synchronizacja pominęła tych użytkowników, ponieważ ich e-mail należy już do kontaktu u innego klienta lub bez klienta. Nic nie utworzono ani nie powiązano. Odrzuć pozycję po jej rozpatrzeniu; odrzucona pozycja nie wraca.",
+            "title": "E-mail należy do innego klienta ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Konflikty własności ({{count}})",
             "description": "Ci użytkownicy pasowali do reguł więcej niż jednego klienta. Istniejąca własność pozostaje bez zmian do czasu aktualizacji reguł lub grup."
@@ -1516,7 +1548,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Dodaj rejestrację aplikacji",
+          "addButton": "Nowa rejestracja aplikacji",
           "bindFailed": "Nie udało się zapisać wybranej aplikacji Microsoft dla usługi Entra.",
           "emptyBody": "Połączenie bezpośrednie korzysta z rejestracji aplikacji Microsoft Twojej organizacji. Zarejestruj aplikację wielodostępną w organizacji partnerskiej, dodaj identyfikator URI przekierowania Entra i udziel zgody administratora dla ManagedTenants.Read.All oraz Directory.Read.All.",
           "label": "Rejestracja aplikacji Microsoft",
@@ -1654,6 +1686,8 @@
             "match": "dopasowanie"
           },
           "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}, pominięte {{skipped}}",
+          "summaryConflict": "Pominięto, e-mail należy do innego klienta: {{count}}",
+          "summaryDismissed": "Pominięte, już odrzucone w kolejce przeglądu: {{count}}",
           "summaryFailed": "Kontakty z błędami: {{count}}",
           "summarySkipped": "Pominięte wyniki inicjowania obsługi: {{count}}",
           "tenantHeader": "Organizacja {{tenant}} · {{status}}",
@@ -2484,13 +2518,16 @@
         "callbackUri": "Identyfikator URI wywołania zwrotnego skrzynki pocztowej",
         "complete": {
           "consentDone": "Administrator Microsoft 365 zatwierdził dostęp. Możesz teraz połączyć skrzynkę pocztową.",
+          "consentDoneCalendar": "Zatwierdzone przez administratora Microsoft 365. Możesz teraz połączyć skrzynkę pocztową lub kalendarz.",
           "consentPending": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe.",
+          "consentPendingCalendar": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe i kalendarze.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft jest gotowy",
           "waiting": "Oczekiwanie na zatwierdzenie przez administratora"
         },
         "consent": {
           "confirmedDescription": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynki pocztowej.",
+          "confirmedDescriptionCalendar": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynek pocztowych i kalendarzy.",
           "confirmedTitle": "Potwierdzono zgodę administratora",
           "url": "Adres URL zgody administratora",
           "urlLabel": "Adres URL zgody",
@@ -2498,6 +2535,7 @@
         },
         "copied": "Skopiowano: {{label}}",
         "description": "Wybierz sposób połączenia AlgaPSA z Microsoft. Skrzynki pocztowe połączysz osobno.",
+        "descriptionCalendar": "Wybierz, jak AlgaPSA łączy się z Microsoft. Skrzynki pocztowe i kalendarze połączysz osobno.",
         "errors": {
           "automated": "Nie udało się rozpocząć automatycznego tworzenia aplikacji Microsoft.",
           "generic": "Konfiguracja poczty Microsoft nie została ukończona.",
@@ -2558,12 +2596,17 @@
           "description": "Połącz Microsoft 365 za pomocą aplikacji dostarczonej przez AlgaPSA. Rejestracja aplikacji Entra nie jest wymagana.",
           "readyDescription": "Aplikacja Microsoft jest zatwierdzona i gotowa do logowania do skrzynki pocztowej.",
           "connectAction": "Połącz skrzynkę pocztową →",
+          "suppliedTitle": "Microsoft jest gotowy do połączenia",
+          "suppliedReadyDescriptionCalendar": "Aplikacja Microsoft udostępniana przez AlgaPSA jest zatwierdzona. Możesz za jej pomocą połączyć skrzynki pocztowe i kalendarze Outlook.",
+          "connectCalendarAction": "Połącz kalendarz →",
+          "approveCalendarAction": "Zatwierdź dostęp do kalendarza",
+          "approveCalendarHint": "Użyj opcji „Zatwierdź dostęp do kalendarza”, jeśli administrator Microsoft zatwierdził tę aplikację, zanim uwzględniono kalendarz.",
           "unavailableTitle": "Poświadczenia Microsoft platformy są niedostępne",
           "unavailableDescription": "To wdrożenie wymaga aplikacji zarządzanej przez Twoją organizację. Dodaj ją za pomocą poniższej konfiguracji zaawansowanej."
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nowy profil",
+          "newProfile": "Nowa rejestracja aplikacji",
           "openTeamsSetup": "Otwórz konfigurację Teams",
           "refresh": "Odśwież",
           "resetProviders": "Zresetuj dostawców Microsoft",
@@ -4116,7 +4159,7 @@
           "labelPlaceholder": "Na przykład: fabric Acme",
           "keyField": "Klucz API",
           "addKey": "Dodaj klucz",
-          "addAnother": "Dodaj kolejny klucz",
+          "addAnother": "Dodaj klucz",
           "cancel": "Anuluj",
           "replaceKey": "Zamień klucz",
           "replaceTitle": "Zamień klucz: {{label}}",
@@ -4586,7 +4629,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Dodaj",
+          "add": "Dodaj domenę",
           "refresh": "Odśwież",
           "request": "Zgłoś",
           "resetChallenge": "Zresetuj wyzwanie",
@@ -4895,7 +4938,11 @@
             "botProfileManifest": "Wygeneruj ponownie pakiet aplikacji Teams, aby identyfikator bota odpowiadał profilowi Microsoft wybranemu dla Teams.",
             "userLinkage": "Połącz swoje konto Microsoft w ustawieniach profilu.",
             "conversationReference": "Otwórz bota AlgaPSA w Teams i wyślij mu najpierw dowolną wiadomość, a następnie spróbuj ponownie.",
-            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny."
+            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny.",
+            "transcriptAccess": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access i włącz \"Microsoft Graph access\".",
+            "speakerAttribution": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access, wybierz Configure i włącz \"Include speaker attribution\".",
+            "transcriptConsent": "Udziel zgody administratora na OnlineMeetingTranscript.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania.",
+            "recordingConsent": "Udziel zgody administratora na OnlineMeetingRecording.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania."
           },
           "channelReadiness": {
             "title": "Gotowość kanałów i testowa karta zgłoszenia",
@@ -4938,6 +4985,13 @@
               "eeUnavailable": "Integracja Microsoft Teams jest dostępna tylko w wersji Enterprise Edition.",
               "skipped": "Testowa karta zgłoszenia Teams została pominięta."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft odmawia udostępnienia transkrypcji spotkań, ponieważ opcja \"Microsoft Graph access\" jest wyłączona w centrum administracyjnym Teams. Nagrania są nadal zapisywane.",
+            "speakerAttributionDisabled": "Transkrypcje spotkań są zapisywane bez nazwisk mówców, ponieważ opcja \"Include speaker attribution\" jest wyłączona w centrum administracyjnym Teams.",
+            "transcriptPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do transkrypcji spotkań.",
+            "recordingPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do nagrań spotkań.",
+            "affected": "Spotkania, których to dotyczy, z ostatnich 7 dni: {{total}}."
           }
         },
         "meetings": {
@@ -5076,8 +5130,7 @@
           "filter": {
             "surfaceLabel": "Powierzchnia",
             "surfaceAll": "Wszystkie powierzchnie",
-            "actionLabel": "Identyfikator akcji",
-            "actionPlaceholder": "np. assign_ticket"
+            "actionLabel": "Identyfikator akcji"
           },
           "surface": {
             "bot": "Bot Teams",
@@ -5155,7 +5208,54 @@
           "title": "Pakiet aplikacji Teams jest nieaktualny",
           "warning": "Twój pakiet aplikacji Teams jest nieaktualny — wygeneruj go ponownie i prześlij jeszcze raz.",
           "regenerate": "Wygeneruj pakiet ponownie",
-          "regenerating": "Ponowne generowanie..."
+          "regenerating": "Ponowne generowanie...",
+          "brandingWarning": "Branding aplikacji zmienił się po wygenerowaniu ostatniego pakietu. Wygeneruj pakiet ponownie i prześlij go jeszcze raz do Teams, w przeciwnym razie Teams nadal będzie pokazywać starą nazwę, ikonę i kolor."
+        },
+        "branding": {
+          "title": "Branding aplikacji",
+          "description": "Pokaż aplikację Teams pod własną nazwą, z własną ikoną i kolorem. Wydawca oraz linki do prywatności i warunków pozostają AlgaPSA.",
+          "enabled": {
+            "label": "Użyj mojego brandingu",
+            "help": "Gdy ta opcja jest wyłączona, Teams pokazuje AlgaPSA. Twoje wartości zostają zachowane.",
+            "notConfigured": "Najpierw zapisz powyżej konfigurację Teams."
+          },
+          "name": {
+            "label": "Nazwa aplikacji",
+            "help": "Znaki: {{used}} z {{max}}. Używana w aplikacji, na jej karcie i w tekstach bota."
+          },
+          "color": {
+            "label": "Kolor akcentu",
+            "help": "Teams może pokazywać go za ikoną."
+          },
+          "icon": {
+            "label": "Ikona",
+            "help": "Najlepiej sprawdza się kwadratowy obraz o wymiarach co najmniej 192 x 192 piksele. PNG, JPEG, GIF, WebP lub SVG, do 5 MB.",
+            "tenantLogo": "Logo tenanta",
+            "upload": "Przesłany obraz",
+            "default": "Ikona AlgaPSA",
+            "choose": "Wybierz obraz",
+            "unavailable": "Nie można odczytać zapisanej ikony, dlatego pakiet używa ikony AlgaPSA. Wybierz ikonę ponownie.",
+            "outlineFallback": "Teams potrzebuje też małej białej ikony na przezroczystym tle. Nie można jej utworzyć z tego obrazu, dlatego używany jest tam prosty dymek. Logo z przezroczystym tłem rozwiązuje ten problem."
+          },
+          "preview": {
+            "label": "Podgląd",
+            "icon": "Ikona aplikacji",
+            "outline": "Mała ikona aplikacji"
+          },
+          "reset": "Przywróć branding tenanta",
+          "save": "Zapisz branding",
+          "saved": "Zapisano branding Teams.",
+          "errors": {
+            "load": "Nie udało się wczytać brandingu Teams",
+            "save": "Nie udało się zapisać brandingu Teams",
+            "icon": "Nie udało się odczytać obrazu",
+            "nameRequired": "Wpisz nazwę.",
+            "nameTooLong": "Maksymalna liczba znaków w Teams: {{max}}. Skróć nazwę.",
+            "color": "Wpisz kolor w formacie #RRGGBB.",
+            "iconTooLarge": "Obraz jest za duży. Użyj obrazu o rozmiarze do 5 MB.",
+            "iconUnsupported": "Nie można użyć tego pliku. Wybierz obraz PNG, JPEG, GIF, WebP lub SVG.",
+            "iconMissing": "Branding tenanta nie ma już logo. Wybierz inną ikonę."
+          }
         }
       },
       "unavailable": {
@@ -5422,7 +5522,33 @@
           "dangerTitle": "Odłącz Xero"
         },
         "connectNeedsAttention": "Autoryzacja Xero została zakończona, ale połączenie nadal wymaga uwagi. Synchronizacja pozostaje wstrzymana.",
-        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane."
+        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane.",
+        "invoiceNumbering": {
+          "label": "Pozwól Xero nadawać numery faktur",
+          "hint": "Nowe faktury otrzymują kolejny numer z tej organizacji Xero. Do czasu wyeksportowania faktura ma numer tymczasowy i nie można jej wysłać klientowi. Faktury, które są już w Xero, zachowują swoje numery.",
+          "prefixHint": "Numery tymczasowe pochodzą z ustawienia rozliczeń → Numeracja. Użyj prefiksu, którego Xero nigdy nie używa, aby numer tymczasowy nie kolidował z numerem nadanym przez Xero.",
+          "enabledMessage": "Faktury sfinalizowane od teraz otrzymają numer z Xero.",
+          "disabledMessage": "Faktury sfinalizowane od teraz zachowają numer nadany przez Algę.",
+          "error": "Nie udało się zaktualizować trybu numeracji faktur."
+        },
+        "ownApp": {
+          "description": "AlgaPSA łączy się przez aplikację Xero należącą do Twojej firmy. Skonfiguruj ją raz, a następnie kliknij „Połącz Xero”.",
+          "stepsTitle": "Skonfiguruj swoją aplikację Xero",
+          "stepCreate": "Zaloguj się do portalu deweloperskiego Xero, kliknij „New app” i wybierz „Web app”.",
+          "openPortal": "Otwórz portal deweloperski Xero",
+          "stepRedirect": "Wpisz adres witryny swojej firmy i identyfikator URI przekierowania pokazany poniżej, a następnie utwórz aplikację.",
+          "stepCredentials": "Otwórz stronę „Configuration” aplikacji, skopiuj identyfikator klienta i wygeneruj klucz tajny klienta. Xero pokazuje go tylko raz.",
+          "stepSave": "Wklej obie wartości w pola poniżej i zapisz je.",
+          "redirectUriCopied": "Skopiowano identyfikator URI przekierowania",
+          "redirectUriCopyFailed": "Nie udało się skopiować identyfikatora URI przekierowania."
+        },
+        "sharedApp": {
+          "title": "Wspólna aplikacja AlgaPSA",
+          "optionDescription": "Możesz też połączyć się bez własnej aplikacji. Xero ogranicza liczbę organizacji, które można połączyć ze wspólną aplikacją, więc może odrzucić połączenie.",
+          "connect": "Połącz przez wspólną aplikację",
+          "connectedTitle": "Używana jest wspólna aplikacja AlgaPSA",
+          "connectedDescription": "Aby przejść na własną aplikację Xero, najpierw odłącz Xero, a następnie wprowadź tutaj swoje poświadczenia. Nowe połączenie nie zachowuje obecnych mapowań."
+        }
       }
     },
     "stripe": {

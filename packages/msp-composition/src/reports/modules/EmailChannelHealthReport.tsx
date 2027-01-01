@@ -102,8 +102,8 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
 
   return (
     <>
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-block">
+      <div className="grid gap-block md:grid-cols-3 xl:grid-cols-6">
         <MetricCard label={t('reportsPage.metrics.activeChannels', { defaultValue: 'Active channels' })} value={`${report.summary.activeChannels}/${report.summary.totalChannels}`} />
         <MetricCard label={t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' })} value={report.summary.healthyChannels} />
         <MetricCard label={t('reportsPage.metrics.problemChannels', { defaultValue: 'Problem channels' })} value={report.summary.problemChannels} />
@@ -111,16 +111,16 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
         <MetricCard label={t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' })} value={report.summary.ticketsCreated} />
         <MetricCard label={t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' })} value={report.summary.failedEmails} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="grid gap-block lg:grid-cols-[1fr_2fr]">
+        <div className="space-y-block">
+          <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-1">
             <MetricCard label={t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' })} value={formatDurationMinutes(report.summary.avgProcessingMinutes, emptyDuration)} />
             <MetricCard label={t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' })} value={formatDurationMinutes(report.summary.avgTicketCreationMinutes, emptyDuration)} />
           </div>
           <BucketList title={t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' })} buckets={processingStatusBuckets} emptyText={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })} />
         </div>
         <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-          <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+          <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reportsPage.sections.emailChannels', { defaultValue: 'Email channels' })}
             </h3>
@@ -129,35 +129,35 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
             <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
               <thead className="bg-[rgb(var(--color-border-100))]">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.channel', { defaultValue: 'Channel' })}</th>
-                  <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.status', { defaultValue: 'Status' })}</th>
-                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.processed', { defaultValue: 'Processed' })}</th>
-                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.tickets', { defaultValue: 'Tickets' })}</th>
-                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' })}</th>
+                  <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.channel', { defaultValue: 'Channel' })}</th>
+                  <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.status', { defaultValue: 'Status' })}</th>
+                  <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.processed', { defaultValue: 'Processed' })}</th>
+                  <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.tickets', { defaultValue: 'Tickets' })}</th>
+                  <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                 {report.channels.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={5}>
+                    <td className="px-tile-x py-list-row text-[rgb(var(--color-text-500))]" colSpan={5}>
                       {t('reportsPage.empty.noEmailChannels', { defaultValue: 'No email channels are configured.' })}
                     </td>
                   </tr>
                 ) : (
                   report.channels.map((channel) => (
                     <tr key={channel.providerId}>
-                      <td className="px-4 py-3">
+                      <td className="px-tile-x py-list-row">
                         <div className="font-medium text-[rgb(var(--color-text-900))]">{channel.providerName}</div>
                         <div className="text-xs text-[rgb(var(--color-text-500))]">{channel.mailbox || channel.providerType}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-tile-x py-list-row">
                         <Badge variant={channel.isActive && channel.status === 'connected' ? 'success' : channel.isActive ? 'warning' : 'default-muted'}>
                           {t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status })}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.ticketsCreated}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
+                      <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">{channel.ticketsCreated}</td>
+                      <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]">
                         {formatDurationMinutes(channel.avgTicketCreationMinutes, emptyDuration)}
                       </td>
                     </tr>

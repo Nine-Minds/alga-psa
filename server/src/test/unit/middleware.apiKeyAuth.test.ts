@@ -141,6 +141,9 @@ describe('shouldSkipApiKeyAuth', () => {
     expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations/extra')).toBe(false);
     expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/extra/open-email-conversations')).toBe(false);
     expect(shouldSkipApiKeyAuth('/api/tickets/open-email-conversations')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files/file-123')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files/file-123/extra')).toBe(false);
   });
 
   it('allows the Level.io webhook route (X-Alga-Webhook-Secret authenticated in-route)', () => {

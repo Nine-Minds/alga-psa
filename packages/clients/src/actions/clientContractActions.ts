@@ -12,6 +12,10 @@ import { createTenantKnex } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
 import { toPlainDate } from '@alga-psa/core';
 import { resolveTemplateAmountsForContract } from '@alga-psa/shared/billingClients/templateAmounts';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { cloneTemplateContractLineAsync } from '../lib/billingHelpers';
 import {
   checkAndReactivateExpiredContract,
@@ -831,7 +835,7 @@ export const applyContractToClient = withAuth(async (
   _user,
   { tenant },
   clientContractId: string
-): Promise<void> => {
+): Promise<void | ActionMessageError> => {
   await assertCanUpdateClientContracts(_user);
 
   const { knex: db } = await createTenantKnex();
@@ -882,6 +886,10 @@ export const applyContractToClient = withAuth(async (
     });
   } catch (error) {
     console.error(`Error applying contract ${clientContractId} to client:`, error);
+    // Returned, not thrown: production masks thrown server action messages.
+    if (isBundledServiceRateNotAllowedError(error)) {
+      return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+    }
     throw error;
   }
 });

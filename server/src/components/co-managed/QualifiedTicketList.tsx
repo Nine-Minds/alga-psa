@@ -9,20 +9,30 @@ import type { CoManagedTicketQueueItem, CoManagedTicketQueuePage, CoManagedTicke
 import {
   buildTicketListHref,
   isQualifiedHandbackEligible,
+  isTicketQueueSort,
+  normalizeTicketListPageSize,
+  parseTicketListWorkspace,
   switchTicketListView,
   ticketListDetailHref,
   ticketListIdentityFromQueueItem,
   ticketListIdentityKey,
   ticketListWorkspaceToken,
+  TICKET_LIST_CLIENT_PARAM,
+  TICKET_LIST_DIRECTION_PARAM,
+  TICKET_LIST_MAX_SEARCH_LENGTH,
+  TICKET_LIST_SEARCH_PARAM,
+  TICKET_LIST_SIGNAL_PARAM,
+  TICKET_LIST_SORT_PARAM,
+  TICKET_LIST_STATE_PARAM,
+  TICKET_LIST_WORKSPACE_PARAM,
   type QualifiedTicketListScope,
   type TicketListPresentation,
-  type TicketListWorkspace,
+  type TicketQueueSignal,
   type TicketQueueView,
 } from '@alga-psa/tickets/lib';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
@@ -30,23 +40,20 @@ import {
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarResetButton,
-  ListToolbarRow,
-  ListToolbarSearchInput,
   ListToolbarSurface,
-  useDebouncedSearchField,
 } from '@alga-psa/ui/components/ListToolbar';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useCapability } from '@alga-psa/ui/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { exportCoManagedTicketQueueAction, getCoManagedTicketQueueAction } from '@/lib/actions/coManagedTicketQueueActions';
 import CoManagedTicketHandbackComposer, { type HandbackTarget } from './CoManagedTicketHandbackComposer';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export interface QualifiedTicketListProps {
-  /** View and workspace, parsed from the URL by the route. */
-  scope: QualifiedTicketListScope;
-  /** Search, state, sort, page and page size, parsed from the same URL. */
-  presentation: TicketListPresentation;
+  /** Parsed from the URL by the route. The list reads the rest of the URL itself. */
+  view: TicketQueueView;
   idPrefix?: string;
 }
 
@@ -58,6 +65,17 @@ export function queueHasMore(result: Pick<CoManagedTicketQueuePage, 'page' | 'pa
 const SORT_COLUMN: Record<TicketListPresentation['sort'], string> = {
   updated: 'updated_at', created: 'updated_at', title: 'title', number: 'ticket_number',
 };
+
+/** The route's URL contract names the sort in its own way. */
+function upgradeAddress(address: URLSearchParams) {
+  const sort = address.get(TICKET_LIST_SORT_PARAM);
+  const direction = address.get(TICKET_LIST_DIRECTION_PARAM);
+  if (!sort && !direction) return;
+  address.set('sort', sort ?? 'updated');
+  address.set('direction', direction ?? 'desc');
+  address.delete(TICKET_LIST_SORT_PARAM);
+  address.delete(TICKET_LIST_DIRECTION_PARAM);
+}
 
 /** The request this list reads and exports: everything the URL says, nothing it does not. */
 export function queueRequestFromUrlState(scope: QualifiedTicketListScope, presentation: TicketListPresentation): CoManagedTicketQueueRequest {
@@ -78,22 +96,20 @@ export function queueRequestFromUrlState(scope: QualifiedTicketListScope, presen
 /**
  * The Customer Tickets list (`/msp/tickets/customer`).
  *
- * All list state lives in the URL: the route parses it, this component derives its
- * request from props, and every filter/page/sort change is a `router.replace` to the
- * rebuilt href (the route re-renders with the new props). There is no local copy of
- * the filters and no accumulation of pages: each read is one page, and `hasMore` is
- * whether that page reaches the total.
+ * All list state lives in the URL, through the list controller. Pages do not accumulate:
+ * each read is one page, and `hasMore` is whether that page reaches the total.
  *
  * Selection (and with it the handback composer) exists only when a visible row can be
  * handed back, as decided server-side per row (`canHandBack`). A read-only viewer
  * gets a list with no checkboxes, no select-all and no composer.
  */
-export default function QualifiedTicketList({ scope, presentation, idPrefix = 'customer-tickets' }: QualifiedTicketListProps) {
+export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets' }: QualifiedTicketListProps) {
   const { t } = useTranslation('msp/licensing');
   const { formatDate } = useFormatters();
   const router = useRouter();
   // Handback is a write: the server decides per row (canHandBack), and the capability must also admit it.
   const { admitted } = useCapability('co-managed');
+  const [workspaces, setWorkspaces] = useState<CoManagedTicketQueuePage['workspaces'] | null>(null);
   const [result, setResult] = useState<CoManagedTicketQueuePage | null>(null);
   const [error, setError] = useState<'load' | 'export' | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -101,21 +117,65 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const generation = useRef(0);
 
+  const signals: Record<TicketQueueSignal, string> = {
+    escalated_unassigned: t('coManaged.queue.signals.escalatedUnassigned', 'Escalated, unassigned'),
+    awaiting_reply: t('coManaged.queue.signals.awaitingReply', 'Awaiting your reply'),
+  };
+  // Workspace options come from the admitted read's own answer, never a separate tenant list.
+  // The selected one is kept even if it vanished, so the user sees an empty, resettable result.
+  const workspaceFilter = selectFilter({
+    key: TICKET_LIST_WORKSPACE_PARAM,
+    name: t('coManaged.queue.workspace', 'Workspace'),
+    all: 'all',
+    optionsLoadLater: true,
+    missing: () => (workspaces ? t('coManaged.queue.unavailableWorkspace', 'Unavailable workspace') : undefined),
+    options: [
+      { value: 'all', label: t('coManaged.queue.allWorkspaces', 'All workspaces') },
+      ...(workspaces ?? []).map(({ tenant, name }) => ({ value: tenant.toLowerCase(), label: name })),
+    ],
+  });
+  const stateFilter = selectFilter({
+    key: TICKET_LIST_STATE_PARAM,
+    name: t('coManaged.queue.state', 'Status'),
+    defaultValue: 'open',
+    options: (['open', 'closed', 'all'] as const).map(value => ({ value, label: t(`coManaged.queue.${value}`) })),
+  });
+  const signalFilter = selectFilter({
+    key: TICKET_LIST_SIGNAL_PARAM,
+    name: '',
+    all: '',
+    options: [{ value: '', label: '' }, ...(Object.keys(signals) as TicketQueueSignal[]).map(value => ({ value, label: signals[value] }))],
+  });
+  const list = useListController({
+    id: idPrefix,
+    search: { placeholder: t('coManaged.queue.searchPlaceholder', 'Search by number or title') },
+    filters: [
+      { ...workspaceFilter, parse: ([raw]) => ticketListWorkspaceToken(parseTicketListWorkspace(raw)) },
+      stateFilter,
+      // A callout and the record of a client link here with these two.
+      { ...signalFilter, chipText: value => (value ? signals[value] : ''), linkOnly: true },
+      { ...clientFilter({ key: TICKET_LIST_CLIENT_PARAM, name: t('coManaged.queue.client', 'Client') }), linkOnly: true },
+    ],
+    defaultSort: { by: 'updated', direction: 'desc' },
+    address: { searchKey: TICKET_LIST_SEARCH_PARAM, upgrade: upgradeAddress },
+  });
+  const { query, setPage } = list;
+  const scope = useMemo<QualifiedTicketListScope>(
+    () => ({ kind: 'qualified', view, workspace: parseTicketListWorkspace(query.values.workspace) }),
+    [query, view],
+  );
+  const presentation = useMemo<TicketListPresentation>(() => ({
+    clientId: query.values.clientId || undefined,
+    searchQuery: query.search.slice(0, TICKET_LIST_MAX_SEARCH_LENGTH),
+    state: query.values.queueState,
+    signal: query.values.signal || undefined,
+    sort: isTicketQueueSort(query.sort?.by) ? query.sort.by : 'updated',
+    direction: query.sort?.direction ?? 'desc',
+    page: query.page,
+    pageSize: normalizeTicketListPageSize(query.pageSize),
+  }), [query]);
   const request = useMemo(() => queueRequestFromUrlState(scope, presentation), [scope, presentation]);
   const requestKey = JSON.stringify(request);
-
-  // DataTable fires onItemsPerPageChange and then onPageChange(1) in one tick, before the router has re-rendered us with the
-  // new URL. Remember what we last asked for (keyed to the presentation it started from) so back-to-back changes stack.
-  const pending = useRef<{ from: TicketListPresentation; value: TicketListPresentation } | null>(null);
-  const hrefFor = useCallback((nextScope: QualifiedTicketListScope, next: Partial<TicketListPresentation>) =>
-    buildTicketListHref(nextScope, { ...presentation, ...next }, { includeClient: true }), [presentation]);
-  /** Apply a change to the URL. Anything but a page move starts again at page 1. */
-  const apply = useCallback((next: Partial<TicketListPresentation>, nextScope: QualifiedTicketListScope = scope) => {
-    const base = pending.current?.from === presentation ? pending.current.value : presentation;
-    const value = { ...base, page: 1, ...next };
-    pending.current = { from: presentation, value };
-    router.replace(buildTicketListHref(nextScope, value, { includeClient: true }));
-  }, [presentation, router, scope]);
 
   useEffect(() => {
     const current = ++generation.current;
@@ -123,7 +183,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
     setError(null);
     setSelectedKeys([]);
     void getCoManagedTicketQueueAction(JSON.parse(requestKey) as CoManagedTicketQueueRequest)
-      .then(page => { if (generation.current === current) setResult(page); })
+      .then(page => { if (generation.current === current) { setResult(page); setWorkspaces(page.workspaces); } })
       .catch(() => { if (generation.current === current) setError('load'); });
     return () => { generation.current += 1; };
   }, [requestKey, refresh]);
@@ -131,13 +191,8 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
   // A page past the end (a stale link, or rows that left the queue) lands on the last page instead of an empty one.
   useEffect(() => {
     if (!result || result.items.length || result.totalCount === 0 || result.page <= 1) return;
-    router.replace(hrefFor(scope, { page: Math.max(1, Math.ceil(result.totalCount / result.pageSize)) }));
-  }, [hrefFor, result, router, scope]);
-
-  const { draft: searchDraft, setDraft: setSearchDraft, flush: flushSearch } = useDebouncedSearchField(
-    presentation.searchQuery,
-    searchQuery => { if (searchQuery !== presentation.searchQuery) apply({ searchQuery }); },
-  );
+    setPage(Math.max(1, Math.ceil(result.totalCount / result.pageSize)));
+  }, [result, setPage]);
 
   const exportTickets = useCallback(async () => {
     if (exporting) return;
@@ -160,7 +215,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
     }
   }, [exporting, idPrefix, request]);
 
-  const returnTo = hrefFor(scope, {});
+  const returnTo = buildTicketListHref(scope, presentation, { includeClient: true });
   const detailHref = useCallback((item: CoManagedTicketQueueItem) =>
     `${ticketListDetailHref(ticketListIdentityFromQueueItem(item))}?returnTo=${encodeURIComponent(returnTo)}`, [returnTo]);
 
@@ -197,7 +252,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
         </div>
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const key = keyOf(record);
@@ -223,6 +278,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
       {
         title: t('coManaged.queue.columns.ticket', 'Ticket'),
         dataIndex: 'ticket_number',
+        kind: 'identifier',
         render: (_value, record) => (
           <Link
             href={detailHref(record)}
@@ -234,13 +290,15 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
           </Link>
         ),
       },
-      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', render: (_value, record) => record.fields.title ?? unknown },
-      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', sortable: false, render: (_value, record) => record.workspaceName },
-      { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
-      { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
+      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', kind: 'name', keep: 1, render: (_value, record) => record.fields.title ?? unknown },
+      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', kind: 'text', keep: 5, sortable: false, render: (_value, record) => record.workspaceName },
+      { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', kind: 'status', keep: 2, sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
+      { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', kind: 'status', keep: 3, sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
       {
         title: t('coManaged.queue.columns.responsibility', 'Responsible organization'),
         dataIndex: 'responsibility',
+        kind: 'status',
+        keep: 4,
         sortable: false,
         render: (_value, record) => (
           <div className="flex flex-col gap-0.5">
@@ -254,37 +312,24 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
       {
         title: t('coManaged.queue.columns.updated', 'Updated'),
         dataIndex: 'updated_at',
+        kind: 'date',
+        keep: 6,
         render: (_value, record) => record.fields.updated_at ? formatDate(new Date(record.fields.updated_at)) : unknown,
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf is pure; items drive eligibility
   }, [allSelected, detailHref, eligible.length, eligibleKeys, formatDate, idPrefix, selected.length, selectedSet, t, unknown]);
 
-  // Workspace options come from the admitted read's own answer, never a separate tenant list.
-  // The selected one is kept even if it vanished, so the user sees an empty, resettable result.
-  const workspaceOptions = useMemo(() => {
-    const list = [{ value: 'all', label: t('coManaged.queue.allWorkspaces', 'All workspaces') }];
-    const seen = new Set(['all']);
-    for (const option of result?.workspaces ?? []) {
-      const value = option.tenant.toLowerCase();
-      if (seen.has(value)) continue;
-      seen.add(value);
-      list.push({ value, label: option.name });
-    }
-    const current = ticketListWorkspaceToken(scope.workspace);
-    if (!seen.has(current)) list.push({ value: current, label: t('coManaged.queue.unavailableWorkspace', 'Unavailable workspace') });
-    return list;
-  }, [result?.workspaces, scope.workspace, t]);
-
-  const isFiltered = scope.workspace !== 'all' || presentation.state !== 'open' || Boolean(presentation.searchQuery) || Boolean(presentation.signal) || Boolean(presentation.clientId);
-  const reset = () => apply({ searchQuery: '', state: 'open', signal: undefined, clientId: undefined }, { ...scope, workspace: 'all' });
-  const selectView = (view: TicketQueueView) => { if (view !== scope.view) apply({ signal: undefined }, switchTicketListView(scope, view)); };
+  const selectView = (next: TicketQueueView) => {
+    if (next === view) return;
+    router.replace(buildTicketListHref(switchTicketListView(scope, next), { ...presentation, page: 1, signal: undefined }, { includeClient: true }));
+  };
 
   return (
     <ListPage id={idPrefix} data-automation-id={idPrefix}>
       <ListPageHeading
         title={t('coManaged.customerTickets.title', 'Customer tickets')}
-        subtitle={t(`coManaged.queue.${scope.view}Description`)}
+        subtitle={t(`coManaged.queue.${view}Description`)}
         actions={(
           <ShareActionsMenu
             id={`${idPrefix}-share`}
@@ -302,7 +347,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
       <ViewSwitcher
         aria-label={t('coManaged.queue.view', 'View')}
         className="mb-head"
-        currentView={scope.view}
+        currentView={view}
         onChange={selectView}
         options={(['working', 'oversight'] as const).map(candidate => ({
           value: candidate,
@@ -312,32 +357,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
       />
       <ListCard>
         <ListToolbarSurface id={`${idPrefix}-toolbar`}>
-          <ListToolbarRow>
-            <ListToolbarSearchInput
-              id={`${idPrefix}-search`}
-              aria-label={t('coManaged.queue.search', 'Search tickets')}
-              value={searchDraft}
-              maxLength={200}
-              placeholder={t('coManaged.queue.searchPlaceholder', 'Search by number or title')}
-              onChange={event => setSearchDraft(event.target.value)}
-              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); flushSearch(); } }}
-            />
-            <CustomSelect
-              id={`${idPrefix}-workspace`}
-              value={ticketListWorkspaceToken(scope.workspace)}
-              options={workspaceOptions}
-              placeholder={t('coManaged.queue.workspace', 'Workspace')}
-              onValueChange={token => apply({}, { ...scope, workspace: (token === 'all' ? 'all' : { tenant: token }) as TicketListWorkspace })}
-            />
-            <CustomSelect
-              id={`${idPrefix}-state`}
-              value={presentation.state}
-              options={(['open', 'closed', 'all'] as const).map(value => ({ value, label: t(`coManaged.queue.${value}`) }))}
-              placeholder={t('coManaged.queue.state', 'Status')}
-              onValueChange={value => apply({ state: value as TicketListPresentation['state'] })}
-            />
-            <ListToolbarResetButton id={`${idPrefix}-reset`} active={isFiltered} label={t('coManaged.queue.reset', 'Reset')} onClick={reset} />
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {error ? (
@@ -364,7 +384,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
                 </div>
               )}
               {!result.items.length ? (
-                <p className="mt-head">{isFiltered
+                <p className="mt-head">{list.isFiltered
                   ? t('coManaged.queue.empty', 'No permitted tickets match these filters.')
                   : t('coManaged.queue.emptyUnfiltered', 'No customer tickets to show yet.')}</p>
               ) : (
@@ -373,20 +393,15 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
                     id={`${idPrefix}-table`}
                     data={result.items}
                     columns={columns}
-
                     pagination={true}
-                    currentPage={result.page}
-                    onPageChange={page => apply({ page })}
-                    pageSize={result.pageSize}
+                    {...list.table}
                     totalItems={result.totalCount}
-                    onItemsPerPageChange={pageSize => apply({ pageSize })}
-                    manualSorting={true}
                     sortBy={SORT_COLUMN[presentation.sort]}
                     sortDirection={presentation.direction}
-                    onSortChange={(columnId, direction) => apply({
-                      sort: columnId === 'title' ? 'title' : columnId === 'ticket_number' ? 'number' : 'updated',
+                    onSortChange={(columnId, direction) => list.table.onSortChange(
+                      columnId === 'title' ? 'title' : columnId === 'ticket_number' ? 'number' : 'updated',
                       direction,
-                    })}
+                    )}
                     onRowClick={record => router.push(detailHref(record))}
                     rowClassName={() => 'cursor-pointer'}
                   />

@@ -128,7 +128,7 @@ describe('Run dialog for a date-triggered workflow', () => {
     startWorkflowRunAction.mockResolvedValue({ runId: 'run-1', status: 'RUNNING' });
     await openDialog();
     const lead = document.getElementById('run-form-reminderLeadDays') as HTMLInputElement;
-    expect(lead.type).toBe('number');
+    expect(lead.inputMode).toBe('numeric');
 
     await act(async () => {
       fireEvent.click(document.getElementById('run-form-contractId-pick')!);

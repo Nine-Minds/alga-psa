@@ -1057,6 +1057,57 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
     expect(await findRemotePaymentsForRequest(invFenced.remoteRequestId)).toHaveLength(0);
   });
 
+  it('reads request status after the deferral it reconciles when both commands were queued in the same millisecond', async () => {
+    const tenant = await createTenant(db, 's10-defer-read-order');
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+    const engine = makeEngine();
+    const inv = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 9_000 });
+
+    // A competing reservation makes the confirmation defer and queue a status read.
+    await db('algapay_attempt_reservations').insert({
+      tenant,
+      reservation_id: randomUUID(),
+      connection_id: connectionId,
+      delegation_id: inv.delegationId,
+      attempt_ref: 's10-competing-attempt',
+      revision: inv.revision,
+      amount_minor: 9_000,
+      currency_code: 'USD',
+      status: 'reserved',
+      expires_at: new Date(host.clock.now().getTime() + 60_000),
+    });
+    await control('algapay/actions/request-confirmation', {
+      connectionId: remoteConnectionId,
+      requestId: inv.remoteRequestId,
+    });
+    await engine.pollEvents(tenant, connectionId);
+    expect((await findRemoteRequest(inv.remoteRequestId))?.state).toBe('collection_pending');
+
+    // Tie the timestamps and give the read the lower id, the order a fast host can produce by chance.
+    const queuedAt = host.clock.now();
+    for (const [operation, commandId] of [
+      [ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS, '00000000-0000-4000-8000-000000000001'],
+      [ALGAPAY_OPERATION_CONFIRMATION_DEFER, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
+    ]) {
+      expect(
+        await db('algapay_command_outbox')
+          .where({ tenant, delegation_id: inv.delegationId, operation, status: 'pending' })
+          .update({ command_id: commandId, next_attempt_at: queuedAt, created_at: queuedAt }),
+      ).toBe(1);
+    }
+
+    // A one-command batch must also claim the deferral first.
+    expect((await engine.dispatchOutbox(tenant, connectionId, { limit: 1 })).succeeded).toBe(1);
+    expect((await findRemoteRequest(inv.remoteRequestId))?.state).toBe('open');
+    expect((await engine.dispatchOutbox(tenant, connectionId, { limit: 1 })).succeeded).toBe(1);
+
+    const delegation = await db('algapay_invoice_delegations')
+      .where({ tenant, delegation_id: inv.delegationId })
+      .first();
+    expect(delegation.state).toBe('open');
+  });
+
   it('CE schema without EE autopay tables executes confirmation handling inside PG event transaction without aborting', async () => {
     const ceCatalog = await db.raw<{
       rows: Array<{ has_mandate: boolean; has_attempts: boolean; has_links: boolean }>;
@@ -1277,7 +1328,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         knex: db,
       });
       expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated' });
-      expect(ownerPermitsDirectAutopay(ownerRes.owner)).toBe(false);
+      expect(ownerPermitsDirectAutopay(ownerRes)).toBe(false);
 
       const { attempt: okAtt } = await control('algapay/actions/request-confirmation', {
         connectionId: remoteConnectionId,

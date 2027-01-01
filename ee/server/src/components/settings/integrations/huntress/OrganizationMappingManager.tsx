@@ -19,6 +19,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import { RefreshCw } from 'lucide-react';
 import {
@@ -196,13 +197,14 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.organization', { defaultValue: 'Huntress organization' }),
       dataIndex: 'external_organization_name',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => mapping.external_organization_name,
     },
     {
       title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
-      minWidth: '220px',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -222,7 +224,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -237,7 +240,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 6,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -251,7 +255,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
-      minWidth: '220px',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -279,21 +284,24 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' }),
       dataIndex: 'auto_create_tickets',
-      minWidth: '80px',
+      kind: 'selection',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
-        <input
+        <Switch
           id={`huntress-auto-create-${mapping.mapping_id}`}
-          type="checkbox"
+          size="sm"
+          aria-label={t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' })}
           checked={mapping.auto_create_tickets !== false}
-          onChange={(e) => handleAutoCreateToggle(mapping.mapping_id, e.target.checked)}
+          onCheckedChange={(checked) => handleAutoCreateToggle(mapping.mapping_id, checked)}
         />
       ),
     },
     {
       title: t('integrations.rmm.huntress.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'mapping_id',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) =>
         mapping.client_id ? (

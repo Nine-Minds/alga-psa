@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Standaard belastingtarief",
-      "tooltip": "Kies het tarief dat nieuwe klanten, producten en diensten overnemen.",
-      "description": "Stel het tarief in voor nieuwe klanten en catalogusitems. Bestaande records blijven ongewijzigd.",
+      "description": "Kies het tarief dat nieuwe klanten, producten en diensten overnemen. Bestaande records blijven ongewijzigd.",
       "loading": "Standaardtarief laden...",
       "empty": "Maak een actief tarief voordat u een standaard kiest.",
       "invalid": "Het ingestelde standaardtarief is niet meer actief of geldig. Kies een ander tarief.",
@@ -239,9 +238,6 @@
         "none": "Geen tenantstandaard"
       },
       "help": "Zonder standaard blijven nieuwe catalogusitems onbelast en gebruiken klanten het oudste actieve tarief, indien aanwezig.",
-      "actions": {
-        "save": "Standaard opslaan"
-      },
       "toast": {
         "saved": "Standaardtarief opgeslagen."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Bron van belastingberekening",
-      "tooltip": "Kies of belastingen worden berekend door AlgaPSA of worden gedelegeerd aan uw externe boekhoudsysteem",
-      "description": "Configureer hoe belastingbedragen voor facturen worden berekend.",
+      "description": "Kies of belastingen op facturen worden berekend door AlgaPSA of door uw externe boekhoudsysteem.",
       "fields": {
         "defaultMethod": {
           "label": "Standaard belastingberekeningsmethode"
@@ -308,10 +303,6 @@
         "warning": "Belangrijk: facturen voor klanten die externe belasting gebruiken, kunnen pas worden gefinaliseerd nadat hun belasting is teruggeïmporteerd uit uw boekhoudsysteem. Dit vereist een gekoppelde boekhoudintegratie (QuickBooks of Xero) en het eerst exporteren van de factuur daarheen. Zonder dat blijven deze facturen vastzitten in Concept — schakel een afzonderlijke factuur terug naar interne belasting om deze in Alga te finaliseren."
       },
       "loading": "Instellingen laden...",
-      "actions": {
-        "cancel": "Annuleren",
-        "save": "Instellingen opslaan"
-      },
       "toast": {
         "saved": "Belastingbroninstellingen zijn succesvol opgeslagen."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Belastingregio's en tarieven",
+      "description": "De plaatsen waar u belasting rekent en de tarieven die daar gelden.",
       "loading": "Regio's laden...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Belastingregio bewerken"
       },
       "actions": {
-        "add": "Belastingregio toevoegen",
+        "add": "Nieuwe belastingregio",
         "edit": "Bewerking",
         "activate": "Activeren",
         "deactivate": "Deactiveren"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressieve belastingschijven",
-      "tooltip": "Definieer progressieve belastingschijven waarbij verschillende tarieven van toepassing zijn op verschillende delen van het bedrag. Elke schijf is alleen van toepassing op het bedrag binnen zijn bereik.",
+      "help": "Definieer progressieve belastingschijven waarbij verschillende tarieven van toepassing zijn op verschillende delen van het bedrag. Elke schijf is alleen van toepassing op het bedrag binnen zijn bereik.",
       "loading": "Beugels laden...",
       "empty": "Er zijn geen belastingschijven gedefinieerd. Voeg haakjes toe om progressieve belastingheffing te gebruiken.",
       "noLimit": "Geen limiet",
@@ -437,7 +429,7 @@
       "issueOverlap": "Overlapping tussen haakjes bij {{at}}",
       "preview": {
         "title": "Berekeningsvoorbeeld",
-        "amount": "Hoeveelheid:",
+        "amount": "Bedrag",
         "taxable": "{{amount}} belastbaar = {{tax}}",
         "totalTax": "Totale belasting:",
         "effective": "Effectief: {{rate}}%"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Min. bedrag *",
-          "placeholder": "bijvoorbeeld 0"
+          "label": "Min. bedrag *"
         },
         "maxAmount": {
-          "label": "Max. bedrag (leeg laten voor geen limiet)",
-          "placeholder": "bijvoorbeeld 10000 of leeg"
+          "label": "Max. bedrag (leeg laten voor geen limiet)"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bijvoorbeeld 10"
+          "label": "Tarief (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Belastingcomponenten",
-      "tooltip": "Componenten worden in volgorde toegepast. Samengestelde componenten berekenen de belasting over het basisbedrag plus eerdere belastingen.",
+      "help": "Componenten worden in volgorde toegepast. Samengestelde componenten berekenen de belasting over het basisbedrag plus eerdere belastingen.",
       "loading": "Componenten laden...",
       "empty": "Geen belastingcomponenten gedefinieerd. Voeg componenten toe om een ​​samengestelde belasting te creëren.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "bijvoorbeeld federale belasting, staatsbelasting"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bijvoorbeeld 10"
+          "label": "Tarief (%) *"
         },
         "sequence": {
-          "label": "Reeks *",
-          "placeholder": "bijvoorbeeld 1"
+          "label": "Reeks *"
         },
         "compound": {
           "label": "Samengestelde belasting",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Belastingvrijstellingen",
       "titleWithName": "Belastingvrijstellingen voor {{name}}",
-      "tooltip": "Belastingvrijstellingen zijn tijdelijke perioden waarin deze belasting niet wordt toegepast. Gebruik ze voor promoties, seizoensvrijstellingen of door de overheid verplichte belastingvrijstellingen.",
+      "help": "Belastingvrijstellingen zijn tijdelijke perioden waarin deze belasting niet wordt toegepast. Gebruik ze voor promoties, seizoensvrijstellingen of door de overheid verplichte belastingvrijstellingen.",
       "loading": "Feestdagen laden...",
       "empty": "Geen belastingvrijstellingen gedefinieerd. Voeg feestdagen toe om deze belasting tijdelijk vrij te stellen tijdens specifieke periodes.",
       "summary": {
@@ -685,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Weergavevolgorde",
-        "placeholder": "Geef de weergavevolgorde in",
         "help": "Bepaalt de volgorde waarin servicecategorieën verschijnen in vervolgkeuzemenu's op het hele platform. Lagere cijfers verschijnen eerst."
       }
     },
     "actions": {
-      "add": "Servicecategorie toevoegen",
+      "add": "Nieuwe servicecategorie",
       "importFromStandard": "Importeren uit standaardcategorieën",
       "create": "Creëren",
       "update": "Bijwerken"
@@ -753,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Weergavevolgorde *",
-        "placeholder": "bijvoorbeeld 1, 2, 3...",
         "help": "Bepaalt de volgorde waarin servicetypen verschijnen in vervolgkeuzemenu's op het hele platform. Lagere cijfers verschijnen eerst.",
         "usedOrders": "Gebruikte bestellingen: {{orders}}"
       }
     },
     "actions": {
-      "add": "Aangepast type toevoegen",
+      "add": "Nieuw servicetype",
       "importFromStandard": "Importeren uit standaard servicetypen",
       "close": "Dichtbij"
     },
@@ -809,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "Alle servicetypen",
-      "serviceTypePlaceholder": "Filter op servicetype...",
       "allBillingMethods": "Alle factureringsmethoden",
-      "billingMethodPlaceholder": "Filteren op factureringsmethode...",
       "searchPlaceholder": "Zoek services op naam, SKU of beschrijving..."
     },
     "fields": {
@@ -836,8 +819,7 @@
         "primaryRateHelp": "De eerste valuta is de primaire koers.",
         "multiCurrencyHelp": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         },
         "rateType": {
           "monthly": "Maandelijks",
@@ -861,12 +843,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Zitlimiet",
-        "placeholder": "Zitlimiet"
+        "label": "Zitlimiet"
       },
       "licenseTerm": {
         "label": "Licentietermijn",
@@ -876,7 +856,7 @@
     "actions": {
       "edit": "Bewerking",
       "delete": "Verwijderen",
-      "addCurrency": "+ Valuta toevoegen",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren"
     },
@@ -946,7 +926,7 @@
     "loading": "Producten laden",
     "thisProduct": "dit product",
     "actions": {
-      "add": "Product toevoegen",
+      "add": "Nieuw product",
       "search": "Zoekopdracht",
       "edit": "Bewerking",
       "restore": "Herstellen",
@@ -989,7 +969,7 @@
       "inactive": "Inactief",
       "allCategories": "Alle categorieën",
       "allTypes": "Alle soorten",
-      "loading": "Laden..."
+      "status": "Status"
     },
     "table": {
       "product": "Product",
@@ -1026,8 +1006,8 @@
       "title": "Nieuwe dienst toevoegen"
     },
     "actions": {
-      "trigger": "Dienst toevoegen",
-      "addCurrency": "+ Valuta toevoegen",
+      "trigger": "Nieuwe dienst",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
       "save": "Dienst opslaan"
@@ -1053,8 +1033,7 @@
         "label": "Prijzen *",
         "help": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         },
         "rateType": {
           "monthly": "Maandelijks",
@@ -1081,12 +1060,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Zitlimiet",
-        "placeholder": "Zitlimiet"
+        "label": "Zitlimiet"
       },
       "licenseTerm": {
         "label": "Licentietermijn",
@@ -1117,7 +1094,7 @@
       "editTitle": "Product bewerken"
     },
     "actions": {
-      "addCurrency": "+ Valuta toevoegen",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
       "create": "Creëren"
@@ -1150,8 +1127,7 @@
         "label": "Fabrikant"
       },
       "cost": {
-        "label": "Kosten",
-        "placeholder": "0,00"
+        "label": "Kosten"
       },
       "billingMethod": {
         "label": "Factureringsmethode"
@@ -1163,8 +1139,7 @@
           "rate": "Tarief"
         },
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         }
       },
       "taxRate": {
@@ -1494,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Beginwaarde",
-        "help": "Stel het beginnummer van de reeks in. Dit kan slechts één keer worden ingesteld.",
-        "placeholder": "Waarde invoeren"
+        "help": "Stel het beginnummer van de reeks in. Dit kan slechts één keer worden ingesteld."
       },
       "lastUsedNumber": {
         "label": "Laatst gebruikte nummer",
@@ -1529,67 +1503,54 @@
   "payment": {
     "import": {
       "title": "Bestaande Stripe-klanten importeren",
-      "description": "Haal Stripe-klanten en opgeslagen kaarten over uit een ander systeem. Importeren schrijft een klant nooit in voor automatische betaling; dat bevestigt u per rij.",
+      "methodDescription": "Neem Stripe-klanten en opgeslagen betaalmethoden over uit een ander systeem. Bevestig de aanmelding voor automatisch betalen voor elke klant die terugkerende betalingen heeft gemachtigd.",
       "open": "Import starten",
-      "preview": "Voorbeeld",
       "execute": "Importeren",
       "reset": "Opnieuw beginnen",
       "default": "standaard",
       "done": "Import voltooid",
-      "attest": "De klant heeft terugkerende afschrijvingen van deze kaart geautoriseerd",
+      "doneWithFailures": "Import voltooid met fouten. Geslaagd: {{succeeded}}. Mislukt: {{failed}}.",
+      "noneImported": "Import mislukt. Er zijn geen klanten geïmporteerd. Mislukt: {{failed}}.",
+      "methodAttest": "De klant heeft terugkerende betalingen met deze betaalmethode gemachtigd",
       "alreadyEnrolled": "Al ingeschreven",
       "scaRisk": "SCA-risico: geen bewijs dat de kaart is opgeslagen voor gebruik zonder sessie",
-      "cardsImported": "{{count}} kaart(en) geïmporteerd",
+      "methodsImported_one": "{{count}} betaalmethode geïmporteerd",
+      "methodsImported_other": "{{count}} betaalmethoden geïmporteerd",
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankUsdOnly": "Facturering in USD is vereist voor de standaardkeuze en automatisch betalen.",
       "csv": {
-        "label": "Rijen (klant, factureringsprofiel, Stripe-klant-ID)",
-        "upload": "CSV uploaden"
-      },
-      "assisted": {
-        "run": "Koppelen op e-mail, daarna op naam",
-        "summary": "{{matched}} voorgesteld, {{ambiguous}} dubbelzinnig (niet voorgesteld){{truncated}}",
-        "truncated": "; lijst afgekapt",
-        "ambiguousTitle": "Dubbelzinnige overeenkomsten (niet voorgesteld)",
-        "addRow": "Toevoegen als rij",
-        "matchedBy": "Gematcht op {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "naam"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Komt overeen met meerdere factureringsprofielen",
-          "multiple-customers": "Komt overeen met meerdere Stripe-klanten"
-        }
+        "label": "Of vul de keuzes in vanuit een bestand (klant, factureringsprofiel, Stripe-klant-ID)",
+        "upload": "CSV uploaden",
+        "fill": "Invullen vanuit bestand"
       },
       "errors": {
-        "preview": "Voorbeeld mislukt",
         "noRows": "Voeg minstens één rij toe",
-        "match": "Koppelen mislukt",
-        "execute": "Import mislukt"
+        "execute": "Import mislukt",
+        "list": "Stripe-klanten konden niet worden opgehaald",
+        "read": "Deze klant kon niet uit Stripe worden gelezen"
       },
       "table": {
         "customer": "Stripe-klant",
-        "plan": "Abonnement",
-        "cards": "Kaarten",
-        "enroll": "Inschrijven voor automatische betaling",
-        "clientProfile": "Klant / factureringsprofiel",
-        "include": "Opnemen"
+        "methods": "Opgeslagen betaalmethoden",
+        "enroll": "Automatische betaling",
+        "importTo": "Importeren naar",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Overnemen",
-        "already-imported": "Al geïmporteerd",
-        "conflict": "Conflict",
-        "skip": "Overslaan"
+      "methodActions": {
+        "import": "wordt geïmporteerd",
+        "already-imported": "al geïmporteerd",
+        "conflict": "wordt niet geïmporteerd",
+        "skip": "wordt niet geïmporteerd"
       },
-      "cardActions": {
-        "import": "Importeren",
-        "already-imported": "Al geïmporteerd",
-        "conflict": "Conflict",
-        "skip": "Overslaan"
-      },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "niet-ondersteunde methode",
         "expired-card": "verlopen kaart",
-        "card-claimed-elsewhere": "kaart behoort toe aan een andere klant"
+        "method-claimed-elsewhere": "hoort bij een andere klant of een ander factureringsprofiel",
+        "bank-not-attached": "bankrekening is niet gekoppeld aan deze Stripe-klant",
+        "bank-verification-pending": "verificatie in behandeling. Vraag de klant de Stripe-verificatie te voltooien",
+        "bank-verification-unproven": "verificatie kon niet worden bevestigd. Vraag de klant een bankrekening te verifiëren",
+        "bank-mandate-unusable": "geen bruikbare machtiging voor terugkerende incasso. Vraag de klant een bankrekening te machtigen",
+        "bank-authorization-update-required": "de machtiging moet worden bijgewerkt. Vraag de klant een bankrekening opnieuw te machtigen"
       },
       "reasons": {
         "invalid-customer-id": "Geen geldig Stripe-klant-ID",
@@ -1603,26 +1564,96 @@
         "duplicate-profile-in-input": "Hetzelfde factureringsprofiel komt voor met meer dan één Stripe-klant",
         "customer-claimed-by-other": "Stripe-klant is al gekoppeld aan een andere klant of een ander factureringsprofiel",
         "customer-metadata-owned-by-other": "Metadata van de Stripe-klant noemen een andere tenant, klant of ander factureringsprofiel",
-        "profile-mapped-to-other-customer": "Dit factureringsprofiel gebruikt al een andere Stripe-klant"
+        "profile-mapped-to-other-customer": "Dit factureringsprofiel gebruikt al een andere Stripe-klant",
+        "client-not-found": "Klant niet gevonden",
+        "client-inactive": "De klant is inactief. Activeer deze opnieuw of kies een andere",
+        "duplicate-profile-name-in-input": "Dezelfde nieuwe profielnaam wordt op een andere rij gebruikt",
+        "client-name-required": "Voer een klantnaam in",
+        "client-name-taken": "Er bestaat al een klant met deze naam. Koppel deze of wijzig de naam",
+        "client-name-inactive": "Een inactieve klant heeft deze naam. Activeer deze opnieuw of wijzig de naam",
+        "profile-name-required": "Voer een naam voor het factureringsprofiel in",
+        "profile-name-taken": "Deze klant heeft al een factureringsprofiel met die naam",
+        "invalid-billing-email": "Het factuur-e-mailadres is geen geldig adres",
+        "shared-client-email-invalid": "Het factuur-e-mailadres van de gedeelde klant is ongeldig",
+        "permission-create-client": "U hebt geen toestemming om klanten aan te maken",
+        "permission-create-profile": "U hebt geen toestemming om factureringsprofielen aan te maken"
       },
       "warnings": {
-        "no-cards": "Klant heeft geen betaalmethoden",
+        "no-payment-methods": "De klant heeft geen betaalmethoden",
         "customer-currency-mismatch": "De valuta van de Stripe-klant wijkt af van de factureringsvaluta",
-        "no-importable-card": "Er kan geen kaart worden geïmporteerd"
+        "no-importable-method": "Geen betaalmethoden komen in aanmerking voor import",
+        "no-billing-email": "Geen factuur-e-mailadres gevonden. Betaallinks mislukken totdat u er een toevoegt."
       },
       "resultStatus": {
         "imported": "Geïmporteerd",
         "unchanged": "Niets te doen",
-        "skipped": "Overgeslagen",
-        "conflict": "Conflict",
-        "failed": "Mislukt"
+        "skipped": "Niet geïmporteerd",
+        "failed": "Mislukt",
+        "changed": "Niet geïmporteerd: gewijzigd sinds uw controle"
       },
       "enrollment": {
         "enrolled": "ingeschreven voor automatische betaling",
         "not-eligible": "niet in aanmerking voor inschrijving",
         "already-enrolled": "al ingeschreven",
         "failed": "inschrijving mislukt"
-      }
+      },
+      "listing": "Stripe-klanten worden opgehaald…",
+      "retry": "Opnieuw proberen",
+      "progress": "{{done}} van {{total}} klanten gelezen",
+      "truncated": "Alleen de eerste {{count}} Stripe-klanten worden weergegeven. Voeg de overige met een bestand toe.",
+      "fromFile": "Uit uw bestand: {{line}}",
+      "alsoOn": "Ook bij: {{names}}",
+      "fixOn": "Corrigeer het bij: {{names}}",
+      "createdClient": "Klant {{name}} aangemaakt",
+      "createdProfile": "Factureringsprofiel {{name}} aangemaakt",
+      "disabled": {
+        "importing": "Bezig met importeren…",
+        "reading": "Betaalmethoden worden nog uit Stripe gelezen.",
+        "nothing": "Er is niets te importeren.",
+        "needsChoice_one": "Geen rij is gereed. {{count}} rij heeft nog een keuze nodig.",
+        "needsChoice_other": "Geen rij is gereed. {{count}} rijen hebben nog een keuze nodig."
+      },
+      "choice": {
+        "placeholder": "Kiezen…",
+        "link": "Aan een klant koppelen",
+        "create": "Klant aanmaken",
+        "skip": "Niet importeren",
+        "keep": "Koppeling behouden",
+        "update": "Bijwerken vanuit Stripe",
+        "defaultProfile": "(standaard)",
+        "profileTaken": "gebruikt een andere Stripe-klant",
+        "profileChosen": "gekozen voor {{name}}",
+        "suggested": "Voorgesteld:",
+        "chooseProfile": "Kies een factureringsprofiel",
+        "newProfile": "Nieuw factureringsprofiel…",
+        "profileName": "Naam van factureringsprofiel",
+        "clientName": "Klantnaam",
+        "billingEmail": "Factuur-e-mailadres",
+        "sharedEmail": "Factuur-e-mailadres van de gedeelde klant: {{email}}",
+        "sharedWith": "Eén nieuwe klant, gedeeld met {{names}}",
+        "linkExisting": "Koppelen aan {{name}}"
+      },
+      "status": {
+        "needsChoice": "Keuze nodig",
+        "ready": "Gereed",
+        "blocked": "Kan niet importeren",
+        "linked": "Al gekoppeld",
+        "notImporting": "Wordt niet geïmporteerd",
+        "reading": "Lezen uit Stripe…",
+        "readFailed": "Kan niet importeren",
+        "all": "Alle"
+      },
+      "candidates": {
+        "multiple-clients": "Komt overeen met meerdere klanten",
+        "multiple-profiles": "Komt overeen met meerdere factureringsprofielen",
+        "multiple-customers": "Meerdere Stripe-klanten komen overeen met dit factureringsprofiel",
+        "profile-taken": "Het overeenkomende factureringsprofiel gebruikt al een andere Stripe-klant",
+        "client-inactive": "De overeenkomende klant is inactief",
+        "no-profile": "De overeenkomende klant heeft nog geen factureringsprofiel",
+        "none": "Geen overeenkomende klant"
+      },
+      "readyCount_one": "{{count}} rij wordt geïmporteerd",
+      "readyCount_other": "{{count}} rijen worden geïmporteerd"
     },
     "messages": {
       "loadConfigFailed": "Kan betalingsconfiguratie niet laden",
@@ -1669,9 +1700,6 @@
       "paymentLinkExpiration": {
         "label": "Vervaldatum betaallink",
         "description": "Hoe lang de betaallink in factuurmails werkt (1 uur tot 30 dagen). Elke klik opent een nieuwe beveiligde betaalpagina zolang de factuur openstaat."
-      },
-      "actions": {
-        "save": "Instellingen opslaan"
       },
       "autopay": {
         "label": "Automatische betaling toestaan",
@@ -1773,7 +1801,7 @@
     },
     "actions": {
       "setDefault": "Standaard instellen",
-      "addRate": "Tarief toevoegen",
+      "addRate": "Nieuw kostentarief",
       "addUserRate": "Gebruikerstarief toevoegen",
       "edit": "Bewerken",
       "delete": "Verwijderen",
