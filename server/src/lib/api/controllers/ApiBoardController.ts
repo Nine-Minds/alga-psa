@@ -3,6 +3,7 @@
  * Handles board-related API endpoints
  */
 
+import { z } from 'zod';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { ApiBaseController, AuthenticatedApiRequest } from './ApiBaseController';
 import { BoardService } from '../services/BoardService';
@@ -16,11 +17,14 @@ export class ApiBoardController extends ApiBaseController {
   constructor() {
     const boardService = new BoardService();
 
+    // BoardService validates this field after checking the authenticated tenant's eligibility.
+    const tenantValidatedFields = { inbound_reply_reopen_email_conversations_enabled: z.unknown().optional() };
+
     super(boardService, {
       resource: 'board',
       permissionResource: 'ticket',
-      createSchema: createBoardSchema,
-      updateSchema: updateBoardSchema,
+      createSchema: createBoardSchema.extend(tenantValidatedFields),
+      updateSchema: updateBoardSchema.extend(tenantValidatedFields),
       querySchema: boardListQuerySchema,
       permissions: {
         create: 'create',

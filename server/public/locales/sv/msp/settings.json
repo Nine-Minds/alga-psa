@@ -751,6 +751,8 @@
           "portalSelectable": "Kundportalanvändare kan välja denna status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Tillämpa policyn för återöppning på e-postkonversationer",
+          "emailConversationsHelp": "Gäller bara när återöppning av stängda ärenden vid inkommande svar är aktiverad.",
           "enabledLabel": "Öppna stängda ärenden igen vid inkommande svar",
           "enabledHelp": "Gäller trådade svar som matchas mot redan stängda ärenden på tavlan.",
           "cutoffHoursLabel": "Tidsgräns för återöppning (timmar)",

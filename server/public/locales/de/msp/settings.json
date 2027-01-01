@@ -751,6 +751,8 @@
           "portalSelectable": "Kundenportal-Benutzer können diesen Status auswählen"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Wiedereröffnungsrichtlinie auf E-Mail-Konversationen anwenden",
+          "emailConversationsHelp": "Gilt nur, wenn geschlossene Tickets bei eingehenden Antworten wiedereröffnet werden.",
           "enabledLabel": "Geschlossene Tickets bei eingehenden Antworten wieder öffnen",
           "enabledHelp": "Gilt für Thread-Antworten, die zu bereits geschlossenen Tickets auf diesem Board passen.",
           "cutoffHoursLabel": "Wiederöffnungs-Grenzwert (Stunden)",

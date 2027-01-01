@@ -751,6 +751,8 @@
           "portalSelectable": "Client portal users can select this status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Apply the reopen policy to email conversations",
+          "emailConversationsHelp": "Applies only when Reopen closed tickets on inbound replies is enabled.",
           "enabledLabel": "Reopen closed tickets on inbound replies",
           "enabledHelp": "Applies to threaded replies matched to already closed tickets on this board.",
           "cutoffHoursLabel": "Reopen cutoff (hours)",

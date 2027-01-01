@@ -391,6 +391,10 @@ the first tenant; until then the capability stays closed.
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
   user with ticket and audience access. Seat technicians can use a mobile session key for eligible
   Shared IT conversations on their own client’s tickets.
+- **Board settings (Enterprise, Pro tier):** **Apply the reopen policy to email conversations**
+  is available to board administrators while the capability admits new use and the kill switch
+  is inactive. The option defaults to off and applies only when the board also reopens closed
+  tickets on inbound replies. The saved preference is kept when the board's master switch is off.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
@@ -412,6 +416,10 @@ the first tenant; until then the capability stays closed.
   REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- With rollout off, board settings hide the option even for tenants still served because they
+  have stored conversations. Board actions and REST ignore the field and retain its saved value
+  while rollout is off, the kill switch is active, or the edition or tier is ineligible. While
+  admitted, eligible board administrators can save either boolean value through settings or REST.
 - **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
   AI Assistant is enabled for the workspace, and a provider is available. Turning off
   the flag removes Ask AI while existing conversations continue to be served.

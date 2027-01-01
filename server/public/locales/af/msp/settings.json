@@ -751,6 +751,8 @@
           "portalSelectable": "Gebruikers van die kliënteportaal kan hierdie status kies"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Pas die heropeningsbeleid op e-posgesprekke toe",
+          "emailConversationsHelp": "Geld slegs wanneer Heropen geslote kaartjies by inkomende antwoorde aangeskakel is.",
           "enabledLabel": "Heropen geslote ondersteuningskaartjies wanneer antwoorde inkom",
           "enabledHelp": "Geld vir antwoorde in gesprekke wat met reeds geslote ondersteuningskaartjies op hierdie bord verbind word.",
           "cutoffHoursLabel": "Tydperk vir heropening (ure)",
