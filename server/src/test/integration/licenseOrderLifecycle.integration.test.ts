@@ -3,6 +3,7 @@
  * providers, sweep, payments webhook, delivery activity and issuance start are
  * real; Stripe, the Temporal client, secrets and the event bus are stand-ins.
  */
+import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -35,11 +36,16 @@ import { tenantDb } from '@alga-psa/db';
 import type { ServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
 import { purchaseApplianceLicense } from '../../../../ee/server/src/lib/actions/applianceLicenseActions';
-import { deliverLicenseEmail } from '../../../../ee/temporal-workflows/src/activities/appliance-license-activities';
 import { reconcileLicenseOrders } from '../../../../ee/server/scripts/reconcileLicenseOrdersLogic';
 import { POST as stripeWebhook } from '../../../../packages/integrations/src/webhooks/stripe/payments';
 
 const PLATFORM_SECRET = 'whsec_platform';
+
+/** Named at run time: a static import would make the server project depend on the worker. */
+const workerActivities = () => import(
+  /* @vite-ignore */
+  resolve(__dirname, '../../../../ee/temporal-workflows/src/activities/appliance-license-activities.ts')
+);
 
 const h = vi.hoisted(() => ({
   knex: null as any,
@@ -312,6 +318,7 @@ function intent(order: Order, status: string) {
 }
 
 async function deliver(order: Order, claimCode = 'CLAIM-1') {
+  const { deliverLicenseEmail } = await workerActivities();
   await deliverLicenseEmail({
     tenant: order.fixture.tenant,
     submissionId: order.id,
