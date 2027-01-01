@@ -273,7 +273,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/clients/BillingProfileContacts.tsx', 6],
   ['packages/clients/src/components/clients/ClientBillingProfileSettings.tsx', 6],
   ['packages/clients/src/components/clients/ClientBillingProfiles.tsx', 12],
-  ['packages/clients/src/components/clients/ClientBillingSchedule.tsx', 19],
+  ['packages/clients/src/components/clients/ClientBillingSchedule.tsx', 16],
   ['packages/clients/src/components/clients/ClientChecklistsTab.tsx', 1],
   ['packages/clients/src/components/clients/ClientContractAssignment.tsx', 4],
   ['packages/clients/src/components/clients/ClientContractDialog.tsx', 2],

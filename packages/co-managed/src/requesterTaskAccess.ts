@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite, getCoManagedOperationalState } from '@alga-psa/licensing/lifecycle';
+import { applyProjectVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { requesterSharedTaskIds, isRequesterTaskSharedWork } from './requesterSharedWork';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -39,7 +41,7 @@ export function withRequesterTaskRecipientAccess<T>(db: Knex, input: RequesterTa
 }
 
 /** Everything that proves this principal may see this project, shared by the task and the project-level read. */
-async function authorizeRequesterProject(trx: Knex.Transaction, actor: Actor, projectId: string, write: boolean) {
+async function requesterVisibleTasks(trx: Knex.Transaction, actor: Actor, projectId: string, write: boolean) {
   const lifecycle = await getCoManagedOperationalState(trx, actor.tenant);
   if (write) await assertCoManagedOperationalWrite(trx, actor.tenant);
   const own = tenantDb(trx, actor.tenant), workspace = await own.table('tenants').forShare().first('product_code', 'suspended_at');
@@ -52,10 +54,20 @@ async function authorizeRequesterProject(trx: Knex.Transaction, actor: Actor, pr
   }
   const contact = await own.table('contacts').where('contact_name_id', user.contact_id).forShare().first('client_id', 'is_inactive');
   if (!contact?.client_id || contact.is_inactive === true || !await portalPermission(trx, actor, 'project', 'read')) deny();
-  const projectQuery = own.table('projects').where({ project_id: projectId, client_id: contact.client_id, is_inactive: false });
+  const visibility = await getClientContactVisibilityContext(trx, actor.tenant, user.contact_id).catch(() => deny());
+  const projectQuery = applyProjectVisibilityFilter(
+    own.table('projects').where({ project_id: projectId, client_id: contact.client_id, is_inactive: false }),
+    visibility,
+    { clientColumn: 'projects.client_id', contactColumn: 'projects.contact_name_id' },
+  );
   const project = await (write ? projectQuery.forUpdate() : projectQuery.forShare()).first('client_portal_config');
   if (!project || (project.client_portal_config ?? DEFAULT_CLIENT_PORTAL_CONFIG).show_tasks !== true) deny();
-  return { lifecycle, user, productCode: workspace.product_code as string };
+
+  const visibleTasks = own.table('project_tasks as task').where('phase.project_id', projectId);
+  own.tenantJoin(visibleTasks, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
+  own.tenantJoin(visibleTasks, 'project_status_mappings as psm', 'task.project_status_mapping_id', 'psm.project_status_mapping_id');
+  visibleTasks.where('psm.is_visible', true);
+  return { lifecycle, user, productCode: workspace.product_code as string, visibleTasks };
 }
 
 /** The task ids of one project that the requester may open a thread on: visible, and shared work. Serves the portal button. */
@@ -63,10 +75,8 @@ export async function listRequesterSharedTaskIds(db: Knex, inputActor: CoManaged
   const actor = snapshotCoManagedSessionActor(inputActor);
   if (!isCoManagedUuid(projectId)) deny();
   return withTransaction(db, async trx => {
-    const { productCode } = await authorizeRequesterProject(trx, actor, projectId.toLowerCase(), false);
-    const own = tenantDb(trx, actor.tenant), query = own.table('project_tasks as task');
-    own.tenantJoin(query, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
-    const rows = await query.where('phase.project_id', projectId.toLowerCase()).forShare('task', 'phase').select('task.task_id') as Array<{ task_id: string }>;
+    const { productCode, visibleTasks } = await requesterVisibleTasks(trx, actor, projectId.toLowerCase(), false);
+    const rows = await visibleTasks.forShare('task', 'phase', 'psm').select('task.task_id') as Array<{ task_id: string }>;
     return [...await requesterSharedTaskIds(trx, actor.tenant, productCode, rows.map(row => row.task_id))];
   });
 }
@@ -75,12 +85,10 @@ async function withRequesterTaskPrincipal<T, A extends Actor>(db: Knex, actor: A
   write: boolean, work: (context: Access<A>) => Promise<T>): Promise<T> {
   if (write && actor.kind !== 'session') deny();
   return withTransaction(db, async trx => {
-    const { lifecycle, user, productCode } = await authorizeRequesterProject(trx, actor, target.projectId, write);
-    const own = tenantDb(trx, actor.tenant);
-    const task = own.table('project_tasks as task').where('task.task_id', target.taskId);
-    own.tenantJoin(task, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
-    task.where('phase.project_id', target.projectId);
-    if (!await (write ? task.forUpdate('task', 'phase') : task.forShare('task', 'phase')).first('task.task_id')) deny();
+    const { lifecycle, user, productCode, visibleTasks } = await requesterVisibleTasks(trx, actor, target.projectId, write);
+    const task = visibleTasks.where('task.task_id', target.taskId);
+    // Keep the visible mapping locked with the task so it cannot be hidden until admission completes.
+    if (!await (write ? task.forUpdate('task', 'phase', 'psm') : task.forShare('task', 'phase', 'psm')).first('task.task_id')) deny();
     // The same predicate the portal uses to show the button: a sponsor's native project gets the ordinary deny.
     if (!await isRequesterTaskSharedWork(trx, actor.tenant, productCode, target.taskId)) deny();
     const canWrite = actor.kind === 'session' && lifecycle.canWrite && await portalPermission(trx, actor, 'project_task_comment', 'create');

@@ -2542,7 +2542,6 @@
   "packages/users/src/actions/user-actions/userActionsDeleteDynamicUpdatesTenantScoped.contract.test.ts": 240,
   "packages/users/src/actions/user-actions/userActionsDeleteFinalTenantScoped.contract.test.ts": 281,
   "packages/users/src/actions/user-actions/userActionsDeleteUserScopedRowsTenantScoped.contract.test.ts": 323,
-  "packages/users/src/actions/user-actions/userActionsRegisterClientUserTenantScoped.contract.test.ts": 301,
   "packages/users/src/actions/user-actions/userActionsUpdateRolesTenantScoped.contract.test.ts": 182,
   "packages/users/src/actions/user-actions/userActionsUpdateUserTenantScoped.contract.test.ts": 324,
   "packages/users/src/actions/user-actions/userClientActionsTenantScoped.contract.test.ts": 347,

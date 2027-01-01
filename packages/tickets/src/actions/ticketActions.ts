@@ -96,6 +96,7 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
   buildClientChangeDiff,
@@ -1762,8 +1763,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
-        // Settle placement after explicit team resolution and resource finalization.
-        await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        // Settle placement after explicit team resolution and resource finalization. If this release
+        // clears the assignee, the one entry must say so: refresh the final assignment.
+        const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        if (lateRelease.assigneeCleared) {
+          Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+          updateData.assigned_team_id = updatedTicket.assigned_team_id;
+          updateData.assigned_to = updatedTicket.assigned_to;
+        }
       }
 
       // Evaluate close rules against the final assignment after team resolution and
@@ -1907,30 +1914,28 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
+      // The published event's `changes` carry the group change (main); the timeline entry below is the only audit row.
       if (updateData.contact_group_id !== undefined) {
         Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
           trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
         ));
       }
 
-      const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
-        value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
-      );
-      // A client change also records what it did to the linked placement. Activity row only: the event payloads
-      // keep their fields.
+      // contact_group_id is a curated field and `updateData` carries it, so this one entry covers a
+      // group change too (no separate contact-group entry here).
+      // A client change also records what it did to the linked placement, folded into the same entry.
       const placementChanges = await buildClientChangeDiff(trx, tenant, currentTicket, updateData);
-      if (hasChangedTicketFields) {
-        await writeTicketActivity(trx, {
-          tenant,
-          ticketId: id,
-          eventType: TICKET_ACTIVITY_EVENT.UPDATED,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
-          source: TICKET_ACTIVITY_SOURCE.UI,
-          occurredAt: occurredAt,
-          changes: { ...structuredChanges, ...placementChanges },
-        });
-      }
+      await recordTicketUpdateActivity(trx, {
+        tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: updateData as Record<string, unknown>,
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: updatedTicket.updated_at ?? occurredAt,
+        extraChanges: placementChanges,
+      });
 
       // Keep the ticket row's denormalized close flag aligned with the selected status.
       if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {
