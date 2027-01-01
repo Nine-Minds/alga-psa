@@ -238,37 +238,47 @@ describe('what a visit opens with', () => {
   });
 });
 
-// #4217 on the list-controller bar: the reference lists are one batched call that never gates the data.
-describe('option lists do not gate the first request', () => {
+// #4217 on the list-controller bar. The guarantee: the first data request carries the saved filter or
+// view and never waits for a reference list. (Whether the list batch is requested before or after that
+// request depends on how the page was opened, so the order is not asserted.)
+describe('option lists never gate the first request', () => {
   beforeEach(() => {
     mocks.realOptions = true;
     // The batched load never settles, so every list control is still loading.
     mocks.loadReferenceLists.mockImplementation(() => new Promise(() => {}));
   });
 
-  const FIRST_BATCH = ['boards', 'ticketStatuses', 'ticketTags', 'projectTaskTags', 'projectsWithPhases'];
-  /** One combined call for the five lists, made before the first data request. Priorities are asked for once the type is a single one. */
-  const expectOneBatchBeforeTheData = () => {
+  /** The lists were asked for once, in one combined call; priorities may follow for a single prioritized type. */
+  const expectListsRequestedButPending = () => {
     const [first, ...later] = mocks.loadReferenceLists.mock.calls.map(([keys]) => keys);
-    expect(first).toEqual(FIRST_BATCH);
+    expect(first).toEqual(['boards', 'ticketStatuses', 'ticketTags', 'projectTaskTags', 'projectsWithPhases']);
     for (const keys of later) expect(keys).toEqual(['priorities:ticket']);
-    expect(mocks.loadReferenceLists.mock.invocationCallOrder[0]).toBeLessThan(mocks.fetch.mock.invocationCallOrder[0]);
   };
 
-  it('a saved filter is in the single first request, after the one reference-list batch', async () => {
+  it('a saved filter is in the single first request while every list is pending', async () => {
     mocks.prefs = { activitiesTableFilters: { types: ['ticket'], isClosed: false, clientIds: ['c1'], ticketStatusIds: ['s9'] } };
     await open('');
-    expectOneBatchBeforeTheData();
     expect(loadedFilters()).toEqual([{ types: ['ticket'], isClosed: false, clientIds: ['c1'], ticketStatusIds: ['s9'] }]);
+    expectListsRequestedButPending();
     expect(mocks.saved).toEqual([]);
   });
 
-  it('a saved view is in the single first request, filters and sort both', async () => {
+  it('the start view is in the single first request while every list is pending', async () => {
     await open('', { start: 'two' });
-    expectOneBatchBeforeTheData();
     expect(loadedFilters()).toEqual([TWO]);
     expect(mocks.fetch.mock.calls[0]).toEqual([expect.objectContaining({ sortBy: 'clientName', sortDirection: 'desc' }), 1, 25]);
     expect(button().textContent).toBe('View two');
+    expectListsRequestedButPending();
+  });
+
+  it('a saved view opened by address is in the single first request while every list is pending', async () => {
+    mocks.prefs = { activitiesTableFilters: LEFT, activitiesAppliedListView: { viewId: null, changed: true } };
+    await open('?view=two', { start: 'closed' });
+    expect(loadedFilters()).toEqual([TWO]);
+    expect(mocks.fetch.mock.calls[0]).toEqual([expect.objectContaining({ sortBy: 'clientName', sortDirection: 'desc' }), 1, 25]);
+    expect(button().textContent).toBe('View two');
+    expect(mocks.loadReferenceLists).toHaveBeenCalled();
+    expect(mocks.saved).toEqual([]);
   });
 
   it('the list controls of the bar are loading meanwhile, and the view button stays usable', async () => {
