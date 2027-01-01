@@ -109,7 +109,7 @@
   },
   {
     "id": "T013",
-    "description": "PostgreSQL deterministic race suite covers Retry Configuration first and second against Update API keys and Disconnect; checks final config, vault, endpoint absence/presence and retained endpoint signature",
+    "description": "PostgreSQL suite (stripeDisconnectUpdateRace.integration.test.ts, port 5474) covers Update API keys against Disconnect on main's row-lock and version-check design: same-account replacement keeps the endpoint, signing secret path and settings without creating or deleting anything; a disconnect that wins mid-replacement makes the replacement fail and leaves no stray vault key; a failed disablement commit keeps the connection. Retry Configuration ordering coverage from the advisory-lock design was dropped with that design",
     "featureIds": [
       "F018"
     ],

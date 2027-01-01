@@ -92,7 +92,7 @@ Only permissions that belong solely to optional features (saved cards and auto-p
 | Customer import | `setup_intent_read` | Read | `setupIntents.list`, `setupIntents.retrieve` | Probed |
 | Customer import | `payment_intent_read` | Read | `paymentIntents.list` | Probed |
 
-To replace a connected key without a webhook gap, open **Settings → Integrations → Stripe Payments → Update API keys**, enter the replacement secret and publishable keys, then connect. When both keys belong to the same Stripe account, reconnect reuses the existing webhook endpoint, signing secret, and payment settings. A failed replacement leaves the active connection in place.
+To replace a connected key without a webhook gap, open **Settings → Integrations → Stripe Payments → Update API keys**, enter the replacement secret and publishable keys, then connect. When both keys belong to the same Stripe account and the saved webhook endpoint still exists in Stripe at your tenant's URL, the replacement keeps that endpoint and its signing secret (it only re-applies the event list, which also confirms the key can manage webhooks) and preserves payment settings. If the endpoint is gone or points elsewhere, or the connection was disconnected first, a new endpoint and signing secret are created and the old endpoint is removed, so events already sent to the old endpoint are no longer retried. A failed replacement leaves the active connection in place.
 
 ### 3. Product Configuration
 

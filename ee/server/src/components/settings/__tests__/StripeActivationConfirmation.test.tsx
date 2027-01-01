@@ -34,6 +34,7 @@ const connected = { success: true, data: {
 const finding = (permissionId: string) => ({ permissionId, access: 'write', capabilities: ['core-payments'], outcome: 'not_verified' });
 const confirmRequired = (replacing: boolean) => ({
   success: false,
+  code: 'stripe-payment/key-permissions',
   error: 'These write permissions could not be verified (core-payments: checkout_session_write; core-payments: customer_write).',
   data: { activation: { status: 'confirm', replacing, blocking: [], advisory: [], requiresConfirmation: [finding('checkout_session_write'), finding('customer_write')] } },
 });
@@ -116,7 +117,7 @@ describe.each(screens)('$name confirm-to-activate', ({ Screen, firstSetup, updat
 
   it.each(modes)('(d) shows a refused permission by name without a confirmation option on $mode', async ({ replacing }) => {
     const error = 'Stripe capability core-payments is unavailable: missing permission customer_read.';
-    actions.connectStripeAction.mockResolvedValue({ success: false, error, data: { activation: { status: 'blocked', replacing, requiresConfirmation: [finding('customer_write')], advisory: [], blocking: [{ permissionId: 'customer_read', access: 'read', capabilities: ['core-payments'], outcome: 'refused' }] } } });
+    actions.connectStripeAction.mockResolvedValue({ success: false, code: 'stripe-payment/key-permissions', error, data: { activation: { status: 'blocked', replacing, requiresConfirmation: [finding('customer_write')], advisory: [], blocking: [{ permissionId: 'customer_read', access: 'read', capabilities: ['core-payments'], outcome: 'refused' }] } } });
     const view = await openForm(Screen, replacing, firstSetup, update);
     fireEvent.submit(view.container.querySelector('form')!);
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(error));

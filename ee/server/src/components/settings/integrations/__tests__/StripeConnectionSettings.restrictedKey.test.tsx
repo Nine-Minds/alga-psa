@@ -48,7 +48,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     });
     actions.testStripeConnectionAction
       .mockResolvedValueOnce({ success: true, data: { status: 'Connected to Stripe' } })
-      .mockResolvedValueOnce({ success: false, error: 'checkout_session_write for core-payments checked on first use' });
+      .mockResolvedValueOnce({ success: false, code: 'stripe-payment/key-permissions', error: 'checkout_session_write for core-payments checked on first use' });
 
     const view = render(<BillingPayments />);
     const testButton = await screen.findByRole('button', { name: 'Test connection' });
@@ -74,7 +74,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       has_webhook_secret: false, webhook_status: 'not_configured', webhook_events: [], webhook_events_out_of_date: false,
     } });
     actions.retryStripeWebhookConfigurationAction.mockResolvedValue({
-      success: false,
+      success: false, code: 'stripe-payment/key-permissions',
       error: 'Stripe capability webhooks is unavailable: missing permission webhook_write.',
     });
     render(<StripeConnectionSettings />);
@@ -103,7 +103,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
 
   it.each([StripeConnectionSettings, BillingPayments])('shows the core and auto-pay outcome on key replacement', async (Settings) => {
     const error = 'Could not verify customer_write and checkout_session_write. Off-session auto-pay is unverified (payment_intent_write).';
-    actions.connectStripeAction.mockResolvedValueOnce({ success: false, error });
+    actions.connectStripeAction.mockResolvedValueOnce({ success: false, code: 'stripe-payment/key-permissions', error });
     const { container } = render(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Update API keys' }));
     fireEvent.change(container.querySelector('#secretKey')!, { target: { value: 'rk_test_example' } });
@@ -114,7 +114,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
 
   it.each([StripeConnectionSettings, BillingPayments])('shows unchecked auto-pay and webhook access on Test Connection', async (Settings) => {
     actions.testStripeConnectionAction.mockResolvedValue({
-      success: false,
+      success: false, code: 'stripe-payment/key-permissions',
       error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
       data: {
         permissions: { payment_intent_write: 'unchecked' },
@@ -139,7 +139,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
   });
 
   it('reports deferred Checkout writes as unchecked and checked on first use for a restricted key', async () => {
-    actions.testStripeConnectionAction.mockResolvedValue({ success: false,
+    actions.testStripeConnectionAction.mockResolvedValue({ success: false, code: 'stripe-payment/key-permissions',
       error: 'Could not verify checkout_session_write for core-payments; checked on first use.',
       data: { permissions: { checkout_session_write: 'unchecked' }, capabilities: [
         { capability: 'core-payments', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['checkout_session_write'] },

@@ -353,11 +353,35 @@ export const connectStripeAction = withAuth(async (
     let webhook: Awaited<ReturnType<typeof stageStripeWebhook>> | undefined;
     let commitAttempted = false;
     let superseded: string[] = [];
+    let keptEndpointId: string | undefined;
     try {
       await secrets.setTenantSecret(tenant, keyName, credentials.secretKey);
       const baseUrl = getStripeBaseUrl();
+      const tenantWebhookUrl = stripeWebhookUrls(baseUrl, tenant).tenantUrl;
       superseded = await listTenantStripeWebhookEndpointIds(tenant, stripe, baseUrl);
-      try {
+      // Replacing a key on the same account keeps the published endpoint and its signing secret, so events
+      // already sent to it keep their retries. webhook_write is proven by updating that endpoint, not by creating one.
+      const storedEndpointId = existingAccountId === accountId && replacing
+        ? existing?.configuration?.webhook_endpoint_id as string | undefined : undefined;
+      const signingSecretName = existing && stripeWebhookSecretName(existing);
+      if (storedEndpointId && signingSecretName && existing?.webhook_secret_vault_path
+        && await secrets.getTenantSecret(tenant, signingSecretName)) {
+        try {
+          const endpoint = await stripe.webhookEndpoints.retrieve(storedEndpointId);
+          if (endpoint.url === tenantWebhookUrl) {
+            await stripe.webhookEndpoints.update(storedEndpointId, { enabled_events: STRIPE_WEBHOOK_EVENTS });
+            keptEndpointId = storedEndpointId;
+          }
+        } catch (error) {
+          const missingPermission = getStripePermissionId(error, 'webhookEndpoints.update');
+          if (missingPermission) throw new ConnectRefusal({ success: false, code: STRIPE_KEY_REFUSED, error: describeStripePermissionFailure(missingPermission) });
+          const missing = (error as { code?: string; raw?: { code?: string } })?.code === 'resource_missing'
+            || (error as { raw?: { code?: string } })?.raw?.code === 'resource_missing';
+          if (!missing) throw error;
+          // A stale or deleted endpoint is replaced below.
+        }
+      }
+      if (!keptEndpointId) try {
         webhook = await stageStripeWebhook(tenant, stripe, stripeWebhookUrls(baseUrl, tenant).tenantUrl);
       } catch (error) {
         // A first connection may fall back to manual setup when Stripe will not create the
@@ -386,15 +410,15 @@ export const connectStripeAction = withAuth(async (
           is_enabled: true,
           is_default: true,
           credentials_vault_path: keyPath,
-          webhook_secret_vault_path: webhook?.path ?? null,
+          webhook_secret_vault_path: keptEndpointId ? current?.webhook_secret_vault_path ?? null : webhook?.path ?? null,
           configuration: {
             ...current?.configuration,
             publishable_key: credentials.publishableKey,
             stripe_account_id: accountId,
             stripe_credential_fingerprint: stripeCredentialFingerprint(credentials.secretKey),
             stripe_secret_key_name: keyName,
-            webhook_endpoint_id: null,
-            webhook_events: [],
+            webhook_endpoint_id: keptEndpointId ? current?.configuration?.webhook_endpoint_id : null,
+            webhook_events: keptEndpointId ? STRIPE_WEBHOOK_EVENTS : [],
             ...webhook?.configuration,
           },
           settings: mergePaymentSettings(current?.settings),
@@ -415,15 +439,16 @@ export const connectStripeAction = withAuth(async (
       }
       throw error;
     }
-    const previousId = existingAccountId === accountId ? existing?.configuration?.webhook_endpoint_id : undefined;
+    const previousId = existingAccountId === accountId && !keptEndpointId ? existing?.configuration?.webhook_endpoint_id : undefined;
     for (const endpointId of new Set([previousId, ...(webhook ? superseded : [])])) {
+      if (endpointId === keptEndpointId) continue;
       await deleteStripeWebhookEndpoint(stripe, endpointId);
     }
     logger.info('[PaymentActions] Stripe connected successfully', { tenantId: tenant, userId: user.user_id });
-    if (webhook) permissionStatuses.webhook_write = 'granted';
+    if (webhook || keptEndpointId) permissionStatuses.webhook_write = 'granted';
     return {
       success: true,
-      data: { activation: activationReport(decision, replacing), publishableKey: credentials.publishableKey, webhookConfigured: !!webhook, unavailableCapabilities: unavailableStripeCapabilities(permissionStatuses) },
+      data: { activation: activationReport(decision, replacing), publishableKey: credentials.publishableKey, webhookConfigured: !!webhook || !!keptEndpointId, unavailableCapabilities: unavailableStripeCapabilities(permissionStatuses) },
     };
   } catch (error) {
     if (error instanceof ConnectRefusal) return error.result;
