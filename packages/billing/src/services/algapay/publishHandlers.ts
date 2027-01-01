@@ -28,6 +28,7 @@ import {
 } from './publishPolicy';
 import { buildDelegationPatchFromRemoteRequest } from './delegationMutationGuard';
 import { sanitizeSyncErrorCode } from './syncPolicy';
+import { deferWhileExternalRefundHeld } from './externalRefundDeferral';
 import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
@@ -256,6 +257,9 @@ export function createAlgaPayPaymentRequestPublishHandler(
           delegation?.coordination_state?.repayment_manual_request_revision);
       };
       if (await isHeld()) return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
+
+      const held = await deferWhileExternalRefundHeld(ctx, payload.invoice_id);
+      if (held) return held;
 
       // 1. Upsert the opaque billing-profile/client customer first with a deterministic
       //    child idempotency key so retries replay both calls cleanly.

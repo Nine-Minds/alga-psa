@@ -4032,6 +4032,7 @@
       "clientScopeDenied": "Toestemming geweigerd: u hebt geen toegang tot deze klant.",
       "withdrawPermissionDenied": "Toestemming geweigerd: algapay:withdraw is vereist om de incasso uit AlgaPay in te trekken.",
       "notFound": "Factuur niet gevonden.",
+      "externalRefundReviewRequired": "Handel de buiten Alga gedane terugbetaling af in de AlgaPay-controlewachtrij voordat u deze factuur afstemt.",
       "notDelegated": "Deze factuur is niet aan AlgaPay gedelegeerd.",
       "loadFailed": "De AlgaPay-delegatie kon niet worden geladen.",
       "alreadyWithdrawn": "Deze factuur is al uit AlgaPay ingetrokken.",

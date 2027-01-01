@@ -284,7 +284,9 @@
           "pending": "Demande de service envoyée : {{name}}",
           "succeeded": "Demande de service traitée : {{name}}",
           "failed": "Demande de service échouée : {{name}}",
-          "cancelled": "Demande de service annulée : {{name}}"
+          "cancelled": "Demande de service annulée : {{name}}",
+          "awaiting_payment": "Demande de service en attente de paiement : {{name}}",
+          "unpaid": "Demande de service non payée : {{name}}"
         },
         "appointment": {
           "_default": "Rendez-vous : {{name}}",

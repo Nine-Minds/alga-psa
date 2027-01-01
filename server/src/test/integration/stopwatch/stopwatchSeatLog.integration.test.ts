@@ -84,7 +84,7 @@ describeDb('stopwatch log for a seat technician (operational) vs an MSP technici
   const drawerEntry = (userId: string, sheetId: string, ticketId: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({
     entry_id: '', work_item_id: ticketId, work_item_type: 'ticket', start_time: start, end_time: end,
     created_at: new Date().toISOString(), updated_at: new Date().toISOString(), billable_duration: 0,
-    notes: 'seat stopwatch', user_id: userId, time_sheet_id: sheetId, approval_status: 'DRAFT', ...extra,
+    notes: 'seat stopwatch', user_id: userId, time_sheet_id: sheetId, ...extra,
   });
 
   beforeAll(async () => {
