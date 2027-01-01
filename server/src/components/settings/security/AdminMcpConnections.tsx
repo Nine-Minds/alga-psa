@@ -92,7 +92,7 @@ export default function AdminMcpConnections() {
       kind: 'name',
       render: (_value, connection) => (
         <div>
-          <div className="flex flex-wrap items-center gap-toolbar">
+          <div className="flex flex-wrap items-center gap-2">
             <span>{connection.ownerName ?? t('security.mcpConnections.unknownOwner')}</span>
             {connection.ownerInactive && (
               <Badge variant="default-muted">{t('security.mcpConnections.inactiveOwner')}</Badge>
