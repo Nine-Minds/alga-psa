@@ -2,8 +2,7 @@
 
 /**
  * Documents page "Hudu" tab (F233, FR15): cross-company article list mirroring
- * Hudu's fixed 25-item pages — server-side search passthrough (debounced, the
- * documents-filters idiom), prev/next paging, resolved Alga client names with
+ * Hudu's fixed 25-item pages — server-side search passthrough, prev/next paging, resolved Alga client names with
  * an "Unmapped" badge fallback, and per-article deep-links. Read-only: nothing
  * here writes to Hudu.
  *
@@ -16,33 +15,35 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listHuduArticlesAcrossCompanies } from '../../../lib/actions/integrations/huduGlobalDocsActions';
 import type { HuduGlobalArticlesResult } from '../../../lib/actions/integrations/huduGlobalDocsActions';
 import { listImportedHuduArticleIds } from '../../../lib/actions/integrations/huduKbSyncActions';
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 export function HuduDocumentsTab() {
   const { t } = useTranslation('msp/integrations');
 
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const list = useListController({
+    id: 'hudu-docs',
+    search: {
+      placeholder: t('integrations.hudu.documentsTab.searchPlaceholder', {
+        defaultValue: 'Search Hudu articles...',
+      }),
+    },
+    filters: [],
+    // Another tab of the page has a list of its own.
+    address: { prefix: 'hudu.' },
+  });
+  const { query, setPage } = list;
+  const { page } = query;
+  const search = query.search.trim();
   const [result, setResult] = useState<HuduGlobalArticlesResult | null>(null);
   const [importedIds, setImportedIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [searchInput]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,25 +93,16 @@ export function HuduDocumentsTab() {
   const hasMore = result?.state === 'ok' && result.hasMore;
 
   return (
-    <div id="hudu-docs-tab" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <div id="hudu-docs-attribution" className="flex items-center gap-2 text-sm text-gray-500">
-          <BookOpen className="h-4 w-4 shrink-0" />
-          <span>{t('integrations.hudu.documentsTab.source', { defaultValue: 'Source: Hudu' })}</span>
-        </div>
-        <div className="w-72">
-          <SearchInput
-            id="hudu-docs-search"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            onClear={() => setSearchInput('')}
-            placeholder={t('integrations.hudu.documentsTab.searchPlaceholder', {
-              defaultValue: 'Search Hudu articles...',
-            })}
-            className="w-full h-9 text-sm"
-          />
-        </div>
-      </div>
+    <div id="hudu-docs-tab" className="space-y-block">
+      <ListFilterToolbar
+        controller={list}
+        end={(
+          <div id="hudu-docs-attribution" className="flex items-center gap-toolbar text-sm text-gray-500">
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span>{t('integrations.hudu.documentsTab.source', { defaultValue: 'Source: Hudu' })}</span>
+          </div>
+        )}
+      />
 
       {isLoading && (
         <p id="hudu-docs-loading" className="text-sm text-gray-500">
@@ -142,7 +134,7 @@ export function HuduDocumentsTab() {
       {!isLoading && result?.state === 'ok' && (
         <Card id="hudu-docs-list">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-toolbar text-base">
               <BookOpen className="h-4 w-4 shrink-0" />
               {t('integrations.hudu.documentsTab.title', { defaultValue: 'Hudu articles' })}
             </CardTitle>
@@ -158,18 +150,18 @@ export function HuduDocumentsTab() {
               <table id="hudu-docs-table" className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase text-gray-500">
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.articleColumn', { defaultValue: 'Article' })}
                     </th>
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.clientColumn', { defaultValue: 'Client' })}
                     </th>
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.companyColumn', {
                         defaultValue: 'Hudu company',
                       })}
                     </th>
-                    <th className="py-2 font-medium">
+                    <th className="py-list-row font-medium">
                       {t('integrations.hudu.documentsTab.updatedColumn', { defaultValue: 'Updated' })}
                     </th>
                   </tr>
@@ -177,7 +169,7 @@ export function HuduDocumentsTab() {
                 <tbody className="divide-y divide-gray-100">
                   {result.articles.map((article) => (
                     <tr key={article.id} id={`hudu-docs-row-${article.id}`}>
-                      <td className="py-2 pr-4">
+                      <td className="py-list-row pr-4">
                         {article.url ? (
                           <a
                             id={`hudu-docs-link-${article.id}`}
@@ -209,7 +201,7 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td className="py-2 pr-4">
+                      <td className="py-list-row pr-4">
                         {article.client_name ? (
                           <span id={`hudu-docs-client-${article.id}`}>{article.client_name}</span>
                         ) : (
@@ -220,10 +212,10 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td id={`hudu-docs-company-${article.id}`} className="py-2 pr-4 text-gray-500">
+                      <td id={`hudu-docs-company-${article.id}`} className="py-list-row pr-4 text-gray-500">
                         {article.company_name ?? '—'}
                       </td>
-                      <td id={`hudu-docs-updated-${article.id}`} className="py-2 text-gray-500">
+                      <td id={`hudu-docs-updated-${article.id}`} className="py-list-row text-gray-500">
                         {article.updated_at
                           ? new Date(article.updated_at).toLocaleDateString()
                           : '—'}
@@ -237,12 +229,12 @@ export function HuduDocumentsTab() {
         </Card>
       )}
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-toolbar">
         <Button
           id="hudu-docs-prev"
           variant="outline"
           size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
+          onClick={() => setPage(Math.max(1, page - 1))}
           disabled={isLoading || page <= 1}
         >
           <ChevronLeft className="mr-1 h-4 w-4" />
@@ -255,7 +247,7 @@ export function HuduDocumentsTab() {
           id="hudu-docs-next"
           variant="outline"
           size="sm"
-          onClick={() => setPage((current) => current + 1)}
+          onClick={() => setPage(page + 1)}
           disabled={isLoading || !hasMore}
         >
           {t('integrations.hudu.documentsTab.next', { defaultValue: 'Next' })}

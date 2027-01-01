@@ -164,12 +164,12 @@ describe("contract simulator result components", () => {
       />
     );
     const { rerender } = render(panel(0));
-    const entries = screen.getByRole("spinbutton", { name: /Entries per period/ });
+    const entries = screen.getByRole("textbox", { name: /Entries per period/ });
     fireEvent.change(entries, { target: { value: "2.5" } });
     expect(entries).toHaveAttribute("aria-invalid", "true");
     rerender(panel(1));
     expect(entries).not.toHaveAttribute("aria-invalid");
-    expect(entries).toHaveValue(null);
+    expect(entries).toHaveValue("");
     expect(screen.getByText(/Loaded value: 0 → 1\.67 hrs/)).toBeInTheDocument();
   });
 
@@ -229,7 +229,10 @@ describe("contract simulator result components", () => {
           status: "paid",
           period_start: periods[0].period_start,
           period_end: periods[0].period_end,
-          lines: [{ ...invoiceLine, total: 30000 }],
+          lines: [
+            { ...invoiceLine, total: 29900 },
+            { ...invoiceLine, line_key: "fee", service_name: "Service fee", total: 100 },
+          ],
           subtotal: 27000,
           tax: 3000,
           total: 30000,
@@ -256,6 +259,10 @@ describe("contract simulator result components", () => {
       ).not.toBeNull();
     }
     expect(screen.getByText(/Issued invoice INV-1/)).toBeInTheDocument();
+    const replayGrid = screen.getByText("$299.00 issued").parentElement;
+    expect(replayGrid).toHaveClass("grid");
+    expect(screen.getByText("$1.00 issued").parentElement).toBe(replayGrid);
+    expect(replayGrid?.querySelectorAll(".text-right.tabular-nums")).toHaveLength(6);
     expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText(/Billed in arrears/)).toBeInTheDocument();
     expect(screen.getByText(/Aug 1, 2026 – Aug 31, 2026/)).toBeInTheDocument();
@@ -341,8 +348,8 @@ describe("contract simulator result components", () => {
         prefillFeedback={null}
       />,
     );
-    const entries = screen.getByRole("spinbutton", { name: /Entries per period.*Remote support/ });
-    expect(screen.queryByRole("spinbutton", { name: /After-hours %/ })).toBeNull();
+    const entries = screen.getByRole("textbox", { name: /Entries per period.*Remote support/ });
+    expect(screen.queryByRole("textbox", { name: /After-hours %/ })).toBeNull();
     fireEvent.change(entries, { target: { value: "2.5" } });
     expect(entries).toHaveAttribute("aria-invalid", "true");
     expect(shape).not.toHaveBeenCalled();
@@ -415,8 +422,8 @@ describe("contract simulator result components", () => {
         }}
       />,
     );
-    const afterHours = screen.getByRole("spinbutton", { name: /After-hours %.*Remote support/ });
-    expect(afterHours).toHaveValue(0);
+    const afterHours = screen.getByRole("textbox", { name: /After-hours %.*Remote support/ });
+    expect(afterHours).toHaveValue("0");
     fireEvent.change(afterHours, { target: { value: "100" } });
     expect(shape).toHaveBeenCalledWith("line-1:service-1", "after_hours_percent", 100);
     fireEvent.change(afterHours, { target: { value: "101" } });
@@ -432,5 +439,25 @@ describe("contract simulator result components", () => {
     expect(
       screen.getByText(/Update the simulation to recalculate invoices/),
     ).toBeInTheDocument();
+
+    // A removed line is not billed, so it asks for no activity.
+    rerender(
+      <AssumptionsPanel
+        scenario={{
+          ...scenario,
+          lines: scenario.lines.map((line) => ({ ...line, is_active: false })),
+        }}
+        periodCount={2}
+        periodLabels={["Aug", "Sep"]}
+        onFlatChange={flat}
+        onOverrideChange={override}
+        onUseRecentAverages={recent}
+        onReplay={replay}
+        isPrefilling={false}
+        prefillError={null}
+        prefillFeedback={null}
+      />,
+    );
+    expect(screen.queryByText(/Remote support/)).toBeNull();
   });
 });

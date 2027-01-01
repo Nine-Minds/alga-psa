@@ -15,14 +15,12 @@
  * and the unified client Passwords tab (`clientId` scopes it).
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import {
   Copy,
@@ -38,15 +36,12 @@ import {
   Trash2,
   Unlink,
   Pencil,
-  Plus,
   Users,
-  X,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
 import {
@@ -66,6 +61,18 @@ import { CredentialLinkDialog } from './CredentialLinkDialog';
 import { CredentialRestrictDialog } from './CredentialRestrictDialog';
 import { CredentialAuditPanel } from './CredentialAuditPanel';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Code } from '@alga-psa/ui/components/Code';
 import { TotpCountdown } from './TotpCountdown';
 import { useCredentialsList, type RevealErrorKey } from './useCredentialsList';
 
@@ -92,46 +99,7 @@ export interface CredentialsScreenProps {
   readOnly?: boolean;
 }
 
-/**
- * List container: the global screen needs its own titled Card on a bare
- * page; an entity embed already sits inside a titled section shell, so a
- * second Card there is a border around a border restating the same title.
- */
-function ListChrome({
-  entityScoped,
-  title,
-  count,
-  children,
-}: {
-  entityScoped: boolean;
-  title: string;
-  count: number;
-  children: React.ReactNode;
-}) {
-  if (entityScoped) {
-    return (
-      <ul id="credentials-screen-list" className="divide-y divide-[rgb(var(--color-border-100))]">
-        {children}
-      </ul>
-    );
-  }
-  return (
-    <Card id="credentials-screen-list">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <KeyRound className="h-4 w-4 shrink-0" />
-          {title}
-          <Badge id="credentials-screen-count" variant="secondary">
-            {count}
-          </Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y divide-[rgb(var(--color-border-100))]">{children}</ul>
-      </CardContent>
-    </Card>
-  );
-}
+const NO_CREDENTIALS: CredentialSummary[] = [];
 
 export function CredentialsScreen({
   clientId,
@@ -163,10 +131,6 @@ export function CredentialsScreen({
     copyOtp: handleCopyOtp,
   } = useCredentialsList({ enabled: true, clientId, entityType, entityId });
 
-  const [search, setSearch] = useState('');
-  const [clientFilter, setClientFilter] = useState<string>('all');
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
-
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CredentialSummary | null>(null);
   const [restrictTarget, setRestrictTarget] = useState<CredentialSummary | null>(null);
@@ -181,24 +145,42 @@ export function CredentialsScreen({
     credential: CredentialSummary;
   } | null>(null);
 
-  const applyFilters = useCallback(
-    (items: CredentialSummary[]) => {
+  const huduConnected = context?.huduConnected === true;
+  const list = useListController({
+    id: 'credentials-screen',
+    search: { placeholder: t('credentials.screen.searchPlaceholder') },
+    filters: [
+      // The client's own tab holds the rows of that client only.
+      ...(clientId ? [] : [clientFilter({ key: 'clientId', name: t('credentials.screen.client') })]),
+      selectFilter({
+        key: 'source',
+        name: t('credentials.screen.source'),
+        all: 'all',
+        // Whether Hudu is connected is not known when the list opens.
+        optionsLoadLater: true,
+        options: [
+          { value: 'all', label: t('credentials.screen.allSources') },
+          { value: 'alga', label: t('credentials.screen.sourceAlga') },
+          ...(huduConnected ? [{ value: 'hudu' as const, label: t('credentials.screen.sourceHudu') }] : []),
+        ],
+      }),
+    ],
+    // The few passwords of a record have no filter row.
+    address: entityScoped ? false : { prefix: clientId ? 'passwords.' : undefined },
+    rows: credentials ?? NO_CREDENTIALS,
+    match: (item, { search, values }) => {
+      if (values.clientId && item.clientId !== values.clientId) return false;
+      if (values.source !== 'all' && item.source !== values.source) return false;
       const term = search.trim().toLowerCase();
-      return items.filter((item) => {
-        if (clientFilter !== 'all' && item.clientId !== clientFilter) return false;
-        if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
-        if (term) {
-          const haystack = [item.name, item.username, item.url].filter(Boolean).join(' ').toLowerCase();
-          if (!haystack.includes(term)) return false;
-        }
-        return true;
-      });
+      return !term || [item.name, item.username, item.url].filter(Boolean).join(' ').toLowerCase().includes(term);
     },
-    [search, clientFilter, sourceFilter]
-  );
+  });
+  const { setFilter } = list;
+  const visibleRows = list.rows;
+  const sourceFilter = list.query.values.source;
   useEffect(() => {
-    if (context?.huduConnected !== true && sourceFilter === 'hudu') setSourceFilter('all');
-  }, [context?.huduConnected, sourceFilter]);
+    if (context && !huduConnected && sourceFilter === 'hudu') setFilter('source', 'all');
+  }, [context, huduConnected, sourceFilter, setFilter]);
 
   const handleFormSubmit = async (value: CredentialFormValue) => {
     let result: CredentialSaveResult;
@@ -281,11 +263,6 @@ export function CredentialsScreen({
     notFound: t('credentials.table.revealNotFound'),
   };
 
-  const visibleRows = useMemo(
-    () => (credentials ? applyFilters(credentials) : []),
-    [credentials, applyFilters]
-  );
-
   // Row labels for credentials that do not carry a client name come from a by-id lookup of just the
   // clients on screen; the tenant's client list is never loaded.
   const unnamedClientIds = useMemo(
@@ -331,121 +308,45 @@ export function CredentialsScreen({
     );
   }
 
-  return (
-    <div id="credentials-screen" className={entityScoped ? 'space-y-3' : 'space-y-4'}>
-      {(!entityScoped || entityView === 'list') && (
-        <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* The vault subtitle, search, and filters are global-screen chrome:
-            an entity embed's scope already fixes the client and the list is
-            association-driven (a handful of rows), so none of them inform. */}
-        {!entityScoped && (
-          <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
-            <KeyRound className="h-4 w-4 shrink-0" />
-            <span>{t('credentials.screen.subtitle')}</span>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {!readOnly && (
-          <Button
-            id="credentials-screen-new"
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              if (entityScoped) {
-                setEntityView('create');
-              } else {
-                setFormOpen(true);
-              }
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('credentials.screen.newPassword')}
-          </Button>
-          )}
-          {entityScoped && !readOnly && (
-            <Button
-              id="credentials-screen-link"
-              variant="outline"
-              size="sm"
-              onClick={() => setEntityView('attach')}
-            >
-              <Link2 className="mr-2 h-4 w-4" />
-              {t('credentials.screen.linkExisting')}
-            </Button>
-          )}
-          {!entityScoped && (
-            <Button
-              id="credentials-screen-refresh"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isLoading || isRefreshing}
-              aria-label={t('credentials.screen.refresh')}
-            >
-              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </Button>
-          )}
-          {!entityScoped && context?.canAudit === true && (
-            <Link
-              id="credentials-screen-audit-log"
-              href="/msp/credentials/audit"
-              className="inline-flex h-control items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] px-3 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
-            >
-              <History className="h-4 w-4" />
-              {t('credentials.audit.pageTitle')}
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {!entityScoped && (
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput
-            id="credentials-screen-search"
-            className="max-w-xs w-full h-9 text-sm"
-            placeholder={t('credentials.screen.searchPlaceholder')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onClear={() => setSearch('')}
-          />
-          {!clientId && (
-            <div className="flex items-center gap-1">
-              <ClientPicker
-                id="credentials-screen-client-filter"
-                searchClients={searchClientsForPicker}
-                selectedClientId={clientFilter === 'all' ? null : clientFilter}
-                onSelect={(id) => setClientFilter(id ?? 'all')}
-                placeholder={t('credentials.screen.allClients')}
-                fitContent
-              />
-              {clientFilter !== 'all' && (
-                <Button
-                  id="credentials-screen-client-filter-clear"
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setClientFilter('all')}
-                  aria-label={t('credentials.screen.allClients')}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          )}
-          <select
-            id="credentials-screen-source-filter"
-            className="h-control rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
-            value={sourceFilter}
-            onChange={(event) => setSourceFilter(event.target.value)}
-          >
-            <option value="all">{t('credentials.screen.allSources')}</option>
-            <option value="alga">{t('credentials.screen.sourceAlga')}</option>
-            {context?.huduConnected === true && <option value="hudu">{t('credentials.screen.sourceHudu')}</option>}
-          </select>
-        </div>
-      )}
-
+  // An entity embed's scope already fixes the client and its list is a handful of
+  // associated rows, so it has no heading, search or filters.
+  const newButton = readOnly ? null : (
+    <CreateButton
+      id="credentials-screen-new"
+      onClick={() => {
+        setEditing(null);
+        if (entityScoped) {
+          setEntityView('create');
+        } else {
+          setFormOpen(true);
+        }
+      }}
+      label={t('credentials.screen.newPassword')}
+    />
+  );
+  const pageActions = (
+    <ListPageActions
+      id="credentials-screen"
+      secondary={[
+        {
+          id: 'credentials-screen-refresh',
+          label: t('credentials.screen.refresh'),
+          icon: RefreshCw,
+          onSelect: handleRefresh,
+          disabled: isLoading || isRefreshing,
+        },
+        ...(context?.canAudit === true ? [{
+          id: 'credentials-screen-audit-log',
+          label: t('credentials.audit.pageTitle'),
+          icon: History,
+          href: '/msp/credentials/audit',
+        }] : []),
+      ]}
+      primary={newButton}
+    />
+  );
+  const results = (
+    <>
       {loadError && (
         <Alert id="credentials-screen-error" variant="destructive">
           <AlertDescription>{t('credentials.screen.error')}</AlertDescription>
@@ -453,33 +354,25 @@ export function CredentialsScreen({
       )}
 
       {credentials && visibleRows.length === 0 && (
-        entityScoped ? (
-          <p id="credentials-screen-empty" className="text-sm text-[rgb(var(--color-text-500))] py-1">
-            {t('credentials.section.empty')}
-          </p>
-        ) : (
-          <Card id="credentials-screen-empty">
-            <CardContent>
-              <p className="text-sm text-[rgb(var(--color-text-500))]">
-                {search || clientFilter !== 'all' || sourceFilter !== 'all'
-                  ? t('credentials.screen.empty')
-                  : t('credentials.screen.emptyNoFilters')}
-              </p>
-            </CardContent>
-          </Card>
-        )
+        <p id="credentials-screen-empty" className="text-sm text-[rgb(var(--color-text-500))]">
+          {entityScoped
+            ? t('credentials.section.empty')
+            : list.isFiltered
+              ? t('credentials.screen.empty')
+              : t('credentials.screen.emptyNoFilters')}
+        </p>
       )}
 
       {visibleRows.length > 0 && (
-        <ListChrome entityScoped={entityScoped} title={t('credentials.pageTitle')} count={visibleRows.length}>
+        <ul id="credentials-screen-list" className="divide-y divide-[rgb(var(--color-border-100))]">
               {visibleRows.map((item) => {
                 const id = item.id;
                 const revealed = revealedValues[id];
                 const errorKey = revealErrors[id];
                 return (
-                  <li key={id} className="flex items-start justify-between gap-4 py-2">
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <span className="flex items-center gap-2 font-medium text-[rgb(var(--color-text-900))]">
+                  <li key={id} className="flex items-start justify-between gap-block py-head">
+                    <div className="flex min-w-0 flex-col gap-fact">
+                      <span className="flex items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                         <span id={`credentials-row-name-${id}`}>{item.name}</span>
                         {/* Badge the marked case only: native vault rows are
                             the default and a label on every row marks nothing. */}
@@ -515,14 +408,14 @@ export function CredentialsScreen({
                         </span>
                       )}
                       {revealed && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           {revealed.password !== '' && (
-                            <code
+                            <Code boxed
                               id={`credentials-row-value-${id}`}
-                              className="rounded bg-[rgb(var(--color-border-100))] px-2 py-1 font-mono text-sm text-[rgb(var(--color-text-900))]"
+                              className="text-sm"
                             >
                               {revealed.password}
-                            </code>
+                            </Code>
                           )}
                           {revealed.otpCode && (
                             <TotpCountdown
@@ -546,7 +439,7 @@ export function CredentialsScreen({
                         </span>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-toolbar">
                       {item.externalUrl && (
                         <a
                           id={`credentials-row-open-${id}`}
@@ -650,7 +543,56 @@ export function CredentialsScreen({
                   </li>
                 );
               })}
-        </ListChrome>
+        </ul>
+      )}
+    </>
+  );
+
+  return (
+    <ListPage
+      id="credentials-screen"
+      edge={entityScoped || clientId ? 'shell' : 'bottom'}
+      className={entityScoped ? 'min-h-0 space-y-block' : undefined}
+    >
+      {(!entityScoped || entityView === 'list') && (
+        <>
+      {entityScoped ? (
+        <div className="flex flex-wrap items-center gap-toolbar">
+          {newButton}
+          {!readOnly && (
+            <Button
+              id="credentials-screen-link"
+              variant="outline"
+              size="sm"
+              onClick={() => setEntityView('attach')}
+            >
+              <Link2 className="mr-toolbar h-4 w-4" />
+              {t('credentials.screen.linkExisting')}
+            </Button>
+          )}
+        </div>
+      ) : clientId ? (
+        // The client's tab already names the list.
+        <div className="mb-page-head flex flex-wrap items-center justify-between gap-toolbar @container">
+          <span className="text-sm text-[rgb(var(--color-text-500))]">{t('credentials.screen.subtitle')}</span>
+          <div className="flex flex-wrap items-center gap-toolbar">{pageActions}</div>
+        </div>
+      ) : (
+        <ListPageHeading
+          title={t('credentials.pageTitle')}
+          subtitle={t('credentials.screen.subtitle')}
+          summary={visibleRows.length > 0 && <span id="credentials-screen-count">{visibleRows.length}</span>}
+          actions={pageActions}
+        />
+      )}
+
+      {entityScoped ? results : (
+        <ListCard>
+          <ListToolbarSurface>
+            <ListFilterToolbar controller={list} />
+          </ListToolbarSurface>
+          <ListCardBody>{results}</ListCardBody>
+        </ListCard>
       )}
         </>
       )}
@@ -658,8 +600,8 @@ export function CredentialsScreen({
       {/* Swapped-in views for entity embeds: back affordance + heading, then
           the picker/form content in place of the list. */}
       {entityScoped && !readOnly && entityView !== 'list' && (
-        <div id="credentials-screen-subview" className="space-y-3">
-          <div className="flex items-center gap-2">
+        <div id="credentials-screen-subview" className="space-y-block">
+          <div className="flex items-center gap-toolbar">
             <BackNav
               id="credentials-screen-back"
               onBack={() => entityView === 'create' ? inlineFormRequestClose.current?.() : setEntityView('list')}
@@ -758,7 +700,7 @@ export function CredentialsScreen({
           confirmTarget?.kind === 'detach' ? t('credentials.screen.detach') : t('credentials.table.delete')
         }
       />
-    </div>
+    </ListPage>
   );
 }
 

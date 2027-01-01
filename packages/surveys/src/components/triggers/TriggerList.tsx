@@ -10,6 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useToast } from '@alga-psa/ui';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -21,7 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, PlusIcon, RefreshCw } from 'lucide-react';
+import { MoreVertical, RefreshCw } from 'lucide-react';
 import { useTriggerReferenceData } from '../hooks/useTriggerReferenceData';
 import {
   getErrorMessage,
@@ -261,7 +262,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
     }
 
     return (
-      <div className="space-y-1 text-xs text-gray-600">
+      <div className="space-y-fact text-xs text-gray-600">
         {boardText && (
           <div>
             <span className="font-medium">
@@ -292,7 +293,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <CardHeader className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div>
           <CardTitle>
             {t('settings.triggerList.title', { defaultValue: 'Survey triggers' })}
@@ -303,37 +304,34 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
             })}
           </CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id="survey-trigger-refresh-button"
             variant="outline"
             onClick={handleRefresh}
-            className="gap-2"
+            className="gap-toolbar"
             disabled={isRefreshing}
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tCommon('actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
+          <CreateButton
             id="survey-trigger-add-button"
             onClick={handleOpenCreate}
-            className="gap-2"
-          >
-            <PlusIcon className="h-4 w-4" />
-            {t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
-          </Button>
+            label={t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
+          />
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="flex justify-center py-12">
+          <div className="flex justify-center py-empty">
             <LoadingIndicator
               layout="stacked"
               text={t('common.loading', { defaultValue: 'Loading...' })}
             />
           </div>
         ) : sortedTriggers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-200 py-16 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-200 p-empty text-center">
             <h3 className="text-lg font-semibold">
               {t('settings.triggerList.emptyTitle', {
                 defaultValue: 'No survey triggers configured',
@@ -344,10 +342,12 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                 defaultValue: 'Create a trigger to send surveys when tickets close or projects finish.',
               })}
             </p>
-            <Button id="survey-trigger-empty-create" onClick={handleOpenCreate} className="mt-2 gap-2">
-              <PlusIcon className="h-4 w-4" />
-              {t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
-            </Button>
+            <CreateButton
+              id="survey-trigger-empty-create"
+              onClick={handleOpenCreate}
+              className="mt-head"
+              label={t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
+            />
           </div>
         ) : (
           <Table>
@@ -402,7 +402,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                             id={`survey-trigger-actions-${trigger.triggerId}`}
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-control w-control"
                             aria-label={t('settings.triggerList.actionsMenuAria', {
                               defaultValue: 'Open actions for trigger targeting {{target}}',
                               target: targetName,

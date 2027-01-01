@@ -96,6 +96,18 @@ export async function resolveUserTimeZone(
   return resolveEffectiveTimeZone(knexOrTrx, tenant, userId);
 }
 
+function extractTimeZoneFromSettings(rawSettings: unknown): unknown {
+  let settings: unknown = rawSettings;
+  if (typeof settings === 'string') {
+    try {
+      settings = JSON.parse(settings);
+    } catch {
+      return null;
+    }
+  }
+  return (settings as { timezone?: unknown } | null | undefined)?.timezone;
+}
+
 /**
  * Resolve the effective timezone for a user within a tenant.
  * Resolution chain: user timezone -> tenant timezone -> UTC.
@@ -125,7 +137,7 @@ export async function resolveEffectiveTimeZone(
   const settingsRow = await db.table('tenant_settings')
     .select('settings')
     .first();
-  return validZoneOrNull(settingsRow?.settings?.timezone) ?? 'UTC';
+  return validZoneOrNull(extractTimeZoneFromSettings(settingsRow?.settings)) ?? 'UTC';
 }
 
 /**

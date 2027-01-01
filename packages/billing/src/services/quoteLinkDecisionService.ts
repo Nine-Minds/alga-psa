@@ -19,6 +19,7 @@ import {
 } from '../lib/quoteAgreement';
 import { decideQuote } from './quoteDecisionService';
 import { computePublicQuoteFingerprint, loadPublicQuoteItemReferenceMap } from './publicQuoteView';
+import { reconcileQuoteTotalsWithEngine } from './quoteCalculationService';
 import { QuoteAccessLinks, isWellFormedQuoteAccessToken } from './quoteAccessLinks';
 
 export const QUOTE_LINK_DECISION_LIMITS = {
@@ -240,7 +241,7 @@ async function decideInTransaction(
   committed: { value?: CommittedQuoteLinkDecision },
 ): Promise<QuoteLinkDecisionOutcome> {
   // Re-resolve in this transaction: the submit, not the rendered page, is the authority.
-  const resolved = await QuoteAccessLinks.resolve(token, { ip: ctx.ip }, trx);
+  const resolved = await QuoteAccessLinks.resolve(token, { ip: ctx.ip, lockQuoteForDecision: true }, trx);
   if (resolved.status !== 'ok') return INVALID_LINK;
 
   const { tenant, quote, link, recipient } = resolved;
@@ -249,15 +250,9 @@ async function decideInTransaction(
     return settledOutcome(trx, tenant, quote.quote_id);
   }
 
-  // Content check. The signature must bind to the content the signer saw, and a `sent`
-  // quote stays editable server-side, so status alone is not enough. Lock the quote row
-  // (updateQuote / resend wait for it) and its item rows (item edits wait for them), then
-  // recompute the fingerprint of the public projection and compare. Under READ COMMITTED
-  // the statements after the lock see everything committed before it was granted, and any
-  // edit that needed one of these locks is ordered after our commit, i.e. after the
-  // signature. An item INSERT takes no lock on existing rows, but it can only commit
-  // after our fingerprint read or before it; before => we see it and refuse, after =>
-  // the edit is ordered after the signature, which signed exactly the verified content.
+  // The resolver took the parent lock before claiming the link. Content writers
+  // use the same lock, and repeatable read keeps address and tax lookups stable
+  // from fingerprint validation through snapshot capture.
   const locked = await tenantDb(trx, tenant)
     .table('quotes')
     .where({ quote_id: quote.quote_id })
@@ -274,6 +269,14 @@ async function decideInTransaction(
   }
   const shapeProblem = validateShape(input);
   if (shapeProblem) return { status: 'invalid_input', problem: shapeProblem };
+  // Tax check, before the fingerprint: the fingerprint binds the signer to what the page showed,
+  // but the stored totals may predate the current tax engine. Recompute them through it; if they
+  // disagree, persist the corrected figures and report `changed` -- once. The reloaded page then
+  // shows the corrected total under a fresh fingerprint, and submitting that succeeds. The write
+  // commits with this transaction (a non-throwing return).
+  if (await reconcileQuoteTotalsWithEngine(trx, tenant, quote.quote_id)) {
+    return { status: 'changed' };
+  }
   const fingerprint = await computePublicQuoteFingerprint(trx, tenant, quote.quote_id);
   if (!fingerprint || input.quoteFingerprint !== fingerprint) {
     return { status: 'changed' };
@@ -313,6 +316,7 @@ async function decideInTransaction(
         ip: ctx.ip ?? null,
         userAgent: ctx.userAgent ?? null,
         agreementTextHash: accepting ? agreement.hash : null,
+        agreementText: accepting ? agreement.text : null,
         agreementVersion: accepting ? agreement.version : null,
         contentFingerprint: fingerprint,
       },
@@ -361,9 +365,19 @@ export async function submitQuoteLinkDecision(
 ): Promise<QuoteLinkDecisionOutcome> {
   if (!isWellFormedQuoteAccessToken(token) || !input || typeof input !== 'object') return INVALID_LINK;
   const knex = await getConnection();
-  const { outcome, committed } = await withTransaction(knex, (trx: Knex.Transaction) =>
-    submitInTransaction(trx, token, input, ctx),
-  );
+  const submit = async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await withTransaction(knex, async (trx) => {
+          await trx.raw('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+          return submitInTransaction(trx, token, input, ctx);
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code !== '40001' || attempt >= 2) throw error;
+      }
+    }
+  };
+  const { outcome, committed } = await submit();
   if (committed && hooks.afterCommit) {
     try {
       await hooks.afterCommit(committed);

@@ -98,10 +98,10 @@ describe('DesignerSchemaInspector spacing controls', () => {
 
     // The unit dropdown is a Radix CustomSelect: a combobox button trigger,
     // not a native <select>.
-    expect(gapValue?.type).toBe('number');
+    expect(gapValue?.inputMode).toBe('decimal');
     expect(gapUnit?.tagName).toBe('BUTTON');
     expect(gapUnit?.getAttribute('role')).toBe('combobox');
-    paddingSides.forEach((input) => expect(input?.type).toBe('number'));
+    paddingSides.forEach((input) => expect(input?.inputMode).toBe('decimal'));
     expect(paddingUnit?.tagName).toBe('BUTTON');
     expect(paddingUnit?.getAttribute('role')).toBe('combobox');
   });

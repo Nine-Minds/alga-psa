@@ -15,6 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, TextPreview } from '@alga-psa/ui/components/Code';
 import type { TFunction } from 'i18next';
 import { useAIChatContext } from '@product/chat/context';
 
@@ -1692,14 +1693,17 @@ export const Chat: React.FC<ChatProps> = ({
       formatted.includes('\n') ||
       formatted.split(',').length > 6;
 
+    const isStructured = value !== null && typeof value === 'object';
     if (!isLongValue) {
-      return formatted;
+      return isStructured ? <Code>{formatted}</Code> : formatted;
     }
 
     return (
       <details className="function-arg-value-collapsible">
         <summary>{t('chat.viewFullValue')}</summary>
-        <pre className="function-arg-value-full">{formatted}</pre>
+        <TextPreview mimeType={isStructured ? 'application/json' : undefined} className="function-arg-value-full">
+          {formatted}
+        </TextPreview>
       </details>
     );
   };
@@ -1764,13 +1768,13 @@ export const Chat: React.FC<ChatProps> = ({
             <div className="m-auto justify-center flex items-center text-center" style={{ minHeight: '300px' }}>
               <div className="initial-alga">
                 <Image
-                  className="mb-6"
+                  className="mb-block"
                   src="/avatar-purple-no-shadow.svg"
                   alt={t('chat.avatarAlt')}
                   width={150}
                   height={150}
                 />
-                <h1 className="mt-6 text-2xl mx-1">
+                <h1 className="mt-block text-2xl mx-1">
                   {t('chat.greeting')}
                 </h1>
               </div>
@@ -1857,7 +1861,7 @@ export const Chat: React.FC<ChatProps> = ({
                   <div className="function-approval-bubble">
                     <div className="function-approval-header">
                       <span className="function-approval-badge">{method}</span>
-                      <span className="function-approval-endpoint">{endpointLabel}</span>
+                      <span className="function-approval-endpoint font-identifier">{endpointLabel}</span>
                     </div>
                     <h3 className="function-approval-title">
                       {pendingFunction.metadata.displayName}
@@ -1902,7 +1906,7 @@ export const Chat: React.FC<ChatProps> = ({
                               {pendingArgumentEntries.map(([key, value]) => (
                                 <li key={key} className="function-arg-item">
                                   <span className="function-arg-key">{formatArgumentKey(key)}</span>
-                                  <span className="function-arg-value">{renderArgumentValue(value)}</span>
+                                  <div className="function-arg-value">{renderArgumentValue(value)}</div>
                                 </li>
                               ))}
                             </ul>
@@ -2101,7 +2105,7 @@ export const Chat: React.FC<ChatProps> = ({
         title={t('chat.validation.dialogTitle')}
         id="chat-empty-message-dialog"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="chat-empty-message-dialog-ok"
               onClick={closeValidationDialog}

@@ -35,6 +35,10 @@ function humanizeReasonCode(reasonCode: string) {
       return 'Moved to arrears billing (hourly and usage lines bill in arrears)';
     case 'stranded_advance_catch_up':
       return 'Catch-up for time logged after an advance invoice was issued';
+    case 'contract_line_inactive':
+      return 'Contract line was inactive';
+    case 'contract_line_fee_discarded':
+      return 'Fee discarded when the contract line was removed';
     case 'initial_materialization':
       return 'Generated from source cadence';
     case 'backfill_materialization':

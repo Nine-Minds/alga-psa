@@ -167,6 +167,7 @@ export default defineConfig({
             'src/components/DocumentUpload.test.tsx',
             'src/components/Documents.uploadBatch.test.tsx',
             'src/components/Documents.drawer.test.tsx',
+            'src/components/Documents.readingView.test.tsx',
             'src/components/Documents.refreshAfterSave.test.tsx',
             'src/components/DocumentsPage.initialization.test.tsx',
             'src/components/AssociatedEntityPicker.test.tsx',

@@ -23,7 +23,11 @@ import {
 } from "./hypotheticalPeriods";
 import { validateScenarioTenantScope } from "./validateScenarioTenantScope";
 import { loadSimulatorInvoiceParties } from "./invoicePreviewContext";
-import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import {
+  applyInvoiceLocations,
+  enrichWithGroupedItems,
+} from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { loadInvoiceLocations } from "@alga-psa/billing/lib/adapters/invoiceAdapters.server";
 import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import { simulationRefusal } from "./simulationRefusal";
 
@@ -119,6 +123,8 @@ function activityLine(
   kind: "time" | "usage",
 ): ScenarioLine | null {
   const candidates = scenario.lines.filter((line) => {
+    // Work on a removed line is not billed, so it assumes nothing.
+    if (line.is_active === false) return false;
     if (
       contractLineId &&
       line.key !== contractLineId &&
@@ -569,6 +575,7 @@ async function loadReplayInvoices(
         "ic.tax_amount",
         "ic.total_price",
         "ic.is_discount",
+        "ic.location_id",
         "sc.item_kind",
         "sc.is_license",
       );
@@ -670,6 +677,8 @@ async function loadReplayInvoices(
           servicePeriodEnd: line.service_period_end ?? null,
           billingTiming: null,
           isDiscount: charges[index]?.is_discount === true,
+          // The issued charge's own location, not the contract line's current one.
+          location_id: charges[index]?.location_id ?? null,
         })),
         subtotal,
         tax,
@@ -677,6 +686,16 @@ async function loadReplayInvoices(
         currencyCode: invoice.currency_code || scenario.currency_code,
       }),
     });
+  }
+  const locationsById = await loadInvoiceLocations(
+    knex,
+    tenant,
+    replayInvoices.flatMap((replay) =>
+      replay.invoice_view_model.items.map((item) => item.location_id),
+    ),
+  );
+  for (const replay of replayInvoices) {
+    applyInvoiceLocations(replay.invoice_view_model, locationsById);
   }
   return replayInvoices;
 }

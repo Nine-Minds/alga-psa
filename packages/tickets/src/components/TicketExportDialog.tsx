@@ -41,6 +41,7 @@ const EXPORT_FIELDS = [
   { key: 'subcategory', labelKey: 'fields.subcategory', fallback: 'Subcategory' },
   { key: 'client', labelKey: 'fields.client', fallback: 'Client' },
   { key: 'contact', labelKey: 'properties.contact', fallback: 'Contact' },
+  { key: 'contact_group', labelKey: 'fields.contactGroup', fallback: 'Contact group' },
   { key: 'assigned_to', labelKey: 'fields.assignedTo', fallback: 'Assigned to' },
   { key: 'assigned_team', labelKey: 'fields.assignedTeam', fallback: 'Assigned team' },
   { key: 'entered_by', labelKey: 'fields.enteredBy', fallback: 'Entered by' },
@@ -149,7 +150,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
   const footer = (() => {
     if (step === 'configure') {
       return (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="export-cancel-btn"
             variant="outline"
@@ -161,7 +162,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             id="export-tickets-btn"
             onClick={() => void handleExport()}
             disabled={exportCount === 0 || noneSelected}
-            className="flex items-center gap-2"
+            className="flex items-center gap-toolbar"
           >
             <Download className="h-4 w-4" />
             {t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}
@@ -171,7 +172,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
     }
     if (step === 'complete') {
       return (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="export-done-btn"
             onClick={handleClose}
@@ -194,7 +195,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
     >
       <DialogContent>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -202,8 +203,8 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
         {/* Step 1: Configure */}
         {step === 'configure' && (
           <div>
-            <Alert variant="info" className="mb-4" showIcon={false}>
-              <AlertDescription className="flex items-center gap-2">
+            <Alert variant="info" className="mb-block" showIcon={false}>
+              <AlertDescription className="flex items-center gap-toolbar">
                 <FileSpreadsheet className="h-4 w-4 shrink-0" />
                 <span>
                   {selectedSummaryCountIndex >= 0 ? (
@@ -226,7 +227,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             </Alert>
 
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-head">
                 <h3 className="text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                   {t('export.fieldsTitle', 'Fields to export')}
                 </h3>
@@ -241,7 +242,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 p-3">
+                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {EXPORT_FIELDS.map((field) => (
                     <Checkbox
                       key={field.key}
@@ -255,7 +256,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
                   ))}
                 </div>
               </div>
-              <p className="mt-1.5 text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
                 {t('export.selectedCount', '{{selected}} of {{total}} fields selected', {
                   selected: selectedFields.size,
                   total: EXPORT_FIELDS.length,
@@ -268,19 +269,19 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
 
         {/* Step 2: Exporting */}
         {step === 'exporting' && (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4" />
+          <div className="text-center py-empty">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-block" />
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{t('export.exporting', 'Exporting tickets...')}</p>
           </div>
         )}
 
         {/* Step 3: Complete */}
         {step === 'complete' && (
-          <div className="text-center py-8">
-            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+          <div className="text-center py-empty">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-head">
               <Check className="h-6 w-6 text-green-600" />
             </div>
-            <h3 className="text-lg font-medium mb-2">{t('export.completeTitle', 'Export complete')}</h3>
+            <h3 className="text-lg font-medium mb-title">{t('export.completeTitle', 'Export complete')}</h3>
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.', {
                 count: exportedCount,

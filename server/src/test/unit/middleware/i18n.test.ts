@@ -83,6 +83,18 @@ describe('i18nMiddleware', () => {
     expect(chosen.headers.get('x-locale')).toBe('sv');
   });
 
+  it('hints at Afrikaans from the browser header and from an explicit cookie', () => {
+    const guessed = runMiddleware(
+      request('http://localhost:3000/msp/tickets', { 'accept-language': 'af-ZA,af;q=0.9' }),
+    );
+    expect(guessed.headers.get('x-locale')).toBe('af');
+
+    const chosen = runMiddleware(
+      request('http://localhost:3000/msp/tickets', { cookie: 'locale=af' }),
+    );
+    expect(chosen.headers.get('x-locale')).toBe('af');
+  });
+
   it('falls back to the default locale when the browser asks for nothing supported', () => {
     const response = runMiddleware(
       request('http://localhost:3000/msp/tickets', { 'accept-language': 'kl-GL,kl;q=0.9' }),

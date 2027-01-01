@@ -140,11 +140,9 @@
       "loadingStatuses": "Chargement des statuts...",
       "notRequired": "Non requis",
       "noticePeriodDays": "Période de préavis (jours)",
-      "noticePeriodPlaceholder": "p. ex. 30",
       "noticePrefix": "Préavis :",
       "renewalHandling": "Gestion du renouvellement",
       "renewalTermMonths": "Durée de renouvellement (mois)",
-      "renewalTermPlaceholder": "p. ex. 12",
       "renewalTicketBoard": "Tableau de tickets de renouvellement",
       "renewalTicketStatus": "Statut du ticket de renouvellement",
       "required": "Requis",
@@ -367,7 +365,7 @@
         "title": "Configurer des postes récurrents",
         "explanation": "Les postes récurrents facturent quantité × tarif unitaire à chaque période sans enregistrement de consommation ; ils appartiennent donc à une ligne de contrat fixe tarifée en postes/unités récurrents — pas à cette ligne de consommation.",
         "nextStep": "Ouvrez les lignes de contrat, ajoutez (ou ouvrez) une ligne fixe, ajoutez ce service et choisissez « Postes/unités récurrents », puis confirmez la quantité et le tarif unitaire. Le changement prend effet à la prochaine période de service non facturée ; cette ligne de consommation et son historique restent inchangés jusqu'à ce que vous la supprimiez.",
-        "manualHandoff": "Ouvrez Lignes de contrat → Créer une ligne de contrat personnalisée, choisissez Fixe, ajoutez ce service et sélectionnez « Postes/unités récurrents ». Vérifiez la quantité, le tarif unitaire et le calendrier de facturation avant d'enregistrer. Cela crée un engagement récurrent distinct ; ce service de consommation n'est ni converti ni clôturé. Coordonnez son démarrage avec la fin de la facturation de la consommation et vérifiez la consommation restant à facturer avant d'activer les deux pour la même période."
+        "manualHandoff": "Ouvrez Lignes de contrat → Ajouter une ligne personnalisée, choisissez Fixe, ajoutez ce service et sélectionnez « Postes/unités récurrents ». Vérifiez la quantité, le tarif unitaire et le calendrier de facturation avant d'enregistrer. Cela crée un engagement récurrent distinct ; ce service de consommation n'est ni converti ni clôturé. Coordonnez son démarrage avec la fin de la facturation de la consommation et vérifiez la consommation restant à facturer avant d'activer les deux pour la même période."
       },
       "periodCount": {
         "title": "Déclarer un décompte de période",
@@ -447,8 +445,7 @@
         "po_number": "Numéro de bon de commande",
         "currency": "Devise",
         "cadence": "Fréquence de facturation",
-        "profile_billing_cycle": "Cycle de facturation du profil",
-        "profile_billing_cycle_unapplied": "Cycle de facturation du profil (pas encore appliqué)"
+        "profile_billing_cycle": "Cycle de facturation du profil"
       },
       "warnings": {
         "inactiveProfile": "{{name}} est inactif. Les frais lui restent attribués, mais ils sont facturés sur le profil par défaut, avec ses conditions de paiement.",
@@ -470,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Créer un contrat",
-      "saveAsDraft": "Enregistrer en brouillon",
-      "updateContract": "Mettre à jour le contrat"
+      "saveAsDraft": "Enregistrer en brouillon"
     },
     "documents": {
       "loading": "Chargement des documents..."
@@ -480,24 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Fréquence de facturation *",
       "billingFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
-      "clientLabel": "Client *",
+      "clientLabel": "Client",
       "clientPlaceholder": "Sélectionnez un client",
-      "contractNameLabel": "Nom du contrat *",
+      "contractNameLabel": "Nom du contrat",
       "contractNamePlaceholder": "par ex., Services MSP standard",
       "currencyHint": "La devise est basée sur le paramètre de devise par défaut du client.",
-      "descriptionLabel": "Description (facultatif)",
+      "descriptionLabel": "Description",
       "descriptionPlaceholder": "Ajoutez toute note supplémentaire concernant ce contrat...",
       "endDateHint": "Laisser vide pour les contrats en cours qui n'ont pas de date de fin fixe.",
-      "endDateLabel": "Date de fin (facultatif)",
+      "endDateLabel": "Date de fin",
       "noticePeriodLabel": "Période de préavis (jours)",
-      "noticePeriodPlaceholder": "p. ex. 30",
       "renewalModePlaceholder": "Sélectionnez le mode de renouvellement",
       "renewalSettingsDescription": "Configurez le comportement de renouvellement pour cette affectation de contrat client.",
       "renewalSettingsTitle": "Paramètres de renouvellement",
       "renewalTermLabel": "Durée de renouvellement (mois)",
-      "renewalTermPlaceholder": "p. ex. 12",
       "selectClientFirst": "Sélectionnez d'abord un client",
-      "startDateLabel": "Date de début *",
+      "startDateLabel": "Date de début",
       "useTenantDefaultsDescription": "Appliquer les paramètres de mode de renouvellement et de période de préavis au niveau de l'organisation.",
       "useTenantDefaultsLabel": "Utiliser les valeurs par défaut de renouvellement du locataire",
       "billingProfileLabel": "Profil de facturation",
@@ -506,9 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Les lignes sélectionnées sur le calendrier propre au contrat ({{lineCount}}) conservent leur propre fréquence."
     },
     "po": {
-      "amountLabel": "Montant du bon de commande (facultatif)",
-      "amountPlaceholder": "0.00",
-      "numberLabel": "Numéro de bon de commande *",
+      "amountLabel": "Montant du bon de commande",
+      "numberLabel": "Numéro de bon de commande",
       "numberPlaceholder": "par ex., PO-2024-12345",
       "requirePurchaseOrder": "Exiger un bon de commande",
       "requirePurchaseOrderTooltip": "Si activé, les factures ne peuvent pas être générées pour ce contrat sans fourniture d'un numéro de bon de commande."
@@ -540,7 +532,7 @@
     "presets": {
       "allTypes": "Tous les types",
       "empty": "Aucun préréglage de ligne de contrat disponible. Vous pouvez en ajouter plus tard.",
-      "heading": "Préréglages de ligne de contrat (facultatif)",
+      "heading": "Préréglages de ligne de contrat",
       "headingTooltip": "Sélectionnez les préréglages de ligne de contrat à copier dans ce contrat. Vous pouvez en ajouter d'autres plus tard.",
       "loading": "Chargement des préréglages de ligne de contrat...",
       "noMatches": "Aucun préréglage de ligne de contrat ne correspond à votre recherche.",
@@ -553,19 +545,26 @@
       "typePlaceholder": "Sélectionnez un type"
     },
     "title": {
-      "create": "Créer un contrat",
+      "create": "Nouveau contrat",
       "edit": "Modifier le contrat"
     },
     "validation": {
-      "billingFrequency": "Fréquence de facturation",
-      "client": "Client",
-      "contractName": "Nom du contrat",
+      "client": "Sélectionnez un client.",
+      "contractName": "Saisissez un nom de contrat.",
       "failedToSave": "Échec de l'enregistrement du contrat",
-      "noticePeriodInvalid": "Les jours de période de préavis doivent être un nombre entier non négatif",
-      "poNumberRequired": "Numéro de bon de commande (requis lorsque le bon de commande est activé)",
-      "renewalTermInvalid": "Les mois de durée de renouvellement doivent être un nombre entier positif pour les contrats à renouvellement automatique",
-      "requiredFields": "Veuillez renseigner les champs obligatoires :",
-      "startDate": "Date de début"
+      "noticePeriodInvalid": "Saisissez le préavis en jours entiers, 0 ou plus.",
+      "poNumberRequired": "Saisissez un numéro de bon de commande ou désactivez \"Exiger un bon de commande\".",
+      "renewalTermInvalid": "Saisissez la durée de renouvellement en mois entiers, 1 ou plus.",
+      "startDate": "Saisissez une date de début.",
+      "endBeforeStart": "La date de fin est antérieure à la date de début. Modifiez l’une des deux."
+    },
+    "sections": {
+      "contract": "Contrat",
+      "contractDescription": "À qui s’adresse le contrat et combien de temps il dure.",
+      "purchaseOrder": "Bon de commande",
+      "purchaseOrderDescription": "Pour un client qui ne paie que sur numéro de bon de commande.",
+      "lines": "Lignes de contrat",
+      "linesDescription": "Ce que ce contrat facture."
     }
   },
   "contractForm": {
@@ -601,7 +600,7 @@
     "actions": {
       "addFromPresets": "Ajouter à partir des préréglages",
       "collapseLine": "Replier la ligne de contrat",
-      "createCustom": "Créer personnalisé",
+      "createCustom": "Ajouter une ligne personnalisée",
       "expandLine": "Déplier la ligne de contrat",
       "resetToStandard": "Réinitialiser au standard"
     },
@@ -677,7 +676,7 @@
       "failedToResetRate": "Échec de la réinitialisation du tarif de la ligne",
       "protectedStartDate": "La date de début doit être le {{boundary}} ou antérieure pour inclure l’historique protégé.",
       "protectedEndDate": "La date de fin doit être le {{boundary}} ou postérieure pour inclure l’historique protégé.",
-      "protectedCadenceOwner": "Cette ligne de contrat a déjà été facturée ou verrouillée ; le calendrier selon lequel elle est facturée ne peut donc pas changer. Sa fréquence de facturation peut encore être confirmée comme la période de facturation du client.",
+      "protectedCadenceOwner": "Cette ligne de contrat a déjà été facturée ou verrouillée ; le calendrier selon lequel elle est facturée ne peut donc pas changer. Sa fréquence de facturation peut encore être confirmée comme le cycle selon lequel elle est facturée.",
       "cannotEditWithInvoices": "Impossible de modifier la ligne de contrat : ce contrat comporte des factures associées. Les lignes de contrat ne peuvent plus être modifiées une fois les factures générées.",
       "reloadLatest": "Recharger la dernière version"
     },
@@ -686,7 +685,7 @@
       "inline": "Chargement..."
     },
     "location": {
-      "addLocation": "+ Ajouter un emplacement",
+      "addLocation": "Ajouter un emplacement",
       "fallback": "Emplacement",
       "label": "Emplacement",
       "lineCountPlural": "{{count}} lignes",
@@ -717,7 +716,8 @@
       "prospectiveSeatHelp": "Les postes facturent quantité × tarif unitaire. Les modifications s'appliquent à cette limite de période de service ; les quantités et la tarification antérieures sont conservées.",
       "recurringUnits": "Postes/unités récurrents",
       "semanticsEffectiveFrom": "Modifications de tarification et de mesure du service applicables à partir du",
-      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification."
+      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification.",
+      "upcomingRate": "{{rate}} à partir du {{date}}"
     },
     "title": "Lignes de contrat",
     "rateProvenance": {
@@ -792,6 +792,7 @@
     },
     "pricing": {
       "catalog": "catalogue",
+      "noCatalogPrice": "Aucun prix catalogue en {{currency}} au {{date}}",
       "override": "remplacé",
       "cost": "Coût : {{cost}}",
       "costInCurrency": "Coût en {{currency}} : {{cost}}",
@@ -801,6 +802,7 @@
       "subtitleLabel": "Sous-titre de la facture"
     },
     "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}",
+    "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Liaison marketplace, règles tarifaires et aperçu d'impact"
     }
@@ -831,9 +833,6 @@
       "arrears": "À terme échu (à la fin de la période de facturation)"
     },
     "title": "Modifier la ligne de contrat : {{name}}",
-    "validation": {
-      "validRateRequired": "Veuillez saisir un tarif valide (doit être un nombre non négatif)"
-    },
     "values": {
       "unnamedLine": "Ligne sans nom"
     }
@@ -973,7 +972,6 @@
     "hourlyServicesLabel": "Services horaires",
     "hourlyServicesTitle": "Services horaires",
     "itemLabel": "Élément {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Temps minimum facturable (minutes)",
     "noFixedItems": "Aucun élément à frais fixes ajouté pour le moment. Cliquez sur « Ajouter un élément » ci-dessus pour commencer.",
     "noHourlyServices": "Aucun service horaire ajouté pour le moment. Cliquez sur « Ajouter un service horaire » ci-dessus pour commencer.",
@@ -1087,7 +1085,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Durée",
-        "durationPlaceholder": "p. ex. 6",
         "effectiveDate": "Date d'effet",
         "endDate": "Date de fin",
         "hasEndDate": "A une date de fin",
@@ -1135,8 +1132,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Suppression…",
-      "createContract": "Créer un contrat",
-      "createTemplate": "Créer un modèle",
+      "createContract": "Nouveau contrat",
+      "createTemplate": "Nouveau modèle",
       "openMenu": "Ouvrir le menu",
       "quickAdd": "Ajout rapide",
       "resume": "Reprendre",
@@ -1268,7 +1265,6 @@
       "required": "Requis"
     },
     "search": {
-      "ariaLabel": "Rechercher des contrats clients",
       "placeholder": "Rechercher par client ou contrat..."
     },
     "tabs": {
@@ -1307,7 +1303,6 @@
       },
       "description": "Contrats dont les décisions de renouvellement sont dues dans la fenêtre sélectionnée.",
       "empty": "Aucun renouvellement à venir pour la fenêtre sélectionnée.",
-      "filterAriaLabel": "Filtrer les renouvellements à venir",
       "filterPlaceholder": "Filtrer les renouvellements à venir...",
       "openEnded": "sans échéance",
       "overdueDays": "{{count}} jours de retard",
@@ -1325,7 +1320,6 @@
         "renewing": "En renouvellement",
         "snoozed": "Reporté"
       },
-      "title": "Renouvellements à venir",
       "type": {
         "evergreen": "Reconduction tacite",
         "fixedTerm": "À durée déterminée"
@@ -1336,7 +1330,7 @@
         "next60": "60 prochains jours",
         "next90": "90 prochains jours"
       },
-      "windowPlaceholder": "Sélectionnez la fenêtre de renouvellement"
+      "windowName": "Période de renouvellement"
     },
     "values": {
       "mixedFrequency": "Mixte"
@@ -1344,7 +1338,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Créer un modèle",
+      "createTemplate": "Nouveau modèle",
       "delete": "Supprimer",
       "edit": "Modifier"
     },
@@ -1366,7 +1360,6 @@
     },
     "loading": "Chargement des modèles...",
     "search": {
-      "ariaLabel": "Rechercher des modèles de contrat",
       "placeholder": "Rechercher des modèles..."
     },
     "status": {
@@ -1518,7 +1511,8 @@
       "baseCurrency": "(devise de base)",
       "changeBaseCurrency": "Changer la devise de base",
       "changeBaseConfirm": "Changer la devise de base en {{currency}} ? Les montants existants ne sont PAS convertis : ils gardent leur valeur numérique et sont lus en {{currency}}.",
-      "noSlots": "Ce modèle n’a pas encore de montants à tarifer."
+      "noSlots": "Ce modèle n’a pas encore de montants à tarifer.",
+      "unitRateZero": "Saisissez un prix supérieur à zéro pour « {{service}} », ou laissez le champ vide et définissez le prix lors de la création du contrat."
     },
     "discounts": {
       "title": "Remises contractuelles par défaut",
@@ -1546,7 +1540,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Créez votre premier contrat",
       "dismiss": "Rejeter",
       "minimize": "Réduire",
       "showGuide": "Afficher le guide"
@@ -1621,8 +1614,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "{{units}} inclus",
-    "includedPlaceholderHours": "p. ex. 40",
-    "includedPlaceholderUnits": "p. ex. 1000",
     "includedTooltip": "Quantité de {{units}} incluse à chaque période de facturation avant l'application des dépassements.",
     "overageRateLabel": "Tarif de dépassement",
     "overageRateTooltip": "Frais appliqués pour chaque {{unit}} au-delà de la quantité incluse.",
@@ -1828,10 +1819,8 @@
       },
       "modePlaceholder": "Sélectionnez le mode de renouvellement",
       "noticePeriodLabel": "Période de préavis (jours)",
-      "noticePeriodPlaceholder": "p. ex. 30",
       "termLabel": "Durée de renouvellement (mois)",
-      "termPlaceholder": "p. ex. 12",
-      "useTenantDefaultsDescription": "Appliquer les paramètres de renouvellement au niveau de l'organisation sauf s'ils sont explicitement remplacés.",
+      "useTenantDefaultsDescription": "Les valeurs par défaut du locataire s'appliquent tant que cette option est activée. Modifier le mode de renouvellement ou la période de préavis la désactive pour ce contrat.",
       "useTenantDefaultsLabel": "Utiliser les valeurs par défaut de renouvellement du locataire"
     },
     "summary": {
@@ -1879,7 +1868,8 @@
       "hint": "Les charges de ce contrat sont facturées à ce profil, sauf si une ligne le remplace."
     },
     "billingTiming": {
-      "label": "Moment de facturation"
+      "label": "Moment de facturation",
+      "templateHelp": "Chaque ligne conserve le moment de facturation défini dans le modèle. Vous pouvez le consulter dans « {{templateLines}} » et « {{reviewCreate}} »."
     }
   },
   "wizardFixed": {
@@ -1887,7 +1877,6 @@
     "baseRate": {
       "hint": "Frais récurrents totaux pour tous les services fixes combinés.",
       "label": "Tarif de base récurrent",
-      "placeholder": "0.00",
       "hintWithUnits": "Frais récurrents totaux pour les services du forfait. Les postes/unités récurrents sont facturés séparément (quantité × tarif unitaire) et ne font pas partie de ce tarif."
     },
     "description": "Configurez les services facturés à un tarif fixe à chaque cycle de facturation. Vous pouvez toujours suivre le temps, mais la facturation est basée sur ce montant fixe.",
@@ -1972,7 +1961,6 @@
       "enterHourlyRate": "Saisissez le tarif horaire",
       "hourlyRate": "Tarif horaire",
       "hourlyRatePerHour": "{{rate}}/heure",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Services horaires",
       "selectServicePlaceholder": "Sélectionnez un service",
       "serviceItem": "Service {{index}}",
@@ -1983,13 +1971,11 @@
     },
     "minimumBillableTime": {
       "hint": "par ex., 15 minutes - toute entrée de temps inférieure à ce seuil sera arrondie à la hausse",
-      "label": "Temps minimum facturable (minutes)",
-      "placeholder": "15"
+      "label": "Temps minimum facturable (minutes)"
     },
     "roundUpToNearest": {
       "hint": "par ex., 15 minutes - les entrées de temps seront arrondies à la hausse au plus proche intervalle",
-      "label": "Arrondir au plus proche (minutes)",
-      "placeholder": "15"
+      "label": "Arrondir au plus proche (minutes)"
     },
     "summary": {
       "labels": {
@@ -2032,7 +2018,6 @@
     "labels": {
       "enterUnitRate": "Saisissez le tarif unitaire",
       "ratePerUnit": "Tarif par unité",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Sélectionnez un service",
       "serviceItem": "Service {{index}}",
@@ -2319,7 +2304,7 @@
       "internalNotes": "Ces notes restent avec le modèle pour fournir un contexte lorsque les coéquipiers l'utilisent.",
       "billingFrequency": "Définit la cadence par défaut lorsque le modèle est appliqué. Elle peut toujours être ajustée par client.",
       "currency": "Les tarifs saisis dans cet assistant sont dans cette devise. Les prix dans d’autres devises pourront être ajoutés ensuite au modèle. Les montants ne sont jamais convertis.",
-      "billingFrequencyFollowsClient": "Les lignes facturées selon le calendrier de facturation client suivent plutôt le cycle de facturation de ce client ; leur tarif est facturé une fois par période de facturation client.",
+      "billingFrequencyFollowsClient": "Les lignes facturées selon le calendrier de facturation client suivent plutôt le cycle de facturation de ce client, ou celui de leur profil de facturation s’il en a un ; leur tarif est facturé une fois par période de facturation.",
       "billingFrequencyContractCadence": "S'applique lorsque les lignes sont facturées selon la cadence propre au contrat."
     }
   },
@@ -2412,8 +2397,7 @@
       "minimumBillableTime": "Temps minimum facturable (minutes)",
       "minimumBillableTimeHelp": "Exemple : 15 minutes. Toute entrée de temps en dessous de ce seuil est arrondie à la hausse.",
       "roundUpToNearest": "Arrondir au plus proche (minutes)",
-      "roundUpToNearestHelp": "Exemple : 15 minutes. Les entrées de temps sont arrondies à la hausse au plus proche intervalle.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Exemple : 15 minutes. Les entrées de temps sont arrondies à la hausse au plus proche intervalle."
     },
     "fields": {
       "services": "Services",
@@ -2564,7 +2548,7 @@
       "client": {
         "label": "Calendrier de facturation client",
         "summary": "Les périodes de service et fenêtres de facturation restent alignées sur le calendrier de facturation du client.",
-        "summaryWithCycle": "Les périodes de service et fenêtres de facturation suivent le calendrier de facturation client ({{cycle}}) ; le tarif est facturé une fois par période {{cycle}}."
+        "summaryWithCycle": "Les périodes de service et fenêtres de facturation suivent le cycle de facturation de la ligne ({{cycle}}) ; le tarif est facturé une fois par période {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2648,6 +2632,11 @@
       "title": "Notes de simulation",
       "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
       "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif.",
+      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu : le total est incomplet. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingHourlyRate": "{{serviceName}} n'a aucun tarif horaire en {{currencyCode}} : ses heures sont donc exclues. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingUsageRate": "{{serviceName}} n'a aucun tarif d'utilisation en {{currencyCode}} : son activité est donc exclue. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingProductPrice": "{{serviceName}} n'a aucun prix de produit en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingLicensePrice": "{{serviceName}} n'a aucun prix de licence en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {
@@ -2743,8 +2732,8 @@
     "runBar": {
       "blocked": "Simulation impossible",
       "compareToggle": "Afficher les écarts par rapport au contrat actuel",
-      "horizonOption": "{{count}} périodes de facturation du client",
-      "lastRun": "Simulation à jour · {{count}} périodes de facturation du client",
+      "horizonOption": "{{count}} périodes de facturation",
+      "lastRun": "Simulation à jour · {{count}} périodes de facturation",
       "neverRun": "Pas encore simulé",
       "simulate": "Simuler",
       "simulating": "Simulation en cours…",
@@ -2754,16 +2743,16 @@
       "updateSimulation": "Actualiser la simulation"
     },
     "scenario": {
-      "addAdjustment": "+ ajouter un ajustement",
+      "addAdjustment": "Ajouter un ajustement",
       "addBucket": "Ajouter des heures incluses",
       "addCatalogService": "Ajouter un service du catalogue",
-      "addCatalogServiceOption": "+ Ajouter un service du catalogue…",
-      "addDiscount": "+ ajouter une remise",
+      "addCatalogServiceOption": "Ajouter un service du catalogue…",
+      "addDiscount": "Ajouter une remise",
       "addIncludedHours": "Ajouter des heures incluses",
       "addIncludedUnits": "Ajouter des unités incluses",
       "addLine": "Ajouter une ligne",
-      "addSchedule": "+ ajouter un barème",
-      "addTier": "+ ajouter un palier",
+      "addSchedule": "Ajouter un barème",
+      "addTier": "Ajouter un palier",
       "adjustments": "Ajustements",
       "advancedChanges": "Modifications avancées du contrat",
       "advancedSummary": "{{schedules}} barèmes · {{discounts}} remises · {{adjustments}} ajustements",
@@ -2840,12 +2829,7 @@
       "overageRate": "Tarif de dépassement",
       "overtime": "heures supplémentaires",
       "placeholders": {
-        "fromServiceTerms": "d'après les services",
-        "minimum": "minimum",
-        "minimumMinutes": "minutes minimales",
-        "overtimeRate": "taux heures supp. par heure",
-        "roundMinutes": "arrondi en minutes",
-        "thresholdHours": "heures du seuil"
+        "fromServiceTerms": "d'après les services"
       },
       "pricingSchedules": "Barèmes de prix",
       "productUnitPrice": "Prix unitaire",
@@ -3011,7 +2995,8 @@
       "invalidTemplateCurrency": "« {{currency}} » n’est pas un code de devise ISO 4217 valide",
       "templateCurrencyHasPriceSet": "Ce modèle possède déjà une grille de prix en {{currency}}. Supprimez-la avant de faire de {{currency}} la devise de base.",
       "standingTerms": "Ce brouillon contient des conditions de remise récurrentes. Modifiez les onglets Lignes et Remises pour les conserver.",
-      "renewalDraftNotResumable": "Ce brouillon de renouvellement a été copié depuis le contrat renouvelé ; l’assistant de configuration ne peut pas le modifier sans reconstruire ses lignes de contrat. Vérifiez-le et activez-le depuis la page du contrat."
+      "renewalDraftNotResumable": "Ce brouillon de renouvellement a été copié depuis le contrat renouvelé ; l’assistant de configuration ne peut pas le modifier sans reconstruire ses lignes de contrat. Vérifiez-le et activez-le depuis la page du contrat.",
+      "templateDraftLineRemoved": "Une ligne de contrat a été retirée de ce brouillon. L’assistant de configuration reconstruit le brouillon à partir de son modèle de contrat et ajouterait de nouveau cette ligne. Vérifiez le brouillon et activez-le depuis la page du contrat."
     },
     "pricingSchedule": {
       "endAfterEffective": "La date de fin doit être postérieure à la date d’effet",
@@ -3069,9 +3054,9 @@
       "advance": "Facturée par avance selon le rythme du contrat : la première facture est disponible à partir du {{date}}, la date de début du contrat."
     },
     "client": {
-      "arrears": "Facturée à terme échu selon le calendrier de facturation du client : la première facture sera disponible le {{date}}, à la fin de la période de facturation du client qui contient la date de début.",
-      "arrearsPartial": "Facturée à terme échu selon le calendrier de facturation du client : la première facture sera disponible le {{date}}, à la fin de la période de facturation du client qui contient la date de début ({{cycleStart}} – {{cycleEnd}}). La date de début tombant en cours de période, la première facture ne couvre que {{periodStart}} – {{periodEnd}}.",
-      "advance": "Facturée par avance selon le calendrier de facturation du client : la première facture est disponible à partir du {{date}}, le début de la période de facturation du client qui contient la date de début du contrat."
+      "arrears": "Facturée à terme échu selon le calendrier de facturation du client : la première facture sera disponible le {{date}}, à la fin de la période de facturation qui contient la date de début.",
+      "arrearsPartial": "Facturée à terme échu selon le calendrier de facturation du client : la première facture sera disponible le {{date}}, à la fin de la période de facturation qui contient la date de début ({{cycleStart}} – {{cycleEnd}}). La date de début tombant en cours de période, la première facture ne couvre que {{periodStart}} – {{periodEnd}}.",
+      "advance": "Facturée par avance selon le calendrier de facturation du client : la première facture est disponible à partir du {{date}}, le début de la période de facturation qui contient la date de début du contrat."
     }
   },
   "wizardCreated": {
@@ -3292,7 +3277,7 @@
     "serviceItem": "Service {{index}}",
     "overageRate": "Taux horaire",
     "removeService": "Supprimer le service",
-    "addService": "Ajouter un service à cette ligne",
+    "addService": "Ajouter un service",
     "addLine": "Ajouter une ligne de bloc prépayé",
     "validation": {
       "invalidBlock": "Renseignez la taille, le prix et les déclencheurs de chaque ligne de bloc prépayé avant de terminer.",
@@ -3315,21 +3300,21 @@
     "unknownCycle": "le calendrier de facturation client",
     "cycleUnavailable": "Le calendrier de facturation de ce client n’a pas pu être lu ; les lignes qui le suivent ne peuvent donc pas être enregistrées ici. Un accès en lecture à la facturation de ce client est nécessaire : demandez-le à un administrateur, puis réessayez.",
     "clientUnassigned": "Cette ligne suit le calendrier de facturation client, mais aucun client n’est encore affecté à ce contrat ; il n’y a donc aucun calendrier sur lequel facturer. Affectez un client ou réglez « Propriétaire de la cadence » sur « Anniversaire du contrat » pour choisir une fréquence de facturation pour cette ligne.",
-    "perClientPeriodWithCycle": "par période de facturation client ({{cycle}})",
-    "perClientPeriod": "par période de facturation client",
-    "billedPerClientPeriod": "Facturé une fois par période de facturation client ({{cycle}}).",
-    "confirmOnlyOption": "Confirmez le tarif par période client pour retirer cet indicateur.",
+    "perClientPeriodWithCycle": "par période de facturation ({{cycle}})",
+    "perClientPeriod": "par période de facturation",
+    "billedPerClientPeriod": "Facturé une fois par période de facturation ({{cycle}}).",
+    "confirmOnlyOption": "Confirmez le tarif par période de facturation pour retirer cet indicateur.",
     "contractCadenceLockedByHistory": "Cette ligne a déjà été facturée ; elle ne peut donc pas passer au calendrier propre du contrat, car cela modifierait la facturation de ses périodes futures.",
-    "confirmPerClientPeriod": "Confirmer que le tarif s'applique par période de facturation client ({{cycle}})",
+    "confirmPerClientPeriod": "Confirmer que le tarif s'applique par période de facturation ({{cycle}})",
     "intent": {
-      "choiceRequired": "Cette ligne est facturée selon le calendrier de facturation du client ({{cycle}}) ; son tarif est donc facturé une fois par période {{cycle}} et une fréquence {{frequency}} serait ignorée. Tarifez la ligne par période {{cycle}} ou basculez-la sur le calendrier propre au contrat pour facturer {{frequency}}.",
-      "unsupported": "Une fréquence {{frequency}} ne peut pas être facturée ici : le calendrier de facturation du client est {{cycle}} et le calendrier propre au contrat ne prend en charge que {{supported}}. Tarifez la ligne par période {{cycle}} ou modifiez le calendrier de facturation du client."
+      "choiceRequired": "Le cycle de facturation de cette ligne est {{cycle}} ; son tarif est donc facturé une fois par période {{cycle}} et une fréquence {{frequency}} serait ignorée. Tarifez la ligne par période {{cycle}} ou basculez-la sur le calendrier propre au contrat pour facturer {{frequency}}.",
+      "unsupported": "Une fréquence {{frequency}} ne peut pas être facturée ici : le cycle de facturation de cette ligne est {{cycle}} et le calendrier propre au contrat ne prend en charge que {{supported}}. Tarifez la ligne par période {{cycle}} ou modifiez ce cycle de facturation."
     },
     "contractCadenceFrequencyHint": "La ligne est facturée selon le calendrier propre au contrat à cette fréquence.",
-    "draftFrequencyPrompt": "Ce brouillon a été enregistré avec des lignes {{frequency}}, mais {{client}} facture {{cycle}}. Choisissez ce que ces lignes facturent avant de terminer.",
+    "draftFrequencyPrompt": "Ce brouillon a été enregistré avec des lignes {{frequency}}, mais pour {{client}} ces lignes suivent désormais le cycle {{cycle}}. Choisissez ce que ces lignes facturent avant de terminer.",
     "draftFollowClientSchedule": "Facturer chaque période {{cycle}} selon le calendrier de facturation du client",
     "draftKeepOwnFrequency": "Conserver la facturation {{frequency}} selon le calendrier propre au contrat",
-    "draftFrequencyUnanswered": "Choisissez ce que les lignes {{frequency}} facturent sur le calendrier de facturation du client ({{cycle}}).",
+    "draftFrequencyUnanswered": "Choisissez ce que les lignes {{frequency}} facturent sur le cycle de facturation ({{cycle}}).",
     "draftClientFallback": "ce client",
     "followsClientScheduleUnknownCycle": "Les lignes suivent le calendrier de facturation du client.",
     "selectFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
@@ -3338,7 +3323,9 @@
     "contractCadenceNotSchedulable": "Le calendrier propre au contrat ne peut pas facturer {{frequency}} ; il ne prend en charge que {{supported}}. Choisissez une fréquence prise en charge pour cette ligne.",
     "contractCadenceLinesBill": "Les lignes sont facturées {{frequency}} selon le calendrier propre au contrat.",
     "contractCadenceLinesMixed": "Les lignes sont facturées selon leurs propres calendriers, définis sur chaque ligne.",
-    "pointerContractLineFrequency": "Pour le modifier, ouvrez l'onglet Lignes de contrat et réglez la fréquence sur la ligne."
+    "pointerContractLineFrequency": "Pour le modifier, ouvrez l'onglet Lignes de contrat et réglez la fréquence sur la ligne.",
+    "followsBillingProfile": "Les lignes suivent le cycle de facturation de leur profil de facturation ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Les lignes suivent les cycles de facturation de leurs profils de facturation, indiqués sur chaque ligne."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturer le forfait de {{rate}} {{frequency}} selon le calendrier propre au contrat",

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition, IService, IServiceCategory } from '@alga-psa/types';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -63,10 +64,11 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.serviceName', { defaultValue: 'Service name' }),
             dataIndex: 'service_name',
+            kind: 'name',
             render: (value, record) => {
                 if (editingId === record.service_id) {
                     return (
-                        <div className="w-full max-w-md">
+                        <div className="w-full">
                             <Input
                                 value={editingName}
                                 onChange={(e) => setEditingName(e.target.value)}
@@ -82,6 +84,8 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.defaultRate', { defaultValue: 'Default rate' }),
             dataIndex: 'default_rate',
+            kind: 'number',
+            keep: 1,
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))]">
                     {money(Math.round(Number(value) * 100))}
@@ -91,6 +95,8 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.unitOfMeasure', { defaultValue: 'Unit of measure' }),
             dataIndex: 'unit_of_measure',
+            kind: 'text',
+            keep: 3,
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))] capitalize">
                     {value}
@@ -100,6 +106,8 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.category', { defaultValue: 'Category' }),
             dataIndex: 'category_id',
+            kind: 'text',
+            keep: 2,
             render: (value, record) => (
                 <span className="text-[rgb(var(--color-text-700))]">
                     {serviceCategories.find(cat => cat.category_id === value)?.category_name}
@@ -109,9 +117,10 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.actions', { defaultValue: 'Actions' }),
             dataIndex: 'service_id',
-            width: '10%',
+            kind: 'actions',
+            keep: 'always',
             render: (value, record) => (
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-toolbar">
                     {editingId === record.service_id ? (
                         <>
                             <Button
@@ -164,19 +173,18 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
     ];
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between mb-6">
+        <div className="space-y-field">
+            <div className="flex items-center justify-between mb-head">
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {t('serviceCatalog.title', { defaultValue: 'Service catalog' })}
                 </h3>
-                <Button
+                <CreateButton
                     id="add-new-service-button"
                     onClick={onAdd}
                     size="sm"
                     className="bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))]"
-                >
-                    {t('serviceCatalog.addNewService', { defaultValue: 'Add new service' })}
-                </Button>
+                    label={t('serviceCatalog.addNewService', { defaultValue: 'New service' })}
+                />
             </div>
             <div className="rounded-lg border border-[rgb(var(--color-border-200))]">
                 <DataTable

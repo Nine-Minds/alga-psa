@@ -180,13 +180,13 @@ export default function MspLoginForm({
   return (
     <>
     <form 
-      className="mt-8 space-y-6" 
+      className="mt-block space-y-field" 
       onSubmit={handleSubmit}
       method="POST"
       {...withDataAutomationId({ id: 'msp-login-form' })}
     >
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="msp-email-field">{t('signIn.form.emailLabel', 'Email')}</Label>
           <Input
             type="email"
@@ -204,7 +204,7 @@ export default function MspLoginForm({
             autoComplete="email"
           />
         </div>
-        <div className="space-y-2 relative">
+        <div className="space-y-label relative">
           <Label htmlFor="msp-password-field">{t('signIn.form.passwordLabel', 'Password')}</Label>
           <div className="relative">
             <Input
@@ -259,7 +259,7 @@ export default function MspLoginForm({
               )}
             </p>
             {linksRequested ? (
-              <p className="mt-2" id="msp-send-org-links-confirmation" role="status">
+              <p className="mt-fact" id="msp-send-org-links-confirmation" role="status">
                 {linksRetryAfterMinutes !== null
                   ? t('signIn.tenantRequired.rateLimited', {
                       count: linksRetryAfterMinutes,
@@ -277,7 +277,7 @@ export default function MspLoginForm({
               id="msp-send-org-links-button"
               variant="outline"
               size="sm"
-              className="mt-2"
+              className="mt-head"
               disabled={linksRequested || isSendingLinks || !email}
               onClick={handleSendOrgLinks}
             >
@@ -296,7 +296,7 @@ export default function MspLoginForm({
         />
       )}
 
-        <div className="text-sm text-right space-y-1">
+        <div className="text-sm text-right space-y-fact">
           <div>
             <Link href={tenantSlug ? `/auth/msp/forgot-password?tenant=${encodeURIComponent(tenantSlug)}` : '/auth/msp/forgot-password'}
             className="font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-400))]"

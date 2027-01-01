@@ -29,13 +29,17 @@ import {
   createFixedPlanAssignment,
   createTestService,
   setupClientTaxConfiguration,
+  addServiceToFixedPlan,
 } from "@main-test-utils/billingTestHelpers";
 import { createTicket as createBillingTestTicket } from "@main-test-utils/billingProfileTestHelpers";
+import { createClient as createBillingTestClient } from "@main-test-utils/testDataFactory";
 import {
   simulateContractScenario,
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
+import { createClientContractFromWizard } from "@alga-psa/billing/actions/contractWizardActions";
 import { updateLineOwnedPool } from "@ee/lib/billing/simulator/scenarioPools";
 import { loadRecentAverageAssumptions, loadReplayAssumptions } from "@ee/lib/billing/simulator/activityAssumptions";
 import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
@@ -88,6 +92,26 @@ vi.mock("@alga-psa/auth", async (importOriginal) => {
         ),
   };
 });
+// The wizard imports withAuth from the subpath; run it as the test user.
+vi.mock("@alga-psa/auth/withAuth", async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import("@alga-psa/auth/withAuth")),
+  withAuth:
+    (handler: (...args: unknown[]) => unknown) =>
+    async (...args: unknown[]) => {
+      const { runWithTenant } = await import("@alga-psa/db");
+      return runWithTenant(authenticatedTenant, async () =>
+        handler(
+          { user_id: authenticatedUser, user_type: "internal", tenant: authenticatedTenant },
+          { tenant: authenticatedTenant },
+          ...args,
+        ),
+      );
+    },
+}));
+// A factory lets TestContext point the wizard's createTenantKnex at the test transaction.
+vi.mock("@alga-psa/db", async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import("@alga-psa/db")),
+}));
 vi.mock("@alga-psa/auth/rbac", async (importOriginal) => ({
   ...((await importOriginal()) as typeof import("@alga-psa/auth/rbac")),
   hasPermission: vi.fn().mockResolvedValue(true),
@@ -401,6 +425,72 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(engine.filter((line) => line.kind === "fixed")).toHaveLength(1);
     expect(simulator).toEqual(engine);
   }, 120_000);
+
+  it("saved unit-pricing revisions bill the same as the engine, period by period", async () => {
+    const contract = await seedParityContract(context, {
+      hourlyMinutes: [150],
+      secondPeriodHourlyMinutes: [150],
+      usageQuantities: [3],
+    });
+    const configFor = async (contractLineId: string) =>
+      context
+        .db("contract_line_service_configuration")
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+        .first("contract_line_id", "service_id", "config_id");
+    const lineOf = async (name: string) => {
+      const line = contract.scenario.lines.find((candidate) => candidate.contract_line_name === name);
+      if (!line) throw new Error(`no scenario line ${name}`);
+      return configFor(line.key);
+    };
+    const seat = await lineOf("Managed support");
+    const appliance = await lineOf("Managed appliance");
+    const license = await lineOf("Security license");
+    await context
+      .db("contract_line_service_fixed_config")
+      .where({ tenant: context.tenantId, config_id: seat.config_id })
+      .update({ pricing_basis: "unit", base_rate: 100, base_rate_basis: "per_unit" });
+    const revision = (
+      target: { contract_line_id: string; service_id: string; config_id: string },
+      effective: string,
+      quantity: number,
+      rate: number | null,
+    ) => ({
+      tenant: context.tenantId,
+      ...target,
+      effective_period_start: effective,
+      quantity,
+      unit_rate_cents: rate,
+      price_policy: rate === null ? "catalog" : "override",
+    });
+    await context.db("contract_line_unit_pricing_revisions").insert([
+      revision(seat, "2025-01-15", 2, 7_500),
+      revision(seat, "2025-02-15", 5, 8_000),
+      revision(appliance, "2025-02-15", 4, 3_000),
+      revision(license, "2025-01-15", 7, null),
+    ]);
+    const revised = {
+      ...contract,
+      scenario: await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: contract.contractId,
+        clientContractId: contract.clientContractId,
+      }),
+    };
+
+    for (const period of ["first", "second"] as const) {
+      const { engine, simulator } = await compare(
+        context,
+        revised,
+        { hourlyHours: 2.5 },
+        { period, kinds: ["fixed", "product", "license"] },
+      );
+      expect(simulator).toEqual(engine);
+      const nets = engine.map((line) => line.net).sort((a, b) => a - b);
+      // license 7 x 10.00 (catalog), appliance, seats
+      expect(nets).toEqual(
+        period === "first" ? [5_000, 7_000, 15_000] : [7_000, 12_000, 40_000],
+      );
+    }
+  }, 240_000);
 
   it("an active contract pricing schedule overrides the fixed rate identically", async () => {
     const contract = await seedParityContract(context, {
@@ -1112,6 +1202,366 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     );
     expect(await live()).toEqual([]);
   }, 180_000);
+
+  // ---------------------------------------------------------------------------
+  // Dates that fall mid-period (alga-2026-0003925).
+
+  it.each(
+    (["client", "contract"] as const).flatMap((cadence) =>
+      [true, false].flatMap((prorate) =>
+        (["advance", "arrears"] as const).map((timing) => ({ cadence, prorate, timing })),
+      ),
+    ),
+  )(
+    "mid-month start, $cadence cadence, proration $prorate, $timing: every way of opening matches the invoice",
+    async ({ cadence, prorate, timing }) => {
+      const contract = await seedDatedContract(context, { cadence, prorate, timing });
+      const invoice = await billFirstWindow(context, contract);
+      expect(netsOf(invoice.lines)).toEqual(
+        cadence === "client" && prorate ? [3_336, 6_667] : [5_002, 10_000],
+      );
+      for (const params of openings(context, contract)) {
+        expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+      }
+    },
+    180_000,
+  );
+
+  it("per-unit, licence and mixed bundle lines prorate a mid-month start like the invoice", async () => {
+    const contract = await seedDatedContract(context, { members: ["perUnit", "licence", "mixed"] });
+    const invoice = await billFirstWindow(context, contract);
+    // 20 of November's 30 days: 3 x 10.00, 3 x 10.00, and the 100.00 bundle plus its 2 x 10.00 seats.
+    expect(netsOf(invoice.lines).reduce((sum, net) => sum + net, 0)).toBeLessThan(18_000);
+    for (const params of openings(context, contract)) {
+      expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+    }
+  }, 180_000);
+
+  it.each([
+    { timing: "advance" as const, prorate: true, window: "2026-01-01" },
+    { timing: "advance" as const, prorate: false, window: "2026-01-01" },
+    { timing: "arrears" as const, prorate: true, window: "2026-01-01" },
+    { timing: "arrears" as const, prorate: false, window: "2026-01-01" },
+  ])(
+    "contract ending mid-period, $timing, proration $prorate, matches the invoice",
+    async ({ timing, prorate, window }) => {
+      const contract = await seedDatedContract(context, {
+        timing,
+        prorate,
+        contractStart: "2025-11-01",
+        contractEnd: "2026-01-15",
+      });
+      const invoice = await billWindow(context, contract, window);
+      // Billing cuts an ended advance line even with proration off.
+      // (The arrears window here is December's full period.)
+      if (timing === "advance") {
+        expect(Math.max(...netsOf(invoice.lines))).toBeLessThan(10_000);
+      }
+      for (const params of openings(context, contract)) {
+        expect(await simulatedDated(context, params, window, "2025-11-01")).toEqual(invoice.lines);
+      }
+    },
+    240_000,
+  );
+
+  // Real billing loads a contract's lines only while its end date reaches the
+  // invoice window, so an arrears contract's last part-period is never invoiced.
+  // The simulator shows it. If billing starts invoicing it, make this a parity test.
+  it("an arrears contract's final part-period: the simulator prorates it, real billing refuses it", async () => {
+    const contract = await seedDatedContract(context, {
+      timing: "arrears",
+      contractStart: "2025-11-01",
+      contractEnd: "2026-01-15",
+    });
+    await expect(billWindow(context, contract, "2026-02-01")).rejects.toThrow("No active contract lines");
+    for (const params of openings(context, contract)) {
+      // 15 of January's 31 days.
+      expect(netsOf(await simulatedDated(context, params, "2026-02-01"))).toEqual([2_422, 4_839]);
+    }
+  }, 180_000);
+
+  it("a line start and a line end inside the period match the invoice, with the end day excluded", async () => {
+    const contract = await seedDatedContract(context, {
+      contractStart: "2025-11-01",
+      members: ["fixed", "fixed"],
+      lineDates: [{ end_date: "2025-11-21" }, { start_date: "2025-11-21" }],
+    });
+    const invoice = await billFirstWindow(context, contract);
+    // 20 days then 10 days of a 30-day month: the 21st is billed once.
+    expect(netsOf(invoice.lines)).toEqual([3_333, 6_667]);
+    for (const params of openings(context, contract)) {
+      expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+    }
+  }, 180_000);
+
+  it("a line starting after its mid-month contract matches the invoice", async () => {
+    const contract = await seedDatedContract(context, {
+      lineDates: [{ start_date: "2025-11-21" }, { start_date: "2025-11-21" }],
+    });
+    const invoice = await billFirstWindow(context, contract);
+    expect(netsOf(invoice.lines)).toEqual([1_668, 3_333]);
+    for (const params of openings(context, contract)) {
+      expect(await simulatedDated(context, params, invoice.windowStart)).toEqual(invoice.lines);
+    }
+  }, 180_000);
+
+  it("picks the active assignment over an ended one, and never another client's", async () => {
+    const contract = await seedDatedContract(context, {});
+    const otherClientId = await createBillingTestClient(context.db, context.tenantId, "Other client");
+    const emptyClientId = await createBillingTestClient(context.db, context.tenantId, "Unassigned client");
+    const assign = (clientId: string, start: string, isActive: boolean) =>
+      context.db("client_contracts").insert({
+        tenant: context.tenantId,
+        client_contract_id: uuidv4(),
+        client_id: clientId,
+        contract_id: contract.contractId,
+        start_date: start,
+        end_date: isActive ? null : "2025-11-30",
+        is_active: isActive,
+      });
+    // Starts later than the active one, so only "active first" rejects it.
+    await assign(context.clientId, "2025-11-25", false);
+    await assign(otherClientId, "2025-11-28", true);
+    const startFor = async (clientId: string | null) =>
+      (await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: contract.contractId,
+        clientContractId: null,
+        clientId,
+      })).contract_start_date;
+
+    expect(await startFor(null)).toBe("2025-11-11T00:00:00Z");
+    expect(await startFor(context.clientId)).toBe("2025-11-11T00:00:00Z");
+    expect(await startFor(otherClientId)).toBe("2025-11-28T00:00:00Z");
+    expect(await startFor(emptyClientId)).toBeNull();
+
+    // Without an assignment the scenario stays hypothetical: full period, no line dates.
+    for (const params of [
+      { contractId: contract.contractId, clientContractId: null, clientId: emptyClientId },
+      { contractId: contract.contractId, clientContractId: null, forceProfile: true },
+    ]) {
+      expect(netsOf(await simulatedDated(context, params, "2025-11-01"))).toEqual([5_002, 10_000]);
+    }
+
+    // Nor does an unassigned client pick up another client's assignment discount.
+    const discountId = uuidv4();
+    await context.db("discounts").insert({
+      tenant: context.tenantId,
+      discount_id: discountId,
+      discount_name: "Other client's discount",
+      discount_type: "percentage",
+      value: 0.1,
+      start_date: "2025-11-01",
+      is_active: true,
+    });
+    await context.db("contract_discount_assignments").insert({
+      tenant: context.tenantId,
+      assignment_id: uuidv4(),
+      client_contract_id: contract.clientContractId,
+      discount_id: discountId,
+    });
+    const discountsFor = async (clientId: string) =>
+      (await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: contract.contractId,
+        clientContractId: null,
+        clientId,
+      })).discounts;
+    expect(await discountsFor(context.clientId)).toHaveLength(1);
+    expect(await discountsFor(emptyClientId)).toEqual([]);
+  }, 180_000);
+
+  it("assignment discounts and unit-pricing revisions are the same with and without the assignment id", async () => {
+    const contract = await seedDatedContract(context, { members: ["perUnit"] });
+    const config = await context
+      .db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId, contract_line_id: contract.lineIds[0] })
+      .first("contract_line_id", "service_id", "config_id");
+    await context.db("contract_assignment_unit_pricing_revisions").insert({
+      tenant: context.tenantId,
+      client_contract_id: contract.clientContractId,
+      ...config,
+      effective_period_start: "2025-11-11",
+      quantity: 6,
+      unit_rate_cents: 2_000,
+      price_policy: "override",
+    });
+    const discountId = uuidv4();
+    await context.db("discounts").insert({
+      tenant: context.tenantId,
+      discount_id: discountId,
+      discount_name: "Assignment discount",
+      discount_type: "percentage",
+      value: 0.1,
+      start_date: "2025-11-01",
+      end_date: null,
+      is_active: true,
+    });
+    await context.db("contract_discount_assignments").insert({
+      tenant: context.tenantId,
+      assignment_id: uuidv4(),
+      client_contract_id: contract.clientContractId,
+      discount_id: discountId,
+    });
+    const invoice = await billFirstWindow(context, contract);
+    const [withId, ...others] = openings(context, contract);
+    const snapshot = async (params: SnapshotParams) => {
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, params);
+      return { discounts: scenario.discounts, pricing: scenario.lines[0].services[0].unit_pricing };
+    };
+    const expected = await snapshot(withId);
+    expect(expected.discounts).toHaveLength(1);
+    expect(expected.pricing?.revisions).toHaveLength(1);
+    const invoices = await context
+      .db("invoices")
+      .where({ tenant: context.tenantId, client_id: context.clientId });
+    expect(invoices).toHaveLength(1);
+    const stored = await context
+      .db("invoice_charges")
+      .where({ tenant: context.tenantId, invoice_id: invoices[0].invoice_id });
+    const invoiced = stored.reduce((sum, charge) => sum + Number(charge.net_amount), 0);
+    // 6 seats x 20.00 over 20 of 30 days, less the 10% discount.
+    expect(invoiced).toBe(7_200);
+    for (const params of openings(context, contract)) {
+      const lines = await simulatedDated(context, params, invoice.windowStart);
+      expect(netsOf(lines).reduce((sum, net) => sum + net, 0)).toBe(invoiced);
+    }
+    for (const params of others) expect(await snapshot(params)).toEqual(expected);
+  }, 180_000);
+
+  // ---------------------------------------------------------------------------
+  // Usage rates.
+
+  it.each([
+    { name: "stored in both fields", custom: 500, base: 500, row: null, tiered: false, net: 2_000 },
+    { name: "only in base_rate", custom: null, base: 500, row: null, tiered: false, net: 800 },
+    { name: "only on the service row", custom: null, base: null, row: 500, tiered: false, net: 800 },
+    { name: "stored as 0", custom: 0, base: null, row: null, tiered: false, net: 800 },
+    { name: "cleared", custom: null, base: null, row: null, tiered: false, net: 800 },
+    { name: "under tiers", custom: 500, base: 500, row: null, tiered: true, net: 800 },
+  ])("a usage rate $name bills the same as the invoice", async (rates) => {
+    const contract = await seedUsageRate(context, rates);
+    const { engine, simulator } = await compare(context, contract, {}, { kinds: ["usage"] });
+    expect(netsOf(engine)).toEqual([rates.net]);
+    expect(simulator).toEqual(engine);
+  }, 180_000);
+
+  it.each([
+    { edit: 900, net: 3_600 },
+    { edit: 0, net: 800 },
+    { edit: null, net: 800 },
+  ])("a simulator usage edit to $edit matches the invoice after saving that rate", async ({ edit, net }) => {
+    const contract = await seedUsageRate(context, { custom: 500, base: 500, row: null, tiered: false });
+    const edited = structuredClone(contract.scenario);
+    const line = edited.lines.find((candidate) => candidate.key === contract.usageLineId)!;
+    applyScenarioUsageRate(line.services[0], edit);
+    await context
+      .db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId, contract_line_id: contract.usageLineId })
+      .update({ custom_rate: edit });
+    const { engine, simulator } = await compare(context, { ...contract, scenario: edited }, {}, { kinds: ["usage"] });
+    expect(netsOf(engine)).toEqual([net]);
+    expect(simulator).toEqual(engine);
+  }, 180_000);
+
+  it.each([
+    // The same total the simulator gave before usage rates were read from the configuration.
+    { name: "rate in base_rate", base: 500, custom: null, net: 2_000 },
+    // Contract creation prefers base_rate over the member's custom rate.
+    { name: "rate only as a custom rate", base: null, custom: 700, net: 2_800 },
+    { name: "both rates, differing", base: 500, custom: 700, net: 2_000 },
+    { name: "no rate", base: null, custom: null, net: 800 },
+  ])("a usage template with its $name simulates what a contract created from it bills", async (rates) => {
+    await setupClientTaxConfiguration(context);
+    const taxRateId = (await context.db("tax_rates").where({ tenant: context.tenantId }).first("tax_rate_id")).tax_rate_id;
+    const serviceId = await pricedService(context, "Template storage", "usage", 200, taxRateId, "GB");
+    const templateId = uuidv4();
+    const templateLineId = uuidv4();
+    const configId = uuidv4();
+    const row = { tenant: context.tenantId };
+    await context.db("contract_templates").insert({
+      ...row,
+      template_id: templateId,
+      template_name: "Usage template",
+      default_billing_frequency: "monthly",
+      currency_code: "USD",
+      template_status: "published",
+    });
+    await context.db("contract_template_lines").insert({
+      ...row,
+      template_line_id: templateLineId,
+      template_id: templateId,
+      template_line_name: "Usage",
+      billing_frequency: "monthly",
+      line_type: "Usage",
+      billing_timing: "arrears",
+      cadence_owner: "contract",
+    });
+    await context.db("contract_template_line_services").insert({
+      ...row, template_line_id: templateLineId, service_id: serviceId, quantity: 1, custom_rate: null,
+    });
+    await context.db("contract_template_line_service_configuration").insert({
+      ...row, config_id: configId, template_line_id: templateLineId, service_id: serviceId,
+      configuration_type: "Usage", custom_rate: rates.custom, quantity: 1,
+    });
+    await context.db("contract_template_line_service_usage_config").insert({
+      ...row, config_id: configId, unit_of_measure: "GB", enable_tiered_pricing: false, base_rate: rates.base,
+    });
+
+    const usageNets = async (params: SnapshotParams, lineId: (scenario: ContractScenario) => string) => {
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, params);
+      for (const line of scenario.lines) line.cadence_owner = "contract";
+      scenario.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 3 };
+      scenario.assumptions[assumptionKey(lineId(scenario), serviceId)] = { flat: 4 };
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      return result.periods[1].lines.map((line) => line.net_amount);
+    };
+    expect(
+      await usageNets({ contractId: templateId, clientContractId: null }, () => templateLineId),
+    ).toEqual([rates.net]);
+
+    const created = (await createClientContractFromWizard({
+      contract_name: "Created from usage template",
+      client_id: context.clientId,
+      start_date: "2025-01-15",
+      billing_frequency: "monthly",
+      currency_code: "USD",
+      fixed_services: [],
+      hourly_services: [],
+      usage_services: [],
+      enable_proration: false,
+      template_id: templateId,
+      template_lines: [],
+    })) as { contract_id: string; contract_line_ids: string[] };
+    expect(created.contract_id).toBeDefined();
+    const [contractLineId] = created.contract_line_ids;
+    await seedActivity(context, {
+      hourlyLineId: contractLineId,
+      hourlyServiceId: serviceId,
+      hourlyMinutes: [],
+      usageLineId: contractLineId,
+      usageServiceId: serviceId,
+      usageQuantities: [4],
+    });
+    await context.db.transaction((trx) =>
+      materializeContractCadenceServicePeriodsForContract(trx, {
+        tenant: context.tenantId,
+        contractId: created.contract_id,
+        sourceRunPrefix: "template-usage",
+      }),
+    );
+    const invoice = await billSelections(context, [
+      buildContractCadenceDueSelectionInput({
+        clientId: context.clientId,
+        contractId: created.contract_id,
+        contractLineId,
+        windowStart: `${WINDOW_START}T00:00:00Z`,
+        windowEnd: `${WINDOW_END}T00:00:00Z`,
+      }),
+    ]);
+    expect(netsOf(invoice)).toEqual([rates.net]);
+    expect(
+      await usageNets({ contractId: created.contract_id, clientContractId: null }, () => contractLineId),
+    ).toEqual([rates.net]);
+  }, 180_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1194,6 +1644,26 @@ async function runEngineDryRun(
   contract: ParityContract,
   window: { start: string; end: string } = { start: WINDOW_START, end: WINDOW_END },
 ): Promise<ParityLine[]> {
+  return billSelections(
+    context,
+    contract.scenario.lines.map((line) =>
+      buildContractCadenceDueSelectionInput({
+        clientId: context.clientId,
+        contractId: contract.contractId,
+        contractLineId: line.origin_contract_line_id ?? line.key,
+        windowStart: `${window.start}T00:00:00Z`,
+        windowEnd: `${window.end}T00:00:00Z`,
+      }),
+    ),
+  );
+}
+
+async function billSelections(
+  context: TestContext,
+  normalizedSelectorInputs: Parameters<
+    typeof generateInvoiceForNormalizedSelectionInputs
+  >[0]["normalizedSelectorInputs"],
+): Promise<ParityLine[]> {
   const captured: any[] = [];
   const original = BillingEngine.prototype.calculateBillingForExecutionWindow;
   const spy = vi
@@ -1212,15 +1682,7 @@ async function runEngineDryRun(
       } as never,
       tenant: context.tenantId,
       knex: context.db,
-      normalizedSelectorInputs: contract.scenario.lines.map((line) =>
-        buildContractCadenceDueSelectionInput({
-          clientId: context.clientId,
-          contractId: contract.contractId,
-          contractLineId: line.origin_contract_line_id ?? line.key,
-          windowStart: `${window.start}T00:00:00Z`,
-          windowEnd: `${window.end}T00:00:00Z`,
-        }),
-      ),
+      normalizedSelectorInputs,
     });
   } finally {
     spy.mockRestore();
@@ -2220,3 +2682,236 @@ async function simulatedPeriods(
   return simulated.periods;
 }
 
+
+// ---------------------------------------------------------------------------
+// Fixtures for dates that fall mid-period. The client is invoiced monthly on the
+// 1st; service periods come from the production helpers.
+
+type SnapshotParams = Parameters<typeof snapshotContractToScenario>[2];
+
+type DatedMember = "fixed" | "product" | "licence" | "perUnit" | "mixed";
+
+interface DatedContract {
+  contractId: string;
+  clientContractId: string;
+  lineIds: string[];
+  cadence: "client" | "contract";
+  timing: "advance" | "arrears";
+}
+
+async function seedDatedContract(
+  context: TestContext,
+  options: {
+    cadence?: "client" | "contract";
+    timing?: "advance" | "arrears";
+    prorate?: boolean;
+    contractStart?: string;
+    contractEnd?: string;
+    members?: DatedMember[];
+    /** Line dates, in member order. */
+    lineDates?: Array<{ start_date?: string; end_date?: string }>;
+  },
+): Promise<DatedContract> {
+  const cadence = options.cadence ?? "client";
+  const timing = options.timing ?? "advance";
+  const taxRateId = await setupClientTaxConfiguration(context);
+  const contractId = uuidv4();
+  const clientContractId = uuidv4();
+  const common = {
+    contractId,
+    clientContractId,
+    clientId: context.clientId,
+    startDate: options.contractStart ?? "2025-11-11",
+    endDate: options.contractEnd ?? null,
+    billingFrequency: "monthly" as const,
+    billingTiming: timing,
+    cadenceOwner: cadence,
+    enableProration: options.prorate ?? true,
+  };
+  const tenant = context.tenantId;
+  const perUnit = async (lineId: string, serviceId: string) => {
+    const config = await context
+      .db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: lineId, service_id: serviceId })
+      .first("config_id");
+    await context
+      .db("contract_line_service_fixed_config")
+      .where({ tenant, config_id: config.config_id })
+      .update({ pricing_basis: "unit", base_rate: 1_000, base_rate_basis: "per_unit" });
+  };
+  const product = async (name: string, rate: number, isLicense: boolean) => {
+    const serviceId = await pricedService(context, name, "fixed", rate, taxRateId);
+    await context
+      .db("service_catalog")
+      .where({ tenant, service_id: serviceId })
+      .update({ item_kind: "product", is_license: isLicense });
+    return serviceId;
+  };
+  const add = async (serviceId: string, name: string, rate: number, quantity = 1) =>
+    (await createFixedPlanAssignment(context, serviceId, { ...common, planName: name, baseRateCents: rate, quantity }))
+      .contractLineId;
+
+  const lineIds: string[] = [];
+  for (const [index, member] of (options.members ?? ["fixed", "product"]).entries()) {
+    if (member === "product") {
+      lineIds.push(await add(await product(`Appliance ${index}`, 2_501, false), "Appliance", 2_501, 2));
+    } else if (member === "licence") {
+      lineIds.push(await add(await product(`Licence ${index}`, 1_000, true), "Licence", 1_000, 3));
+    } else {
+      const serviceId = await pricedService(context, `Support ${index}`, "fixed", 10_000, taxRateId);
+      const lineId = await add(serviceId, `Support ${index}`, 10_000, member === "perUnit" ? 3 : 1);
+      lineIds.push(lineId);
+      if (member === "perUnit") {
+        await perUnit(lineId, serviceId);
+        await context.db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ custom_rate: null });
+      }
+      if (member === "mixed") {
+        const seats = await pricedService(context, `Seats ${index}`, "fixed", 1_000, taxRateId);
+        await addServiceToFixedPlan(context, lineId, seats, { quantity: 2 });
+        await perUnit(lineId, seats);
+      }
+    }
+  }
+  for (const [index, dates] of (options.lineDates ?? []).entries()) {
+    await context.db("contract_lines").where({ tenant, contract_line_id: lineIds[index] }).update(dates);
+  }
+  await context.db.transaction((trx) =>
+    applyClientCadenceChange(trx, tenant, {
+      clientId: context.clientId,
+      billingCycle: "monthly",
+      anchor: { dayOfMonth: 1 },
+    }),
+  );
+  if (cadence === "contract") {
+    await context.db.transaction((trx) =>
+      materializeContractCadenceServicePeriodsForContract(trx, { tenant, contractId, sourceRunPrefix: "dated" }),
+    );
+  }
+  return { contractId, clientContractId, lineIds, cadence, timing };
+}
+
+async function servicePeriodRows(context: TestContext, contract: DatedContract) {
+  return context
+    .db("recurring_service_periods")
+    .where({ tenant: context.tenantId })
+    .whereIn("obligation_id", contract.lineIds)
+    .whereNotIn("lifecycle_state", ["superseded", "archived"])
+    .orderBy("invoice_window_start");
+}
+
+/** The real invoice for the window starting on `start`; `windowStart` is the simulator's. */
+async function billWindow(
+  context: TestContext,
+  contract: DatedContract,
+  start: string,
+): Promise<{ lines: ParityLine[]; windowStart: string }> {
+  const rows = (await servicePeriodRows(context, contract)).filter(
+    (row) => toDateOnly(row.invoice_window_start) === start,
+  );
+  if (rows.length === 0) throw new Error(`No service periods due in the window starting ${start}`);
+  const lines = await billSelections(
+    context,
+    rows.map((row) => {
+      const window = {
+        windowStart: `${start}T00:00:00Z`,
+        windowEnd: `${toDateOnly(row.invoice_window_end)}T00:00:00Z`,
+      };
+      return contract.cadence === "client"
+        ? buildClientCadenceDueSelectionInput({
+            clientId: context.clientId,
+            scheduleKey: row.schedule_key,
+            periodKey: row.period_key,
+            ...window,
+          })
+        : buildContractCadenceDueSelectionInput({
+            clientId: context.clientId,
+            contractId: contract.contractId,
+            contractLineId: row.obligation_id,
+            ...window,
+          });
+    }),
+  );
+  // The simulator groups contract-cadence charges into the client's monthly window.
+  return { lines, windowStart: `${start.slice(0, 7)}-01` };
+}
+
+async function billFirstWindow(context: TestContext, contract: DatedContract) {
+  const [first] = await servicePeriodRows(context, contract);
+  return billWindow(context, contract, toDateOnly(first.invoice_window_start));
+}
+
+/** With the assignment id, with only the client, and with only the contract. */
+function openings(context: TestContext, contract: DatedContract): SnapshotParams[] {
+  const { contractId, clientContractId } = contract;
+  return [
+    { contractId, clientContractId },
+    { contractId, clientContractId: null, clientId: context.clientId },
+    { contractId, clientContractId: null },
+  ];
+}
+
+async function simulatedDated(
+  context: TestContext,
+  params: SnapshotParams,
+  windowStart: string,
+  horizonStart = "2025-11-01",
+): Promise<ParityLine[]> {
+  const scenario = await snapshotContractToScenario(context.db, context.tenantId, params);
+  scenario.horizon = { start_date: `${horizonStart}T00:00:00Z`, period_count: 6 };
+  const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
+  const period = simulated.periods.find((candidate) => candidate.period_start.slice(0, 10) === windowStart);
+  if (!period) throw new Error(`No simulated window starting ${windowStart}`);
+  return period.lines
+    .map((line): ParityLine => {
+      const kind = normalizeKind(line.charge_type);
+      return {
+        kind,
+        serviceId: serviceIdFor(kind, line.service_id),
+        quantity: quantityFor(kind, Number(line.quantity ?? 0)),
+        net: line.net_amount,
+      };
+    })
+    .sort(compareLines);
+}
+
+function netsOf(lines: ParityLine[]): number[] {
+  return lines.map((line) => line.net).sort((a, b) => a - b);
+}
+
+/**
+ * The parity contract with its usage service's stored rates replaced: 4 units,
+ * 2.00 catalog price, and tiers of 2.00 only when `tiered`.
+ */
+async function seedUsageRate(
+  context: TestContext,
+  rates: { custom: number | null; base: number | null; row: number | null; tiered: boolean },
+): Promise<ParityContract> {
+  const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [4] });
+  const tenant = context.tenantId;
+  const config = await context
+    .db("contract_line_service_configuration")
+    .where({ tenant, contract_line_id: contract.usageLineId })
+    .first("config_id");
+  if (!rates.tiered) {
+    await context.db("contract_line_service_rate_tiers").where({ tenant, config_id: config.config_id }).delete();
+  }
+  await context
+    .db("contract_line_service_usage_config")
+    .where({ tenant, config_id: config.config_id })
+    .update({ enable_tiered_pricing: rates.tiered, base_rate: rates.base });
+  await context
+    .db("contract_line_service_configuration")
+    .where({ tenant, config_id: config.config_id })
+    .update({ custom_rate: rates.custom });
+  await context
+    .db("contract_line_services")
+    .where({ tenant, contract_line_id: contract.usageLineId })
+    .update({ custom_rate: rates.row });
+  return {
+    ...contract,
+    scenario: await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: contract.contractId,
+      clientContractId: contract.clientContractId,
+    }),
+  };
+}

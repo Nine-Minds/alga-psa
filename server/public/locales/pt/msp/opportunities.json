@@ -72,7 +72,7 @@
       "addDocument": "Anexar um documento",
       "confidence": "Sua confiança",
       "confidenceNote": "A confiança é definida pelo responsável. O estágio vem das evidências. Os dois aparecem lado a lado e nunca são combinados.",
-      "createQuote": "Criar cotação",
+      "createQuote": "Adicionar cotação",
       "documents": "Documentos",
       "documentsLoading": "Carregando documentos…",
       "draftFollowUp": "Elabore o acompanhamento",
@@ -204,6 +204,7 @@
       "title": "Revisão do funil de vendas"
     },
     "new": "Nova oportunidade",
+    "add": "Adicionar oportunidade",
     "onePager": {
       "average": "Média mensal",
       "billed": "Faturado",
@@ -364,8 +365,7 @@
       "won": "Ganho"
     },
     "steps": {
-      "add": "Adicionar um passo",
-      "addHere": "Adicionar um passo aqui",
+      "add": "Adicionar passo",
       "addTitle": "Adicionar um passo",
       "applyTemplate_one": "Adicionar o {{count}} passo sugerido",
       "applyTemplate_other": "Adicionar os {{count}} passos sugeridos",

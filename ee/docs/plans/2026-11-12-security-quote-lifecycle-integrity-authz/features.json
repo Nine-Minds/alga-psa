@@ -1,0 +1,465 @@
+[
+  {
+    "id": "F001",
+    "description": "Quote authorization fails open when the bundle-rule query throws (createQuoteAuthorizationKernel), exposing out-of-portfolio and unredacted quotes via getQuote/listQuotes and gating mutations",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Quote action guard",
+      "Per-area fix approach > Authorization kernel use"
+    ],
+    "fingerprint": "packages/billing/src/actions/quoteActions.ts#createQuoteAuthorizationKernel",
+    "sourceCardId": "de4e55e2-031f-5d91-b23d-afda88a47ea2",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/quoteActions.ts:327-327 (createQuoteAuthorizationKernel); on current main the try/catch returning [] is at ~lines 324-336, listQuotes redaction pass at ~1049-1066, assertQuoteReadAllowedForMutation at ~379-397",
+    "suggestedFix": "Use the shared fail-closed bundle provider or load one immutable rule snapshot before authorization and propagate snapshot failures. For listQuotes, reuse the same successful decision for filtering and redaction; never return a row when the redaction-phase decision is denied or unavailable. (Same fail-open read decision gates update/delete/item mutations through assertQuoteReadAllowedForMutation; fixing the kernel factory must fix those too. Current main: listQuotes evaluates twice and the second pass reads only decision.redactedFields without checking decision.allowed. The workflow runtime has the same swallow in resolveBundleNarrowingRulesSafely/runAuthorizationLookupInSavepoint: coordinate with the authz-kernel-and-workflow-fail-closed plan.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "UI quote-item actions (addQuoteItem, and updateQuoteItem) accept any tenant location_id, permitting cross-client location IDOR and address disclosure at render time",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule (location invariant)",
+      "Per-area fix approach > Integrity"
+    ],
+    "fingerprint": "packages/billing/src/actions/quoteActions.ts#addQuoteItem",
+    "sourceCardId": "caeea95a-2eec-56a8-a1aa-57e4a06d0570",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/quoteActions.ts:1140-1140 (addQuoteItem); updateQuoteItem ~1144-1178; schema packages/billing/src/schemas/quoteSchemas.ts location_id; render path packages/billing/src/lib/adapters/quoteAdapters.ts fetchQuoteItemLocations (~187-224). Current main: REST QuoteService.assertItemLocationsBelongToClient exists; UI actions and the model do not check; publicQuoteView location lookup is already client-scoped.",
+    "suggestedFix": "Move the quote-item location invariant into a shared write boundary used by every REST, server-action, copy, and template flow: load the quote client and require each non-null location to have the same tenant and client_id before insert or update. Also scope render-time location resolution to the quote's client as defense in depth, and revalidate existing items whenever a quote's client changes.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Finance Reviewer redaction exposes quote-item internal costs: DEFINITIONS.quote has no alias from internal_cost/margin to quote_items.cost",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 4. Quote projection registry",
+      "Per-area fix approach > Projection"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/apiRecordProjection.ts#DEFINITIONS.quote",
+    "sourceCardId": "ec83750c-555f-5522-a130-e1e64d3c08c6",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/apiRecordProjection.ts:84-84 (DEFINITIONS.quote); current main ~lines 81-100 still has no cost alias; action-path applyQuoteRedactions (quoteActions.ts ~399-408) only deletes top-level keys",
+    "suggestedFix": "Define canonical sensitive-field aliases for quote item cost data, mapping internal_cost to cost, quote_items.cost, and derived margin inputs, and use that registry in every quote projection. Verify behaviorally that a Finance Reviewer response omits cost and cost-derived values. (Current main: the action-side applyQuoteRedactions does not project nested quote_items at all; use the same registry there.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "Archive responses bypass quote field-level redactions: ApiQuoteController.archive discards the projected record and returns the raw service result",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 4. Quote projection registry (projectQuoteMutationResponse)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiQuoteController.ts#archive",
+    "sourceCardId": "b8cd712f-1a20-5b1f-991e-337e9b6e0e48",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiQuoteController.ts:720-720 (archive); current main archive() ~706-725 returns quoteService.archive result unprojected",
+    "suggestedFix": "Centralize mutation-response authorization: after every quote mutation, re-evaluate read authorization against the resulting record and serialize it through projectApiRecord using the returned redactedFields. Apply the mechanism to all quote command and CRUD responses, not only archive.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Archived (rejected) quotes remain accessible through public bearer links: archive does not revoke access links and the resolver/public routes have no status allow-list",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "fingerprint": "server/src/lib/api/services/QuoteService.ts#archive",
+    "sourceCardId": "0e4c8e9d-8c1e-5967-88f0-b8edb967b512",
+    "category": "authz",
+    "severity": "critical",
+    "location": "server/src/lib/api/services/QuoteService.ts:502-502 (archive); current main ~498-510; Quote.update revokes links only for cancelled/expired (packages/billing/src/models/quote.ts ~312-340); resolver packages/billing/src/services/quoteAccessLinks.ts ~274-297 readOnly list lacks archived; publicQuoteView.ts ~141-150 and server/src/app/api/quote/[token]/pdf/route.ts ~31-48 reject only templates/drafts",
+    "suggestedFix": "Make external-link disposition a shared lifecycle-transition side effect. Transitioning to archived must revoke every quote access link in the same transaction, and the link resolver should independently allow-list externally viewable statuses so archived or future terminal statuses fail closed.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "Caller-controlled quote ownership (created_by/updated_by in caller-facing schemas) defeats the self-approval policy (created_by:null makes a self-approval look non-self)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service (provenance)"
+    ],
+    "fingerprint": "packages/billing/src/schemas/quoteSchemas.ts#createQuoteBaseSchema",
+    "sourceCardId": "2bd73714-b4de-5147-95c0-7568eae1be30",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/schemas/quoteSchemas.ts:49-49 (createQuoteBaseSchema), updateQuoteSchema ~73; quoteActions.ts createQuote ~842-846 and updateQuote ~899-902; packages/billing/src/models/quote.ts update; selfApproval.ts:23-24",
+    "suggestedFix": "Remove created_by and updated_by from all caller-facing quote schemas. Always stamp immutable creation provenance from the authenticated actor, and represent any legitimate ownership transfer through an explicitly authorized command. (Also make Quote.update ignore created_by. Quote item schemas carry created_by/updated_by too and get the same treatment. REST create/update schemas already omit them; verify.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Concurrent resends can leave multiple supposedly superseded bearer links valid (deliverQuoteEmails revoke+mint without a lock or a unique constraint)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (one live link)",
+      "Data / API / Integrations > Migrations"
+    ],
+    "fingerprint": "packages/billing/src/actions/quoteActions.ts#deliverQuoteEmails",
+    "sourceCardId": "c040bf4b-7b8d-50ae-bd11-1db9cf9bbdc0",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/quoteActions.ts:881-881 (deliverQuoteEmails); current main revoke+mint transaction ~lines 716-726; schema server/migrations/20261108000000_create_quote_access_links.cjs (only unique tenant+token_hash)",
+    "suggestedFix": "Serialize replacement by a stable key before revoking and minting, such as locking the quote row or a dedicated quote-recipient authority row. Add a partial unique index over tenant, quote_id, and normalized recipient email where revoked_at is null, and retry the transaction on uniqueness conflicts so the database enforces exactly one live link.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Signed quote content remains mutable after acceptance: decision stores only a hash and the accepted public page re-renders from live rows (e.g. client_locations editable with client:update)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (decision-time snapshot)",
+      "Data / API / Integrations > Migrations"
+    ],
+    "fingerprint": "packages/billing/src/services/quoteLinkDecisionService.ts#submitInTransaction",
+    "sourceCardId": "b7517274-4030-592e-8613-6064a2bee5ab",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/services/quoteLinkDecisionService.ts:247-247 (submitInTransaction; current main ~224-300); decideQuote packages/billing/src/services/quoteDecisionService.ts ~381-407; packages/billing/src/services/publicQuoteView.ts ~120-178; packages/clients/src/actions/clientLocationActions.ts updateClientLocation ~310-360",
+    "suggestedFix": "Persist an immutable, versioned snapshot of the complete public quote projection in the decision transaction and bind the decision to that snapshot ID and hash. Serve accepted/rejected public views and signed PDFs exclusively from the snapshot; subsequent quote, item, tax, or location edits should create a new revision rather than mutate the signed representation.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "API permits modifying accepted quote lines before financial conversion: QuoteService.updateItem (and QuoteItem.update) never check the parent quote status",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "fingerprint": "server/src/lib/api/services/QuoteService.ts#updateItem",
+    "sourceCardId": "c60c8279-9b57-5356-a841-17d853e29d0d",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/QuoteService.ts:375-375 (updateItem; current main ~424-450); ApiQuoteController updateItem; packages/billing/src/models/quoteItem.ts update/delete/reorder; workflow draft-only rule in shared/workflow/runtime/actions/businessOperations/crm.ts (~1430-1465, moved from handlers/crm.ts)",
+    "suggestedFix": "Enforce quote mutability in the shared quote-item mutation core: lock and load the parent quote transactionally, permit item create/update/delete/reorder only in explicitly editable states, and route intentional revisions through a state transition that invalidates prior acceptance.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "Quote API can publish drafts without required approval (QuoteService.send transitions directly to sent, ignoring the tenant approval setting)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "fingerprint": "server/src/lib/api/services/QuoteService.ts#QuoteService.send",
+    "sourceCardId": "edbc6e91-ea89-53c1-a20e-b4b333e4e8c7",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/QuoteService.ts:450-450 (QuoteService.send; current main ~559-580); ApiQuoteController.send ~603-625; UI check quoteActions.ts sendQuote ~1900-1960. Current main: REST PUT/update now rejects status (alga-2026-0003002), closing the second route for REST; UI updateQuote still accepts status (see F015).",
+    "suggestedFix": "Remove lifecycle-controlled fields such as `status` and lifecycle timestamps from generic quote-update DTOs. Route API and server-action transitions through one shared quote lifecycle command service that atomically enforces tenant approval settings, transition-specific permissions, state constraints, audit metadata, publication, and notification behavior.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Quote conversion bypasses create permission and record-level update restrictions (REST convert checks billing:update + read decision only; server-action and workflow helpers authorize record access with action 'read')",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 7. Conversion authorizer",
+      "Per-area fix approach > Authorization kernel use"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiQuoteController.ts#convert",
+    "sourceCardId": "0b23f4e6-6308-51be-a3f2-01883101af0b",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiQuoteController.ts:720-720 (convert; current main ~839-860); QuoteService.convert ~665-690; quoteActions.ts convert actions ~2154+ (require create+update but read-only record decision via assertQuoteReadAllowedForMutation ~335-353/379-397); shared/workflow/runtime/actions/businessOperations/crm.ts authorizeQuoteRead ~994-1020 and crm.convert_quote ~1874-1910 (requires create, but uses read decision)",
+    "suggestedFix": "Introduce one shared quote-conversion authorizer used by REST, server actions, and workflows. It should require billing:read, billing:create, and billing:update, reject client principals, and evaluate the target quote against action:'update' bundle rules before invoking any conversion service; preview should remain read-authorized.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Client portal administrators can rewrite issued quote prices before accepting them: updateQuoteItem (and sibling MSP-authoring actions) check only client-side billing:update and read access",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Quote action guard (principal class)",
+      "Per-area fix approach > Authorization kernel use"
+    ],
+    "fingerprint": "packages/billing/src/actions/quoteActions.ts#updateQuoteItem",
+    "sourceCardId": "7de9beb4-67d9-569f-9491-f2e2947385f8",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/quoteActions.ts:939-939 (updateQuoteItem; current main ~1144-1178); sibling actions updateQuote ~887, addQuoteItem ~1116, removeQuoteItem ~1182, reorderQuoteItems ~1211 lack the user_type client rejection that sendQuote/submitQuoteForApproval/convert have; portal accept packages/client-portal/src/actions/client-portal-actions/client-billing.ts ~611-660",
+    "suggestedFix": "Make MSP quote-authoring actions reject client principals and authorize mutations with an explicit internal quote-update capability rather than client billing:update plus read authorization. Apply the boundary consistently to updateQuote, addQuoteItem, updateQuoteItem, removeQuoteItem, and reorderQuoteItems; preserve the narrowly scoped portal optional-selection action. Add behavioral tests proving a Client Admin cannot mutate sent or draft quote content.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Billing-only quote update can mutate protected opportunities through an unchecked opportunity_id link (QuoteService.update passes it to Quote.update without opportunities:update, existence or same-client check)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 6. Opportunity link command",
+      "Per-area fix approach > Relationships"
+    ],
+    "fingerprint": "server/src/lib/api/services/QuoteService.ts#update",
+    "sourceCardId": "c68c8c7b-3b87-54fc-939e-a0fdb02a90c5",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/QuoteService.ts:265-265 (update; current main ~333-360); server/src/lib/api/schemas/quoteSchemas.ts quoteApiBaseSchema opportunity_id (create and update); packages/billing/src/schemas/quoteSchemas.ts opportunity_id; sanctioned link path server/src/lib/api/services/OpportunityService.ts linkQuote ~619-645; hooks packages/opportunities/src/lib/quoteLifecycleHooks.ts",
+    "suggestedFix": "Remove `opportunity_id` from generic quote mutation data and expose a shared link/unlink command used by every API and server-action surface. That command should require `opportunities:update`, lock and load both records in the tenant, enforce equal client IDs, correctly unwind evidence and values from any previous link, then apply the new link and lifecycle effects atomically. (Current main: QuoteService.update no longer calls onQuoteAccepted directly, so the 'hook fires on any update of an accepted quote' step may be mitigated; the unchecked link still feeds recomputeAcceptedQuoteValues (queries quotes by opportunity_id) and onQuoteSent. Re-confirm which effects remain.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F014",
+    "description": "REST send endpoint publishes draft quotes despite mandatory approval (ApiQuoteController.send / QuoteService.send do not load the tenant approval setting)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "fingerprint": "server/src/lib/api/services/QuoteService.ts#send",
+    "sourceCardId": "e48bf14a-ea0a-5466-a04b-d7450ab3e36e",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/QuoteService.ts:450-450 (send; current main ~559-580); route server/src/app/api/v1/quotes/[id]/send/route.ts; ApiQuoteController.send ~603-625 and resend ~627-650 (resend also calls QuoteService.send)",
+    "suggestedFix": "Make REST and UI sending call the same centralized send/transition command. Inside the transaction, lock and reload the quote, load the tenant approval setting, require `approved` when approval is mandatory, validate the allowed source state, then perform the transition and event emission. (Cover resend and remind through the same command; resend from sent is a same-status write that must not publish or re-fire hooks unintentionally.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Generic quote updates bypass approval permission and self-approval controls: UI updateQuote accepts status (approved/sent/accepted), lifecycle timestamps and caller-controlled updated_by",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "fingerprint": "packages/billing/src/actions/quoteActions.ts#updateQuote",
+    "sourceCardId": "65026cea-6800-5d0a-b242-d4ecc8c49b9f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/quoteActions.ts:699-699 (updateQuote; current main ~887-950 incl. status sent/accepted branch ~905-935); packages/billing/src/schemas/quoteSchemas.ts updateQuoteSchema ~60-84; shared/lib/quotes/quoteStatusTransitions.ts; approveQuote ~1717-1790",
+    "suggestedFix": "Remove status, lifecycle timestamps, conversion IDs, and audit actor fields from generic quote-update inputs. Route every state transition through one centralized quote-transition service that owns actor attribution and applies transition-specific permission, self-approval, workflow-setting, evidence, and state checks for both server actions and REST callers. (Current main: the action also lets status 'sent' through, skipping approvalRequired, and 'accepted' through decideQuote with actor msp_user without a decision-specific permission check.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Quote mutations ignore billing update and delete bundle scopes: ApiQuoteController.update (and delete, item, lifecycle handlers) call a read-only assertQuoteReadAllowed",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Quote action guard",
+      "Per-area fix approach > Authorization kernel use"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiQuoteController.ts#update",
+    "sourceCardId": "7743b9d7-5728-5f3b-9c46-870e391e42f2",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiQuoteController.ts:338-338 (update; current main ~399-425); assertQuoteReadAllowed/authorizeQuoteRead ~100-137 evaluate resource billing with action read; same pattern in delete, addItem, updateItem, deleteItem, reorderItems, send, resend, remind, submitForApproval, archive, cancel, createRevision, convert",
+    "suggestedFix": "Replace the read-only mutation guard with a shared quote action guard that evaluates read plus the actual billing action, and use it consistently for update, delete, item mutations, lifecycle transitions, revisions, and conversions. (authorizeApiResourceAction in server/src/lib/api/controllers/authorizationKernel.ts already takes an explicit action.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Shared quote action guard authorizeQuoteAction: principal class, coarse RBAC per action, read plus actual-action bundle evaluation, fail-closed lookups, returns redactedFields; used by actions, REST and workflow",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Quote action guard"
+    ],
+    "category": "authz",
+    "location": "new module in packages/billing (consumed by quoteActions.ts, ApiQuoteController.ts, shared workflow crm.ts)",
+    "suggestedFix": "Build one guard and replace createQuoteAuthorizationKernel/assertQuoteReadAllowedForMutation/ApiQuoteController.assertQuoteReadAllowed/workflow authorizeQuoteRead as the mutation authority. Add a contract test that fails if any quote mutation entry point authorizes with a read-only decision.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Shared quote lifecycle command service (submit, approve, request changes, send/resend, cancel, archive, mark accepted, convert) with approval setting, transition permission, self-approval, locked state check, link disposition, audit actor and events; actions and REST are thin adapters",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service"
+    ],
+    "category": "authz",
+    "location": "new service in packages/billing; adapters in quoteActions.ts and QuoteService.ts",
+    "suggestedFix": "Single transactional command per transition: lock+reload, template check, transition table, permission, self-approval, approvalRequired, Quote.update/updateIfStatus, revoke links on terminal states, activity, events. Replace the duplicated logic in quoteActions.ts (approveQuote, sendQuote, submitQuoteForApproval, cancel, convert) and QuoteService.ts (approve, send, submitForApproval, archive, cancel).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Strip lifecycle, provenance and relationship fields from every generic quote DTO (status, *_at, converted_*_id, created_by, updated_by, opportunity_id) for actions and REST; Quote.update ignores created_by; quote item schemas drop created_by/updated_by",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Quote lifecycle command service",
+      "Per-area fix approach > Lifecycle"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/schemas/quoteSchemas.ts, server/src/lib/api/schemas/quoteSchemas.ts, packages/billing/src/models/quote.ts",
+    "suggestedFix": "Use strict schemas so unknown/forbidden keys are rejected rather than silently stripped; stamp actor server-side; keep REST .strict() behavior and extend it to opportunity_id; verify the quote editor UI does not send these keys.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "Quote mutability rule enforced in the write core: one constant of editable statuses; QuoteItem.create/update/delete/reorder and Quote content updates lock the parent quote and reject non-editable states; copy/duplicate/template flows inherit it",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/models/quoteItem.ts, packages/billing/src/models/quote.ts, shared/lib/quotes/quoteStatusTransitions.ts",
+    "suggestedFix": "Decide the editable set (Open Question 1), enforce under the quote row lock, add the same check to the workflow actions by reusing the constant, and make intentional revisions go through createQuoteRevision/request-changes which invalidate prior approval/acceptance.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F021",
+    "description": "Quote-item location invariant at the model write boundary (same tenant and client_id as the quote), including create/update, copy, duplicate and template flows; REST assertItemLocationsBelongToClient delegates to it",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule (location invariant)"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/models/quoteItem.ts; server/src/lib/api/services/QuoteService.ts assertItemLocationsBelongToClient ~125-160; quoteActions.ts copyQuoteItemsToQuote ~1251, createQuoteFromTemplate ~1313",
+    "suggestedFix": "Load the quote client inside QuoteItem.create/update (same transaction), reject foreign/unknown locations, map to ValidationError at REST. Verify createQuoteFromTemplate cannot copy template item locations onto a different client's quote.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "Revalidate existing item locations when a quote's client_id changes (reject the change when items reference locations of the old client, or per the Open Question decision)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule (location invariant)",
+      "Open questions > 2"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/models/quote.ts update; quoteActions.ts updateQuote",
+    "suggestedFix": "On client change inside Quote.update, check all items' location_id against the new client; default is reject with a clear validation error.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F023",
+    "description": "Scope render-time location resolution (fetchQuoteItemLocations / getQuoteForRendering and PDF paths) to the quote's own client_id as defense in depth",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Quote mutability rule (location invariant)"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/lib/adapters/quoteAdapters.ts fetchQuoteItemLocations ~187-224; mapLoadedQuoteToViewModel callers",
+    "suggestedFix": "Pass the quote's client_id into fetchQuoteItemLocations and add .where({ client_id }) so a stale or forged location_id from another client resolves to nothing.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F024",
+    "description": "Shared quote projection registry: cost aliases (internal_cost -> cost, quote_items.cost, cost_currency, margin inputs) used by REST projectApiRecord and by the action-side redaction, which must project nested quote_items",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 4. Quote projection registry"
+    ],
+    "category": "secrets",
+    "location": "server/src/lib/api/controllers/apiRecordProjection.ts; packages/billing/src/actions/quoteActions.ts applyQuoteRedactions; location of the shared module per Open Question 4",
+    "suggestedFix": "Single definition imported by both doors; replace the top-level delete in applyQuoteRedactions with nested projection; applies to getQuote, getQuoteForRendering, listQuotes, preview and activity/version responses.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F025",
+    "description": "projectQuoteMutationResponse: every REST quote mutation response (create, update, archive, approve, send, resend, cancel, submit, request-changes, revision, remind, convert result, item add/update/reorder) re-evaluates read authorization on the resulting record and projects through the registry; denied post-mutation read returns a minimal acknowledgement",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 4. Quote projection registry"
+    ],
+    "category": "authz",
+    "location": "server/src/lib/api/controllers/ApiQuoteController.ts (all mutation handlers)",
+    "suggestedFix": "Add one controller helper and call it from every mutation handler; item responses use the quote's redactedFields (hidden quote_items hides item responses).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F026",
+    "description": "Quote access-link resolver and public view/PDF routes allow-list externally viewable statuses (sent, accepted, rejected, converted); archived, superseded-by-other, cancelled and any future status fail closed with the opaque failure",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (resolver allow-list)"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/services/quoteAccessLinks.ts resolve ~274-297; publicQuoteView.ts loadPublicQuoteView ~141-150; server/src/app/api/quote/[token]/pdf/route.ts ~31-48; server/src/app/api/quote public view route",
+    "suggestedFix": "Define the allow-list once next to the status table and use it in resolve, loadPublicQuoteView and the PDF route; drop reliance on 'not draft/template'.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F027",
+    "description": "Link disposition as a lifecycle-transition side effect: Quote.update/updateIfStatus and the command service revoke all access links on cancelled, expired, archived, superseded in the same transaction",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (link disposition)"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/models/quote.ts update ~313-340, updateIfStatus ~370-400",
+    "suggestedFix": "Replace the per-status if-chain with a single set of link-revoking statuses; keep accepted/rejected/converted read-only links.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F028",
+    "description": "Migration: partial unique index on quote_access_links (tenant, quote_id, lower(recipient_email)) WHERE revoked_at IS NULL, with in-migration dedupe of existing duplicate live links (keep newest) and Citus-safe execution; mint path retries on unique violation",
+    "implemented": true,
+    "prdRefs": [
+      "Data / API / Integrations > Migrations",
+      "Shared mechanism > 5. External links and signed content (one live link)"
+    ],
+    "category": "authz",
+    "location": "new server/migrations file; packages/billing/src/services/quoteAccessLinks.ts mint; quoteActions.ts deliverQuoteEmails",
+    "suggestedFix": "Follow citus-migration-gotchas (stale pre-distribution rows, tenant-leading key). Lock the quote row FOR UPDATE before revoke+mint; catch 23505 and retry the transaction.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F029",
+    "description": "Migration and persistence of the decision-time snapshot: immutable versioned snapshot of the complete public quote projection written in the decision transaction for every decision actor (email link, portal, MSP-marked), bound to the quote_decisions row by snapshot id and hash",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (decision-time snapshot)",
+      "Data / API / Integrations > Migrations"
+    ],
+    "category": "authz",
+    "location": "new migration; packages/billing/src/services/quoteDecisionService.ts decideQuote ~340-433; quoteLinkDecisionService.ts; publicQuoteView.ts projectPublicQuoteView",
+    "suggestedFix": "Write the snapshot (items with tax, locations, totals, terms, agreement text version) inside decideQuote under the existing row lock; keep content_fingerprint; backfill is best-effort and legacy decisions are flagged, never fabricated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F030",
+    "description": "Serve decided (accepted/rejected) public quote views and signed PDFs exclusively from the snapshot; later quote, item, tax or location edits do not change them",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. External links and signed content (decision-time snapshot)"
+    ],
+    "category": "authz",
+    "location": "packages/billing/src/services/publicQuoteView.ts; server/src/app/api/quote/[token]/pdf/route.ts; packages/billing PDF generation service; client portal accepted-quote view",
+    "suggestedFix": "Snapshot-to-view-model adapter feeding the existing renderers; sent (undecided) quotes keep the live view and fingerprint check.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F031",
+    "description": "Opportunity link/unlink command shared by REST, actions and quote create: requires opportunities:update, locks both records, same-client check, unwinds previous link evidence/values, applies hooks atomically",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 6. Opportunity link command"
+    ],
+    "category": "authz",
+    "location": "server/src/lib/api/services/OpportunityService.ts linkQuote ~619-645; packages/opportunities/src/lib/quoteLifecycleHooks.ts; quote create paths (action createQuote ~1373 createQuoteFromTemplate, duplicateQuote ~1446)",
+    "suggestedFix": "Extract linkQuote into a shared opportunities-package command; call it from every surface; verify duplicate/template flows do not create an unchecked link.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F032",
+    "description": "Shared quote conversion authorizer authorizeQuoteConversion (billing read+create+update, reject client principals, action 'update' bundle evaluation) used by REST convert, convert actions and crm.convert_quote; conversion preview stays read-authorized",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 7. Conversion authorizer"
+    ],
+    "category": "authz",
+    "location": "new function over the quote action guard; ApiQuoteController.convert; quoteActions.ts convertQuoteTo*; shared workflow crm.convert_quote",
+    "suggestedFix": "Implement as a specialisation of authorizeQuoteAction; add parity test across the three doors.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F033",
+    "description": "Workflow quote actions (crm.add_quote_item, update/remove item, send, convert, etc.) authorize mutations with the mutation action and without swallowed lookup failures via the shared guard/adapter",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Quote action guard",
+      "Ordering (kernel plan coordination)"
+    ],
+    "category": "authz",
+    "location": "shared/workflow/runtime/actions/businessOperations/crm.ts getAuthorizedQuoteForMutation ~1022-1050, authorizeQuoteRead ~994-1020, resolveBundleNarrowingRulesSafely ~918-927",
+    "suggestedFix": "getAuthorizedQuoteForMutation takes the action and calls the shared guard; remove the [] fallback; reuse the shared editable-status constant for item edits.",
+    "verifyFirst": false
+  }
+]

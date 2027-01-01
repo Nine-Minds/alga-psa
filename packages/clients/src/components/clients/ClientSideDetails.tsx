@@ -42,17 +42,17 @@ const ClientSideDetails = ({ client }: ClientSideDetailsProps) => {
     };
 
     return (
-        <div className="p-4 bg-[#F7F2FF] rounded-2xl border border-[#8A4DEA] w-72">
+        <div className="p-tile bg-[#F7F2FF] rounded-2xl border border-[#8A4DEA] w-72">
             {/* Client name and icon */}
             <div>
                 <h2 className="text-md font-bold">{client.client_name}</h2>
-                <div className="w-24 h-24 bg-gray-300 rounded-full mx-auto my-6"></div>
+                <div className="w-24 h-24 bg-gray-300 rounded-full mx-auto my-block"></div>
             </div>
 
             {/* Client details */}
-            <div className="bg-white p-4 rounded-md border-2 border-gray-300 pb-20">
-                <h3 className="text-md font-bold mb-1">{client.client_name}</h3>
-                <div className="space-y-4 text-sm">
+            <div className="bg-white p-tile rounded-md border-2 border-gray-300 pb-block">
+                <h3 className="text-md font-bold mb-label">{client.client_name}</h3>
+                <div className="space-y-block text-sm">
                     <div>
                         <p className="font-semibold text-gray-700">{t('clientSideDetails.phone', { defaultValue: 'Phone:' })}</p>
                         <PhoneText

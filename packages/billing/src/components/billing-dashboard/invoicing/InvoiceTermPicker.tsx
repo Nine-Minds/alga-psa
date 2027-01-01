@@ -66,13 +66,13 @@ export function InvoiceTermPicker({ clientId, profileId, snapshot, issue, select
   }
   const inheritedName = keep && !selection && frozenLabel ? frozenLabel : labels[inherited.id] ?? inherited.name;
 
-  return <div className="space-y-2">
+  return <div className="space-y-field">
     <CustomSelect id="invoice-payment-term" label={t('namedTerms.term')} value={selection ?? 'inherit'}
       options={[{ value: 'inherit', label: t('namedTerms.inherit') + ' (' + inheritedName + ')' }, ...options]}
       onValueChange={value => onChange(value === 'inherit' ? null : value)} />
     {date && rule && <p className="text-sm text-muted-foreground">{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule)}</p>}
-    {onManualDate && <div className="space-y-1">
-      <Label className="block mb-1" htmlFor="manual-invoice-due-date">{t('invoice.dueDate')}</Label>
+    {onManualDate && <div className="space-y-label">
+      <Label className="block mb-label" htmlFor="manual-invoice-due-date">{t('invoice.dueDate')}</Label>
       <DatePicker id="manual-invoice-due-date" label={t('invoice.dueDate')} clearable className="w-full"
         value={dateFromString(manualDate)} onChange={value => onManualDate(dateToString(value))} />
     </div>}

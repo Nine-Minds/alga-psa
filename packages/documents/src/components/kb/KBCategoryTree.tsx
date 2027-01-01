@@ -130,7 +130,7 @@ export default function KBCategoryTree({
   const tree = buildTree(categories);
 
   return (
-    <div className={`space-y-1 ${className}`}>
+    <div className={`space-y-fact ${className}`}>
       {showAllOption && (
         <div
           className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
@@ -159,7 +159,7 @@ export default function KBCategoryTree({
       ))}
 
       {categories.length === 0 && (
-        <p className="text-sm text-muted-foreground text-center py-4">
+        <p className="text-sm text-muted-foreground text-center py-empty">
           {t('categoryTree.empty', { defaultValue: 'No categories defined' })}
         </p>
       )}
