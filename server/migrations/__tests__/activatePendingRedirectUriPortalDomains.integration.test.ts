@@ -14,7 +14,7 @@ import knexFactory, { type Knex } from 'knex';
  */
 
 const require = createRequire(import.meta.url);
-const migration = require(path.resolve(__dirname, '../20261231090000_activate_pending_redirect_uri_portal_domains.cjs')) as {
+const migration = require(path.resolve(__dirname, '../20261231170000_activate_pending_redirect_uri_portal_domains.cjs')) as {
   up: (knex: Knex) => Promise<void>;
   down: (knex: Knex) => Promise<void>;
 };
@@ -41,6 +41,7 @@ const T2 = randomUUID();
 const T3 = randomUUID();
 const T4 = randomUUID();
 const T5 = randomUUID();
+const T_SUSPENDED = randomUUID();
 
 const seeds: Array<Seed & { tenant: string; domain: string }> = [
   {
@@ -56,6 +57,10 @@ const seeds: Array<Seed & { tenant: string; domain: string }> = [
     details: { expected_cname: 'y.portal.test', sso_redirect_uris: { required: ['u'], confirmed: ['u'] } },
   },
   { key: 'dnsPending', tenant: T4, domain: 'pending.dns.test', status: 'pending_dns', message: 'Waiting for DNS', details: { expected_cname: 'z' } },
+  {
+    key: 'suspendedPending', tenant: T_SUSPENDED, domain: 'msp.suspended.test', status: 'pending_redirect_uri', message: 'waiting',
+    details: { expected_cname: 's.portal.test', sso_redirect_uris: { required: ['u'], confirmed: [] } },
+  },
   { key: 'dnsFailed', tenant: T5, domain: 'failed.dns.test', status: 'dns_failed', message: 'nope', details: { sso_redirect_uris: { required: [] } } },
 ];
 
@@ -97,6 +102,13 @@ beforeAll(async () => {
     PRIMARY KEY (tenant, id)
   )`);
 
+  // Reference-table shape of the columns the migration reads to find suspended tenants.
+  await db.raw(`CREATE TABLE ${SCHEMA}.tenants (
+    tenant uuid PRIMARY KEY,
+    suspended_at timestamptz,
+    suspended_reason text
+  )`);
+
   const citus = await db.raw(`SELECT to_regclass('pg_catalog.pg_dist_partition') IS NOT NULL AS has_citus`);
   if (citus.rows[0]?.has_citus) {
     try {
@@ -123,7 +135,15 @@ beforeAll(async () => {
     }
   }
 
+  if (distributed) {
+    await db.raw(`SELECT create_reference_table('${SCHEMA}.tenants')`);
+  }
   for (const seed of seeds) {
+    await db('tenants').insert({
+      tenant: seed.tenant,
+      suspended_at: seed.tenant === T_SUSPENDED ? new Date('2026-06-01T00:00:00Z') : null,
+      suspended_reason: seed.tenant === T_SUSPENDED ? 'tenant_cancelled' : null,
+    });
     await db('portal_domains').insert({
       tenant: seed.tenant,
       domain: seed.domain,
@@ -175,10 +195,22 @@ describe('activate pending_redirect_uri portal domains migration (DB-backed)', (
     }
   });
 
-  it('leaves no row in pending_redirect_uri, and is idempotent', async () => {
+  it('leaves a suspended tenant domain exactly as it was while an active tenant domain in the same run becomes active', async () => {
+    await migration.up(db);
+    const seed = seeds.find((s) => s.key === 'suspendedPending')!;
+    const row = await rowFor('suspendedPending');
+    expect(row.status).toBe('pending_redirect_uri');
+    expect(row.status_message).toBe(seed.message);
+    expect(row.verification_details).toEqual(seed.details);
+    expect(new Date(row.updated_at).getTime()).toBe(STALE.getTime());
+    expect(new Date(row.last_checked_at).getTime()).toBe(STALE.getTime());
+    expect((await rowFor('hostedPending')).status).toBe('active');
+  });
+
+  it('leaves no row in pending_redirect_uri apart from suspended tenants, and is idempotent', async () => {
     await migration.up(db);
     const remaining = await db('portal_domains').whereRaw(`status::text = 'pending_redirect_uri'`);
-    expect(remaining).toHaveLength(0);
+    expect(remaining.map((r) => r.tenant)).toEqual([T_SUSPENDED]);
     // Set when the run targets Citus, so a silent fallback to a local table, or a coordinator-only
     // cluster, cannot pass as a run against the production topology (coordinator plus workers).
     if (process.env.PORTAL_DOMAINS_MIGRATION_REQUIRE_CITUS === 'true') {
