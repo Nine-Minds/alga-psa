@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
       "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
       "upcomingRate": "{{rate}} geld vanaf {{date}}",
-      "repairStartsFrom": "Word gehef vanaf die eerste faktureringstydperk wat op of na {{date}} begin. Vroeëre werk word nie gehef nie."
+      "repairStartsFrom": "Word gehef vanaf die eerste faktureringstydperk wat op of na {{date}} begin. Vroeëre tydperke behou hul vorige heffings."
     },
     "title": "Kontrakreëls",
     "rateProvenance": {
@@ -2678,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} het geen verbruikstarief in {{currencyCode}} nie, dus word die aktiwiteit daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingProductPrice": "{{serviceName}} het geen produkprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingLicensePrice": "{{serviceName}} het geen lisensieprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "repairNotInEffect": "{{lineName}} word nie gehef vir tydperke voor {{date}} nie, wanneer die herstelde diensinstellings begin.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {

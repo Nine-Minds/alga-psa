@@ -43,12 +43,12 @@ import type {
   SimulationDiagnostic,
   WasmInvoiceLineItemLocation,
 } from "@alga-psa/types";
-import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { formatCurrencyFromMinorUnits } from "@alga-psa/core/formatters";
 import { tenantDb } from "@alga-psa/db";
 import {
   assignLineServiceTimings,
+  resolveLineActivityWindow,
   buildInvoicePeriods,
   isSupportedBillingFrequency,
   normalizeBillingCycle,
@@ -63,7 +63,6 @@ import {
   type ResolvedLineCharge,
   type StreamTimings,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { resolveContractLineBillingWindow } from "@alga-psa/billing/lib/billing/contractLineWindow";
 import {
   ScenarioChargeSource,
   createScenarioRunState,
@@ -246,15 +245,11 @@ export async function loadSimulationCalculationInput(
 
     // The same per-line window billing uses: line dates narrow coverage, and
     // the contract start stays the period anchor.
-    const billingWindow = resolveContractLineBillingWindow(
-      { start_date: contractStartDate, end_date: contractEndDate },
+    const { billingWindow, activityWindow } = resolveLineActivityWindow(
+      contractStartDate,
+      contractEndDate,
       line,
     );
-    const activityWindow: IRecurringActivityWindow = {
-      start: billingWindow.coverageStart ?? undefined,
-      end: billingWindow.coverageEndExclusive ?? undefined,
-      semantics: RECURRING_RANGE_SEMANTICS,
-    };
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -357,7 +352,7 @@ export async function loadSimulationCalculationInput(
           scenario,
           // The line as billing saw it for this period, before any repair that
           // has not started yet.
-          line: lineForPeriod(
+          ...lineForPeriod(
             line,
             repairPeriodStart(timings.line?.servicePeriodStart, billingPeriod.startDate),
           ),
@@ -821,13 +816,19 @@ function formatPeriodLabel(
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 }
 
-function lineForPeriod(line: ScenarioLine, periodStart: string): ScenarioLine {
+function lineForPeriod(
+  line: ScenarioLine,
+  periodStart: string,
+): { line: ScenarioLine; repairDeferredFrom: string | null } {
   const view = selectRepairView(
     line.repair_views,
-    { services: line.services, pools: line.pools },
+    { services: line.services, pools: line.pools } as NonNullable<ScenarioLine["repair_views"]>[number]["view"],
     periodStart,
   );
-  return view.services === line.services
-    ? line
-    : { ...line, services: view.services, ...(view.pools ? { pools: view.pools } : {}) };
+  return {
+    line: view.services === line.services
+      ? line
+      : { ...line, services: view.services, ...(view.pools ? { pools: view.pools } : {}) },
+    repairDeferredFrom: view.repair_deferred_from ?? null,
+  };
 }

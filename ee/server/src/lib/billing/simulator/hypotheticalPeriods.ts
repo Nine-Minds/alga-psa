@@ -28,6 +28,7 @@ import type {
 import { assertSimulationPeriodCountWithinBounds, RECURRING_RANGE_SEMANTICS } from '@alga-psa/types';
 import type { ResolvedBillingTiming } from '@alga-psa/billing/lib/billing/domain';
 import { toISODate, toPlainDate } from '@alga-psa/core';
+import { resolveContractLineBillingWindow } from '@alga-psa/billing/lib/billing/contractLineCoverage';
 import { generateClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/clientCadenceServicePeriods';
 import { materializeClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeContractCadenceServicePeriods';
@@ -393,13 +394,35 @@ export function assignServicePeriodsToInvoicePeriods(
   return assignments;
 }
 
+/**
+ * The line's coverage as billing sees it: the line's own dates narrow the
+ * contract's, and the contract start stays the period anchor. Client-safe, so
+ * the rate editor and the projection price the same service dates.
+ */
+export function resolveLineActivityWindow(
+  contractStartDate: ISO8601String | null,
+  contractEndDate: ISO8601String | null,
+  line: { start_date?: unknown; end_date?: unknown },
+) {
+  const billingWindow = resolveContractLineBillingWindow(
+    { start_date: contractStartDate, end_date: contractEndDate },
+    line,
+  );
+  const activityWindow: IRecurringActivityWindow = {
+    start: billingWindow.coverageStart ?? undefined,
+    end: billingWindow.coverageEndExclusive ?? undefined,
+    semantics: RECURRING_RANGE_SEMANTICS,
+  };
+  return { billingWindow, activityWindow };
+}
+
 /** Resolve invoice assignments and covered service dates for calculation and rate display. */
 export function assignLineServiceTimings(input: GenerateLineServicePeriodsInput & {
   contractEndDate: ISO8601String | null;
   invoicePeriods: SimulatedInvoicePeriodWindow[];
   /**
-   * Coverage after the line's own dates narrow the contract's. Optional only because the client-side
-   * rate display cannot import the server-side window resolver; the billing projection always passes it.
+   * Coverage after the line's own dates narrow the contract's (`resolveLineActivityWindow`). Omitted
+   * only by callers with no line dates to narrow by.
    */
   activityWindow?: IRecurringActivityWindow;
 }) {

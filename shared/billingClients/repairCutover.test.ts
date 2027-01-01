@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fixedLineRepairDeferral,
   inEffectBefore,
   inEffectForPeriod,
   isRepairInEffect,
@@ -63,5 +64,23 @@ describe('repair cutover', () => {
     expect(repairFirstPeriodStart('2027-01-20', ['2027-01-15', '2027-02-15', '2027-03-15'], '2027-03-15')).toBe('2027-02-15');
     // No later period is materialized yet: the current one is the first.
     expect(repairFirstPeriodStart('2027-01-20', [], '2027-02-15')).toBe('2027-02-15');
+  });
+
+  describe('fixedLineRepairDeferral', () => {
+    const repaired = { repair_effective_from: '2027-01-15' };
+    it('defers a line whose only rows are repaired and not yet started', () => {
+      expect(fixedLineRepairDeferral([repaired, { repair_effective_from: '2027-02-01' }], '2027-01-01')).toBe('2027-01-15');
+    });
+    it('bills from the start date on', () => {
+      expect(fixedLineRepairDeferral([repaired], '2027-01-15')).toBeNull();
+      expect(fixedLineRepairDeferral([repaired], '2027-02-01')).toBeNull();
+    });
+    it('never defers a line with a staff-authored or cleared marker row', () => {
+      expect(fixedLineRepairDeferral([repaired, { repair_effective_from: null }], '2027-01-01')).toBeNull();
+      expect(fixedLineRepairDeferral([repaired, {}], '2027-01-01')).toBeNull();
+    });
+    it('never defers a line without any configuration (genuine missing settings)', () => {
+      expect(fixedLineRepairDeferral([], '2027-01-01')).toBeNull();
+    });
   });
 });

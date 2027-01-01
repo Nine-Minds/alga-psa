@@ -1,6 +1,7 @@
 'use server';
 
 import { v4 as uuidv4 } from 'uuid';
+import type { IFixedLineSkip } from '@alga-psa/types';
 import { Temporal } from '@js-temporal/polyfill';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { createTenantKnex, resolveEffectiveTimeZone, localDateForInstant } from '@alga-psa/db';
@@ -233,6 +234,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
   });
 
   const failures: RecurringBillingRunInvoiceFailure[] = [];
+  const fixedLineSkips: IFixedLineSkip[] = [];
   let invoicesCreated = 0;
 
   try {
@@ -245,6 +247,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
               {
                 allowPoOverage: params.allowPoOverage,
                 acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+                fixedLineSkips,
                 expectedUsagePeriodTotals: target.expectedUsagePeriodTotals,
                 expectedRecurringPricingSources: target.expectedRecurringPricingSources,
                 billingProfileId: target.billingProfileId,
@@ -254,6 +257,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
           : await generateInvoiceForSelectionInput(selectorInput, {
               allowPoOverage: params.allowPoOverage,
               acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+              fixedLineSkips,
               expectedUsagePeriodTotals: target.expectedUsagePeriodTotals,
               expectedRecurringPricingSources: target.expectedRecurringPricingSources,
               billingProfileId: target.billingProfileId,
@@ -319,6 +323,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
       invoicesCreated,
       failedCount: failures.length,
       failures,
+      ...(fixedLineSkips.length > 0 ? { fixedLineSkips } : {}),
     };
   } catch (fatalError) {
     const failedAt = new Date().toISOString();
@@ -691,6 +696,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
   });
 
   const failures: RecurringBillingRunInvoiceFailure[] = [];
+  const fixedLineSkips: IFixedLineSkip[] = [];
   let invoicesCreated = 0;
 
   try {
@@ -707,6 +713,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
               {
                 allowPoOverage: params.allowPoOverage,
                 acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+                fixedLineSkips,
                 expectedUsagePeriodTotals: group.expectedUsagePeriodTotals,
                 expectedRecurringPricingSources: group.expectedRecurringPricingSources,
                 billingProfileId: group.billingProfileId,
@@ -716,6 +723,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
           : await generateInvoiceForSelectionInputs(group.selectorInputs, {
               allowPoOverage: params.allowPoOverage,
               acknowledgeUnreportedUsage: params.acknowledgeUnreportedUsage,
+              fixedLineSkips,
               expectedUsagePeriodTotals: group.expectedUsagePeriodTotals,
               expectedRecurringPricingSources: group.expectedRecurringPricingSources,
               billingProfileId: group.billingProfileId,
@@ -781,6 +789,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
       invoicesCreated,
       failedCount: failures.length,
       failures,
+      ...(fixedLineSkips.length > 0 ? { fixedLineSkips } : {}),
     };
   } catch (fatalError) {
     const failedAt = new Date().toISOString();

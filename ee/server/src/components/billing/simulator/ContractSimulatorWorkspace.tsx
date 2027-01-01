@@ -1,6 +1,6 @@
 "use client";
 
-import { assignLineServiceTimings, buildInvoicePeriods } from "../../../lib/billing/simulator/hypotheticalPeriods";
+import { assignLineServiceTimings, buildInvoicePeriods, resolveLineActivityWindow } from "../../../lib/billing/simulator/hypotheticalPeriods";
 import { lineOwnedBucketPoolForService, lineOwnedBucketPools } from "../../../lib/billing/simulator/scenarioPoolCoverage";
 import { hasDatedScenarioServicePricing } from "../../../lib/billing/simulator/scenarioServicePricing";
 import { setHourlyCustomRate, setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
@@ -713,6 +713,11 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         invoiceSchedule: working.invoice_schedule,
         contractStartDate: working.contract_start_date,
         contractEndDate: working.contract_end_date,
+        activityWindow: resolveLineActivityWindow(
+          working.contract_start_date,
+          working.contract_end_date,
+          line,
+        ).activityWindow,
         scenarioId: working.scenario_id,
         invoicePeriods,
       }).find(({ stream }) => stream === "line");

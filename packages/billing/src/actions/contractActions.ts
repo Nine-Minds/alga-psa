@@ -1150,7 +1150,7 @@ export interface IContractLineOverview {
     /**
      * The day the contract line service repair created this member's
      * configuration. It bills from the first period starting on or after it;
-     * earlier work is not charged. Null for a member that was never repaired.
+     * earlier periods keep their previous charges. Null for a member that was never repaired.
      */
     repair_effective_from?: string | null;
     /**

@@ -260,6 +260,7 @@
       "servicePeriodRange": "Período de serviço: de {{start}} a {{end}}",
       "invoiceWindowRange": "Janela de fatura: de {{start}} a {{end}}"
     },
+    "fixedLineSkipped": "Não cobrado: {{lines}} começa a ser faturada em {{date}}, e este período é anterior a essa data.",
     "errors": {
       "title": "Ocorreram erros ao finalizar faturas:",
       "titleFinalize": "Ocorreram erros ao finalizar faturas:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Não há nada pronto para faturar nesta janela. As linhas faturadas em atraso só podem ser faturadas depois de terminar o período de serviço, por isso verifique o momento de faturação e as datas.",
       "FIXED_LINE_RATE_UNRESOLVED": "A linha de tarifa fixa {{lines}} não tem tarifa. Defina uma tarifa na linha do contrato (ou um preço para os seus serviços na moeda do contrato) e tente novamente.",
       "FIXED_LINE_NO_SERVICES": "A linha de tarifa fixa {{lines}} tem uma tarifa, mas nenhum serviço para faturá-la. Adicione um serviço à linha do contrato e tente novamente.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} não é cobrada neste período porque o período é anterior à data de início {{date}}. Não há mais nada a faturar nesta janela.",
       "SOURCE_ALREADY_BILLED": "Alguns itens selecionados já não são faturáveis (já faturados, não aprovados ou removidos). Atualize e tente novamente.",
       "SOURCE_CHANGED": "Um produto ou serviço de taxa fixa foi alterado ou já foi faturado. Atualize as cobranças e tente novamente.",
       "SOURCE_NOT_ELIGIBLE": "Um item selecionado não pertence a este ticket ou já não é elegível. Atualize e tente novamente.",

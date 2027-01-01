@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Wijzigingen in prijzen en meting van de service gelden vanaf",
       "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle.",
       "upcomingRate": "{{rate}} gaat in op {{date}}",
-      "repairStartsFrom": "Wordt in rekening gebracht vanaf de eerste factureringsperiode die op of na {{date}} begint. Eerder werk wordt niet in rekening gebracht."
+      "repairStartsFrom": "Wordt in rekening gebracht vanaf de eerste factureringsperiode die op of na {{date}} begint. Eerdere periodes behouden hun eerdere kosten."
     },
     "title": "Contractregels",
     "rateProvenance": {
@@ -2653,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} heeft geen verbruikstarief in {{currencyCode}}, daarom wordt de activiteit weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingProductPrice": "{{serviceName}} heeft geen productprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingLicensePrice": "{{serviceName}} heeft geen licentieprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "repairNotInEffect": "{{lineName}} wordt niet in rekening gebracht voor periodes vóór {{date}}, wanneer de herstelde service-instellingen ingaan.",
       "unnamedLine": "Contractregel"
     },
     "emptyScenario": {

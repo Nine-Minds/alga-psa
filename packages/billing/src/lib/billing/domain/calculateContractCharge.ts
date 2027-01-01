@@ -193,6 +193,7 @@ export function normalizeResolvedContractCharge(input: {
             }
           : null,
         hasProductMembers: charge.inputs.hasProductMembers ?? false,
+        repairDeferredFrom: charge.inputs.repairDeferredFrom ?? null,
       };
       break;
     case "hourly":
@@ -457,6 +458,7 @@ export function calculateNormalizedContractCharge(
               }
             : null,
           hasProductMembers: facts.hasProductMembers ?? false,
+          repairDeferredFrom: facts.repairDeferredFrom ?? null,
           billingProfile: facts.billingProfile,
         },
       };

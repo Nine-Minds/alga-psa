@@ -240,7 +240,7 @@ describe('Overview cadence labels', () => {
     expect(screen.queryByText(owner === 'contract' ? 'monthly' : 'quarterly')).toBeNull();
   });
 
-  it('says a repaired service is charged from its start date and that earlier work is not charged', async () => {
+  it('says a repaired service is charged from its start date and that earlier periods keep their previous charges', async () => {
     await renderExpanded(
       [
         line({
@@ -255,7 +255,7 @@ describe('Overview cadence labels', () => {
       'Support',
     );
     expect(screen.getByTestId('repair-starts-repaired').textContent)
-      .toBe('Charged from the first billing period that starts on or after on 2027-01-15. Earlier work is not charged.');
+      .toBe('Charged from the first billing period that starts on or after on 2027-01-15. Earlier periods keep their previous charges.');
     expect(screen.queryByTestId('repair-starts-authored')).toBeNull();
   });
 });

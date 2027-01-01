@@ -103,6 +103,42 @@ function toBucketNumber(value: DbNumeric, fieldName: string): number {
     return normalized;
 }
 
+/**
+ * Keep a time-entry query to the billed client's time. `time_entries` has no
+ * client column: an entry belongs to the client of its work item (ticket,
+ * project task or interaction). Entries whose work item resolves to ANOTHER
+ * client are excluded, so a contract line shared by several clients never draws
+ * one client's time into another client's pool period. An entry with no
+ * resolvable client stays with the line, as before. Tenant is in every
+ * subquery.
+ */
+export function excludeOtherClientsTimeEntries<T extends Knex.QueryBuilder>(
+    db: ReturnType<typeof tenantDb>,
+    query: T,
+    clientId: string,
+): T {
+    const otherTickets = db.table('tickets').select('ticket_id').where('client_id', '<>', clientId);
+    const otherInteractions = db.table('interactions').select('interaction_id').where('client_id', '<>', clientId);
+    const otherTasks = db.table('project_tasks as task').select('task.task_id');
+    db.tenantJoin(otherTasks, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
+    db.tenantJoin(otherTasks, 'projects as project', 'phase.project_id', 'project.project_id');
+    otherTasks.where('project.client_id', '<>', clientId);
+    // NULL-safe: an entry with no work item (or of another kind) stays.
+    query.where(function () {
+        this.whereNull('work_item_id')
+            .orWhereNull('work_item_type')
+            .orWhereNotIn('work_item_type', ['ticket', 'project_task', 'interaction'])
+            .orWhere(function () {
+                this.where('work_item_type', 'ticket').whereNotIn('work_item_id', otherTickets);
+            }).orWhere(function () {
+                this.where('work_item_type', 'project_task').whereNotIn('work_item_id', otherTasks);
+            }).orWhere(function () {
+                this.where('work_item_type', 'interaction').whereNotIn('work_item_id', otherInteractions);
+            });
+    });
+    return query;
+}
+
 /** One usage window and the cadence it was stepped out on. */
 interface UsageWindow {
     periodStart: Temporal.PlainDate;
@@ -1296,11 +1332,14 @@ export async function calculateBucketUsageRecord(
    if (usageRecord.covers_all_services) {
        // Catch-all: every billable entry on the line draws (except services that
        // are explicit members of another pool); members override the multiplier.
-       const entries = await db.table('time_entries')
+       const catchAllQuery = db.table('time_entries')
            .where({ tenant, contract_line_id })
            .whereRaw(commercialTimeEntrySql('time_entries'))
            .where('start_time', '>=', periodStartTs)
-           .where('start_time', '<', periodEndExclusive)
+           .where('start_time', '<', periodEndExclusive);
+       // The row belongs to one client; another client's time on a shared line is not its draw.
+       if (usageRecord.client_id) excludeOtherClientsTimeEntries(db, catchAllQuery, usageRecord.client_id);
+       const entries = await catchAllQuery
            .select('entry_id', 'service_id', 'start_time', 'end_time', 'billable_duration');
 
        for (const entry of entries) {
@@ -1325,12 +1364,14 @@ export async function calculateBucketUsageRecord(
        // Member-scoped: only entries for the bucket's member services draw.
        const serviceIds = Array.from(memberMultiplierByService.keys());
        if (serviceIds.length > 0) {
-           const entries = await db.table('time_entries')
+           const memberQuery = db.table('time_entries')
                .where({ tenant, contract_line_id })
                .whereRaw(commercialTimeEntrySql('time_entries'))
                .whereIn('service_id', serviceIds)
                .where('start_time', '>=', periodStartTs)
-               .where('start_time', '<', periodEndExclusive)
+               .where('start_time', '<', periodEndExclusive);
+           if (usageRecord.client_id) excludeOtherClientsTimeEntries(db, memberQuery, usageRecord.client_id);
+           const entries = await memberQuery
                .select('entry_id', 'service_id', 'start_time', 'end_time', 'billable_duration');
 
            for (const entry of entries) {
@@ -1517,23 +1558,7 @@ export async function computePoolContributionsByService(
         if (!isLineScoped) {
             entriesQuery.whereIn('service_id', memberServiceIds);
         }
-        if (opts.clientId) {
-            const interactions = db.table('interactions').select('interaction_id').where('client_id', opts.clientId);
-            const tickets = db.table('tickets').select('ticket_id').where('client_id', opts.clientId);
-            const tasks = db.table('project_tasks as task').select('task.task_id');
-            db.tenantJoin(tasks, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
-            db.tenantJoin(tasks, 'projects as project', 'phase.project_id', 'project.project_id');
-            tasks.where('project.client_id', opts.clientId);
-            entriesQuery.where(function () {
-                this.where(function () {
-                    this.where('work_item_type', 'ticket').whereIn('work_item_id', tickets);
-                }).orWhere(function () {
-                    this.where('work_item_type', 'project_task').whereIn('work_item_id', tasks);
-                }).orWhere(function () {
-                    this.where('work_item_type', 'interaction').whereIn('work_item_id', interactions);
-                });
-            });
-        }
+        if (opts.clientId) excludeOtherClientsTimeEntries(db, entriesQuery, opts.clientId);
         const entries = await entriesQuery.select('service_id', 'start_time', 'end_time', 'billable_duration');
         for (const entry of entries) {
             if (!canDraw(entry.service_id)) continue;
@@ -1609,14 +1634,16 @@ export async function reconcileRepairedPoolDraws(
 ): Promise<string[]> {
     if (opts.repairedServiceIds.length === 0) return [];
     const db = tenantDb(trx, tenant);
-    const entries = await db.table('time_entries')
+    const entriesQuery = db.table('time_entries')
         .where({ tenant, contract_line_id: opts.contractLineId })
         .whereRaw(commercialTimeEntrySql('time_entries'))
         .whereIn('service_id', [...opts.repairedServiceIds])
         .where('start_time', '>=', opts.periodStart)
         .where('start_time', '<', opts.periodEndExclusive)
-        .where('billable_duration', '>', 0)
-        .select('service_id', 'start_time');
+        .where('billable_duration', '>', 0);
+    // Only the billed client's time: a shared line's other clients are not settled here.
+    excludeOtherClientsTimeEntries(db, entriesQuery, opts.clientId);
+    const entries = await entriesQuery.select('service_id', 'start_time');
 
     const usageIds = new Set<string>();
     const seen = new Set<string>();
@@ -1649,6 +1676,89 @@ export async function reconcileRepairedPoolDraws(
         ) continue;
         await reconcileBucketUsageRecord(trx, usageId, tenant);
         changed.push(usageId);
+        changed.push(...await carryRolloverForward(trx, tenant, usageId));
+    }
+    return changed;
+}
+
+/**
+ * Has the pool period already been invoiced? A recurring service period of the
+ * line that overlaps it is billed or linked to an invoice, or the line's time
+ * in it is flagged invoiced. Tenant is in every predicate.
+ */
+async function isPoolPeriodInvoiced(
+    trx: Knex.Transaction,
+    tenant: string,
+    row: { contract_line_id: string; client_id: string | null; period_start: unknown; period_end: unknown },
+): Promise<boolean> {
+    const db = tenantDb(trx, tenant);
+    const startISO = toISODate(toPlainDate(row.period_start as ISO8601String));
+    const endExclusive = toISODate(toPlainDate(row.period_end as ISO8601String).add({ days: 1 }));
+    const billedPeriod = await db.table('recurring_service_periods')
+        .where({ tenant, obligation_id: row.contract_line_id })
+        .where(function () {
+            this.where('lifecycle_state', 'billed').orWhereNotNull('invoice_charge_detail_id');
+        })
+        .where('service_period_start', '<', endExclusive)
+        .where('service_period_end', '>', startISO)
+        .first('record_id');
+    if (billedPeriod) return true;
+    const invoicedQuery = db.table('time_entries')
+        .where({ tenant, contract_line_id: row.contract_line_id, invoiced: true })
+        .where('start_time', '>=', new Date(`${startISO}T00:00:00.000Z`))
+        .where('start_time', '<', new Date(`${endExclusive}T00:00:00.000Z`));
+    if (row.client_id) excludeOtherClientsTimeEntries(db, invoicedQuery, row.client_id);
+    return Boolean(await invoicedQuery.first('entry_id'));
+}
+
+/**
+ * A corrected period changes what it leaves unused, so the next period's
+ * rollover allowance has to follow. Walk forward through the contiguous later
+ * periods of the same pool: each open period takes `max(0, included - used)`
+ * of the one before it and is recalculated. The walk stops at the first period
+ * that is already invoiced (it is never altered, so nothing after it moves) and
+ * at the first period whose allowance already matches (idempotent: a second
+ * reconciliation writes nothing). Returns the usage ids it changed.
+ */
+async function carryRolloverForward(
+    trx: Knex.Transaction,
+    tenant: string,
+    usageId: string,
+): Promise<string[]> {
+    const db = tenantDb(trx, tenant);
+    const load = async (id: string) => {
+        const query = db.table('bucket_usage as bu');
+        db.tenantJoin(query, 'contract_line_buckets as clb', 'clb.bucket_id', 'bu.bucket_id');
+        return query.where('bu.usage_id', id).first(
+            'bu.usage_id', 'bu.bucket_id', 'bu.client_id', 'bu.contract_line_id', 'bu.period_start', 'bu.period_end',
+            'bu.minutes_used', 'bu.rolled_over_minutes', 'clb.total_minutes', 'clb.allow_rollover',
+        );
+    };
+    let previous = await load(usageId);
+    if (!previous || !previous.allow_rollover) return [];
+    const changed: string[] = [];
+    for (;;) {
+        const candidate = await db.table('bucket_usage')
+            .where({ tenant, bucket_id: previous.bucket_id })
+            .where('period_start', '>', previous.period_start)
+            .orderBy('period_start', 'asc')
+            .first('usage_id', 'client_id', 'contract_line_id', 'period_start', 'period_end', 'rolled_over_minutes');
+        if (!candidate) break;
+        const adjacent = toISODate(toPlainDate(candidate.period_start))
+            === toISODate(toPlainDate(previous.period_end).add({ days: 1 }));
+        if (!adjacent) break;
+        if (await isPoolPeriodInvoiced(trx, tenant, candidate)) break;
+        const expected = Math.max(
+            0,
+            toBucketNumber(previous.total_minutes, 'contract_line_buckets.total_minutes')
+            - toBucketNumber(previous.minutes_used, 'bucket_usage.minutes_used'),
+        );
+        if (toBucketNumber(candidate.rolled_over_minutes, 'bucket_usage.rolled_over_minutes') === expected) break;
+        await db.table('bucket_usage').where({ usage_id: candidate.usage_id }).update({ rolled_over_minutes: expected });
+        await reconcileBucketUsageRecord(trx, candidate.usage_id, tenant);
+        changed.push(candidate.usage_id);
+        previous = await load(candidate.usage_id);
+        if (!previous) break;
     }
     return changed;
 }

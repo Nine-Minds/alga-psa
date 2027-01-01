@@ -108,6 +108,11 @@ export interface ScenarioChargeSourceInput {
   lineCycle: string;
   diagnostics: SimulationDiagnostic[];
   run: ScenarioRunState;
+  /**
+   * First day the line's repaired configuration bills, when this period's view
+   * of a Fixed line has no billable service solely because it starts later.
+   */
+  repairDeferredFrom?: string | null;
 }
 
 const isProductService = (service: ScenarioLineService): boolean =>
@@ -579,9 +584,14 @@ export class ScenarioChargeSource implements ContractChargeSource {
       timing,
     );
 
+    const repairDeferredFrom =
+      planServices.length === 0 && !fallbackService ? (this.input.repairDeferredFrom ?? null) : null;
+    if (repairDeferredFrom) this.reportRepairNotInEffect(repairDeferredFrom);
+
     return {
       facts: {
         kind: "fixed",
+        ...(repairDeferredFrom ? { repairDeferredFrom } : {}),
         line: lineFacts,
         client: { clientId: client.client_id, isTaxExempt: client.is_tax_exempt },
         billingPeriod,
@@ -825,6 +835,21 @@ export class ScenarioChargeSource implements ContractChargeSource {
    * zero. Consecutive unpriced periods extend one warning. The warnings live in
    * the shared diagnostics because a source covers only one invoice window.
    */
+  /** Said once per line: the fee is not charged because the period is before the repair start date. */
+  private reportRepairNotInEffect(effectiveFrom: string): void {
+    const { line, diagnostics } = this.input;
+    const messageKey = "contractSimulator.diagnostics.repairNotInEffect";
+    if (diagnostics.some((d) => d.line_key === line.key && d.message_key === messageKey)) return;
+    diagnostics.push({
+      severity: "info",
+      line_key: line.key,
+      line_name: line.contract_line_name,
+      message: `${line.contract_line_name} is not charged for periods before ${effectiveFrom}, when its repaired service settings start.`,
+      message_key: messageKey,
+      message_params: { lineName: line.contract_line_name, date: effectiveFrom },
+    });
+  }
+
   private reportUnpriced(service: ScenarioLineService, timing: ResolvedBillingTiming): void {
     const { line, diagnostics, currencyCode } = this.input;
     const messageKey = "contractSimulator.diagnostics.missingPrice";

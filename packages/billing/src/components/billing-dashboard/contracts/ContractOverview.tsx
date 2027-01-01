@@ -219,7 +219,7 @@ const ContractLineCard: React.FC<{
                       data-testid={`repair-starts-${service.service_id}`}
                     >
                       {t('contractLines.services.repairStartsFrom', {
-                        defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged.',
+                        defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier periods keep their previous charges.',
                         date: formatDate(service.repair_effective_from),
                       })}
                     </span>

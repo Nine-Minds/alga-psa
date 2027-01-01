@@ -1,4 +1,4 @@
-import { inEffectForPeriod, repairFirstPeriodStart } from '@alga-psa/shared/billingClients/repairCutover';
+import { fixedLineRepairDeferral, inEffectForPeriod, repairFirstPeriodStart } from '@alga-psa/shared/billingClients/repairCutover';
 import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
@@ -375,6 +375,12 @@ type FixedChargeLineStaticInputs = {
   fallbackService: any | null;
   /** planServices is empty because every member is a product/license. */
   hasProductMembers: boolean;
+  /**
+   * First day the line's repaired configuration bills, when the line has no
+   * billable service for this period solely because that is later
+   * (`fixedLineRepairDeferral`). The fee is then skipped, not refused.
+   */
+  repairDeferredFrom: string | null;
   /**
    * True when no base rate resolves from any source for this service period
    * and currency (see computeFixedCharges' base-rate resolution).
@@ -2221,7 +2227,25 @@ export class BillingEngine {
             ]
           : [],
     );
+    // Fixed lines not charged because their repair starts later: shown, never refused.
+    const fixedLineSkips = (canonical.diagnostics ?? []).flatMap((diagnostic) =>
+      diagnostic.code === "FIXED_LINE_REPAIR_NOT_IN_EFFECT" &&
+      diagnostic.contractLineId &&
+      diagnostic.effectiveFrom
+        ? [
+            {
+              code: "FIXED_LINE_REPAIR_NOT_IN_EFFECT" as const,
+              message: diagnostic.message,
+              contractLineId: diagnostic.contractLineId,
+              contractLineName:
+                diagnostic.contractLineName ?? diagnostic.contractLineId,
+              effectiveFrom: diagnostic.effectiveFrom,
+            },
+          ]
+        : [],
+    );
     const usageStatusField = {
+      ...(fixedLineSkips.length > 0 ? { fixedLineSkips } : {}),
       ...(usageServicePeriodStatuses.length > 0
         ? { usageServicePeriodStatuses }
         : {}),
@@ -4767,6 +4791,7 @@ export class BillingEngine {
       (lineId) => (planServicesByLineId.get(lineId) ?? []).length === 0,
     );
     const fallbackServiceByLineId = new Map<string, any>();
+    const repairDeferredByLineId = new Map<string, string>();
     let productMemberLineIds = new Set<string>();
     if (fallbackLineIds.length > 0) {
       const fallbackServiceQuery = db.table<any>(
@@ -4794,7 +4819,7 @@ export class BillingEngine {
         "cls_fallback.service_id",
       );
 
-      const fallbackRows = this.billedConfigurationRows(await fallbackServiceQuery
+      const allFallbackRows = await fallbackServiceQuery
         .whereIn("cls_fallback.contract_line_id", fallbackLineIds)
         .where({ "cls_fallback.tenant": this.tenant })
         .whereNot("sc.item_kind", "product")
@@ -4806,7 +4831,18 @@ export class BillingEngine {
           "sc.tax_rate_id",
           "clsc_fallback.config_id",
           "clsc_fallback.repair_effective_from",
-        ), asOf);
+        );
+      const fallbackRows = this.billedConfigurationRows(allFallbackRows, asOf);
+      const allRowsByLine = new Map<string, any[]>();
+      for (const row of allFallbackRows as any[]) {
+        const rows = allRowsByLine.get(row.batched_contract_line_id) ?? [];
+        rows.push(row);
+        allRowsByLine.set(row.batched_contract_line_id, rows);
+      }
+      for (const [lineId, rows] of allRowsByLine) {
+        const deferredFrom = fixedLineRepairDeferral(rows, asOf);
+        if (deferredFrom) repairDeferredByLineId.set(lineId, deferredFrom);
+      }
 
       for (const row of fallbackRows) {
         const { batched_contract_line_id: lineId, ...fallbackService } =
@@ -4839,12 +4875,19 @@ export class BillingEngine {
         hasProductMembers:
           planServices.length === 0 &&
           productMemberLineIds.has(line.client_contract_line_id),
+        repairDeferredFrom:
+          planServices.length === 0 &&
+          !fallbackServiceByLineId.has(line.client_contract_line_id)
+            ? (repairDeferredByLineId.get(line.client_contract_line_id) ?? null)
+            : null,
         unpriceable: isFixedLineUnpriceable(
           line,
           contractLineDetails,
           planServices,
         ),
       };
+      // A deferred line is skipped, not refused, so it is never unpriceable.
+      if (staticInputs.repairDeferredFrom) staticInputs.unpriceable = false;
       staticInputsByLineId.set(line.client_contract_line_id, staticInputs);
       session?.set(sessionKey(line.client_contract_line_id), staticInputs);
     }
@@ -4888,6 +4931,7 @@ export class BillingEngine {
     planServices: any[];
     fallbackService: any | null;
     hasProductMembers: boolean;
+    repairDeferredFrom: string | null;
   }> {
     const db = tenantDb(this.knex, this.tenant!);
     const tenant = this.tenant;
@@ -4975,6 +5019,7 @@ export class BillingEngine {
     );
 
     let fallbackService: any = null;
+    let repairDeferredFrom: string | null = null;
     if (planServices.length === 0) {
       // config_id lives on contract_line_service_configuration, not on
       // contract_line_services; selecting it from cls_fallback raised
@@ -5005,22 +5050,26 @@ export class BillingEngine {
         "cls_fallback.service_id",
       );
 
+      const allFallbackRows = await fallbackServiceQuery
+        .where({
+          "cls_fallback.contract_line_id":
+            clientContractLine.client_contract_line_id,
+          "cls_fallback.tenant": tenant,
+        })
+        .whereNot("sc.item_kind", "product")
+        .orderBy("sc.service_id", "asc")
+        .select(
+          "sc.service_id",
+          "sc.service_name",
+          "sc.tax_rate_id",
+          "clsc_fallback.config_id",
+          "clsc_fallback.repair_effective_from",
+        );
       fallbackService =
-        this.billedConfigurationRows(await fallbackServiceQuery
-          .where({
-            "cls_fallback.contract_line_id":
-              clientContractLine.client_contract_line_id,
-            "cls_fallback.tenant": tenant,
-          })
-          .whereNot("sc.item_kind", "product")
-          .orderBy("sc.service_id", "asc")
-          .select(
-            "sc.service_id",
-            "sc.service_name",
-            "sc.tax_rate_id",
-            "clsc_fallback.config_id",
-            "clsc_fallback.repair_effective_from",
-          ), asOf)[0] ?? null;
+        this.billedConfigurationRows(allFallbackRows, asOf)[0] ?? null;
+      if (fallbackService === null) {
+        repairDeferredFrom = fixedLineRepairDeferral(allFallbackRows, asOf);
+      }
     }
 
     const hasProductMembers =
@@ -5032,7 +5081,7 @@ export class BillingEngine {
         ])
       ).has(clientContractLine.client_contract_line_id);
 
-    return { planServices, fallbackService, hasProductMembers };
+    return { planServices, fallbackService, hasProductMembers, repairDeferredFrom };
   }
 
   /** Load every pricing schedule for the window's contracts in one query. */
@@ -5612,7 +5661,7 @@ export class BillingEngine {
           })
           .first();
 
-    const { planServices, fallbackService, hasProductMembers } =
+    const { planServices, fallbackService, hasProductMembers, repairDeferredFrom } =
       preloaded ??
       (await this.queryFixedChargeLineServices(
         clientContractLine,
@@ -5803,6 +5852,7 @@ export class BillingEngine {
         planServices: effectivePlanServices,
         fallbackService,
         hasProductMembers,
+        repairDeferredFrom,
         billingProfile: periodValueProjection ? null : await this.loadChargeProfileAssignments(
           clientId,
           clientContractLine,

@@ -2534,7 +2534,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                 data-testid={`repair-starts-${serviceConfig.configuration.config_id}`}
                                               >
                                                 {t('contractLines.services.repairStartsFrom', {
-                                                  defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged.',
+                                                  defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier periods keep their previous charges.',
                                                   date: formatDate(serviceConfig.configuration.repair_effective_from),
                                                 })}
                                               </p>

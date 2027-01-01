@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
       "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
       "upcomingRate": "{{rate}} starts {{date}}",
-      "repairStartsFrom": "Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged."
+      "repairStartsFrom": "Charged from the first billing period that starts on or after {{date}}. Earlier periods keep their previous charges."
     },
     "title": "Contract lines",
     "rateProvenance": {
@@ -2678,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} has no {{currencyCode}} usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
       "missingProductPrice": "{{serviceName}} has no {{currencyCode}} product price. Add a catalog or service rate to include it.",
       "missingLicensePrice": "{{serviceName}} has no {{currencyCode}} license price. Add a catalog or service rate to include it.",
+      "repairNotInEffect": "{{lineName}} is not charged for periods before {{date}}, when its repaired service settings start.",
       "unnamedLine": "Contract line"
     },
     "explanation": {

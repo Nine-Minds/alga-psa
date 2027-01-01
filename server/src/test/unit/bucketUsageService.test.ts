@@ -151,6 +151,10 @@ function buildBucketUsageTransaction(config: {
     builder.andWhere = vi.fn().mockImplementation(() => builder);
     builder.whereNotNull = vi.fn().mockImplementation(() => builder);
     builder.whereNotIn = vi.fn().mockImplementation(() => builder);
+    builder.whereNull = vi.fn().mockImplementation(() => builder);
+    builder.orWhereNull = vi.fn().mockImplementation(() => builder);
+    builder.orWhereNotIn = vi.fn().mockImplementation(() => builder);
+    builder.orWhere = vi.fn().mockImplementation(() => builder);
     builder.whereIn = vi.fn().mockImplementation(() => builder);
     builder.join = vi.fn().mockImplementation(() => builder);
     builder.leftJoin = vi.fn().mockImplementation(() => builder);
@@ -294,6 +298,9 @@ function buildBucketUsageUpdateTransaction(config: {
     builder.whereIn = vi.fn().mockImplementation(() => builder);
     builder.whereNull = vi.fn().mockImplementation(() => builder);
     builder.whereNotIn = vi.fn().mockImplementation(() => builder);
+    builder.orWhereNull = vi.fn().mockImplementation(() => builder);
+    builder.orWhereNotIn = vi.fn().mockImplementation(() => builder);
+    builder.orWhere = vi.fn().mockImplementation(() => builder);
     builder.join = vi.fn().mockImplementation(() => builder);
     builder.leftJoin = vi.fn().mockImplementation(() => builder);
     builder.andOn = vi.fn().mockImplementation(() => builder);

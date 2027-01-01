@@ -183,6 +183,13 @@ export interface FixedChargeComputeInputs {
    */
   hasProductMembers?: boolean;
   /**
+   * The first day the line's repaired configuration bills, set by the loader
+   * (`fixedLineRepairDeferral`) only when the line has no billable service
+   * solely because that configuration starts after this period. The fee is
+   * then skipped instead of refused.
+   */
+  repairDeferredFrom?: string | null;
+  /**
    * Fixed charges have no per-occurrence source record — there is only the
    * contract line and its recurring periods — so they stop at the contract
    * step of the resolution chain (F026, documented via F070).
@@ -206,6 +213,24 @@ export const FIXED_LINE_RATE_UNRESOLVED = "FIXED_LINE_RATE_UNRESOLVED" as const;
  */
 export const FIXED_LINE_NO_SERVICES = "FIXED_LINE_NO_SERVICES" as const;
 
+/**
+ * Coded reason a fixed line bills nothing for a period: its only service
+ * configuration was created by the contract line service repair and the period
+ * starts before the repair start date. Unlike the blockers this is not a
+ * refusal. The line adds no charge, changes no other amount, and is reported so
+ * preview, generation and the simulator can say why it is not charged.
+ */
+export const FIXED_LINE_REPAIR_NOT_IN_EFFECT = "FIXED_LINE_REPAIR_NOT_IN_EFFECT" as const;
+
+export interface FixedChargeSkip {
+  code: typeof FIXED_LINE_REPAIR_NOT_IN_EFFECT;
+  message: string;
+  contractLineId: string;
+  contractLineName: string;
+  /** First day the repaired configuration bills (`YYYY-MM-DD`). */
+  effectiveFrom: string;
+}
+
 export type FixedChargeBlockerCode =
   | typeof FIXED_LINE_RATE_UNRESOLVED
   | typeof FIXED_LINE_NO_SERVICES;
@@ -228,6 +253,8 @@ export interface FixedChargeComputeResult {
    * invoice as a whole must still be refused.
    */
   blockers?: FixedChargeBlocker[];
+  /** Present when the line is not charged because its repair starts later. Never blocks. */
+  skips?: FixedChargeSkip[];
   /**
    * Set when the surviving charges bill an advance service period that may
    * already be persisted. Production must suppress the charges when a
@@ -567,6 +594,7 @@ export function computeFixedCharges(
     planServices,
     fallbackService,
     hasProductMembers = false,
+    repairDeferredFrom = null,
     billingProfile,
   } = inputs;
   const resolvedProfile = resolveChargeProfileFor(billingProfile);
@@ -617,6 +645,31 @@ export function computeFixedCharges(
       (name) =>
         `Fixed fee line ${name} has a rate but no service to bill it on`,
     );
+
+  // The line has no billable service only because its repaired configuration
+  // starts later: no fee, no refusal. Decided before any blocker below.
+  if (
+    isFixedFeePlan &&
+    repairDeferredFrom &&
+    planServices.length === 0 &&
+    !fallbackService
+  ) {
+    const { contractLineId, contractLineName } = lineBlocker(FIXED_LINE_NO_SERVICES, () => "");
+    return {
+      charges: [],
+      explanations: [],
+      advanceGuard: null,
+      skips: [
+        {
+          code: FIXED_LINE_REPAIR_NOT_IN_EFFECT,
+          message: `Fixed fee line ${contractLineName} is not charged for this period because it is before the start date ${repairDeferredFrom}`,
+          contractLineId,
+          contractLineName,
+          effectiveFrom: repairDeferredFrom,
+        },
+      ],
+    };
+  }
 
   // --- Plan-level fixed config (base rate and proration) ---
   const planLevelBaseRate = resolveFixedPlanLevelBaseRate({

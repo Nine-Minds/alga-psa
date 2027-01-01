@@ -317,6 +317,34 @@ describe("contract simulator saved snapshot rate editors", () => {
     });
   });
 
+  it("prices a line that starts mid-period from its own start date in the editor, the simulation and the invoice", async () => {
+    // Monthly line starting January 11: $125 from January 1, $150 from January 10.
+    // The line's own start narrows the covered service dates, so January is
+    // covered from the 11th and the $150 price applies everywhere.
+    const saved = hourlyScenario("Hourly");
+    saved.lines[0].start_date = "2026-01-11";
+    saved.lines[0].services[0].hourly_catalog_prices = [
+      { effective_date: "2026-01-10", rate: 15000 },
+      { effective_date: "2026-01-01", rate: 12500 },
+    ];
+    render(<ContractSimulatorWorkspace initialScenario={saved} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+    await simulate();
+
+    expect(periods.slice(1, 2).map(({ lines }) => lines.find(({ charge_type }) => charge_type === "time")))
+      .toEqual([expect.objectContaining({ unit_price: 15000, quantity: 3, net_amount: 45000 })]);
+    selectInvoice(2);
+    expect(hourlyRate()).toHaveTextContent("$150.00");
+
+    // An untouched field keeps inheriting: closing it unchanged stores no override.
+    fireEvent.blur(openHourlyRate());
+    await simulate("Simulate");
+    expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+    expect(periods[1].lines.find(({ charge_type }) => charge_type === "time")).toEqual(
+      expect.objectContaining({ unit_price: 15000 }),
+    );
+  });
+
   it("displays saved JPY Fixed and Usage rates on the invoices that bill their effective service periods", async () => {
     const metered = service("Metered", {
       configuration_type: "Usage",

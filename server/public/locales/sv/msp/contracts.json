@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Ändrad tjänsteprissättning och mätning gäller från",
       "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning.",
       "upcomingRate": "{{rate}} gäller från {{date}}",
-      "repairStartsFrom": "Debiteras från den första faktureringsperioden som börjar den {{date}} eller senare. Tidigare arbete debiteras inte."
+      "repairStartsFrom": "Debiteras från den första faktureringsperioden som börjar den {{date}} eller senare. Tidigare perioder behåller sina tidigare avgifter."
     },
     "title": "Avtalsrader",
     "rateProvenance": {
@@ -2678,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "repairNotInEffect": "{{lineName}} debiteras inte för perioder före {{date}}, då de reparerade tjänstinställningarna börjar gälla.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {

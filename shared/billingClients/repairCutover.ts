@@ -86,11 +86,15 @@ export function repairBoundaries(rows: readonly RepairAnchored[]): string[] {
   return [...days].sort();
 }
 
+/** The last day before `boundary` (a repair start day). */
+export function repairDayBefore(boundary: string): string {
+  const [year, month, day] = boundary.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}
+
 /** The rows billed in the last period that ends before `boundary` (a repair start day). */
 export function inEffectBefore<T extends RepairAnchored>(rows: readonly T[], boundary: string): T[] {
-  const [year, month, day] = boundary.split('-').map(Number);
-  const previous = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
-  return inEffectForPeriod(rows, previous);
+  return inEffectForPeriod(rows, repairDayBefore(boundary));
 }
 
 /**
@@ -122,4 +126,27 @@ export function repairFirstPeriodStart(
   const candidates = [current, ...knownPeriodStarts.map((start) => repairPeriodStart(start, start))]
     .filter((start) => isRepairInEffect(anchor, start));
   return candidates.sort()[0] ?? current;
+}
+
+/**
+ * Is a Fixed line without billable services solely because its repaired
+ * configuration has not started? Pass every non-product configuration row of
+ * the line, repaired or not, and the period's start. The answer is the first
+ * day a repaired row bills (`YYYY-MM-DD`) when no row is in effect for the
+ * period and at least one repaired row starts later; otherwise null. A row
+ * without a marker (authored, or one staff edited so the marker is cleared)
+ * is always in effect, so a line that has one never defers and bills or
+ * refuses on its own merits. A line with no rows at all is a genuine missing
+ * settings case and is never deferred.
+ *
+ * The billing engine and the simulator both decide through this function. The
+ * Fixed compute then skips the fee instead of refusing the period.
+ */
+export function fixedLineRepairDeferral(
+  rows: readonly RepairAnchored[],
+  periodStart: string | Date,
+): string | null {
+  if (rows.length === 0 || inEffectForPeriod(rows, periodStart).length > 0) return null;
+  const days = rows.map((row) => repairDay(row.repair_effective_from)).filter((day): day is string => day !== null);
+  return days.length === 0 ? null : days.sort()[0];
 }

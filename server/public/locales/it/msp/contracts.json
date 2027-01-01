@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Modifiche a prezzi e misurazione del servizio con effetto dal",
       "prospectiveSemanticsHelp": "Le modifiche si applicano al confine del periodo di servizio; quantità, misurazione e prezzi precedenti restano invariati. Cambiando la data si ricaricano le impostazioni applicabili da rivedere.",
       "upcomingRate": "{{rate}} a partire dal {{date}}",
-      "repairStartsFrom": "Addebitato dal primo periodo di fatturazione che inizia il {{date}} o dopo. Il lavoro precedente non viene addebitato."
+      "repairStartsFrom": "Addebitato dal primo periodo di fatturazione che inizia il {{date}} o dopo. I periodi precedenti mantengono gli addebiti precedenti."
     },
     "title": "Linee contrattuali",
     "rateProvenance": {
@@ -2653,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} non ha una tariffa di utilizzo in {{currencyCode}}, quindi la relativa attività viene omessa. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingProductPrice": "{{serviceName}} non ha un prezzo del prodotto in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingLicensePrice": "{{serviceName}} non ha un prezzo della licenza in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "repairNotInEffect": "{{lineName}} non viene addebitata per i periodi precedenti al {{date}}, quando iniziano le sue impostazioni di servizio corrette.",
       "unnamedLine": "Linea contrattuale"
     },
     "emptyScenario": {

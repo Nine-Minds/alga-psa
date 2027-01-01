@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Preis- und Messänderungen des Dienstes wirksam ab",
       "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen.",
       "upcomingRate": "{{rate}} gilt ab {{date}}",
-      "repairStartsFrom": "Wird ab der ersten Abrechnungsperiode berechnet, die am oder nach dem {{date}} beginnt. Frühere Leistungen werden nicht berechnet."
+      "repairStartsFrom": "Wird ab der ersten Abrechnungsperiode berechnet, die am oder nach dem {{date}} beginnt. Frühere Perioden behalten ihre bisherigen Gebühren."
     },
     "title": "Vertragslinien",
     "rateProvenance": {
@@ -2653,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} hat keinen Nutzungssatz in {{currencyCode}}, daher wird die zugehörige Aktivität ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingProductPrice": "{{serviceName}} hat keinen Produktpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingLicensePrice": "{{serviceName}} hat keinen Lizenzpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "repairNotInEffect": "{{lineName}} wird für Zeiträume vor {{date}} nicht berechnet, dem Start der korrigierten Leistungseinstellungen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {

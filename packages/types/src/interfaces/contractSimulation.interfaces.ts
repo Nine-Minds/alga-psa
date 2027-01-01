@@ -316,7 +316,16 @@ export interface ScenarioLine {
    */
   repair_views?: Array<{
     before: string;
-    view: { services: ScenarioLineService[]; pools?: ScenarioPool[] };
+    view: {
+      services: ScenarioLineService[];
+      pools?: ScenarioPool[];
+      /**
+       * Set on a Fixed line's view that has no billable service solely because
+       * the repaired configurations start later: the first day one bills
+       * (`fixedLineRepairDeferral`). The fee is then skipped, not refused.
+       */
+      repair_deferred_from?: string;
+    };
   }>;
 }
 

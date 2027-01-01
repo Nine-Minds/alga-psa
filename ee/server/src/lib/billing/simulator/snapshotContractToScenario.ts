@@ -1,4 +1,4 @@
-import { inEffectBefore, repairBoundaries } from "@alga-psa/shared/billingClients/repairCutover";
+import { fixedLineRepairDeferral, inEffectBefore, repairBoundaries, repairDayBefore } from "@alga-psa/shared/billingClients/repairCutover";
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
 import { loadPublishedCatalogRates, priceBookCreatedCatalogItemIds, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
 import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
@@ -812,9 +812,20 @@ async function buildScenarioLineWithRepairViews(
       inEffectBefore(anchored, before).map(({ config }) => config),
       ...rest,
     );
+    // Nothing billable in the earlier view, only because repaired rows start
+    // later: the same decision the billing engine makes (`fixedLineRepairDeferral`).
+    const catalogByServiceId = rest[0];
+    const earlierHasMembers = earlier.services.some((service) => service.item_kind !== "product");
+    const repairDeferredFrom = earlierHasMembers
+      ? null
+      : fixedLineRepairDeferral(
+          anchored.filter(({ config }) => catalogByServiceId.get(config.serviceId)?.item_kind !== "product"),
+          repairDayBefore(before),
+        );
     repair_views.push({
       before,
       view: {
+        ...(repairDeferredFrom ? { repair_deferred_from: repairDeferredFrom } : {}),
         // Unchanged configurations are the same objects as on the line, so
         // every later decoration of the line reaches the views too.
         services: earlier.services.map((service) =>

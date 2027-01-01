@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Modifications de tarification et de mesure du service applicables à partir du",
       "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification.",
       "upcomingRate": "{{rate}} à partir du {{date}}",
-      "repairStartsFrom": "Facturé à partir de la première période de facturation qui commence le {{date}} ou après. Le travail antérieur n'est pas facturé."
+      "repairStartsFrom": "Facturé à partir de la première période de facturation qui commence le {{date}} ou après. Les périodes antérieures conservent leurs frais précédents."
     },
     "title": "Lignes de contrat",
     "rateProvenance": {
@@ -2653,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} n'a aucun tarif d'utilisation en {{currencyCode}} : son activité est donc exclue. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "missingProductPrice": "{{serviceName}} n'a aucun prix de produit en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "missingLicensePrice": "{{serviceName}} n'a aucun prix de licence en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "repairNotInEffect": "{{lineName}} n'est pas facturée pour les périodes précédant le {{date}}, date de début de ses paramètres de service corrigés.",
       "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {

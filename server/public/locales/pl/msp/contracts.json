@@ -722,7 +722,7 @@
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
       "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
       "upcomingRate": "{{rate}} od {{date}}",
-      "repairStartsFrom": "Naliczane od pierwszego okresu rozliczeniowego, który zaczyna się {{date}} lub później. Wcześniejsza praca nie jest naliczana."
+      "repairStartsFrom": "Naliczane od pierwszego okresu rozliczeniowego, który zaczyna się {{date}} lub później. Wcześniejsze okresy zachowują swoje dotychczasowe opłaty."
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {
@@ -2663,6 +2663,7 @@
       "missingUsageRate": "Brak stawki za zużycie w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej aktywność została pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingProductPrice": "Brak ceny produktu w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingLicensePrice": "Brak ceny licencji w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "repairNotInEffect": "Pozycja {{lineName}} nie jest naliczana za okresy przed {{date}}, kiedy zaczynają obowiązywać naprawione ustawienia usług.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
