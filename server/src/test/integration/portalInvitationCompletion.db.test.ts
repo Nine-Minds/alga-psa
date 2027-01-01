@@ -183,10 +183,11 @@ describeDb('portal invitation completion', () => {
     expect(await invitation(token)).toMatchObject({ used_at: null });
   });
 
-  it('waits for an in-flight contact edit that keeps the former main email', async () => {
-    const contact = await fixture({ existingUser: true });
+  it.each([false, true])('waits for an in-flight contact edit that keeps the former main email (existing account: %s)', async (existingUser) => {
+    const contact = await fixture({ existingUser });
     const token = await invite(contact.tenant, contact.contactId);
     const before = await contact.users();
+    expect(before).toHaveLength(existingUser ? 1 : 0);
     const gate = pauseAfterVerification(1);
     const completion = completePortalSetup(token, password);
     await gate.ready;
@@ -223,6 +224,7 @@ describeDb('portal invitation completion', () => {
 
     await expect(completion).resolves.toMatchObject(invalidInvitation);
     expect(await contact.users()).toEqual(before);
+    expect(await invitation(token)).toMatchObject({ used_at: null });
   });
 
   it('resends an expired invitation to the current main email and completes only with the new link', async () => {
