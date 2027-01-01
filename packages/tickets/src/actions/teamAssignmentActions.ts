@@ -12,6 +12,7 @@ import {
   removeTeamFromTicketCore,
   type RemoveTeamFromTicketOptions,
 } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 import { authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
 
@@ -38,6 +39,11 @@ async function authorizeTeamAssignment(
   });
 }
 
+const uiTeamActivity = (userId: string) => ({
+  actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId },
+  source: TICKET_ACTIVITY_SOURCE.UI,
+});
+
 export type TeamAssignmentNotificationOptions = {
   suppressContactNotifications?: boolean;
   suppressInternalNotifications?: boolean;
@@ -61,7 +67,7 @@ export const assignTeamToTicket = withAuth(async (
     const assignedTo = await withTransaction(db, async (trx: Knex.Transaction) => {
       await authorizeTeamAssignment(user, trx, tenant, ticketId, 'assign');
 
-      return await assignTeamToTicketCore(trx, tenant, user.user_id, ticketId, teamId);
+      return await assignTeamToTicketCore(trx, tenant, user.user_id, ticketId, teamId, uiTeamActivity(user.user_id));
     });
 
     // Emit event after transaction commits so subscribers can see the data
@@ -100,7 +106,7 @@ export const removeTeamFromTicket = withAuth(async (
     await withTransaction(db, async (trx: Knex.Transaction) => {
       await authorizeTeamAssignment(user, trx, tenant, ticketId, 'remove');
 
-      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, options);
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, options, uiTeamActivity(user.user_id));
     });
 
     // Invalidate ticket list cache so team badge removal is reflected

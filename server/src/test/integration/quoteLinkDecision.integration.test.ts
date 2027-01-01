@@ -391,11 +391,13 @@ describe('submitQuoteLinkDecision (alga-2026-0002820 4/6)', () => {
     expect(await decisionRows(s2.tenantId, s2.quoteId)).toHaveLength(1);
   });
 
-  it('5a. MSP edits an item price while the quote stays sent: "changed", no decision, hook not called', async () => {
+  it('T010 refuses sent edits and still catches fingerprint changes from an out-of-band write', async () => {
     const QuoteItem = (await import('@alga-psa/billing/models/quoteItem')).default;
     const s = await setup();
     const rendered = await fingerprintOf(s);
-    await QuoteItem.update(db, s.tenantId, s.required, { unit_price: 99999 });
+    await expect(QuoteItem.update(db, s.tenantId, s.required, { unit_price: 99999 }))
+      .rejects.toThrow('Quote content can only be edited in draft status');
+    await tt(s.tenantId, 'quote_items').where({ quote_item_id: s.required }).update({ unit_price: 99999 });
     expect((await quoteRow(s.tenantId, s.quoteId)).status).toBe('sent');
     expect(await fingerprintOf(s)).not.toBe(rendered);
     const out: any = await submit(s.token, await acceptInput({ quoteFingerprint: rendered }));
@@ -521,11 +523,11 @@ describe('submitQuoteLinkDecision (alga-2026-0002820 4/6)', () => {
     expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();
   });
 
-  it('5. MSP moved the quote out of sent: "changed", nothing written', async () => {
+  it('5. MSP moved the quote out of sent: opaque response, nothing written', async () => {
     const s = await setup();
     await tt(s.tenantId, 'quotes').where({ quote_id: s.quoteId }).update({ status: 'cancelled' });
     const out: any = await submit(s.token, await acceptInput());
-    expect(out).toEqual({ status: 'changed' });
+    expect(out).toEqual({ status: 'invalid_link' });
     expect((await quoteRow(s.tenantId, s.quoteId)).status).toBe('cancelled');
     expect(await decisionRows(s.tenantId, s.quoteId)).toHaveLength(0);
     expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();

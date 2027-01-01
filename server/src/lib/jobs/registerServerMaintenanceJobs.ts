@@ -22,6 +22,9 @@ import { opportunityWeeklyDigestHandler } from './handlers/opportunityWeeklyDige
 import { projectDateReadinessHandler } from './handlers/projectDateReadinessHandler';
 import { accountingSyncCycleHandler } from './handlers/accountingSyncCycleHandler';
 import { taxProviderOperationsHandler } from './handlers/taxProviderOperationsHandler';
+import { serviceRequestRecoveryHandler } from './handlers/serviceRequestRecoveryHandler';
+import { tenantsWithRecoverableServiceRequests } from '../service-requests/submissionRecovery';
+import { getAdminConnection } from '@alga-psa/db/admin';
 import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
@@ -172,6 +175,13 @@ export function registerServerMaintenanceJobs(): void {
     run: (tenantId) => taxProviderOperationsHandler({ tenantId }),
     tenants: (db) => tenantsWithDueTaxProviderOperations(db),
     concurrency: 5,
+  });
+  // Narrow to tenants with an abandoned request: the job runs every minute and there is rarely one.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.serviceRequestRecovery, {
+    scope: 'tenant',
+    run: (tenantId) => serviceRequestRecoveryHandler({ tenantId }),
+    tenants: async (db) => tenantsWithRecoverableServiceRequests(db, await getAdminConnection()),
+    concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.huduAutoSync, {
     scope: 'tenant',

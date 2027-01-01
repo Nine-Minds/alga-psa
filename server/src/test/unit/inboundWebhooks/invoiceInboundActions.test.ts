@@ -306,4 +306,39 @@ describe('invoice inbound webhook actions', () => {
     expect(custom_fields.inbound_webhook_status_delivery_id).toBe('delivery-4');
     expect(Number.isFinite(Date.parse(custom_fields.inbound_webhook_paid_at))).toBe(true);
   });
+
+  it('reports a delegation block from the shared void as a refused cancellation', async () => {
+    // The guard throws after the void has written, so the error must leave the transaction first.
+    vi.resetModules();
+    vi.doMock('../../../../../packages/billing/src/lib/algapayLinkedRecords', () => ({
+      findLinkedVoidRefusal: vi.fn(async () => null),
+    }));
+    vi.doMock('../../../../../packages/billing/src/lib/refundCreditApplication', () => ({
+      hasAppliedRefundCredit: vi.fn(async () => true),
+    }));
+    vi.doMock('../../../../../packages/billing/src/services/accountingSync/invoiceExportGuards', () => ({
+      findInvoiceExportInProgress: vi.fn(async () => null),
+    }));
+    let blockedError: Error | undefined;
+    vi.doMock('../../../../../packages/billing/src/lib/invoiceVoidCore', () => ({
+      findLocalVoidBlocker: vi.fn(async () => null),
+      voidInvoiceLocally: vi.fn(async () => { throw blockedError; }),
+    }));
+    const { AlgaPayDelegationMutationBlockedError } =
+      await import('../../../../../packages/billing/src/services/algapay/delegationMutationGuard');
+    blockedError = new AlgaPayDelegationMutationBlockedError({
+      code: 'delegation_state_conflict', message: 'Delegation changed.', delegationId: 'd', connectionId: 'c',
+    });
+    await import('@alga-psa/billing/actions/inboundActions');
+    const { getAction } = await import('@alga-psa/shared/inboundWebhooks/actions/registry');
+
+    await expect(getAction('updateInvoiceStatusByExternalId')?.handle(
+      {
+        tenant: 'tenant-a', webhookSlug: 'accounting-feed', deliveryId: 'delivery-5',
+        headers: {}, rawBody: {}, idempotencyKey: 'inv-42:cancelled',
+      },
+      { external_id: 'inv-42', status: 'cancelled' },
+    )).resolves.toMatchObject({ success: false, entityId: 'invoice-1', message: 'Delegation changed.' });
+    expect(invoicesQuery.update).not.toHaveBeenCalled();
+  });
 });

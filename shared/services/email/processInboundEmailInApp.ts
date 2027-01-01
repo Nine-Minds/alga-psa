@@ -49,7 +49,11 @@ import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type InboundQuarantineHold, type QuarantineReason } from './inboundQuarantine';
-import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
+import {
+  admitTicketConversationInbound,
+  isTicketConversationReplyToken,
+  openTicketConversationArtifactDestination,
+} from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
 export type { QuarantineReason };
@@ -117,6 +121,8 @@ async function logInboundSenderAuthFailure(input: {
 }
 
 export interface ProcessInboundEmailInAppOptions {
+  /** Legacy path: the caller can run an accepted conversation reply again for missing files. */
+  mayRetryConversationFiles?: boolean;
   collectDiagnostics?: boolean;
   /** Legacy Gmail downloads raw MIME only when conversation admission needs it. */
   loadSourceMime?: () => Promise<Buffer>;
@@ -264,7 +270,11 @@ type ProcessInboundEmailInAppBaseResult =
       ticketId: string | null;
       matchedBy: 'thread_headers' | 'reply_token' | null;
     }
-  | { outcome: 'conversation_accepted' };
+  | {
+      outcome: 'conversation_accepted';
+      /** Only with `mayRetryConversationFiles`: run the message again for its missing files. */
+      filesPending?: true;
+    };
 
 export type ProcessInboundEmailInAppResult = ProcessInboundEmailInAppBaseResult & {
   diagnostics?: ProcessInboundEmailInAppDiagnostics;
@@ -915,6 +925,42 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
+/**
+ * Legacy path only. The reply is kept whatever happens to its files. True when
+ * some are still missing and the caller will run this again.
+ */
+async function importConversationReplyFiles(
+  tenantId: string,
+  providerId: string,
+  emailData: EmailMessageDetails,
+  mayRetry: boolean
+): Promise<boolean> {
+  if (!emailData.attachments?.length && !emailData.body?.html) return false;
+  const failed = (error: unknown) => console.warn('processInboundEmailInApp: conversation reply file import failed', {
+    tenantId, providerId, mayRetry, error: error instanceof Error ? error.message : String(error),
+  });
+  try {
+    const destination = await openTicketConversationArtifactDestination({ tenantId, providerId, emailData });
+    if (!destination) return false;
+    try {
+      await processInboundEmailArtifactsBestEffort({
+        tenantId, providerId, emailData, scopeLabel: 'reply', destination,
+      });
+    } catch (error) {
+      failed(error);
+    }
+    const missing = await destination.pending();
+    if (!missing.length) return false;
+    if (mayRetry) return true;
+    await destination.abandon(missing);
+    return false;
+  } catch (error) {
+    // The message already lists its files, so readers are told even if this is the last look.
+    failed(error);
+    return mayRetry;
+  }
+}
+
 export function processInboundEmailInApp(
   input: ProcessInboundEmailInAppInput,
   options: ProcessInboundEmailInAppOptions = {}
@@ -1111,9 +1157,14 @@ async function processInboundEmail(
     throw new InboundRetryLaterError('could not decide conversation inbound admission');
   });
   if (admission.outcome !== 'not_ours') {
-    return admission.outcome === 'quarantined'
-      ? quarantined({ reason: admission.reason, conversationAdmission: true, hold: admission.hold })
-      : admission;
+    if (admission.outcome === 'quarantined') {
+      return quarantined({ reason: admission.reason, conversationAdmission: true, hold: admission.hold });
+    }
+    // Durable execution imports through the artifact ledger after its commit.
+    if (!durableExecution && await importConversationReplyFiles(
+      tenantId, providerId, emailData, options.mayRetryConversationFiles === true,
+    )) return { outcome: 'conversation_accepted', filesPending: true };
+    return admission;
   }
 
   if (parseError) {
@@ -1418,9 +1469,28 @@ async function processInboundEmail(
     ] as TicketWatchListRecipientInput[];
   };
 
+  // The sender put these people on the watch list by writing in; the timeline says so. The actor is
+  // the sender as the system knows them: their user when they are staff, their contact otherwise,
+  // and only the name or address when the sender matches neither.
+  const inboundWatcherActivity = (sender?: { contactId?: string | null; userId?: string | null; isInternalUser?: boolean }) => ({
+    actor: sender?.isInternalUser && sender.userId
+      ? {
+          actorType: 'user' as const,
+          userId: sender.userId,
+          displayName: senderName ?? senderEmail ?? null,
+        }
+      : {
+          actorType: 'email_sender' as const,
+          contactId: sender?.contactId ?? null,
+          displayName: senderName ?? senderEmail ?? null,
+        },
+    source: 'inbound_email' as const,
+  });
+
   const upsertWatchListBestEffort = async (
     ticketId: string,
-    recipients: TicketWatchListRecipientInput[] = inboundWatchListRecipients
+    recipients: TicketWatchListRecipientInput[] = inboundWatchListRecipients,
+    sender?: { contactId?: string | null; userId?: string | null; isInternalUser?: boolean }
   ) => {
     if (!recipients.length) {
       return;
@@ -1432,6 +1502,7 @@ async function processInboundEmail(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(sender),
           },
           tenantId,
           durableExecution.trx
@@ -1441,6 +1512,7 @@ async function processInboundEmail(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(sender),
           },
           tenantId
         );
@@ -1979,7 +2051,13 @@ async function processInboundEmail(
       });
     }
 
-    if (!isOwnerReply) await upsertWatchListBestEffort(params.ticketId, watchListRecipients);
+    if (!isOwnerReply) {
+      await upsertWatchListBestEffort(params.ticketId, watchListRecipients, {
+        contactId: senderContact?.contact_id ?? null,
+        userId: senderContact?.user_id ?? null,
+        isInternalUser: matchedSenderIsInternalUser,
+      });
+    }
 
     console.info('processInboundEmailInApp: inbound threaded reply decision', {
       tenantId,

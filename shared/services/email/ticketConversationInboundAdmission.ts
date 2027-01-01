@@ -4,6 +4,8 @@ import type {
   ProcessInboundEmailInAppInput,
   ProcessInboundEmailInAppOptions,
 } from './processInboundEmailInApp';
+import type { InboundArtifactDestination } from './processInboundEmailArtifacts';
+import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import { normalizeRfc822MessageId, TICKET_CONVERSATION_MESSAGE_ID_PREFIX } from './inboundEmailIdentity';
 import type { QuarantineReason } from './inboundQuarantineConstants';
 import type { InboundQuarantineHold } from './inboundQuarantine';
@@ -25,6 +27,10 @@ export interface TicketConversationInboundMatcher {
   isTenantEligible(tenantId: string): Promise<boolean>;
   /** A durable acceptance uses options.durableExecution.trx for its effects. */
   match(input: TicketConversationMatchInput): Promise<AdmissionResult>;
+  /** Where an accepted reply's files go. Null when its conversation no longer exists. */
+  artifactDestination?(input: {
+    tenantId: string; providerId: string; messageId: string | null;
+  }): Promise<InboundArtifactDestination | null>;
 }
 
 const matcherKey = Symbol.for('alga-psa.ticket-conversations.inbound-matcher');
@@ -128,6 +134,29 @@ async function htmlTokens(html: string | undefined): Promise<string[]> {
   return tokens.filter(isTicketConversationReplyToken);
 }
 
+function inboundRfcMessageId(emailData: EmailMessageDetails): string | null {
+  // Gmail's legacy adapter uses the opaque API ID as emailData.id. The RFC
+  // header is the identity shared with MIME parsing and conversation receipts.
+  const gmailMessageId = emailData.provider === 'google' && Object.entries(emailData.headers ?? {})
+    .find(([name]) => name.toLowerCase() === 'message-id')?.[1];
+  return normalizeRfc822MessageId(gmailMessageId || emailData.id);
+}
+
+/**
+ * The file destination of an accepted reply. No rollout or tier gate: the message
+ * is already recorded. Throws when this process has no matcher, so a durable job
+ * retries elsewhere or later.
+ */
+export async function openTicketConversationArtifactDestination(input: {
+  tenantId: string; providerId: string; emailData: EmailMessageDetails;
+}): Promise<InboundArtifactDestination | null> {
+  const open = registry[matcherKey]?.artifactDestination;
+  if (!open) throw new Error('ticket_conversation_artifact_destination_unregistered');
+  return open({
+    tenantId: input.tenantId, providerId: input.providerId, messageId: inboundRfcMessageId(input.emailData),
+  });
+}
+
 export async function admitTicketConversationInbound(input: AdmissionInput): Promise<AdmissionResult> {
   const { emailData, replyToken, mailbox, tenantId } = input;
   const referenceValues = [
@@ -144,11 +173,7 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
     ...await htmlTokens(emailData.body?.html),
     ...(isTicketConversationReplyToken(replyToken) ? [replyToken!.trim()] : []),
   ])];
-  // Gmail's legacy adapter uses the opaque API ID as emailData.id. The RFC
-  // header is the identity shared with MIME parsing and conversation receipts.
-  const gmailMessageId = emailData.provider === 'google' && Object.entries(emailData.headers ?? {})
-    .find(([name]) => name.toLowerCase() === 'message-id')?.[1];
-  const messageId = normalizeRfc822MessageId(gmailMessageId || emailData.id);
+  const messageId = inboundRfcMessageId(emailData);
   const explicitEvidence = tokenCandidates.length > 0 || referenceIds.some(isConversationReference)
     || (messageId !== null && isConversationReference(messageId));
   const lookupPossible = (mailbox.hasConversationRoutes || mailbox.conversationReplyAcceptedAt != null)

@@ -268,6 +268,7 @@ export async function createBoardCore(
       manager_user_id: boardData.manager_user_id,
       sla_policy_id: boardData.sla_policy_id,
       inbound_reply_reopen_enabled: boardData.inbound_reply_reopen_enabled,
+      inbound_reply_reopen_email_conversations_enabled: boardData.inbound_reply_reopen_email_conversations_enabled,
       inbound_reply_reopen_cutoff_hours: boardData.inbound_reply_reopen_cutoff_hours,
       inbound_reply_reopen_status_id: boardData.inbound_reply_reopen_status_id,
       inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
@@ -334,6 +335,9 @@ export async function updateBoardCore(
   if (!currentBoard) {
     throw boardNotFoundError();
   }
+
+  // Ignoring an unavailable setting can leave a valid update with no fields to write.
+  if (Object.keys(boardData).length === 0) return normalizeBoardStopwatchSetting(currentBoard);
 
   // Deactivation hides the board from every co-management read just as
   // deletion would; refuse it while a live relationship depends on it.

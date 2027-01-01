@@ -2,10 +2,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withAdminTransaction, withSavepoint } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
+import { detectAutomatedInboundMessage, type AutomatedMessageReason } from '@alga-psa/shared/lib/email/automatedMessage';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
+import { listInboundEmailFiles } from '@alga-psa/shared/services/email/inboundEmailArtifactHelpers';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
-import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import {
+  isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher, type TicketConversationMatchInput,
+} from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { holdReplySource } from './heldSources';
 import {
   createConversationFollowUp, FOLLOW_UPS, lockConversationTicket,
@@ -41,6 +45,34 @@ type Receipt = {
 function replay(receipt: Receipt, digest: string | undefined) {
   if (!receipt.publication_id) throw new Error('Incomplete inbound conversation receipt');
   return digest === receipt.source_sha256 ? accepted : identityConflict;
+}
+
+/** The parsed header bag drops structured headers, so a bounce's `Content-Type` and
+ * `Return-Path` are read from the source when the ingestion path kept it. */
+function structuredHeaders(rawMimeBase64: string | undefined): Record<string, string> {
+  if (!rawMimeBase64) return {};
+  const [head] = Buffer.from(rawMimeBase64.slice(0, 87_384), 'base64').toString('latin1').split(/\r?\n\r?\n/, 1);
+  const found: Record<string, string> = {};
+  for (const line of head.replace(/\r?\n[\t ]+/g, ' ').split(/\r?\n/)) {
+    const match = /^(content-type|return-path):(.*)$/i.exec(line);
+    // The topmost occurrence wins; the detector matches unquoted parameters.
+    if (match) found[match[1].toLowerCase()] ??= match[2].replace(/"/g, '').trim();
+  }
+  return found;
+}
+
+/** The only signals that make a conversation reply a machine's. Bulk, list and
+ * auto-responder headers alone do not: a person's mail can carry them. */
+const AUTOMATED_REASONS: ReadonlyArray<AutomatedMessageReason | null> = [
+  'auto-submitted', 'null-return-path', 'delivery-status-report',
+];
+
+/** Decided once per reply, for both the conversation and the ticket. The detector
+ * reports the first signal it finds and looks for these before any other. */
+function isAutomatedReply(emailData: TicketConversationMatchInput['emailData']): boolean {
+  return AUTOMATED_REASONS.includes(detectAutomatedInboundMessage({
+    headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
+  }).reason);
 }
 
 /** Resolve the deepest conversation named by evidence, and require all other
@@ -168,9 +200,10 @@ export function createInboundMatcher(
             .first('conversation_id', 'owner_id', 'name', 'audience', 'created_by', 'kind', 'owner_type');
         const source = await loadConversation(trx, sourceId);
         if (!source) return lineage.length > 1 ? followUpUnavailable : invalidEvidence;
+        const automated = isAutomatedReply(emailData);
         // Classification can call an AI model. Complete it before taking any row locks.
         const decide = await prepareConversationReplyReopen(trx, input,
-          { ticketId: source.owner_id, sender: sender.data, text: body });
+          { ticketId: source.owner_id, sender: sender.data, text: body, automated });
 
         let routeToFollowUp = lineage.length > 1;
         try {
@@ -221,7 +254,8 @@ export function createInboundMatcher(
               || receivingAddress.data !== sendingMailbox?.email_address?.trim().toLowerCase()) return invalidEvidence;
             const now = new Date();
             const operationId = randomUUID();
-            const addresses = [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
+            // A bounce or auto-reply is nobody to reply-all to: it would add mailer-daemon.
+            const addresses = automated ? [] : [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
               .map(({ email }) => mailboxAddress.safeParse(email))
               .flatMap((parsed) => parsed.success ? [parsed.data] : [])])]
               .filter((address) => address !== receivingAddress.data);
@@ -264,7 +298,9 @@ export function createInboundMatcher(
             })));
             const { conversation, channel } = destination;
             await publish(writeTrx, { tenant: tenantId, ownerType: 'ticket', ownerId: conversation.owner_id },
-              conversation.conversation_id, { operationId, content }, sender.data);
+              conversation.conversation_id, { operationId, content }, sender.data, automated,
+              // A file name must not carry our reply token into the conversation.
+              listInboundEmailFiles(emailData).map(({ id, name }) => ({ id, name: name.replace(/tc1:[0-9a-f]{64}/gi, '') })));
             await addEmailConversationCorrespondents(writeTrx, tenantId, conversation.conversation_id, addresses);
             await scoped.table(CHANNELS).where({ conversation_id: conversation.conversation_id, mailbox_id: channel.mailbox_id })
               .update({
