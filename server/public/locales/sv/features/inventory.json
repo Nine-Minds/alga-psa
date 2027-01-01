@@ -717,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Leverantörskostnaden måste vara noll eller större.",
+      "currencyRequired": "Välj en valuta för den här prislisteposten.",
       "duplicate": "Det här leverantörserbjudandet finns redan. Uppdatera och redigera det befintliga erbjudandet.",
       "recordInvalid": "Den valda leverantören eller produkten är inte längre giltig. Ladda om sidan och försök igen.",
       "vendorAndProductRequired": "Välj både en leverantör och en produkt innan du sparar erbjudandet."

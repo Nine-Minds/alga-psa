@@ -1,5 +1,6 @@
 import { ApplicationFailure } from '@temporalio/common';
 import { AutopayService } from '@ee/lib/payments/AutopayService';
+import { isStripeConfigurationRefusal } from '@ee/lib/payments/stripeTenantAccount';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { getConnection } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -9,7 +10,8 @@ import { getTemporalClient } from '@ee/lib/temporal/client';
 
 function failValidation(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
-  if (/does not exist|not found|not configured|not eligible|currency is unsupported/i.test(message)) {
+  if (isStripeConfigurationRefusal(error) ||
+      /does not exist|not found|not configured|not eligible|currency is unsupported/i.test(message)) {
     throw ApplicationFailure.nonRetryable(message, 'AutopayValidationError');
   }
   throw error;
@@ -138,13 +140,13 @@ export async function listAutopayReconcileWork() {
 
 export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string }): Promise<void> {
   const knex = await getConnection();
-  const { owner } = await resolveInvoiceCollectionOwner({
+  const resolution = await resolveInvoiceCollectionOwner({
     tenantId: input.tenantId,
     invoiceId: input.invoiceId,
     purpose: 'autopay',
     knex,
   });
-  if (!ownerPermitsDirectAutopay(owner)) return;
+  if (!ownerPermitsDirectAutopay(resolution)) return;
   const client = await getTemporalClient();
   try {
     await client.workflow.start('invoiceAutopayWorkflow', {

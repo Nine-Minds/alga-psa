@@ -717,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "De leverancierskosten mogen niet negatief zijn.",
+      "currencyRequired": "Kies een valuta voor deze prijslijstregel.",
       "duplicate": "Deze leveranciersaanbieding bestaat al. Vernieuw de pagina en bewerk de bestaande aanbieding.",
       "recordInvalid": "De geselecteerde leverancier of het geselecteerde product is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "vendorAndProductRequired": "Kies zowel een leverancier als een product voordat u de aanbieding opslaat."

@@ -717,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Koszt dostawcy nie może być ujemny.",
+      "currencyRequired": "Wybierz walutę dla tej pozycji cennika.",
       "duplicate": "Ta oferta dostawcy już istnieje. Odśwież stronę i edytuj istniejącą ofertę.",
       "recordInvalid": "Wybrany dostawca lub produkt nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "vendorAndProductRequired": "Wybierz zarówno dostawcę, jak i produkt przed zapisaniem oferty."

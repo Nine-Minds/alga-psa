@@ -656,7 +656,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const confirmBundlePropagation = useCallback(
         async (newStatusId: string): Promise<{ proceed: boolean; propagateToChildren?: boolean }> => {
-            if (!ticket.ticket_id) return { proceed: true };
+            if (!capabilities.bundles || !ticket.ticket_id) return { proceed: true };
             try {
                 const preview = await previewBundleStatusPropagationAction({
                     masterTicketId: ticket.ticket_id,
@@ -677,7 +677,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             return { proceed: true };
         },
-        [ticket.ticket_id],
+        [capabilities.bundles, previewBundleStatusPropagationAction, ticket.ticket_id],
     );
 
     const confirmStatusChange = useCallback(
@@ -2099,7 +2099,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     };
 
-    const handleSelectChange = async (field: keyof ITicket, newValue: string | null) => {
+    /** Resolves to whether the field was saved; a refusal is reported here, so callers must not claim success. */
+    const handleSelectChange = async (field: keyof ITicket, newValue: string | null): Promise<boolean> => {
         const normalizedValue =
             field === 'assigned_to'
                 ? (newValue && newValue !== 'unassigned' ? newValue : null)
@@ -2112,7 +2113,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         if (field === 'status_id' && normalizedValue) {
             propagationDecision = await confirmStatusChange(normalizedValue);
             if (!propagationDecision.proceed) {
-                return;
+                return false;
             }
             warnForClosingStatus(normalizedValue);
         }
@@ -2187,6 +2188,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket(prevTicket => ({ ...prevTicket, [field]: previousValue }));
             handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
         }
+        return updateSucceeded;
     };
 
     const handleAssignTeam = useCallback(async (
@@ -2845,6 +2847,7 @@ const handleClose = () => {
                         updated_at: new Date().toISOString()
                     }));
                     setUpdatedByUser(localActor);
+                    setActivityLogRefreshKey((value) => value + 1);
                     onSaved?.();
                 }
                 
@@ -2878,7 +2881,7 @@ const handleClose = () => {
                     updated_at: new Date().toISOString()
                 }));
                 setUpdatedByUser(localActor);
-
+                setActivityLogRefreshKey((value) => value + 1);
 
                 toast.success(t('messages.descriptionUpdated'));
                 onSaved?.();
@@ -3056,6 +3059,8 @@ const handleClose = () => {
                 updated_at: new Date().toISOString(),
             }));
             setUpdatedByUser(localActor);
+            // The watcher change wrote a timeline entry; refetch so it shows now.
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             return true;
         } catch (error) {
@@ -3140,6 +3145,7 @@ const handleClose = () => {
             // Header "Updated … by …": local UI state only; the server stamps the row.
             setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (newContactId) {
@@ -3187,11 +3193,11 @@ const handleClose = () => {
      * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
      * on its own is refused, and writing them one after the other would refuse the first and lose
      * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
-     * that do not land here.
+     * that do not land here. Resolves to whether the write was saved.
      */
-    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+    const handleItilFieldsChange = async (fields: Record<string, unknown>): Promise<boolean> => {
         const changedFields = Object.keys(fields);
-        if (changedFields.length === 0) return;
+        if (changedFields.length === 0) return true;
         const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
@@ -3221,6 +3227,7 @@ const handleClose = () => {
             // R4: the server derives the priority from Impact × Urgency in the same write, so the
             // screen re-reads rather than keep showing the priority the ticket held before.
             await refreshTicketSnapshot(changedFields);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (pair) {
@@ -3230,6 +3237,7 @@ const handleClose = () => {
             } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
+            return true;
         } catch (error) {
             if (pair) {
                 handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
@@ -3238,6 +3246,7 @@ const handleClose = () => {
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
+            return false;
         }
     };
 
@@ -3334,7 +3343,7 @@ const handleClose = () => {
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
                 );
                 if (result !== 'success') {
-                    return false;
+                    throw result;
                 }
                 setTicket(prevTicket => ({
                     ...prevTicket,
@@ -3351,20 +3360,22 @@ const handleClose = () => {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
                 // Both halves in one statement (R4), never one write per half.
-                await handleItilFieldsChange(Object.fromEntries(itilEntries));
+                const itilSaved = await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
-                return true;
+                return itilSaved;
             }
 
+            let allSaved = true;
             for (const [field, value] of ticketEntries) {
-                await handleSelectChange(field as keyof ITicket, value as string | null);
+                if (!await handleSelectChange(field as keyof ITicket, value as string | null)) allSaved = false;
             }
             // The assessment last and in one statement: the board or category this batch also
             // carries is in place by then, and a pair is never split into two refused halves (R4).
-            await handleItilFieldsChange(Object.fromEntries(itilEntries));
-            return true;
+            if (!await handleItilFieldsChange(Object.fromEntries(itilEntries))) allSaved = false;
+            return allSaved;
         } catch (error) {
             console.error('Error in batch save:', error);
+            handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
             return false;
         }
     }, [
@@ -3376,6 +3387,7 @@ const handleClose = () => {
         onBatchTicketUpdate,
         refreshTicketSnapshot,
         runWithPendingLiveFields,
+        t,
         ticket.ticket_id,
         warnForClosingStatus,
     ]);
@@ -3547,7 +3559,7 @@ const handleClose = () => {
 
     const handleClientChange = async (newClientId: string) => {
         try {
-            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'contact_group_id'], async () => {
+            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'billing_profile_id', 'contact_group_id'], async () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
@@ -3562,6 +3574,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
+            setActivityLogRefreshKey((value) => value + 1);
             refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
@@ -3578,7 +3591,7 @@ const handleClose = () => {
             setContactInfo(null); // Reset contact info
             // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
             // assigned_to: the server can unassign a seat technician when the ticket moves.
-            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id', 'assigned_to']);
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'billing_profile_id', 'contact_group_id', 'assigned_to']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));
@@ -3607,6 +3620,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.locationUpdated'));
@@ -3634,6 +3648,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
@@ -3657,6 +3672,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.billingProfileUpdated', 'Billing profile updated'));
@@ -3752,6 +3768,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.removedFromBundle'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3768,6 +3785,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.bundleRemoved'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3787,6 +3805,7 @@ const handleClose = () => {
             return;
         }
         toast.success(t('messages.addedToBundle'));
+        setActivityLogRefreshKey((value) => value + 1);
         onSaved?.();
         setAddChildTicketNumber('');
         resetChildTicketPickerState();
@@ -4032,6 +4051,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.promotedMaster'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             if (pendingPromotion.navigateToNewMaster) {
                 router.push(`/msp/tickets/${pendingPromotion.newMasterTicketId}`);

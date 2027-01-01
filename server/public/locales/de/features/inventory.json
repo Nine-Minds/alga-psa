@@ -717,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Die Lieferantenkosten dürfen nicht negativ sein.",
+      "currencyRequired": "Wählen Sie eine Währung für diesen Preislisteneintrag.",
       "duplicate": "Dieses Lieferantenangebot existiert bereits. Aktualisieren Sie die Seite und bearbeiten Sie das vorhandene Angebot.",
       "recordInvalid": "Der ausgewählte Lieferant oder das ausgewählte Produkt ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "vendorAndProductRequired": "Wählen Sie sowohl einen Lieferanten als auch ein Produkt aus, bevor Sie das Angebot speichern."

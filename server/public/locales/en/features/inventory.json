@@ -717,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Vendor cost must be a non-negative amount.",
+      "currencyRequired": "Choose a currency for this price list entry.",
       "duplicate": "This vendor offer already exists. Refresh and edit the existing offer.",
       "recordInvalid": "The selected vendor or product is no longer valid. Please refresh and try again.",
       "vendorAndProductRequired": "Choose both a vendor and a product before saving the offer."

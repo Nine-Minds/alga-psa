@@ -71,7 +71,7 @@ export function createHttpMetricsMiddleware() {
         });
       });
 
-      return responsePromise;
+      return await responsePromise;
     } catch (error) {
       // Record error metrics
       const duration = (Date.now() - startTime) / 1000;
