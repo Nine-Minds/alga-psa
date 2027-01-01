@@ -69,6 +69,9 @@ placeholder of a control takes the same step as the control.
 
 `CardContent` has its own padding at the top when no `CardHeader` stands above it. `Button` sets
 the gap between its icon and its text, so the icon has no margin. A chip is a `Badge`.
+The spinner of a busy button is `<Spinner size="button" />`, so the button keeps its height. On a
+filled button (the default, `secondary`, `accent` and `destructive`) it also takes
+`variant="inverted"`: the normal ring has the colour of the button and does not show.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
 A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
@@ -969,10 +972,10 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-control-size` | On a shared button, field, select, picker, card or overlay: a height or padding class, and `height`, `minHeight` or `padding` in its `style`. Also through a condition, a constant, a lookup, a helper or spread props of the same file | The prop that the message names, see [Sizes and spacing](#sizes-and-spacing) | none: every occurrence is an error; `packages/ui` is checked too |
 | `custom-rules/ui-route-page-edge` | On the outermost box of a `page.tsx` or `layout.tsx`: padding with a number, and `container`, also through a constant of the same file | The shell's edge, see [Building a new page](#building-a-new-page) | none: every occurrence is an error, test pages included |
-| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | none: every occurrence is an error |
+| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`, any height in px, and one in rem or em up to `3rem`) | The named steps, see [List pages](#list-pages) | none: every occurrence is an error |
 | `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | none: every occurrence is an error |
 | `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file, no entries; a ceiling never rises |
-| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only, also when it stands in a constant that a `className` takes. The height of a picture is not counted | The named steps, see [Spacing rules](#spacing-rules) | same file; a ceiling never rises |
+| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only, also when it stands in a constant that a `className` takes. The height of a picture is not counted, nor is that of a pane, a box taller than a control, which is written in rem (`h-[30rem]`) | The named steps, see [Spacing rules](#spacing-rules) | same file; a ceiling never rises |
 | `custom-rules/ui-padding-name` | A whole-box name (`card`, `card-header`, `tile`, `inset`) with anything but `p-`: `pt-card`, `py-tile`, `gap-card`. Such a class sets nothing | The step of that side, see [Spacing rules](#spacing-rules) | none: every occurrence is an error; `packages/ui` is checked too |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | none: every occurrence is an error |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |

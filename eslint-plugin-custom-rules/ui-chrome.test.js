@@ -164,6 +164,15 @@ ruleTester.run('ui-list-spacing and the height of a picture', uiListSpacing, {
   ].map(([name, jsx]) => ({ name, code: `const a = <ListPage>${jsx}</ListPage>;`, errors: [{ messageId: 'found' }] })),
 });
 
+ruleTester.run('ui-list-spacing and a control height in px or rem', uiListSpacing, {
+  valid: ['min-h-[3.25rem]', 'h-[30rem]', 'min-h-[40.625rem]', 'h-[0rem]', 'max-h-[2rem]', 'h-[calc(100vh-17rem)]'].map((name) => ({
+    name: `no control: ${name}`, code: `const a = <ListPage><div className="${name}" /></ListPage>;`,
+  })),
+  invalid: ['h-[34px]', 'h-[2.125rem]', 'min-h-[2.5rem]', 'sm:!h-[.9rem]', 'h-[3rem]', 'h-[2em]'].map((name) => ({
+    name, code: `const a = <ListPage><div className="${name}" /></ListPage>;`, errors: [{ messageId: 'found' }],
+  })),
+});
+
 const fix = (line, what, element, text) => ({ messageId: 'found', data: { what, element, fix: text }, line });
 const PADDING = 'delete it: the size step gives the padding';
 const HEIGHT = 'delete it: `size` gives the height';

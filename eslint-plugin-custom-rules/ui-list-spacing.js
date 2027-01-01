@@ -16,7 +16,8 @@ const RAW_CLASS = new RegExp(
       String.raw`gap(?:-[xy])?-${AMOUNT}`,
       String.raw`space-[xy]-${AMOUNT}`,
       // Control heights only: h-3 to h-6 are icon sizes, h-14 and more are not controls.
-      String.raw`(?:min-)?h-(?:[7-9]|1[0-2]|\[[\d.]+px\])`,
+      // In rem, up to 3rem (h-12): a taller box is a pane, whose height has no named step.
+      String.raw`(?:min-)?h-(?:[7-9]|1[0-2]|\[[\d.]+px\]|\[(?:[0-2]?\.\d+|[0-2]|3(?:\.0+)?)r?em\])`,
     ].join("|") +
     ")$",
 );
