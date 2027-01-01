@@ -5566,15 +5566,21 @@
         "disconnect": "Odłącz",
         "connect": "Połącz ze Stripe",
         "connecting": "Łączenie...",
-        "cancel": "Anuluj"
+        "cancel": "Anuluj",
+        "updateApiKeys": "Zaktualizuj klucze API"
       },
       "form": {
         "secretKeyLabel": "Klucz tajny",
-        "secretKeyPlaceholder": "sk_live_... or sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (lub klucze testowe)",
         "publishableKeyLabel": "Klucz publiczny",
         "publishableKeyPlaceholder": "pk_live_... or pk_test_...",
         "findKeyPrefix": "Znajdziesz go w",
-        "dashboardLink": "Pulpit Stripe → Klucze API"
+        "dashboardLink": "Pulpit Stripe → Klucze API",
+        "permissionHelp": "Klucz z ograniczeniami? Wymagane uprawnienia",
+        "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu",
+        "autoPayUnverified": "Płatności automatyczne poza sesją nie zostały zweryfikowane (payment_intent_write).",
+        "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write.",
+        "permissionStates": "Zweryfikowane: Stripe potwierdził uprawnienie. Niezweryfikowane: uprawnienie do zapisu, którego nie da się sprawdzić bez zmiany danych w Stripe; potwierdzasz je przed aktywacją klucza, a sprawdzane jest przy pierwszym użyciu w płatności. Odrzucone: Stripe odmówił uprawnienia, co blokuje aktywację. Brak wymaganego uprawnienia do odczytu: brakujące lub niemożliwe do sprawdzenia wymagane uprawnienie do odczytu również blokuje aktywację."
       },
       "webhook": {
         "heading": "Konfiguracja webhooków",
@@ -5597,7 +5603,8 @@
         "connectedWebhookFailed": "Połączono ze Stripe! Uwaga: automatyczna konfiguracja webhooka nie powiodła się — może być konieczne ręczne skonfigurowanie webhooków w pulpicie Stripe.",
         "disconnected": "Odłączono Stripe",
         "connectionSuccess": "Połączenie powiodło się!",
-        "webhookConfigured": "Pomyślnie skonfigurowano webhook!"
+        "webhookConfigured": "Pomyślnie skonfigurowano webhook!",
+        "optionalPermissionsMissing": "Połączono. Stan uprawnień Stripe: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Nie udało się wczytać konfiguracji Stripe",
@@ -5606,8 +5613,15 @@
         "testConnection": "Test połączenia nie powiódł się",
         "configureWebhook": "Nie udało się skonfigurować webhooka",
         "bothKeysRequired": "Wprowadź zarówno klucz tajny, jak i klucz publiczny",
-        "secretKeyFormat": "Klucz tajny powinien zaczynać się od sk_",
+        "secretKeyFormat": "Klucz musi być prawidłowym kluczem sk_live_, sk_test_, rk_live_ lub rk_test_.",
         "publishableKeyFormat": "Klucz publiczny powinien zaczynać się od pk_"
+      },
+      "activation": {
+        "heading": "Niektóre uprawnienia do zapisu nie są zweryfikowane",
+        "intro": "Stripe nie może sprawdzić tych uprawnień do zapisu bez zmiany Twoich danych w Stripe, dlatego są oznaczone jako niezweryfikowane. Płatność, która wymaga któregoś z nich, nie powiedzie się, jeśli klucz go nie zawiera.",
+        "replaceWarning": "Jeśli nowy klucz nie ma tych uprawnień, płatności online mogą się nie udawać. AlgaPSA nie przechowuje poprzedniego klucza po wymianie, więc zachowaj jego kopię. Aby wrócić, otwórz “Aktualizuj klucze API” i wprowadź poprzedni klucz tajny oraz jego klucz publikowalny.",
+        "confirmActivate": "Rozumiem, że te uprawnienia nie są zweryfikowane, i chcę aktywować ten klucz.",
+        "confirmReplace": "Rozumiem, że te uprawnienia nie są zweryfikowane, i chcę zastąpić obecny klucz tym kluczem."
       }
     },
     "providersWorkbench": {

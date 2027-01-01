@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import InvoicesTab from './InvoicesTab';
 
@@ -82,13 +82,26 @@ const invoice = (payment_method: string | null) => ({
   credit_applied: 0,
   currencyCode: 'USD',
   finalized_at: '2026-09-01T00:00:00Z',
+  status: 'sent',
+  remaining_balance: 10000,
   payment_method,
   invoice_type: 'standard',
 });
 
+const settledInvoice = {
+  ...invoice('credit_card'),
+  invoice_number: 'INV-STRIPE-4450',
+  total: 27500,
+  total_amount: 27500,
+  status: 'paid',
+  remaining_balance: 0,
+};
+
+const formatMoney = (amount: number) => `$${(amount / 100).toFixed(2)}`;
+
 async function renderInvoice(paymentMethod: string | null) {
   mocks.getClientInvoices.mockResolvedValue([invoice(paymentMethod)]);
-  render(<InvoicesTab formatCurrency={(amount) => String(amount)} formatDate={(date) => String(date)} />);
+  render(<InvoicesTab formatCurrency={formatMoney} formatDate={(date) => String(date)} />);
   await waitFor(() => expect(screen.queryByText('loading')).not.toBeInTheDocument());
 }
 
@@ -241,5 +254,30 @@ describe('InvoicesTab Pay Now controls while AlgaPay resolves', () => {
     }
     expect(menuPay()).toBeInTheDocument();
     expect(detailPay()).toBeInTheDocument();
+  });
+
+  it('shows a finalized paid invoice as Paid with $0.00 remaining and no Pay Now action', async () => {
+    mocks.getClientInvoices.mockResolvedValue([settledInvoice]);
+    render(<InvoicesTab formatCurrency={formatMoney} formatDate={(date) => String(date)} />);
+
+    const list = await screen.findByText('Paid');
+    const listRoot = document.querySelector('#invoices-table-container');
+    expect(listRoot).not.toBeNull();
+    expect(within(listRoot as HTMLElement).getByText('Paid')).toBe(list);
+    const detailSummary = await screen.findByText(/^Status:/).then((label) => label.parentElement);
+    expect(detailSummary).toHaveTextContent(/^Status:\s*Paid$/);
+    const detailBalance = detailSummary?.parentElement;
+    expect(within(detailBalance as HTMLElement).getByText('$0.00')).toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
+    expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
+  });
+
+  it('keeps Pay Now for a finalized invoice with a positive remaining balance', async () => {
+    await renderInvoice('credit_card');
+
+    await waitFor(() => {
+      expect(screen.getAllByText('$100.00')).toHaveLength(2);
+      expect(screen.getAllByText('Pay now')).toHaveLength(2);
+    });
   });
 });

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  // Same shape as billing's PaymentLinkError; a client-portal test must not import billing (feature-to-feature).
+  PaymentLinkError: class PaymentLinkError extends Error {
+    constructor(readonly code: string, message: string, options?: { cause?: unknown }) {
+      super(message, options);
+      this.name = 'PaymentLinkError';
+    }
+  },
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getOrCreateInvoicePaymentLinkUrl: vi.fn(async () => 'https://checkout.test/session'),
   getActiveInvoicePaymentLinkUrl: vi.fn(),
@@ -54,6 +61,8 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/billing/actions/paymentLinkError', () => ({ PaymentLinkError: mocks.PaymentLinkError }));
+
 vi.mock('@alga-psa/billing/actions/paymentActions', () => ({
   getActiveInvoicePaymentLinkUrl: mocks.getActiveInvoicePaymentLinkUrl,
   getInvoicePaymentStatus: mocks.getInvoicePaymentStatus,
@@ -70,6 +79,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 import { getClientPortalInvoicePaymentLink } from './clientPaymentActions';
+const { PaymentLinkError } = mocks;
 
 describe('getClientPortalInvoicePaymentLink — offline payment methods', () => {
   beforeEach(() => {
@@ -108,6 +118,77 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
       expect(mocks.getOrCreateInvoicePaymentLinkUrl).toHaveBeenCalledWith('invoice-1');
     },
   );
+
+  it('keeps unknown provider permissions out of portal administrator detail', async () => {
+    const cause = Object.assign(new Error('Permission denied: unknown_future_write'), {
+      type: 'StripePermissionError',
+    });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(
+      new PaymentLinkError('payment_link_creation_failed', 'Checkout failed', { cause }),
+    );
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+    expect(result.error?.code).toBe('payment_link_creation_failed');
+    expect(result.error?.stripePermission).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('unknown_future_write');
+  });
+
+  it('returns only the allowlisted Checkout permission diagnosis and does not make denial retryable', async () => {
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError(
+      'payment_link_creation_failed',
+      'Checkout session creation failed',
+      { cause: Object.assign(new Error('Stripe rejected request'), { stripePermissionId: 'checkout_session_write', stripeCapability: 'core-payments' }) },
+    ));
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: 'stripe_permission_denied',
+        message: 'Your payment could not be started. Please contact your tenant administrator.',
+        retryable: false,
+        stripePermission: { permissionId: 'checkout_session_write', capability: 'core-payments' },
+      },
+    });
+    expect(mocks.loggerError).toHaveBeenCalled();
+  });
+
+  it.each([
+    "Enabling one of the following permissions ('checkout_session_write') would allow this request to continue.",
+    "Having the 'rak_checkout_session_write' permission would allow this request to continue.",
+  ])('shows the administrator guidance, not the retry message, for a refusal worded "%s"', async (wording) => {
+    // The shape EE's permission translation gives a refusal worded either way (covered in EE).
+    const cause = Object.assign(new Error(wording), { stripePermissionId: 'checkout_session_write', stripeCapability: 'core-payments' });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError('payment_link_creation_failed', 'Checkout failed', { cause }));
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+    expect(result).toMatchObject({ success: false, error: {
+      code: 'stripe_permission_denied', retryable: false,
+      message: 'Your payment could not be started. Please contact your tenant administrator.',
+    } });
+    expect(JSON.stringify(result)).not.toContain('Enabling');
+    expect(JSON.stringify(result)).not.toContain('rak_');
+  });
+
+  it('carries an ID-less customer write denial to the payer without offering retry', async () => {
+    // The shape EE's permission translation gives an ID-less denial (covered in EE, which owns it);
+    // the portal must not depend on EE code.
+    const cause = Object.assign(new Error('Permission denied.'), { type: 'StripePermissionError', statusCode: 403, stripePermissionId: 'customer_write', stripeCapability: 'core-payments' });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError('payment_link_creation_failed', 'Customer update failed', { cause }));
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+    expect(result).toMatchObject({
+      success: false,
+      error: {
+        code: 'stripe_permission_denied',
+        message: expect.stringContaining('contact your tenant administrator'),
+        retryable: false,
+        stripePermission: { permissionId: 'customer_write', capability: 'core-payments' },
+      },
+    });
+    expect(JSON.stringify(result)).toContain('customer_write');
+    expect(JSON.stringify(result)).not.toContain('Permission denied');
+  });
 });
 
 describe('getClientPortalInvoicePaymentLink — amount due nets payments', () => {

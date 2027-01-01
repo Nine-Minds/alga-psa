@@ -140,7 +140,8 @@
     "sending": "Envoi...",
     "preparing": "Préparation...",
     "productBadge": "Produit",
-    "sendEmailShort": "Envoyer un e-mail"
+    "sendEmailShort": "Envoyer un e-mail",
+    "remainingBalance": "Restant"
   },
   "frequency": {
     "monthly": "Mensuel",
@@ -216,6 +217,9 @@
     "retryFailed": "Nous n'avons toujours pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
     "loading": "Chargement...",
     "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture.",
+    "permissionDenied": "Le paiement en ligne est indisponible, car la connexion Stripe nécessite une autorisation supplémentaire.",
+    "contactAdministrator": "Contactez l’administrateur de votre organisation pour activer le paiement en ligne.",
+    "administratorDetail": "Détail administrateur : accordez l’autorisation Stripe {{permissionId}} pour {{capability}} (checkout de facture).",
     "provisioningPending": "Votre lien de paiement est encore en cours de préparation. Veuillez réessayer dans un instant."
   },
   "quotes": {

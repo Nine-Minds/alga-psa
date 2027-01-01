@@ -1660,7 +1660,7 @@
     "messages": {
       "loadConfigFailed": "Falha ao carregar a configuração de pagamento",
       "keysRequired": "Insira a chave secreta e a chave publicável",
-      "invalidSecretKey": "A chave secreta deve começar com sk_",
+      "invalidSecretKey": "A chave deve ser válida: sk_live_, sk_test_, rk_live_ ou rk_test_.",
       "invalidPublishableKey": "A chave publicável deve começar com pk_",
       "connectSuccess": "Stripe conectado e webhooks configurados automaticamente!",
       "connectPartialSuccess": "Listra conectada! Observação: falha na configuração automática do webhook - pode ser necessário configurar webhooks manualmente no Stripe Dashboard.",
@@ -1687,8 +1687,7 @@
     },
     "notConnected": {
       "title": "Faixa não conectada",
-      "description": "Para definir as configurações de pagamento, você precisa primeiro conectar sua conta Stripe.",
-      "connectButton": "Conectar faixa"
+      "description": "Para definir as configurações de pagamento, você precisa primeiro conectar sua conta Stripe."
     },
     "settings": {
       "paymentLinksInEmails": {
@@ -1737,14 +1736,20 @@
       },
       "connectForm": {
         "secretKeyLabel": "Chave secreta",
-        "secretKeyPlaceholder": "sk_live_... ou sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (ou chaves de teste)",
         "secretKeyHelpPrefix": "Encontre isso em seu",
         "secretKeyHelpLink": "Painel Stripe → Chaves de API",
         "publishableKeyLabel": "Chave publicável",
         "publishableKeyPlaceholder": "pk_live_... ou pk_test_...",
         "connecting": "Conectando...",
         "connect": "Conectar faixa",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "permissionHelp": "Usando uma chave restrita? Permissões necessárias",
+        "checkedOnFirstUse": "verificada no primeiro uso",
+        "optionalPermissionsMissing": "Conectado. Estado das permissões do Stripe: {{warnings}}",
+        "autoPayUnverified": "O pagamento automático fora da sessão não foi verificado (payment_intent_write).",
+        "autoPayUnavailable": "A cobrança automática fora da sessão não está disponível até que payment_intent_write seja verificada.",
+        "permissionStates": "Verificada: o Stripe confirmou a permissão. Não verificada: uma permissão de escrita que não pode ser verificada sem alterar dados do Stripe; confirma-a antes de a chave ser ativada e é verificada quando um pagamento a usa pela primeira vez. Recusada: o Stripe negou a permissão, o que bloqueia a ativação. Leitura obrigatória em falta: uma permissão de leitura obrigatória em falta ou que não pôde ser verificada também bloqueia a ativação."
       },
       "empty": {
         "description": "Conecte sua conta Stripe para aceitar pagamentos online de faturas",
@@ -1753,7 +1758,8 @@
       "settingsCard": {
         "title": "Configurações de pagamento",
         "description": "Configure como os links de pagamento funcionam com suas faturas"
-      }
+      },
+      "updateApiKeys": "Atualizar chaves de API"
     }
   },
   "costRates": {

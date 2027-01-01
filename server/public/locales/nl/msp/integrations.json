@@ -5540,15 +5540,21 @@
         "disconnect": "Verbinding verbreken",
         "connect": "Stripe verbinden",
         "connecting": "Verbinden...",
-        "cancel": "Annuleren"
+        "cancel": "Annuleren",
+        "updateApiKeys": "API-sleutels bijwerken"
       },
       "form": {
         "secretKeyLabel": "Secret key",
-        "secretKeyPlaceholder": "sk_live_... of sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (of testsleutels)",
         "publishableKeyLabel": "Publishable key",
         "publishableKeyPlaceholder": "pk_live_... of pk_test_...",
         "findKeyPrefix": "Vind dit in uw",
-        "dashboardLink": "Stripe-dashboard → API-sleutels"
+        "dashboardLink": "Stripe-dashboard → API-sleutels",
+        "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
+        "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
+        "autoPayUnverified": "Automatisch betalen buiten de sessie is niet geverifieerd (payment_intent_write).",
+        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd.",
+        "permissionStates": "Geverifieerd: Stripe heeft het recht bevestigd. Niet geverifieerd: een schrijfrecht dat niet te controleren is zonder Stripe-gegevens te wijzigen; u bevestigt het voordat de sleutel wordt geactiveerd en het wordt gecontroleerd wanneer een betaling het voor het eerst gebruikt. Geweigerd: Stripe heeft het recht geweigerd, wat de activering blokkeert. Vereist leesrecht ontbreekt: een vereist leesrecht dat ontbreekt of niet gecontroleerd kon worden, blokkeert de activering ook."
       },
       "webhook": {
         "heading": "Webhook-configuratie",
@@ -5571,7 +5577,8 @@
         "connectedWebhookFailed": "Stripe verbonden! Let op: automatische webhook-configuratie is mislukt - u moet mogelijk webhooks handmatig configureren in het Stripe Dashboard.",
         "disconnected": "Stripe losgekoppeld",
         "connectionSuccess": "Verbinding geslaagd!",
-        "webhookConfigured": "Webhook succesvol geconfigureerd!"
+        "webhookConfigured": "Webhook succesvol geconfigureerd!",
+        "optionalPermissionsMissing": "Verbonden. Status van Stripe-machtigingen: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Kan Stripe-configuratie niet laden",
@@ -5580,8 +5587,15 @@
         "testConnection": "Verbindingstest mislukt",
         "configureWebhook": "Kan webhook niet configureren",
         "bothKeysRequired": "Voer zowel de secret key als de publishable key in",
-        "secretKeyFormat": "Secret key moet beginnen met sk_",
+        "secretKeyFormat": "De sleutel moet een geldige sk_live_-, sk_test_-, rk_live_- of rk_test_-sleutel zijn.",
         "publishableKeyFormat": "Publishable key moet beginnen met pk_"
+      },
+      "activation": {
+        "heading": "Sommige schrijfrechten zijn niet geverifieerd",
+        "intro": "Stripe kan deze schrijfrechten niet controleren zonder uw Stripe-gegevens te wijzigen, dus ze staan als niet geverifieerd vermeld. Een betaling die er een nodig heeft, mislukt als de sleutel ze niet bevat.",
+        "replaceWarning": "Als de nieuwe sleutel deze rechten mist, kunnen online betalingen mislukken. AlgaPSA bewaart de vorige sleutel niet na de vervanging, dus bewaar zelf een kopie. Om terug te gaan opent u “API-sleutels bijwerken” en voert u de vorige geheime sleutel en de bijbehorende publiceerbare sleutel in.",
+        "confirmActivate": "Ik begrijp dat deze rechten niet geverifieerd zijn en wil deze sleutel activeren.",
+        "confirmReplace": "Ik begrijp dat deze rechten niet geverifieerd zijn en wil de huidige sleutel door deze vervangen."
       }
     },
     "providersWorkbench": {

@@ -270,6 +270,11 @@ export class CorrectionStore {
     return requireOwned(this.charges, id, account, 'charge').object;
   }
 
+  /** The charges visible to one account scope, like Stripe's list: the scope's own and nothing else. */
+  listCharges(account: string | null): StripeCharge[] {
+    return [...this.charges.values()].filter((owned) => owned.account === account).map(({ object }) => object);
+  }
+
   getRefund(id: string, account: string | null): StripeRefund {
     return requireOwned(this.refunds, id, account, 'refund').object;
   }

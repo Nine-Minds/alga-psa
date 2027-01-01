@@ -140,7 +140,8 @@
     "sending": "Verzenden...",
     "preparing": "Voorbereiden...",
     "productBadge": "Product",
-    "sendEmailShort": "E-mail verzenden"
+    "sendEmailShort": "E-mail verzenden",
+    "remainingBalance": "Resterend"
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -216,6 +217,9 @@
     "retryFailed": "We konden de betaling nog steeds niet starten. Probeer het over een moment opnieuw.",
     "loading": "Laden...",
     "offlinePaymentMethod": "Deze factuur wordt betaald per cheque of bankoverschrijving, dus online betalen is niet mogelijk. Volg de betalingsinstructies op de factuur.",
+    "permissionDenied": "Online betalen is niet beschikbaar omdat de Stripe-verbinding een extra machtiging nodig heeft.",
+    "contactAdministrator": "Neem contact op met de tenantbeheerder om online betalen in te schakelen.",
+    "administratorDetail": "Beheerdersdetail: verleen Stripe-machtiging {{permissionId}} voor {{capability}} (factuur-checkout).",
     "provisioningPending": "Uw betaallink wordt nog voorbereid. Probeer het over een moment opnieuw."
   },
   "quotes": {

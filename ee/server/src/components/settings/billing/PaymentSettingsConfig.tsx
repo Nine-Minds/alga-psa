@@ -9,10 +9,9 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { StripeConnectionSettings } from '../integrations/StripeConnectionSettings';
 import toast from 'react-hot-toast';
-import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -156,7 +155,7 @@ interface PaymentConfigDisplay {
   updated_at: string;
 }
 
-export const PaymentSettingsConfig: React.FC = () => {
+const PaymentPreferences: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const [config, setConfig] = useState<PaymentConfigDisplay | null>(null);
   const [loading, setLoading] = useState(true);
@@ -190,6 +189,15 @@ export const PaymentSettingsConfig: React.FC = () => {
 
   useEffect(() => {
     loadConfig();
+  }, [loadConfig]);
+
+  // Billing → Payments composes this preferences editor with the Stripe
+  // connection panel. Refresh after an in-place key update or disconnect so
+  // the existing preferences stay editable without a page reload.
+  useEffect(() => {
+    const refresh = () => { void loadConfig(); };
+    window.addEventListener('stripePaymentConfigUpdated', refresh);
+    return () => window.removeEventListener('stripePaymentConfigUpdated', refresh);
   }, [loadConfig]);
 
   // Update local settings (for tracking changes)
@@ -238,14 +246,6 @@ export const PaymentSettingsConfig: React.FC = () => {
         icon={<CreditCard className="h-6 w-6" />}
         title={t('payment.notConnected.title')}
         description={t('payment.notConnected.description')}
-        action={(
-          <Link href="/msp/settings?tab=Integrations&category=payments">
-            <Button id="go-to-integrations">
-              <CreditCard className="h-4 w-4 mr-2" />
-              {t('payment.notConnected.connectButton')}
-            </Button>
-          </Link>
-        )}
       />
     );
   }
@@ -310,5 +310,14 @@ export const PaymentSettingsConfig: React.FC = () => {
     </div>
   );
 };
+
+export function PaymentSettingsConfig() {
+  return (
+    <>
+      <StripeConnectionSettings />
+      <PaymentPreferences />
+    </>
+  );
+}
 
 export default PaymentSettingsConfig;

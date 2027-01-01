@@ -134,7 +134,8 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
   });
 
   it('verifies and saves credentials, then preserves the binding through disconnect and reconnect', async () => {
-    expect((await connectStripeAction(credentials)).success).toBe(true);
+    const first = await connectStripeAction(credentials);
+    expect(first.success).toBe(true);
     expect(state.row.configuration).toMatchObject({ stripe_account_id: 'acct_platform_algasim', stripe_credential_fingerprint: expect.any(String) });
     expect(state.secrets.get(state.row.configuration.stripe_secret_key_name)).toBe(credentials.secretKey);
     expect(state.secrets.get(state.row.webhook_secret_vault_path.split('/').pop())).toMatch(/^whsec_/);

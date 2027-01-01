@@ -5,6 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ArrowLeft, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import {
   getClientPortalInvoicePaymentLink,
@@ -15,6 +16,7 @@ interface PaymentUnavailableProps {
   code: ClientPaymentErrorCode;
   invoiceId: string;
   retryable: boolean;
+  stripePermission?: { permissionId: 'checkout_session_write' | 'customer_write'; capability: 'core-payments' };
 }
 
 function billingBackUrl(invoiceId: string): string {
@@ -28,6 +30,8 @@ function reasonKey(code: ClientPaymentErrorCode): string {
       return 'paymentUnavailable.notConfigured';
     case 'payment_link_creation_failed':
       return 'paymentUnavailable.creationFailed';
+    case 'stripe_permission_denied':
+      return 'paymentUnavailable.permissionDenied';
     case 'already_paid':
       return 'paymentUnavailable.alreadyPaid';
     case 'invoice_unavailable':
@@ -48,7 +52,7 @@ function reasonKey(code: ClientPaymentErrorCode): string {
  * created or online payment is not configured. Explains the failure, offers
  * a retry for creation failures, and links back to the invoices tab.
  */
-export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavailableProps) {
+export function PaymentUnavailable({ code, invoiceId, retryable, stripePermission }: PaymentUnavailableProps) {
   const { t } = useTranslation('features/billing');
   const [retrying, setRetrying] = useState(false);
   const [retryMessage, setRetryMessage] = useState('');
@@ -94,6 +98,14 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
                   : 'Online payment could not be started.',
             })}
           </p>
+          {stripePermission ? (
+            <Alert variant="warning" showIcon={false} className="mb-block text-left">
+              <AlertDescription className="space-y-title">
+              <p>{t('paymentUnavailable.contactAdministrator', { defaultValue: 'Please contact your tenant administrator to enable online payment.' })}</p>
+              <p>{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {retryMessage ? <p className="text-sm text-gray-500 mb-block">{retryMessage}</p> : null}
 
           <div className="mt-block flex flex-col gap-toolbar">

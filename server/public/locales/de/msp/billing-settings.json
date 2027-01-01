@@ -1659,7 +1659,7 @@
     "messages": {
       "loadConfigFailed": "Zahlungskonfiguration konnte nicht geladen werden",
       "keysRequired": "Bitte geben Sie sowohl den geheimen Schlüssel als auch den veröffentlichbaren Schlüssel ein",
-      "invalidSecretKey": "Der geheime Schlüssel sollte mit sk_ beginnen",
+      "invalidSecretKey": "Der geheime Schlüssel muss ein gültiger sk_live_-, sk_test_-, rk_live_- oder rk_test_-Schlüssel sein.",
       "invalidPublishableKey": "Der veröffentlichbare Schlüssel sollte mit pk_ beginnen",
       "connectSuccess": "Stripe verbunden und Webhooks automatisch konfiguriert!",
       "connectPartialSuccess": "Stripe verbunden! Hinweis: Automatische Webhook-Konfiguration fehlgeschlagen — Sie müssen Webhooks möglicherweise manuell im Stripe-Dashboard konfigurieren.",
@@ -1686,8 +1686,7 @@
     },
     "notConnected": {
       "title": "Stripe nicht verbunden",
-      "description": "Um Zahlungseinstellungen zu konfigurieren, müssen Sie zunächst Ihr Stripe-Konto verbinden.",
-      "connectButton": "Stripe verbinden"
+      "description": "Um Zahlungseinstellungen zu konfigurieren, müssen Sie zunächst Ihr Stripe-Konto verbinden."
     },
     "settings": {
       "paymentLinksInEmails": {
@@ -1736,14 +1735,20 @@
       },
       "connectForm": {
         "secretKeyLabel": "Geheimer Schlüssel",
-        "secretKeyPlaceholder": "sk_live_... oder sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (oder Testschlüssel)",
         "secretKeyHelpPrefix": "Sie finden ihn in Ihrem",
         "secretKeyHelpLink": "Stripe-Dashboard → API-Schlüssel",
         "publishableKeyLabel": "Veröffentlichbarer Schlüssel",
         "publishableKeyPlaceholder": "pk_live_... oder pk_test_...",
         "connecting": "Wird verbunden...",
         "connect": "Stripe verbinden",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
+        "checkedOnFirstUse": "bei erster Verwendung geprüft",
+        "optionalPermissionsMissing": "Verbunden. Status der Stripe-Berechtigungen: {{warnings}}",
+        "autoPayUnverified": "Automatische Zahlungen ohne Sitzung sind ungeprüft (payment_intent_write).",
+        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde.",
+        "permissionStates": "Verifiziert: Stripe hat die Berechtigung bestätigt. Nicht verifiziert: eine Schreibberechtigung, die sich nicht prüfen lässt, ohne Stripe-Daten zu ändern; Sie bestätigen sie vor der Aktivierung des Schlüssels, und sie wird geprüft, wenn eine Zahlung sie erstmals nutzt. Abgelehnt: Stripe hat die Berechtigung verweigert, was die Aktivierung blockiert. Erforderliche Leseberechtigung fehlt: eine erforderliche Leseberechtigung, die fehlt oder nicht geprüft werden konnte, blockiert die Aktivierung ebenfalls."
       },
       "empty": {
         "description": "Verbinden Sie Ihr Stripe-Konto, um Online-Zahlungen für Rechnungen zu akzeptieren",
@@ -1752,7 +1757,8 @@
       "settingsCard": {
         "title": "Zahlungseinstellungen",
         "description": "Konfigurieren Sie, wie Zahlungslinks mit Ihren Rechnungen funktionieren"
-      }
+      },
+      "updateApiKeys": "API-Schlüssel aktualisieren"
     }
   },
   "costRates": {

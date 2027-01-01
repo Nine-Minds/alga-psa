@@ -1686,8 +1686,7 @@
     },
     "notConnected": {
       "title": "Stripe is nie gekoppel nie",
-      "description": "Koppel eers u Stripe-rekening om betalingsinstellings op te stel.",
-      "connectButton": "Koppel Stripe"
+      "description": "Koppel eers u Stripe-rekening om betalingsinstellings op te stel."
     },
     "settings": {
       "paymentLinksInEmails": {
@@ -1743,7 +1742,13 @@
         "publishableKeyPlaceholder": "pk_live_... of pk_test_...",
         "connecting": "Word gekoppel...",
         "connect": "Koppel Stripe",
-        "cancel": "Kanselleer"
+        "cancel": "Kanselleer",
+        "permissionHelp": "Gebruik u 'n beperkte sleutel? Vereiste toestemmings",
+        "checkedOnFirstUse": "word met eerste gebruik nagegaan",
+        "optionalPermissionsMissing": "Gekoppel. Stripe-toestemmingstatus: {{warnings}}",
+        "autoPayUnverified": "Outobetaling sonder gebruikerteenwoordigheid is nie geverifieer nie (payment_intent_write).",
+        "autoPayUnavailable": "Outobetaling sonder gebruikerteenwoordigheid is nie beskikbaar totdat payment_intent_write geverifieer is nie.",
+        "permissionStates": "Geverifieer: Stripe het die toestemming bevestig. Nie geverifieer nie: 'n skryftoestemming wat nie nagegaan kan word sonder om Stripe-data te verander nie; u bevestig dit voordat die sleutel geaktiveer word, en dit word nagegaan wanneer 'n betaling dit die eerste keer gebruik. Geweier: Stripe het die toestemming geweier, wat aktivering blokkeer. Vereiste leestoestemming ontbreek: 'n vereiste leestoestemming wat ontbreek of nie nagegaan kon word nie, blokkeer ook aktivering."
       },
       "empty": {
         "description": "Koppel u Stripe-rekening om aanlynbetalings vir fakture te aanvaar.",
@@ -1752,7 +1757,8 @@
       "settingsCard": {
         "title": "Betalingsinstellings",
         "description": "Stel in hoe betalingskakels met u fakture werk."
-      }
+      },
+      "updateApiKeys": "Werk API-sleutels op"
     }
   },
   "costRates": {

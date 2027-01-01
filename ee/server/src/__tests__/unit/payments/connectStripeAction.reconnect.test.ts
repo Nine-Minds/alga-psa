@@ -13,6 +13,8 @@ const store: { row: Record<string, any> | null; accountId: string; accountError:
 const vault = vi.hoisted(() => ({
   values: new Map<string, string>(),
   failValue: null as string | null,
+  failDelete: false,
+  fixedUuid: null as string | null,
   holdValue: null as string | null,
   onHold: null as (() => void) | null,
   gate: null as Promise<void> | null,
@@ -26,6 +28,10 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+vi.mock('crypto', async (importOriginal: () => Promise<typeof import('crypto')>) => {
+  const actual = await importOriginal();
+  return { ...actual, default: actual, randomUUID: () => vault.fixedUuid ?? actual.randomUUID() };
+});
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({
     setTenantSecret: vi.fn(async (_tenant: string, name: string, value: string) => {
@@ -34,7 +40,10 @@ vi.mock('@alga-psa/core/secrets', () => ({
       vault.values.set(name, value);
     }),
     getTenantSecret: vi.fn(async (_tenant: string, name: string) => vault.values.get(name) ?? 'sk_test_stored'),
-    deleteTenantSecret: vi.fn(async (_tenant: string, name: string) => { vault.values.delete(name); }),
+    deleteTenantSecret: vi.fn(async (_tenant: string, name: string) => {
+      if (vault.failDelete) throw new Error(`vault refused ${name}`);
+      vault.values.delete(name);
+    }),
   })),
 }));
 vi.mock('stripe', async (importOriginal: () => Promise<typeof import('stripe')>) => {
@@ -47,6 +56,13 @@ vi.mock('stripe', async (importOriginal: () => Promise<typeof import('stripe')>)
         if (store.accountId === 'error') throw new Error('offline');
         return { id: key === 'sk_test_A' ? 'acct_A' : key === 'sk_test_B' ? 'acct_B' : store.accountId };
       } },
+      // Read probes of the restricted-key permission check (sk_ keys skip the write probes).
+      checkout: { sessions: { list: async () => ({ data: [] }) } },
+      customers: { list: async () => ({ data: [] }) },
+      paymentIntents: { list: async () => ({ data: [] }) },
+      paymentMethods: { list: async () => ({ data: [] }) },
+      setupIntents: { list: async () => ({ data: [] }) },
+      charges: { list: async () => ({ data: [] }) },
       webhookEndpoints: {
         create: (params: unknown) => endpoints.create(key, params),
         list: endpoints.list,
@@ -398,6 +414,194 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row).toEqual(original);
     expect(vault.values).toEqual(originalSecrets);
     expect(endpoints.del).not.toHaveBeenCalled();
+  });
+});
+
+describe('connectStripeAction replaces a key in place', () => {
+  const published = () => {
+    vault.values.clear();
+    vault.values.set('stripe_payment_webhook_secret_1a2b', 'whsec_live');
+    store.accountId = 'acct_1';
+    store.row = {
+      config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, is_default: true,
+      credentials_vault_path: 'tenant/tenant-1/stripe_payment_secret_key_old',
+      webhook_secret_vault_path: 'tenant/tenant-1/stripe_payment_webhook_secret_1a2b',
+      configuration: { publishable_key: 'pk_old', stripe_account_id: 'acct_1', stripe_secret_key_name: 'stripe_payment_secret_key_old',
+        webhook_endpoint_id: 'we_live', webhook_events: ['checkout.session.completed'] },
+      settings: { ...customised },
+    };
+    vault.values.set('stripe_payment_secret_key_old', 'sk_test_stored');
+    endpoints.retrieve.mockReset().mockResolvedValue({ id: 'we_live', url: TENANT_URL, enabled_events: [] });
+    endpoints.create.mockReset();
+    endpoints.del.mockReset().mockResolvedValue({ deleted: true });
+    endpoints.update.mockReset().mockResolvedValue({});
+    endpoints.list.mockReset().mockResolvedValue({ data: [{ id: 'we_live', url: TENANT_URL, metadata: {} }, { id: 'we_orphan', url: TENANT_URL, metadata: {} }] });
+  };
+  beforeEach(() => {
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+    vi.stubEnv('STRIPE_WEBHOOK_BASE_URL', BASE_URL);
+    published();
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('keeps the endpoint, signing secret path and settings, and neither creates nor deletes the kept endpoint', async () => {
+    const result = await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' });
+    expect(result).toMatchObject({ success: true, data: { webhookConfigured: true } });
+    expect(store.row).toMatchObject({
+      credentials_vault_path: expect.stringContaining('stripe_payment_secret_key_'),
+      webhook_secret_vault_path: 'tenant/tenant-1/stripe_payment_webhook_secret_1a2b',
+      configuration: { webhook_endpoint_id: 'we_live', stripe_account_id: 'acct_1' },
+    });
+    expect(store.row!.credentials_vault_path).not.toBe('tenant/tenant-1/stripe_payment_secret_key_old');
+    expect(store.row!.settings).toEqual({ ...DEFAULT_PAYMENT_SETTINGS, ...customised });
+    expect(endpoints.create).not.toHaveBeenCalled();
+    expect(endpoints.update).toHaveBeenCalledWith('we_live', { enabled_events: expect.arrayContaining(['checkout.session.completed']), disabled: false });
+    expect(endpoints.del.mock.calls.flat()).not.toContain('we_live');
+    expect(vault.values.get('stripe_payment_webhook_secret_1a2b')).toBe('whsec_live');
+  });
+
+  it('keeps the previous key, vault path and endpoint when the endpoint update is refused', async () => {
+    endpoints.update.mockRejectedValue(Object.assign(new Error('The provided key does not have the required permissions. Missing: webhook_write'), { type: 'StripePermissionError' }));
+    const before = structuredClone(store.row);
+    const secrets = new Map(vault.values);
+    const result = await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' });
+    expect(result).toMatchObject({ success: false, code: 'stripe-payment/key-permissions', error: expect.stringContaining('webhook_write') });
+    expect(store.row).toEqual(before);
+    expect(vault.values).toEqual(secrets);
+    expect(endpoints.create).not.toHaveBeenCalled();
+    expect(endpoints.del).not.toHaveBeenCalled();
+  });
+
+  it('stages a new endpoint when the stored one is gone, or sits at another URL', async () => {
+    endpoints.retrieve.mockRejectedValueOnce(Object.assign(new Error('No such webhook endpoint'), { code: 'resource_missing' }));
+    endpoints.create.mockImplementation(async (key: string) => ({ id: `we_${key}`, secret: `whsec_${key}` }));
+    expect((await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' })).success).toBe(true);
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_sk_test_new');
+    published();
+    endpoints.retrieve.mockResolvedValue({ id: 'we_live', url: 'https://other.example.com/hook', enabled_events: [] });
+    endpoints.create.mockImplementation(async (key: string) => ({ id: `we_${key}`, secret: `whsec_${key}` }));
+    expect((await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' })).success).toBe(true);
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_sk_test_new');
+    expect(endpoints.update).not.toHaveBeenCalled();
+  });
+
+  it('stages a new endpoint when the tenant is not currently connected', async () => {
+    store.row!.is_enabled = false;
+    endpoints.create.mockImplementation(async (key: string) => ({ id: `we_${key}`, secret: `whsec_${key}` }));
+    expect((await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' })).success).toBe(true);
+    expect(endpoints.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-enables a kept endpoint that Stripe has disabled, keeping its ID', async () => {
+    endpoints.retrieve.mockResolvedValue({ id: 'we_live', url: TENANT_URL, status: 'disabled', enabled_events: [] });
+    const result = await connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new' });
+    expect(result).toMatchObject({ success: true, data: { webhookConfigured: true } });
+    expect(endpoints.update).toHaveBeenCalledWith('we_live', { enabled_events: expect.arrayContaining(['checkout.session.completed']), disabled: false });
+    expect(endpoints.create).not.toHaveBeenCalled();
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_live');
+  });
+});
+
+describe('connectStripeAction removes the superseded API key after commit', () => {
+  const OLD = 'stripe_payment_secret_key_old';
+  const newKey = () => [...vault.values.keys()].find((name) => name.startsWith('stripe_payment_secret_key_') && name !== OLD);
+  const connect = (extra: Record<string, unknown> = {}) => connectStripeAction({ secretKey: 'sk_test_new', publishableKey: 'pk_test_new', ...extra } as any);
+  beforeEach(() => {
+    rejectConfigWrite = false;
+    hasPermission.mockResolvedValue(true);
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+    vi.stubEnv('STRIPE_WEBHOOK_BASE_URL', BASE_URL);
+    vault.values.clear();
+    vault.values.set('stripe_payment_webhook_secret_1a2b', 'whsec_live');
+    vault.values.set(OLD, 'sk_test_stored');
+    store.accountId = 'acct_1';
+    store.row = {
+      config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, is_default: true,
+      credentials_vault_path: `tenant/tenant-1/${OLD}`,
+      webhook_secret_vault_path: 'tenant/tenant-1/stripe_payment_webhook_secret_1a2b',
+      configuration: { publishable_key: 'pk_old', stripe_account_id: 'acct_1', stripe_secret_key_name: OLD, webhook_endpoint_id: 'we_live', webhook_events: [] },
+      settings: { ...customised },
+    };
+    endpoints.retrieve.mockReset().mockResolvedValue({ id: 'we_live', url: TENANT_URL, enabled_events: [] });
+    endpoints.create.mockReset();
+    endpoints.del.mockReset().mockResolvedValue({ deleted: true });
+    endpoints.update.mockReset().mockResolvedValue({});
+    endpoints.list.mockReset().mockResolvedValue({ data: [] });
+  });
+  afterEach(() => {
+    rejectConfigWrite = false;
+    hasPermission.mockResolvedValue(true);
+    vi.unstubAllEnvs();
+  });
+
+  const expectUntouched = (before: unknown, secrets: Map<string, string>) => {
+    expect(store.row).toEqual(before);
+    expect(vault.values).toEqual(secrets);
+    expect(vault.values.has(OLD)).toBe(true);
+  };
+
+  it('deletes only the old key once the new configuration is committed', async () => {
+    expect((await connect()).success).toBe(true);
+    expect(vault.values.has(OLD)).toBe(false);
+    expect(vault.values.get('stripe_payment_webhook_secret_1a2b')).toBe('whsec_live');
+    expect(newKey()).toBeDefined();
+    expect(store.row!.credentials_vault_path).toBe(`tenant/tenant-1/${newKey()}`);
+  });
+
+  it('leaves the old key and configuration when permission is denied', async () => {
+    hasPermission.mockResolvedValue(false);
+    const before = structuredClone(store.row); const secrets = new Map(vault.values);
+    expect((await connect()).success).toBe(false);
+    expectUntouched(before, secrets);
+  });
+
+  it('leaves the old key and configuration when unverified writes are unconfirmed', async () => {
+    const before = structuredClone(store.row); const secrets = new Map(vault.values);
+    expect((await connectStripeAction({ secretKey: 'rk_test_new', publishableKey: 'pk_test_new' } as any)).success).toBe(false);
+    expectUntouched(before, secrets);
+  });
+
+  it('leaves the old key and configuration when the webhook fails', async () => {
+    endpoints.update.mockRejectedValue(new Error('network down'));
+    const before = structuredClone(store.row); const secrets = new Map(vault.values);
+    expect((await connect()).success).toBe(false);
+    expectUntouched(before, secrets);
+  });
+
+  it('leaves the old key and configuration when the commit fails', async () => {
+    rejectConfigWrite = true;
+    const before = structuredClone(store.row); const secrets = new Map(vault.values);
+    expect((await connect()).success).toBe(false);
+    expectUntouched(before, secrets);
+  });
+
+  it('leaves the old key when the commit outcome is uncertain', async () => {
+    const original = fakeKnex.transaction;
+    fakeKnex.transaction = async (fn: any) => { await fn(fakeKnex); throw new Error('connection lost before acknowledgement'); };
+    try {
+      expect((await connect()).success).toBe(false);
+    } finally { fakeKnex.transaction = original; }
+    expect(vault.values.has(OLD)).toBe(true);
+    expect(store.row!.credentials_vault_path).not.toBe(`tenant/tenant-1/${OLD}`);
+    expect(newKey()).toBeDefined();
+  });
+
+  it('never deletes a key whose name equals the new one', async () => {
+    vault.fixedUuid = 'old';
+    try {
+      expect((await connect()).success).toBe(true);
+    } finally { vault.fixedUuid = null; }
+    expect(vault.values.get(OLD)).toBe('sk_test_new');
+  });
+
+  it('still connects, and logs a warning without the secret name or value, when the delete fails', async () => {
+    const logger = (await import('@alga-psa/core/logger')).default as any;
+    logger.warn.mockClear();
+    vault.failDelete = true;
+    const result = await connect().finally(() => { vault.failDelete = false; });
+    expect(result.success).toBe(true);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toMatch(/stripe_payment_secret_key|sk_test/);
   });
 });
 

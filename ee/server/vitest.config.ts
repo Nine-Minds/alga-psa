@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import fs from 'fs';
 import path from 'path';
 import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 const EE_SRC = path.resolve(__dirname, './src');
 const CE_SRC = path.resolve(__dirname, '../../server/src');
@@ -67,6 +68,8 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      // packages/auth imports 'server-only'; map it to the empty stub like the other package configs.
+      serverOnlyAlias,
       // EE alias used in code/tests.
       { find: /^@ee\/(.*)$/, replacement: `${path.resolve(__dirname, './src')}/$1` },
       { find: /^@alga-psa\/core\/capability\/server$/, replacement: path.resolve(__dirname, '../../packages/core/src/capability/server.ts') },
@@ -125,6 +128,11 @@ export default defineConfig({
       { find: /^@alga-psa\/billing\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/billing/src')}/$1` },
       { find: /^@alga-psa\/opportunities$/, replacement: `${path.resolve(__dirname, '../../packages/opportunities/src/index.ts')}` },
       { find: /^@alga-psa\/opportunities\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/opportunities/src')}/$1` },
+      // Main imports tenancy subpaths its package.json does not export (or exports from a dist nothing builds);
+      // tsconfig paths map them to src, but vitest does not read tsconfig.
+      { find: /^@alga-psa\/tenancy\/server$/, replacement: `${path.resolve(__dirname, '../../packages/tenancy/src/server.ts')}` },
+      { find: /^@alga-psa\/inventory\/lib\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/inventory/src/lib')}/$1` },
+      { find: /^@alga-psa\/tenancy\/lib\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/tenancy/src/lib')}/$1` },
       { find: /^@alga-psa\/tenancy\/actions$/, replacement: `${path.resolve(__dirname, '../../packages/tenancy/src/actions/index.ts')}` },
       { find: /^@alga-psa\/tags$/, replacement: `${path.resolve(__dirname, '../../packages/tags/src/index.ts')}` },
       { find: /^@alga-psa\/tags\/(.*)$/, replacement: `${path.resolve(__dirname, '../../packages/tags/src')}/$1` },

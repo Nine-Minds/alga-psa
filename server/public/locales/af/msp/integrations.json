@@ -5563,7 +5563,8 @@
         "disconnect": "Ontkoppel",
         "connect": "Koppel Stripe",
         "connecting": "Koppel tans...",
-        "cancel": "Kanselleer"
+        "cancel": "Kanselleer",
+        "updateApiKeys": "Werk API-sleutels op"
       },
       "form": {
         "secretKeyLabel": "Geheime sleutel",
@@ -5571,7 +5572,12 @@
         "publishableKeyLabel": "Publiseerbare sleutel",
         "publishableKeyPlaceholder": "pk_live_... of pk_test_...",
         "findKeyPrefix": "U kry dit in u",
-        "dashboardLink": "Stripe Dashboard → API Keys"
+        "dashboardLink": "Stripe Dashboard → API Keys",
+        "permissionHelp": "Gebruik u 'n beperkte sleutel? Vereiste toestemmings",
+        "checkedOnFirstUse": "word met eerste gebruik nagegaan",
+        "autoPayUnverified": "Outobetaling sonder gebruikerteenwoordigheid is nie geverifieer nie (payment_intent_write).",
+        "autoPayUnavailable": "Outobetaling sonder gebruikerteenwoordigheid is nie beskikbaar totdat payment_intent_write geverifieer is nie.",
+        "permissionStates": "Geverifieer: Stripe het die toestemming bevestig. Nie geverifieer nie: 'n skryftoestemming wat nie nagegaan kan word sonder om Stripe-data te verander nie; u bevestig dit voordat die sleutel geaktiveer word, en dit word nagegaan wanneer 'n betaling dit die eerste keer gebruik. Geweier: Stripe het die toestemming geweier, wat aktivering blokkeer. Vereiste leestoestemming ontbreek: 'n vereiste leestoestemming wat ontbreek of nie nagegaan kon word nie, blokkeer ook aktivering."
       },
       "webhook": {
         "heading": "Webhook-opstelling",
@@ -5594,7 +5600,8 @@
         "connectedWebhookFailed": "Stripe is gekoppel! Let wel: Outomatiese webhook-opstelling het misluk. U moet dalk webhooks handmatig in Stripe Dashboard opstel.",
         "disconnected": "Stripe ontkoppel",
         "connectionSuccess": "Verbinding suksesvol!",
-        "webhookConfigured": "Webhook suksesvol opgestel!"
+        "webhookConfigured": "Webhook suksesvol opgestel!",
+        "optionalPermissionsMissing": "Gekoppel. Stripe-toestemmingstatus: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Kon nie die Stripe-opstelling laai nie.",
@@ -5605,6 +5612,13 @@
         "bothKeysRequired": "Voer die geheime sleutel en die publiseerbare sleutel in.",
         "secretKeyFormat": "Die geheime sleutel moet begin met sk_",
         "publishableKeyFormat": "Die publiseerbare sleutel moet begin met pk_"
+      },
+      "activation": {
+        "heading": "Sommige skryftoestemmings is nie geverifieer nie",
+        "intro": "Stripe kan hierdie skryftoestemmings nie nagaan sonder om u Stripe-data te verander nie, daarom word hulle as nie geverifieer nie gelys. 'n Betaling wat een daarvan nodig het, misluk as die sleutel dit nie insluit nie.",
+        "replaceWarning": "As die nuwe sleutel hierdie toestemmings kort, kan aanlynbetalings misluk. AlgaPSA hou nie die vorige sleutel na die vervanging nie, so hou 'n kopie. Om terug te gaan, maak “Werk API-sleutels op” oop en voer die vorige geheime sleutel en sy publiseerbare sleutel in.",
+        "confirmActivate": "Ek verstaan dat hierdie toestemmings nie geverifieer is nie en wil hierdie sleutel aktiveer.",
+        "confirmReplace": "Ek verstaan dat hierdie toestemmings nie geverifieer is nie en wil die huidige sleutel met hierdie een vervang."
       }
     },
     "telephony": {

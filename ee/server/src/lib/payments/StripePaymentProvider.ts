@@ -26,6 +26,7 @@ import { ownershipOf, type StripeCustomerSnapshot, type StripePaymentMethodSnaps
 import { StripeAchSubmissionRejected } from './stripeAchPolicy';
 import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError, StripeAutopayPreparationError } from './stripeAutopayParams';
+import { withStripePermissionErrors } from './stripePermissionManifest';
 import {
   PaymentProvider,
   PaymentProviderCapabilities,
@@ -113,7 +114,7 @@ export class StripePaymentProvider implements PaymentProvider {
     if (!this.stripe) {
       throw new Error('Stripe client not initialized');
     }
-    return this.stripe;
+    return withStripePermissionErrors(this.stripe);
   }
 
   async getVerifiedAccountId(): Promise<string> {

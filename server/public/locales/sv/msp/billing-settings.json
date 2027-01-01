@@ -1659,7 +1659,7 @@
     "messages": {
       "loadConfigFailed": "Det gick inte att läsa in betalningskonfigurationen",
       "keysRequired": "Ange både den hemliga och den publicerbara nyckeln",
-      "invalidSecretKey": "Den hemliga nyckeln ska börja med sk_",
+      "invalidSecretKey": "Nyckeln måste vara en giltig sk_live_, sk_test_, rk_live_ eller rk_test_-nyckel.",
       "invalidPublishableKey": "Den publicerbara nyckeln ska börja med pk_",
       "connectSuccess": "Stripe har anslutits och webhookar har konfigurerats automatiskt.",
       "connectPartialSuccess": "Stripe har anslutits. Obs: Den automatiska konfigurationen av webhookar misslyckades. Du kan behöva konfigurera webhookar manuellt i Stripe Dashboard.",
@@ -1686,8 +1686,7 @@
     },
     "notConnected": {
       "title": "Stripe är inte anslutet",
-      "description": "Anslut ditt Stripe-konto först för att konfigurera betalningsinställningarna.",
-      "connectButton": "Anslut Stripe"
+      "description": "Anslut ditt Stripe-konto först för att konfigurera betalningsinställningarna."
     },
     "settings": {
       "paymentLinksInEmails": {
@@ -1736,14 +1735,20 @@
       },
       "connectForm": {
         "secretKeyLabel": "Hemlig nyckel",
-        "secretKeyPlaceholder": "sk_live_... eller sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (eller testnycklar)",
         "secretKeyHelpPrefix": "Du hittar den här i",
         "secretKeyHelpLink": "Stripe Dashboard → API-nycklar",
         "publishableKeyLabel": "Publicerbar nyckel",
         "publishableKeyPlaceholder": "pk_live_... eller pk_test_...",
         "connecting": "Ansluter…",
         "connect": "Anslut Stripe",
-        "cancel": "Avbryt"
+        "cancel": "Avbryt",
+        "permissionHelp": "Använder du en begränsad nyckel? Nödvändiga behörigheter",
+        "checkedOnFirstUse": "kontrolleras första gången den används",
+        "optionalPermissionsMissing": "Ansluten. Status för Stripe-behörigheter: {{warnings}}",
+        "autoPayUnverified": "Automatisk betalning utanför sessionen har inte verifierats (payment_intent_write).",
+        "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats.",
+        "permissionStates": "Verifierad: Stripe bekräftade behörigheten. Inte verifierad: en skrivbehörighet som inte går att kontrollera utan att ändra Stripe-data; du bekräftar den innan nyckeln aktiveras, och den kontrolleras när en betalning använder den första gången. Nekad: Stripe nekade behörigheten, vilket blockerar aktivering. Obligatorisk läsbehörighet saknas: en obligatorisk läsbehörighet som saknas eller inte kunde kontrolleras blockerar också aktivering."
       },
       "empty": {
         "description": "Anslut ditt Stripe-konto för att ta emot onlinebetalningar för fakturor",
@@ -1752,7 +1757,8 @@
       "settingsCard": {
         "title": "Betalningsinställningar",
         "description": "Ange hur betalningslänkar fungerar med dina fakturor"
-      }
+      },
+      "updateApiKeys": "Uppdatera API-nycklar"
     }
   },
   "costRates": {

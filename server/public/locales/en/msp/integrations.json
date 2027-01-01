@@ -5563,15 +5563,21 @@
         "disconnect": "Disconnect",
         "connect": "Connect Stripe",
         "connecting": "Connecting...",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "updateApiKeys": "Update API keys"
       },
       "form": {
         "secretKeyLabel": "Secret key",
-        "secretKeyPlaceholder": "sk_live_... or sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (or test keys)",
         "publishableKeyLabel": "Publishable key",
         "publishableKeyPlaceholder": "pk_live_... or pk_test_...",
         "findKeyPrefix": "Find this in your",
-        "dashboardLink": "Stripe Dashboard → API Keys"
+        "dashboardLink": "Stripe Dashboard → API Keys",
+        "permissionHelp": "Using a restricted key? Required permissions",
+        "checkedOnFirstUse": "checked on first use",
+        "autoPayUnverified": "Off-session auto-pay is unverified (payment_intent_write).",
+        "autoPayUnavailable": "Off-session auto-pay is unavailable until payment_intent_write is verified.",
+        "permissionStates": "Verified: Stripe confirmed the permission. Not verified: a write permission that cannot be checked without changing Stripe data; you confirm it before the key is activated, and it is checked when a payment first uses it. Refused: Stripe denied the permission, which blocks activation. Required read missing: a required read permission that is missing or could not be checked also blocks activation."
       },
       "webhook": {
         "heading": "Webhook configuration",
@@ -5594,7 +5600,8 @@
         "connectedWebhookFailed": "Stripe connected! Note: Webhook auto-configuration failed - you may need to configure webhooks manually in Stripe Dashboard.",
         "disconnected": "Stripe disconnected",
         "connectionSuccess": "Connection successful!",
-        "webhookConfigured": "Webhook configured successfully!"
+        "webhookConfigured": "Webhook configured successfully!",
+        "optionalPermissionsMissing": "Connected. Stripe permission status: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Failed to load Stripe configuration",
@@ -5603,8 +5610,15 @@
         "testConnection": "Connection test failed",
         "configureWebhook": "Failed to configure webhook",
         "bothKeysRequired": "Please enter both secret key and publishable key",
-        "secretKeyFormat": "Secret key should start with sk_",
+        "secretKeyFormat": "Secret key should be a valid sk_live_, sk_test_, rk_live_, or rk_test_ key.",
         "publishableKeyFormat": "Publishable key should start with pk_"
+      },
+      "activation": {
+        "heading": "Some write permissions are not verified",
+        "intro": "Stripe cannot check these write permissions without changing your Stripe data, so they are listed as not verified. A payment that needs one of them fails if the key does not include it.",
+        "replaceWarning": "If the new key lacks these permissions, online payments may fail. AlgaPSA does not keep the previous key after the replacement, so keep a copy of it. To go back, open “Update API keys” and enter the previous secret key and its publishable key.",
+        "confirmActivate": "I understand these permissions are not verified and want to activate this key.",
+        "confirmReplace": "I understand these permissions are not verified and want to replace the current key with this one."
       }
     },
     "telephony": {

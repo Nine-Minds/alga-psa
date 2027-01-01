@@ -64,7 +64,7 @@ function makeChain(result: unknown, tableName?: string) {
   const chain: any = {};
   let selectedResult = result;
   let excluded = false;
-  for (const method of ['where', 'whereNotNull', 'orderBy', 'select', 'join', 'leftJoin']) {
+  for (const method of ['where', 'whereIn', 'whereNotNull', 'orderBy', 'select', 'join', 'leftJoin']) {
     chain[method] = vi.fn((criteria?: Record<string, unknown>) => {
       if (tableName === 'invoices' && criteria?.client_id && (result as any)?.client_id !== criteria.client_id) {
         selectedResult = undefined;
@@ -101,6 +101,7 @@ describe('client billing actions', () => {
       if (table === 'jobs') return makeChain(jobRow);
       if (table === 'job_details') return makeChain([]);
       if (table === 'document_associations as da') return makeChain(storedInvoiceDocument);
+      if (table === 'invoice_payments') return makeChain([]);
       throw new Error(`Unexpected table: ${table}`);
     });
   });
@@ -258,6 +259,7 @@ describe('invoices waiting for a Xero-assigned number are hidden (alga-2026-0002
     getConnectionMock.mockResolvedValue((table: string) => {
       if (table === 'invoices') return makeChain(invoiceRow);
       if (table === 'document_associations as da') return makeChain(storedInvoiceDocument);
+      if (table === 'invoice_payments') return makeChain([]);
       throw new Error(`Unexpected table: ${table}`);
     });
   });

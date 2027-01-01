@@ -44,6 +44,7 @@ export type ClientPaymentErrorCode =
   | 'payment_pending'
   | 'algapay_payment_pending'
   | 'payment_link_creation_failed'
+  | 'stripe_permission_denied'
   | 'invalid_session';
 
 export interface ClientPaymentActionError {
@@ -53,6 +54,8 @@ export interface ClientPaymentActionError {
   message: string;
   /** Whether the user can retry from the failure screen. */
   retryable: boolean;
+  /** Allowlisted Stripe permission context; provider messages never cross this boundary. */
+  stripePermission?: { permissionId: 'checkout_session_write' | 'customer_write'; capability: 'core-payments' };
 }
 
 /**
@@ -206,22 +209,33 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
     } catch (error) {
       const code: ClientPaymentErrorCode =
         error instanceof PaymentLinkError ? error.code : 'payment_link_creation_failed';
+      const cause = error instanceof PaymentLinkError ? error.cause as (Error & { stripePermissionId?: unknown; stripeCapability?: unknown }) | undefined : undefined;
+      const stripePermission = cause?.stripePermissionId === 'checkout_session_write' || cause?.stripePermissionId === 'customer_write'
+        ? { permissionId: cause.stripePermissionId, capability: 'core-payments' } as const
+        : undefined;
       logger.error('[ClientPayment] Failed to get payment link', {
         error,
         invoiceId,
         tenantId,
       });
-      return actionError(
-        code,
-        code === 'payment_not_configured'
-          ? 'Online payment is not available for this invoice.'
+      const message = code === 'payment_not_configured'
+        ? 'Online payment is not available for this invoice.'
+        : stripePermission
+          ? 'Your payment could not be started. Please contact your tenant administrator.'
           : code === 'algapay_provisioning_pending'
             ? 'Your payment link is still being prepared. Please try again in a moment.'
             : (code === 'algapay_payment_pending' || code === 'payment_pending')
               ? 'A payment is already processing for this invoice.'
-              : 'We could not start the payment. Please try again.',
-        code === 'payment_link_creation_failed' || code === 'algapay_provisioning_pending'
-      );
+              : 'We could not start the payment. Please try again.';
+      return {
+        success: false,
+        error: {
+          code: stripePermission ? 'stripe_permission_denied' : code,
+          message,
+          retryable: !stripePermission && (code === 'payment_link_creation_failed' || code === 'algapay_provisioning_pending'),
+          stripePermission,
+        },
+      };
     }
 
     if (!paymentUrl) {

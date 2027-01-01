@@ -68,6 +68,7 @@ export default async function PayInvoicePage({ params }: PayInvoicePageProps) {
   if (
     code === 'payment_not_configured' ||
     code === 'payment_link_creation_failed' ||
+    code === 'stripe_permission_denied' ||
     code === 'offline_payment_method' ||
     code === 'algapay_provisioning_pending'
   ) {
@@ -76,6 +77,7 @@ export default async function PayInvoicePage({ params }: PayInvoicePageProps) {
         code={code}
         invoiceId={invoiceId}
         retryable={result.error?.retryable ?? false}
+        stripePermission={result.error?.stripePermission}
       />
     );
   }

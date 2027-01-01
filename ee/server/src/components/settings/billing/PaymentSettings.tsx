@@ -32,6 +32,9 @@ import {
   Unplug,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { isValidStripeSecretKey } from '../../../lib/payments/stripePermissionManifest';
+import { StripePermissionHelp } from '../StripePermissionHelp';
+import { StripeActivationConfirmation, useStripeActivationConfirmation } from '../StripeActivationConfirmation';
 import {
   getPaymentConfigAction,
   connectStripeAction,
@@ -176,6 +179,11 @@ interface PaymentConfigDisplay {
 
 export const PaymentSettings: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
+  const autoPayMessage = (status?: string) => {
+    if (status === 'unchecked') return t('payment.stripe.connectForm.autoPayUnverified', { defaultValue: 'Off-session auto-pay is unverified (payment_intent_write).' });
+    if (status === 'denied') return t('payment.stripe.connectForm.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' });
+    return '';
+  };
   const [config, setConfig] = useState<PaymentConfigDisplay | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -188,6 +196,7 @@ export const PaymentSettings: React.FC = () => {
 
   // Form state for connecting Stripe
   const [showConnectForm, setShowConnectForm] = useState(false);
+  const confirmation = useStripeActivationConfirmation();
   const [secretKey, setSecretKey] = useState('');
   const [publishableKey, setPublishableKey] = useState('');
 
@@ -227,13 +236,14 @@ export const PaymentSettings: React.FC = () => {
   // Connect Stripe
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (confirmation.submitBlocked) return;
 
     if (!secretKey || !publishableKey) {
       toast.error(t('payment.messages.keysRequired'));
       return;
     }
 
-    if (!secretKey.startsWith('sk_')) {
+    if (!isValidStripeSecretKey(secretKey)) {
       toast.error(t('payment.messages.invalidSecretKey'));
       return;
     }
@@ -248,10 +258,15 @@ export const PaymentSettings: React.FC = () => {
       const result = await connectStripeAction({
         secretKey,
         publishableKey,
+        ...(confirmation.confirmed ? { confirmUnverifiedWrites: true } : {}),
       });
 
       if (result.success && result.data) {
-        if (result.data.webhookConfigured) {
+        if (result.data.unavailableCapabilities?.length) {
+          const warnings = result.data.unavailableCapabilities.map((item) => `${item.capability}: ${item.permissionId}${item.status === 'unchecked' ? ` (${t('payment.stripe.connectForm.checkedOnFirstUse', { defaultValue: 'checked on first use' })})` : ''}`).join(', ');
+          const autoPay = autoPayMessage(result.data.unavailableCapabilities.find((item) => item.permissionId === 'payment_intent_write')?.status);
+          toast.error(`${t('payment.stripe.connectForm.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })} ${autoPay}`);
+        } else if (result.data.webhookConfigured) {
           toast.success(t('payment.messages.connectSuccess'));
         } else {
           toast.success(t('payment.messages.connectPartialSuccess'));
@@ -259,8 +274,9 @@ export const PaymentSettings: React.FC = () => {
         setShowConnectForm(false);
         setSecretKey('');
         setPublishableKey('');
+        confirmation.reset();
         await loadConfig();
-      } else {
+      } else if (!confirmation.acceptResult(result)) {
         toast.error(result.error || t('payment.messages.connectFailed'));
       }
     } catch (error) {
@@ -295,9 +311,17 @@ export const PaymentSettings: React.FC = () => {
     try {
       const result = await testStripeConnectionAction();
       if (result.success) {
-        toast.success(result.data?.status || t('payment.messages.connectionSuccess'));
+        const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
+          `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`,
+        ).join('; ');
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
+        toast.success([result.data?.status || t('payment.messages.connectionSuccess'), capabilities, autoPay].filter(Boolean).join(' — '));
       } else {
-        toast.error(result.error || t('payment.messages.connectionTestFailed'));
+        const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
+          `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`
+        ).join('; ');
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
+        toast.error([result.error || t('payment.messages.connectionTestFailed'), capabilities, autoPay].filter(Boolean).join(' — '));
       }
     } catch (error) {
       toast.error(t('payment.messages.connectionTestFailed'));
@@ -376,7 +400,7 @@ export const PaymentSettings: React.FC = () => {
     <SettingsSections>
       {/* Stripe connection */}
       <SettingsSection {...connection}>
-        {config?.is_enabled ? (
+        {config?.is_enabled && !showConnectForm ? (
           <div className="space-y-field">
             {/* Connected Status */}
             <Alert variant="success" showIcon={false}>
@@ -392,6 +416,9 @@ export const PaymentSettings: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-toolbar">
+                    <Button variant="secondary" size="sm" id="update-stripe-api-keys" onClick={() => setShowConnectForm(true)}>
+                      {t('payment.stripe.updateApiKeys', { defaultValue: 'Update API keys' })}
+                    </Button>
                     <Button
                       variant="default"
                       size="sm"
@@ -493,9 +520,10 @@ export const PaymentSettings: React.FC = () => {
                 type="password"
                 placeholder={t('payment.stripe.connectForm.secretKeyPlaceholder')}
                 value={secretKey}
-                onChange={(e) => setSecretKey(e.target.value)}
+                onChange={(e) => { setSecretKey(e.target.value); confirmation.reset(); }}
                 required
               />
+              <StripePermissionHelp id="payment-stripe-permission-help" title={t('payment.stripe.connectForm.permissionHelp', { defaultValue: 'Using a restricted key? Required permissions' })} deferredLabel={t('payment.stripe.connectForm.checkedOnFirstUse', { defaultValue: 'checked on first use' })} states={t('payment.stripe.connectForm.permissionStates', { defaultValue: 'Verified: Stripe confirmed the permission. Not verified: a write permission that cannot be checked without changing Stripe data; you confirm it before the key is activated, and it is checked when a payment first uses it. Refused: Stripe denied the permission, which blocks activation. Required read missing: a required read permission that is missing or could not be checked also blocks activation.' })} />
             </SettingsField>
 
             <SettingsField label={t('payment.stripe.connectForm.publishableKeyLabel')} htmlFor="publishableKey">
@@ -504,13 +532,17 @@ export const PaymentSettings: React.FC = () => {
                 type="text"
                 placeholder={t('payment.stripe.connectForm.publishableKeyPlaceholder')}
                 value={publishableKey}
-                onChange={(e) => setPublishableKey(e.target.value)}
+                onChange={(e) => { setPublishableKey(e.target.value); confirmation.reset(); }}
                 required
               />
             </SettingsField>
 
+            {confirmation.activation ? (
+              <StripeActivationConfirmation id="stripe-activation-confirmation" activation={confirmation.activation} confirmed={confirmation.confirmed} onConfirmedChange={confirmation.setConfirmed} />
+            ) : null}
+
             <SettingsRow>
-              <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
+              <Button id="connect-stripe-submit" type="submit" disabled={connecting || confirmation.submitBlocked}>
                 {connecting ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
@@ -524,7 +556,7 @@ export const PaymentSettings: React.FC = () => {
                 id="connect-stripe-cancel"
                 type="button"
                 variant="outline"
-                onClick={() => setShowConnectForm(false)}
+                onClick={() => { setShowConnectForm(false); confirmation.reset(); }}
               >
                 {t('payment.stripe.connectForm.cancel')}
               </Button>

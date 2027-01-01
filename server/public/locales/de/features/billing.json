@@ -140,7 +140,8 @@
     "sending": "Wird gesendet...",
     "preparing": "Wird vorbereitet...",
     "productBadge": "Produkt",
-    "sendEmailShort": "E-Mail senden"
+    "sendEmailShort": "E-Mail senden",
+    "remainingBalance": "Verbleibend"
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -216,6 +217,9 @@
     "retryFailed": "Die Zahlung konnte weiterhin nicht gestartet werden. Bitte versuchen Sie es gleich erneut.",
     "loading": "Wird geladen...",
     "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung.",
+    "permissionDenied": "Die Online-Zahlung ist nicht verfügbar, da der Stripe-Verbindung eine Berechtigung fehlt.",
+    "contactAdministrator": "Bitte wenden Sie sich an Ihren Mandantenadministrator, um die Online-Zahlung zu aktivieren.",
+    "administratorDetail": "Administratorhinweis: Erteilen Sie die Stripe-Berechtigung {{permissionId}} für {{capability}} (Rechnungs-checkout).",
     "provisioningPending": "Ihr Zahlungslink wird noch vorbereitet. Bitte versuchen Sie es gleich erneut."
   },
   "quotes": {

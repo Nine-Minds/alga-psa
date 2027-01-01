@@ -128,7 +128,8 @@
     "sending": "Enviando...",
     "preparing": "Preparando...",
     "productBadge": "Produto",
-    "sendEmailShort": "Enviar e-mail"
+    "sendEmailShort": "Enviar e-mail",
+    "remainingBalance": "Em falta"
   },
   "invoices": {
     "locations": {
@@ -216,6 +217,9 @@
     "retryFailed": "Ainda não foi possível iniciar o pagamento. Tente novamente em instantes.",
     "loading": "Carregando...",
     "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura.",
+    "permissionDenied": "O pagamento online está indisponível porque a conexão do Stripe precisa de uma permissão adicional.",
+    "contactAdministrator": "Entre em contato com o administrador do tenant para habilitar o pagamento online.",
+    "administratorDetail": "Detalhe para o administrador: conceda a permissão do Stripe {{permissionId}} para {{capability}} (checkout de fatura).",
     "provisioningPending": "Seu link de pagamento ainda está sendo preparado. Tente novamente em instantes."
   },
   "quotes": {

@@ -128,7 +128,8 @@
     "sending": "Word gestuur...",
     "preparing": "Voorbereiding is aan die gang...",
     "productBadge": "Produk",
-    "sendEmailShort": "Stuur e-pos"
+    "sendEmailShort": "Stuur e-pos",
+    "remainingBalance": "Oorblywend"
   },
   "invoices": {
     "locations": {
@@ -216,7 +217,10 @@
     "retryFailed": "Ons kon steeds nie die betaling begin nie. Probeer asseblief oor ’n oomblik weer.",
     "loading": "Laai tans...",
     "provisioningPending": "U betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer.",
-    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur."
+    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur.",
+    "permissionDenied": "Aanlynbetaling is nie beskikbaar nie omdat die Stripe-koppeling 'n bykomende toestemming nodig het.",
+    "contactAdministrator": "Kontak asseblief u huurderadministrateur om aanlynbetaling te aktiveer.",
+    "administratorDetail": "Administrateurbesonderhede: verleen Stripe-toestemming {{permissionId}} vir {{capability}} (fakturabetaling met checkout)."
   },
   "quotes": {
     "pendingQuotes": "Hangende kwotasies",

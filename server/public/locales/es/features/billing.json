@@ -140,7 +140,8 @@
     "sending": "Enviando...",
     "preparing": "Preparando...",
     "productBadge": "Producto",
-    "sendEmailShort": "Enviar correo electrónico"
+    "sendEmailShort": "Enviar correo electrónico",
+    "remainingBalance": "Pendiente"
   },
   "frequency": {
     "monthly": "Mensual",
@@ -216,6 +217,9 @@
     "retryFailed": "Aún no pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
     "loading": "Cargando...",
     "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura.",
+    "permissionDenied": "El pago en línea no está disponible porque la conexión de Stripe necesita un permiso adicional.",
+    "contactAdministrator": "Póngase en contacto con el administrador de su organización para habilitar el pago en línea.",
+    "administratorDetail": "Detalle para el administrador: conceda el permiso de Stripe {{permissionId}} para {{capability}} (checkout de facturas).",
     "provisioningPending": "Su enlace de pago aún se está preparando. Inténtelo de nuevo en un momento."
   },
   "quotes": {

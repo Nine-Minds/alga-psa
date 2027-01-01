@@ -1660,7 +1660,7 @@
     "messages": {
       "loadConfigFailed": "Impossibile caricare la configurazione di pagamento",
       "keysRequired": "Inserisci sia la chiave segreta che la chiave pubblicabile",
-      "invalidSecretKey": "La chiave segreta deve iniziare con sk_",
+      "invalidSecretKey": "La chiave deve essere valida: sk_live_, sk_test_, rk_live_ o rk_test_.",
       "invalidPublishableKey": "La chiave pubblicabile deve iniziare con pk_",
       "connectSuccess": "Stripe connesso e webhook configurati automaticamente!",
       "connectPartialSuccess": "Stripe connesso! Nota: la configurazione automatica del webhook è fallita — potrebbe essere necessario configurare i webhook manualmente nella dashboard di Stripe.",
@@ -1687,8 +1687,7 @@
     },
     "notConnected": {
       "title": "Stripe non connesso",
-      "description": "Per configurare le impostazioni di pagamento, devi prima connettere il tuo account Stripe.",
-      "connectButton": "Connetti Stripe"
+      "description": "Per configurare le impostazioni di pagamento, devi prima connettere il tuo account Stripe."
     },
     "settings": {
       "paymentLinksInEmails": {
@@ -1737,14 +1736,20 @@
       },
       "connectForm": {
         "secretKeyLabel": "Chiave segreta",
-        "secretKeyPlaceholder": "sk_live_... o sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (o chiavi di test)",
         "secretKeyHelpPrefix": "La trovi nella tua",
         "secretKeyHelpLink": "dashboard Stripe → Chiavi API",
         "publishableKeyLabel": "Chiave pubblicabile",
         "publishableKeyPlaceholder": "pk_live_... o pk_test_...",
         "connecting": "Connessione in corso...",
         "connect": "Connetti Stripe",
-        "cancel": "Annulla"
+        "cancel": "Annulla",
+        "permissionHelp": "Usi una chiave limitata? Autorizzazioni richieste",
+        "checkedOnFirstUse": "verificata al primo utilizzo",
+        "optionalPermissionsMissing": "Connesso. Stato delle autorizzazioni Stripe: {{warnings}}",
+        "autoPayUnverified": "Il pagamento automatico fuori sessione non è verificato (payment_intent_write).",
+        "autoPayUnavailable": "L’addebito automatico fuori sessione non è disponibile finché payment_intent_write non viene verificato.",
+        "permissionStates": "Verificata: Stripe ha confermato l’autorizzazione. Non verificata: un’autorizzazione di scrittura che non si può controllare senza modificare i dati Stripe; la conferma prima dell’attivazione della chiave e viene controllata quando un pagamento la usa per la prima volta. Rifiutata: Stripe ha negato l’autorizzazione, il che blocca l’attivazione. Lettura richiesta mancante: anche un’autorizzazione di lettura richiesta mancante o non verificabile blocca l’attivazione."
       },
       "empty": {
         "description": "Connetti il tuo account Stripe per accettare pagamenti online per le fatture",
@@ -1753,7 +1758,8 @@
       "settingsCard": {
         "title": "Impostazioni di pagamento",
         "description": "Configura come funzionano i link di pagamento con le tue fatture"
-      }
+      },
+      "updateApiKeys": "Aggiorna chiavi API"
     }
   },
   "costRates": {

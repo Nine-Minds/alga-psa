@@ -42,6 +42,7 @@ import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingP
 import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
+import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import {
   actionError,
   isActionMessageError,
@@ -79,6 +80,11 @@ export type ClientBillingActionError =
   | ActionPermissionErrorShape;
 
 export type ClientBillingActionResult<T> = T | ClientBillingActionError;
+
+export type ClientPortalInvoiceViewModel = InvoiceViewModel & {
+  /** Canonical outstanding balance in minor currency units. */
+  remaining_balance: number;
+};
 
 /**
  * Whole-day difference between two YYYY-MM-DD calendar dates (`to` minus
@@ -303,7 +309,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
 /**
  * Fetch all invoices for the current client
  */
-export const getClientInvoices = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<InvoiceViewModel[]>> => {
+export const getClientInvoices = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientPortalInvoiceViewModel[]>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -331,12 +337,31 @@ export const getClientInvoices = withAuth(async (user, { tenant }): Promise<Clie
     if (isClientBillingActionError(invoices)) {
       return invoices;
     }
-    // Filter out draft invoices - only finalized invoices should be visible in client portal
-    // An invoice is finalized when finalized_at is set (not null)
+    // Filter out draft invoices - only finalized invoices should be visible in client portal.
     // An invoice still waiting for its Xero-assigned number is not client-facing yet.
-    return invoices.filter(
+    const finalizedInvoices = invoices.filter(
       invoice => invoice.finalized_at != null && (invoice as { invoice_number_source?: string }).invoice_number_source !== 'pending_external'
     );
+    if (finalizedInvoices.length === 0) return [];
+
+    // Payment rows are the source of truth for settlement balance. Keep this
+    // aggregation tenant-scoped just like the invoice list query above.
+    const payments = await tenantDb(knex, tenant).table('invoice_payments')
+      .whereIn('invoice_id', finalizedInvoices.map(invoice => invoice.invoice_id))
+      .select('invoice_id', 'amount') as Array<{ invoice_id: string; amount: number | string }>;
+    const paidByInvoice = new Map<string, number>();
+    for (const payment of payments) {
+      paidByInvoice.set(payment.invoice_id, (paidByInvoice.get(payment.invoice_id) ?? 0) + Number(payment.amount ?? 0));
+    }
+
+    return finalizedInvoices.map(invoice => ({
+      ...invoice,
+      remaining_balance: computeBalanceDue({
+        totalAmount: Number(invoice.total_amount ?? invoice.total ?? 0),
+        creditApplied: Number(invoice.credit_applied ?? 0),
+        totalPaid: paidByInvoice.get(invoice.invoice_id) ?? 0,
+      }),
+    }));
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {

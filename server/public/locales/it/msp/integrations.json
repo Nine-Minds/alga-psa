@@ -5540,15 +5540,21 @@
         "disconnect": "Disconnetti",
         "connect": "Connetti Stripe",
         "connecting": "Connessione in corso...",
-        "cancel": "Annulla"
+        "cancel": "Annulla",
+        "updateApiKeys": "Aggiorna chiavi API"
       },
       "form": {
         "secretKeyLabel": "Chiave segreta",
-        "secretKeyPlaceholder": "sk_live_... o sk_test_...",
+        "secretKeyPlaceholder": "sk_live_... / rk_live_... (o chiavi di test)",
         "publishableKeyLabel": "Chiave pubblicabile",
         "publishableKeyPlaceholder": "pk_live_... o pk_test_...",
         "findKeyPrefix": "Trovala nella tua",
-        "dashboardLink": "Dashboard Stripe → Chiavi API"
+        "dashboardLink": "Dashboard Stripe → Chiavi API",
+        "permissionHelp": "Usi una chiave limitata? Autorizzazioni richieste",
+        "checkedOnFirstUse": "verificata al primo utilizzo",
+        "autoPayUnverified": "Il pagamento automatico fuori sessione non è verificato (payment_intent_write).",
+        "autoPayUnavailable": "L’addebito automatico fuori sessione non è disponibile finché payment_intent_write non viene verificato.",
+        "permissionStates": "Verificata: Stripe ha confermato l’autorizzazione. Non verificata: un’autorizzazione di scrittura che non si può controllare senza modificare i dati Stripe; la conferma prima dell’attivazione della chiave e viene controllata quando un pagamento la usa per la prima volta. Rifiutata: Stripe ha negato l’autorizzazione, il che blocca l’attivazione. Lettura richiesta mancante: anche un’autorizzazione di lettura richiesta mancante o non verificabile blocca l’attivazione."
       },
       "webhook": {
         "heading": "Configurazione webhook",
@@ -5571,7 +5577,8 @@
         "connectedWebhookFailed": "Stripe connesso! Nota: la configurazione automatica dei webhook non è riuscita: potrebbe essere necessario configurare i webhook manualmente nella Dashboard Stripe.",
         "disconnected": "Stripe disconnesso",
         "connectionSuccess": "Connessione riuscita!",
-        "webhookConfigured": "Webhook configurato con successo!"
+        "webhookConfigured": "Webhook configurato con successo!",
+        "optionalPermissionsMissing": "Connesso. Stato delle autorizzazioni Stripe: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Impossibile caricare la configurazione Stripe",
@@ -5580,8 +5587,15 @@
         "testConnection": "Verifica connessione non riuscita",
         "configureWebhook": "Impossibile configurare il webhook",
         "bothKeysRequired": "Inserisci sia la chiave segreta sia la chiave pubblicabile",
-        "secretKeyFormat": "La chiave segreta deve iniziare con sk_",
+        "secretKeyFormat": "La chiave deve essere valida: sk_live_, sk_test_, rk_live_ o rk_test_.",
         "publishableKeyFormat": "La chiave pubblicabile deve iniziare con pk_"
+      },
+      "activation": {
+        "heading": "Alcune autorizzazioni di scrittura non sono verificate",
+        "intro": "Stripe non può controllare queste autorizzazioni di scrittura senza modificare i dati Stripe, quindi sono indicate come non verificate. Un pagamento che ne ha bisogno non riesce se la chiave non le include.",
+        "replaceWarning": "Se la nuova chiave non ha queste autorizzazioni, i pagamenti online possono non riuscire. AlgaPSA non conserva la chiave precedente dopo la sostituzione, quindi tenga una copia. Per tornare indietro, apra “Aggiorna chiavi API” e inserisca la chiave segreta precedente e la relativa chiave pubblicabile.",
+        "confirmActivate": "Comprendo che queste autorizzazioni non sono verificate e voglio attivare questa chiave.",
+        "confirmReplace": "Comprendo che queste autorizzazioni non sono verificate e voglio sostituire la chiave attuale con questa."
       }
     },
     "providersWorkbench": {
