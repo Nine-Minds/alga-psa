@@ -258,7 +258,7 @@ describe('AsyncClientPicker', () => {
     const onAddNew = vi.fn();
     renderPicker({ searchClients: vi.fn(async (_p?: any) => ({ clients: mk(1), total: 1 })), onAddNew });
     open();
-    fireEvent.click(await screen.findByText('Add new client'));
+    fireEvent.click(await screen.findByText('New client'));
     expect(onAddNew).toHaveBeenCalledTimes(1);
   });
 });
@@ -374,6 +374,8 @@ describe('ClientPicker', () => {
     expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
     expect(trigger.className.split(/\s+/)).toContain('py-0.5');
     expect(trigger.className.split(/\s+/)).not.toContain('py-1');
+    // On the text baseline the picture makes the box 1.8px taller, and a button in the same row drops by that much.
+    expect(trigger.className.split(/\s+/)).toContain('align-middle');
   });
 
   it('logs an error and renders an empty in-memory picker when no searcher is available', () => {

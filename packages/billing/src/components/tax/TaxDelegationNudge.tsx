@@ -124,7 +124,7 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
   if (currentSource && currentSource !== 'internal') return null;
 
   return (
-    <Alert variant="info" id="tax-delegation-nudge" className="mb-4">
+    <Alert variant="info" id="tax-delegation-nudge" className="mb-block">
       <Cloud className="h-4 w-4" />
       <AlertTitle>
         {t('tax.delegation.nudge.title', {
@@ -132,7 +132,7 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
           provider: justConnected.label,
         })}
       </AlertTitle>
-      <AlertDescription className="space-y-3">
+      <AlertDescription className="space-y-block">
         <p>
           {t('tax.delegation.nudge.description', {
             defaultValue:
@@ -140,7 +140,7 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
             provider: justConnected.label,
           })}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <Button
             id="tax-delegation-nudge-enable"
             size="sm"

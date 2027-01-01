@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   pref: { value: null as any, loaded: false, resolved: false },
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (_key: string, opts: any) => ({
     value: mocks.pref.value ?? opts.defaultValue,
@@ -28,7 +32,8 @@ vi.mock('@alga-psa/tags/actions', () => ({
 vi.mock('react-hot-toast', () => ({ toast: mocks.toast }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string, options: string | { fields: string }) => typeof options === 'string' ? options : options.fields,
+    t: (key: string, options: string | { fields?: string; defaultValue: string }) =>
+      typeof options === 'string' ? options : options.fields ?? options.defaultValue,
   }),
 }));
 
@@ -39,6 +44,7 @@ const edit = { types: [ActivityType.SCHEDULE], isClosed: false, search: 'edit' }
 const override = { types: [ActivityType.PROJECT_TASK], isClosed: false } as any;
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/msp/user-activities');
   mocks.setSaved.mockReset();
   mocks.lookupTags.mockReset();
   mocks.toast.mockReset();
@@ -133,6 +139,24 @@ describe('useActivityFilterState', () => {
     expect(result.current.isReady).toBe(true);
   });
 
+  it('uses the filters of the address before the saved ones, and persists them with the first edit only', () => {
+    window.history.replaceState(null, '', '/msp/user-activities?types=ticket&closed=1');
+    mocks.pref.value = saved;
+    const { result } = renderHook(() => useActivityFilterState());
+    expect(result.current.isReady).toBe(true);
+    expect(result.current.filters).toEqual({ types: [ActivityType.TICKET], isClosed: true });
+    expect(mocks.setSaved).not.toHaveBeenCalled();
+
+    act(() => result.current.setAddressFilters(null));
+    expect(result.current.filters).toEqual(saved);
+
+    act(() => result.current.setAddressFilters(edit));
+    expect(result.current.filters).toEqual(edit);
+    act(() => result.current.setFilters({ ...edit, isClosed: true }));
+    expect(result.current.filters).toEqual({ ...edit, isClosed: true });
+    expect(mocks.setSaved).toHaveBeenCalledWith({ ...edit, isClosed: true });
+  });
+
   it('keeps targetUserId in memory', () => {
     const { result } = renderHook(() => useActivityFilterState());
     expect(result.current.targetUserId).toBe('');
@@ -151,9 +175,9 @@ describe('saved activity tag validation', () => {
   };
 
   it.each([
-    { ticket: ['live-ticket'], project_task: ['deleted-task'], fields: 'ticketTagIds' },
-    { ticket: tagged.ticketTagIds, project_task: [], fields: 'projectTaskTagIds' },
-    { ticket: ['live-ticket'], project_task: [], fields: 'ticketTagIds, projectTaskTagIds' },
+    { ticket: ['live-ticket'], project_task: ['deleted-task'], fields: 'Ticket tags' },
+    { ticket: tagged.ticketTagIds, project_task: [], fields: 'Task tags' },
+    { ticket: ['live-ticket'], project_task: [], fields: 'Ticket tags, Task tags' },
   ])('repairs $fields only after both preference stages and the complete lookup', async ({ ticket, project_task, fields }) => {
     let finish!: (tags: { ticket: string[]; project_task: string[] }) => void;
     mocks.lookupTags.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
@@ -222,6 +246,29 @@ describe('saved activity tag validation', () => {
     } finally {
       errorLog.mockRestore();
     }
+  });
+
+  it.each([
+    ['an override', () => renderHook(() => useActivityFilterState({ initialOverride: override })), override],
+    ['an address', () => {
+      window.history.replaceState(null, '', '/msp/user-activities?types=ticket&ticketTags=deleted-ticket');
+      return renderHook(() => useActivityFilterState());
+    }, { types: ['ticket'], isClosed: false, ticketTagIds: ['deleted-ticket'] }],
+  ])('repairs only the preference under %s, which waits for nothing', async (_name, render, shown) => {
+    let finish!: (tags: { ticket: string[]; project_task: string[] }) => void;
+    mocks.lookupTags.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    mocks.pref.value = tagged;
+    mocks.pref.resolved = true;
+    const { result } = render();
+    expect(result.current.isReady).toBe(true);
+    expect(result.current.isSavedResolved).toBe(false);
+    expect(result.current.filters).toEqual(shown);
+
+    await act(async () => { finish({ ticket: ['live-ticket'], project_task: [] }); });
+    expect(result.current.isSavedResolved).toBe(true);
+    expect(result.current.savedFilters.ticketTagIds).toEqual(['live-ticket']);
+    expect(result.current.savedFilters.projectTaskTagIds).toBeUndefined();
+    expect(result.current.filters).toEqual(shown);
   });
 
   it('lets a user edit win over an in-flight check of saved tags', async () => {

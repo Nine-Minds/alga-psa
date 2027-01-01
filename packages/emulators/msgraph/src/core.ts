@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Temporal } from '@js-temporal/polyfill';
 import { signEntraIdToken } from './entraOidc';
+import {
+  TeamsAppPackageError,
+  inspectTeamsAppPackage,
+  isHigherVersion,
+  type InstalledTeamsApp,
+} from './teamsAppPackage';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 
 /** Microsoft identity platform sign-in audience of an app registration. */
@@ -392,6 +398,12 @@ export interface SeedPreset {
   savedAt: string;
 }
 
+/** Tenant-wide transcript switches, named after `Set-CsTeamsMeetingConfiguration`. */
+export interface TeamsMeetingConfiguration {
+  enableGraphTranscriptAccess: boolean;
+  enableAttributedTranscripts: boolean;
+}
+
 export interface OperationFault {
   status: number;
   body: unknown;
@@ -482,6 +494,21 @@ const DEFAULT_SIGNED_IN_USER: SignedInUser = {
   mail: 'support@example.test',
 };
 
+/** Real tenants start with both off; on here so seeded transcripts are readable. */
+const DEFAULT_TEAMS_MEETING_CONFIGURATION: TeamsMeetingConfiguration = {
+  enableGraphTranscriptAccess: true,
+  enableAttributedTranscripts: true,
+};
+
+export const UNATTRIBUTED_TRANSCRIPT_TYPE = 'application/vnd.microsoft.graph.transcript+text';
+
+/** Render a VTT transcript as Graph's format without speaker names. */
+export function unattributedTranscript(vtt: string): string {
+  return vtt
+    .replace(/^WEBVTT[^\n]*\n+/, '')
+    .replace(/<\/?v(\s[^>]*)?>/g, '');
+}
+
 const DEFAULT_BOT_CONFIG: BotConfig = {
   targetUrl: 'http://localhost:3000/api/teams/bot/messages',
   serviceUrl: 'http://localhost:4010',
@@ -516,6 +543,8 @@ export class MsGraphCore implements EmulatorCore {
   readonly applications = new Map<string, GraphApplication>();
   readonly servicePrincipals = new Map<string, GraphServicePrincipal>();
   readonly teams = new Map<string, GraphTeam>();
+  /** Apps uploaded to Teams, one per Microsoft tenant and manifest id. */
+  readonly installedTeamsApps = new Map<string, InstalledTeamsApp>();
   readonly chats = new Map<string, GraphChat>();
   readonly chatMessages = new Map<string, GraphChatMessage[]>();
   readonly masterCategories = new Map<string, { id: string; displayName: string; color: string }>();
@@ -546,6 +575,7 @@ export class MsGraphCore implements EmulatorCore {
   accessTokenTtlSeconds = 3600;
   rotateRefreshTokens = true;
   botConfig: BotConfig = { ...DEFAULT_BOT_CONFIG };
+  teamsMeetingConfiguration: TeamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   private idCounter = 0;
   /** Optional delegation policies keyed by mailbox and OAuth client (the emulator's delegate identity). */
   private readonly mailboxFolderPermissions = new Map<string, { fullAccess: boolean; folders: Set<string> }>();
@@ -578,6 +608,7 @@ export class MsGraphCore implements EmulatorCore {
     this.applications.clear();
     this.servicePrincipals.clear();
     this.teams.clear();
+    this.installedTeamsApps.clear();
     this.chats.clear();
     this.chatMessages.clear();
     this.calendarEvents.clear();
@@ -603,6 +634,7 @@ export class MsGraphCore implements EmulatorCore {
     // caches the discovered JWKS, so a reset between tests must not invalidate
     // tokens it has already learned how to verify.
     this.botConfig = { ...DEFAULT_BOT_CONFIG };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   }
 
   private newId(prefix: string): string {
@@ -1128,6 +1160,21 @@ export class MsGraphCore implements EmulatorCore {
     return [...this.subscriptions.values()].filter(
       (subscription) => new Date(subscription.expirationDateTime).getTime() > this.nowMs(),
     );
+  }
+
+  // --- Teams app upload ---
+
+  /** Like the upload in Teams: checks the package, and updates an installed app only to a higher version. */
+  installTeamsApp(zip: Buffer, tenantId = this.botConfig.tenantId): InstalledTeamsApp {
+    const app = inspectTeamsAppPackage(zip);
+    const key = `${tenantId}:${app.id}`;
+    const current = this.installedTeamsApps.get(key);
+    if (current && !isHigherVersion(app.version, current.version)) {
+      throw new TeamsAppPackageError([`version ${app.version} is not higher than the installed ${current.version}`]);
+    }
+    const installed = { ...app, tenantId, uploads: (current?.uploads ?? 0) + 1, updatedAt: new Date(this.nowMs()).toISOString() };
+    this.installedTeamsApps.set(key, installed);
+    return installed;
   }
 
   // --- Teams directory (teams, channels, chats) ---
@@ -1794,6 +1841,7 @@ export class MsGraphCore implements EmulatorCore {
       applications: [...this.applications.values()],
       servicePrincipals: [...this.servicePrincipals.values()],
       teams: [...this.teams.values()],
+      installedTeamsApps: [...this.installedTeamsApps.entries()],
       chats: [...this.chats.values()],
       chatMessages: [...this.chatMessages.entries()],
       calendarEvents: [...this.calendarEvents.values()],
@@ -1808,6 +1856,7 @@ export class MsGraphCore implements EmulatorCore {
       accessTokenTtlSeconds: this.accessTokenTtlSeconds,
       rotateRefreshTokens: this.rotateRefreshTokens,
       botConfig: this.botConfig,
+      teamsMeetingConfiguration: this.teamsMeetingConfiguration,
       idCounter: this.idCounter,
     };
   }
@@ -1844,6 +1893,7 @@ export class MsGraphCore implements EmulatorCore {
     load(this.applications, snapshot.applications, (row) => row.id);
     load(this.servicePrincipals, snapshot.servicePrincipals, (row) => row.id);
     load(this.teams, snapshot.teams, (row) => row.id);
+    loadEntries(this.installedTeamsApps, snapshot.installedTeamsApps);
     load(this.chats, snapshot.chats, (row) => row.id);
     loadEntries(this.chatMessages, snapshot.chatMessages);
     load(this.calendarEvents, snapshot.calendarEvents, (row) => row.id);
@@ -1859,6 +1909,7 @@ export class MsGraphCore implements EmulatorCore {
     if (typeof snapshot.accessTokenTtlSeconds === 'number') this.accessTokenTtlSeconds = snapshot.accessTokenTtlSeconds;
     if (typeof snapshot.rotateRefreshTokens === 'boolean') this.rotateRefreshTokens = snapshot.rotateRefreshTokens;
     if (snapshot.botConfig) this.botConfig = { ...this.botConfig, ...snapshot.botConfig };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION, ...(snapshot.teamsMeetingConfiguration ?? {}) };
     // Keep minting ids past the restored high-water mark so a restored run
     // cannot collide with what the previous run already handed to the app.
     if (typeof snapshot.idCounter === 'number') this.idCounter = snapshot.idCounter;

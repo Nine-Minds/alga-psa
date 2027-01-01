@@ -9,7 +9,7 @@ import {
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import { recordStockMovement } from './movements';
 import { assertLocationWritable } from './scope';
-import { resolveTenantCurrency } from './tenantCurrency';
+import { resolveConfiguredTenantCurrency } from './tenantCurrency';
 
 export type PurchaseOrderQueryRow = IPurchaseOrder & {
   total_amount: number;
@@ -23,6 +23,27 @@ export interface PurchaseOrderWithLines extends IPurchaseOrder {
   lines: IPurchaseOrderLine[];
 }
 
+export class PurchaseOrderError extends Error {
+  constructor(
+    readonly kind: 'invalid' | 'missing' | 'conflict',
+    message: string,
+    readonly path?: (string | number)[],
+  ) {
+    super(message);
+    this.name = 'PurchaseOrderError';
+  }
+}
+
+export interface AddPoLineInput {
+  service_id: string;
+  quantity_ordered: number;
+  unit_cost?: number | null;
+  cost_currency?: string;
+  source_so_line_id?: string | null;
+}
+
+export type UpdatePoLineInput = Partial<Pick<IPurchaseOrderLine, 'quantity_ordered' | 'unit_cost' | 'cost_currency'>>;
+
 export interface CreatePurchaseOrderDraftInput {
   vendor_id: string;
   currency_code?: string;
@@ -33,12 +54,7 @@ export interface CreatePurchaseOrderDraftInput {
   drop_ship_client_id?: string | null;
   drop_ship_address?: Record<string, unknown> | null;
   notes?: string | null;
-  lines?: Array<{
-    service_id: string;
-    quantity_ordered: number;
-    unit_cost?: number | null;
-    cost_currency?: string;
-  }>;
+  lines?: Array<Omit<AddPoLineInput, 'source_so_line_id'>>;
 }
 
 export interface PurchaseOrderCreatedEventPayload {
@@ -87,12 +103,30 @@ export async function createPurchaseOrderDraftCore(
   userId: string,
   input: CreatePurchaseOrderDraftInput,
 ): Promise<CreatePurchaseOrderDraftCoreResult> {
-  if (!input.vendor_id) throw new Error('vendor_id is required');
-  const currency = (input.currency_code ?? await resolveTenantCurrency(trx, tenant)).trim();
-  if (!currency) throw new Error('currency_code is required');
-
+  if (!input.vendor_id) throw new PurchaseOrderError('invalid', 'vendor_id is required', ['vendor_id']);
   const vendor = await trx('vendors').where({ tenant, vendor_id: input.vendor_id }).first();
-  if (!vendor) throw new Error('Vendor not found');
+  if (!vendor) throw new PurchaseOrderError('missing', 'Vendor not found');
+
+  if (input.ship_to_location_id) {
+    const location = await trx('stock_locations').where({ tenant, location_id: input.ship_to_location_id }).first();
+    if (!location) throw new PurchaseOrderError('missing', 'Ship-to location not found');
+  }
+
+  let currency = input.currency_code?.trim();
+  if (currency === undefined) {
+    // Use the first priced offer in request order to choose the currency for the entire PO.
+    const serviceIds = (input.lines ?? []).map((line) => line.service_id.toLowerCase());
+    const offers = await trx('vendor_products')
+      .where({ tenant, vendor_id: input.vendor_id })
+      .whereIn('service_id', serviceIds)
+      .whereNotNull('unit_cost')
+      .select('service_id', 'cost_currency');
+    const currencies = new Map(offers.map((offer) => [offer.service_id.toLowerCase(), offer.cost_currency?.trim()]));
+    currency = serviceIds.map((id) => currencies.get(id)).find(Boolean)
+      ?? await resolveConfiguredTenantCurrency(trx, tenant)
+      ?? undefined;
+  }
+  if (!currency) throw new PurchaseOrderError('invalid', 'currency_code is required', ['currency_code']);
 
   const poNumber = await SharedNumberingService.getNextNumber('PURCHASE_ORDER', { knex: trx, tenant });
 
@@ -115,35 +149,8 @@ export async function createPurchaseOrderDraftCore(
     .returning('*')) as IPurchaseOrder[];
 
   const lines: IPurchaseOrderLine[] = [];
-  for (const line of input.lines ?? []) {
-    const lineCurrency = (line.cost_currency ?? currency).trim();
-    if (lineCurrency !== currency) {
-      throw new Error(`Line cost_currency (${lineCurrency}) must match PO currency_code (${currency})`);
-    }
-    if (!(Number(line.quantity_ordered) > 0)) {
-      throw new Error('quantity_ordered must be greater than 0');
-    }
-    const defaults = await resolvePoLineDefaults(
-      trx,
-      tenant,
-      input.vendor_id,
-      line.service_id,
-      currency,
-      line.unit_cost,
-    );
-    const [createdLine] = (await trx('purchase_order_lines')
-      .insert({
-        tenant,
-        po_id: po.po_id,
-        service_id: line.service_id,
-        quantity_ordered: line.quantity_ordered,
-        quantity_received: 0,
-        unit_cost: defaults.unit_cost,
-        vendor_sku: defaults.vendor_sku,
-        cost_currency: lineCurrency,
-      })
-      .returning('*')) as IPurchaseOrderLine[];
-    lines.push(createdLine);
+  for (const [index, line] of (input.lines ?? []).entries()) {
+    lines.push(await insertPoLine(trx, tenant, po, line, ['lines', index]));
   }
 
   return {
@@ -215,21 +222,173 @@ async function getPoOrThrow(
   poId: string,
   forUpdate = false,
 ): Promise<IPurchaseOrder> {
-  const query = trx('purchase_orders').where({ tenant, po_id: poId });
+  const query = trx<IPurchaseOrder>('purchase_orders').where({ tenant, po_id: poId });
+  // All mutations lock the header before changing lines or checking transition guards.
   if (forUpdate) query.forUpdate();
   const po = await query.first();
-  if (!po) throw new Error('Purchase order not found');
-  return po as IPurchaseOrder;
+  if (!po) throw new PurchaseOrderError('missing', 'Purchase order not found');
+  return po;
 }
 
 async function getPoLineOrThrow(
   trx: Knex.Transaction,
   tenant: string,
-  poLineId: string,
+  lineId: string,
+  poId?: string,
+  forUpdate = false,
 ): Promise<IPurchaseOrderLine> {
-  const line = await trx('purchase_order_lines').where({ tenant, po_line_id: poLineId }).first();
-  if (!line) throw new Error('Purchase order line not found');
-  return line as IPurchaseOrderLine;
+  const query = trx<IPurchaseOrderLine>('purchase_order_lines')
+    .where({ tenant, po_line_id: lineId, ...(poId === undefined ? {} : { po_id: poId }) });
+  if (forUpdate) query.forUpdate();
+  const line = await query.first();
+  if (!line) throw new PurchaseOrderError('missing', 'Purchase order line not found');
+  return line;
+}
+
+async function lockPoLine(
+  trx: Knex.Transaction,
+  tenant: string,
+  lineId: string,
+  poId?: string,
+) {
+  // The UI supplies just the line ID. Re-read the line after locking the header
+  // because a concurrent receipt or removal may have changed it.
+  const orderId = poId ?? (await getPoLineOrThrow(trx, tenant, lineId)).po_id;
+  const po = await getPoOrThrow(trx, tenant, orderId, true);
+  const line = await getPoLineOrThrow(trx, tenant, lineId, orderId, true);
+  return { po, line };
+}
+
+function assertPoLineCurrency(po: IPurchaseOrder, currency: string, path: (string | number)[]) {
+  if (currency !== po.currency_code) {
+    throw new PurchaseOrderError(
+      'invalid', `Line cost_currency (${currency}) must match PO currency_code (${po.currency_code})`, path,
+    );
+  }
+}
+
+function assertPoLineQuantity(quantity: number, path: (string | number)[]) {
+  if (!(Number(quantity) > 0 && Number.isInteger(Number(quantity)) && Number(quantity) <= 2_147_483_647)) {
+    throw new PurchaseOrderError('invalid', 'quantity_ordered must be greater than 0', path);
+  }
+}
+
+function assertPoLineCost(cost: number | null | undefined, path: (string | number)[]) {
+  if (cost != null && (!Number.isSafeInteger(Number(cost)) || Number(cost) < 0)) {
+    throw new PurchaseOrderError('invalid', 'unit_cost must be a nonnegative integer in minor currency units', path);
+  }
+}
+
+async function insertPoLine(
+  trx: Knex.Transaction,
+  tenant: string,
+  po: IPurchaseOrder,
+  input: AddPoLineInput,
+  path: (string | number)[] = [],
+): Promise<IPurchaseOrderLine> {
+  const currency = (input.cost_currency ?? po.currency_code).trim();
+  assertPoLineCurrency(po, currency, [...path, 'cost_currency']);
+  assertPoLineQuantity(input.quantity_ordered, [...path, 'quantity_ordered']);
+  assertPoLineCost(input.unit_cost, [...path, 'unit_cost']);
+  const service = await trx('service_catalog').where({ tenant, service_id: input.service_id }).first();
+  if (!service) throw new PurchaseOrderError('missing', 'Purchase order line service not found');
+
+  const defaults = await resolvePoLineDefaults(
+    trx, tenant, po.vendor_id, input.service_id, po.currency_code, input.unit_cost,
+  );
+  const [line] = await trx<IPurchaseOrderLine>('purchase_order_lines')
+    .insert({
+      tenant,
+      po_id: po.po_id,
+      service_id: input.service_id,
+      quantity_ordered: input.quantity_ordered,
+      quantity_received: 0,
+      unit_cost: defaults.unit_cost,
+      vendor_sku: defaults.vendor_sku,
+      cost_currency: currency,
+      source_so_line_id: input.source_so_line_id ?? null,
+    })
+    .returning('*');
+  return line;
+}
+
+export async function addPoLineCore(trx: Knex.Transaction, tenant: string, poId: string, input: AddPoLineInput) {
+  const po = await getPoOrThrow(trx, tenant, poId, true);
+  if (po.status === 'cancelled' || po.status === 'received') {
+    throw new PurchaseOrderError('conflict', `Cannot add a line to a ${po.status} purchase order`);
+  }
+  return insertPoLine(trx, tenant, po, input);
+}
+
+export async function updatePoLineCore(
+  trx: Knex.Transaction, tenant: string, lineId: string, patch: UpdatePoLineInput, poId?: string,
+): Promise<IPurchaseOrderLine> {
+  const { po, line } = await lockPoLine(trx, tenant, lineId, poId);
+  if (po.status === 'cancelled' || po.status === 'received') {
+    throw new PurchaseOrderError('conflict', `Cannot edit a line on a ${po.status} purchase order`);
+  }
+  assertPoLineCurrency(po, patch.cost_currency ?? line.cost_currency, ['cost_currency']);
+  if (patch.quantity_ordered !== undefined) assertPoLineQuantity(patch.quantity_ordered, ['quantity_ordered']);
+  assertPoLineCost(patch.unit_cost, ['unit_cost']);
+
+  const update: Record<string, unknown> = { updated_at: trx.fn.now() };
+  for (const key of ['quantity_ordered', 'unit_cost', 'cost_currency'] as const) {
+    if (patch[key] !== undefined) update[key] = patch[key];
+  }
+  const [row] = await trx<IPurchaseOrderLine>('purchase_order_lines')
+    .where({ tenant, po_id: po.po_id, po_line_id: lineId }).update(update).returning('*');
+  return row;
+}
+
+export async function removePoLineCore(trx: Knex.Transaction, tenant: string, lineId: string, poId?: string) {
+  const { po, line } = await lockPoLine(trx, tenant, lineId, poId);
+  if (Number(line.quantity_received) > 0) {
+    throw new PurchaseOrderError('conflict', 'Cannot remove a line that has already received stock');
+  }
+  if (po.status === 'cancelled') throw new PurchaseOrderError('conflict', 'Cannot edit a cancelled purchase order');
+  await trx('purchase_order_lines').where({ tenant, po_id: po.po_id, po_line_id: lineId }).del();
+  return { removed: true, po_id: po.po_id };
+}
+
+export async function submitPurchaseOrderCore(trx: Knex.Transaction, tenant: string, poId: string): Promise<IPurchaseOrder> {
+  const po = await getPoOrThrow(trx, tenant, poId, true);
+  if (po.status !== 'draft') {
+    throw new PurchaseOrderError('conflict', `Only draft purchase orders can be submitted (current: ${po.status})`);
+  }
+  const lines = await trx<IPurchaseOrderLine>('purchase_order_lines')
+    .where({ tenant, po_id: poId }).select('cost_currency');
+  if (!lines.length) throw new PurchaseOrderError('conflict', 'Cannot submit a purchase order with no lines');
+  const mixedLine = lines.find((line) => line.cost_currency !== po.currency_code);
+  if (mixedLine) {
+    throw new PurchaseOrderError(
+      'conflict', `Line cost_currency (${mixedLine.cost_currency}) must match PO currency_code (${po.currency_code})`,
+    );
+  }
+
+  const [row] = await trx<IPurchaseOrder>('purchase_orders')
+    .where({ tenant, po_id: poId }).update({ status: 'open', updated_at: trx.fn.now() }).returning('*');
+  return row;
+}
+
+export async function cancelPurchaseOrderCore(trx: Knex.Transaction, tenant: string, poId: string) {
+  const po = await getPoOrThrow(trx, tenant, poId, true);
+  if (po.status === 'cancelled') return { purchase_order: po, changed: false };
+  if (po.status === 'received') {
+    throw new PurchaseOrderError('conflict', 'Cannot cancel a fully received purchase order');
+  }
+  const received = await trx('purchase_order_lines')
+    .where({ tenant, po_id: poId }).andWhere('quantity_received', '>', 0).first();
+  if (received) throw new PurchaseOrderError('conflict', 'Cannot cancel a purchase order that has already received stock');
+
+  const [row] = await trx<IPurchaseOrder>('purchase_orders')
+    .where({ tenant, po_id: poId }).update({ status: 'cancelled', updated_at: trx.fn.now() }).returning('*');
+  return { purchase_order: row, changed: true };
+}
+
+export async function deletePurchaseOrderCore(trx: Knex.Transaction, tenant: string, poId: string) {
+  const po = await getPoOrThrow(trx, tenant, poId, true);
+  if (po.status !== 'draft') throw new PurchaseOrderError('conflict', 'Only draft purchase orders can be deleted');
+  await trx('purchase_orders').where({ tenant, po_id: poId }).del();
 }
 
 async function recomputePoStatus(
@@ -288,12 +447,7 @@ export async function receivePoLineCore(
   if (!(qty > 0)) throw new Error('quantity must be greater than 0');
   if (!input.location_id) throw new Error('location_id is required');
 
-  const lineProbe = await getPoLineOrThrow(trx, tenant, input.po_line_id);
-  const po = await getPoOrThrow(trx, tenant, lineProbe.po_id, true);
-  const line = (await trx('purchase_order_lines')
-    .where({ tenant, po_line_id: input.po_line_id })
-    .forUpdate()
-    .first()) as IPurchaseOrderLine;
+  const { po, line } = await lockPoLine(trx, tenant, input.po_line_id);
   if (po.status === 'draft') throw new Error('Cannot receive against a draft purchase order; submit it first');
   if (po.status === 'cancelled') throw new Error('Cannot receive against a cancelled purchase order');
   if (line.cost_currency !== po.currency_code) {

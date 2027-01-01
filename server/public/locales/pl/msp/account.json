@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan i poziom",
+    "sectionDescription": "Obecny poziom i zawarte w nim funkcje.",
     "currentTier": "Bieżący poziom",
     "tierDescription": "Twój poziom subskrypcji określa, które funkcje są dostępne",
     "soloNotice": "Twój plan Solo obejmuje podstawowe funkcje PSA, projektanta workflow i dostęp mobilny. Przejdź na Pro, aby uzyskać zaawansowane integracje i współpracę zespołową.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Szczegóły licencji",
+    "sectionDescription": "Liczba posiadanych licencji, liczba licencji w użyciu i ich miesięczny koszt.",
     "currentPlan": "Bieżący plan",
     "planLabel": "Plan {{plan}}",
     "totalLicenses": "Łączna liczba licencji",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Informacje o płatności",
+    "sectionDescription": "Karta, którą opłacana jest subskrypcja, oraz adres e-mail używany do rozliczeń.",
     "currentPaymentMethod": "Bieżąca metoda płatności",
     "expires": "Wygasa {{month}}/{{year}}",
     "billingEmail": "Email rozliczeniowy",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Szczegóły subskrypcji",
+    "sectionDescription": "Cykl rozliczeniowy, bieżący okres i następna płatność. Możesz tu przełączać się między rozliczeniem miesięcznym a rocznym.",
     "subscriptionStatus": "Status subskrypcji",
     "billingCycle": "Cykl rozliczeniowy",
     "annual": "Roczny",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Ostatnie faktury",
+    "sectionDescription": "Najnowsze faktury za subskrypcję, z plikiem PDF, jeśli jest dostępny.",
     "paidOn": "Opłacono {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Wyświetl PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Strefa niebezpieczna",
+    "description": "Anuluj subskrypcję dla całej organizacji.",
     "body": "Anulowanie subskrypcji wyłączy dostęp dla wszystkich użytkowników na koniec bieżącego okresu rozliczeniowego.",
     "cancelSubscription": "Anuluj subskrypcję",
     "scheduledBody": "Subskrypcja zakończy się {{date}}. Do tego czasu wszyscy mogą nadal korzystać z AlgaPSA."

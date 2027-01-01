@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -28,7 +29,6 @@ import {
   type ActivityGroup,
 } from '@alga-psa/user-activities/actions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Plus } from 'lucide-react';
 import { ActivitiesDataTable } from './ActivitiesDataTable';
 import { GroupedActivitiesView } from './GroupedActivitiesView';
 import { PrintableActivitiesView } from './PrintableActivitiesView';
@@ -36,6 +36,8 @@ import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 import { ViewingUserPicker } from './ViewingUserPicker';
 import { useActivityFilterState, type ActivityFilterState } from '../hooks/useActivityFilterState';
 import { useActivityFilterOptions, type ActivityFilterOptions } from '../hooks/useActivityFilterOptions';
+import type { ActivityListViews } from '../hooks/useActivityListViews';
+import { useActivityTableState, type ActivityTableState } from '../hooks/useActivityTableState';
 import { useViewableUsers } from '../hooks/useViewableUsers';
 import { useActivityDrawer } from './ActivityDrawerProvider';
 import { useMyActivityGroups } from './MyActivityGroupsProvider';
@@ -69,6 +71,9 @@ interface ActivitiesDataTableSectionProps {
   filterState?: ActivityFilterState;
   /** Lifted filter option data. See `filterState`. */
   filterOptions?: ActivityFilterOptions;
+  /** Lifted sort, page size and columns, which a saved view keeps too. See `filterState`. */
+  table?: ActivityTableState;
+  views?: ActivityListViews;
 }
 
 type ListViewMode = 'flat' | 'grouped';
@@ -121,6 +126,8 @@ function ControlledActivitiesDataTableSection({
   onFocusConsumed,
   filterState,
   filterOptions,
+  table: liftedTable,
+  views,
 }: ControlledProps) {
   const { t } = useTranslation('msp/user-activities');
   const effectiveTitle = title ?? t('table.title.all', { defaultValue: 'All activities' });
@@ -152,6 +159,7 @@ function formatActivityPrintDate(dateString?: string): string {
   const viewingOther = canViewOthers && targetUserId !== '';
 
   // Flat vs grouped mode (persisted per user)
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const { value: savedListViewMode, setValue: setListViewMode } = useUserPreference<ListViewMode>(
     'activitiesListViewMode',
     {
@@ -193,6 +201,7 @@ function formatActivityPrintDate(dateString?: string): string {
   } = useActivitiesCache();
 
   // Ungrouped collapse state (read here for print view, owned by UngroupedSection)
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const { value: ungroupedCollapsed } = useUserPreference<boolean>(
     'activitiesUngroupedCollapsed',
     { defaultValue: false, localStorageKey: 'activitiesUngroupedCollapsed' }
@@ -233,7 +242,9 @@ function formatActivityPrintDate(dateString?: string): string {
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const ownTable = useActivityTableState();
+  const table = liftedTable ?? ownTable;
+  const { pageSize, setPageSize } = table;
   const [totalItems, setTotalItems] = useState(0);
   const [scheduleContinuation, setScheduleContinuation] = useState<string | null>(null);
   const [adHocContinuation, setAdHocContinuation] = useState<string | null>(null);
@@ -251,14 +262,14 @@ function formatActivityPrintDate(dateString?: string): string {
   const scheduleBaseLoadedRef = useRef(false);
 
   // Sort state (server-side)
-  const [sortBy, setSortBy] = useState<ActivitySortBy | undefined>(undefined);
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const { setSort } = table;
+  const sortBy = table.sort?.by as ActivitySortBy | undefined;
+  const sortDirection = table.sort?.direction ?? 'asc';
 
   const handleSortChange = useCallback((nextSortBy: string, nextDirection: 'asc' | 'desc') => {
-    setSortBy(nextSortBy as ActivitySortBy);
-    setSortDirection(nextDirection);
+    setSort({ by: nextSortBy, direction: nextDirection });
     setCurrentPage(1); // reset to first page on sort change
-  }, []);
+  }, [setSort]);
 
   // Use useCallback to memoize loadActivities with cache.
   // In grouped mode, we load ALL activities (no pagination) so DnD works across
@@ -271,6 +282,7 @@ function formatActivityPrintDate(dateString?: string): string {
     sortBy,
     sortDirection,
     targetUserId: targetUserId || undefined,
+    includeAssigneeNames: true,
   }), [filters, sortBy, sortDirection, targetUserId]);
 
   const activityQueryKey = useMemo(() => buildLoadedKey(getEffectiveFilters(), listViewMode), [getEffectiveFilters, listViewMode]);
@@ -517,6 +529,11 @@ function formatActivityPrintDate(dateString?: string): string {
     setCurrentPage(1);
   }, [filterState]);
 
+  const handleAddressFilters = useCallback((addressFilters: ActivityFilters | null) => {
+    filterState.setAddressFilters(addressFilters);
+    setCurrentPage(1);
+  }, [filterState]);
+
   const currentKey = useMemo(
     () => buildLoadedKey(getEffectiveFilters(), listViewMode),
     [getEffectiveFilters, listViewMode]
@@ -555,7 +572,7 @@ function formatActivityPrintDate(dateString?: string): string {
   const handlePageSizeChange = useCallback((newPageSize: number) => {
     setPageSize(newPageSize);
     setCurrentPage(1); // Reset to first page when changing page size
-  }, []);
+  }, [setPageSize]);
 
   // LEVERAGE: friction recurring-collapse-per-page — the table collapses recurring series
   // client-side per page, so totalCount counts occurrences and pages can come up short; the
@@ -665,10 +682,11 @@ function formatActivityPrintDate(dateString?: string): string {
 
   return (
     <>
-    <Card id={id} className="ua-print-hide">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+    {/* The groups take the whole width; only the table ends its card. */}
+    <Card data-card={listViewMode === 'grouped' ? undefined : ''} id={id} className="ua-print-hide">
+      <CardHeader className="flex flex-row items-center justify-between pb-head">
         <CardTitle>{effectiveTitle}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <ViewSwitcher<ListViewMode>
             options={LIST_VIEW_OPTIONS}
             currentView={listViewMode}
@@ -686,7 +704,7 @@ function formatActivityPrintDate(dateString?: string): string {
             onClick={handleRefresh}
             disabled={isLoading}
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 mr-toolbar" />
             {t('table.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           <div className="w-px h-6 bg-border" />
@@ -716,7 +734,7 @@ function formatActivityPrintDate(dateString?: string): string {
       <CardContent>
         <ActivityGroupMenuScope enabled={!viewingOther}>
         {(canViewOthers || !viewingOther) && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-head flex flex-wrap items-center gap-toolbar">
             {!viewingOther && (
               <>
                 <Input
@@ -730,25 +748,23 @@ function formatActivityPrintDate(dateString?: string): string {
                     }
                   }}
                   placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
-                  className="h-9 max-w-sm text-sm"
+                  className="max-w-sm text-sm"
                   disabled={isAddingAdHoc}
                 />
-                <Button
+                <CreateButton
                   id={`${id}-add-adhoc-button`}
                   variant="default"
                   size="sm"
                   onClick={() => void handleAddAdHoc()}
                   disabled={isAddingAdHoc || adHocTitle.trim().length === 0}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('table.adHoc.addButton', { defaultValue: 'Add' })}
-                </Button>
+                  label={t('table.adHoc.addButton', { defaultValue: 'Add activity' })}
+                />
               </>
             )}
             {canViewOthers && (
               <ViewingUserPicker
                 id={`${id}-viewing-user`}
-                className="ml-auto flex items-center gap-2"
+                className="ml-auto flex items-center gap-toolbar"
                 value={targetUserId}
                 onChange={handleTargetUserChange}
                 users={viewableUsers}
@@ -757,8 +773,8 @@ function formatActivityPrintDate(dateString?: string): string {
           </div>
         )}
         {focusAlert && (
-          <Alert id={`${id}-deep-link-alert`} variant="info" className="mb-4">
-            <AlertDescription className="flex flex-wrap items-center gap-3">
+          <Alert id={`${id}-deep-link-alert`} variant="info" className="mb-block">
+            <AlertDescription className="flex flex-wrap items-center gap-block">
               <span>
                 {focusAlert === 'notInView'
                   ? t('deepLink.notInView', { defaultValue: "This item isn't in your current view." })
@@ -781,6 +797,10 @@ function formatActivityPrintDate(dateString?: string): string {
         <ActivitiesTableFilters
           filters={filters}
           onChange={handleFilterChange}
+          onAddress={handleAddressFilters}
+          inAddress={!filterState.hasOverride}
+          views={views}
+          columns={listViewMode === 'flat' ? table.columns : undefined}
           {...filterOptions}
         />
         {isInitialLoad || (isLoading && activities.length === 0) ? (
@@ -823,11 +843,15 @@ function formatActivityPrintDate(dateString?: string): string {
             sortBy={sortBy}
             sortDirection={sortDirection}
             onSortChange={handleSortChange}
+            columnState={table.columns.value}
+            columnSizing={table.columnSizing}
+            onColumnSizingChange={table.setColumnSizing}
+            persistPageSize={!views?.controller.activeView}
           />
         )}
         {(scheduleHasMore || adHocHasMore || scheduleContinuation || adHocContinuation ||
           (scheduleBaseLoaded && activities.length < totalItems)) && (
-          <div className="flex justify-center py-3">
+          <div className="flex justify-center pt-block">
             <Button id={`${id}-load-more-schedule`} variant="outline" onClick={loadMoreScheduleActivities} disabled={loadingScheduleContinuation}>
               {loadingScheduleContinuation ? t('table.actions.loadingMore', { defaultValue: 'Loading…' }) : t('table.actions.loadMoreSchedule', { defaultValue: 'Load more schedule activities' })}
             </Button>

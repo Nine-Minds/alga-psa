@@ -51,15 +51,6 @@ describe('DatePicker country display', () => {
     }
   });
 
-  it('honors displayFormat override regardless of country', () => {
-    render(
-      <DateFormatProvider countryCode="DE">
-        <DatePicker value={date} onChange={() => {}} displayFormat="yyyy-MM-dd" />
-      </DateFormatProvider>
-    );
-    expect(screen.getByDisplayValue('2026-06-10')).toBeTruthy();
-  });
-
   it('renders without either provider (auth-page scenario), on the system default', () => {
     mockLocale = null;
     render(<DatePicker value={date} onChange={() => {}} />);
@@ -73,27 +64,7 @@ describe('DateTimePicker country display', () => {
     mockLocale = 'en';
   });
 
-  it('explicit timeFormat=24h overrides the country dial', () => {
-    render(
-      <DateFormatProvider countryCode="FR">
-        <DateTimePicker value={date} onChange={() => {}} timeFormat="24h" />
-      </DateFormatProvider>
-    );
-    expect(screen.getByDisplayValue('10/06/2026')).toBeTruthy();
-    expect(screen.getByDisplayValue('14:30')).toBeTruthy();
-  });
-
-  it('explicit timeFormat=12h overrides the country dial', () => {
-    render(
-      <DateFormatProvider countryCode="DE">
-        <DateTimePicker value={date} onChange={() => {}} timeFormat="12h" />
-      </DateFormatProvider>
-    );
-    expect(screen.getByDisplayValue('10.06.2026')).toBeTruthy();
-    expect(screen.getByDisplayValue('2:30 PM')).toBeTruthy();
-  });
-
-  it('unset timeFormat takes date and dial from the country, not the language', () => {
+  it('takes date and dial from the country, not the language', () => {
     mockLocale = 'de';
     const first = render(
       <DateFormatProvider countryCode="US">

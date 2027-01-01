@@ -415,7 +415,8 @@ export const createAppointmentRequest = withAuth(async (
         const contractService = await contractServiceQuery
           .where({
             'cls.service_id': validatedData.service_id,
-            'cc.client_id': clientId
+            'cc.client_id': clientId,
+            'cl.is_active': true
           })
           .where('cc.start_date', '<=', now)
           .where(function() {
@@ -1666,6 +1667,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
         await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
           boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
           billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+          contactGroupColumn: 'tickets.contact_group_id',
           sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
         })
           .where({

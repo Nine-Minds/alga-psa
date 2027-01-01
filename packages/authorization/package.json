@@ -66,6 +66,10 @@
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"
     },
+    "./slaCorrectionAuthorization": {
+      "import": "./dist/slaCorrectionAuthorization.js",
+      "types": "./src/slaCorrectionAuthorization.ts"
+    },
     "./rbac": {
       "import": "./dist/rbac.js",
       "types": "./src/rbac.ts"
@@ -134,6 +138,10 @@
       "import": "./dist/ticketReadAuthorization.js",
       "types": "./src/ticketReadAuthorization.ts"
     },
+    "./serviceRequestReadAuthorization": {
+      "import": "./dist/serviceRequestReadAuthorization.js",
+      "types": "./src/serviceRequestReadAuthorization.ts"
+    },
     "./clientScopeAuthorization": {
       "import": "./dist/clientScopeAuthorization.js",
       "types": "./src/clientScopeAuthorization.ts"
@@ -161,6 +169,10 @@
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./quoteActionAuthorization": {
+      "import": "./dist/quoteActionAuthorization.js",
+      "types": "./src/quoteActionAuthorization.ts"
     }
   },
   "scripts": {

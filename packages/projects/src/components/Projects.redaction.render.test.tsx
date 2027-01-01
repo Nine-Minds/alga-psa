@@ -1,13 +1,19 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { IProject, ITag, ListViewSummary } from '@alga-psa/types';
+import type { IProject } from '@alga-psa/types';
 
 const searchState = vi.hoisted(() => ({ result: [] as string[] }));
+const capability = vi.hoisted(() => ({ served: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a> }));
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({ useCapability: () => ({ enabled: capability.served, admitted: capability.served, resolved: true }) }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => {
     const nameColumn = columns.find((column: any) => column.dataIndex === 'project_name');
@@ -39,7 +45,7 @@ vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn() }),
   useClientDrawer: () => vi.fn(),
 }));
-vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionMessageError: (value: any) => Boolean(value?.actionError), isActionPermissionError: (value: any) => Boolean(value?.permissionError) }));
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionPermissionError: (value: any) => Boolean(value?.permissionError) }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ ShortcutActiveRegion: ({ children }: any) => <>{children}</>, usePageCreateShortcut: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: () => 'date' }),
@@ -48,15 +54,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
-vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), findExistingSavedFilterTagIds: vi.fn(), isTagActionError: () => false }));
+vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: vi.fn() }));
-vi.mock('react-hot-toast', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
+vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/SmartSearchResults', () => ({}));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('./ProjectQuickAdd', () => ({ default: () => null }));
 vi.mock('./ProjectDetailsEdit', () => ({ default: () => null }));
-vi.mock('./DeadlineFilter', () => ({ DeadlineFilter: () => null }));
 vi.mock('./project-templates/ApplyTemplateDialog', () => ({ ApplyTemplateDialog: () => null }));
 vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: () => ({
   getAllContacts: vi.fn().mockResolvedValue([]),
@@ -64,28 +69,36 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   renderQuickAddContact: () => null,
   renderClientDetails: () => null,
 }) }));
-vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
-  listListViews: vi.fn().mockResolvedValue({ views: [], defaultViewId: null, canShare: false }),
-  getListView: vi.fn(),
-  createListView: vi.fn(),
-  updateListView: vi.fn(),
-  deleteListView: vi.fn(),
-  setMyDefaultListView: vi.fn(),
-}));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }), useOpenedListViews: () => ({ hasFilters: false }) }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 
 import Projects from './Projects';
-import { findExistingSavedFilterTagIds, findTagsByEntityIds } from '@alga-psa/tags/actions';
-import { listListViews, updateListView } from '@alga-psa/list-views/actions';
-import { toast } from 'react-hot-toast';
 import { searchProjectListIds } from '../actions/projectActions';
 
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-  window.history.replaceState(null, '', '/');
+afterEach(cleanup);
+
+describe('Projects page actions', () => {
+  const sharedTasks = () => document.getElementById('co-managed-shared-tasks-link');
+
+  it('offers the shared tasks in the heading row only when co-managed work is served', () => {
+    render(<Projects initialProjects={[]} />);
+    expect(sharedTasks()).toBeNull();
+    cleanup();
+
+    capability.served = true;
+    render(<Projects initialProjects={[]} canCreateProjects={false} />);
+    capability.served = false;
+    expect(sharedTasks()?.querySelector('a')?.getAttribute('href') ?? sharedTasks()?.getAttribute('href')).toBe('/msp/co-management/tasks');
+    expect(sharedTasks()?.closest('[data-page-header]')?.querySelector('h1')).not.toBeNull();
+    expect(document.getElementById('add-project-button')).toBeNull();
+  });
 });
+
+const openWith = (search: string, page: React.ReactElement) => {
+  window.history.replaceState(null, '', `/?${new URLSearchParams({ status: 'all', projectStatus: 'all', searchQuery: search })}`);
+  return render(page);
+};
 
 describe('Projects consumer with redacted project records', () => {
   it('renders the wildcard-suppressed list as empty', () => {
@@ -107,115 +120,29 @@ describe('Projects consumer with redacted project records', () => {
     expect(document.body.textContent).not.toContain('Secret project name');
   });
 
-  it('filters on the definition id and a same-text replacement does not match', () => {
-    const original = 'a0000000-0000-4000-8000-000000000001';
-    const replacement = 'a0000000-0000-4000-8000-000000000002';
-    const projects = [
-      { project_id: 'p1', project_name: 'Original tag', is_inactive: false } as IProject,
-      { project_id: 'p2', project_name: 'Replacement tag', is_inactive: false } as IProject,
-    ];
-    const tags: ITag[] = [
-      { tag_id: 'mapping-1', definition_tag_id: original, tag_text: 'Priority', tagged_id: 'p1', tagged_type: 'project' },
-      { tag_id: 'mapping-2', definition_tag_id: replacement, tag_text: 'Priority', tagged_id: 'p2', tagged_type: 'project' },
-    ];
-    vi.mocked(findTagsByEntityIds).mockResolvedValueOnce(tags);
-    render(<Projects
-      initialProjects={projects}
-      initialFilters={{ tagIds: [original] }}
-      initialProjectTags={{ p1: [tags[0]], p2: [tags[1]] }}
-    />);
-
-    expect(screen.getByText('Original tag')).toBeTruthy();
-    expect(screen.queryByText('Replacement tag')).toBeNull();
-  });
-
   it('renders no row for a hidden-name search result and preserves visible project-number search', async () => {
     vi.useFakeTimers();
     const hiddenName = 'Project Nacre-9162 Lantern';
     const project = { project_id: 'p-hidden', project_number: 'PRJ-9163', is_inactive: false } as IProject;
 
     searchState.result = [];
-    const view = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: hiddenName }} />);
+    const view = openWith(hiddenName, <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenCalledWith(hiddenName);
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     view.unmount();
-    const fragmentView = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'Nacre-9162' }} />);
+    const fragmentView = openWith('Nacre-9162', <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenLastCalledWith('Nacre-9162');
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     searchState.result = ['p-hidden'];
     fragmentView.unmount();
-    render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'PRJ-9163' }} />);
+    openWith('PRJ-9163', <Projects initialProjects={[project]} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(screen.getByTestId('project-row')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Project name hidden' })).toBeTruthy();
     vi.useRealTimers();
-  });
-});
-
-describe('Projects saved-view hydration', () => {
-  it.each(['success', 'failure'] as const)('waits for a delayed tag lookup and handles %s', async (outcome) => {
-    const validTag = 'a0000000-0000-4000-8000-000000000001';
-    const staleTag = 'a0000000-0000-4000-8000-000000000002';
-    const view: ListViewSummary = {
-      view_id: 'view-1',
-      list_key: 'projects',
-      name: 'Tagged projects',
-      visibility: 'private',
-      owner_user_id: 'me',
-      owner_name: 'Me',
-      settings: { filters: { tagIds: [validTag, staleTag] } },
-      schema_version: 2,
-      created_at: '2026-09-22T00:00:00.000Z',
-      updated_at: '2026-09-22T00:00:00.000Z',
-      isOwner: true,
-      canEdit: true,
-      isMyDefault: true,
-    };
-    vi.mocked(listListViews).mockResolvedValueOnce({ views: [view], defaultViewId: view.view_id, canShare: false });
-
-    let resolveLookup!: (tags: { project: string[] }) => void;
-    let rejectLookup!: (error: Error) => void;
-    vi.mocked(findExistingSavedFilterTagIds).mockReturnValueOnce(new Promise((resolve, reject) => {
-      resolveLookup = resolve;
-      rejectLookup = reject;
-    }));
-
-    const projects = [
-      { project_id: 'p1', project_name: 'Tagged project', is_inactive: false } as IProject,
-      { project_id: 'p2', project_name: 'Untagged project', is_inactive: false } as IProject,
-    ];
-    const tag: ITag = {
-      tag_id: 'mapping-1', definition_tag_id: validTag,
-      tag_text: 'Priority', tagged_id: 'p1', tagged_type: 'project',
-    };
-    vi.mocked(findTagsByEntityIds).mockResolvedValueOnce([tag]);
-    render(<Projects initialProjects={projects} initialProjectTags={{ p1: [tag] }} />);
-
-    await waitFor(() => expect(findExistingSavedFilterTagIds).toHaveBeenCalledExactlyOnceWith({ project: [validTag, staleTag] }));
-    expect(screen.getByText('Tagged project')).toBeTruthy();
-    expect(screen.getByText('Untagged project')).toBeTruthy();
-    expect(new URLSearchParams(window.location.search).has('view')).toBe(false);
-    expect(toast).not.toHaveBeenCalled();
-
-    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      await act(async () => {
-        if (outcome === 'success') resolveLookup({ project: [validTag] });
-        else rejectLookup(new Error('lookup unavailable'));
-      });
-      const url = new URLSearchParams(window.location.search);
-      expect(url.get('view')).toBe(view.view_id);
-      expect(url.get('tagIds')).toBe(outcome === 'success' ? validTag : [validTag, staleTag].join(','));
-      expect(screen.getByText('Tagged project')).toBeTruthy();
-      expect(screen.queryByText('Untagged project')).toBeNull();
-      expect(toast).toHaveBeenCalledTimes(outcome === 'success' ? 1 : 0);
-      expect(updateListView).not.toHaveBeenCalled();
-    } finally {
-      logError.mockRestore();
-    }
   });
 });

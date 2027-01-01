@@ -307,6 +307,8 @@ const nextConfig = {
       '@alga-psa/ee-microsoft-teams/': isEE ? '../ee/packages/microsoft-teams/src/' : '../packages/ee/src/',
       '@alga-psa/ee-threecx': isEE ? '../ee/packages/threecx/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-threecx/': isEE ? '../ee/packages/threecx/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-avalara': isEE ? '../ee/packages/avalara/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-avalara/': isEE ? '../ee/packages/avalara/src/' : '../packages/ee/src/',
       '@alga-psa/ee-salesbuildr': isEE ? '../ee/packages/salesbuildr/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-salesbuildr/': isEE ? '../ee/packages/salesbuildr/src/' : '../packages/ee/src/',
       '@alga-psa/ee-yeastar': isEE ? '../ee/packages/yeastar/src/index.ts' : '../packages/ee/src/index.ts',
@@ -548,6 +550,7 @@ const nextConfig = {
   // outside the build, so no equivalent setting needed.
   typescript: { ignoreBuildErrors: true },
   transpilePackages: [
+    ...(isEE ? ['@alga-psa/ee-email-conversations'] : []),
     '@blocknote/core',
     '@blocknote/react',
     '@blocknote/mantine',
@@ -723,6 +726,9 @@ const nextConfig = {
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-threecx': isEE
         ? path.join(__dirname, '../ee/packages/threecx/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-avalara': isEE
+        ? path.join(__dirname, '../ee/packages/avalara/src')
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-salesbuildr': isEE
         ? path.join(__dirname, '../ee/packages/salesbuildr/src')

@@ -335,21 +335,20 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
     expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
   });
 
-  it('5. a refused transition rolls back the other fields written in the same request', async () => {
+  it('5. a refused transition preserves the existing sheet', async () => {
     const f = await seed();
     const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
+    const before = await sheetRow(f.tenantId, sheet.id);
 
     await expect(
       serviceFor(f.tenantId).update(
         sheet.id,
-        { notes: 'changed', approval_status: 'APPROVED' },
+        { approval_status: 'APPROVED' },
         contextFor(f.tenantId, f.owner)
       )
     ).rejects.toBeInstanceOf(ForbiddenError);
 
-    const row = await sheetRow(f.tenantId, sheet.id);
-    expect(row.notes).toBe('original');
-    expect(row.approval_status).toBe('DRAFT');
+    expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
   });
 
   it('6. APPROVED from CHANGES_REQUESTED is 409, and so is re-opening to DRAFT', async () => {
@@ -374,7 +373,7 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
       const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
 
       await expect(
-        serviceFor(f.tenantId).update(sheet.id, { notes: 'hijacked' }, contextFor(f.tenantId, f.other))
+        serviceFor(f.tenantId).update(sheet.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.other))
       ).rejects.toBeInstanceOf(ForbiddenError);
 
       expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('original');
@@ -396,20 +395,24 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
       const sheet = await seedSheet(f, f.owner, 'APPROVED', { notes: 'original' });
 
       await expect(
-        serviceFor(f.tenantId).update(sheet.id, { notes: 'rewritten' }, contextFor(f.tenantId, f.owner))
-      ).rejects.toThrow();
+        serviceFor(f.tenantId).update(sheet.id, { approval_status: 'APPROVED' }, contextFor(f.tenantId, f.owner))
+      ).rejects.toBeInstanceOf(ConflictError);
 
       expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('original');
     });
 
-    it('d. a time_sheet:manage holder can edit another user\'s sheet', async () => {
+    it('d. a manager with submit and read_all can submit another user\'s sheet', async () => {
       const f = await seed();
-      grants.byUser.set(f.other, new Set(['time_sheet:update', 'time_sheet:manage']));
+      grants.byUser.set(f.other, new Set(['time_sheet:update', 'time_sheet:manage', 'time_sheet:submit', 'time_sheet:read_all']));
       const sheet = await seedSheet(f, f.owner, 'DRAFT', { notes: 'original' });
+      const input = { approval_status: 'SUBMITTED' as const, notes: 'ignored' };
 
-      await serviceFor(f.tenantId).update(sheet.id, { notes: 'edited by admin' }, contextFor(f.tenantId, f.other));
+      const updated = await serviceFor(f.tenantId).update(sheet.id, input, contextFor(f.tenantId, f.other));
 
-      expect((await sheetRow(f.tenantId, sheet.id)).notes).toBe('edited by admin');
+      expect(updated).not.toHaveProperty('notes');
+      expect(await sheetRow(f.tenantId, sheet.id)).toMatchObject({
+        user_id: f.owner, approval_status: 'SUBMITTED', notes: 'original',
+      });
     });
   });
 
@@ -461,7 +464,7 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
       await expect(
         serviceFor(f.tenantId).update(
           sheet.id,
-          { notes: 'changed', approval_status: 'CHANGES_REQUESTED' },
+          { approval_status: 'CHANGES_REQUESTED' },
           contextFor(f.tenantId, f.approver)
         )
       ).rejects.toMatchObject({ statusCode: 400, name: 'ValidationError' });

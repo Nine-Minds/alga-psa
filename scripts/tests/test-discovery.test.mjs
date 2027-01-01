@@ -364,3 +364,19 @@ test('worker billing catalog loader registration must execute in Temporal readin
   const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
   assert.ok(readinessConfig.includes("'src/__tests__/worker.billingCatalogLoader.test.ts'"));
 });
+
+test('legacy maintenance behavior runs in lanes that provide its dependencies', () => {
+  const root = 'ee/temporal-workflows/src/schedules/__tests__';
+  const databaseConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.database.config.ts', import.meta.url), 'utf8');
+  for (const name of ['retireLegacyMaintenanceTrackers.db', 'setupSchedules.retirement.db']) {
+    const file = `${root}/${name}.test.ts`;
+    assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), true, file);
+    assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), false, file);
+    assert.ok(databaseConfig.includes(file.slice('ee/temporal-workflows/'.length)), file);
+  }
+  assert.equal(isWorkspaceDbTest('packages/jobs/src/actions/jobMonitoringRetiredTrackers.db.test.ts'), true);
+  const probe = `${root}/retireLegacyMaintenanceTrackers.live.test.ts`;
+  assert.equal(isAdditionalWorkspaceTest(probe, 'temporal-readiness'), false);
+  const manualRunners = JSON.parse(readFileSync(new URL('../manual-vitest-runners.json', import.meta.url), 'utf8'));
+  assert.ok(manualRunners.some(({ cwd, filters }) => filters.some(file => `${cwd}/${file}` === probe)));
+});

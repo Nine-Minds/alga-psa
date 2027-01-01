@@ -6,7 +6,7 @@ import Boundary from '@/components/co-managed/CoManagedAcceptanceBoundary';
 import CustomerShell from '@/components/co-managed/CoManagedCustomerShell';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), accept: vi.fn(), password: vi.fn(), replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }), usePathname: () => '/msp/tickets' }));
 vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
 vi.mock('@alga-psa/ui', () => ({ DrawerProvider: ({ children }: any) => children, DrawerOutlet: () => null }));
 vi.mock('@alga-psa/scheduling/providers/StopwatchProvider', () => ({ StopwatchProvider: ({ children }: any) => children }));
@@ -19,7 +19,7 @@ vi.mock('@/lib/actions/coManagedAcceptanceActions', () => ({
 }));
 vi.mock('@alga-psa/users/components/settings/PasswordChangeForm', () => ({ default: () => <div>Set password</div> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key }) }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ DialogFooter: ({ children }: any) => <div>{children}</div>, Dialog: () => null }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 

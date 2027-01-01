@@ -56,8 +56,8 @@ export function BillingFrequencyOverrideSelect({
   };
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor="billing-frequency-override" className="flex items-center gap-2 text-sm">
+    <div className="space-y-label">
+      <Label htmlFor="billing-frequency-override" className="flex items-center gap-toolbar text-sm">
         <Repeat className="h-4 w-4" />
         {resolvedLabel}
       </Label>

@@ -16,7 +16,7 @@ describe('AssetBentoLayout focus drawer', () => {
     expect(source).toContain('footer={activeView?.footer ?? closeFooter}');
     expect(source).toContain('id="asset-bento-focus-done"');
     // Exactly one scrollable region for the view content.
-    expect(source.match(/className="flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-4"/g)).toHaveLength(1);
+    expect(source.match(/className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-4 sm:pr-1 pt-block"/g)).toHaveLength(1);
   });
 
   it('gives the edit view Save and Cancel in that footer', () => {

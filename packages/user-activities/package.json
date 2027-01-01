@@ -42,6 +42,10 @@
       "import": "./src/lib/groupPartition.ts",
       "types": "./src/lib/groupPartition.ts"
     },
+    "./lib/activityClientIds": {
+      "import": "./src/lib/activityClientIds.ts",
+      "types": "./src/lib/activityClientIds.ts"
+    },
     "./constants": {
       "import": "./src/components/constants.ts",
       "types": "./src/components/constants.ts"

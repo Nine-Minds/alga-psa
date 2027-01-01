@@ -49,6 +49,17 @@ describe('the seat API surface', () => {
     expect(allows('GET', '/api/v1/mobile/me/capabilities')).toBe(true);
   });
 
+  it('opens the four named conversation operations for mobile seat keys', () => {
+    const collection = `/api/v1/tickets/${id}/conversations`;
+    const detail = `${collection}/${id}`;
+    expect(allows('GET', collection)).toBe(true);
+    expect(allows('POST', collection)).toBe(true);
+    expect(allows('GET', detail)).toBe(true);
+    expect(allows('POST', `${detail}/messages`)).toBe(true);
+    expect(allows('DELETE', detail)).toBe(false);
+    expect(allows('GET', `${detail}/messages`)).toBe(false);
+  });
+
   it('closes the commercial, CRM and administrative endpoints', () => {
     for (const [method, path] of [
       ['GET', '/api/v1/clients'],

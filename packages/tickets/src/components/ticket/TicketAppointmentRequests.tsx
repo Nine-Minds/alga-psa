@@ -78,8 +78,8 @@ export default function TicketAppointmentRequests({
   // Don't render anything if loading
   if (isLoading) {
     return (
-      <div className="mt-4 flex items-center justify-center py-4 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+      <div className="mt-block flex items-center justify-center py-empty text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin mr-toolbar" />
         {tCore('common.loading')}
       </div>
     );
@@ -91,18 +91,18 @@ export default function TicketAppointmentRequests({
   }
 
   return (
-    <div className="mt-4">
-      <h3 className="text-sm font-medium mb-3">{t('ticketSection.title')}</h3>
-      <div className="space-y-3">
+    <div className="mt-block">
+      <h3 className="text-sm font-medium mb-head">{t('ticketSection.title')}</h3>
+      <div className="space-y-block">
         {appointments.map((appointment) => (
           <div
             key={appointment.appointment_request_id}
-            className="border rounded-lg p-3 bg-card"
+            className="border rounded-lg p-tile bg-card"
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-toolbar">
               <div className="flex-1 min-w-0">
                 {/* Service name */}
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-toolbar mb-head">
                   <span className="font-medium text-sm truncate">
                     {appointment.service_name || t('ticketSection.service')}
                   </span>
@@ -112,7 +112,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Date/Time */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                   <Calendar className="h-3 w-3" />
                   <span>
                     {formatDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
@@ -120,7 +120,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Duration */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                   <Clock className="h-3 w-3" />
                   <span>
                     {appointment.requested_duration} {t('ticketSection.minutes')}
@@ -129,7 +129,7 @@ export default function TicketAppointmentRequests({
 
                 {/* Preferred technician if set */}
                 {appointment.preferred_assigned_user_name && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                     <User className="h-3 w-3" />
                     <span>
                       {t('ticketSection.preferred')} {appointment.preferred_assigned_user_name}
@@ -139,7 +139,7 @@ export default function TicketAppointmentRequests({
 
                 {/* Approval info for approved */}
                 {appointment.status === 'approved' && appointment.approved_at && (
-                  <div className="text-xs text-muted-foreground mt-1">
+                  <div className="text-xs text-muted-foreground mt-fact">
                     {appointment.approver_first_name && (() => {
                       try {
                         const approvedDate = new Date(appointment.approved_at!);
@@ -159,14 +159,14 @@ export default function TicketAppointmentRequests({
 
                 {/* Declined reason */}
                 {appointment.status === 'declined' && appointment.declined_reason && (
-                  <div className="text-xs text-destructive mt-1">
+                  <div className="text-xs text-destructive mt-fact">
                     {t('ticketSection.declined')} {appointment.declined_reason}
                   </div>
                 )}
 
                 {/* Public request indicator */}
                 {!appointment.is_authenticated && (
-                  <div className="text-xs text-muted-foreground mt-1 italic">
+                  <div className="text-xs text-muted-foreground mt-fact italic">
                     {t('ticketSection.publicRequest')}
                   </div>
                 )}

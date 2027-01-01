@@ -16,6 +16,7 @@ vi.mock('@alga-psa/db', () => {
       where(c: any, val?: any) { const cond = typeof c === 'object' ? c : { [c]: val };
         result = result.filter((r) => Object.entries(cond).every(([k, v]) => r[k] === v || r[k.split('.').at(-1)!] === v)); return q; },
       whereNull(col: string) { result = result.filter((r) => r[col] == null); return q; },
+      whereRaw() { return q; },
       whereIn(col: string, vals: any[]) { result = result.filter((r) => (vals as any[]).includes(r[col])); return q; },
       count: async () => [{ count: '0' }], select() { return q; },
       orderBy() { return q; }, limit() { return q; },
@@ -25,7 +26,7 @@ vi.mock('@alga-psa/db', () => {
     return q;
   };
   return {
-    withAdminTransaction: async (fn: any) => fn({}),
+    withAdminTransaction: async (fn: any) => fn({ raw: (sql: string) => sql }),
     tenantDb: () => ({ table: (t: string) => builder(t, h.data[t] ?? []), tenantJoin: () => undefined }),
   };
 });

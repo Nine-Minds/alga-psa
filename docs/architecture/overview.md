@@ -246,6 +246,8 @@ This document provides a high-level architectural overview of the open-source MS
     - Server actions/queries: `server/src/lib/actions/ticket-actions/ticketBundleActions.ts`, `server/src/lib/actions/ticket-actions/optimizedTicketActions.ts`, `server/src/lib/actions/ticket-actions/ticketBundleUtils.ts`
     - UI: `server/src/components/tickets/TicketingDashboard.tsx`, `server/src/components/tickets/ticket/TicketDetails.tsx`
     - Notifications: `server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts` (comment + closure fanout for bundled children)
+    - Response state: `applyCommentResponseState` (`shared/lib/tickets/responseState.ts`) sets an open `sync_updates` master to `awaiting_internal` when a client replies publicly on a child, in the same transaction. The master's change is announced under its own outbox key, so it does not collide with the child's. A public staff comment on the master moves its open children back to `awaiting_client`.
+    - Reopening a closed master: `shared/lib/tickets/bundleReopen.ts` reopens only the master row when a child gets a reply and `reopen_on_child_reply` is set, before the response state is applied. `TicketModel.createComment` does this only when the caller passes `reopenBundleMasterOnChildReply`, which the inbound email path does. Workflow comments and closes never reopen a master.
 
 * **Time Management:** Tracks time entries and manages timesheets with both manual entry and automatic interval tracking:
   * Core Components:

@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 // The error branches under test return before any dependency is touched; mock the
 // heavy ones so importing the EE routes does not need a database or secrets store.
+vi.mock('@alga-psa/auth', () => ({ getCurrentUserWithRevocationCheck: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: vi.fn(), runWithTenant: vi.fn(), tenantDb: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn() }));
@@ -72,6 +73,38 @@ describe('calendar OAuth callbacks: error responses honor isPopup from state', (
     });
   });
 
+  it.each([
+    ['interaction_required with admin approval wording', 'interaction_required', 'AADSTS50158: Need admin approval for this application'],
+    ['bare consent_required', 'consent_required', ''],
+  ])('microsoft: %s maps to pending_admin_consent and logs the classification', async (_label, error, description) => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    info.mockClear();
+    const res = await microsoftGet(
+      request('microsoft', { error, error_description: description, state: popupState('microsoft') })
+    );
+    expect(decodeEmbeddedPayload(await res.text())).toMatchObject({ success: false, error: 'pending_admin_consent' });
+    expect(info).toHaveBeenCalledWith(
+      'Microsoft Calendar OAuth failure classified as admin consent required',
+      expect.objectContaining({ stage: 'authorize', oauthError: error })
+    );
+  });
+
+  it.each([
+    ['access_denied', 'The user cancelled the sign-in'],
+    ['interaction_required', 'Session expired, sign in again'],
+    ['invalid_request', 'AADSTS900144: The request body must contain client_id'],
+  ])('microsoft: %s keeps the generic error code and logs no consent classification', async (error, description) => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    info.mockClear();
+    const res = await microsoftGet(
+      request('microsoft', { error, error_description: description, state: popupState('microsoft') })
+    );
+    const payload = decodeEmbeddedPayload(await res.text());
+    expect(payload).toMatchObject({ success: false, error });
+    expect(payload.error).not.toBe('pending_admin_consent');
+    expect(info).not.toHaveBeenCalled();
+  });
+
   it('microsoft: consent error with no state and no popup param still redirects to the profile Calendar tab', async () => {
     const res = await microsoftGet(
       request('microsoft', {
@@ -114,5 +147,51 @@ describe('calendar OAuth callbacks: error responses honor isPopup from state', (
       success: false,
       error: 'access_denied',
     });
+  });
+
+  // A provider's redirect is free text and can repeat what the request carried.
+  it.each([
+    ['google', googleGet],
+    ['microsoft', microsoftGet],
+  ] as const)('%s: redacts the request code and state from the provider error', async (provider, get) => {
+    const log = vi.mocked(console.error);
+    log.mockClear();
+    const state = popupState(provider);
+    const res = await get(
+      request(provider, {
+        code: 'SECRET-CODE',
+        state,
+        error: 'invalid_request_SECRET-CODE',
+        error_description: `Rejected code SECRET-CODE for state ${state}`,
+      })
+    );
+
+    const html = await res.text();
+    expect(decodeEmbeddedPayload(html)).toMatchObject({
+      success: false,
+      error: 'invalid_request_[redacted]',
+      errorDescription: 'Rejected code [redacted] for state [redacted]',
+    });
+    for (const output of [html, JSON.stringify(log.mock.calls)]) {
+      expect(output).not.toContain('SECRET-CODE');
+      expect(output).not.toContain(state);
+    }
+  });
+
+  it('microsoft: redacts the request code and state from the profile redirect', async () => {
+    const state = Buffer.from(
+      JSON.stringify({ tenant: 't1', provider: 'microsoft', nonce: 'n1', timestamp: Date.now() })
+    ).toString('base64');
+    const res = await microsoftGet(
+      request('microsoft', {
+        code: 'SECRET-CODE',
+        state,
+        error: 'access_denied',
+        error_description: `Rejected code SECRET-CODE for state ${state}`,
+      })
+    );
+
+    const location = new URL(res.headers.get('location') as string);
+    expect(location.searchParams.get('calendarError')).toBe('Rejected code [redacted] for state [redacted]');
   });
 });

@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "{{count}} kern",
       "cpuCoreCount_other": "{{count}} kerne",
       "cpuCoreCount_many": "{{count}} kerne"
+    },
+    "orderImport": {
+      "setupFee": "Opstelling: {{item}}",
+      "discount": "Afslag",
+      "imported": "Die bestelling is as kwotasie {{quote}} ingevoer.",
+      "importedNumbered": "Bestelling {{order}} is as kwotasie {{quote}} ingevoer."
     }
   },
   "errors": {
