@@ -3483,8 +3483,13 @@ export class InvoiceService extends BaseService<IInvoice> {
       .forUpdate()
       .first();
     if (!invoice) throw new NotFoundError('Invoice not found');
-    if (invoice.status !== 'sent' || !invoice.finalized_at) {
+    if (!invoice.finalized_at) {
       throw new ConflictError('Only finalized invoices can be sent. Finalize the invoice first.');
+    }
+    if (invoice.status !== 'sent') {
+      throw new ConflictError(
+        `Only finalized invoices with status "sent" can be sent. This invoice has status "${invoice.status}".`,
+      );
     }
     return invoice;
   }

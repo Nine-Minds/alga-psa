@@ -328,6 +328,33 @@ describe('bulk invoice controller lifecycle integration', () => {
     }
   });
 
+  it('names the status that can be sent when refusing a draft or another finalized status', async () => {
+    const { tenant } = apiContext;
+    await grant(tenant, 'invoice', 'send');
+    const draftId = await seedInvoice(tenant, primary.client!.clientId);
+    const sendEmail = vi.fn(async () => ({ success: true }));
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    try {
+      const body = { email_addresses: ['recipient@example.test'], include_pdf: false };
+      const refusal = async (id: string) => {
+        const response = await invoiceController.send()(invoiceRequest(`/${id}/send`, body));
+        expect(response.status).toBe(409);
+        return (await responseBody(response)).error.message;
+      };
+      expect(await refusal(draftId)).toBe('Only finalized invoices can be sent. Finalize the invoice first.');
+      for (const status of ['partially_applied', 'overdue', 'paid']) {
+        const id = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+        await tenantTable(tenant, 'invoices').where({ invoice_id: id }).update({ status });
+        expect(await refusal(id)).toBe(
+          `Only finalized invoices with status "sent" can be sent. This invoice has status "${status}".`,
+        );
+      }
+      expect(sendEmail).not.toHaveBeenCalled();
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
   it('persists partial delivery and retries only recipients confirmed unsent', async () => {
     const tenant = apiContext.tenant;
     await grant(tenant, 'invoice', 'send');
