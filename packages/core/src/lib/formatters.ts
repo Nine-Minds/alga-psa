@@ -88,9 +88,11 @@ function listedCurrencySymbol(code: string): string | null {
 /**
  * The glyph to show for a currency: the product's own symbol table, so a rendered
  * amount agrees with the picker that offered it ("ZAR (R)" → "R", not "ZAR").
- * Currencies outside that table keep whatever `Intl` names them.
+ * Currencies outside that table keep whatever `Intl` names them. ISO 4217 "no
+ * currency" (XXX) is always "¤": some `Intl` builds spell it out as "XXX".
  */
 export function displayCurrencySymbol(code: string, locale: string = 'en-US'): string {
+  if (code === 'XXX') return '¤';
   const listed = listedCurrencySymbol(code);
   if (listed) return listed;
   try {

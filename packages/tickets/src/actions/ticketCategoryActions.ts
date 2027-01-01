@@ -221,7 +221,7 @@ export const getTicketCategories = withAuth(async (user, { tenant }) => {
       const categories = await query;
 
       // Order them hierarchically
-      return orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
+      return await orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
     } catch (error) {
       const expected = categoryActionErrorFrom(error);
       if (expected) {

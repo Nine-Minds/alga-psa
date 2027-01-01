@@ -13,10 +13,11 @@ import { findLocalVoidBlocker, voidInvoiceLocally, type LocalVoidBlocker } from 
 import { enqueueInvoiceVoid } from '../services/accountingSync/syncProducers';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { hasConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
-import { findInvoiceExportInProgress } from '../services/accountingSync/invoiceExportGuards';
+import { findInvoiceExportInProgress, findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { SyncOperationsRepository } from '../services/accountingSync/syncOperationsRepository';
 import { signalAutopayInvoiceSettled } from '../services/autopayBridge';
+import { hasAdjustmentCreditInAccounting } from '../services/accountingSync/algapayAccounting';
 
 export type VoidInvoiceResult =
   | { success: true }
@@ -80,14 +81,14 @@ export const voidInvoice = withAuth(async (
     return { success: false, error: 'Invoice not found.' };
   }
 
-  // Guard: drafts must be deleted, not voided
-  if (!invoice.finalized_at) {
-    return { success: false, error: 'Drafts must be deleted, not voided.' };
-  }
-
   // Guard: already cancelled
   if (invoice.status === 'cancelled') {
     return { success: false, error: 'Invoice is already voided.' };
+  }
+
+  if (!invoice.finalized_at) {
+    const refusal = await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, invoice);
+    if (refusal) return { success: false, error: refusal };
   }
 
   // Guards shared with the accounting-sync external-void path: recorded
@@ -121,18 +122,11 @@ export const voidInvoice = withAuth(async (
     const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
       .where({ invoice_id: invoiceId })
       .forUpdate()
-      .first('status', 'credit_applied');
+      .first('status', 'credit_applied', 'finalized_at');
 
     if (!lockedInvoice) {
       return { success: false, error: 'Invoice not found.' };
     }
-    if (lockedInvoice.status === 'cancelled') {
-      return { success: false, error: 'Invoice is already voided.' };
-    }
-    if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
-      return { success: false, error: 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.' };
-    }
-
     if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice, trx)) {
       return { success: false, error: 'Permission denied: invoice void required' };
     }
@@ -154,6 +148,9 @@ export const voidInvoice = withAuth(async (
     if (!actorCanRemoteMutateUnderLock && await hasConnectedAccountingIntegration(trx, tenant)) {
       return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
     }
+
+    const refusal = await findInvoiceVoidStateRefusal(trx, tenant, invoiceId, lockedInvoice);
+    if (refusal) return { success: false, error: refusal };
 
     // Authoritative read of the remote-mapping gate under the transaction.
     // This decides the BEHAVIORAL branch — whether a remote void is enqueued
@@ -260,7 +257,11 @@ export const voidInvoice = withAuth(async (
  * The books will disagree afterwards, deliberately and on the record, so it
  * takes the same admin-level accounting capability as a remote void. Payments
  * must already be gone (reverse them first); the local guards are the normal
- * void's, unchanged.
+ * void's.
+ *
+ * One refusal is specific to this path: AlgaPay credit drawn on the invoice
+ * that accounting holds, or may hold. Unlinking would leave it applied there
+ * while Alga gave it back, and only a normal void returns it.
  */
 export const voidInvoiceInAlgaOnly = withAuth(async (
   user,
@@ -332,6 +333,16 @@ export const voidInvoiceInAlgaOnly = withAuth(async (
     // between the fast-fail above and the commit.
     if (!await hasPermission(user, 'accounting_integrations', 'remote_mutate', trx)) {
       return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
+    }
+
+    // Under the invoice lock, which the sync worker also takes before it
+    // records intent to apply a draw. A failure here aborts the void.
+    if (await hasAdjustmentCreditInAccounting(trx, tenant, invoiceId)) {
+      return {
+        success: false,
+        error: 'This invoice used AlgaPay credit that is, or may be, recorded in your accounting system, so it cannot be voided in AlgaPSA only. Void it in both systems instead: use the normal void, which returns the credit in accounting. If your accounting system is Xero, then void the invoice in Xero yourself after the credit is returned.',
+        messageKey: 'msp/invoicing:errors.void.algaPayCreditInAccounting',
+      };
     }
 
     const mappings = await tenantDb(trx, tenant).table('tenant_external_entity_mappings')

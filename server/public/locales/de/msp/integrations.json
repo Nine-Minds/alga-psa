@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignoriert",
           "mapped": "Zugeordnet",
+          "connectionLost": "Die Verbindung wurde unterbrochen oder hat das Zeitlimit überschritten, bevor diese Zeile bestätigt wurde. Warten Sie eine Minute und speichern Sie dann erneut. Bereits gespeicherte Zeilen werden als zugeordnet angezeigt.",
           "noResult": "Für diese Zeile wurde kein Ergebnis zurückgegeben.",
           "pending": "Ausstehend",
           "saved": "Gespeichert",
@@ -3388,7 +3389,8 @@
           "organizations": "{{count}} Organisationen",
           "devices": "{{count}} Geräte",
           "activeAlerts": "{{count}} aktive Warnungen",
-          "lastSynced": "Zuletzt synchronisiert: {{time}}"
+          "lastSynced": "Zuletzt synchronisiert: {{time}}",
+          "webhookSetupRequired": "Die Webhook-Einrichtung ist unvollständig, daher werden keine Echtzeit-Updates von NinjaOne empfangen. Verbinden Sie erneut, um das Problem zu beheben. Ihre gespeicherten API-Zugangsdaten und Organisationszuordnungen bleiben erhalten."
         },
         "setup": {
           "title": "Einrichtungsanweisungen",
@@ -3432,7 +3434,8 @@
           "syncDevices": "Geräte synchronisieren",
           "disconnecting": "Wird getrennt...",
           "disconnect": "Trennen",
-          "connect": "Mit NinjaOne verbinden"
+          "connect": "Mit NinjaOne verbinden",
+          "reconnect": "Erneut verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne trennen",
@@ -3456,7 +3459,10 @@
           "disconnect": "NinjaOne konnte nicht getrennt werden.",
           "disconnectUnexpected": "Beim Trennen ist ein unerwarteter Fehler aufgetreten.",
           "orgSyncFailed": "Organisationssynchronisation fehlgeschlagen.",
-          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen."
+          "deviceSyncFailed": "Gerätesynchronisation fehlgeschlagen.",
+          "reconnectUnknownRegion": "Die gespeicherte NinjaOne-Instanz-URL gehört zu keiner bekannten Region, daher kann die Verbindung nicht erneut hergestellt werden. Trennen Sie die Verbindung und verbinden Sie dann neu.",
+          "webhookNotSystemAdministrator": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen, weil nur ein NinjaOne-Systemadministrator Webhooks konfigurieren kann. Ein NinjaOne-Systemadministrator muss die Verbindung erneut herstellen.",
+          "webhookRegistration": "NinjaOne ist verbunden, aber die Webhook-Einrichtung ist fehlgeschlagen. Stellen Sie die Verbindung erneut her, um es noch einmal zu versuchen."
         },
         "compliance": {
           "actions": {

@@ -226,7 +226,7 @@ All prepaid-block rules move into the resolver, once. The resolver is fed by bot
 - `ScenarioChargeSource` threads simulated blocks in `ScenarioRunState`, next to `poolStates`.
 - Generalise `prepaidBlockTimeline.ts` (main) into a ledger model: issue (cadence period or consumption trigger), validity window, FIFO by expiry, rollover, expiry. Keep the threshold and anniversary helpers it already shares with the live code.
 - Assumed hours per period draw in date order inside the period.
-- **Known approximation:** the simulator has no per-entry dates or rounding. This is the same known gap the parent recorded as `per-entry-vs-aggregated-hours`. Parity cases use whole-hour entries.
+- **Activity approximation:** synthetic entries share a period anchor. When an entry count is supplied, hourly rounding applies to each split entry. The prepaid parity fixtures use whole-hour entries.
 
 **5. Rule of record**
 - After this card, `grep` finds no prepaid-block charge selection in `billingEngine.ts` or `ee/server/src/lib/billing/simulator/` outside the two sources' data-supply methods.
