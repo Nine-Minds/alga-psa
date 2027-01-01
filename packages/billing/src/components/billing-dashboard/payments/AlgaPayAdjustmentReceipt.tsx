@@ -44,7 +44,7 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
                 </dd>
               ))}
               {leg.repaymentWait && (
-                <dd className="mt-1">
+                <dd>
                   <Alert variant={leg.repaymentWait.needsAttention ? 'warning' : 'info'}>
                     <AlertDescription>
                       {t(`payments.adjustments.repaymentWait.${leg.repaymentWait.reason}`, {
