@@ -274,7 +274,11 @@ async function stageIngressSources(
   let emailData: any;
   if (providerType === 'microsoft') {
     const { fetchMicrosoftMessageForPointer } = await import('./unifiedInboundEmailQueueJobProcessor');
-    emailData = await fetchMicrosoftMessageForPointer(v1Job);
+    // Durable ingress stores the Graph ID under providerMessageId.
+    emailData = await fetchMicrosoftMessageForPointer({
+      ...v1Job,
+      pointer: { ...pointer, messageId: pointer.providerMessageId ?? pointer.messageId },
+    });
   } else if (providerType === 'imap') {
     const { fetchImapMessageForPointer } = await import('./unifiedInboundEmailQueueJobProcessor');
     emailData = await fetchImapMessageForPointer(v1Job);

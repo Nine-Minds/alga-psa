@@ -4142,6 +4142,9 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const retryJob: any = { ...failingJob, jobId: `msstage-retry-${randomUUID()}` };
     const retryResult = await processIngressStageJob(retryJob, { signal: new AbortController().signal, renew: async () => true, registerPostgresLease: () => undefined });
     expect(retryResult.disposition).toBe('ack');
+    expect(microsoftFetchMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      pointer: expect.objectContaining({ messageId: 'ms-cursor-1' }),
+    }));
     const staged1 = await tenantTable('inbound_email_ingress').where({ ingress_id: ingresses[0].ingress_id }).first();
     expect(staged1.status).toBe('staged');
 
