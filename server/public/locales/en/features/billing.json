@@ -578,6 +578,42 @@
       "transferred": "Transferred",
       "transaction": "Credit activity",
       "balance": "balance {{amount}}"
+    },
+    "client": {
+      "title": "Credit and refunds",
+      "policyAutomatic": "Credit is used automatically on eligible invoices.",
+      "policyStaff": "Your provider's staff apply your credit to invoices.",
+      "refundCredit": "Refund credit (never expires)",
+      "neverExpires": "Never expires",
+      "includesNeverExpires": "Includes {{amount}} of credit that never expires",
+      "held": "{{amount}} on hold, not available to use right now",
+      "onHold": "On hold",
+      "none": "No available credit",
+      "repaymentDue": "New payment due",
+      "amountDue": "Amount now due: {{amount}}",
+      "remaining": "{{amount}} remaining",
+      "remainingHeld": "{{amount}} remaining, on hold",
+      "fromInvoice": "From invoice",
+      "usedOnInvoice": "Used on invoice",
+      "restoredFromInvoice": "Restored from invoice",
+      "creditNote": "Credit note",
+      "invoiceHistory": "Refunds and credit for this invoice",
+      "historyFailed": "Credit history could not be loaded.",
+      "method": {
+        "card": "original card",
+        "bankAccount": "original bank account",
+        "original": "original payment method"
+      },
+      "event": {
+        "cashReturned": "Returned to the {{method}}",
+        "repayment": "Repayment: returned to the {{method}}",
+        "cashInProgress": "Refund to the {{method}} in progress",
+        "cashNotCompleted": "Refund to the {{method}} not completed",
+        "refundCreditIssued": "Refund credit issued",
+        "creditIssued": "Credit issued",
+        "creditApplied": "Credit used",
+        "creditRestored": "Credit restored"
+      }
     }
   },
   "dashboard": {

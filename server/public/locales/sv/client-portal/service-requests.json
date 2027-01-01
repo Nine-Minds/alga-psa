@@ -58,7 +58,9 @@
       "pending": "Väntande",
       "succeeded": "Lyckades",
       "failed": "Misslyckades",
-      "cancelled": "Avbruten"
+      "cancelled": "Avbruten",
+      "awaiting_payment": "Väntar på betalning",
+      "unpaid": "Inte betald"
     },
     "noTicket": "Inget ärende",
     "unknownTicketStatus": "Status inte tillgänglig"
@@ -78,7 +80,9 @@
       "service_request_submission_created": "Förfrågan har skickats in",
       "service_request_submission_execution_succeeded": "Behandlingen av förfrågan har slutförts",
       "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades",
-      "service_request_submission_cancelled": "Förfrågan har avbrutits"
+      "service_request_submission_cancelled": "Förfrågan har avbrutits",
+      "service_request_submission_awaiting_payment": "Väntar på betalning",
+      "service_request_submission_payment_not_completed": "Betalningen slutfördes inte"
     },
     "unnamedAttachment": "Bilaga",
     "lookupUnavailable": "(inte längre tillgänglig)",
@@ -109,7 +113,11 @@
     "pendingTitle": "Begäran mottagen",
     "pendingBody": "Din begäran har tagits emot och behandlas fortfarande.",
     "cancelledTitle": "Begäran avbruten",
-    "cancelledBody": "Den här begäran har avbrutits och behandlas inte. Kontakta din tjänsteleverantör om du har frågor."
+    "cancelledBody": "Den här begäran har avbrutits och behandlas inte. Kontakta din tjänsteleverantör om du har frågor.",
+    "awaitingPaymentTitle": "Väntar på betalning",
+    "awaitingPaymentBody": "Din beställning har tagits emot. Den är inte klar förrän betalningen har bekräftats och licensen har utfärdats.",
+    "unpaidTitle": "Inte betald",
+    "unpaidBody": "Kassan för den här beställningen avslutades utan betalning. Du kan göra beställningen igen."
   },
   "ticketReference": {
     "label": "Ärende",

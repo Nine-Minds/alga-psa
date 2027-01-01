@@ -390,6 +390,7 @@
       "customLayout": "Custom",
       "tenantDefault": "Tenant default",
       "changeLayout": "Change",
+      "savedTotalReason": "Saved total: {{amount}}. Saving recalculates this quote with the current lines and tax rates.",
       "totalsError": "Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload.",
       "hidden": "Hidden"
     },

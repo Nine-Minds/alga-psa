@@ -27,7 +27,10 @@ vi.mock('@alga-psa/db', () => ({
       },
     },
   }),
-  withTransaction: vi.fn(),
+  withTransaction: (
+    knex: { transaction: (callback: (trx: unknown) => Promise<unknown>) => Promise<unknown> },
+    callback: (trx: unknown) => Promise<unknown>,
+  ) => knex.transaction(callback),
   tenantDb: () => {
     const query = {
       where: () => query,

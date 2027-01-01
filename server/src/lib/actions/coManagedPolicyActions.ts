@@ -5,6 +5,8 @@ import { withAuth } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { CapabilityUnavailableError, requireCapabilityEitherMode } from '@alga-psa/core/capability/server';
+import { narrowQueryToReadable, resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
+import { createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import { CoManagedPolicyError, coManagedDisplayName, requireCoManagedPolicyReader, withCoManagedSponsorPolicy, evaluateCoManagedAccess, getCoManagedCollaborationPolicy, hasCoManagedLocalPermission,
   loadCoManagedLifecycleFacts, loadCoManagedStaffRoles, replaceCoManagedCustomerScope, replaceCoManagedStaffAssignments,
   type CoManagedCustomerScope, type CoManagedStaffAssignment } from '@alga-psa/co-managed';
@@ -111,6 +113,8 @@ const OPTION_PAGE = 25;
 /**
  * Candidates for the policy editors, as display names only. Boards and projects come from the customer's own
  * workspace (customer side only); users and teams from the sponsor's (sponsor side only). Searched and paged on the server.
+ * The board and project lists follow the caller's record access, applied in the query so search and paging describe
+ * the same set.
  */
 export const listCoManagedPolicyOptionsAction = withCoManagedHeld(async (user, { tenant, held }, relationshipId: string, kind: CoManagedPolicyOptionKind,
   search: string = '', page: number = 0) => {
@@ -122,12 +126,24 @@ export const listCoManagedPolicyOptionsAction = withCoManagedHeld(async (user, {
     const list = async (db: Knex) => {
       const home = tenantDb(db, tenant);
       const term = `%${search.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`;
-      const query = kind === 'board' ? home.table('boards').select('board_id as id', 'board_name as name').where('board_name', 'ilike', term).orderBy('board_name')
-        : kind === 'project' ? home.table('projects').select('project_id as id', 'project_name as name').where('project_name', 'ilike', term).orderBy('project_name')
-        : kind === 'team' ? home.table('teams').select('team_id as id', 'team_name as name').where('team_name', 'ilike', term).orderBy('team_name')
+      const paged = (query: Knex.QueryBuilder) => query.limit(OPTION_PAGE + 1).offset(page * OPTION_PAGE);
+      if (kind === 'board') {
+        // The boards the caller may read tickets on, as the board pickers resolve them; null means unrestricted.
+        const boardIds = await resolveOperationBoardIds(db, { tenant, user, action: 'read' });
+        const query = home.table('boards').select('board_id as id', 'board_name as name')
+          .where('board_name', 'ilike', term).orderBy('board_name').orderBy('board_id');
+        if (boardIds !== null) query.whereIn('board_id', boardIds);
+        return paged(query);
+      }
+      if (kind === 'project') {
+        const query = home.table('projects as p').select('p.project_id as id', 'p.project_name as name')
+          .where('p.project_name', 'ilike', term).orderBy('p.project_name').orderBy('p.project_id');
+        await narrowQueryToReadable(db, { tenant, user, resourceType: 'project', adapter: createProjectRelationshipSqlAdapter('p') }, query);
+        return paged(query);
+      }
+      return paged(kind === 'team' ? home.table('teams').select('team_id as id', 'team_name as name').where('team_name', 'ilike', term).orderBy('team_name')
         : home.table('users').select('user_id as id', 'first_name', 'last_name', 'username').where({ user_type: 'internal', is_inactive: false })
-          .where(q => q.where('first_name', 'ilike', term).orWhere('last_name', 'ilike', term)).orderBy('first_name').orderBy('last_name');
-      return query.limit(OPTION_PAGE + 1).offset(page * OPTION_PAGE);
+          .where(q => q.where('first_name', 'ilike', term).orWhere('last_name', 'ilike', term)).orderBy('first_name').orderBy('last_name'));
     };
     // Sponsor-side principals are listed only for a relationship the sponsor-relationship primitive admits; the customer side keeps its own path.
     const rows = target.side === 'sponsor'

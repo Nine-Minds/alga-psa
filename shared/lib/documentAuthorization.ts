@@ -14,6 +14,8 @@ import { callClient, joinCallClient, loadMergedClients, type MergedClients } fro
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import { deniedTaskDocuments } from './taskDocumentAuthorization';
 import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
+import { deniedInvoiceDocuments, resolvePortalDocumentInvoiceScope } from './invoiceDocumentAuthorization';
+import { blockedInvoiceDocument } from '../billingClients/portalInvoiceScope';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -577,7 +579,10 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
     deniedDocuments.add(id);
   }
-
+  // An invoice of a billing profile the portal contact may not see.
+  for (const id of await deniedInvoiceDocuments(trx, tenant, user, documents.map(doc => doc.document_id), associationOverrides)) {
+    deniedDocuments.add(id);
+  }
 
   const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.
@@ -1077,12 +1082,18 @@ export async function resolveDocumentReadScope(
     resourceType: 'document',
   });
   const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
+  // Lists and counts must agree with the per-record invoice restriction.
+  const invoiceScope = await resolvePortalDocumentInvoiceScope(conn, tenant, user);
+  const excludeBlockedInvoices = (query: Knex.QueryBuilder, documentAlias: string) => {
+    if (invoiceScope) query.whereNotExists(blockedInvoiceDocument(documentAlias, tenant, invoiceScope));
+  };
   if (!scope) {
-    if (readerClientIds.length === 0) return null;
+    if (readerClientIds.length === 0 && !invoiceScope) return null;
     // Nothing else narrows this portal subject, so the restriction is the whole clause.
     return {
       apply(query, documentAlias) {
         excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+        excludeBlockedInvoices(query, documentAlias);
       },
       applyToEntityFolders() {
         // A folder is not an article; the restriction says nothing about one.
@@ -1106,6 +1117,7 @@ export async function resolveDocumentReadScope(
         }),
       });
       excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+      excludeBlockedInvoices(query, documentAlias);
     },
     applyToEntityFolders(query, folderAlias) {
       const folderAdapter: RelationshipSqlAdapter = {

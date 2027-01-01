@@ -1,6 +1,7 @@
 'use client';
 
 import type { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SERVICE_REQUEST_EXECUTION_STATUSES } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import type { RecentActivity, RecentActivityType } from '../../actions/client-portal-actions/dashboard';
 
 /**
@@ -15,7 +16,7 @@ import type { RecentActivity, RecentActivityType } from '../../actions/client-po
 function activityTitleKey(activity: RecentActivity): string {
   const validStatusByType: Partial<Record<RecentActivityType, ReadonlySet<string>>> = {
     quote: new Set(['sent', 'accepted', 'rejected', 'expired']),
-    service_request: new Set(['pending', 'succeeded', 'failed', 'cancelled']),
+    service_request: new Set(SERVICE_REQUEST_EXECUTION_STATUSES),
     appointment: new Set(['pending', 'approved', 'declined', 'cancelled']),
   };
   const allowed = validStatusByType[activity.type];

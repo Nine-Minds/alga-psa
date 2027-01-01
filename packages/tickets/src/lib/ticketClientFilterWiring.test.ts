@@ -18,7 +18,7 @@ describe('legacy clientId folding and writers', () => {
   it('folds clientId in the container parser, the server page and parseReturnFilters', () => {
     expect(container).toContain('foldLegacyClientId({');
     expect(page).toContain('foldLegacyClientId(filtersFromURL)');
-    expect(utils).toMatch(/return foldLegacyClientId\(\{[\s\S]*where: decodeTicketWhere/);
+    expect(utils).toMatch(/return foldLegacyClientId\(\{[\s\S]*\.\.\.readTicketPopulationParams\(params, true\)/);
     // The fold is the migration's v2 -> v3 step, not a second implementation.
     expect(utils).toContain('migrateTicketFilters(filters as Record<string, unknown>, 2)');
   });
