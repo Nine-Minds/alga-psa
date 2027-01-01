@@ -29,9 +29,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('../../actions/projectActions', () => ({
+  searchProjectClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
   addProjectPhase: (...args: unknown[]) => addProjectPhaseMock(...args),
   createProject: (...args: unknown[]) => createProjectMock(...args),
-  searchProjectClientsForPicker: vi.fn(),
   getProjectStatuses: () => Promise.resolve([
     { status_id: 'status-1', name: 'Open', is_closed: false },
   ]),
@@ -240,11 +240,11 @@ describe('ProjectQuickAdd default service', () => {
     getServicesMock.mockRejectedValue(new Error('Permission denied: service catalog'));
     render(<ProjectQuickAdd onClose={() => undefined} onProjectAdded={() => undefined} />);
 
-    fireEvent.change(await screen.findByPlaceholderText('Project Name *'), { target: { value: 'Catalog Restricted Project' } });
+    fireEvent.change(await screen.findByPlaceholderText('Project name *'), { target: { value: 'Catalog Restricted Project' } });
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
     fireEvent.click(screen.getByTestId('task-status-selector'));
-    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     expect(createProjectMock.mock.calls[0][0]).toMatchObject({ project_name: 'Catalog Restricted Project' });
@@ -265,7 +265,7 @@ describe('ProjectQuickAdd default service', () => {
     expect(select).not.toHaveTextContent(FIXED_SERVICE.service_name);
 
     fireEvent.change(
-      screen.getByPlaceholderText('Project Name *'),
+      screen.getByPlaceholderText('Project name *'),
       { target: { value: 'Road to Oz' } }
     );
     fireEvent.click(screen.getByTestId('client-picker'));
@@ -273,7 +273,7 @@ describe('ProjectQuickAdd default service', () => {
     fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
     fireEvent.click(screen.getByTestId('task-status-selector'));
     fireEvent.change(select, { target: { value: HOURLY_SERVICE.service_id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     expect(createProjectMock.mock.calls[0][0]).toMatchObject({

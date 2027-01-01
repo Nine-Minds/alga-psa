@@ -133,11 +133,11 @@ describe('tickets quick-view provider location mutations in the drawer UI', () =
   it('creates through the secure action and refreshes the drawer rows', async () => {
     renderDrawer();
     await screen.findByText('Head Office');
-    fireEvent.click(screen.getByRole('button', { name: 'Add Location' }));
-    fireEvent.change(screen.getByLabelText('Location Name'), { target: { value: 'Remote Office' } });
-    fireEvent.change(screen.getByLabelText(/Address Line 1/), { target: { value: '99 New St' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    fireEvent.change(screen.getByLabelText('Location name'), { target: { value: 'Remote Office' } });
+    fireEvent.change(screen.getByLabelText(/Address line 1/i), { target: { value: '99 New St' } });
     fireEvent.change(screen.getByLabelText(/City/), { target: { value: 'Portland' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
     await screen.findByText('Remote Office');
     await waitFor(() => expect(secureActions.mutateProjectClientLocationQuickView).toHaveBeenCalledWith(
       'client-1', expect.objectContaining({ kind: 'create', data: expect.objectContaining({ address_line1: '99 New St', city: 'Portland', country_code: 'US' }) }), 'project-1'));
@@ -182,18 +182,18 @@ describe('tickets quick-view provider location mutations in the drawer UI', () =
     renderDrawer();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
 
-    const name = screen.getByLabelText('Location Name') as HTMLInputElement;
+    const name = screen.getByLabelText('Location name') as HTMLInputElement;
     const city = screen.getByLabelText(/City/) as HTMLInputElement;
     expect(name.value).toBe('Head Office');
     expect(name.disabled).toBe(true);
     fireEvent.change(city, { target: { value: 'Tacoma' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
     expect(await screen.findByText('You do not have permission to change city.')).toBeTruthy();
     expect(city.value).toBe('Tacoma');
     expect(secureActions.state.rows[0].city).toBe('Seattle');
     expect(secureActions.toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
     await waitFor(() => expect(secureActions.state.rows[0].city).toBe('Tacoma'));
     expect(secureActions.updateProjectClientLocationQuickView).toHaveBeenLastCalledWith(
       'client-1', 'location-1', { city: 'Tacoma' }, 'project-1',
@@ -207,9 +207,9 @@ describe('tickets quick-view provider location mutations in the drawer UI', () =
     await screen.findByText('Head Office');
     expect(document.body.textContent).not.toContain('SECRET');
     fireEvent.click(screen.getByRole('button', { name: 'Edit location' }));
-    expect((screen.getByLabelText(/Address Line 1/) as HTMLInputElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Location Name'), { target: { value: 'Restricted Site' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    expect((screen.getByLabelText(/Address line 1/i) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Location name'), { target: { value: 'Restricted Site' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
     await screen.findByText('Restricted Site');
     expect(secureActions.updateProjectClientLocationQuickView).toHaveBeenCalledWith('client-1', 'location-1', { location_name: 'Restricted Site' }, 'project-1');
     expect(secureActions.mutateProjectClientLocationQuickView).not.toHaveBeenCalled();

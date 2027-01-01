@@ -3,6 +3,7 @@
 import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
 
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { LazyTicketDetails as TicketDetails, LazyInteractionDetails as InteractionDetails, LazyTaskEdit as TaskEdit } from '../lazy';
 import {
   SchedulingCrossFeatureProvider,
 } from '@alga-psa/scheduling/context/SchedulingCrossFeatureContext';
@@ -14,12 +15,10 @@ import type {
 } from '@alga-psa/scheduling/context/SchedulingCrossFeatureContext';
 
 // Ticket imports
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 
 // Client imports
-import InteractionDetails from '@alga-psa/clients/components/interactions/InteractionDetails';
 import { getInteractionById } from '@alga-psa/clients/actions/queryActions';
 import {
   getErrorMessage,
@@ -28,7 +27,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 // Project imports
-import TaskEdit from '@alga-psa/projects/components/TaskEdit';
 // Billing imports
 import { getProjectTaskPaymentWarning } from '@alga-psa/billing/actions/projectBillingWarningActions';
 import { getTaskById } from '@alga-psa/projects/actions/projectTaskActions';

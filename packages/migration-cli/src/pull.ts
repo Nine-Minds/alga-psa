@@ -112,6 +112,7 @@ export interface RunCliPullOptions {
   outDir: string;
   since?: string | null;
   excludeBoards?: string[];
+  excludeRecordTypes?: string[];
   /** Resolved connection values; prompted for when absent. */
   connection?: Record<string, string>;
   /**
@@ -147,6 +148,7 @@ export async function runCliPull(input: RunCliPullOptions): Promise<CliPullResul
   const options = normalizePullOptions(puller.options, {
     since: input.since ?? null,
     excludeBoards: input.excludeBoards ?? [],
+    excludeRecordTypes: input.excludeRecordTypes,
   });
 
   // The CLI has no durable store, so a checkpoint is in-memory: it still makes

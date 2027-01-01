@@ -14,7 +14,7 @@ const Logo: React.FC<LogoProps> = ({ width = 50, height = 50 }) => {
   return (
     <Image
       src="/logo.svg"
-      alt={t('designer.logoAlt', { defaultValue: 'Workflow Editor Logo' })}
+      alt={t('designer.logoAlt', { defaultValue: 'Workflow editor logo' })}
       width={width}
       height={height}
     />

@@ -1,6 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchMicrosoftGraphAppToken } from '../graphAuth';
+import { describeConditionalAccessBlock } from '../microsoftTokenErrors';
 import {
   assertGraphClientStateFits,
   fitsGraphClientState,
@@ -235,27 +236,30 @@ export async function renewTelephonyCallSubscriptions(input: {
     return [];
   }
 
-  const accessToken = await fetchMicrosoftGraphAppToken({
-    tenantAuthority: config.microsoftTenantId,
-    clientId: config.clientId,
-    clientSecret: config.clientSecret,
-  });
   const notificationUrl = input.notificationUrl ?? resolveTelephonyCallsWebhookUrl();
 
   let result: TelephonyCallSubscriptionResult;
   try {
-    result = row.subscription_id
-      ? await renewSubscription({ accessToken, subscriptionId: row.subscription_id })
-      : await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
-  } catch (error: any) {
-    if (row.subscription_id && error?.status === 404) {
+    // Inside the try: a refused token is the failure an admin most needs to see,
+    // and outside it every later run threw without touching last_error.
+    const accessToken = await fetchMicrosoftGraphAppToken({
+      tenantAuthority: config.microsoftTenantId,
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+    });
+    try {
+      result = row.subscription_id
+        ? await renewSubscription({ accessToken, subscriptionId: row.subscription_id })
+        : await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
+    } catch (error: any) {
+      if (!(row.subscription_id && error?.status === 404)) throw error;
       result = await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
-    } else {
-      await db.table('telephony_providers')
-        .where({ provider_id: row.provider_id })
-        .update({ last_error: String(error?.message ?? error), updated_at: knex.fn.now() });
-      throw error;
     }
+  } catch (error: any) {
+    await db.table('telephony_providers')
+      .where({ provider_id: row.provider_id })
+      .update({ last_error: describeTelephonySubscriptionError(error), updated_at: knex.fn.now() });
+    throw error;
   }
 
   await db.table('telephony_providers')
@@ -268,6 +272,12 @@ export async function renewTelephonyCallSubscriptions(input: {
     });
 
   return [result];
+}
+
+/** What an admin reads on the Teams Phone card: the fix when we know it, else Microsoft's words. */
+export function describeTelephonySubscriptionError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return describeConditionalAccessBlock(raw) ?? raw;
 }
 
 /** `communications/callRecords('{id}')` → the CDR id the adapter fetches. */

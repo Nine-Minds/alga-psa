@@ -67,6 +67,6 @@
   {
     "id": "F014",
     "description": "Document opt-in rollout, sandbox certification, outage recovery, installation replacement and safe drain on rollback.",
-    "implemented": false
+    "implemented": true
   }
 ]

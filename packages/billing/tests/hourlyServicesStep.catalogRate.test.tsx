@@ -43,6 +43,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -72,7 +73,7 @@ function Harness({ initial = baseData() }: { initial?: any }) {
 }
 
 const addServiceRow = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Add Hourly Service' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add hourly service' }));
 const rateInput = (index: number) =>
   document.getElementById(`hourly-rate-${index}`) as HTMLInputElement;
 

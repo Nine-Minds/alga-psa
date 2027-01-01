@@ -28,13 +28,13 @@ describe('shared record authorization adapters', () => {
     expect(decisions.project).toHaveBeenCalledWith(conn, 't1', user, 'read', undefined);
   });
 
-  it('uses the shared project action decider for boolean authorization', async () => {
+  it('uses the shared project action decider for the full read authorization', async () => {
     decisions.project.mockResolvedValue(async (project: { project_id?: string }) => ({
       allowed: project.project_id === 'p1', redactedFields: [], governed: false,
     }));
     const authorize = await createProjectReadAuthorizer(conn, 't1', user);
-    await expect(authorize({ project_id: 'p1' })).resolves.toBe(true);
-    await expect(authorize({ project_id: 'p2' })).resolves.toBe(false);
+    await expect(authorize({ project_id: 'p1' })).resolves.toMatchObject({ allowed: true });
+    await expect(authorize({ project_id: 'p2' })).resolves.toMatchObject({ allowed: false });
     expect(decisions.project).toHaveBeenCalledWith(conn, 't1', user, 'read', undefined);
   });
 

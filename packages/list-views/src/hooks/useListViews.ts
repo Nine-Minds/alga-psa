@@ -23,7 +23,7 @@ import {
   setMyDefaultListView,
   updateListView,
 } from '../actions/listViewActions';
-import { LIST_VIEW_URL_PARAM } from '../lib/registry';
+import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '../lib/registry';
 
 /**
  * Everything a list screen needs to support named views, so that screens
@@ -35,7 +35,7 @@ import { LIST_VIEW_URL_PARAM } from '../lib/registry';
  *  - apply (sanitize → toast what was dropped → adapter.apply), save changes,
  *    save as new, rename / re-scope, delete, set/clear the personal default,
  *    discard;
- *  - the dirty flag, via adapter.differs;
+ *  - whether the list has changed since, via adapter.differs;
  *  - keeping `?view=<id>` in the address bar in step with the applied view.
  */
 
@@ -61,8 +61,8 @@ export interface UseListViewsOptions<TLive, F> {
    * router-authoritative URL. This matters because the patched `history`
    * `replaceState` turns every null-state call into a router action, and a
    * filter write immediately followed by a second view write races itself and
-   * can settle on the older URL. Lists that carry only `?view=` (Clients,
-   * Contacts, Assets) leave this off and the hook writes the parameter for them.
+   * can settle on the older URL. Lists that carry only `?view=` (Contacts, Assets)
+   * leave this off and the hook writes the parameter for them.
    */
   // LEVERAGE: friction list-view-url-ownership — URL ownership is split between
   // this hook and each list (lists that mirror filters opt into `ownsUrl` and
@@ -72,6 +72,11 @@ export interface UseListViewsOptions<TLive, F> {
   ownsUrl?: boolean;
   /** Resolve data needed to sanitize the specific view before applying it. */
   sanitizeOnApply?: (settings: ListViewSettings<F>) => Promise<ReturnType<ListViewAdapter<TLive, F>['sanitize']>>;
+  /**
+   * The list's current search text. Display only: search is never view state, so
+   * the hook never captures it; the view menu and save dialog use it to say so.
+   */
+  searchText?: string;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
   /** When the route resolves the initial view, the screen also seeds its live state. */
@@ -92,7 +97,7 @@ export interface UseListViewsOptions<TLive, F> {
   initialCollection?: ListViewCollection<F> | null;
   /**
    * The view the server applied, or null when it resolved none (the baseline).
-   * Seeds the active view and its applied settings — the dirty flag included —
+   * Seeds the active view and its applied settings — `isChanged` included —
    * without calling `onApply`. It is still checked against the list's live ids
    * once they are known here, which the server could not do.
    */
@@ -107,10 +112,15 @@ export interface ListViewsController<F = Record<string, unknown>> {
   activeView: ListViewSummary<F> | null;
   defaultViewId: string | null;
   canShare: boolean;
-  /** A view is applied and the live list has drifted from it. */
-  isDirty: boolean;
+  /** The live list differs from the applied view, or from the default view when none is applied. */
+  isChanged: boolean;
   isSaving: boolean;
+  /** The list's current search, trimmed; a view never keeps it. */
+  currentSearch: string;
+  /** The optional parts a view of this list keeps, besides filters, sort, page size and column widths. */
+  keeps: { columns: boolean; density: boolean };
   applyView: (viewId: string | null) => void;
+  /** Back to the applied view, or to the default view when none is applied. */
   discardChanges: () => void;
   saveChanges: () => Promise<boolean>;
   saveAsNew: (input: { name: string; visibility: ListViewVisibility }) => Promise<boolean>;
@@ -158,6 +168,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   urlHasExplicitState = false,
   ownsUrl = false,
   sanitizeOnApply,
+  searchText = '',
   ready = true,
   initial,
   initialCollection,
@@ -171,9 +182,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   const [isLoading, setIsLoading] = useState(!seededCollection);
   const [isSaving, setIsSaving] = useState(false);
   const [activeViewId, setActiveViewId] = useState<string | null>(seededView?.view_id ?? null);
-  /** The settings actually applied (post-sanitize) — what the dirty check compares against. */
+  /** The settings actually applied (post-sanitize) — what `isChanged` compares against. */
   const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(
-    // Sanitized the same way applySummary does, so a seeded view's dirty flag
+    // Sanitized the same way applySummary does, so a seeded view's `isChanged`
     // means what it means after any other apply. Pure: nothing is fetched.
     () => (seededView ? adapter.sanitize(seededView.settings).settings : null)
   );
@@ -197,7 +208,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    * are loaded — so the one thing a browser apply does that a server resolution
    * cannot is still owed on arrival.
    */
-  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(initialAppliedView ?? null);
+  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(seededView);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const sanitizeOnApplyRef = useRef(sanitizeOnApply);
   sanitizeOnApplyRef.current = sanitizeOnApply;
@@ -227,7 +238,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     let loaded: ListViewCollection<F> | null = null;
     try {
       const result = (await listListViews(adapterRef.current.listKey)) as ActionResult<ListViewCollection<F>>;
-      // No access to views on this list: the picker simply has nothing to show.
+      // No access to views on this list: the menu simply has none to show.
       loaded = isFailure(result) ? null : result;
     } catch (error) {
       console.error('[listViews] failed to load views', error);
@@ -300,6 +311,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     resolvedInitialRef.current = true;
 
     const requested = readViewParam();
+    if (requested === NO_LIST_VIEW) return;
     if (requested) {
       const listed = collection.views.find((view) => view.view_id === requested);
       if (listed) {
@@ -331,7 +343,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   // team that has since gone away. Nothing to drop (the ordinary case) and this
   // costs nothing; something to drop and the view is applied here properly —
   // the user is told what was skipped and the list stops showing a filter that
-  // can no longer match, exactly as applying the view in the picker does.
+  // can no longer match, exactly as applying the view in the menu does.
   useEffect(() => {
     const seeded = seededViewToCheckRef.current;
     if (!seeded || !ready) return;
@@ -348,10 +360,18 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   const myViews = useMemo(() => views.filter((view) => view.isOwner && view.visibility === 'private'), [views]);
   const sharedViews = useMemo(() => views.filter((view) => view.visibility === 'shared'), [views]);
 
-  const isDirty = useMemo(
-    () => (activeViewId !== null && appliedSettings !== null ? adapter.differs(live, appliedSettings) : false),
+  const isChanged = useMemo(
+    () => adapter.differs(live, activeViewId === null ? null : appliedSettings),
     [adapter, live, activeViewId, appliedSettings]
   );
+
+  const keeps = useMemo(() => {
+    const captured = adapter.capture(live);
+    return {
+      columns: Boolean(captured.columns?.visibility || captured.columns?.order),
+      density: captured.density !== undefined,
+    };
+  }, [adapter, live]);
 
   const applyView = useCallback((viewId: string | null) => {
     if (viewId === null) {
@@ -363,7 +383,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   }, [applySummary, views]);
 
   const discardChanges = useCallback(() => {
-    if (activeView) applySummary(activeView);
+    applySummary(activeView);
   }, [activeView, applySummary]);
 
   const withSaving = useCallback(async (run: () => Promise<boolean>): Promise<boolean> => {
@@ -443,13 +463,13 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   const setDefault = useCallback((viewId: string | null) => withSaving(async () => {
     const result = (await setMyDefaultListView(adapterRef.current.listKey, viewId)) as ActionResult<{ defaultViewId: string | null }>;
     if (isFailure(result)) {
-      reportFailure(result, 'listViews.errors.defaultFailed', 'Your default view could not be changed.');
+      reportFailure(result, 'listViews.errors.startViewFailed', 'Your start view could not be changed.');
       return false;
     }
     await refresh();
     toast.success(viewId
-      ? t('listViews.toasts.defaultSet', 'Default view set')
-      : t('listViews.toasts.defaultCleared', 'Default view cleared'));
+      ? t('listViews.toasts.startViewSet', 'Start view set')
+      : t('listViews.toasts.startViewCleared', 'Start view cleared'));
     return true;
   }), [refresh, reportFailure, t, withSaving]);
 
@@ -468,8 +488,10 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     activeView,
     defaultViewId: collection?.defaultViewId ?? null,
     canShare: collection?.canShare ?? false,
-    isDirty,
+    isChanged,
     isSaving,
+    currentSearch: searchText.trim(),
+    keeps,
     applyView,
     discardChanges,
     saveChanges,

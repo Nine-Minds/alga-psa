@@ -115,6 +115,9 @@
       "audits": {
         "title": "Standortinventuren",
         "detailTitle": "Standortinventur"
+      },
+      "serviceSummary": {
+        "title": "Leistungsübersicht"
       }
     }
   },
@@ -205,6 +208,9 @@
       "title": "Lagerbestand",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Lagerwert"
       }
     },
     "knowledgeBase": {

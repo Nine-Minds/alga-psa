@@ -14,7 +14,6 @@ import {
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
   algaPayCredentialsSecretName,
-  algaPayPollHandleSecretName,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
@@ -24,6 +23,7 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -184,7 +184,7 @@ describeDb('AlgaPay outbound sync engine (migrated PostgreSQL + S1 simulator)', 
   }> {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', { pollHandle: handle });
     await connService.poll(tenant, connId);
     const row = await db('algapay_connections')

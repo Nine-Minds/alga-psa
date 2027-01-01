@@ -8,6 +8,7 @@ import {
   type TicketTimeEntriesSummary,
   type TicketTimeEntrySummaryItem,
 } from "../../../api/timeEntries";
+import { entryDurationMinutes } from "../../timeEntries/entryGrouping";
 import { Badge } from "../../../ui/components/Badge";
 import { Card } from "../../../ui/components/Card";
 import { SectionHeader } from "../../../ui/components/SectionHeader";
@@ -323,7 +324,7 @@ function TimeEntryRow({
             : startLabel}
         </Text>
         <Text style={{ ...typography.body, color: colors.text, fontWeight: "600" }}>
-          {formatMinutes(entry.billable_duration, tShort)}
+          {formatMinutes(entryDurationMinutes(entry), tShort)}
         </Text>
       </View>
       {showUserName ? (

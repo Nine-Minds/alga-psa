@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Odpisy",
     "inventoryMargin": "Marża",
     "inventoryGhostUsage": "Zużycie widmowe",
+    "inventoryValue": "Wartość zapasów",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Jednostki wypożyczane",
     "inventoryKits": "Zestawy",
@@ -76,7 +77,8 @@
       "usageTracking": "Śledzenie użycia",
       "reports": "Raporty",
       "accountingExports": "Eksporty księgowe",
-      "payments": "Płatności"
+      "payments": "Płatności",
+      "marketplaceIssues": "Kolejka problemów"
     },
     "schedule": "Harmonogram",
     "technicianDispatch": "Dyspozycja techników",
@@ -135,7 +137,9 @@
     "collapseSection": "Zwiń {{section}}",
     "expandSection": "Rozwiń {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Obsługiwane przez"
+    "poweredBy": "Obsługiwane przez",
+    "version": "Wersja {{version}}",
+    "poweredByVersion": "Obsługiwane przez AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -164,9 +168,10 @@
       "timeEntry": "Ewidencja czasu",
       "billing": "Rozliczenia",
       "secrets": "Sekrety",
-      "importExport": "Import/Eksport",
+      "importExport": "Import/eksport",
       "email": "E-mail",
       "integrations": "Integracje",
+      "mcpServer": "Serwer MCP",
       "extensions": "Rozszerzenia",
       "experimentalFeatures": "Funkcje eksperymentalne",
       "profile": "Profil",
@@ -271,12 +276,13 @@
       "openJobCenter": "Otwórz centrum zadań"
     },
     "breadcrumb": {
-      "label": "Ścieżka nawigacji",
       "dashboard": "Panel",
       "home": "Strona główna"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktywny tenant {{tenant}}"
+    "tenantId": {
+      "label": "Identyfikator organizacji",
+      "copyAriaLabel": "Kopiuj identyfikator organizacji",
+      "copied": "Skopiowano"
     },
     "themeToggle": {
       "ariaLabel": "Przelacz motyw",
@@ -379,7 +385,8 @@
       "opportunity": "Nowa możliwość",
       "project": "Dodaj nowy projekt",
       "service": "Dodaj nową usługę"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Czat",
@@ -408,6 +415,7 @@
     "emptyBroadenQuery": "Spróbuj użyć bardziej ogólnego zapytania.",
     "emptyRemoveFilter": "Spróbuj usunąć filtr typu.",
     "error": "Wyszukiwanie nie powiodło się. Spróbuj ponownie.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "filters": {
       "all": "Wszystko",
       "client": "Klienci",
@@ -492,7 +500,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "create": "Utwórz"
     },
     "actions": {
@@ -836,7 +843,7 @@
     "boundary": {
       "disabledTitle": "Marketing nie jest włączony",
       "disabledDescription": "Moduł marketingu nie jest włączony dla tego konta.",
-      "permissionTitle": "Brak dostępu do Marketingu",
+      "permissionTitle": "Brak dostępu do marketingu",
       "permissionDescription": "Nie masz uprawnień do wyświetlania marketingu. Poproś administratora o uprawnienie odczytu marketingu.",
       "backToDashboard": "Przejdź do pulpitu"
     }
@@ -884,6 +891,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Połączenie",
+        "Email": "E-mail",
+        "Meeting": "Spotkanie",
+        "Note": "Notatka",
+        "General": "Ogólne",
+        "Chat": "Czat",
+        "OnlineMeeting": "Spotkanie online",
+        "MarketingPostPublished": "Opublikowano wpis marketingowy",
+        "MarketingEmailSent": "Wysłano e-mail marketingowy",
+        "MarketingEmailOpened": "Otwarto e-mail marketingowy",
+        "MarketingEmailClicked": "Kliknięto link w e-mailu marketingowym",
+        "MarketingFormSubmitted": "Przesłano formularz marketingowy"
+      },
       "title": "Połączenie przychodzące",
       "unknownCaller": "Nieznany dzwoniący",
       "noNumber": "Brak identyfikatora dzwoniącego",
@@ -893,7 +914,7 @@
       "openContact": "Otwórz kontakt",
       "openClient": "Otwórz klienta",
       "newTicket": "Nowe zgłoszenie",
-      "createContact": "Utwórz kontakt",
+      "createContact": "Nowy kontakt",
       "dismiss": "Zamknij",
       "answer": "Odbierz",
       "answerFailed": "Centrala nie mogła odebrać połączenia",
@@ -951,10 +972,10 @@
       "assignedTo": "Przypisane do",
       "timeMinutes": "Czas do zapisania (minuty)",
       "timeFromCall": "Wypełnione na podstawie rozmowy. Wpisz 0, aby nie zapisywać czasu.",
-      "save": "Zapisz",
       "saveAndClose": "Zapisz i zamknij",
       "saveFailed": "Nie udało się zapisać rozmowy.",
       "ticketExists": "Zgłoszenie {{number}} jest zapisane — naciśnij Zapisz, aby dokończyć resztę.",
+      "callNotLinked": "Zgłoszenie zapisano. Rozmowa nie jest z nim powiązana, ponieważ należy do innego klienta.",
       "alreadyTicketed": "Ta rozmowa ma już zgłoszenie. Notatki i czas zostaną do niego dodane.",
       "signInRequired": "Zaloguj się, aby zapisać tę rozmowę.",
       "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",

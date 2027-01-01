@@ -71,15 +71,24 @@ function getLocalesDir(): string {
   return path.resolve(process.cwd(), 'public/locales');
 }
 
+const prodServerNamespaceCache = new Map<string, Record<string, unknown> | null>();
+
 async function loadNamespaceFromDisk(
   locale: SupportedLocale,
   namespace: string,
 ): Promise<Record<string, unknown> | null> {
   const filePath = path.join(getLocalesDir(), locale, `${namespace}.json`);
+  const useCache = process.env.NODE_ENV === 'production';
+  if (useCache && prodServerNamespaceCache.has(filePath)) {
+    return prodServerNamespaceCache.get(filePath) ?? null;
+  }
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return JSON.parse(raw) as Record<string, unknown>;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (useCache) prodServerNamespaceCache.set(filePath, parsed);
+    return parsed;
   } catch {
+    if (useCache) prodServerNamespaceCache.set(filePath, null);
     return null;
   }
 }

@@ -24,10 +24,7 @@
     "run": "Uruchom",
     "runReport": "Uruchom raport",
     "running": "Uruchamianie…",
-    "save": "Zapisz",
     "saveFailed": "Zapisywanie nie powiodło się",
-    "saving": "Zapisywanie…",
-    "search": "Szukaj",
     "status": "Status",
     "to": "Do",
     "today": "Dzisiaj",
@@ -526,10 +523,6 @@
       "returnLocationRequired": "Wybierz lokalizację zwrotu.",
       "sharedMailboxContact": "Wspólne skrzynki pocztowe nie mogą być posiadaczem wypożyczenia. Wybierz osobę lub zostaw Kontakt pusty."
     },
-    "openingBalance": {
-      "conflict": "Import koliduje z istniejącymi rekordami magazynowymi. Zweryfikuj plik ponownie i spróbuj jeszcze raz.",
-      "recordInvalid": "Jeden z wybranych rekordów bilansu otwarcia nie jest już prawidłowy. Zweryfikuj plik ponownie i spróbuj jeszcze raz."
-    },
     "permissions": {
       "inventoryRead": "Odmowa uprawnień: wymagane uprawnienie odczytu magazynu",
       "inventoryUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji magazynu",
@@ -819,39 +812,70 @@
     "actions": {
       "import": "Importuj",
       "importRows": "Importuj {{count}} wierszy",
-      "importing": "Importowanie…",
       "validate": "Sprawdź",
       "validating": "Sprawdzanie…"
     },
     "andMore": "…i {{count}} więcej",
     "andMoreValidRows": "…i {{count}} więcej prawidłowych wierszy",
-    "apply": {
-      "receipt": "{{count}} przyjęcie",
-      "receipts": "{{count}} przyjęć",
-      "success": "Zaimportowano {{receipts}} ({{units}}, {{value}}) jako „{{label}}”.",
-      "unit": "{{count}} jednostka",
-      "units": "{{count}} jednostek"
-    },
     "chooseFileFirst": "Najpierw wybierz plik CSV.",
     "dialogTitle": "Importuj bilanse otwarcia",
     "errors": {
-      "headingPlural": "{{count}} błędów — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:",
-      "headingSingular": "{{count}} błąd — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:"
+      "heading": "Wiersze, których nie można zaimportować: {{count}}"
     },
     "fields": {
       "batchLabel": "Etykieta partii",
       "csvFile": "Plik CSV",
       "enableTracking": "Włącz śledzenie zapasu dla produktów jeszcze nieśledzonych"
     },
-    "importFailed": "Import nie powiódł się — nic nie zapisano.",
     "intro": {
       "downloadTemplate": "Pobierz szablon",
       "forColumns": "dla oczekiwanych kolumn.",
-      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi."
+      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi.",
+      "repeat": "Produkt jest dodawany do lokalizacji raz na etykietę partii, a numer seryjny tylko raz, więc ten sam plik można bezpiecznie zaimportować ponownie."
     },
     "openButton": "Importuj bilanse otwarcia",
     "readFileFailed": "Nie udało się odczytać pliku.",
     "rowPrefix": "Wiersz {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Plik musi zawierać wiersz nagłówka",
+      "tooManyRows": "Plik może zawierać maksymalnie {{max}} wierszy",
+      "columnMissing": "Brakująca kolumna: {{column}}",
+      "rowTooLong": "Ten wiersz jest zbyt długi, aby go zaimportować",
+      "productMissing": "SKU lub produkt jest wymagany",
+      "locationMissing": "Lokalizacja jest wymagana",
+      "quantityInvalid": "Ilość musi być dodatnią liczbą całkowitą",
+      "serialQuantity": "Wiersz z numerem seryjnym musi mieć ilość 1 lub żadną",
+      "quantityMissing": "Ilość jest wymagana w wierszu bez numeru seryjnego",
+      "costInvalid": "Koszt jednostkowy musi być zerem lub kwotą dodatnią",
+      "locationNotFound": "Nie znaleziono lokalizacji zapasu lub nie możesz dodawać do niej zapasu",
+      "productNotFound": "Nie znaleziono produktu",
+      "alreadyImported": "Ten produkt ma już bilans otwarcia w tej lokalizacji z tą etykietą partii",
+      "alreadyImportedOther": "Z tą etykietą partii dodano już {{imported}} w tej lokalizacji, a wiersz podaje {{quantity}}. Zapas pozostaje bez zmian. Zaimportuj brakującą ilość z inną etykietą partii",
+      "serialExists": "Jednostka z tym numerem seryjnym już istnieje",
+      "macExists": "Jednostka z tym adresem MAC już istnieje",
+      "trackingMissing": "Śledzenie zapasu nie jest skonfigurowane dla tego produktu",
+      "trackingOff": "Śledzenie zapasu jest wyłączone dla tego produktu",
+      "serialNeeded": "Ten produkt jest śledzony według numeru seryjnego, a wiersz go nie zawiera",
+      "serialNotAllowed": "Ten produkt nie jest śledzony według numeru seryjnego",
+      "mixedKinds": "Niektóre wiersze tego produktu mają numer seryjny, a inne nie. Użyj jednego rodzaju dla całego produktu",
+      "duplicatePair": "Ten sam produkt i lokalizacja co w wierszu {{row}}. Żaden z tych wierszy nie zostanie zaimportowany: podaj łączną ilość w jednym wierszu",
+      "duplicateSerial": "Ten sam produkt i numer seryjny co w wierszu {{row}}",
+      "duplicateMac": "Ten sam adres MAC co w wierszu {{row}}",
+      "willAdd": "W lokalizacji jest już {{quantity}} na stanie. Import zostanie do tego dodany",
+      "conflict": "Wiersz jest w konflikcie z istniejącą jednostką. Zaimportuj go ponownie.",
+      "referenceMissing": "Produkt lub lokalizacja z tego wiersza już nie istnieje. Zaimportuj plik ponownie.",
+      "invalidValue": "Jedna z wartości w tym wierszu jest nieprawidłowa.",
+      "created": "Dodano zapas"
+    },
+    "skipInvalid": {
+      "label": "Pomiń nieprawidłowe wiersze",
+      "off": "Włącz tę opcję, aby zaimportować tylko prawidłowe wiersze, albo popraw plik i wybierz go ponownie.",
+      "on": "Wymienione powyżej wiersze zostaną pominięte. Popraw je i zaimportuj plik ponownie: wiersze już zaimportowane nie zostaną dodane drugi raz."
+    },
+    "skipped": {
+      "heading": "Wiersze już zaimportowane, które zostaną pominięte: {{count}}"
+    },
+    "skippedHelp": "Zapas, który był już zaimportowany, nie został dodany ponownie. Aby dodać kolejną partię tych samych produktów, zaimportuj ją z inną etykietą partii.",
     "summary": {
       "bulkQuantity": "Ilość zbiorcza:",
       "locations": "Lokalizacje:",
@@ -886,7 +910,8 @@
       "component": "Komponent",
       "componentPlaceholder": "Wybierz produkt…",
       "sku": "SKU",
-      "unit": "Jednostka"
+      "unit": "Jednostka",
+      "defaultUnit": "Zestaw"
     },
     "loadComponentsFailed": "Nie udało się wczytać komponentów",
     "loadKitsFailed": "Nie udało się wczytać zestawów",
@@ -899,7 +924,8 @@
     "actions": {
       "addComponent": "Dodaj komponent",
       "createKit": "Utwórz zestaw",
-      "createSalesOrder": "Utwórz zamówienie sprzedaży",
+      "newKit": "Nowy zestaw",
+      "createSalesOrder": "Nowe zamówienie sprzedaży",
       "productSettings": "Otwórz ustawienia produktu",
       "updateQuantity": "Zaktualizuj ilość",
       "viewSalesOrders": "Wyświetl zamówienia sprzedaży"
@@ -1066,8 +1092,6 @@
       "overdueSuffix": " · {{n}} po terminie"
     },
     "filter": {
-      "label": "Pokaż",
-      "all": "Wszystkie wypożyczenia",
       "overdue": "Tylko po terminie"
     },
     "empty": {
@@ -1096,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
+    "newLocation": "Nowa lokalizacja",
     "addressLabel": "Adres (opcjonalnie)",
     "assignedPlaceholder": "Czyja to lokalizacja?",
     "cityPlaceholder": "Miasto",
@@ -1245,6 +1270,7 @@
       "submit": "Prześlij"
     },
     "addPurchaseOrder": "Dodaj zamówienie zakupu",
+    "newPurchaseOrder": "Nowe zamówienie zakupu",
     "allVendors": "Wszyscy dostawcy",
     "amountOnOrder": "{{amount}} zamówione",
     "mixedCurrencyOnOrder": "{{count}} zamówień zakupu w toku w wielu walutach",
@@ -1393,9 +1419,6 @@
       "repaired": "Naprawione"
     },
     "ageAtVendor": "u dostawcy od {{days}} dni",
-    "filters": {
-      "statusActive": "Wyświetlanie spraw RMA ze statusem {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Numer referencyjny RMA",
@@ -1534,7 +1557,7 @@
       "confirmShipment": "Potwierdź wysyłkę",
       "confirming": "Potwierdzanie…",
       "createBackorderPo": "Utwórz szkic PO dla zamówienia zaległego",
-      "createDropShipPo": "Utwórz PO drop-ship",
+      "createDropShipPo": "Dodaj PO drop-ship",
       "createPo": "Utwórz PO",
       "creating": "Tworzenie…",
       "document": "Dokument",
@@ -1552,6 +1575,7 @@
       "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
+    "newSalesOrder": "Nowe zamówienie sprzedaży",
     "allocationMode": {
       "hard": "Twarda",
       "soft": "Miękka"
@@ -1650,8 +1674,8 @@
       "unitPriceIn": "Cena jednostkowa ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Wyświetlanie zamówień sprzedaży używających zestawu {{kit}}.",
-      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami."
+      "invoiceable": "Zrealizowane, niezafakturowane",
+      "kit": "Zestaw: {{kit}}"
     },
     "fromQuote": "Z oferty",
     "fulfillDialog": {
@@ -1668,6 +1692,7 @@
       "selectedMany": "Wybrano {{count}} jednostek",
       "selectedOne": "Wybrano {{count}} jednostkę",
       "shortStockNote": "Niski stan ostrzega, ale nigdy nie blokuje — zgodnie z automatycznym rozliczaniem materiałów.",
+      "nonStockNote": "Ta pozycja nie śledzi stanów magazynowych, więc żadne zapasy nie są zużywane.",
       "softAllocatedOther": "Miękko zaalokowane do innego zamówienia",
       "sourceLocation": "Lokalizacja źródłowa",
       "title": "Zrealizuj — {{name}}"
@@ -2020,7 +2045,7 @@
       "open": "Otwórz",
       "void": "Unieważnij"
     },
-    "addBill": "Dodaj rachunek",
+    "addBill": "Nowy rachunek",
     "allStatuses": "Wszystkie statusy",
     "billCreated": "Rachunek utworzony (szkic).",
     "billLoadError": "Nie udało się wczytać rachunku.",
@@ -2118,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Dodaj dostawcę",
+    "newVendor": "Nowy dostawca",
     "columns": {
       "contact": "Kontakt",
       "email": "E-mail",
@@ -2225,6 +2251,33 @@
       "approved": "Prośba zatwierdzona.",
       "rejected": "Prośba odrzucona.",
       "failed": "Nie można teraz zaktualizować tej prośby."
+    }
+  },
+  "inventoryValue": {
+    "title": "Wartość zapasów",
+    "subtitle": "Stan magazynowy wyceniony według kosztu, według produktu i lokalizacji.",
+    "empty": "Brak stanu magazynowego.",
+    "loading": "Wczytywanie wartości zapasów…",
+    "runFailed": "Nie udało się uruchomić raportu wartości zapasów.",
+    "totalsRow": "Razem",
+    "perUnitCost": "Za sztukę",
+    "unassignedLocation": "Brak lokalizacji",
+    "totalForCurrency": "Wartość zapasów ({{currency}})",
+    "unitsOnHand": "{{count}} w magazynie",
+    "serializedYes": "Tak",
+    "serializedNo": "Nie",
+    "actions": {
+      "csv": "Pobierz CSV"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Lokalizacja",
+      "serialized": "Serializowany",
+      "quantity": "W magazynie",
+      "unitCost": "Koszt jednostkowy",
+      "value": "Wartość w koszcie",
+      "currency": "Waluta"
     }
   }
 }

@@ -23,10 +23,16 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { createClientAlgaSearch } from '../accounting-mappings/clientAlgaSearch';
 import type { AccountingMappingAlgaSearch } from '../accounting-mappings/types';
+import { DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 import {
-  AUTOMATIC_DISCOUNT_MAPPING_ID,
-  DISCOUNT_MAPPING_ENTITY_TYPE
-} from '@alga-psa/types';
+  deleteDiscountMappingMessage,
+  deleteMappingMessage,
+  deleteMappingPermanentlyMessage,
+  discountOptions,
+  serviceOptionName,
+  translate,
+  type ModuleTranslate
+} from '../accounting-mappings/moduleText';
 
 const ADAPTER_TYPE = 'quickbooks_csv';
 
@@ -39,16 +45,10 @@ type MappingLoadConfig<TAlga> = {
 
 type PaymentTermOption = Awaited<ReturnType<typeof getMappingPaymentTerms>>[number];
 
-type TFn = (key: string, options?: Record<string, unknown>) => string;
-
 type DiscountOption = {
   id: string;
   name: string;
 };
-
-const DISCOUNT_OPTIONS: DiscountOption[] = [
-  { id: AUTOMATIC_DISCOUNT_MAPPING_ID, name: 'Automatic contract discounts' }
-];
 
 function throwIfActionError(value: unknown): void {
   if (isActionMessageError(value) || isActionPermissionError(value)) {
@@ -57,21 +57,21 @@ function throwIfActionError(value: unknown): void {
 }
 
 export function createCsvMappingModules(
-  t?: TFn,
+  t?: ModuleTranslate,
   clients: AccountingMappingAlgaSearch = createClientAlgaSearch(undefined)
 ): AccountingMappingModule[] {
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createCustomerModule(tab('clients', 'Clients'), clients),
-    createServiceModule(tab('itemsServices', 'Items / Services')),
-    createTaxCodeModule(tab('taxCodes', 'Tax Codes')),
-    createPaymentTermModule(tab('paymentTerms', 'Payment Terms')),
-    createDiscountModule(tab('discounts', 'Discounts'))
+    createCustomerModule(tab('clients', 'Clients'), clients, t),
+    createServiceModule(tab('itemsServices', 'Items / services'), t),
+    createTaxCodeModule(tab('taxCodes', 'Tax codes'), t),
+    createPaymentTermModule(tab('paymentTerms', 'Payment terms'), t),
+    createDiscountModule(tab('discounts', 'Discounts'), t)
   ];
 }
 
-function createCustomerModule(tabLabel: string, clients: AccountingMappingAlgaSearch): AccountingMappingModule {
+function createCustomerModule(tabLabel: string, clients: AccountingMappingAlgaSearch, t?: ModuleTranslate): AccountingMappingModule {
   return {
     algaSearch: clients,
     id: 'qbcsv-customer-mappings',
@@ -81,23 +81,18 @@ function createCustomerModule(tabLabel: string, clients: AccountingMappingAlgaSe
     externalEntityType: 'Customer',
     labels: {
       tab: tabLabel,
-      addButton: 'Add Client Mapping',
-      algaColumn: 'Alga Client',
-      externalColumn: 'QuickBooks Customer',
+      addButton: translate(t, 'integrations.accounting.modules.qboCsv.clients.addButton', 'Add client mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.client', 'Alga client'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qboCsv.clients.externalColumn', 'QuickBooks customer'),
       dialog: {
-        addTitle: 'Add QuickBooks Customer Mapping',
-        editTitle: 'Edit QuickBooks Customer Mapping',
-        algaField: 'Alga Client',
-        externalField: 'QuickBooks Customer'
+        addTitle: translate(t, 'integrations.accounting.modules.qboCsv.clients.addTitle', 'Add QuickBooks customer mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qboCsv.clients.editTitle', 'Edit QuickBooks customer mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.client', 'Alga client'),
+        externalField: translate(t, 'integrations.accounting.modules.qboCsv.clients.externalColumn', 'QuickBooks customer')
       },
       deleteConfirmation: {
-        title: 'Delete Client Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }? This action cannot be undone.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qboCsv.clients.deleteTitle', 'Delete client mapping'),
+        message: (names) => deleteMappingPermanentlyMessage(t, names)
       }
     },
     metadata: {
@@ -139,7 +134,7 @@ function createCustomerModule(tabLabel: string, clients: AccountingMappingAlgaSe
   };
 }
 
-function createServiceModule(tabLabel: string): AccountingMappingModule {
+function createServiceModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbcsv-service-mappings',
     adapterType: ADAPTER_TYPE,
@@ -149,23 +144,18 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
     overridesKey: 'itemMappingOverrides',
     labels: {
       tab: tabLabel,
-      addButton: 'Add Item Mapping',
-      algaColumn: 'Alga Service',
-      externalColumn: 'QuickBooks Item',
+      addButton: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.addButton', 'Add item mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.externalColumn', 'QuickBooks item'),
       dialog: {
-        addTitle: 'Add QuickBooks Item Mapping',
-        editTitle: 'Edit QuickBooks Item Mapping',
-        algaField: 'Alga Service',
-        externalField: 'QuickBooks Item'
+        addTitle: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.addTitle', 'Add QuickBooks item mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.editTitle', 'Edit QuickBooks item mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+        externalField: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.externalColumn', 'QuickBooks item')
       },
       deleteConfirmation: {
-        title: 'Delete Item Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }? This action cannot be undone.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qboCsv.itemsServices.deleteTitle', 'Delete item mapping'),
+        message: (names) => deleteMappingPermanentlyMessage(t, names)
       }
     },
     metadata: {
@@ -196,9 +186,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
         },
         mapAlga: (service) => ({
           id: service.service_id,
-          name:
-            `${service.item_kind === 'product' ? '[Product] ' : ''}${service.service_name}` +
-            (service.sku ? ` (${service.sku})` : '')
+          name: serviceOptionName(t, service)
         })
       });
     },
@@ -218,7 +206,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
   };
 }
 
-function createDiscountModule(tabLabel: string): AccountingMappingModule {
+function createDiscountModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbcsv-discount-mappings',
     adapterType: ADAPTER_TYPE,
@@ -227,23 +215,28 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Item',
     labels: {
       tab: tabLabel,
-      description: 'Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.',
-      addButton: 'Add Discount Mapping',
-      algaColumn: 'Alga Discount',
-      externalColumn: 'QuickBooks Item',
+      description: translate(
+        t,
+        'integrations.accounting.modules.qboCsv.discounts.description',
+        'Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.qboCsv.discounts.addButton', 'Add discount mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qboCsv.discounts.externalColumn', 'QuickBooks item'),
       dialog: {
-        addTitle: 'Add QuickBooks Discount Mapping',
-        editTitle: 'Edit QuickBooks Discount Mapping',
-        algaField: 'Alga Discount',
-        externalField: 'QuickBooks Item Name',
-        helpText: 'Enter the QuickBooks item name that discount lines should be exported as.'
+        addTitle: translate(t, 'integrations.accounting.modules.qboCsv.discounts.addTitle', 'Add QuickBooks discount mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qboCsv.discounts.editTitle', 'Edit QuickBooks discount mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+        externalField: translate(t, 'integrations.accounting.modules.qboCsv.discounts.externalField', 'QuickBooks item name'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.qboCsv.discounts.helpText',
+          'Enter the QuickBooks item name that discount lines should be exported as.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Discount Mapping',
-        message: ({ externalName }) =>
-          `Delete the discount mapping${externalName ? ` ↔ ${externalName}` : ''}? Invoices with automatic discounts will not export until a new one is added.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qboCsv.discounts.deleteTitle', 'Delete discount mapping'),
+        message: (names) => deleteDiscountMappingMessage(t, names)
       }
     },
     elements: {
@@ -258,7 +251,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<DiscountOption>({
         context,
         algaEntityType: DISCOUNT_MAPPING_ENTITY_TYPE,
-        loadAlgaEntities: async () => DISCOUNT_OPTIONS,
+        loadAlgaEntities: async () => discountOptions(t),
         mapAlga: (discount) => discount
       });
     },
@@ -278,7 +271,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
   };
 }
 
-function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
+function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbcsv-tax-code-mappings',
     adapterType: ADAPTER_TYPE,
@@ -287,23 +280,18 @@ function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'TaxCode',
     labels: {
       tab: tabLabel,
-      addButton: 'Add Tax Code Mapping',
-      algaColumn: 'Alga Tax Region',
-      externalColumn: 'QuickBooks Tax Code',
+      addButton: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.addButton', 'Add tax code mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.externalColumn', 'QuickBooks tax code'),
       dialog: {
-        addTitle: 'Add QuickBooks Tax Code Mapping',
-        editTitle: 'Edit QuickBooks Tax Code Mapping',
-        algaField: 'Alga Tax Region',
-        externalField: 'QuickBooks Tax Code'
+        addTitle: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.addTitle', 'Add QuickBooks tax code mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.editTitle', 'Edit QuickBooks tax code mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+        externalField: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.externalColumn', 'QuickBooks tax code')
       },
       deleteConfirmation: {
-        title: 'Delete Tax Code Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }?`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qboCsv.taxCodes.deleteTitle', 'Delete tax code mapping'),
+        message: (names) => deleteMappingMessage(t, names)
       }
     },
     metadata: {
@@ -344,7 +332,7 @@ function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
   };
 }
 
-function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
+function createPaymentTermModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbcsv-term-mappings',
     adapterType: ADAPTER_TYPE,
@@ -353,23 +341,18 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Term',
     labels: {
       tab: tabLabel,
-      addButton: 'Add Term Mapping',
-      algaColumn: 'Alga Payment Term',
-      externalColumn: 'QuickBooks Term',
+      addButton: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.addButton', 'Add term mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.paymentTerm', 'Alga payment term'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.externalColumn', 'QuickBooks term'),
       dialog: {
-        addTitle: 'Add QuickBooks Term Mapping',
-        editTitle: 'Edit QuickBooks Term Mapping',
-        algaField: 'Alga Payment Term',
-        externalField: 'QuickBooks Term'
+        addTitle: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.addTitle', 'Add QuickBooks term mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.editTitle', 'Edit QuickBooks term mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.paymentTerm', 'Alga payment term'),
+        externalField: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.externalColumn', 'QuickBooks term')
       },
       deleteConfirmation: {
-        title: 'Delete Term Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }?`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qboCsv.paymentTerms.deleteTitle', 'Delete term mapping'),
+        message: (names) => deleteMappingMessage(t, names)
       }
     },
     metadata: {

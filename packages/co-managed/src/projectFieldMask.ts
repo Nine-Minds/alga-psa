@@ -30,7 +30,7 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
     neutralTitle: isTask ? 'Project task' : isPhase ? 'Project phase' : 'Project',
     dropRow: isCoManagedResourceHidden(redactedFields, fields.resource)
       || hidden(indexPlumbing ? [...fields.identifier, ...indexPlumbing, `${source}.updated_at`, `${source}.created_at`] : fields.identifier),
-    title: hidden(['title', ...fields.title]),
+    title: hidden(['title', ...fields.title.filter(alias => alias !== 'projects' && alias !== 'project')]),
     // A project row's second line is its own number — what the project indexer writes as the subtitle and
     // as the searchable identifier — so the project-number redaction decides it, by the same rule the
     // project list hides that column under. A phase or task row shows its project's name instead.
@@ -54,7 +54,7 @@ export type CoManagedColumnSpec = Readonly<Record<string, readonly string[]>>;
 export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   project_number: [], wbs_code: [], is_inactive: [], start_date: [], end_date: [], created_at: [], updated_at: [],
   budgeted_hours: [], client_portal_config: [], service_id: [], billing_profile_id: [],
-  status: [], status_name: ['status'], is_closed: ['status'],
+  status: [], status_name: ['status'], is_closed: ['status'], completion_timestamps: ['status'],
   client_id: [], client_name: [...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id'],
   contact_name_id: [], contact_name: ['contact_name_id'],
   assigned_to: CO_MANAGED_ASSIGNEE_NAME_ALIASES, manager_name: [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to'],

@@ -12,7 +12,7 @@ import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 
 let lastTicketInfoProps: any = null;
 
-// The header shares one More menu with "Create template from ticket"; its gate is this hook.
+// The header shares one More menu with "New template from ticket"; its gate is this hook.
 const { templatePermsRef } = vi.hoisted(() => ({
   templatePermsRef: { current: { read: false, create: false, update: false, delete: false, loaded: true } },
 }));
@@ -121,6 +121,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     renderAgentSchedule: vi.fn(),
     launchTimeEntry: vi.fn(),
@@ -188,6 +189,8 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children, id }: { children: React.ReactNode; id?: string }) => <div id={id}>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({

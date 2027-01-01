@@ -32,7 +32,7 @@ describe('Contacts sorting contracts', () => {
   });
 
   it('disables sorting for non-data contacts table columns', () => {
-    expect(contactsListSource).toContain("title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' })");
+    expect(contactsListSource).toContain("title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' })");
     expect(contactsListSource).toContain("dataIndex: 'default_phone_number'");
     expect(contactsListSource).toContain('sortable: false');
     expect(contactsListSource).toContain("title: t('contactsPage.table.tags', { defaultValue: 'Tags' })");

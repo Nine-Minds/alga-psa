@@ -297,8 +297,8 @@ export function planContractMove(
   decision: ContractDecision | undefined,
   movedDefaultProfileId: string | null,
 ): ContractMovePlan {
-  // An unstated contract moves with its dates: the conservative choice is the
-  // one that changes no billing period.
+  // An unstated contract moves with its dates, which is the conservative choice.
+  // Its lines can still change billing cycle; see `planClientMergeCadence`.
   const choice = decision?.choice ?? 'original';
   // Stamping matters because the attribution chain terminates at *the client's*
   // default profile. A contract that arrives on the parent with a NULL profile
@@ -505,6 +505,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // contract assignments have just moved, so a row left behind would be released
   // from its draft and then never be eligible for any invoice again.
   { table: 'contract_recurring_unit_adjustments', label: 'recurring quantity true-up' },
+  { table: 'contract_recurring_unit_adjustment_segments', label: 'recurring quantity true-up segment' },
   // Prepaid hours carry no profile column, so the segment they were bought for
   // cannot be preserved; moving makes them spendable across the parent, which is
   // still better than stranding them on a client that will never file a ticket.
@@ -584,6 +585,13 @@ export const CLIENT_REFERENCE_COLUMNS_WITHOUT_FK: Array<{ table: string; column:
  * re-derive that half of these columns are not Alga clients at all.
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
+  {
+    table: 'algapay_adjustments',
+    reason:
+      'S1 installs the adjustment ledger without a production writer. Accepted intent binds the '
+      + 'original invoice, billing profile and client. The slice that enables writes must also '
+      + 'define how client merge handles that immutable relationship.',
+  },
   {
     table: 'co_managed_seat_trials',
     reason:
@@ -690,6 +698,8 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
 }> = [
   { table: 'clients' },
   { table: 'client_billing_profiles' },
+  // The absorbed client's copy recipients stay with the billing profiles that came from it.
+  { table: 'client_invoice_copy_recipients' },
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
   { table: 'checkouts' },

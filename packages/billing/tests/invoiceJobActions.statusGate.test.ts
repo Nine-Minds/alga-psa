@@ -52,6 +52,10 @@ vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
 vi.mock('@alga-psa/shared/billingClients/clients', () => ({
   getClientById: vi.fn(async () => ({ client_id: 'client-1', client_name: 'Test Client' })),
 }));
+vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/invoiceCopyRecipients')>()),
+  resolveInvoiceCopyRecipients: vi.fn(async () => ({ source: 'client', copies: [] })),
+}));
 vi.mock('../src/lib/adapters/tenantPartyAdapter', () => ({ fetchTenantParty: vi.fn(async () => ({ name: 'Test MSP' })) }));
 vi.mock('../src/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => ({
@@ -69,6 +73,10 @@ vi.mock('../src/actions/invoiceQueries', () => ({
     credit_applied: 0, currencyCode: 'USD', invoice_date: new Date(2026, 0, 1),
     due_date: new Date(2026, 0, 31), payment_method: null,
   })),
+}));
+vi.mock('../src/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/services/algapay/hostedLinkResolver')>()),
+  hasAlgaPayRepaymentHold: vi.fn(async () => false),
 }));
 vi.mock('../src/services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),

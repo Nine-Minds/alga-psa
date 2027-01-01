@@ -3,7 +3,7 @@ import type { InvoiceStatus } from '@alga-psa/types';
 
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
-import { settlePrepaidReplenishmentInvoice } from './invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '../services/prepaidReplenishmentSettlement';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationGuardBlocked,
@@ -96,6 +96,8 @@ const updateInvoiceStatusByExternalIdAction: InboundActionDefinition<UpdateInvoi
       status: mappedValues.status,
       custom_fields_patch: {
         inbound_webhook_status_delivery_id: ctx.deliveryId,
+        // No payment row is written, so this is the only date AR can settle it on.
+        ...(mappedValues.status === 'paid' ? { inbound_webhook_paid_at: new Date().toISOString() } : {}),
       },
     });
 

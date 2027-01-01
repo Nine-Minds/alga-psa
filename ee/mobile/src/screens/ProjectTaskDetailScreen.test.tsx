@@ -56,6 +56,7 @@ vi.mock("../network/useNetworkStatus", () => ({ useNetworkStatus: () => ({ isCon
 vi.mock("../api/users", () => ({ listUsers: vi.fn(), getUserDisplayName: () => "" }));
 vi.mock("../api/priorities", () => ({ listPriorities: (...args: unknown[]) => mocks.listPriorities(...args) }));
 vi.mock("../features/ticketDetail/components/CommentsSection", () => ({ CommentsSection: (props: Record<string, unknown>) => React.createElement("MockCommentsSection", props) }));
+vi.mock("../features/ticketDetail/components/DocumentsSection", () => ({ DocumentsSection: (props: Record<string, unknown>) => React.createElement("MockDocumentsSection", props) }));
 vi.mock("../features/ticketDetail/components/CommentComposer", () => ({ CommentComposer: (props: Record<string, unknown>) => React.createElement("MockCommentComposer", props) }));
 vi.mock("../features/ticketDetail/hooks/useCommentDraft", () => ({
   useCommentDraft: () => ({ commentsVisibleCount: 20, setCommentsVisibleCount: vi.fn(), commentDraft: "", commentDraftPlainText: "", commentSending: false, commentSendError: null, commentEditorRef: { current: null }, sendComment: vi.fn(), submitReply: vi.fn(), setCommentDraft: vi.fn(), setCommentDraftPlainText: vi.fn() }),
@@ -164,6 +165,17 @@ describe("ProjectTaskDetailScreen", () => {
     expect(texts(renderer)).not.toContain('Loading editor...');
   });
 
+  it("lets a technician attach photos to the task", async () => {
+    const renderer = await renderScreen();
+    const section = renderer.root.findByType("MockDocumentsSection" as never);
+    expect(section.props).toMatchObject({
+      documentsPath: "/api/v1/projects/tasks/task-1/documents",
+      canAttach: true,
+      canDelete: false,
+      hideIfUnavailable: true,
+    });
+  });
+
   it("loads the task by id and shows project, estimate and logged time", async () => {
     const renderer = await renderScreen();
     expect(mocks.getProjectTask).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: "task-1" }));
@@ -251,6 +263,7 @@ describe("ProjectTaskDetailScreen", () => {
   it("reduces time entry minutes from whichever duration field is present", () => {
     expect(timeEntryMinutes({ billable_duration: 30 })).toBe(30);
     expect(timeEntryMinutes({ duration_hours: 1.5 })).toBe(90);
+    expect(timeEntryMinutes({ billable_duration: 30, duration_hours: 1.5 })).toBe(90);
     expect(timeEntryMinutes({ start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T09:20:00Z" })).toBe(20);
     expect(timeEntryMinutes({})).toBe(0);
   });

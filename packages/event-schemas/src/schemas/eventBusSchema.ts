@@ -13,7 +13,7 @@ import {
 import { serviceRequestSubmittedEventPayloadSchema } from './domain/serviceRequestEventSchemas';
 import { z } from 'zod';
 import { collaborationActorPayloadIssue, collaborationActorReferenceSchema } from './collaborationActorSchemas';
-import { actorTypeSchema } from './domain/commonEventPayloadSchemas';
+import { actorTypeSchema, writeOriginField } from './domain/commonEventPayloadSchemas';
 import {
   EXTENSION_EVENT_TYPES,
   EXTENSION_PAYLOAD_SCHEMAS,
@@ -52,6 +52,8 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
+  projectTaskChecklistUpdatedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
 } from './domain/projectEventSchemas';
 import {
@@ -67,6 +69,7 @@ import {
   invoiceDueDateChangedEventPayloadSchema,
   invoiceFinalizedEventPayloadSchema,
   invoiceGeneratedEventPayloadSchema,
+  invoiceNumberAssignedEventPayloadSchema,
   invoiceOverdueEventPayloadSchema,
   invoiceSentEventPayloadSchema,
   invoiceStatusChangedEventPayloadSchema,
@@ -161,6 +164,10 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './domain/integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './domain/marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
   assetCheckedOutEventPayloadSchema,
@@ -189,6 +196,7 @@ import {
   ticketAssignedEventPayloadSchema,
   ticketAutoCloseWarningEventPayloadSchema,
   ticketClosedEventPayloadSchema,
+  ticketConversationMessageAddedEventPayloadSchema,
   ticketCreatedEventPayloadSchema,
   ticketCustomerRepliedEventPayloadSchema,
   ticketEscalatedEventPayloadSchema,
@@ -247,6 +255,7 @@ const CORE_EVENT_TYPES = [
   'TICKET_ASSIGNED',
   'TICKET_ADDITIONAL_AGENT_ASSIGNED',
   'TICKET_COMMENT_ADDED',
+  'TICKET_CONVERSATION_MESSAGE_ADDED',
   'TICKET_COMMENT_UPDATED',
   'TICKET_COMMENT_DELETED',
   'TICKET_DELETED',
@@ -329,6 +338,8 @@ const CORE_EVENT_TYPES = [
   'PROJECT_STATUS_CHANGED',
   'PROJECT_TASK_CREATED',
   'PROJECT_TASK_STATUS_CHANGED',
+  'PROJECT_TASK_UNASSIGNED',
+  'PROJECT_TASK_CHECKLIST_UPDATED',
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_DEPENDENCY_BLOCKED',
   'PROJECT_TASK_DEPENDENCY_UNBLOCKED',
@@ -374,6 +385,7 @@ const CORE_EVENT_TYPES = [
   'INVOICE_DUE_DATE_CHANGED',
   'INVOICE_OVERDUE',
   'INVOICE_WRITTEN_OFF',
+  'INVOICE_NUMBER_ASSIGNED',
   'PAYMENT_RECORDED',
   'PAYMENT_APPLIED',
   'PAYMENT_FAILED',
@@ -541,6 +553,8 @@ const CORE_EVENT_TYPES = [
   'INTEGRATION_TOKEN_EXPIRING',
   'INTEGRATION_TOKEN_REFRESH_FAILED',
   'EXTERNAL_MAPPING_CHANGED',
+  'MARKETPLACE_ISSUE_OPENED',
+  'MARKETPLACE_RENEWAL_WINDOW_DUE',
 
   // Messaging + mentions (legacy)
   'MESSAGE_SENT',
@@ -630,6 +644,9 @@ export const BasePayloadSchema = z.object({
   tenantId: z.string().guid(),
 });
 
+/** Base of the ticket, project task and task comment payloads, which also say where the change came from. */
+const BaseWriteOriginPayloadSchema = BasePayloadSchema.extend(writeOriginField);
+
 const TicketNotificationSuppressionSchema = {
   suppressContactNotifications: z.boolean().optional().default(false),
   suppressInternalNotifications: z.boolean().optional().default(false),
@@ -644,7 +661,7 @@ export const BaseEventSchema = z.object({
 });
 
 // Ticket event payload schema
-export const TicketEventPayloadSchema = BasePayloadSchema.extend({
+export const TicketEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   // Acting user. Present only when a user acted; see actorType. Never a substitute id.
   // (TICKET_ASSIGNED requires it and means the assignee: TicketAssignedLegacyPayloadSchema.)
@@ -669,7 +686,7 @@ export const TicketEventPayloadSchema = BasePayloadSchema.extend({
 });
 
 // Ticket additional agent event payload schema
-export const TicketAdditionalAgentPayloadSchema = BasePayloadSchema.extend({
+export const TicketAdditionalAgentPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   primaryAgentId: z.string().guid(),      // Existing primary agent
   additionalAgentId: z.string().guid(),   // New additional agent
@@ -766,7 +783,7 @@ export const ProjectBillingPaymentStatusEventPayloadSchema = BasePayloadSchema.e
 });
 
 // Project task event payload schema
-export const ProjectTaskEventPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   assignedToId: z.string().guid(),
@@ -777,7 +794,7 @@ export const ProjectTaskEventPayloadSchema = BasePayloadSchema.extend({
 });
 
 // Project task additional agent event payload schema
-export const ProjectTaskAdditionalAgentPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskAdditionalAgentPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   primaryAgentId: z.string().guid(),      // Existing primary agent
@@ -785,7 +802,7 @@ export const ProjectTaskAdditionalAgentPayloadSchema = BasePayloadSchema.extend(
   assignedByUserId: z.string().guid(),    // Who performed the action
 });
 
-export const ProjectTaskSearchEventPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskSearchEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   // Optional: the task's (destination) phase. Carried so webhook/workflow
@@ -796,8 +813,40 @@ export const ProjectTaskSearchEventPayloadSchema = BasePayloadSchema.extend({
   changes: z.record(z.string(), z.unknown()).optional(),
 });
 
+/** The task as it was just before its row was removed: consumers cannot read it back. */
+export const ProjectTaskDeletedSnapshotSchema = z.object({
+  taskId: z.string().guid(),
+  taskName: z.string().nullable(),
+  description: z.string().nullable(),
+  wbsCode: z.string().nullable(),
+  projectId: z.string().guid(),
+  projectName: z.string().nullable(),
+  clientId: z.string().guid().nullable(),
+  clientName: z.string().nullable(),
+  phaseId: z.string().guid().nullable(),
+  phaseName: z.string().nullable(),
+  statusId: z.string().guid().nullable(),
+  statusName: z.string().nullable(),
+  isClosed: z.boolean(),
+  assignedTo: z.string().guid().nullable(),
+  assignedToName: z.string().nullable(),
+  assignedTeamId: z.string().guid().nullable(),
+  estimatedHours: z.number().nullable(),
+  actualHours: z.number().nullable(),
+  startDate: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  priorityId: z.string().guid().nullable(),
+  priorityName: z.string().nullable(),
+});
+
+export type ProjectTaskDeletedSnapshot = z.infer<typeof ProjectTaskDeletedSnapshotSchema>;
+
+export const ProjectTaskDeletedPayloadSchema = ProjectTaskSearchEventPayloadSchema.extend({
+  task: ProjectTaskDeletedSnapshotSchema.optional(),
+});
+
 // Task comment event payload schemas
-export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentAddedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid(), // User who created the comment
@@ -807,7 +856,7 @@ export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
   isUpdate: z.boolean().optional(), // Always false for ADDED
 });
 
-export const TaskCommentUpdatedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentUpdatedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid(), // User who updated the comment
@@ -818,18 +867,22 @@ export const TaskCommentUpdatedPayloadSchema = BasePayloadSchema.extend({
   isUpdate: z.boolean().optional(), // Always true for UPDATED
 });
 
-export const TaskCommentDeletedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentDeletedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid().optional(),
   taskCommentId: z.string().guid(),
+  // The thread row can be gone with the comment, so its identity and audience travel with the event.
+  threadId: z.string().guid().nullable().optional(),
+  parentCommentId: z.string().guid().nullable().optional(),
+  collaborationAudience: z.string().nullable().optional(),
   taskName: z.string().optional(),
   timestamp: z.string().datetime().optional(),
 });
 
 // Ticket comment delete event payload schema.
 // commentId is top-level so the search index subscriber's extractObjectId can resolve it.
-export const TicketCommentDeletedPayloadSchema = BasePayloadSchema.extend({
+export const TicketCommentDeletedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   commentId: z.string().guid(),
   userId: z.string().guid().optional(),
@@ -1165,7 +1218,7 @@ export const SurveyNegativeResponsePayloadSchema = BasePayloadSchema.extend({
     : value.ticketNumber !== undefined && value.projectNumber === undefined,
   { message: 'Survey subject number must match its subject type' });
 
-export const TicketResponseStateChangedPayloadSchema = BasePayloadSchema.extend({
+export const TicketResponseStateChangedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   userId: z.string().guid().nullable(),
   previousState: z.enum(['awaiting_client', 'awaiting_internal']).nullable(),
@@ -1341,6 +1394,7 @@ export const CorePayloadSchemas = {
   TICKET_ASSIGNED: TicketAssignedPayloadSchema,
   TICKET_ADDITIONAL_AGENT_ASSIGNED: TicketAdditionalAgentPayloadSchema,
   TICKET_COMMENT_ADDED: TicketEventPayloadSchema,
+  TICKET_CONVERSATION_MESSAGE_ADDED: ticketConversationMessageAddedEventPayloadSchema,
   TICKET_COMMENT_UPDATED: TicketCommentUpdatedPayloadSchema,
   TICKET_COMMENT_DELETED: TicketCommentDeletedPayloadSchema,
   TICKET_RESPONSE_STATE_CHANGED: TicketResponseStateChangedPayloadSchemaV2,
@@ -1407,7 +1461,7 @@ export const CorePayloadSchemas = {
   PROJECT_PHASE_UPDATED: ProjectPhaseEventPayloadSchema,
   PROJECT_PHASE_DELETED: ProjectPhaseEventPayloadSchema,
   PROJECT_TASK_UPDATED: ProjectTaskSearchEventPayloadSchema,
-  PROJECT_TASK_DELETED: ProjectTaskSearchEventPayloadSchema,
+  PROJECT_TASK_DELETED: ProjectTaskDeletedPayloadSchema,
   PROJECT_TASK_ASSIGNED: ProjectTaskAssignedPayloadSchema,
   PROJECT_TASK_ADDITIONAL_AGENT_ASSIGNED: ProjectTaskAdditionalAgentPayloadSchema,
   TASK_COMMENT_ADDED: TaskCommentAddedPayloadSchema,
@@ -1420,6 +1474,8 @@ export const CorePayloadSchemas = {
   PROJECT_STATUS_CHANGED: projectStatusChangedEventPayloadSchema,
   PROJECT_TASK_CREATED: projectTaskCreatedEventPayloadSchema,
   PROJECT_TASK_STATUS_CHANGED: projectTaskStatusChangedEventPayloadSchema,
+  PROJECT_TASK_UNASSIGNED: projectTaskUnassignedEventPayloadSchema,
+  PROJECT_TASK_CHECKLIST_UPDATED: projectTaskChecklistUpdatedEventPayloadSchema,
   PROJECT_TASK_COMPLETED: projectTaskCompletedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_BLOCKED: projectTaskDependencyBlockedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: projectTaskDependencyUnblockedEventPayloadSchema,
@@ -1465,6 +1521,7 @@ export const CorePayloadSchemas = {
   INVOICE_DUE_DATE_CHANGED: invoiceDueDateChangedEventPayloadSchema,
   INVOICE_OVERDUE: invoiceOverdueEventPayloadSchema,
   INVOICE_WRITTEN_OFF: invoiceWrittenOffEventPayloadSchema,
+  INVOICE_NUMBER_ASSIGNED: invoiceNumberAssignedEventPayloadSchema,
   PAYMENT_RECORDED: paymentRecordedEventPayloadSchema,
   PAYMENT_APPLIED: paymentAppliedEventPayloadSchema,
   PAYMENT_FAILED: paymentFailedEventPayloadSchema,
@@ -1632,6 +1689,8 @@ export const CorePayloadSchemas = {
   INTEGRATION_TOKEN_EXPIRING: integrationTokenExpiringEventPayloadSchema,
   INTEGRATION_TOKEN_REFRESH_FAILED: integrationTokenRefreshFailedEventPayloadSchema,
   EXTERNAL_MAPPING_CHANGED: externalMappingChangedEventPayloadSchema,
+  MARKETPLACE_ISSUE_OPENED: marketplaceIssueOpenedEventPayloadSchema,
+  MARKETPLACE_RENEWAL_WINDOW_DUE: marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Messaging + mentions (legacy)
   MESSAGE_SENT: MessageSentPayloadSchema,
@@ -1836,6 +1895,8 @@ export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 export type AssetCheckinDueEvent = z.infer<typeof EventSchemas.ASSET_CHECKIN_DUE>;
+export type MarketplaceIssueOpenedEvent = z.infer<typeof EventSchemas.MARKETPLACE_ISSUE_OPENED>;
+export type MarketplaceRenewalWindowDueEvent = z.infer<typeof EventSchemas.MARKETPLACE_RENEWAL_WINDOW_DUE>;
 
 export type Event =
   {

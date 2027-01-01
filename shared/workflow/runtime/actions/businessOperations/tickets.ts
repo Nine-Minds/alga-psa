@@ -1,7 +1,9 @@
+import { mainStreamCommentSql } from '../../../../lib/commentAudience';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
 import { TicketModel } from '../../../../models/ticketModel';
 import { ticketStatusClockPatch } from '../../../../lib/ticketStatusClock';
@@ -9,6 +11,7 @@ import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '../../../../lib/tickets/ticketLifecycleEvents';
+import { restrictTicketCallDocuments } from '../../../../lib/ticketCallArtifacts';
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { TagModel } from '../../../../models/tagModel';
 import { replaceTagsOnEntity } from '../../../../services/tags/applyTagChanges';
@@ -418,7 +421,7 @@ const normalizeTicketTags = (tags: string[] | undefined): string[] => {
 // particular, keys under `attributes` are data and can never become SQL columns.
 const WORKFLOW_TICKET_UPDATABLE_COLUMNS = new Set([
   'title', 'status_id', 'priority_id', 'assigned_to', 'assigned_team_id',
-  'category_id', 'subcategory_id', 'location_id', 'due_date', 'attributes', 'updated_by'
+  'category_id', 'subcategory_id', 'location_id', 'contact_group_id', 'due_date', 'attributes', 'updated_by'
 ]);
 
 function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T): T {
@@ -430,7 +433,7 @@ function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T):
 
 const WORKFLOW_TICKET_PATCH_FIELDS = new Set([
   'status_id', 'priority_id', 'assignment', 'title', 'category_id', 'subcategory_id',
-  'location_id', 'due_date', 'tags', 'custom_fields', 'attributes'
+  'location_id', 'contact_group_id', 'due_date', 'tags', 'custom_fields', 'attributes'
 ]);
 
 function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput) {
@@ -443,6 +446,41 @@ function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput
     teamIds: assignment.primary?.type === 'team' && assignment.primary.id ? [assignment.primary.id] : []
   };
 }
+
+/**
+ * The rule every way of attaching an asset to a ticket shares, applied to `tickets.link_entities` for an asset:
+ * the acting user is internal, may read the asset at record level (an unreadable asset answers as not found, the
+ * same as a missing one) and the asset belongs to the ticket's client. A missing ticket or asset is left to
+ * linkTicketEntity, which reports it.
+ */
+async function assertWorkflowAssetLinkAllowed(
+  ctx: ActionContext,
+  tx: Pick<TenantTxContext, 'tenantId' | 'trx' | 'actorUserId'>,
+  ticketId: string,
+  assetId: string
+): Promise<void> {
+  const db = tenantDb(tx.trx, tx.tenantId);
+  const actor = await db.table('users').where({ user_id: tx.actorUserId }).first('user_type');
+  if (actor?.user_type !== 'internal') {
+    throwActionError(ctx, { category: 'ActionError', code: 'FORBIDDEN', message: 'Permission denied: Cannot link assets to tickets' });
+  }
+  const ticket = await db.table('tickets').where({ ticket_id: ticketId }).first('client_id');
+  const asset = await db.table('assets').where({ asset_id: assetId }).first('asset_id', 'client_id');
+  if (!ticket || !asset) return;
+
+  const readContext = await createAssetReadContext(tx.trx, tx.tenantId, {
+    user_id: tx.actorUserId,
+    user_type: 'internal',
+  });
+  const [decision] = await authorizeAssetsForAction(tx.trx, tx.tenantId, readContext, [asset], 'read');
+  if (!decision.allowed) {
+    throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Asset not found' });
+  }
+  if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+    throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'Asset does not belong to the ticket\'s client' });
+  }
+}
+
 
 export function registerTicketActions(): void {
   const registry = getActionRegistryV2();
@@ -457,6 +495,7 @@ export function registerTicketActions(): void {
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
         ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
+        ...(input.contact_group_id || input.use_client_default_contact_group ? ['contact_group_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -493,6 +532,14 @@ export function registerTicketActions(): void {
       ),
       use_client_default_contact: z.boolean().default(false)
         .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        'Optional contact group of the client the ticket is shared with, in addition to the contact',
+        'contact-group',
+        ['client_id']
+      ),
+      use_client_default_contact_group: z.boolean().default(false)
+        .describe("Share the ticket with the client's default contact group when no group is set (skipped when the client has none or the board does not share with it)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -627,6 +674,9 @@ export function registerTicketActions(): void {
             description: input.description ?? '',
             client_id: input.client_id,
             contact_id: contactId ?? undefined,
+            // Undefined asks for the client's default, null for none: an author opts in.
+            contact_group_id: input.contact_group_id
+              ?? (input.use_client_default_contact_group ? undefined : null),
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
@@ -870,6 +920,12 @@ export function registerTicketActions(): void {
           'Location id',
           'client-location'
         ),
+        contact_group_id: withWorkflowPicker(
+          uuidSchema.nullable().optional(),
+          'Contact group the ticket is shared with; must belong to the ticket client. Null removes it',
+          'contact-group',
+          ['ticket_id']
+        ),
         due_date: isoDateTimeSchema.nullable().optional().describe('Due date'),
         tags: z.array(z.string()).optional().describe('Replaces the ticket\'s real tags (tag_definitions/tag_mappings). Tags not listed are removed; [] clears all tags.'),
         custom_fields: z.record(z.string(), z.unknown()).optional().describe('Custom fields (stored in ticket attributes)'),
@@ -978,6 +1034,7 @@ export function registerTicketActions(): void {
         category_id: (current.category_id as string | null) ?? null,
         subcategory_id: (current.subcategory_id as string | null) ?? null,
         location_id: (current.location_id as string | null) ?? null,
+        contact_group_id: (current.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(current.due_date),
         tags: input.patch.tags !== undefined
           ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
@@ -1012,6 +1069,7 @@ export function registerTicketActions(): void {
             ...(input.patch.category_id !== undefined ? { category_id: input.patch.category_id } : {}),
             ...(input.patch.subcategory_id !== undefined ? { subcategory_id: input.patch.subcategory_id } : {}),
             ...(input.patch.location_id !== undefined ? { location_id: input.patch.location_id } : {}),
+            ...(input.patch.contact_group_id !== undefined ? { contact_group_id: input.patch.contact_group_id } : {}),
             // The column, not attributes: the UI, SLA, reports and the ticket.due_date trigger read it.
             ...(input.patch.due_date !== undefined ? { due_date: input.patch.due_date } : {}),
             attributes: mergedAttributes,
@@ -1019,7 +1077,7 @@ export function registerTicketActions(): void {
           }) as any,
           tx.tenantId,
           tx.trx,
-          {},
+          { activitySource: TICKET_ACTIVITY_SOURCE.WORKFLOW },
           undefined,
           undefined,
           tx.actorUserId
@@ -1067,6 +1125,7 @@ export function registerTicketActions(): void {
         category_id: (updated.category_id as string | null) ?? null,
         subcategory_id: (updated.subcategory_id as string | null) ?? null,
         location_id: (updated.location_id as string | null) ?? null,
+        contact_group_id: (updated.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(updated.due_date),
         tags: input.patch.tags !== undefined
           ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
@@ -1510,6 +1569,9 @@ export function registerTicketActions(): void {
     handler: async (input, ctx, tx) => {
       // Asset links are canonical in asset_associations (shared with the UI/REST/RMM paths);
       // other types live in ticket_entity_links. See shared/services/tickets/ticketLinks.ts.
+      if (input.entity_type === 'asset') {
+        await assertWorkflowAssetLinkAllowed(ctx, tx, input.ticket_id, input.entity_id);
+      }
       let result;
       try {
         result = await linkTicketEntity(tx.trx, tx.tenantId, {
@@ -1942,6 +2004,7 @@ export function registerTicketActions(): void {
 
       const latestCommentQuery = () => orderTicketCommentsNewestFirst(
         tenantScopedTable(tx, 'comments').where('ticket_id', ticket.ticket_id)
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')])
       );
       const [latestCommentRow, latestCustomerCommentRow] = await Promise.all([
         hidden('comments', 'latest_comment') ? null : latestCommentQuery().first(),
@@ -1963,11 +2026,13 @@ export function registerTicketActions(): void {
           }
           return query;
         };
-        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .count('* as count')
           .first();
         const totalCount = readCount(totalRow);
-        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .orderBy('created_at', include.comments_order ?? 'asc')
           .limit(commentLimit);
         result.comments = rows.map(toTicketComment);
@@ -1985,6 +2050,7 @@ export function registerTicketActions(): void {
         db.tenantJoin(attachmentQuery, 'documents as d', 'da.document_id', 'd.document_id', {
           rootTenantColumn: 'da.tenant'
         });
+        await restrictTicketCallDocuments(attachmentQuery, db, ticket.ticket_id);
         const rows = await attachmentQuery
           .where({ 'da.entity_type': 'ticket', 'da.entity_id': ticket.ticket_id })
           .select('d.document_id', 'd.document_name', 'd.file_id', 'd.mime_type', 'da.created_at as associated_at');

@@ -39,12 +39,12 @@ export function ClientPortalUserMenu({
         <button
           type="button"
           className="relative flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-300))]"
-          aria-label="User menu"
+          aria-label={t('nav.userMenu', { defaultValue: 'User menu' })}
           data-automation-id="client-portal-user-menu"
         >
           <ContactAvatar
             contactId={userData?.contact_id || ''}
-            contactName={displayName || 'User'}
+            contactName={displayName || t('nav.userFallbackName', { defaultValue: 'User' })}
             avatarUrl={avatarUrl ?? null}
             size="sm"
           />
@@ -68,7 +68,7 @@ export function ClientPortalUserMenu({
           id="client-profile-menu-item"
           onSelect={() => router.push('/client-portal/profile')}
         >
-          <User className="mr-2 h-4 w-4" />
+          <User className="mr-toolbar h-4 w-4" />
           {t('nav.profile')}
         </DropdownMenuItem>
         {hasAccountAccess && (
@@ -76,12 +76,12 @@ export function ClientPortalUserMenu({
             id="client-account-menu-item"
             onSelect={() => router.push('/client-portal/account')}
           >
-            <CreditCard className="mr-2 h-4 w-4" />
+            <CreditCard className="mr-toolbar h-4 w-4" />
             {t('nav.account')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem id="client-sign-out-menu-item" onSelect={onSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
+          <LogOut className="mr-toolbar h-4 w-4" />
           {t('nav.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>

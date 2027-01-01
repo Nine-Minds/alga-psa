@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.settings.notifications.layout.title', { defaultValue: 'Notification Settings' }),
+    title: t('msp.settings.notifications.layout.title', { defaultValue: 'Notification settings' }),
   };
 }
 

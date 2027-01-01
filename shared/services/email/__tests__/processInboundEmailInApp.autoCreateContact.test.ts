@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import { createHash } from 'node:crypto';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 import { parseEmailReply } from '../../../lib/email/replyParser';
@@ -56,7 +57,7 @@ const emailTicketLookupResults: unknown[] = [];
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -69,7 +70,7 @@ function buildEmailData(
     attachments: [],
     headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com' },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
@@ -101,6 +102,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -115,7 +117,10 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),

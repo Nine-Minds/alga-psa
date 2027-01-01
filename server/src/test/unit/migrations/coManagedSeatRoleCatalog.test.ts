@@ -46,7 +46,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
   vendor: 'accounting', vendor_bill: 'accounting',
 
   account_management: 'settings', co_management: 'settings', email: 'settings', extension: 'settings', import_export: 'settings',
-  inbound_webhook: 'settings', metadata: 'settings', notification: 'settings', priority: 'settings', secrets: 'settings',
+  inbound_webhook: 'settings', mcp_event: 'settings', metadata: 'settings', notification: 'settings', priority: 'settings', secrets: 'settings',
   security_settings: 'settings', settings: 'settings', sla_policy: 'settings', storage: 'settings',
   system_settings: 'settings', ticket_settings: 'settings', user_settings: 'settings', webhook: 'settings', workflow: 'settings',
 

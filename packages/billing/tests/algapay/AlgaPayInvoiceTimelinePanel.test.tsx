@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { AlgaPayInvoiceTimelineResult } from '../../src/actions/algapayOperationsActions';
 
@@ -22,12 +22,21 @@ const opsActionsMock = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: () => ({ enabled: flagState.enabled, isLoading: false }),
+  useFeatureFlag: () => ({ enabled: flagState.enabled, loading: false, resolved: true }),
 }));
+
+vi.mock('../../src/actions/algapayAdjustmentActions', () => {
+  const closed = () => Promise.resolve({
+    actionError: 'AlgaPay adjustments are disabled for this account.',
+    messageKey: 'msp/billing:payments.adjustments.disabled',
+  });
+  return { discoverAlgaPayInvoiceAdjustmentsAction: closed, discoverAlgaPayCollectionsAdjustmentsAction: closed };
+});
 
 vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       const template =
@@ -237,6 +246,49 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('keeps payment activity on a failed external refresh and retries only the read', async () => {
+    flagState.enabled = true;
+    const read = opsActionsMock.getAlgaPayInvoiceTimelineAction;
+    const current = makeTimelineResult();
+    const refreshed = makeTimelineResult({ timeline: { ...current.timeline, timeline: [] } });
+    read.mockResolvedValueOnce(current).mockRejectedValueOnce(new Error('connection interrupted'))
+      .mockResolvedValueOnce(refreshed);
+    const panel = (refreshKey: number) => <AlgaPayInvoiceTimelinePanel
+      invoiceId={INVOICE_UUID} isFinalized refreshKey={refreshKey} />;
+    const { rerender } = render(panel(0));
+    await screen.findByText('Payment attempt failed');
+    rerender(panel(1));
+    const retry = await screen.findByRole('button', { name: 'payments.adjustments.retryPaymentRefresh' });
+    expect(screen.getByText('Payment attempt failed')).toBeInTheDocument();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('Payment attempt failed')).not.toBeInTheDocument());
+    expect(retry).not.toBeInTheDocument();
+    expect(read.mock.calls).toEqual([[INVOICE_UUID], [INVOICE_UUID], [INVOICE_UUID]]);
+  });
+
+  it('clears denied and previous invoice data without restoring delayed results', async () => {
+    flagState.enabled = true;
+    const read = opsActionsMock.getAlgaPayInvoiceTimelineAction;
+    const current = makeTimelineResult();
+    let complete!: (value: AlgaPayInvoiceTimelineResult) => void;
+    const pending = new Promise<AlgaPayInvoiceTimelineResult>(resolve => { complete = resolve; });
+    read.mockResolvedValueOnce(current).mockReturnValueOnce(pending)
+      .mockResolvedValueOnce({ permissionError: 'Access denied' }).mockResolvedValueOnce(null);
+    const panel = (refreshKey: number, invoiceId = INVOICE_UUID) => <AlgaPayInvoiceTimelinePanel
+      invoiceId={invoiceId} isFinalized refreshKey={refreshKey} />;
+    const { rerender } = render(panel(0));
+    await screen.findByText('Payment attempt failed');
+    rerender(panel(1));
+    rerender(panel(2));
+    await waitFor(() => expect(screen.queryByTestId('algapay-invoice-timeline-panel')).not.toBeInTheDocument());
+    await act(async () => { complete(current); });
+    expect(screen.queryByTestId('algapay-invoice-timeline-panel')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'payments.adjustments.retryPaymentRefresh' })).not.toBeInTheDocument();
+    rerender(panel(2, DISC_UUID));
+    expect(read).toHaveBeenLastCalledWith(DISC_UUID);
+    expect(screen.queryByText('Payment attempt failed')).not.toBeInTheDocument();
+  });
+
   it('renders chronological timeline, ACH pending alert, dispute alert, fees, payout badge, staff actor names, zero raw UUIDs, and permission-gated partial Refund dialog', async () => {
     flagState.enabled = true;
     opsActionsMock.getAlgaPayInvoiceTimelineAction.mockResolvedValue(makeTimelineResult());
@@ -260,7 +312,7 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
     );
 
     const panel = await screen.findByTestId('algapay-invoice-timeline-panel');
-    expect(panel).toHaveTextContent('AlgaPay Payment Activity & Timeline');
+    expect(panel).toHaveTextContent('AlgaPay payment activity & timeline');
     expect(panel).toHaveTextContent('€29.00'); // Separate AlgaPay fees
     expect(panel).toHaveTextContent('po_42');
     expect(panel).toHaveTextContent('€971.00');
@@ -268,6 +320,10 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
     expect(panel).toHaveTextContent(/Open payment dispute/i);
     expect(panel).toHaveTextContent(/insufficient_funds/i);
     expect(panel).toHaveTextContent('Morgan Billing');
+    // Status badges read as words: an open delegation is "Active", not "open".
+    const events = within(document.getElementById('algapay-invoice-timeline-list')!);
+    expect(events.getByText('Active')).toBeTruthy();
+    expect(events.getByText('Settled')).toBeTruthy();
 
     // Zero raw UUIDs
     expect(container.textContent).not.toContain(INVOICE_UUID);
@@ -288,6 +344,7 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
       expect(opsActionsMock.refundAlgaPayPaymentAction).toHaveBeenCalledWith({
         invoiceId: INVOICE_UUID,
         paymentId: 'pay_settled_42',
+        transactionId: 'txn_settled_42',
         amountMinor: 25000,
         reason: 'Prorated cancellation refund',
       });

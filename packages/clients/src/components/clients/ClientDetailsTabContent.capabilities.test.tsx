@@ -51,7 +51,7 @@ describe('ClientDetailsTabContent caller capability behavior', () => {
     fireEvent.change(name, { target: { value: 'Acme Updated' } });
     fireEvent.blur(name);
     expect(onFieldChange).toHaveBeenCalledWith('client_name', 'Acme Updated');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
     expect(onSave).toHaveBeenCalledOnce();
   });
 
@@ -64,7 +64,7 @@ describe('ClientDetailsTabContent caller capability behavior', () => {
       const onSave = vi.fn();
       renderContent({ enforceQuickViewAccess: true, editedClient: { client_id: 'client-1', client_name: 'Acme', properties: {}, quickViewAccess } as any, onSave });
       expect(document.getElementById('client-name-field-input')).toBeDisabled();
-      const save = screen.getByRole('button', { name: 'Save' });
+      const save = document.getElementById('save-client-changes-btn')!;
       expect(save).toBeDisabled();
       fireEvent.click(save);
       expect(onSave).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe('ClientDetailsTabContent caller capability behavior', () => {
   it('keeps authorized secure drawers editable', () => {
     renderContent({ enforceQuickViewAccess: true, editedClient: { client_id: 'client-1', client_name: 'Acme', properties: {}, quickViewAccess: { canUpdate: true, canManageLocations: true, canCreateTicket: true, redactedFields: [] } } as any });
     expect(document.getElementById('client-name-field-input')).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(document.getElementById('save-client-changes-btn')!).toBeEnabled();
   });
 
   it('keeps redacted fields disabled while submitting permitted changes only', () => {
@@ -85,7 +85,7 @@ describe('ClientDetailsTabContent caller capability behavior', () => {
     const name = document.getElementById('client-name-field-input') as HTMLInputElement;
     fireEvent.change(name, { target: { value: 'Permitted change' } });
     fireEvent.blur(name);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
     expect(onFieldChange).toHaveBeenCalledWith('client_name', 'Permitted change');
     expect(onFieldChange).not.toHaveBeenCalledWith('properties.website', expect.anything());
     expect(onSave).toHaveBeenCalledOnce();

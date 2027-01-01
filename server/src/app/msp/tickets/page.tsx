@@ -12,7 +12,7 @@ import {
   getBoardIdentities,
   getBoardListStats,
 } from '@alga-psa/tickets/actions/board-actions/boardActions';
-import { listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
+import { listTicketFilterContactGroups, listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { listListViews } from '@alga-psa/list-views/actions/listViewActions';
 import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views/lib/registry';
@@ -494,6 +494,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     const initialFilterLocations = await listTicketFilterLocations(filterLocationsClientId)
       .then(rows => (Array.isArray(rows) ? rows : []))
       .catch(() => []);
+    const initialFilterContactGroups = await listTicketFilterContactGroups(filterLocationsClientId)
+      .then(rows => (Array.isArray(rows) ? rows : []))
+      .catch(() => []);
     const initialBoardStats = await getBoardListStats().catch(() => null);
     const initialBoardIdentities = await getBoardIdentities()
       .then(rows => (Array.isArray(rows) ? rows : []))
@@ -503,7 +506,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       .catch(() => null);
     const ticketTagPermissions = await checkTagPermissions('ticket').catch(() => null);
 
-    // Presentation gates on the `View ▾` defaults items and the row menu's
+    // Presentation gates on the view panel's defaults items and the row menu's
     // template items. One batched check instead of the two the browser made
     // (`canManageTicketViewDefaults` plus a four-action `ticket_template`
     // batch), and deliberately this check rather than a lookup in the flat
@@ -530,7 +533,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     };
 
     return (
-      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))]">
+      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] pb-page-edge">
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
           initialFormOptions={consolidatedData.options}
@@ -555,6 +558,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
           }
           initialFilterLocations={initialFilterLocations}
           initialFilterLocationsClientId={filterLocationsClientId}
+          initialFilterContactGroups={initialFilterContactGroups}
           initialBoardStats={initialBoardStats}
           initialBoardIdentities={initialBoardIdentities}
           initialCanManageViewDefaults={canManageViewDefaults}

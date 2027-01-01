@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
-import type { AmpExportResult } from './AmpExportService';
+import type { AmpExportResult } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 
 /**
  * Stream a sealed package from private temporary disk and delete it when the

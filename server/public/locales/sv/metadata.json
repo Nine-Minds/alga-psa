@@ -197,6 +197,9 @@
       "audits": {
         "title": "Inventeringar på plats",
         "detailTitle": "Inventering på plats"
+      },
+      "serviceSummary": {
+        "title": "Serviceöversikt"
       }
     }
   },
@@ -372,6 +375,9 @@
       },
       "writeOffs": {
         "title": "Nedskrivningar"
+      },
+      "value": {
+        "title": "Lagervärde"
       }
     },
     "invoices": {

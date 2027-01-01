@@ -126,7 +126,7 @@ describe('MSP create-project route', () => {
     expect(await screen.findByText('No clients found.')).toBeInTheDocument();
     expect(picker.queryAllByRole('option')).toHaveLength(0);
     fireEvent.click(document.getElementById('client-picker-trigger')!);
-    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     expect(screen.getByText('Client is required')).toBeInTheDocument();
     expect(createProject).not.toHaveBeenCalled();
@@ -137,11 +137,11 @@ describe('MSP create-project route', () => {
   it('creates a project for the selected client and returns to Projects', async () => {
     await mountPage();
     fireEvent.click(await within(openClientPicker()).findByRole('option', { name: /Allowed Client/ }));
-    fireEvent.change(screen.getByPlaceholderText('Project Name *'), { target: { value: 'Office migration' } });
+    fireEvent.change(screen.getByPlaceholderText('Project name *'), { target: { value: 'Office migration' } });
     fireEvent.change(screen.getByPlaceholderText('Description'), { target: { value: 'Move the branch office' } });
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select Status' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: /select status/i }), { key: 'Enter' });
     fireEvent.click(await screen.findByRole('option', { name: 'Planned' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith('/msp/projects'));
     expect(createProject).toHaveBeenCalledExactlyOnceWith({

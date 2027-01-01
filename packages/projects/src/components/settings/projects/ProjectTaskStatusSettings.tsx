@@ -31,6 +31,7 @@ import {
   StatusColumnsEditor,
   type DeleteStatusColumnRequest,
 } from '../../status-columns';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectTaskStatusSettingsProps {
   projectId: string;
@@ -59,8 +60,8 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function mappingName(mapping: IProjectStatusMapping): string {
-  return mapping.custom_name || mapping.status_name || mapping.name || 'Unnamed Status';
+function mappingName(mapping: IProjectStatusMapping, unnamed: string): string {
+  return mapping.custom_name || mapping.status_name || mapping.name || unnamed;
 }
 
 function omitKey<T>(source: Record<string, T>, key: string): Record<string, T> {
@@ -74,6 +75,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   ProjectTaskStatusSettingsProps
 >(function ProjectTaskStatusSettings({ projectId, initialPhaseId, onPendingChangesChange }, ref) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const unnamedStatus = t('settings.statuses.unnamed', 'Unnamed status');
   const [defaultStatuses, setDefaultStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phaseStatuses, setPhaseStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phases, setPhases] = useState<IProjectPhase[]>([]);
@@ -181,10 +183,10 @@ export const ProjectTaskStatusSettings = forwardRef<
   const items = useMemo(
     () => statuses.map((status) => ({
       id: status.project_status_mapping_id,
-      name: mappingName(status),
+      name: mappingName(status, unnamedStatus),
       isClosed: Boolean(status.is_closed),
     })),
-    [statuses]
+    [statuses, unnamedStatus]
   );
 
   const usedStatusIds = useMemo(
@@ -243,6 +245,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return false;
       }
+      invalidateReferenceList('projectsWithPhases');
       return true;
     } catch (error) {
       console.error('Failed to reorder statuses:', error);
@@ -286,6 +289,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.removed_success', 'Status removed successfully'));
       setDeleteRequest(null);
       await loadStatuses({ silent: true });
@@ -306,6 +310,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.added_success', 'Status added successfully'));
       await loadStatuses({ silent: true });
     } catch (error) {
@@ -552,7 +557,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           .filter((status) => status.project_status_mapping_id !== deleteRequest?.id)
           .map((status) => ({
             id: status.project_status_mapping_id,
-            name: mappingName(status),
+            name: mappingName(status, unnamedStatus),
             isClosed: Boolean(status.is_closed),
           }))}
         isDeleting={isMutating}
@@ -569,7 +574,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           title={t('settings.statuses.fork_title', 'Use custom status columns for this phase?')}
           message={`${t(
             'settings.statuses.fork_message',
-            'This phase will stop inheriting the project default columns. Status columns you add to Project Defaults later will not appear here until you switch the phase back.'
+            'This phase will stop inheriting the project default columns. Status columns you add to project defaults later will not appear here until you switch the phase back.'
           )} ${t('settings.statuses.pending_apply_hint', 'Nothing changes until you save.')}`}
           confirmLabel={t('settings.statuses.fork_confirm', 'Use custom statuses')}
           cancelLabel={t('common:actions.cancel')}

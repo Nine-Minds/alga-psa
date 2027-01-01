@@ -67,7 +67,7 @@ const InvoiceAnnotations: React.FC<InvoiceAnnotationsProps> = ({ invoiceId }) =>
 
   return (
     <div>
-      <h3>{t('annotations.title', { defaultValue: 'Invoice Annotations' })}</h3>
+      <h3>{t('annotations.title', { defaultValue: 'Invoice annotations' })}</h3>
       <ul>
         {annotations.map((annotation): React.JSX.Element => (
           <li
@@ -90,7 +90,7 @@ const InvoiceAnnotations: React.FC<InvoiceAnnotationsProps> = ({ invoiceId }) =>
           placeholder={t('annotations.placeholder', { defaultValue: 'Add a new annotation' })}
         />
         <button onClick={handleAddAnnotation}>
-          {t('annotations.actions.add', { defaultValue: 'Add Annotation' })}
+          {t('annotations.actions.add', { defaultValue: 'Add annotation' })}
         </button>
       </div>
     </div>

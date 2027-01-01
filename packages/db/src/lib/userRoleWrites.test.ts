@@ -158,7 +158,7 @@ function seed({
   world.roles = [
     { role_id: 'client-admin', role_name: 'Admin', client: true, msp: false },
     { role_id: 'client-user', role_name: 'User', client: true, msp: false },
-    { role_id: 'msp-admin', role_name: 'Admin', client: false, msp: true },
+    { role_id: 'msp-admin', role_name: 'Admin', client: false, msp: true, system_role_key: 'msp_admin' },
   ];
   world.contacts = [{ contact_name_id: 'contact-1', is_client_admin: isClientAdmin }];
 }

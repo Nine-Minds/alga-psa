@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-// Load during collection (see clientActions.importCsv.test.ts); vi.mock is hoisted.
+// Load during collection; vi.mock is hoisted.
 import { markClientActiveWithContacts } from './clientActions';
 
 const registerAfterCommitMock = vi.hoisted(() => vi.fn());
@@ -71,7 +71,8 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 // The real buildClientUpdatedPayload is used on purpose: the test proves what it emits for is_inactive.
-vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
+vi.mock('@alga-psa/shared/billingClients/defaultContract', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/defaultContract')>()),
   ensureDefaultContractForClientIfBillingConfigured: vi.fn(),
 }));
 vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({

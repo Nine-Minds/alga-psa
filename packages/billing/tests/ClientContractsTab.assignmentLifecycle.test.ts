@@ -18,7 +18,7 @@ const billingClientsActionsSource = readFileSync(
 
 describe('ClientContractsTab assignment lifecycle wiring', () => {
   it('T025: renders assignment-first status and template copy for client-owned contracts', () => {
-    expect(source).toContain("title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source Template' }),");
+    expect(source).toContain("title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source template' }),");
     expect(source).toContain("dataIndex: 'assignment_status'");
     expect(source).toContain("render: (value: string | null, record) => renderStatusBadge(value ?? record.status),");
     expect(source).not.toContain('updateContract(contractId, { status:');
@@ -89,7 +89,7 @@ describe('Set to Active activation wiring', () => {
 describe('ClientContractsTab column ids', () => {
   it('gives every client contract column a distinct dataIndex so Actions renders its menu', () => {
     const start = source.indexOf('const clientContractColumns');
-    const end = source.indexOf('const filteredClientContracts');
+    const end = source.indexOf('const contractsList');
     const block = source.slice(start, end);
     const dataIndexes = [...block.matchAll(/^ {6}dataIndex: '([^']+)'/gm)].map((match) => match[1]);
     expect(dataIndexes.length).toBeGreaterThan(5);

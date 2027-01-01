@@ -137,8 +137,8 @@ describe('ClientLocations quick-view authorization boundary', () => {
     expect(screen.getByLabelText('Address Line 1')).toBeDisabled();
     expect(screen.getByLabelText('City')).toBeDisabled();
     expect(document.getElementById('email-input')).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Location Name'), { target: { value: 'HQ Updated' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.change(screen.getByLabelText('Location name'), { target: { value: 'HQ Updated' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
 
     await waitFor(() => expect(updateLocation).toHaveBeenCalledWith('loc-1', { location_name: 'HQ Updated' }));
     expect(await screen.findByText('HQ Updated')).toBeTruthy();
@@ -150,8 +150,8 @@ describe('ClientLocations quick-view authorization boundary', () => {
   it('keeps required-field validation for new locations', async () => {
     const loadLocations = vi.fn(async () => []);
     render(<ClientLocations clientId="client-1" isEditing loadLocations={loadLocations} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Location' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
 
     expect(await screen.findByText('Please fill in the required fields:')).toBeTruthy();
     expect(fallbackActions.createClientLocation).not.toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe('ClientLocations quick-view authorization boundary', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
     expect(document.getElementById('email-input')).not.toBeDisabled();
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
 
     await waitFor(() => expect(updateLocation).toHaveBeenCalledWith('loc-1', { email: '' }));
   });
@@ -181,7 +181,9 @@ describe('ClientLocations quick-view authorization boundary', () => {
     const updateLocation = vi.fn(async () => undefined);
     render(<ClientLocations clientId="client-1" isEditing loadLocations={loadLocations} updateLocation={updateLocation} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    const save = screen.getByRole('button', { name: 'Save location' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
 
     await waitFor(() => expect(updateLocation).toHaveBeenCalledWith('loc-1', { country_code: 'US' }));
   });

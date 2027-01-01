@@ -4,6 +4,11 @@ import type { ClientLocationView } from '@alga-psa/types';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../actions/contactGroupActions', () => ({
+    listClientContactGroupOptions: vi.fn(async () => ({ groups: [], canManage: false })),
+    listClientContactGroups: vi.fn(async () => []),
+    getClientContactGroupOptions: vi.fn(async () => ({ boards: [], contacts: [] })),
+}));
 const actions = vi.hoisted(() => ({
   loadClient: vi.fn(async (_id?: string, _projectId?: string) => null),
   updateClient: vi.fn(async (_id: string, patch: any, _projectId?: string) => ({ client_id: _id, ...patch })),
@@ -45,6 +50,7 @@ vi.mock('@alga-psa/clients/actions/clientNameAliasActions', () => ({
 vi.mock('@alga-psa/clients/actions/inboundTicketDestinationActions', () => ({ listInboundTicketDestinationOptions: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions', () => ({
   updateClient: actions.updateClient,
+  getClientLocaleAction: vi.fn(async () => null),
   getClientLocations: (...args: any[]) => actions.getUnrestrictedLocations(...args),
   createClientLocation: vi.fn(), updateClientLocation: vi.fn(), deleteClientLocation: vi.fn(), setDefaultClientLocation: vi.fn(),
   getAllCountries: vi.fn(async () => [{ code: 'US', name: 'United States' }]),
@@ -179,7 +185,9 @@ describe('ClientQuickView project drawer workflows', () => {
         'client-1', { client_name: 'Changed name' }, 'project-1',
       ));
     }
-    fireEvent.change(picker, { target: { value: 'contact-2' } });
+    await screen.findByRole('option', { name: 'Sam Second' });
+    const currentPicker = document.getElementById('client-default-contact-select') as HTMLSelectElement;
+    fireEvent.change(currentPicker, { target: { value: 'contact-2' } });
     fireEvent.click(document.getElementById('save-client-changes-btn')!);
 
     await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith('client-1', expect.objectContaining({
@@ -312,17 +320,17 @@ describe('ClientQuickView project drawer workflows', () => {
     });
 
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
-    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    const manager = within(await screen.findByRole('region', { name: 'Manage locations' }));
     await manager.findByText(existingCount ? 'HQ' : 'No locations added yet');
-    fireEvent.click(manager.getByRole('button', { name: 'Add Location' }));
-    const name = manager.getByLabelText('Location Name');
+    fireEvent.click(manager.getByRole('button', { name: 'Add location' }));
+    const name = manager.getByLabelText('Location name');
     expect(name).toBeDisabled();
     expect(name).toHaveValue('');
     fireEvent.change(manager.getByLabelText(/Address Line 1/), { target: { value: '99 New St' } });
     fireEvent.change(manager.getByLabelText(/City/), { target: { value: 'Tacoma' } });
-    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
 
-    expect(await manager.findByText('Unnamed Location')).toBeTruthy();
+    expect(await manager.findByText('Unnamed location')).toBeTruthy();
     expect(actions.mutateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith('client-1', {
       kind: 'create', data: expect.objectContaining({
         address_line1: '99 New St', city: 'Tacoma', country_code: 'US', is_default: existingCount === 0,
@@ -331,7 +339,7 @@ describe('ClientQuickView project drawer workflows', () => {
     const [, mutation] = actions.mutateClientQuickViewLocation.mock.lastCall as unknown as [string, { data: object }];
     expect(mutation.data).not.toHaveProperty('location_name');
     expect(actions.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Location created successfully' }));
-    expect(manager.queryByRole('button', { name: 'Save Location' })).toBeNull();
+    expect(manager.queryByRole('button', { name: 'Save location' })).toBeNull();
   });
 
   it.each(['pending', 'rejected'])('retains a rejected location edit with a %s roster and refreshes a permitted retry', async (mode) => {
@@ -348,21 +356,21 @@ describe('ClientQuickView project drawer workflows', () => {
       });
 
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
-    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    const manager = within(await screen.findByRole('region', { name: 'Manage locations' }));
     fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
-    const name = manager.getByLabelText('Location Name');
+    const name = manager.getByLabelText('Location name');
     expect(name).toHaveValue('HQ');
     expect(name).toBeDisabled();
     const notes = manager.getByDisplayValue('Old notes');
     expect(notes).toBeEnabled();
     fireEvent.change(notes, { target: { value: 'New notes' } });
-    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
     expect(await manager.findByText('You do not have permission to change notes.')).toBeTruthy();
     expect(notes).toHaveValue('New notes');
     expect(stored.notes).toBe('Old notes');
     expect(actions.toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' }));
 
-    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
     await waitFor(() => expect(actions.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' })));
     expect(actions.updateClientQuickViewLocation).toHaveBeenLastCalledWith('client-1', 'location-1', { notes: 'New notes' }, 'project-1');
     expect(stored.notes).toBe('New notes');
@@ -371,7 +379,7 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(manager.getByDisplayValue('New notes')).toBeEnabled();
   });
 
-  it('retains both location drafts when Location Name becomes hidden and saves a city edit after reload', async () => {
+  it('retains both location drafts when Location name becomes hidden and saves a city edit after reload', async () => {
     actions.toast.mockClear();
     const [location] = await actions.loadClientQuickViewLocations();
     const stored = { ...location, city: 'Seattle', address_line1: '1 Main St', country_code: 'US', country_name: 'United States' };
@@ -388,9 +396,9 @@ describe('ClientQuickView project drawer workflows', () => {
 
     const drawer = <ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />;
     const view = render(drawer);
-    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    const manager = within(await screen.findByRole('region', { name: 'Manage locations' }));
     fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
-    const name = manager.getByLabelText('Location Name');
+    const name = manager.getByLabelText('Location name');
     const city = manager.getByLabelText(/City/);
     expect(name).toBeEnabled();
     expect(name).toHaveValue('HQ');
@@ -398,7 +406,7 @@ describe('ClientQuickView project drawer workflows', () => {
     hideName = true;
     fireEvent.change(name, { target: { value: 'West Office' } });
     fireEvent.change(city, { target: { value: 'Tacoma' } });
-    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
 
     expect(await manager.findByText(message)).toBeTruthy();
     expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith('client-1', 'location-1', {
@@ -413,11 +421,11 @@ describe('ClientQuickView project drawer workflows', () => {
 
     view.unmount();
     render(drawer);
-    const reloaded = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    const reloaded = within(await screen.findByRole('region', { name: 'Manage locations' }));
     fireEvent.click(await reloaded.findByRole('button', { name: 'Edit location' }));
-    expect(reloaded.getByLabelText('Location Name')).toBeDisabled();
+    expect(reloaded.getByLabelText('Location name')).toBeDisabled();
     fireEvent.change(reloaded.getByLabelText(/City/), { target: { value: 'Tacoma' } });
-    fireEvent.click(reloaded.getByRole('button', { name: 'Save Location' }));
+    fireEvent.click(reloaded.getByRole('button', { name: 'Save location' }));
     await waitFor(() => expect(actions.toast).toHaveBeenCalledWith(success));
     expect(actions.updateClientQuickViewLocation).toHaveBeenLastCalledWith('client-1', 'location-1', { city: 'Tacoma' }, 'project-1');
     expect(stored).toMatchObject({ location_name: 'HQ', city: 'Tacoma' });
@@ -440,7 +448,7 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(actions.loadClientQuickViewLocations).toHaveBeenCalledWith('client-1', 'project-1');
     expect(actions.getUnrestrictedLocations).not.toHaveBeenCalled();
     fireEvent.click(document.getElementById('locations-button')!);
-    expect(await screen.findByRole('button', { name: 'Add Location' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add location' })).toBeTruthy();
     expect(document.body.textContent).not.toContain('SECRET-EMAIL');
     expect(document.body.textContent).not.toContain('SECRET-PHONE');
     expect(document.body.textContent).not.toContain('SECRET-ADDRESS');
@@ -468,7 +476,7 @@ describe('ClientQuickView project drawer workflows', () => {
     });
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
 
-    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    const manager = within(await screen.findByRole('region', { name: 'Manage locations' }));
     await vi.waitFor(() => expect(actions.loadClientQuickViewLocationContacts).toHaveBeenCalledWith('client-1', 'project-1'));
     expect(await manager.findByText('HQ')).toBeTruthy();
     if (mode === 'authorized') {
@@ -479,8 +487,8 @@ describe('ClientQuickView project drawer workflows', () => {
     }
     fireEvent.click(manager.getByRole('button', { name: 'Edit location' }));
     expect(manager.getByLabelText(/Address Line 1/)).toBeDisabled();
-    fireEvent.change(manager.getByLabelText('Location Name'), { target: { value: 'Updated HQ' } });
-    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    fireEvent.change(manager.getByLabelText('Location name'), { target: { value: 'Updated HQ' } });
+    fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
     await waitFor(() => expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith(
       'client-1', 'location-1', { location_name: 'Updated HQ' }, 'project-1',
     ));
@@ -507,7 +515,7 @@ describe('ClientQuickView project drawer workflows', () => {
     await act(async () => finishFirstRoster({
       'location-1': [{ contact_name_id: 'contact-1', full_name: 'First client contact', is_primary: true }],
     }));
-    const manager = within(screen.getByRole('region', { name: 'Manage Locations' }));
+    const manager = within(screen.getByRole('region', { name: 'Manage locations' }));
     expect(manager.getByText('HQ')).toBeTruthy();
     expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
   });
@@ -522,7 +530,7 @@ describe('ClientQuickView project drawer workflows', () => {
 
     await waitFor(() => expect(actions.loadClientQuickViewLocations).toHaveBeenCalledWith('client-1', 'project-1'));
     expect(document.getElementById('locations-button')).toBeDisabled();
-    expect(screen.queryByRole('region', { name: 'Manage Locations' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Manage locations' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit location' })).toBeNull();
     expect(screen.queryByText('HQ')).toBeNull();
     expect(actions.updateClientQuickViewLocation).not.toHaveBeenCalled();
@@ -661,9 +669,9 @@ describe('ClientQuickView project drawer workflows', () => {
       client_id: 'client-1', client_name: 'Acme', properties: {}, entra_tenant_id: 'entra-tenant-1', tax_id_number: null,
     } as any);
 
-    await screen.findByRole('button', { name: 'Sync Entra Now' });
+    await screen.findByRole('button', { name: 'Sync Entra now' });
     actions.loadClient.mockRejectedValueOnce(new Error('Permission denied: Cannot read project client'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Entra Now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Entra now' }));
     await waitFor(() => expect(actions.startEntraSync).toHaveBeenCalled());
     await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-1', 'project-1'), { timeout: 6000 });
     expect(await screen.findByRole('alert')).toBeTruthy();

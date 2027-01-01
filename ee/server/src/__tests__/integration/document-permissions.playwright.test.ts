@@ -114,7 +114,7 @@ test.describe('Document permissions', () => {
     // Handle folder selector modal if it appears
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
 
@@ -126,7 +126,7 @@ test.describe('Document permissions', () => {
     }
 
     // Wait for upload to complete - look for upload label to disappear
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {
       console.log('[Permission Test] Upload label still visible, continuing...');
     });
@@ -336,7 +336,7 @@ test.describe('Document permissions', () => {
 
     // Verify the page content loaded - check for documents-specific elements
     // Look for the "Show All Documents" button which is unique to the documents page
-    const showAllButton = page.getByRole('button', { name: /Show All Documents/i });
+    const showAllButton = page.getByRole('button', { name: /Show all documents/i });
     await expect(showAllButton).toBeVisible({ timeout: 10_000 });
 
     // The test verifies permission isolation - documents are visible

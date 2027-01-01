@@ -15,7 +15,13 @@ export function isResourceHidden(redactions: readonly string[], resources: reado
   });
 }
 
-export function isReadFieldHidden(redactions: readonly string[], names: readonly string[], includeDescendants = true): boolean {
+export function isReadFieldHidden(
+  redactions: readonly string[],
+  names: readonly string[],
+  options: boolean | { includeAncestors?: boolean } = true,
+): boolean {
+  const includeDescendants = typeof options === 'boolean' ? options : options.includeAncestors !== false;
+  const matchTrailingWildcard = options === false;
   const overlaps = (pattern: string, source: string): boolean => {
     const segments = pattern.split('.');
     const sourceSegments = source.split('.');
@@ -24,7 +30,7 @@ export function isReadFieldHidden(redactions: readonly string[], names: readonly
     let next = Array<boolean>(sourceSegments.length + 1).fill(true);
     for (let i = segments.length - 1; i >= 0; i--) {
       const current = Array<boolean>(sourceSegments.length + 1).fill(false);
-      current[sourceSegments.length] = !includeDescendants && segments[i] === '*' && next[sourceSegments.length];
+      current[sourceSegments.length] = matchTrailingWildcard && segments[i] === '*' && next[sourceSegments.length];
       for (let j = sourceSegments.length - 1; j >= 0; j--) {
         current[j] = segments[i] === '*'
           ? next[j] || current[j + 1]

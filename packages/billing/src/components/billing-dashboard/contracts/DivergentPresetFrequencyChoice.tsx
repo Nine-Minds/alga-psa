@@ -70,7 +70,7 @@ export function DivergentPresetFrequencyChoice({
   if (entries.length === 0) return null;
 
   return (
-    <div className="space-y-3" data-automation-id="divergent-preset-frequency-choice">
+    <div className="space-y-block" data-automation-id="divergent-preset-frequency-choice">
       {entries.map(({ preset, intent }) => {
         const presetId = preset.preset_id;
         const baseRate = presetRate(presetSelection, presetId);
@@ -88,7 +88,7 @@ export function DivergentPresetFrequencyChoice({
         return (
           <div
             key={presetId}
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
+            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
             data-automation-id={`divergent-preset-choice-${presetId}`}
           >
             <p className="text-sm font-medium">{preset.preset_name}</p>
@@ -108,7 +108,7 @@ export function DivergentPresetFrequencyChoice({
                     {service.service_name}: {money(Number(presetSelection.buildPresetOverrides(presetId)?.services?.[service.service_id]?.custom_rate
                       ?? service.custom_rate ?? service.default_rate ?? 0), currencyCode)}
                     {' — '}{preset.contract_line_type === 'Hourly'
-                      ? t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })
+                      ? t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })
                       : t('addLines.usageConfig.ratePerUnit', { defaultValue: 'Rate (per unit)' })}
                   </li>
                 ))}

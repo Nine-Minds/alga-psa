@@ -82,15 +82,11 @@ describe('calculateProjectCompletion authorization', () => {
   ])('omits budget and derived metrics for redaction %s', async (redaction) => {
     state.decision = { allowed: true, governed: false, redactedFields: [redaction] };
     const result = await calculateProjectCompletion('p1');
-    expect(state.queriedTables).toEqual(['project_tasks', 'time_entries']);
+    expect(state.queriedTables).toEqual(['project_tasks']);
     expect(JSON.parse(JSON.stringify(result))).toEqual({
       taskCompletionPercentage: 50,
-      hoursCompletionPercentage: null,
       totalTasks: 2,
       completedTasks: 1,
-      budgetedHours: null,
-      spentHours: 1,
-      remainingHours: null,
     });
   });
 

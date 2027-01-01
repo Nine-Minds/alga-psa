@@ -13,13 +13,13 @@ const { openDrawer, replaceDrawer, getInteractionById } = vi.hoisted(() => ({
 vi.mock('@alga-psa/ui', () => ({ useDrawer: () => ({ openDrawer, replaceDrawer }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, opts: any) => opts?.defaultValue ?? _key }) }));
 vi.mock('@alga-psa/opportunities/actions', () => ({ getOpportunity: vi.fn(async () => ({ opportunity_id: 'opp-1' })) }));
-vi.mock('@alga-psa/opportunities/components', () => ({
-  OpportunityDetailHost: ({ onOpenInteraction: open }: any) => (
+vi.mock('../lazyClients', () => ({
+  LazyOpportunityDetailHost: ({ onOpenInteraction: open }: any) => (
     <button onClick={() => open('interaction-1')}>Open citation</button>
   ),
+  LazyInteractionDetails: ({ interaction }: any) => <div>Details: {interaction.name}</div>,
 }));
 vi.mock('@alga-psa/clients/actions/interactionActions', () => ({ getInteractionById }));
-vi.mock('@alga-psa/clients/components/interactions/InteractionDetails', () => ({ default: ({ interaction }: any) => <div>Details: {interaction.name}</div> }));
 
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
 

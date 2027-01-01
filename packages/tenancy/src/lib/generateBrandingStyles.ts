@@ -1,18 +1,28 @@
 import type { TenantBranding } from '@alga-psa/tenancy/actions';
 
 /**
- * Keep Community branding limited to portal branding controls. Recompute the
- * cached CSS so a previously stored Enterprise-only `portalFollowsTheme` value
- * cannot keep affecting a CE tenant after an edition change. The wide wordmark
- * and the custom favicon are Enterprise-only too, so they are dropped rather
- * than left to paint a CE install after a downgrade.
+ * Keep Community branding limited to portal branding controls. The wide
+ * wordmark and the custom favicon are Enterprise-only too, so they are dropped
+ * rather than left to paint a CE install after a downgrade, and a stored
+ * Enterprise-only `portalFollowsTheme` value cannot keep affecting a CE tenant.
+ *
+ * The cached CSS is always rebuilt from the stored colors (both editions), so
+ * a palette saved by an older build picks up new generated variables (such as
+ * the info alert fill) without the tenant re-saving their branding.
  */
 export function scopeBrandingToEdition(
   branding: TenantBranding | null,
   enterprise: boolean,
 ): TenantBranding | null {
-  if (!branding || enterprise) {
+  if (!branding) {
     return branding;
+  }
+
+  if (enterprise) {
+    return {
+      ...branding,
+      computedStyles: generateBrandingStyles(branding),
+    };
   }
 
   const scopedBranding: TenantBranding = {
@@ -261,11 +271,13 @@ export function generateBrandingStyles(
 
   const rootBody = [
     primaryShades ? paletteVars('primary', primaryShades) : '',
+    primaryShades ? `\n      --color-alert-info-bg: ${primaryShades[50]} !important;` : '',
     secondaryShades ? paletteVars('secondary', secondaryShades) : '',
   ].filter(Boolean).join('\n');
 
   const darkBody = [
     primaryDarkShades ? paletteVars('primary', primaryDarkShades) : '',
+    primaryDarkShades ? `\n      --color-alert-info-bg: ${primaryDarkShades[50]} !important;` : '',
     secondaryDarkShades ? paletteVars('secondary', secondaryDarkShades) : '',
   ].filter(Boolean).join('\n');
 

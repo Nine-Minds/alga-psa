@@ -26,7 +26,7 @@ describe('decision-aware project list projection', () => {
     expect(loadMasked).toHaveBeenCalledTimes(2);
     expect(loadMasked).toHaveBeenCalledWith(['p1'], ['description']);
     expect(loadMasked).toHaveBeenCalledWith(['p2'], ['client_name']);
-    expect(result.find((project) => project.project_id === 'p2')?.client_name).toBeNull();
+    expect(result.find((project) => project.project_id === 'p2')?.client_name).toBeUndefined();
   });
 
   it('unions caller redactions with kernel decisions and uses only a masked projection', async () => {
@@ -41,7 +41,7 @@ describe('decision-aware project list projection', () => {
     });
     expect(loadUnmasked).not.toHaveBeenCalled();
     expect(loadMasked).toHaveBeenCalledWith(['p1'], ['client_name', 'description']);
-    expect(result[0].client_name).toBeNull();
+    expect(result[0].client_name).toBeUndefined();
   });
 });
 

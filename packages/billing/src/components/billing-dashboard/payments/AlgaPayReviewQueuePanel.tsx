@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { AlgapayDiscrepancyConflictKind } from '@alga-psa/db';
 import { resolveAlgaPayReviewDiscrepancyAction } from '../../../actions/algapayOperationsActions';
@@ -18,6 +18,9 @@ import {
   isAlgaPayActionFailure,
   resolveAlgaPayActionError,
 } from './algaPayFormatting';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export interface AlgaPayReviewQueuePanelProps {
   items: AlgaPayReviewDiscrepancyView[];
@@ -43,28 +46,61 @@ function conflictKindVariant(kind: AlgapayDiscrepancyConflictKind): BadgeVariant
   }
 }
 
-function conflictKindLabel(kind: AlgapayDiscrepancyConflictKind): string {
+function conflictKindLabel(kind: AlgapayDiscrepancyConflictKind, t: TFunction): string {
   switch (kind) {
     case 'currency':
-      return 'Currency mismatch';
+      return t('payments.reviewQueue.kinds.currency', { defaultValue: 'Currency mismatch' });
     case 'identity':
-      return 'Identity mismatch';
+      return t('payments.reviewQueue.kinds.identity', { defaultValue: 'Identity mismatch' });
     case 'balance':
-      return 'Balance conflict';
+      return t('payments.reviewQueue.kinds.balance', { defaultValue: 'Balance conflict' });
     case 'overpayment':
-      return 'Overpayment';
+      return t('payments.reviewQueue.kinds.overpayment', { defaultValue: 'Overpayment' });
     case 'non_payable_invoice':
-      return 'Non-payable invoice';
+      return t('payments.reviewQueue.kinds.non_payable_invoice', { defaultValue: 'Non-payable invoice' });
     case 'reversal_mismatch':
-      return 'Reversal mismatch';
+      return t('payments.reviewQueue.kinds.reversal_mismatch', { defaultValue: 'Reversal mismatch' });
     case 'payout_failed':
-      return 'Payout failed';
+      return t('payments.reviewQueue.kinds.payout_failed', { defaultValue: 'Payout failed' });
     case 'dispute_opened':
-      return 'Dispute opened';
+      return t('payments.reviewQueue.kinds.dispute_opened', { defaultValue: 'Dispute opened' });
     default:
-      return 'Other conflict';
+      return t('payments.reviewQueue.kinds.other', { defaultValue: 'Other conflict' });
   }
 }
+
+function historyActionLabel(action: string, t: TFunction): string {
+  switch (action) {
+    case 'detected':
+      return t('payments.reviewQueue.actions.detected', { defaultValue: 'Detected' });
+    case 'staff_resolved':
+      return t('payments.reviewQueue.actions.staffResolved', { defaultValue: 'Resolved by staff' });
+    case 'dispute_opened':
+      return t('payments.reviewQueue.actions.disputeOpened', { defaultValue: 'Dispute opened' });
+    case 'dispute_won':
+      return t('payments.reviewQueue.actions.disputeWon', { defaultValue: 'Dispute won' });
+    case 'dispute_lost':
+      return t('payments.reviewQueue.actions.disputeLost', { defaultValue: 'Dispute lost' });
+    case 'payout_failed':
+      return t('payments.reviewQueue.actions.payoutFailed', { defaultValue: 'Payout failed' });
+    case 'payout_paid':
+      return t('payments.reviewQueue.actions.payoutPaid', { defaultValue: 'Payout paid' });
+    default:
+      return action.replace(/_/g, ' ');
+  }
+}
+
+const CONFLICT_KINDS: AlgapayDiscrepancyConflictKind[] = [
+  'currency',
+  'identity',
+  'balance',
+  'overpayment',
+  'non_payable_invoice',
+  'reversal_mismatch',
+  'payout_failed',
+  'dispute_opened',
+  'other',
+];
 
 export function AlgaPayReviewQueuePanel({
   items,
@@ -73,8 +109,6 @@ export function AlgaPayReviewQueuePanel({
   onResolved,
 }: AlgaPayReviewQueuePanelProps): React.JSX.Element {
   const { t } = useTranslation('msp/billing');
-  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved' | 'all'>('open');
-  const [kindFilter, setKindFilter] = useState<'all' | AlgapayDiscrepancyConflictKind>('all');
   const [resolveTarget, setResolveTarget] = useState<AlgaPayReviewDiscrepancyView | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -85,15 +119,34 @@ export function AlgaPayReviewQueuePanel({
   const openCount = useMemo(() => items.filter((i) => i.status === 'open').length, [items]);
   const resolvedCount = useMemo(() => items.filter((i) => i.status === 'resolved').length, [items]);
 
-  const filtered = useMemo(
-    () =>
-      items.filter((item) => {
-        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-        if (kindFilter !== 'all' && item.conflictKind !== kindFilter) return false;
-        return true;
+  const list = useListController({
+    id: 'algapay-review',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('payments.collections.columns.status', { defaultValue: 'Status' }),
+        defaultValue: 'open',
+        options: [
+          { value: 'open', label: `${t('payments.reviewQueue.filters.open', { defaultValue: 'Open' })} (${openCount})` },
+          { value: 'resolved', label: `${t('payments.reviewQueue.filters.resolved', { defaultValue: 'Resolved' })} (${resolvedCount})` },
+          { value: 'all', label: `${t('payments.reviewQueue.filters.all', { defaultValue: 'All' })} (${items.length})` },
+        ],
       }),
-    [items, statusFilter, kindFilter],
-  );
+      selectFilter({
+        key: 'kind',
+        name: t('payments.reviewQueue.filters.kind', { defaultValue: 'Conflict type' }),
+        all: 'all' as const,
+        options: [
+          { value: 'all' as const, label: t('payments.reviewQueue.kinds.all', { defaultValue: 'All conflict types' }) },
+          ...CONFLICT_KINDS.map((kind) => ({ value: kind, label: conflictKindLabel(kind, t) })),
+        ],
+      }),
+    ],
+    rows: items,
+    match: (item, { values }) =>
+      (values.status === 'all' || item.status === values.status) && (values.kind === 'all' || item.conflictKind === values.kind),
+    address: { prefix: 'review.' },
+  });
 
   const handleConfirmResolve = async () => {
     if (!resolveTarget || !resolutionNote.trim()) return;
@@ -143,7 +196,7 @@ export function AlgaPayReviewQueuePanel({
   };
 
   return (
-    <div id="algapay-review-queue-panel" className="space-y-4">
+    <div id="algapay-review-queue-panel" className="space-y-block">
       {feedback ? (
         <Alert
           id="algapay-review-queue-feedback-alert"
@@ -154,8 +207,8 @@ export function AlgaPayReviewQueuePanel({
       ) : null}
 
       <Card id="algapay-review-queue-card">
-        <CardHeader className="p-4 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('payments.reviewQueue.title', { defaultValue: 'Manual review queue' })}
@@ -169,82 +222,31 @@ export function AlgaPayReviewQueuePanel({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Review queue status filters">
-              <Button
-                id="algapay-review-filter-open"
-                type="button"
-                size="sm"
-                variant={statusFilter === 'open' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('open')}
-              >
-                {t('payments.reviewQueue.filters.open', { defaultValue: 'Open' })} ({openCount})
-              </Button>
-              <Button
-                id="algapay-review-filter-resolved"
-                type="button"
-                size="sm"
-                variant={statusFilter === 'resolved' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('resolved')}
-              >
-                {t('payments.reviewQueue.filters.resolved', { defaultValue: 'Resolved' })} ({resolvedCount})
-              </Button>
-              <Button
-                id="algapay-review-filter-all"
-                type="button"
-                size="sm"
-                variant={statusFilter === 'all' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('all')}
-              >
-                {t('payments.reviewQueue.filters.all', { defaultValue: 'All' })} ({items.length})
-              </Button>
-            </div>
-
-            <div className="w-56">
-              <CustomSelect
-                id="algapay-review-kind-select"
-                size="sm"
-                value={kindFilter}
-                onValueChange={(val) => setKindFilter(val as 'all' | AlgapayDiscrepancyConflictKind)}
-                options={[
-                  { value: 'all', label: t('payments.reviewQueue.kinds.all', { defaultValue: 'All conflict types' }) },
-                  { value: 'currency', label: 'Currency mismatch' },
-                  { value: 'identity', label: 'Identity mismatch' },
-                  { value: 'balance', label: 'Balance conflict' },
-                  { value: 'overpayment', label: 'Overpayment' },
-                  { value: 'non_payable_invoice', label: 'Non-payable invoice' },
-                  { value: 'reversal_mismatch', label: 'Reversal mismatch' },
-                  { value: 'payout_failed', label: 'Payout failed' },
-                  { value: 'dispute_opened', label: 'Dispute opened' },
-                  { value: 'other', label: 'Other conflict' },
-                ]}
-              />
-            </div>
-          </div>
+          <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
 
-        <CardContent className="space-y-3 p-4 pt-0">
-          {filtered.length === 0 ? (
+        <CardContent className="space-y-block pt-0">
+          {list.rows.length === 0 ? (
             <div
               id="algapay-review-queue-empty"
-              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-6 text-center text-xs text-[rgb(var(--color-text-500))]"
+              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-empty text-center text-xs text-[rgb(var(--color-text-500))]"
             >
               {t('payments.reviewQueue.empty', {
                 defaultValue: 'No reconciliation conflicts match the selected filters.',
               })}
             </div>
           ) : (
-            filtered.map((item, idx) => (
+            list.rows.map((item, idx) => (
               <div
                 key={item.discrepancyId}
                 id={`algapay-review-item-${idx}`}
-                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3.5"
+                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
+                <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                  <div className="space-y-fact">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={conflictKindVariant(item.conflictKind)} size="sm">
-                        {conflictKindLabel(item.conflictKind)}
+                        {conflictKindLabel(item.conflictKind, t)}
                       </Badge>
                       <Badge
                         variant={item.status === 'open' ? 'warning' : 'success'}
@@ -292,7 +294,7 @@ export function AlgaPayReviewQueuePanel({
                   const expectedCurrency = item.expectedCurrency ?? item.actualCurrency;
                   const actualCurrency = item.actualCurrency ?? item.expectedCurrency;
                   return (
-                    <div className="flex flex-wrap gap-4 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
+                    <div className="flex flex-wrap gap-block rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
                       <span>
                         {t('payments.reviewQueue.expected', { defaultValue: 'Expected:' })}{' '}
                         <strong>
@@ -318,7 +320,7 @@ export function AlgaPayReviewQueuePanel({
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                       {t('payments.reviewQueue.historyTitle', { defaultValue: 'Resolution history' })}
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-fact">
                       {item.history.map((entry, hIdx) => (
                         <li
                           key={`${entry.at}:${hIdx}`}
@@ -327,7 +329,7 @@ export function AlgaPayReviewQueuePanel({
                           <span className="font-medium text-[rgb(var(--color-text-800))]">
                             {entry.actorName}
                           </span>{' '}
-                          ({entry.action.replace(/_/g, ' ')}) ·{' '}
+                          ({historyActionLabel(entry.action, t)}) ·{' '}
                           {formatAlgaPayTimestamp(entry.at, locale) ?? entry.at} — {entry.note}
                         </li>
                       ))}
@@ -352,7 +354,7 @@ export function AlgaPayReviewQueuePanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-review-resolve-cancel"
               type="button"
@@ -369,17 +371,17 @@ export function AlgaPayReviewQueuePanel({
               onClick={() => void handleConfirmResolve()}
             >
               {submitting
-                ? t('payments.reviewQueue.resolving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('payments.reviewQueue.confirmResolve', { defaultValue: 'Mark resolved' })}
             </Button>
           </div>
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             {resolveTarget ? (
               <p className="text-xs text-[rgb(var(--color-text-700))]">
-                <strong>{conflictKindLabel(resolveTarget.conflictKind)}</strong>
+                <strong>{conflictKindLabel(resolveTarget.conflictKind, t)}</strong>
                 {resolveTarget.invoiceNumber ? ` · ${resolveTarget.invoiceNumber}` : ''}
                 {resolveTarget.clientName ? ` (${resolveTarget.clientName})` : ''}
               </p>

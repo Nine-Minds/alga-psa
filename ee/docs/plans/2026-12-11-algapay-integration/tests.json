@@ -90,6 +90,6 @@
       "F014"
     ],
     "description": "Run the connected sandbox journey on Pro and Essentials. Stop new delegation, drain pending results, maintain previously direct Stripe and offline invoicing, and verify CE runs with no EE runtime dependency.",
-    "implemented": false
+    "implemented": true
   }
 ]

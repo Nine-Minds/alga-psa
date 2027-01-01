@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Demandes de service",
-    "description": "Gérez les définitions de demandes de service en brouillon, publiées et archivées.",
-    "showArchived": "Afficher les archivées",
     "showArchivedWithCount": "Afficher les archivées ({{count}})",
-    "createBlank": "Créer un modèle vierge",
+    "createBlank": "Nouvelle demande de service",
     "startFromExample": "Commencer à partir d'un exemple",
     "loading": "Chargement des demandes de service…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Retour aux demandes de service",
     "loading": "Chargement de l'éditeur de définition…",
     "notFound": "Définition de demande de service introuvable.",
     "currentState": "État actuel : {{state}}",
@@ -172,7 +169,7 @@
         "urgencyPlaceholder": "Sélectionner une urgence",
         "priorityCalculated": "Priorité (calculée)",
         "selectImpactAndUrgency": "Sélectionner l'impact et l'urgence",
-        "priorityFormula": "{{label}} (Impact {{impact}} x Urgence {{urgency}})",
+        "priorityFormula": "{{label}} (impact {{impact}} x urgence {{urgency}})",
         "ticketSubject": "Objet du ticket",
         "ticketSubjectHelp": "Les réponses sont insérées lors de l'envoi de la demande. Laissez vide pour utiliser la première réponse.",
         "insertField": "Insérer un champ",
@@ -275,10 +272,10 @@
           "noClients": "Aucun client sélectionné pour l'instant.",
           "selectedClients": "Clients sélectionnés",
           "removeClient": "Retirer {{name}}",
-          "groupsOf": "Groupes d'utilisateurs de {{name}}",
+          "groupsOf": "Groupes de contacts de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Chargement des groupes...",
-          "noGroups": "Ce client n'a aucun groupe d'utilisateurs.",
+          "noGroups": "Ce client n'a aucun groupe de contacts.",
           "groupsHelp": "Chaque client correspond soit à tous ses utilisateurs, soit uniquement aux membres des groupes sélectionnés. Un groupe n'accorde l'accès qu'aux membres de son propre client. Un client ne peut pas être réglé sur tous les utilisateurs et avoir aussi des groupes sélectionnés.",
           "emptyWarning": "Personne ne peut voir ce formulaire avant l’ajout d’un public.",
           "save": "Enregistrer l'audience",
@@ -293,18 +290,18 @@
         "visibilityProvider": "Fournisseur de visibilité"
       },
       "itilImpact": {
-        "1": "1 - Élevé (Fonction critique de l'entreprise affectée)",
-        "2": "2 - Moyen-Élevé (Fonction importante affectée)",
-        "3": "3 - Moyen (Fonction mineure affectée)",
-        "4": "4 - Moyen-Faible (Impact minimal)",
-        "5": "5 - Faible (Aucun impact sur l'entreprise)"
+        "1": "1 - Élevé (fonction critique de l'entreprise affectée)",
+        "2": "2 - Moyen-élevé (fonction importante affectée)",
+        "3": "3 - Moyen (fonction mineure affectée)",
+        "4": "4 - Moyen-faible (impact minimal)",
+        "5": "5 - Faible (aucun impact sur l'entreprise)"
       },
       "itilUrgency": {
-        "1": "1 - Élevée (Le travail ne peut pas continuer)",
-        "2": "2 - Moyenne-Élevée (Travail gravement entravé)",
-        "3": "3 - Moyenne (Travail poursuivi avec des limitations)",
-        "4": "4 - Moyenne-Faible (Désagrément mineur)",
-        "5": "5 - Faible (Travail poursuivi normalement)"
+        "1": "1 - Élevée (le travail ne peut pas continuer)",
+        "2": "2 - Moyenne-élevée (travail gravement entravé)",
+        "3": "3 - Moyenne (travail poursuivi avec des limitations)",
+        "4": "4 - Moyenne-faible (désagrément mineur)",
+        "5": "5 - Faible (travail poursuivi normalement)"
       }
     },
     "publishSection": {
@@ -1023,6 +1020,10 @@
     "noAccess": {
       "title": "Vous ne pouvez pas soumettre de demandes de service",
       "description": "Soumettre une demande pour un contact client nécessite l'autorisation de créer des tickets et de consulter les clients et les contacts. Demandez à un administrateur de vous accorder l'accès."
-    }
+    },
+    "failedTitle": "Demande enregistrée, mais le traitement a échoué",
+    "failedBody": "La demande a été enregistrée, mais son traitement a échoué. Consultez les détails de soumission de la demande pour connaître la raison.",
+    "pendingTitle": "Demande enregistrée",
+    "pendingBody": "La demande a été enregistrée et est encore en cours de traitement."
   }
 }

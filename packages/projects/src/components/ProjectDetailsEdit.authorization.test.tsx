@@ -78,9 +78,9 @@ it('keeps a masked client out of the editor and submits only the changed status'
   expect(state.searchClients).not.toHaveBeenCalled();
   await screen.findByRole('option', { name: 'Ready' });
   await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Select Status' }), { target: { value: 'ready' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Select status' }), { target: { value: 'ready' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and close' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(saved));
   expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { status: 'ready' }, undefined);
   view.rerender(<ProjectDetailsEdit initialProject={saved} {...props} />);
@@ -90,7 +90,7 @@ it('keeps a masked client out of the editor and submits only the changed status'
 it('keeps the authorized client picker and ordinary title editing', async () => {
   state.editAccess.mockResolvedValue({ restrictedFields: [] });
   state.searchClients.mockResolvedValue({ clients, total: 1 });
-  const visible = { ...hiddenProject, client_id: clients[0].client_id, client_name: clients[0].client_name };
+  const visible = { ...hiddenProject, contact_name_id: null, client_id: clients[0].client_id, client_name: clients[0].client_name };
   state.update.mockResolvedValue({ ...visible, project_name: 'Renamed' });
   render(<ProjectDetailsEdit initialProject={visible} onSave={vi.fn()} onCancel={vi.fn()} />);
   expect(await screen.findByText(clients[0].client_name)).toBeTruthy();
@@ -98,9 +98,9 @@ it('keeps the authorized client picker and ordinary title editing', async () => 
   expect(await screen.findByRole('option', { name: 'Ready' })).toBeTruthy();
   await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(false));
   fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New description' } });
-  fireEvent.change(screen.getByLabelText('Project Name *'), { target: { value: 'Renamed' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+  fireEvent.change(screen.getByLabelText('Project name *'), { target: { value: 'Renamed' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and close' }));
   await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed', description: 'New description' }, undefined));
 });
 
@@ -124,7 +124,7 @@ it('searches and pages through the authorized client picker with a linked client
   });
 
   render(<ProjectDetailsEdit
-    initialProject={{ ...hiddenProject, client_id: linked.client_id, client_name: linked.client_name }}
+    initialProject={{ ...hiddenProject, contact_name_id: null, client_id: linked.client_id, client_name: linked.client_name }}
     onSave={vi.fn()} onCancel={vi.fn()}
   />);
   await screen.findByText(linked.client_name);
@@ -154,8 +154,8 @@ it('keeps the editor open and reports a stale field restriction after save', asy
   const description = screen.getByLabelText('Description') as HTMLTextAreaElement;
   await waitFor(() => expect(description.disabled).toBe(false));
   fireEvent.change(description, { target: { value: 'Stale edit' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and close' }));
 
   await waitFor(() => expect(state.error).toHaveBeenCalledWith(message));
   expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { description: 'Stale edit' }, undefined);

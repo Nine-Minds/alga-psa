@@ -71,7 +71,7 @@ function HintBody({
   return (
     <Alert variant="info" id={id}>
       <AlertDescription>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
           <p className="text-sm">
             {t('arrearsFirstInvoiceHint.message', {
               invoiceDate: formatYmd(hint.invoiceDate),
@@ -79,7 +79,7 @@ function HintBody({
               periodEnd: formatYmd(hint.periodEndInclusive),
               advanceInvoiceDate: formatYmd(hint.advanceInvoiceDate),
               defaultValue:
-                'First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In Advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.',
+                'First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.',
             })}
           </p>
           {onBillInAdvance && (

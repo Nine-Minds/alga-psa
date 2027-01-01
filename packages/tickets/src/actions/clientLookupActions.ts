@@ -33,6 +33,10 @@ import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/aut
 import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
 import { isClientLocationFieldHidden, isClientLocationResourceHidden, isClientQuickViewFieldHidden, isClientQuickViewPropertiesHidden, isContactIdentityHidden, isClientPropertyObject, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
 import { projectTicketClientOption } from '../lib/ticketClientOptions';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { countGroupMembersWithoutBoard } from '@alga-psa/authorization/portal/visibility.server';
+import { countMembersForGroups } from '@alga-psa/shared/models/contactGroupMembership';
+import { countMailableMembersForGroups } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 
 // LEVERAGE: pattern client-scope-per-action — every action here (and the twins in @alga-psa/clients) opens one
 // scope per call, narrows, and turns "out of scope" into its own not-found shape; a lookup layer that took the
@@ -328,6 +332,87 @@ export const listTicketFilterLocations = withAuth(async (
   });
 });
 
+export interface TicketContactGroupOption {
+  group_id: string;
+  name: string;
+  member_count: number;
+  /** Members a ticket email reaches: active, with an email address. */
+  mailable_count: number;
+  /** Members with an active portal login who cannot see the ticket's board there; 0 with no board. */
+  portal_blocked_count: number;
+  /** The group new tickets of this client start with. */
+  is_client_default: boolean;
+}
+
+/** The client's contact groups, for the ticket's contact group picker. */
+export const listTicketContactGroupOptions = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  boardId?: string | null,
+): Promise<TicketContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+
+  // Co-managed client technicians don't choose groups; an out-of-scope client reads as having none.
+  if (await isResolverGovernedUser(knex, { tenant, user })) return [];
+  if (!(await (await scopeFor(knex, tenant, user)).permits('client', clientId))) return [];
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const groups: Array<{ group_id: string; name: string; is_client_default: boolean }> = await tenantDb(trx, tenant)
+      .table('client_portal_visibility_groups')
+      .where({ client_id: clientId })
+      .orderBy('name', 'asc')
+      .select('group_id', 'name', 'is_client_default');
+    const groupIds = groups.map((group) => group.group_id);
+    const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
+    const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
+    const blocked = boardId
+      ? await countGroupMembersWithoutBoard(trx, tenant, { clientId, groupIds, boardId })
+      : new Map<string, number>();
+    return groups.map((group) => ({
+      group_id: group.group_id,
+      name: group.name,
+      member_count: members.get(group.group_id) ?? 0,
+      mailable_count: mailable.get(group.group_id) ?? 0,
+      portal_blocked_count: blocked.get(group.group_id) ?? 0,
+      is_client_default: group.is_client_default,
+    }));
+  });
+});
+
+export interface TicketFilterContactGroupOption {
+  group_id: string;
+  name: string;
+  client_id: string;
+  /** Null when the list is narrowed to one client, where every row would carry the same name. */
+  client_name: string | null;
+}
+
+/** The options behind the Contact group `where` filter: one client's groups, or every group in scope. */
+export const listTicketFilterContactGroups = withAuth(async (
+  user,
+  { tenant },
+  clientId?: string | null,
+): Promise<TicketFilterContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const db = tenantDb(trx, tenant);
+    const query = db.table('client_portal_visibility_groups as g');
+    db.tenantJoin(query, 'clients as c', 'c.client_id', 'g.client_id');
+    narrowing.apply(query);
+    if (clientId) query.where('g.client_id', clientId);
+
+    const rows: Array<Omit<TicketFilterContactGroupOption, 'client_name'> & { client_name: string }> = await query
+      .select('g.group_id', 'g.name', 'g.client_id', 'c.client_name')
+      .orderBy([{ column: 'c.client_name', order: 'asc' }, { column: 'g.name', order: 'asc' }]);
+    return rows.map((row) => ({ ...row, client_name: clientId ? null : row.client_name }));
+  });
+});
+
 /**
  * Paged/searchable client lookup for the ticket surfaces' async client picker.
  *
@@ -341,23 +426,35 @@ export const searchClientsForPicker = withAuth(async (
   { tenant },
   params: SearchClientsForPickerParams = {}
 ): Promise<TaggedSearchClientsForPickerResult> => {
-  await assertInternalReadAccess(user, 'client');
+  const { billingVisible } = await assertInternalClientRowAccess(user);
   const { knex } = await createTenantKnex();
 
   // Resolved before the picker opens its own transaction; the predicate is applied inside its query.
   const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
   const redactionsById = new Map<string, string[]>();
+  const isLookup = Boolean(params.ids?.length);
   const { clients, total } = await searchClientsForPickerModel(knex, tenant, user, params, {
     narrowQuery: (query) => { narrowing.apply(query); },
     includeLogos: false,
-    filterClientIds: async (ids, trx) => {
+    includeNameMatches: true,
+    filterClientIds: async (ids, trx, nameMatches) => {
       const decide = await createClientAccessDecider(trx, tenant, user);
       const allowed = new Set<string>();
       // Bound concurrent decisions while evaluating the full matching set.
       for (let offset = 0; offset < ids.length; offset += 100) {
         await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
           const decision = await decide({ client_id });
-          if (!decision.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return;
+          const hidden = (field: string) => isClientQuickViewFieldHidden(decision.redactedFields, field);
+          if (!decision.allowed || hidden('client_id')) return;
+          // The full search index includes billing and location data. A restricted match
+          // must be independently supported by the visible picker label.
+          if (nameMatches && (!billingVisible || decision.redactedFields.length > 0)
+            && (!nameMatches.has(client_id) || hidden('client_name'))) return;
+          if (!isLookup && (
+            (params.status !== 'all' && hidden('is_inactive'))
+            || (params.clientType && params.clientType !== 'all' && hidden('client_type'))
+            || (params.tags?.length && (hidden('tags') || hidden('displayTags')))
+          )) return;
           allowed.add(client_id);
           redactionsById.set(client_id, decision.redactedFields);
         }));
@@ -369,7 +466,8 @@ export const searchClientsForPicker = withAuth(async (
     const redactedFields = redactionsById.get(client.client_id);
     return redactedFields ? [{ client, redactedFields }] : [];
   });
-  const tagEligible = allowedClients.filter(({ redactedFields }) => !isClientQuickViewFieldHidden(redactedFields, 'client_name'));
+  const tagEligible = allowedClients.filter(({ redactedFields }) =>
+    !['client_name', 'tags', 'displayTags'].some(field => isClientQuickViewFieldHidden(redactedFields, field)));
   const tagged = await attachDisplayTags(knex, tenant, user, 'client', tagEligible.map(({ client }) => client), (c) => c.client_id);
   const tagsByClientId = new Map(tagged.map((client) => [client.client_id, client.displayTags ?? []]));
   const projectedClients = allowedClients.flatMap(({ client, redactedFields }) => {

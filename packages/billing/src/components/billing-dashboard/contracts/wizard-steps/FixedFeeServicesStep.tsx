@@ -2,8 +2,7 @@
 
 import React from 'react';
 import type { ContractWizardFixedLine } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Plus } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ContractWizardData } from '../ContractWizard';
@@ -54,17 +53,18 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
   const lines = meaningfulFixedLines(data.fixed_lines);
 
   // One schedule fetch for the whole step; each line's first-invoice hint reads it.
-  const { schedule: clientSchedule } = useClientBillingSchedule(
+  const { newLineSchedule: clientSchedule } = useClientBillingSchedule(
     data.client_id,
     data.cadence_owner !== 'contract',
+    { contractProfileId: data.billing_profile_id ?? null },
   );
 
   return (
     <ReflectionContainer id="fixed-fee-services-step">
-      <div className="space-y-6">
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
-            {t('wizardFixed.heading', { defaultValue: 'Fixed Fee Services' })}
+      <div className="space-y-field">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
+            {t('wizardFixed.heading', { defaultValue: 'Fixed fee services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('wizardFixed.description', {
@@ -73,9 +73,9 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
           </p>
         </div>
 
-        <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
+        <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
           <p className="text-sm text-[rgb(var(--color-accent-800))]">
-            <strong>{t('wizardFixed.explainer.title', { defaultValue: 'What are Fixed Fee Services?' })}</strong>{' '}
+            <strong>{t('wizardFixed.explainer.title', { defaultValue: 'What are fixed fee services?' })}</strong>{' '}
             {t('wizardFixed.explainer.description', {
               defaultValue: 'These services have a set recurring price. You\'ll still track time entries for these services, but billing is based on the fixed rate, not hours worked.',
             })}
@@ -94,22 +94,20 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
           />
         ))}
 
-        <Button
+        <CreateButton
           id="add-fixed-line-button"
           type="button"
           variant="outline"
           onClick={addLine}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizard.fixedLines.addLine', { defaultValue: 'Add fixed line' })}
-        </Button>
+          label={t('wizard.fixedLines.addLine', { defaultValue: 'Add fixed line' })}
+        />
 
         {lines.length === 0 && (
-          <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
               {t('wizardFixed.emptyState', {
-                defaultValue: 'No fixed fee services added yet. Click “Add Service” above or “Skip” to move on.',
+                defaultValue: 'No fixed fee services added yet. Click “Add service” above or “Skip” to move on.',
               })}
             </p>
           </div>

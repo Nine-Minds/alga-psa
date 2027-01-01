@@ -30,6 +30,9 @@ vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
 // Unmocked, this hits the real withAuth-wrapped action: a leaked promise that
 // can settle after the test file's jsdom environment is gone, surfacing as a
 // "window is not defined" unhandled rejection in a later, unrelated file.
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', () => ({
   getUserInvitationSettings: vi.fn(async () => ({ invitationValidityDays: 7 })),
   updateUserInvitationSettings: vi.fn(),
@@ -37,7 +40,8 @@ vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', ()
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getContactsByClient: vi.fn(), getAllContacts: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({ addContact: vi.fn(), getContactsEligibleForInvitation: vi.fn() }));
 vi.mock('@alga-psa/client-portal/actions/portal-actions/portalInvitationActions', () => ({ sendPortalInvitation: vi.fn(), createClientPortalUser: vi.fn() }));
-vi.mock('@/lib/actions/licensingActions', () => ({ getLicenseUsageAction: actions.usage }));
+vi.mock('@/lib/actions/licensingActions', () => ({ getLicenseUsageAction: actions.usage, getUserSeatAvailabilityAction: vi.fn(async () => null) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/clients/components/contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('@alga-psa/clients/lib/contactActionErrorCodes', () => ({ parseContactActionError: vi.fn() }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
@@ -53,6 +57,7 @@ vi.mock('../../../components/settings/general/SeatTechnicianUsers', () => ({
   default: ({ users, listings }: any) => <ul aria-label="seat technicians">{users.map((u: any) => <li key={u.user_id}>{u.first_name} / {listings[u.user_id].clientName}</li>)}</ul>,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({ t: (k: string, o?: any) => (o?.defaultValue ?? k) }),
 }));
 

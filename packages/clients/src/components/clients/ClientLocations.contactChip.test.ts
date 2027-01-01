@@ -15,6 +15,15 @@ const read = (relative: string) => fs.readFileSync(path.join(__dirname, relative
 describe('ClientLocations contact chip', () => {
   const source = read('ClientLocations.tsx');
 
+  it('only reads and renders the contacts when the caller asks for them', () => {
+    expect(source).toContain('showContacts = true');
+    expect(source).toContain('if (!showContacts || !readContacts) return;');
+    expect((source.match(/contacts=\{showContacts \? contactsByLocation/g) ?? []).length).toBe(2);
+    // Nothing renders the chip or the MSP link outside that gate.
+    expect(source).toContain('href={`/msp/contacts/${contact.contact_name_id}`}');
+    expect(source.includes('contacts={contactsByLocation')).toBe(false);
+  });
+
   it('is off in the client portal, in both the read-only line and the manage dialog', () => {
     const portal = read('../../../../client-portal/src/components/settings/ClientDetailsSettings.tsx');
     const usages = portal.match(/<ClientLocations[\s\S]*?\/>/g) ?? [];

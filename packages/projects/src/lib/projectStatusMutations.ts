@@ -1,8 +1,10 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
+import { remapProjectTaskStatuses } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { tenantDb } from '@alga-psa/db';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import ProjectModel, { statusMappingSemanticKey } from '../models/project';
+import { assertProjectChildFieldsWritable } from './projectReadProjection';
 import { getScopedProjectStatusMappings, type ProjectStatusMappingDetails } from './projectStatusMappingUtils';
 
 const projectStatusChangesSchema = z.object({
@@ -11,6 +13,11 @@ const projectStatusChangesSchema = z.object({
 });
 
 export type ProjectStatusChanges = z.infer<typeof projectStatusChangesSchema>;
+
+export const statusScopeWrites = [
+  { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+  { resource: 'project_tasks', fields: ['project_status_mapping_id'] },
+];
 
 function resolveReplacementStatusMapping(
   sourceMapping: ProjectStatusMappingDetails,
@@ -48,7 +55,7 @@ function resolveReplacementStatusMapping(
 }
 
 export async function removePhaseStatusMappings(
-  trx: Knex.Transaction, tenant: string, projectId: string, phaseId: string,
+  trx: Knex.Transaction, tenant: string, projectId: string, phaseId: string, userId: string,
 ): Promise<void> {
   const phaseMappings = await getScopedProjectStatusMappings(trx, tenant, projectId, phaseId);
   if (phaseMappings.length === 0) {
@@ -60,27 +67,17 @@ export async function removePhaseStatusMappings(
     throw new Error('Cannot remove phase statuses without project default statuses');
   }
 
-  const updatesByReplacement = new Map<string, string[]>();
+  const replacements = new Map<string, string>();
   for (const phaseMapping of phaseMappings) {
-    const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);
-    if (!replacementMapping) {
+    const replacement = resolveReplacementStatusMapping(phaseMapping, defaultMappings);
+    if (!replacement) {
       throw new Error('Phase task status removal could not resolve a replacement status mapping.');
     }
-
-    const oldIds = updatesByReplacement.get(replacementMapping.project_status_mapping_id) ?? [];
-    oldIds.push(phaseMapping.project_status_mapping_id);
-    updatesByReplacement.set(replacementMapping.project_status_mapping_id, oldIds);
+    replacements.set(phaseMapping.project_status_mapping_id, replacement.project_status_mapping_id);
   }
 
-  const db = tenantDb(trx, tenant);
-  for (const [replacementId, oldIds] of updatesByReplacement) {
-    await db.table('project_tasks')
-      .where({ phase_id: phaseId })
-      .whereIn('project_status_mapping_id', oldIds)
-      .update({ project_status_mapping_id: replacementId });
-  }
-
-  await db.table('project_status_mappings').where({ project_id: projectId, phase_id: phaseId }).del();
+  await remapProjectTaskStatuses(trx, tenant, { userId }, { phaseId }, replacements);
+  await tenantDb(trx, tenant).table('project_status_mappings').where({ project_id: projectId, phase_id: phaseId }).del();
 }
 
 export async function reorderProjectStatusMappings(
@@ -110,19 +107,27 @@ export async function reorderProjectStatusMappings(
 /** The caller authorizes and locks the project in the same transaction. */
 export async function applyProjectStatusChanges(
   trx: Knex.Transaction, tenant: string, projectId: string, changes: ProjectStatusChanges,
+  userId: string, redactedFields: readonly string[],
 ): Promise<void> {
   const { phaseScopes, orders } = projectStatusChangesSchema.parse(changes);
+  if (phaseScopes.length > 0) {
+    for (const { resource, fields } of statusScopeWrites) {
+      assertProjectChildFieldsWritable(redactedFields, resource, fields);
+    }
+  }
+  if (orders.length > 0) {
+    assertProjectChildFieldsWritable(redactedFields, 'project_status_mappings', ['display_order']);
+  }
   for (const { phaseId, mode } of phaseScopes) {
+    const phase = await tenantDb(trx, tenant).table('project_phases')
+      .where({ project_id: projectId, phase_id: phaseId })
+      .first('phase_id');
+    if (!phase) throw new Error('Project phase not found');
+
     if (mode === 'custom') {
-      await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);
+      await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId });
     } else {
-      const phase = await tenantDb(trx, tenant).table('project_phases')
-        .where({ project_id: projectId, phase_id: phaseId })
-        .first('phase_id');
-      if (!phase) {
-        throw new Error('Project phase not found');
-      }
-      await removePhaseStatusMappings(trx, tenant, projectId, phaseId);
+      await removePhaseStatusMappings(trx, tenant, projectId, phaseId, userId);
     }
   }
 

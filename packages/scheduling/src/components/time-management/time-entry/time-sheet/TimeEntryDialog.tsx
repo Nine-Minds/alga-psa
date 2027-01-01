@@ -12,11 +12,17 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatStopwatchDuration } from '@alga-psa/ui/context';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { deleteTimeEntry, fetchTimeEntriesForTimeSheet, isServiceOptionalForWorkItem } from '../../../../actions/timeEntryActions';
+import {
+  deleteTimeEntry,
+  fetchTimeEntriesForTimeSheet,
+  isServiceOptionalForWorkItem,
+  type TimeEntryBootstrapCommercialData,
+} from '../../../../actions/timeEntryActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { 
   ITimeEntry, 
   ITimeEntryWithWorkItem,
@@ -87,6 +93,8 @@ interface TimeEntryDialogProps {
   notice?: string;
   /** IANA timezone the entry's work_date is derived in (the subject user's). */
   workTimeZone?: string;
+  /** Preloaded commercial bootstrap from launchTimeEntryForWorkItem (skips mount server-action waterfall). */
+  initialBootstrap?: TimeEntryBootstrapCommercialData | null;
 }
 
 function splitPaymentWarning(message: string): [string, string] {
@@ -118,6 +126,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
     periodContextLabel,
     notice,
     workTimeZone,
+    initialBootstrap,
   } = props;
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
@@ -154,17 +163,23 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [hasProjectPaymentWarning, setHasProjectPaymentWarning] = useState(false);
   // Asked of the registered time source; the drawer never inspects tenant identity. Until answered, a service is required.
-  const [serviceOptional, setServiceOptional] = useState(false);
+  const [serviceOptional, setServiceOptional] = useState(
+    () => (initialBootstrap ? initialBootstrap.serviceOptional === true : false),
+  );
 
   useEffect(() => {
     let stale = false;
+    if (initialBootstrap !== undefined) {
+      setServiceOptional(initialBootstrap?.serviceOptional === true);
+      return () => { stale = true; };
+    }
     setServiceOptional(false);
     if (!isOpen || !workItem.work_item_id || operationalMode) return;
     isServiceOptionalForWorkItem(workItem.type, workItem.work_item_id)
       .then(answer => { if (!stale) setServiceOptional(answer === true); })
       .catch(() => { if (!stale) setServiceOptional(false); });
     return () => { stale = true; };
-  }, [isOpen, workItem.type, workItem.work_item_id, operationalMode]);
+  }, [isOpen, workItem.type, workItem.work_item_id, operationalMode, initialBootstrap]);
 
   useEffect(() => {
     let stale = false;
@@ -204,10 +219,11 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
         defaultTaxRegion,
         workItem,
         date,
+        initialBootstrap,
       });
       setValidationAttempted(false);
     }
-  }, [date, defaultEndTime, defaultEntries, defaultStartTime, defaultTaxRegion, existingEntries, initializeEntries, isOpen, workItem]);
+  }, [date, defaultEndTime, defaultEntries, defaultStartTime, defaultTaxRegion, existingEntries, initialBootstrap, initializeEntries, isOpen, workItem]);
 
   /**
    * Field errors per entry, rendered inline in that entry's form (never a toast): the service, the
@@ -322,7 +338,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       // (locked sheet, no period). Field errors never reach here; they render inline.
       handleError(
         error,
-        error instanceof TimeEntrySaveRejectedError ? undefined : 'Failed to save time entry. Please try again.',
+        error instanceof TimeEntrySaveRejectedError ? undefined : t('timeEntryDialog.saveFailed', { defaultValue: 'Failed to save time entry. Please try again.' }),
       );
     } finally {
       setIsSaving(false);
@@ -376,7 +392,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
       onClose();
     } catch (error) {
-      handleError(error, 'Failed to delete time entry. Please try again.');
+      handleError(error, t('timeEntryDialog.deleteFailed', { defaultValue: 'Failed to delete time entry. Please try again.' }));
     } finally {
       setDeleteConfirmation({ isOpen: false, index: null });
     }
@@ -437,9 +453,11 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   }, [entries, handleSaveAll, handleSaveEntry, isEditable, isMultiDay, onClose]);
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
-  const title = hasExistingEntry
-    ? `${isEditable ? 'Edit' : 'View'} Time Entry for ${workItem.name}`
-    : `Add New Time Entry for ${workItem.name}`;
+  const title = !hasExistingEntry
+    ? t('timeEntryDialog.addTitle', { defaultValue: 'Add new time entry for {{name}}', name: workItem.name })
+    : isEditable
+      ? t('timeEntryDialog.editTitle', { defaultValue: 'Edit time entry for {{name}}', name: workItem.name })
+      : t('timeEntryDialog.viewTitle', { defaultValue: 'View time entry for {{name}}', name: workItem.name });
   // LEVERAGE: pattern payment-warning-banner — this duplicates the project-billing warning presentation because scheduling cannot import billing UI; extract through the cross-feature composition layer if another consumer appears.
   const [paymentWarningEmphasis, paymentWarningRest] = splitPaymentWarning(t(
     'workItemPicker.paymentWarning',
@@ -449,7 +467,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   ));
   const totalDurationMinutes = totalDurations.reduce((sum, minutes) => sum + minutes, 0);
   const footerActions = (
-    <div className={`flex items-center space-x-2 ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
+    <div className={`flex items-center space-x-toolbar ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
       {isMultiDay && (
         <span id={`${id}-total`} className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('workItemEntry.multiDay.total', {
@@ -458,25 +476,21 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           })}
         </span>
       )}
-      <div className="flex space-x-2">
-      <Button
-        id={`${id}-cancel-dialog-btn`}
-        onClick={handleCancel}
-        variant="outline"
-      >
-        {isEditable ? 'Cancel' : 'Close'}
-      </Button>
-      {isEditable && (
-        <Button
-          id={`${id}-save-dialog-btn`}
-          onClick={handleSave}
-          variant="default"
-          disabled={isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save'}
+      {isEditable ? (
+        <FormActions
+          id={id}
+          cancelId={`${id}-cancel-dialog-btn`}
+          saveId={`${id}-save-dialog-btn`}
+          mode={hasExistingEntry ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={handleCancel}
+          onSave={handleSave}
+        />
+      ) : (
+        <Button id={`${id}-cancel-dialog-btn`} onClick={handleCancel} variant="outline">
+          {t('common:actions.close')}
         </Button>
       )}
-      </div>
     </div>
   );
   const content = (
@@ -485,17 +499,17 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       data-automation-id={id}
       data-automation-type="container"
     >
-      {inDrawer && <h2 className="mb-4 text-lg font-semibold">{title}</h2>}
+      {inDrawer && <DrawerHeader title={title} />}
       {inDrawer && periodContextLabel && (
-        <p className="mb-3 text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
+        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
       )}
       {notice && (
-        <Alert id={`${id}-notice`} variant="info" className="mb-3">
+        <Alert id={`${id}-notice`} variant="info" className="mb-block">
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}
       {hasProjectPaymentWarning && (
-        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-3">
+        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-block">
           <AlertDescription>
             <span className="font-medium">
               {t('workItemPicker.paymentWarningTitle', {
@@ -508,7 +522,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
         </Alert>
       )}
       {workItem.type === 'ticket' && workItem.master_ticket_id && (
-        <div className="mb-3 rounded-md bg-blue-50 dark:bg-blue-900/20 p-3 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="mb-block rounded-md bg-blue-50 dark:bg-blue-900/20 p-tile text-sm text-[rgb(var(--color-text-700))]">
           {workItem.master_ticket_number
             ? t('bundleNotice.withNumber', {
                 defaultValue: 'This ticket is bundled under {{number}}. Bundle time is usually logged on the master ticket.',
@@ -522,7 +536,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       {isLoading ? (
         <TimeEntrySkeletons />
       ) : isMultiDay ? (
-        <div className="mt-2 space-y-6">
+        <div className="space-y-block">
           <Alert id={`${id}-multi-day-notice`} variant="info">
             <AlertDescription>
               {t('workItemEntry.multiDay.notice', {
@@ -536,7 +550,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             <section
               key={entry.tempId ?? index}
               id={`${id}-entry-${index}`}
-              className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4"
+              className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">
@@ -584,12 +598,13 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
                 serviceOptional={serviceOptional}
                 errors={validationAttempted ? entryErrors[index] : undefined}
                 showErrors={validationAttempted}
+                initialEligibleContractLines={initialBootstrap?.eligibleContractLines}
               />
             </section>
           ))}
         </div>
       ) : entries[0] ? (
-        <div className="mt-2">
+        <div>
           <SingleTimeEntryForm
             id={id}
             entry={entries[0]}
@@ -610,6 +625,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             serviceOptional={serviceOptional}
             errors={validationAttempted ? entryErrors[0] : undefined}
             showErrors={validationAttempted}
+            initialEligibleContractLines={initialBootstrap?.eligibleContractLines}
           />
         </div>
       ) : null}
@@ -649,10 +665,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
               await deleteTimeEntryAtIndex(deleteConfirmation.index);
             }
           }}
-          title="Delete Time Entry"
-          message="Are you sure you want to delete this time entry?"
-          confirmLabel="Delete"
-          cancelLabel="Cancel"
+          title={t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
+          message={t('timeEntryDialog.deleteConfirm', { defaultValue: 'Are you sure you want to delete this time entry?' })}
+          confirmLabel={t('common:actions.delete', { defaultValue: 'Delete' })}
+          cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
         />
       )}
 
@@ -665,10 +681,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             onClose();
             setCloseConfirmation(false);
           }}
-          title="Discard Changes"
-          message="You have unsaved changes. Are you sure you want to discard them?"
-          confirmLabel="Discard"
-          cancelLabel="Keep Editing"
+          title={t('timeEntryDialog.discardTitle', { defaultValue: 'Discard changes' })}
+          message={t('timeEntryDialog.discardConfirm', { defaultValue: 'You have unsaved changes. Are you sure you want to discard them?' })}
+          confirmLabel={t('timeEntryDialog.discard', { defaultValue: 'Discard' })}
+          cancelLabel={t('common:unsavedChangesGuard.keepEditing', { defaultValue: 'Keep editing' })}
         />
       )}
     </>

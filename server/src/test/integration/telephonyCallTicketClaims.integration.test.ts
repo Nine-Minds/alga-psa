@@ -22,7 +22,7 @@ const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 // The ticket factory is the only stub: it inserts a real ticket row (every
 // foreign key the interaction and the ledger need) without dragging the whole
 // create path into a test about one race.
-const createdTickets = vi.hoisted(() => ({ count: 0, make: async (): Promise<string> => '' }));
+const createdTickets = vi.hoisted(() => ({ count: 0, make: async (_trx: Knex): Promise<string> => '' }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -32,14 +32,44 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
   TicketModel: {
-    createTicketWithRetry: vi.fn(async () => {
+    // On the caller's transaction, which holds locks on the contact.
+    createTicketWithRetry: vi.fn(async (_input: unknown, _tenant: string, trx: Knex) => {
       createdTickets.count += 1;
-      return { ticket_id: await createdTickets.make(), ticket_number: `T-${createdTickets.count}` };
+      return { ticket_id: await createdTickets.make(trx), ticket_number: `T-${createdTickets.count}` };
     }),
   },
 }));
 
+// The quick form's save runs for real on the claims and calls. The ticket, time
+// and close paths it hands over to have their own tests.
+const writes = vi.hoisted(() => ({
+  addTicket: vi.fn(), saveTimeEntry: vi.fn(), updateTicket: vi.fn(), addComment: vi.fn(),
+}));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => async (...args: any[]) => {
+    const user = await dbRef.knex!('users').where({ tenant: dbRef.tenant }).first();
+    return fn(user, { tenant: dbRef.tenant }, ...args);
+  },
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccess: async () => ({ ticket_number: 'T-existing' }),
+}));
+vi.mock('@/lib/telephony/callPartyScope', () => ({
+  authorizeCallParty: async (input: any) => ({ contactId: input.contactId, clientId: input.clientId }),
+}));
+vi.mock('@alga-psa/tickets/actions/ticketActions', () => ({ addTicket: writes.addTicket }));
+vi.mock('@alga-psa/tickets/actions/optimizedTicketActions', () => ({
+  addTicketCommentWithCache: writes.addComment, updateTicketWithCache: writes.updateTicket,
+}));
+vi.mock('@alga-psa/scheduling/actions/timeEntryActions', () => ({
+  saveTimeEntry: writes.saveTimeEntry,
+  fetchOrCreateTimeSheet: async () => ({ id: 'sheet' }),
+  resolveDefaultTicketTimeEntryService: async () => ({ serviceId: 'service' }),
+}));
+
 import { tenantDb } from '@alga-psa/db';
+import { saveQuickCallTicket } from '@/lib/actions/quickCallTicketActions';
 import {
   attachClaimTicketToCall,
   autoCreateTicketForCall,
@@ -119,7 +149,7 @@ beforeAll(async () => {
 
   fixture = await createCloseRulesFixture(db, tenant, userId);
   DEFAULTS = { boardId: fixture.boardId, statusId: fixture.openStatusId, priorityId: fixture.priorityId };
-  createdTickets.make = makeTicket;
+  createdTickets.make = (trx) => insertTicket(trx, fixture);
 
   // The caller is a real contact, so a call with no claim still matches by
   // number and the automatic ticket is genuinely on the table.
@@ -139,7 +169,7 @@ afterAll(async () => {
 beforeEach(async () => {
   createdTickets.count = 0;
   await scoped().table('telephony_call_ticket_claims').del();
-  await scoped().table('telephony_call_records').whereIn('provider', [PROVIDER, HASHED_PROVIDER]).del();
+  await scoped().table('telephony_call_records').whereIn('provider', [PROVIDER, HASHED_PROVIDER, 'teams-phone', 'zoom-phone']).del();
 });
 
 describe('a ticket made from the card before the hangup', () => {
@@ -651,5 +681,93 @@ describe('two browser tabs showing the same call', () => {
     expect(second.claim_id).toBe(first.claim_id);
     const rows = await scoped().table('telephony_call_ticket_claims').where({ provider_call_id: providerCallId });
     expect(rows).toHaveLength(1);
+  });
+});
+
+const PROVIDERS = ['teams-phone', '3cx', 'yeastar', 'zoom-phone'];
+
+describe('saving the quick form after the technician corrects the caller to another client', () => {
+  let other: CloseRulesFixture;
+
+  beforeAll(async () => {
+    other = await createCloseRulesFixture(db, tenant, userId);
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    await scoped().table('time_periods').insert({ tenant, start_date: day(-3), end_date: day(3) });
+  }, HOOK_TIMEOUT);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    writes.addTicket.mockImplementation(async (form: FormData) => ({
+      ticket_id: await insertTicket(db, { ...fixture, clientId: String(form.get('client_id')) }), ticket_number: 'T-new',
+    }));
+    writes.saveTimeEntry.mockResolvedValue({ entry_id: 'entry' });
+    writes.updateTicket.mockResolvedValue({});
+    writes.addComment.mockResolvedValue({});
+  });
+
+  const claimFor = (call: ReturnType<typeof canonical>) => openCallTicketClaim({
+    tenantId: tenant, provider: call.provider, providerCallId: call.providerCallId, phoneNumberE164: CALLER,
+    userId, clientId: other.clientId, contactId: other.contactId, ringAt: call.startedAt, knex: db,
+  });
+  const save = (claimId: string, clientId = other.clientId, contactId = other.contactId) => saveQuickCallTicket({
+    claimId, clientId, contactId, title: 'Call', description: 'Printer', timeMinutes: 2, timeServiceId: 'service',
+    boardId: fixture.boardId, statusId: fixture.openStatusId, priorityId: fixture.priorityId,
+    closeStatusId: fixture.closedStatusId,
+  });
+  const tail = (callRecordId: string) =>
+    autoCreateTicketForCall({ tenantId: tenant, callRecordId, defaults: DEFAULTS, knex: db });
+
+  const orders = PROVIDERS.flatMap((provider) => ['before', 'after'].map((hangup) => [provider, hangup] as const));
+
+  it.each(orders)('keeps a %s call on its own client when the hangup lands %s the save', async (provider, hangup) => {
+    const call = canonical({ provider });
+    const claim = await claimFor(call);
+    let outcome = hangup === 'before' ? await ingest(call) : null;
+    if (outcome) expect((await tail(outcome.callRecordId))).toEqual({ status: 'skipped', reason: 'claimed' });
+
+    const first = await save(claim.claim_id);
+    expect(first).toMatchObject({
+      success: true, ticketNumber: 'T-new', callNotLinked: true, completed: ['ticket', 'call', 'time', 'close'],
+    });
+    expect(writes.saveTimeEntry).toHaveBeenCalledWith(expect.objectContaining({ work_item_id: first.ticketId }));
+    expect(writes.updateTicket).toHaveBeenCalledWith(first.ticketId, { status_id: fixture.closedStatusId });
+
+    outcome ??= await ingest(call);
+    const record = await callRecord(outcome.callRecordId);
+    expect(record).toMatchObject({ matched_client_id: fixture.clientId, ticket_id: null });
+    expect(await scoped().table('interactions').where({ interaction_id: record.interaction_id }).first())
+      .toMatchObject({ client_id: fixture.clientId, ticket_id: null });
+
+    expect(await save(claim.claim_id)).toMatchObject({ success: true, ticketId: first.ticketId, callNotLinked: true });
+    expect(writes.addTicket).toHaveBeenCalledTimes(1);
+    // No automatic ticket is owed now, or after the settled claim is purged.
+    expect(await listCallsOwedAnAutoTicket({ tenantId: tenant, knex: db })).toEqual([]);
+    expect((await tail(outcome.callRecordId)).status).toBe('skipped');
+    await scoped().table('telephony_call_ticket_claims').del();
+    expect(await listCallsOwedAnAutoTicket({ tenantId: tenant, knex: db })).toEqual([]);
+    expect(createdTickets.count).toBe(0);
+  });
+
+  it.each(orders)('links a %s call to a ticket of its own client (hangup %s the save)', async (provider, hangup) => {
+    const call = canonical({ provider });
+    const claim = await claimFor(call);
+    let outcome = hangup === 'before' ? await ingest(call) : null;
+    const saved = await save(claim.claim_id, fixture.clientId, fixture.contactId);
+    expect(saved.success).toBe(true);
+    expect(saved.callNotLinked).toBeUndefined();
+    outcome ??= await ingest(call);
+    expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(saved.ticketId);
+  });
+
+  it.each(PROVIDERS)('does not send the notes to a %s call’s ticket once that ticket moved to another client', async (provider) => {
+    const outcome = await ingest(canonical({ provider }));
+    const linked = await makeTicket();
+    const attach = (ticketId: string) =>
+      attachClaimTicketToCall({ tenantId: tenant, callRecordId: outcome.callRecordId, ticketId, knex: db });
+    expect(await attach(linked)).toEqual({ ticketId: linked, wonRace: true });
+    await scoped().table('tickets').where({ ticket_id: linked }).update({ client_id: other.clientId, contact_name_id: null });
+    const own = await makeTicket();
+    expect(await attach(own)).toEqual({ ticketId: own, wonRace: false, refused: 'client_mismatch' });
+    expect((await callRecord(outcome.callRecordId)).ticket_id).toBe(linked);
   });
 });

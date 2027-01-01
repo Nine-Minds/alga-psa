@@ -14,7 +14,8 @@
  *    with which to ask about another client.
  * 2. Each report is off until the MSP turns it on: `warranty_report:read` /
  *    `audit_report:read` are client-scoped permissions the catalog grants to no
- *    role, so the MSP enables a report per portal role.
+ *    role, so the MSP enables a report per portal role. The portal's Reports
+ *    switch and the report's own switch can take it away from every role.
  * 3. Payloads are allow-lists. Devices carry the portal asset columns and
  *    nothing else — no purchase cost, supplier, order number or billing
  *    profile — and an audit carries its location, dates, status and counts, but
@@ -44,6 +45,8 @@ import {
   type ContactVisibilityContext,
 } from './portalAssetScope';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
+import { clientPortalReportEnabled } from '../../lib/clientPortalFeatureSettings';
+import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
 const DEFAULT_AUDIT_LIMIT = 25;
 const MAX_AUDIT_LIMIT = 100;
@@ -162,16 +165,30 @@ export interface ListClientSharedAuditsResponse {
  * a separate resource so the MSP can share warranty expiry without sharing site
  * audits, and neither is granted to any role by default.
  */
-async function requireWarrantyReport(user: IUserWithRoles): Promise<ClientPortalActionError | null> {
-  if (await hasPermission(user, 'warranty_report', 'read')) return null;
+async function requireWarrantyReport(
+  knex: Knex,
+  user: IUserWithRoles,
+  tenant: string,
+): Promise<ClientPortalActionError | null> {
+  if (
+    await hasPermission(user, 'warranty_report', 'read')
+    && clientPortalReportEnabled(await getClientPortalFeatureSettingsForTenant(knex, tenant), 'warrantyReportEnabled')
+  ) return null;
   return permissionError(
     'Permission denied: The warranty report is not enabled for your account',
     'client-portal:errors.access.warrantyReport',
   );
 }
 
-async function requireAuditReport(user: IUserWithRoles): Promise<ClientPortalActionError | null> {
-  if (await hasPermission(user, 'audit_report', 'read')) return null;
+async function requireAuditReport(
+  knex: Knex,
+  user: IUserWithRoles,
+  tenant: string,
+): Promise<ClientPortalActionError | null> {
+  if (
+    await hasPermission(user, 'audit_report', 'read')
+    && clientPortalReportEnabled(await getClientPortalFeatureSettingsForTenant(knex, tenant), 'auditReportEnabled')
+  ) return null;
   return permissionError(
     'Permission denied: The site audit report is not enabled for your account',
     'client-portal:errors.access.auditReport',
@@ -275,9 +292,9 @@ export const getClientWarrantyReport = withAuth(async (
   { tenant }: AuthContext,
 ): Promise<ClientWarrantyReportData | ClientPortalActionError> => {
   try {
-    const refused = await requireWarrantyReport(user);
-    if (refused) return refused;
     const { knex } = await createTenantKnex();
+    const refused = await requireWarrantyReport(knex, user, tenant);
+    if (refused) return refused;
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
 
@@ -355,9 +372,9 @@ export const listClientSharedAudits = withAuth(async (
   params: ListClientSharedAuditsParams = {},
 ): Promise<ListClientSharedAuditsResponse | ClientPortalActionError> => {
   try {
-    const refused = await requireAuditReport(user);
-    if (refused) return refused;
     const { knex } = await createTenantKnex();
+    const refused = await requireAuditReport(knex, user, tenant);
+    if (refused) return refused;
     const page = Math.max(1, params.page ?? 1);
     const limit = Math.min(MAX_AUDIT_LIMIT, Math.max(1, params.limit ?? DEFAULT_AUDIT_LIMIT));
 
@@ -422,9 +439,9 @@ export const getClientSharedAudit = withAuth(async (
   auditId: string,
 ): Promise<ClientSharedAuditDetail | null | ClientPortalActionError> => {
   try {
-    const refused = await requireAuditReport(user);
-    if (refused) return refused;
     const { knex } = await createTenantKnex();
+    const refused = await requireAuditReport(knex, user, tenant);
+    if (refused) return refused;
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       if (!mayReadAudits(visibility)) return null;

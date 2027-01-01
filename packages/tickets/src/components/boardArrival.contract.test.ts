@@ -31,9 +31,11 @@ function sliceCallback(source: string, name: string): string {
 
 describe('board arrival wiring', () => {
   const dashboard = read('TicketingDashboard.tsx');
+  const start = dashboard.indexOf('const handleListChange = (');
+  const pickerChange = dashboard.slice(start, dashboard.indexOf('const list = useListController(', start));
 
   it('routes a single-board picker selection through the arrival path', () => {
-    const body = sliceCallback(dashboard, 'handleBoardSelect');
+    const body = pickerChange;
 
     // Same derivation the header and status options use, not a second one.
     expect(body).toContain('resolveActiveBoardId');
@@ -43,7 +45,7 @@ describe('board arrival wiring', () => {
   it('does not treat a multi-board picker selection as an arrival', () => {
     // Zero or several boards is a filter, not a place: there is no single board
     // whose view could apply, so it must not claim to be an arrival.
-    const body = sliceCallback(dashboard, 'handleBoardSelect');
+    const body = pickerChange;
     expect(body).toMatch(/nextBoardId !== null/);
   });
 

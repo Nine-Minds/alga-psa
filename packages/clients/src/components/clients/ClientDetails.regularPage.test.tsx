@@ -69,7 +69,7 @@ vi.mock('./panels/ClientNotesPanel', () => ({ ClientNotesPanel: () => null }));
 vi.mock('./ClientCredentialsTab', () => ({ ClientCredentialsTab: () => null }));
 vi.mock('./ClientEquipmentTab', () => ({ ClientEquipmentTab: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
-vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
+vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null, usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }) }));
 vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({ PrintableDetailHeader: () => null }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));

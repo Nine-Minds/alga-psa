@@ -29,7 +29,9 @@ function query(table: string, tenant?: string) {
 }
 const db = (table: string) => query(table);
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: (_conn: any, tenant: string) => ({ table: (table: string) => query(table, tenant), unscoped: (table: string) => query(table) }),
+  tenantDb: (_conn: any, tenant: string) => ({
+    table: (table: string) => query(table, tenant), unscoped: (table: string) => query(table), tenantJoin: (joined: any) => joined,
+  }),
   withTransaction: async (_db: any, fn: any) => fn(db),
 }));
 vi.mock('server/src/lib/db', () => ({

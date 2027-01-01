@@ -21,6 +21,25 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export type {
+  AdjustmentAccountingConnections,
+  AdjustmentAccountingResult,
+  ConfirmedAdjustmentPosting,
+} from './lib/algapayAccountingContract';
+export { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from './lib/algapayAdjustmentLedger';
+export type {
+  AlgapayAdjustmentAttemptRow,
+  AlgapayAdjustmentComponentAllocationRow,
+  AlgapayAdjustmentComponentRow,
+  AlgapayAdjustmentEffectKind,
+  AlgapayAdjustmentEffectRow,
+  AlgapayAdjustmentLegRow,
+  AlgapayAdjustmentMode,
+  AlgapayAdjustmentRow,
+  AlgapayAdjustmentState,
+  AlgapayRefundCreditOriginRow,
+  AlgapayRefundCreditProvenance,
+} from './lib/algapayAdjustmentLedger';
 export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
 export type {
   AlgapayActiveDisputeJson,
@@ -115,6 +134,10 @@ export { OPERATIONAL_WRITE_TABLES, RETAINED_COMMAND_TABLES, isOperationalWriteTa
 export type { OperationalWriteTable } from './lib/operationalWriteTables';
 export type { AfterCommitHook } from './lib/afterCommit';
 
+// Origin of a write (request context read by the event bus)
+export { WRITE_ORIGIN_KINDS, getWriteOrigin, runWithDefaultWriteOrigin, runWithWriteOrigin, withCurrentWriteOrigin } from './lib/writeOrigin';
+export type { WriteOrigin, WriteOriginKind } from './lib/writeOrigin';
+
 // Read-only error helpers (for callers building their own retry strategies)
 export { isReadOnlyError, READ_ONLY_ERROR_RE, retryOnReadOnly } from './lib/readOnlyRetry';
 export { resolveTenantId, requireTenantId } from './lib/tenantId';
@@ -141,6 +164,7 @@ export {
 export {
   LAST_MSP_ADMIN_MESSAGE,
   LAST_ROLE_MESSAGE,
+  MSP_ADMIN_SYSTEM_ROLE_KEY,
   USER_ROLE_FLOOR_LOCK_NAMESPACE,
   UserRoleFloorError,
   assertUserRoleFloor,

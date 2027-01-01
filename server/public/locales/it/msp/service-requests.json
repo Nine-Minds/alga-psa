@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Richieste di servizio",
-    "description": "Gestisci le definizioni delle richieste di servizio in stato di bozza, pubblicate e archiviate.",
-    "showArchived": "Mostra archiviate",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
-    "createBlank": "Crea vuota",
+    "createBlank": "Nuova richiesta di servizio",
     "startFromExample": "Parti da un esempio",
     "loading": "Caricamento delle richieste di servizio…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Torna alle richieste di servizio",
     "loading": "Caricamento dell'editor delle definizioni…",
     "notFound": "Definizione della richiesta di servizio non trovata.",
     "currentState": "Stato attuale: {{state}}",
@@ -172,7 +169,7 @@
         "urgencyPlaceholder": "Seleziona urgenza",
         "priorityCalculated": "Priorità (calcolata)",
         "selectImpactAndUrgency": "Seleziona impatto e urgenza",
-        "priorityFormula": "{{label}} (Impatto {{impact}} x Urgenza {{urgency}})",
+        "priorityFormula": "{{label}} (impatto {{impact}} x urgenza {{urgency}})",
         "ticketSubject": "Oggetto del ticket",
         "ticketSubjectHelp": "Le risposte vengono inserite quando la richiesta viene inviata. Lasciare vuoto per usare la prima risposta.",
         "insertField": "Inserisci campo",
@@ -275,10 +272,10 @@
           "noClients": "Nessun cliente selezionato.",
           "selectedClients": "Clienti selezionati",
           "removeClient": "Rimuovi {{name}}",
-          "groupsOf": "Gruppi di utenti di {{name}}",
+          "groupsOf": "Gruppi di contatti di {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Caricamento dei gruppi...",
-          "noGroups": "Questo cliente non ha gruppi di utenti.",
+          "noGroups": "Questo cliente non ha gruppi di contatti.",
           "groupsHelp": "Ogni cliente corrisponde a tutti i suoi utenti oppure solo ai membri dei gruppi selezionati. Un gruppo concede l'accesso solo ai membri del proprio cliente. Un cliente non può essere impostato su tutti gli utenti e avere anche gruppi selezionati.",
           "emptyWarning": "Nessuno può vedere il modulo finché non aggiungi un pubblico.",
           "save": "Salva destinatari",
@@ -293,18 +290,18 @@
         "visibilityProvider": "Provider di visibilità"
       },
       "itilImpact": {
-        "1": "1 - Alto (Funzione aziendale critica compromessa)",
-        "2": "2 - Medio-Alto (Funzione importante compromessa)",
-        "3": "3 - Medio (Funzione minore compromessa)",
-        "4": "4 - Medio-Basso (Impatto minimo)",
-        "5": "5 - Basso (Nessun impatto sul business)"
+        "1": "1 - Alto (funzione aziendale critica compromessa)",
+        "2": "2 - Medio-alto (funzione importante compromessa)",
+        "3": "3 - Medio (funzione minore compromessa)",
+        "4": "4 - Medio-basso (impatto minimo)",
+        "5": "5 - Basso (nessun impatto sul business)"
       },
       "itilUrgency": {
-        "1": "1 - Alta (Il lavoro non può proseguire)",
-        "2": "2 - Medio-Alta (Lavoro gravemente compromesso)",
-        "3": "3 - Media (Il lavoro prosegue con limitazioni)",
-        "4": "4 - Medio-Bassa (Lieve disagio)",
-        "5": "5 - Bassa (Il lavoro prosegue normalmente)"
+        "1": "1 - Alta (il lavoro non può proseguire)",
+        "2": "2 - Medio-alta (lavoro gravemente compromesso)",
+        "3": "3 - Media (il lavoro prosegue con limitazioni)",
+        "4": "4 - Medio-bassa (lieve disagio)",
+        "5": "5 - Bassa (il lavoro prosegue normalmente)"
       }
     },
     "publishSection": {
@@ -758,7 +755,7 @@
       "choiceLabel": "Scelta {{index}}",
       "newChoice": "Scelta {{index}}",
       "removeChoice": "Rimuovi questa scelta",
-      "addChoice": "Aggiungi una scelta",
+      "addChoice": "Aggiungi scelta",
       "checkTheAnswer": "Verifica la risposta",
       "checkHelp": {
         "default": "Lascia un campo vuoto per saltare quel controllo.",
@@ -798,7 +795,7 @@
         "at-most": "al massimo",
         "at-least": "almeno"
       },
-      "addVisibilityRule": "Aggiungi una condizione",
+      "addVisibilityRule": "Aggiungi condizione",
       "formSettings": {
         "title": "L'intero modulo",
         "description": "Come appare il modulo e cosa succede dopo l'invio.",
@@ -1023,6 +1020,10 @@
     "noAccess": {
       "title": "Non puoi inviare richieste di servizio",
       "description": "Inviare una richiesta per un contatto cliente richiede l'autorizzazione a creare ticket e a visualizzare clienti e contatti. Chiedi a un amministratore di concederti l'accesso."
-    }
+    },
+    "failedTitle": "Richiesta salvata, ma elaborazione non riuscita",
+    "failedBody": "La richiesta è stata salvata, ma la sua elaborazione non è riuscita. Consulta i dettagli di invio della richiesta per il motivo.",
+    "pendingTitle": "Richiesta salvata",
+    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione."
   }
 }

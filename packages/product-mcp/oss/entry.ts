@@ -148,3 +148,51 @@ export async function listConnectedClients(
 export async function revokeGrant(_params: { tenant: string; userId: string; grantId?: string; clientId?: string }): Promise<number> {
   return 0;
 }
+
+export interface TenantMcpConnection {
+  grantId: string;
+  ownerUserId: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerInactive: boolean;
+  clientId: string;
+  clientName: string | null;
+  clientHost: string;
+  connectedAt: string;
+  lastActiveAt: string | null;
+}
+export async function listTenantConnections(_tenant: string): Promise<TenantMcpConnection[]> {
+  return [];
+}
+export async function adminRevokeGrant(_params: { tenant: string; grantId: string; actorUserId: string }): Promise<boolean> {
+  return false;
+}
+
+/** CE has no MCP connections, so no owner may receive events. */
+export async function checkMcpEventOwnerAccess(
+  _request: unknown,
+): Promise<{ outcome: 'deny'; reason: 'edition_unavailable'; scope: 'tenant' }> {
+  return { outcome: 'deny', reason: 'edition_unavailable', scope: 'tenant' };
+}
+
+export async function getMcpEventsSettings(_tenant: string): Promise<{ enabled: boolean }> {
+  return { enabled: false };
+}
+export async function setMcpEventsEnabled(
+  _tenant: string,
+  _enabled: boolean,
+  _actorUserId: string | null,
+): Promise<{ enabled: boolean }> {
+  throw new Error('MCP event subscriptions are an Enterprise feature.');
+}
+
+export interface McpSubscriptionOwnerNames {
+  ownerName: string | null;
+  connectionName: string | null;
+}
+export async function describeMcpSubscriptionOwners(
+  _tenant: string,
+  _rows: unknown[],
+): Promise<Record<string, McpSubscriptionOwnerNames>> {
+  return {};
+}

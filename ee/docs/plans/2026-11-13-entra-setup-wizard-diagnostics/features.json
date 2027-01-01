@@ -1,0 +1,16 @@
+[
+  {"id": "F001", "description": "EntraSetupWizard mounts EntraDiagnosticsDialog with open/close state", "implemented": true, "prdRefs": ["Goals", "UX notes"]},
+  {"id": "F002", "description": "Connect step shows a Run diagnostics button once the connection is stored/connected", "implemented": true, "prdRefs": ["Users and flows"]},
+  {"id": "F003", "description": "Preview & pilot step (PilotSyncControl) shows a Run diagnostics button at all times", "implemented": true, "prdRefs": ["Users and flows"]},
+  {"id": "F004", "description": "A failed preview's error banner includes a Run diagnostics action that opens the dialog", "implemented": true, "prdRefs": ["Users and flows"]},
+  {"id": "F005", "description": "Generic preview failure copy points to diagnostics, updated in all shipped locales", "implemented": true, "prdRefs": ["UX notes"]},
+  {"id": "F006", "description": "Wizard supplies onNavigate mapping console tab ids to wizard steps; unmapped tabs render no dead navigate action", "implemented": true, "prdRefs": ["UX notes", "Risks"]},
+  {"id": "F007", "description": "Run diagnostics button hidden when the user lacks Entra read access", "implemented": true, "prdRefs": ["Risks"]},
+  {"id": "F008", "description": "entraRouteErrorMessage logs the original error (tenant, route, name, message, stack) whenever it falls back to the generic message", "implemented": true, "prdRefs": ["Server / API notes"]},
+  {"id": "F009", "description": "Discovery, mappings preview and sync preflight routes pass tenant/route context to the helper", "implemented": true, "prdRefs": ["Server / API notes"]},
+  {"id": "F010", "description": "Logged error messages are passed through the diagnostics redaction helper", "implemented": true, "prdRefs": ["Server / API notes"]},
+  {"id": "F011", "description": "Preview path actionable failures (no connection, token refresh, Graph 401/403/consent, timeout, unreachable) thrown as EntraOperatorError", "implemented": true, "prdRefs": ["Server / API notes"]},
+  {"id": "F012", "description": "Legacy OPERATOR_READABLE_MESSAGES strings converted to EntraOperatorError throws where the throw site can import the class", "implemented": true, "prdRefs": ["Server / API notes"]},
+  {"id": "F013", "description": "Internal guide entra-integration-phase-1.md Diagnostics section covers running diagnostics from the setup wizard", "implemented": true, "prdRefs": ["Docs"]},
+  {"id": "F014", "description": "Public doc microsoft-entra-sync-integration.md (nm-store) explains running diagnostics before the first sync", "implemented": true, "prdRefs": ["Docs"]}
+]

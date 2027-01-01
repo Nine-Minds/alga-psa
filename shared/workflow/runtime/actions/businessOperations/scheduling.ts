@@ -32,6 +32,7 @@ import {
   throwActionError,
   uuidSchema,
   withTenantTransaction,
+  workflowProvenance,
   writeRunAudit,
   type TenantTxContext,
 } from './shared';
@@ -411,10 +412,6 @@ function publishAfterCommit(tx: TenantTxContext, label: string, publish: () => P
     },
     label
   );
-}
-
-function workflowProvenance(ctx: ActionContext, tx: TenantTxContext): { workflowRunId: string; workflowLineage: string[] } {
-  return { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] };
 }
 
 function queueScheduleEntryCreated(

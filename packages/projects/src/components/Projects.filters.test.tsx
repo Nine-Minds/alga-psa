@@ -25,6 +25,10 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: h.t, i18n: { langu
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: h.t }), useFormatters: () => ({ formatDate: (date: string) => date }),
 }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: (href: string) => window.history.replaceState(null, '', href) }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next/dynamic', () => ({ default: () => () => <div data-testid="smart-results">Scored projects</div> }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@alga-psa/ui', () => ({
@@ -53,7 +57,7 @@ vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
   listListViews: h.listViews, getListView: h.getView, createListView: vi.fn(),
   deleteListView: vi.fn(), setMyDefaultListView: vi.fn(), updateListView: vi.fn(),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => <button id="projects-view-picker">Default view</button> }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => <button id="projects-view-picker">Default view</button> }));
 vi.mock('./ProjectQuickAdd', () => ({ default: () => null }));
 vi.mock('./ProjectDetailsEdit', () => ({ default: () => null }));
 vi.mock('./project-templates/ApplyTemplateDialog', () => ({ ApplyTemplateDialog: () => null }));
@@ -71,7 +75,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 vi.mock('@alga-psa/tags/actions', () => ({
   findTagsByEntityIds: vi.fn(async () => []), findAllTagsByType: vi.fn(async () => []), isTagActionError: () => false,
 }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: [], loading: false }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 
 const projects = [
@@ -83,9 +87,9 @@ const clients = [
   { client_id: 'c1', client_name: 'Acme', client_type: 'company' as const, is_inactive: false, logoUrl: null },
   { client_id: 'c2', client_name: 'Other', client_type: 'company' as const, is_inactive: false, logoUrl: null },
 ];
-function mount(smartSearchAvailable = false) {
-  return render(<Projects initialProjects={projects}
-    initialFilters={{ searchQuery: 'Alpha', clientId: 'c1', page: 3 }}
+function mount(smartSearchAvailable = false, initialProjects = projects) {
+  window.history.replaceState(null, '', '/msp/projects?search=Alpha&clientId=c1&page=3');
+  return render(<Projects initialProjects={initialProjects}
     canCreateProjects={false} smartSearchAvailable={smartSearchAvailable} />);
 }
 
@@ -116,14 +120,13 @@ describe('Projects filter interactions', () => {
       return { clients: matches.slice(page * pageSize, (page + 1) * pageSize), total: matches.length };
     });
     const fetchClientTags = vi.fn(async () => []);
-    const previousPageProps = { clients: directory.map((client) => ({ ...client, client_type: 'company' as const, is_inactive: false })) };
+    window.history.replaceState(null, '', '/msp/projects?clientId=directory-204');
     render(
       <ClientTagsProvider value={{
         fetchClientTags,
         fetchClientTagOptions: async () => [{ tag_id: 'tag-1', tag_text: 'Priority', tagged_id: '', tagged_type: 'client' }],
       }}>
-        <Projects {...previousPageProps} initialProjects={projects}
-          initialFilters={{ clientId: 'directory-204' }} canCreateProjects={false} />
+        <Projects initialProjects={projects} canCreateProjects={false} />
       </ClientTagsProvider>,
     );
     const selected = await screen.findByText('Directory Client 204');
@@ -135,7 +138,7 @@ describe('Projects filter interactions', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: 'Directory Client 2' } });
     await screen.findByText('Directory Client 200');
-    const tagTrigger = document.getElementById('project-client-filter-tag-filter-trigger');
+    const tagTrigger = document.getElementById('projects-filter-client-id-tag-filter-trigger');
     expect(tagTrigger).not.toBeNull();
     fireEvent.click(tagTrigger!);
     const tag = await screen.findByText('Priority');
@@ -160,7 +163,10 @@ describe('Projects filter interactions', () => {
   });
 
   it('clears search, restores rows within the remaining client filter, resets pagination and updates the URL', async () => {
-    mount();
+    const extraMatches = Array.from({ length: 20 }, (_, index) => ({
+      ...projects[0], project_id: `p-extra-${index}`, project_name: `Alpha extra ${index}`,
+    }));
+    mount(false, [...projects, ...extraMatches]);
     expect(screen.getByText('Alpha rollout')).toBeTruthy();
     expect(screen.queryByText('Beta migration')).toBeNull();
     expect(screen.getByTestId('project-rows').getAttribute('data-page')).toBe('3');
@@ -173,7 +179,7 @@ describe('Projects filter interactions', () => {
     expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
     await waitFor(() => {
       const params = new URLSearchParams(window.location.search);
-      expect(params.has('searchQuery')).toBe(false);
+      expect(params.has('search')).toBe(false);
       expect(params.get('clientId')).toBe('c1');
     });
   });
@@ -193,8 +199,8 @@ describe('Projects filter interactions', () => {
   it('renders every filter trigger alongside the search controls', async () => {
     const { container } = mount(true);
     await screen.findByText('Acme');
-    for (const label of ['Active projects', 'All open statuses', 'Acme', 'Filter by contact', 'All managers', 'Filter by deadline', 'Filter']) {
-      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    for (const key of ['status', 'projectStatus', 'clientId', 'contactId', 'managerId', 'deadline', 'tags']) {
+      expect(container.querySelector(`[data-list-filter="${key}"]`)).toBeTruthy();
     }
     // Optional local evidence export for Chromium layout checks with production
     // Tailwind CSS. No app server; named-view trigger and data sources are stubs.
@@ -202,7 +208,7 @@ describe('Projects filter interactions', () => {
       const toolbar = screen.getByRole('button', { name: 'Clear search' }).parentElement!.parentElement!;
       fs.writeFileSync(process.env.PROJECT_FILTER_LAYOUT_HTML, toolbar.outerHTML);
     }
-    expect(container.querySelector('#project-client-filter')).toBeTruthy();
+    expect(container.querySelector('[data-list-filter="clientId"] [role="combobox"]')).toBeTruthy();
   });
 });
 
@@ -215,14 +221,12 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
   ])('applies the correct filters and rows for $label', async ({ obsolete, clientId, rows }) => {
     const view = {
       view_id: 'saved-view', list_key: 'projects', name: 'Saved view',
-      settings: { filters: { clientId, status: 'inactive' }, pageSize: 25 },
+      settings: { filters: { clientId, status: 'inactive' as const }, pageSize: 25 },
     };
     if (entry === 'direct link') {
       window.history.replaceState(null, '', '/msp/projects?view=saved-view');
-      h.getView.mockResolvedValue(view);
-    } else {
-      h.listViews.mockResolvedValue({ views: [view], defaultViewId: view.view_id, canShare: false });
     }
+    const collection = { views: [view], defaultViewId: entry === 'personal default' ? view.view_id : null, canShare: false };
     if (obsolete === undefined) h.isObsolete.mockRejectedValue(new Error('Lookup failed'));
     else h.isObsolete.mockResolvedValue(obsolete);
     const initialProjects = [
@@ -231,17 +235,17 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
       { project_id: 'p3', project_name: 'Active project', client_id: 'directory-204', is_inactive: false },
     ] as IProject[];
 
-    render(<Projects initialProjects={initialProjects} canCreateProjects={false} />);
+    render(<Projects initialListViews={{ collection, view, invalidView: false } as never} initialProjects={initialProjects} canCreateProjects={false} />);
 
     await waitFor(() => {
       const params = new URLSearchParams(window.location.search);
-      expect(params.get('view')).toBe(view.view_id);
-      expect(params.get('status')).toBe('inactive');
-      expect(params.get('clientId')).toBe(obsolete === true ? null : clientId);
+      expect(params.get('view') ?? collection.defaultViewId).toBe(view.view_id);
+      expect(params.get('status')).toBeNull();
+      expect(params.get('clientId')).toBeNull();
+      expect(screen.getByText('Inactive projects')).toBeTruthy();
       expect(Array.from(screen.getByTestId('project-rows').children, row => row.textContent)).toEqual(rows);
     });
     expect(h.isObsolete).toHaveBeenCalledExactlyOnceWith(clientId);
-    if (entry === 'direct link') expect(h.getView).toHaveBeenCalledExactlyOnceWith(view.view_id);
-    else expect(h.getView).not.toHaveBeenCalled();
+    expect(h.getView).not.toHaveBeenCalled();
   });
 });

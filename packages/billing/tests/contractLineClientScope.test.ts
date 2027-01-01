@@ -27,7 +27,7 @@ function fixture(owner = 'owner', assigned = 'assigned') {
     first: vi.fn(async () => rows[name]),
     select: vi.fn(async () => rows[name]),
   }));
-  const db = { table, transaction: async (callback: any): Promise<any> => callback(db) };
+  const db = { table, raw: vi.fn(), transaction: async (callback: any): Promise<any> => callback(db) };
   return { db: db as any, table };
 }
 
@@ -105,6 +105,10 @@ describe('client-scope action errors', () => {
       permissionError: 'Accès refusé : La ligne de contrat est hors de votre périmètre client.',
       messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
     });
+    if (action !== 'boundary') {
+      expect(scope.db.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+      expect(scope.db.raw).toHaveBeenCalledBefore(scope.db.table);
+    }
     expect(scope.boundary).not.toHaveBeenCalled();
     expect(scope.transition).not.toHaveBeenCalled();
   });

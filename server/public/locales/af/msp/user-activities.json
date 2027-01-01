@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioriteit",
       "dueDate": "Sperdatum",
+      "client": "Kliënt",
+      "assignee": "Toegewysde persoon",
+      "boardOrProject": "Bord / projek",
+      "created": "Geskep",
       "actions": "Aksies"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Verfris",
-      "print": "Druk"
+      "print": "Druk",
+      "loadingMore": "Laai tans…",
+      "loadMoreSchedule": "Laai meer skeduleaktiwiteite"
     },
     "viewSwitcher": {
       "flat": "Ongegroepeer",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Voeg aktiwiteit by",
-      "addButton": "Voeg by",
+      "addButton": "Voeg aktiwiteit by",
       "markDone": "Merk as voltooi",
       "markNotDone": "Merk as oop",
       "convertToTicket": "Skakel om na ’n ondersteuningskaartjie",
@@ -109,14 +115,10 @@
     "saveDocumentError": "Die dokument kon nie gestoor word nie.",
     "timeEntryUpdatedSuccess": "Die tydinskrywing is suksesvol bygewerk.",
     "timeEntryUpdatedError": "Die tydinskrywing kon nie bygewerk word nie.",
-    "backToNotification": "Terug na kennisgewing",
     "documentTitleEdit": "Wysig dokument",
     "documentTitleViewer": "Dokumentkyker",
     "actions": {
-      "edit": "Wysig",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Stoor tans..."
+      "edit": "Wysig"
     },
     "menu": {
       "openMenu": "Maak kieslys oop",
@@ -158,7 +160,8 @@
     "contact": "Kontakpersoon",
     "linkedQuotes": "Gekoppelde kwotasies",
     "openOpportunity": "Maak verkoopsgeleentheid oop",
-    "opportunityNotFound": "Die verkoopsgeleentheid is nie gevind nie."
+    "opportunityNotFound": "Die verkoopsgeleentheid is nie gevind nie.",
+    "scheduleEntrySearchTruncated": "Die skeduleresultate is onvolledig. Maak die skedule oop om hierdie inskrywing te vind."
   },
   "groupedView": {
     "addGroup": "Voeg groep by",
@@ -251,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Soek take...",
-        "filters": "Filters",
         "refresh": "Verfris",
         "sortBy": "Sorteer volgens:",
         "sortOptions": {
@@ -291,7 +293,6 @@
       "title": "Kennisgewings",
       "actions": {
         "refresh": "Verfris",
-        "reset": "Stel terug",
         "viewAll": "Bekyk alles"
       },
       "ariaLabels": {
@@ -312,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Kategorie",
-          "categoryPlaceholder": "Kies kategorie...",
           "allCategories": "Alle kategorieë",
           "categories": {
             "tickets": "Ondersteuningskaartjies",
@@ -348,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Tipes:",
       "tickets": "Ondersteuningskaartjies:",
       "tasks": "Take:",
       "priority": "Prioriteit",
@@ -356,12 +355,8 @@
       "dueDate": "Sperdatum",
       "showClosed": "Wys geslote items",
       "client": "Kliënt",
-      "dueDateShort": "Sperdatum",
       "createdShort": "Geskep",
       "tags": "Etikette",
-      "tagsSelected": "Etikette: {{count}}",
-      "tasksCompact": "Take",
-      "ticketsCompact": "Ondersteuningskaartjies",
       "opportunityScope": "Werk aan verkoopsgeleenthede"
     },
     "activityTypeOptions": {
@@ -371,26 +366,11 @@
       "workflowTask": "Werkvloeitake"
     },
     "placeholders": {
-      "allBoards": "Alle borde",
-      "allStatuses": "Alle statusse",
-      "allProjects": "Alle projekte",
-      "allPriorities": "Alle prioriteite",
-      "selectPriority": "Kies prioriteit...",
+      "loadingOptions": "Laai tans…",
       "search": "Soek aktiwiteite...",
       "searchBoards": "Soek borde...",
       "searchStatuses": "Soek statusse...",
-      "searchProjects": "Soek projekte...",
-      "allClients": "Alle kliënte",
-      "fromDateShort": "Vanaf",
-      "projectTaskTags": "Filtreer taaketikette...",
-      "ticketTags": "Filtreer etikette vir ondersteuningskaartjies...",
-      "toDateShort": "Tot"
-    },
-    "actions": {
-      "reset": "Stel terug",
-      "clearClient": "Vee kliëntfilter uit",
-      "clearDueDate": "Vee sperdatumfilter uit",
-      "clearCreatedDate": "Vee filter vir skeppingsdatum uit"
+      "searchProjects": "Soek projekte..."
     },
     "statusClosedSuffix": " (gesluit)",
     "summary": {
@@ -415,6 +395,15 @@
       "assigned": "Toegewysde verkoopstappe",
       "owned": "Stappe vir eie verkoopsgeleenthede",
       "all": "Stappe (albei opsies)"
+    },
+    "names": {
+      "types": "Tipes",
+      "ticketStatus": "Ondersteuningskaartjiestatus",
+      "ticketTags": "Etikette vir ondersteuningskaartjies",
+      "taskTags": "Taaketikette",
+      "allTypes": "Alle tipes",
+      "board": "Bord",
+      "project": "Projek"
     }
   },
   "actions": {

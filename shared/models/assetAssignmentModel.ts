@@ -38,6 +38,8 @@ export function isAssetAssigneeError(error: unknown): error is AssetAssigneeErro
 }
 
 export interface SetAssetAssigneeOptions {
+  /** Restore a historical assignment without publishing live checkout events. */
+  workspaceRestore?: boolean;
   actorUserId?: string | null;
   source: AssetAssignmentSource;
   note?: string | null;
@@ -187,6 +189,7 @@ export async function setAssetAssignee(
             note: options.note ?? null,
             provider: options.provider ?? null,
             transfer: true,
+            workspaceRestore: options.workspaceRestore,
             checkedOutAt: now,
           }
         );

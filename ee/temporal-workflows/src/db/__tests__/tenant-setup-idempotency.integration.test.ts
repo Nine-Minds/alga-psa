@@ -2,7 +2,8 @@ import { afterAll, expect, it } from 'vitest';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { randomUUID } from 'node:crypto';
 import { destroyAdminConnection, getAdminConnection } from '@alga-psa/db/admin';
-import { createTestTenant } from './upgrade-test-fixtures';
+import { createTestTenant, createTestUser } from './upgrade-test-fixtures';
+import { runOnboardingSeeds } from '../onboarding-seeds-operations';
 import { setupTenantDataInDB, rollbackTenantInDB } from '../tenant-operations';
 
 afterAll(destroyAdminConnection);
@@ -30,5 +31,24 @@ it('repeating tenant setup preserves existing settings and completes successfull
   } finally {
     await activity.run(rollbackTenantInDB, tenantId);
     expect(await db('tenants').where({ tenant: tenantId }).first()).toBeUndefined();
+  }
+});
+
+it('rollback removes a seeded AlgaDesk tenant with its roles and permissions', async () => {
+  const db = await getAdminConnection();
+  const activity = new MockActivityEnvironment();
+  const { tenantId, clientId } = await createTestTenant(db, { name: `Seeded rollback ${randomUUID()}`, productCode: 'algadesk' });
+  const owned = ['user_roles', 'role_permissions', 'permissions', 'roles'];
+  await activity.run(runOnboardingSeeds, tenantId, 'algadesk');
+  await createTestUser(db, { tenantId, email: `admin-${tenantId}@example.test`, roleName: 'Admin', msp: true });
+  await activity.run(setupTenantDataInDB, { tenantId, clientId });
+  for (const table of owned) {
+    expect(await db(table).where({ tenant: tenantId }).first(), table).toBeTruthy();
+  }
+
+  await activity.run(rollbackTenantInDB, tenantId);
+
+  for (const table of [...owned, 'tenants']) {
+    expect(await db(table).where({ tenant: tenantId }).first(), table).toBeUndefined();
   }
 });

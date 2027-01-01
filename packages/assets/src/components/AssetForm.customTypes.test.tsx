@@ -77,6 +77,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -91,9 +92,6 @@ vi.mock('react-hot-toast', () => ({
   },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),
@@ -113,7 +111,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -365,7 +363,7 @@ describe('AssetForm custom asset types', () => {
   it('invalidates every saved-asset cache entry while leaving other assets cached', async () => {
     mockGetAsset.mockResolvedValue(workstationAsset);
     await renderForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mockMutateCache).toHaveBeenCalledOnce());
     const matches = mockMutateCache.mock.calls[0][0] as (key: unknown) => boolean;
     for (const suffix of ['record', 'summary', 'history', 'notes', 'documents']) {
@@ -405,13 +403,13 @@ describe('AssetForm custom asset types', () => {
       'asset-edit-field-account_name'
     )) as HTMLInputElement;
     expect(accountInput.value).toBe('Acme Prod');
-    expect(screen.getByText('Cloud Account Details')).toBeTruthy();
+    expect(screen.getByText('Cloud Account details')).toBeTruthy();
     // Built-in extension panel absent for a custom type.
     expect(document.getElementById('type-specific-details')).toBeNull();
 
     // Blank the required field -> inline error, no save call.
     await user.clear(accountInput);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(mockUpdateAsset).not.toHaveBeenCalled();
     expect(document.getElementById('asset-edit-field-account_name-error')?.textContent).toBe(
       'Account Name is required'
@@ -422,7 +420,7 @@ describe('AssetForm custom asset types', () => {
     // server-side jsonb merge keeps hudu_fields intact).
     await user.type(accountInput, 'Acme EU');
     await user.type(screen.getByLabelText('asset-edit-field-seats'), '12');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [calledAssetId, payload] = mockUpdateAsset.mock.calls[0];
@@ -441,7 +439,7 @@ describe('AssetForm custom asset types', () => {
 
     await user.clear(screen.getByLabelText('name'));
     await user.type(screen.getByLabelText('name'), 'Renamed cloud account');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -456,12 +454,12 @@ describe('AssetForm custom asset types', () => {
     const { typeSelect } = await renderForm();
 
     expect(typeSelect.value).toBe('workstation');
-    expect(screen.getByText('Workstation Details')).toBeTruthy();
-    expect(screen.getByText('CPU Model')).toBeTruthy();
+    expect(screen.getByText('Workstation details')).toBeTruthy();
+    expect(screen.getByText('CPU model')).toBeTruthy();
     expect(document.getElementById('custom-type-details')).toBeNull();
     expect(screen.queryByLabelText('asset-edit-field-account_name')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -480,12 +478,12 @@ describe('AssetForm custom asset types', () => {
     await waitFor(() => expect(picker.value).toBe(CONTACT_ID));
     expect(screen.getByText('Assigned to')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     expect(mockUpdateAsset.mock.calls[0][1].contact_name_id).toBe(CONTACT_ID);
 
     await user.selectOptions(picker, '');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(2));
     expect(mockUpdateAsset.mock.calls[1][1].contact_name_id).toBeNull();
   });
@@ -499,7 +497,7 @@ describe('AssetForm custom asset types', () => {
     await renderForm();
     expect(screen.getByText('Additional fields')).toBeTruthy();
     await user.type(await screen.findByLabelText('asset-edit-field-sc_session'), 'sess-2562-abc');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     expect(mockUpdateAsset.mock.calls[0][1].attributes).toEqual({ sc_session: 'sess-2562-abc' });
   });
@@ -509,20 +507,20 @@ describe('AssetForm custom asset types', () => {
     mockGetAsset.mockResolvedValue(workstationAsset);
     const { typeSelect } = await renderForm();
 
-    expect(screen.getByText('Workstation Details')).toBeTruthy();
+    expect(screen.getByText('Workstation details')).toBeTruthy();
 
     await user.selectOptions(typeSelect, 'cloud_account');
 
     // Extension panel hides, schema panel shows.
-    expect(screen.queryByText('Workstation Details')).toBeNull();
+    expect(screen.queryByText('Workstation details')).toBeNull();
     expect(await screen.findByLabelText('asset-edit-field-account_name')).toBeTruthy();
 
     // Required enforcement applies to the newly selected schema.
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(mockUpdateAsset).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText('asset-edit-field-account_name'), 'Migrated');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -567,8 +565,8 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     mockGetAsset.mockResolvedValue(networkDeviceAsset);
     await renderForm();
 
-    expect(numberInputFor('Power Draw (Watts)').value).toBe('0');
-    expect(numberInputFor('Port Count').value).toBe('24');
+    expect(numberInputFor('Power draw (watts)').value).toBe('0');
+    expect(numberInputFor('Port count').value).toBe('24');
   });
 
   it('submits null for a cleared numeric input and keeps decimals for power draw', async () => {
@@ -576,14 +574,30 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     mockGetAsset.mockResolvedValue(networkDeviceAsset);
     await renderForm();
 
-    await user.clear(numberInputFor('Port Count'));
-    fireEvent.change(numberInputFor('Power Draw (Watts)'), { target: { value: '12.5' } });
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.clear(numberInputFor('Port count'));
+    fireEvent.change(numberInputFor('Power draw (watts)'), { target: { value: '12.5' } });
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [, payload] = mockUpdateAsset.mock.calls[0];
     expect(payload.network_device.port_count).toBeNull();
     expect(payload.network_device.power_draw_watts).toBe(12.5);
+  });
+
+  it('emptied CPU cores stay empty while typing and are saved as no value', async () => {
+    mockGetAsset.mockResolvedValue(workstationAsset);
+    await renderForm();
+
+    const cores = numberInputFor('CPU cores');
+    expect(cores.value).not.toBe('');
+    fireEvent.change(cores, { target: { value: '' } });
+    expect(cores.value).toBe('');
+    fireEvent.blur(cores);
+    expect(cores.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
+
+    await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
+    expect(mockUpdateAsset.mock.calls[0][1].workstation.cpu_cores).toBeNull();
   });
 
   it('a form opened on a blank-numeric workstation submits nulls, never NaN or 0', async () => {
@@ -594,8 +608,8 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     });
     await renderForm();
 
-    expect(numberInputFor('CPU Cores').value).toBe('');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(numberInputFor('CPU cores').value).toBe('');
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const { workstation } = mockUpdateAsset.mock.calls[0][1];
@@ -617,7 +631,7 @@ describe('AssetForm returned update results (alga0002283)', () => {
     });
     await renderForm();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     const inline = await waitFor(() => {
       const node = document.getElementById('field-error-network-device-power-draw-watts');
@@ -626,7 +640,7 @@ describe('AssetForm returned update results (alga0002283)', () => {
     });
     expect(inline.textContent).toBe('Expected number, received string');
     // Rendered directly under the offending input.
-    expect(numberInputFor('Power Draw (Watts)').parentElement?.contains(inline)).toBe(true);
+    expect(numberInputFor('Power draw (watts)').parentElement?.contains(inline)).toBe(true);
 
     expect(mockToastError).toHaveBeenCalledWith('Please fix the highlighted fields before saving.');
     expect(mockToastError).not.toHaveBeenCalledWith('Failed to update asset');
@@ -639,7 +653,7 @@ describe('AssetForm returned update results (alga0002283)', () => {
     mockUpdateAsset.mockResolvedValue({ actionError: 'Asset not found. It may have been deleted. Please refresh and try again.' });
     await renderForm();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith('Asset not found. It may have been deleted. Please refresh and try again.')
@@ -654,7 +668,7 @@ describe('AssetForm returned update results (alga0002283)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await renderForm();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Failed to update asset'));
   });
@@ -674,7 +688,7 @@ describe('AssetForm date pickers use local calendar parts (alga0002283)', () => 
     await renderForm();
 
     fireEvent.change(screen.getByLabelText('warranty_end_date'), { target: { value: '2026-12-31' } });
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalled());
     const payload = mockUpdateAsset.mock.calls[0][1];

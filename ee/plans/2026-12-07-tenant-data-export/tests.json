@@ -1,0 +1,1334 @@
+[
+  {
+    "id": "T001",
+    "description": "DB: migration applies and rolls back on Citus; both tables are distributed on tenant",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F001",
+      "F003"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB: inserting a second queued or running export for one tenant violates the unique index; a completed one does not block",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB: repository methods never read or update another tenant's export",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: state transitions reject illegal moves (completed to running, expired to completed)",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB: tenant-owner export of a seeded tenant with no co-managed capability yields every workspace entity that has rows",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB: co-managed export output for a fixture tenant is byte-identical in content hash before and after the profile refactor",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB: tenant-owner export includes a private document, a draft document and their file bytes",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB: Phase 1 tenant-owner export omits commercial time records and lists one commercial exclusion with the count",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F008"
+    ],
+    "note": "Superseded by T071: the tenant-owner export now carries commercial time."
+  },
+  {
+    "id": "T009",
+    "description": "DB: export contains a secret exclusion and no row or column carrying vault content",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB: export without files has zero attachments and one files-not-requested exclusion",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F010"
+    ],
+    "note": "ampWorkspace.db.test.ts, records-only package."
+  },
+  {
+    "id": "T011",
+    "description": "Unit: progress callback fires per entity with monotonically increasing counts",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F011"
+    ],
+    "evidence": "ampExportCoreLimits.test.ts: reports cumulative core progress across entity boundaries"
+  },
+  {
+    "id": "T012",
+    "description": "DB: cancellation raised mid-run stops before the next entity and leaves no temporary directory",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Unit: exceeding rowsPerEntity raises the typed limit error naming the entity",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit: exceeding packageBytes during file capture raises the typed limit error",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F013"
+    ],
+    "coveredBy": "server/src/test/unit/migrations/workspaceFileLimits.test.ts: refuses the whole package for a tenant-owner export"
+  },
+  {
+    "id": "T015",
+    "description": "Unit: bundle has one CSV per non-empty entity and none for empty entities",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit: per-entity counts in manifest.json equal the CSV data row counts and the AMP row counts",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Unit: exclusions.csv lists every exclusion with reason and detail; README.txt is present",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F016"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Unit: files.csv paths resolve to entries in the ZIP whose sha256 match the attachment index",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Unit: non-ASCII text, embedded quotes, commas and newlines round-trip through a CSV parser",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Unit: timestamps are ISO-8601 with offset; nulls are empty cells",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Unit: a contact row carries organization id and organization name columns",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Unit: cells starting with = + - @ tab and CR are neutralised; ordinary negative numbers in numeric columns are preserved",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Unit: writing a bundle with a large synthetic entity keeps heap growth bounded",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Unit: file names with path separators, .. and duplicates produce distinct entries inside files/",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "Unit: tenant_export handler is registered in both runner registries",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Integration: AMP and CSV artifacts from one job report identical counts while rows are inserted concurrently",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Integration: completed AMP artifact passes validateAmpPackage; a corrupted build fails the job",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F025"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Integration: job row shows progress updates before completion",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F026"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Integration: completed job records artifacts with size and sha256 matching stored bytes, counts, exclusions, package id and expires_at",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F027",
+      "F031"
+    ],
+    "note": "ampWorkspaceDirection.db.test.ts, for the AMP artifact in both directions."
+  },
+  {
+    "id": "T030",
+    "description": "Integration: export artifacts do not appear in the tenant's document lists",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "Integration: cancel request during run ends as cancelled with no stored artifact",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F028"
+    ],
+    "coveredBy": "server/src/test/integration/tenantExportHandler.integration.test.ts: ends as cancelled and keeps nothing"
+  },
+  {
+    "id": "T032",
+    "description": "Integration: storage failure ends as failed with a readable reason and the tenant can start another export",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "Integration: export left running past the recovery threshold is marked failed",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F030"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "Integration: temporary directory is gone after success, failure and cancel",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F032"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "Integration: exported package imports into an empty tenant and recreates clients, contacts, tickets with comments, assets, projects, documents and files",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005",
+      "F025"
+    ],
+    "evidence": "ampWorkspaceDirection.db.test.ts: transfers a whole tenant, both directions"
+  },
+  {
+    "id": "T036",
+    "description": "Integration: export of an empty tenant completes with a valid package",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T037",
+    "description": "Integration: cleanup deletes artifacts past expiry and marks the export expired; unexpired exports are untouched",
+    "implemented": true,
+    "commitGroup": "retention",
+    "featureIds": [
+      "F033"
+    ]
+  },
+  {
+    "id": "T038",
+    "description": "Integration: cleanup run twice, and with an artifact already missing, succeeds",
+    "implemented": true,
+    "commitGroup": "retention",
+    "featureIds": [
+      "F034"
+    ]
+  },
+  {
+    "id": "T039",
+    "description": "Integration: estimate returns counts and file bytes matching the seeded tenant and flags an over-limit file total",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F035"
+    ]
+  },
+  {
+    "id": "T040",
+    "description": "Integration: start without import_export:manage is refused; with it a queued job is created and scheduled",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F036"
+    ]
+  },
+  {
+    "id": "T041",
+    "description": "Integration: two concurrent starts produce exactly one export",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F037"
+    ]
+  },
+  {
+    "id": "T042",
+    "description": "Integration: list and detail with read permission return only the caller's tenant; without it they are refused",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F038"
+    ]
+  },
+  {
+    "id": "T043",
+    "description": "Integration: cancel by a read-only user is refused; cancel of a completed export is a no-op error",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F039"
+    ]
+  },
+  {
+    "id": "T044",
+    "description": "Integration: download returns the stored bytes with correct length and file name",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F040"
+    ],
+    "note": "ampWorkspaceDirection.db.test.ts, with login and permission mocked; tenantExportDownload.test.ts covers the refusals."
+  },
+  {
+    "id": "T045",
+    "description": "Integration: download is refused for another tenant's export id, a client-portal user, a cross-site request and a user whose permission was revoked after completion",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F041"
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: refuses other-tenant, portal, read-only, cross-origin and revoked requests"
+  },
+  {
+    "id": "T046",
+    "description": "Integration: download response carries no-store, nosniff, sandbox CSP and attachment disposition",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F042"
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: binds the stream to the authorized job"
+  },
+  {
+    "id": "T047",
+    "description": "Integration: each download adds one download row with user and artifact",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F043"
+    ],
+    "coveredBy": "server/src/lib/migrations/ampWorkspace.db.test.ts: one tenant_export_downloads row per download; tenantExportDownload.test.ts checks its user and artifact"
+  },
+  {
+    "id": "T048",
+    "description": "Integration: download of expired, cancelled and failed exports returns the documented error",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F044"
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: refuses each non-completed state and an expired export"
+  },
+  {
+    "id": "T049",
+    "description": "UI: switching views updates the URL and a direct link opens the Exports view",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F045"
+    ]
+  },
+  {
+    "id": "T050",
+    "description": "UI: empty state renders with both format explanations; history renders rows after an export exists",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F046",
+      "F056"
+    ]
+  },
+  {
+    "id": "T051",
+    "description": "UI: dialog shows the estimate and submits the chosen formats and file switch",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F047"
+    ]
+  },
+  {
+    "id": "T052",
+    "description": "UI: over-limit estimate shows the warning and the records-only path",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F048"
+    ]
+  },
+  {
+    "id": "T053",
+    "description": "UI: New export is disabled while an export is active and re-enabled after it ends",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F049"
+    ]
+  },
+  {
+    "id": "T054",
+    "description": "UI: running row updates without a manual refresh",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F050"
+    ]
+  },
+  {
+    "id": "T055",
+    "description": "UI: completed row shows both downloads, counts, grouped exclusions and expiry",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F051"
+    ]
+  },
+  {
+    "id": "T056",
+    "description": "UI: failed row shows the reason and Run again starts a new export; Cancel on a running row cancels it",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F052"
+    ]
+  },
+  {
+    "id": "T057",
+    "description": "UI: expired row has no download control",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F053"
+    ]
+  },
+  {
+    "id": "T058",
+    "description": "UI: row detail lists downloads with user and time",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F054"
+    ]
+  },
+  {
+    "id": "T059",
+    "description": "UI: user with read only sees history and no start, cancel or download controls",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F055"
+    ]
+  },
+  {
+    "id": "T060",
+    "description": "Unit: every importExport.export key exists in every locale and no hardcoded string remains in the export components",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F057"
+    ]
+  },
+  {
+    "id": "T061",
+    "description": "Unit: every interactive element in the export components has a kebab-case id",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F057"
+    ]
+  },
+  {
+    "id": "T062",
+    "description": "Unit: removed coming-soon key is absent from every locale and not referenced in code",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F058"
+    ]
+  },
+  {
+    "id": "T063",
+    "description": "Docs: reference and user guide describe the shipped behaviour; OpenAPI inventory includes the download route",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F059",
+      "F060"
+    ],
+    "note": "The reference docs are in this repository; the public user guide (F060) belongs to nm-store."
+  },
+  {
+    "id": "T064",
+    "description": "Spec: schema, JSON schema and reference graph validate for every billing entity",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F061",
+      "F062",
+      "F063",
+      "F064"
+    ]
+  },
+  {
+    "id": "T065",
+    "description": "Spec: a 2.0.x package and a 2.1.x package both pass compatibility; 3.x is rejected",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F065"
+    ]
+  },
+  {
+    "id": "T066",
+    "description": "SDK: sample package with billing entities passes producer conformance",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F066"
+    ]
+  },
+  {
+    "id": "T067",
+    "description": "Spec: a money field with a fractional value or missing currency fails validation",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F067"
+    ]
+  },
+  {
+    "id": "T068",
+    "description": "DB: exported contract with lines and service configuration matches the seeded contract",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F068"
+    ],
+    "note": "ampWorkspaceBillingDetail.db.test.ts and reconcileTransfer compare the restored contract, lines and configuration with the source."
+  },
+  {
+    "id": "T069",
+    "description": "DB: exported invoice charges and tax lines sum to the invoice total stored in the product",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T070",
+    "description": "DB: exported quote items sum to the quote total stored in the product",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F070"
+    ]
+  },
+  {
+    "id": "T071",
+    "description": "DB: tenant-owner export includes commercial time with billing fields and has no commercial exclusion",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F071"
+    ],
+    "evidence": "ampWorkspaceBillingDetail.db.test.ts: restores prepaid hours, schedules, project billing and every carried column (seeds a commercial time entry)"
+  },
+  {
+    "id": "T072",
+    "description": "DB: co-managed export of the same tenant contains no billing entity and still excludes commercial time",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F072"
+    ],
+    "note": "ampWorkspaceBillingDetail.db.test.ts, on a tenant with filed invoice, quote and contract documents."
+  },
+  {
+    "id": "T073",
+    "description": "DB: an invoice whose client was deleted is handled by reference reconciliation, never emitted with a dangling reference",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F073"
+    ]
+  },
+  {
+    "id": "T074",
+    "description": "DB: billing extractors return nothing from a second tenant seeded with billing data",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F068",
+      "F069",
+      "F070"
+    ],
+    "evidence": "ampWorkspace.db.test.ts: restores financial history (asserts the other tenant's transaction is absent)"
+  },
+  {
+    "id": "T075",
+    "description": "Unit: bundle contains a CSV for each non-empty billing entity",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F074"
+    ]
+  },
+  {
+    "id": "T076",
+    "description": "Unit: decimal column equals minor units divided by the currency's exponent for 0-, 2- and 3-decimal currencies",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F075"
+    ]
+  },
+  {
+    "id": "T077",
+    "description": "Integration: importing a package with billing entities completes and the report lists them as carried, not applied; no billing rows are created (ordinary partial imports only; this is not evidence of a complete transfer)",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F076"
+    ]
+  },
+  {
+    "id": "T078",
+    "description": "UI: dialog and row detail list billing entities and counts",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F077"
+    ]
+  },
+  {
+    "id": "T079",
+    "description": "Docs: data dictionary lists every billing entity and field",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F078"
+    ]
+  },
+  {
+    "id": "T080",
+    "description": "AMP 2.7 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T081",
+    "description": "Normal upload cannot set server-owned target provenance; unauthorized/nonempty-target/wrong-package resume refused",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ],
+    "commitGroup": "transfer-admission"
+  },
+  {
+    "id": "T082",
+    "description": "Full-transfer preflight blocks missing capabilities, exclusions, unsupported billing and incomplete financial history before tenant data writes",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T083",
+    "description": "Restore contracts, configuration, tax, quotes, invoices, payments, credits, transactions and billable time with all links and source balances",
+    "implemented": true,
+    "featureIds": [
+      "F081",
+      "F082",
+      "F083"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T084",
+    "description": "Interrupted full transfer resumes without duplicates and cannot complete with carried billing or unresolved references",
+    "implemented": true,
+    "featureIds": [
+      "F083"
+    ],
+    "commitGroup": "transfer-reconciliation"
+  },
+  {
+    "id": "T085",
+    "description": "No charges, invoice delivery, payments, notifications, workflows or accounting sync replay; users inactive until review",
+    "implemented": true,
+    "featureIds": [
+      "F084"
+    ],
+    "commitGroup": "transfer-safety",
+    "coveredBy": "server/src/lib/migrations/ampWorkspace.db.test.ts, ampWorkspaceDirection.db.test.ts and ampWorkspaceBillingDetail.db.test.ts: the event publisher throws when called, users stay inactive"
+  },
+  {
+    "id": "T086",
+    "description": "Self-hosted to hosted Settings download/upload proof with real isolated storage, DB and workers; counts, relationships and attachment hashes reconcile",
+    "implemented": false,
+    "featureIds": [
+      "F085"
+    ],
+    "commitGroup": "transfer-proof",
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. The --transfer command also ran this direction through live Temporal workers on one host (SCRATCHPAD, round of 2026-12-18: live workers). Open: two separately deployed installations and a live pg-boss runner."
+  },
+  {
+    "id": "T087",
+    "description": "Hosted to self-hosted independent proof; co-management off, isolation, authorized provisioning and recovery documentation",
+    "implemented": false,
+    "featureIds": [
+      "F086"
+    ],
+    "commitGroup": "transfer-proof",
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. The --transfer command also ran this direction through live Temporal workers on one host (SCRATCHPAD, round of 2026-12-18: live workers). Open: two separately deployed installations and a live pg-boss runner."
+  },
+  {
+    "id": "T088",
+    "description": "Generic storage download, stream, seekable input, metadata read/replacement and delete reject tenant-export artifacts before storage access; authorized route checks permission, state, expiry and audit; bound stream rejects wrong job/format",
+    "implemented": true,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043",
+      "F044"
+    ],
+    "commitGroup": "export-api"
+  },
+  {
+    "id": "T089",
+    "description": "CSV ZIP roundtrip preserves document folder, folder rule and software installation business paths with files enabled and disabled",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ],
+    "commitGroup": "csv-bundle"
+  },
+  {
+    "id": "T090",
+    "description": "Runner initialization, resolution and scheduling failures release the queued export slot and allow retry; successful dispatch retains its slot",
+    "implemented": true,
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "commitGroup": "export-api"
+  },
+  {
+    "id": "T091",
+    "description": "Export size values and units are localized, including stored failure diagnostics and pseudo-locale fallbacks",
+    "implemented": true,
+    "featureIds": [
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T092",
+    "description": "Export and format selection explain operator admission, including files and checking AMP 2.7 compatibility and exclusions.",
+    "implemented": true,
+    "featureIds": [
+      "F047",
+      "F056"
+    ],
+    "commitGroup": "export-ui"
+  },
+  {
+    "id": "T093",
+    "description": "Portable SQL/provider-stub coverage: upload path ownership exists before provider write; committed inventory releases ownership; restart recovery with or without file metadata retries deletion and preserves other tenants. PostgreSQL process-kill durability remains unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F027",
+      "F030"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T094",
+    "description": "Retention discovers older unlinked artifacts in empty/incomplete inventories and expired history, retries provider failures, preserves active/in-window exports and unrelated tenants, and reconciles dead jobs without history reads",
+    "implemented": true,
+    "featureIds": [
+      "F030",
+      "F033",
+      "F034"
+    ],
+    "commitGroup": "retention"
+  },
+  {
+    "id": "T095",
+    "description": "Boot registration explicitly includes suspended tenants in export retention fan-out",
+    "implemented": true,
+    "featureIds": [
+      "F033"
+    ],
+    "commitGroup": "retention"
+  },
+  {
+    "id": "T096",
+    "description": "Unknown failures persist safe generic copy; legacy unknown errors are redacted from repository responses and never rendered; known failures retain localized codes and parameters",
+    "implemented": true,
+    "featureIds": [
+      "F029",
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T097",
+    "description": "Translated carried-billing diagnostics and per-record messages preserve partial-import limitations and source-preservation/billing-restoration recovery instructions",
+    "implemented": true,
+    "featureIds": [
+      "F076",
+      "F080"
+    ],
+    "commitGroup": "billing-surface"
+  },
+  {
+    "id": "T098",
+    "description": "Unit/DOM coverage: completed exports expire in both views before retention; timers update an open view; framed downloads stream with one audit; expired/missing artifacts and revoked permissions return sandboxed, nonce-authorized failure messages; forged source, origin or request IDs are ignored; all route errors have locale keys. Real-browser delivery remains unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043",
+      "F044",
+      "F050",
+      "F057"
+    ],
+    "commitGroup": "export-ui"
+  },
+  {
+    "id": "T099",
+    "description": "Portable SQL/DOM coverage: six core extractors enforce the writer budget, page with tenant predicates and unique cursors, stop on cancellation before/after reads, report cumulative progress and do not invoke later stages after cancellation; Start blocks row/file overages and failed or stale estimates. PostgreSQL MVCC and bounded-heap proof remain unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F012",
+      "F013",
+      "F047",
+      "F048"
+    ],
+    "commitGroup": "export-profile"
+  },
+  {
+    "id": "T100",
+    "description": "Unknown export list/detail/estimate/start/cancel failures render the translated fallback in DOM and all twelve locale dictionaries; known errors and masked-server references retain localized handling; ordinary import diagnostics remain unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T101",
+    "description": "AMP 2.4 financial-history SDK conformance, exact minor-unit export, billing-profile references, CSV currency inheritance and legacy readability; disposable PostgreSQL source-to-package coverage passes. No claim of full restoration.",
+    "implemented": true,
+    "featureIds": [
+      "F080",
+      "F081"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T102",
+    "description": "Read-only transfer preflight reports reader/schema/exclusion/capability blockers without provisioning; preparation and staging reject a substituted package before changing the admitted digest or staging. Uploaded capability flags never grant authority.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T103",
+    "description": "On PostgreSQL, download the stored tenant export through the audited route and submit those bytes to a different receiving tenant via the chunked migration source session. Reject unauthorized upload and stop at the validated operator handoff without staging in the receiver.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080"
+    ],
+    "commitGroup": "transfer-admission"
+  },
+  {
+    "id": "T104",
+    "description": "Compare 25 populated AMP billing entities including refunds, restricted deposits, client tax settings, unbilled usage, recurring period links and exact currency totals. Verify portal ownership and inactive logins. Reject changed tax or refunds at activation.",
+    "implemented": true,
+    "featureIds": [
+      "F081",
+      "F082",
+      "F083",
+      "F084"
+    ],
+    "commitGroup": "transfer-reconciliation"
+  },
+  {
+    "id": "T105",
+    "description": "Exercise the blocked suspension gate and admit only the matching transfer attempt, including Temporal forwarding unit coverage.",
+    "implemented": true,
+    "featureIds": [
+      "F084"
+    ],
+    "commitGroup": "transfer-safety"
+  },
+  {
+    "id": "T106",
+    "description": "On PostgreSQL, restore a client's own billing policy in a full transfer: cycle anchor, zero-dollar handling, credit expiration and drawdown, prepaid thresholds and default time-entry service, reconciled against the source and with provider publishing preferences excluded.",
+    "implemented": true,
+    "featureIds": [
+      "F081",
+      "F082",
+      "F083"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T107",
+    "description": "On PostgreSQL, import a package whose only files are attachments of other entities and no native file rows: the synthetic file row, its document and its stored bytes are created.",
+    "implemented": true,
+    "featureIds": [
+      "F080",
+      "F082"
+    ],
+    "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T108",
+    "description": "Unit: the maintenance sweep deletes the archive of a refused whole-tenant handoff once the source retention window closes and clears source_file_id, while an ordinary failed import keeps its package for retry.",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ],
+    "commitGroup": "transfer-admission"
+  },
+  {
+    "id": "T109",
+    "description": "Unit: the estimate excludes the bytes of files the writer will omit and counts the CSV bundle's own archive entries against the ZIP-entry limit.",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ],
+    "commitGroup": "export-api"
+  },
+  {
+    "id": "T110",
+    "description": "Unit: the quiet core restore writes the source opening instant, keeps the closure instant, records the source ticket number as an origin link beside the destination's own number, and warns instead of failing on unusable dates or a number another ticket claimed; the workspace roundtrip asserts the same on a restored tenant.",
+    "implemented": true,
+    "featureIds": [
+      "F087"
+    ],
+    "commitGroup": "transfer-reconciliation"
+  },
+  {
+    "id": "T111",
+    "description": "On two installations that share no database or storage, transfer a whole seeded tenant in each direction through the real Settings export, audited download, receiving-account handoff or secure file, preflight, fresh provisioning, apply worker, reconciliation, idempotent retry and activation; compare counts, relationships, attachment bytes by hash and billing balances against the source, and refuse an older-format package with recovery instructions. Production-style runner delivery and the browser walkthrough remain unverified here.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080",
+      "F082",
+      "F083",
+      "F084",
+      "F085",
+      "F086",
+      "F087"
+    ],
+    "commitGroup": "transfer-proof"
+  },
+  {
+    "id": "T112",
+    "description": "Unit: a tenant with more attachment bytes than one package holds still gets the co-managed package that fits with the remainder declared, while a tenant-owner export raises the typed package limit error.",
+    "implemented": true,
+    "featureIds": [
+      "F088"
+    ],
+    "commitGroup": "export-profile"
+  },
+  {
+    "id": "T113",
+    "description": "SDK: a package carrying a ticket description past the plain-text limit, an editor block document twice the extension-JSON size and a workflow graph nested 20 deep validates, while content past the content limit or deeper than depth 64 is refused with a diagnostic naming the limit. Verified end to end in the running app: the Settings export completed, both artifacts downloaded, and the downloaded .amp revalidated as AMP 2.7.0 with no diagnostics.",
+    "implemented": true,
+    "featureIds": [
+      "F089"
+    ],
+    "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T114",
+    "description": "Integration: with an export's file id, creating a document, a thumbnail or preview reference, or replacing a document's file is refused, a document row that already names it serves 404 through its share link, migration sources are refused by marker and by upload session, and an ordinary document still shares. The share test returns the export's bytes on the previous code.",
+    "implemented": true,
+    "featureIds": [
+      "F090"
+    ],
+    "commitGroup": "export-exposure"
+  },
+  {
+    "id": "T115",
+    "description": "Integration: a 100 KB comment travels whole; a title past 64 KiB is shortened and listed as TEXT_SHORTENED.",
+    "implemented": true,
+    "featureIds": [
+      "F091"
+    ],
+    "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T116",
+    "description": "Integration: asset install dates, project and tax-rate dates and invoice dates keep their calendar day with the process on Pacific/Auckland, America/Los_Angeles and UTC; the previous code shifts them.",
+    "implemented": true,
+    "featureIds": [
+      "F092"
+    ],
+    "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T117",
+    "description": "Integration: the export migration stopped after each of its statements and re-run produces the same constraints, indexes and columns, on PostgreSQL (test) and Citus (script against citus:12.1).",
+    "implemented": true,
+    "featureIds": [
+      "F093"
+    ],
+    "commitGroup": "export-jobs-schema"
+  },
+  {
+    "id": "T118",
+    "description": "Integration and worker: an attempt stopped before or after storing an artifact is restarted, leaving one artifact per format; a stale attempt is fenced out; cancellation from the admin or Temporal ends as cancelled with no files; Temporal activity tests cover native execution, heartbeat, restart flag, cancellation reasons and retry policy.",
+    "implemented": true,
+    "featureIds": [
+      "F094"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T119",
+    "description": "Unit and integration: the memory budget refuses an export that cannot fit alone with both figures, admits small exports together and makes a large one wait; a tenant over the budget fails TOO_LARGE before reading rows.",
+    "implemented": true,
+    "featureIds": [
+      "F095"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T120",
+    "description": "Unit: every invoice_charges field maps to a native column and the Settings transfer version equals 2.FULL_TRANSFER_MINIMUM_MINOR.",
+    "implemented": true,
+    "featureIds": [
+      "F096"
+    ],
+    "commitGroup": "billing-spec"
+  },
+  {
+    "id": "T121",
+    "description": "DB: every WORKSPACE_MAPPING column exists in the migrated schema; workflow history restores with its author in both directions.",
+    "implemented": true,
+    "featureIds": [
+      "F097"
+    ],
+    "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T122",
+    "description": "Unit and DB: a client-less contact passes preflight and is restored without a client; a ticket without one is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F098"
+    ],
+    "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T123",
+    "description": "Unit and DB: a managed role and its grants and assignments stay out of the transfer while ordinary roles travel; a reserved lookalike is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F099"
+    ],
+    "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T124",
+    "description": "DB: a tenant using every newly carried billing table, column and embedded identity exports without exclusions, passes preflight, and is restored with equal row counts, values and links; changing a prepaid balance or a billing profile afterwards blocks activation.",
+    "implemented": true,
+    "featureIds": [
+      "F100",
+      "F101"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T125",
+    "description": "DB: rows in an uncarried billing table, a tax rule without a tenant column, a set uncarried column and an unknown identity inside a document are each declared, block preflight and leave no destination behind.",
+    "implemented": true,
+    "featureIds": [
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T126",
+    "description": "DB: every column of the restored billing tables is carried, left behind on purpose, or on the pinned list of columns that block.",
+    "implemented": true,
+    "featureIds": [
+      "F101",
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T127",
+    "description": "Unit: every table in the tenant table manifest and metadata is carried, declared or reviewed as outside billing; a new table fails until it is classified.",
+    "implemented": true,
+    "featureIds": [
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T128",
+    "description": "Unit: every identity key found in the product writers of billing documents is known to the exporter.",
+    "implemented": true,
+    "featureIds": [
+      "F103"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T129",
+    "description": "DB: a revised and emailed quote, a taxed manual line and a released prepaid block, written by the product's own services, transfer and activate with their links re-pointed.",
+    "implemented": true,
+    "featureIds": [
+      "F103"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T130",
+    "description": "DB: tags, ticket due dates, client notes and account manager are declared only when set, and a declared column exists in the schema.",
+    "implemented": true,
+    "featureIds": [
+      "F104"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T131",
+    "description": "DB and unit: the transfer is refused until the omissions are accepted, the package cannot invent an acceptable one, and the report repeats the list.",
+    "implemented": true,
+    "featureIds": [
+      "F105"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T132",
+    "description": "DB: invoice, sent quote and signed quote PDFs filed by the product's own service, and an uploaded contract, transfer with equal hashes and links and activate; links to a deleted invoice and an opportunity do not block.",
+    "implemented": true,
+    "featureIds": [
+      "F106"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T133",
+    "description": "DB: a tenant without products that declares exclusions before and after the catalog statement is withdrawn exports a package with unique exclusion ids.",
+    "implemented": true,
+    "featureIds": [
+      "F107"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T134",
+    "description": "DB: custom payment terms arrive in the source's own order, which differs from their names' order.",
+    "implemented": true,
+    "featureIds": [
+      "F108"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T135",
+    "description": "DB: a per-assignment unit pricing revision, and on the Enterprise schema a marketplace pricing policy, refuse the transfer under the area that names them.",
+    "implemented": true,
+    "featureIds": [
+      "F109"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T136",
+    "description": "DB: a tenant with a priced product exports no product row, price, name or SKU; records naming it are cleared or declared, the memory check ignores it, and the transfer is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F110"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T137",
+    "description": "DB: a quote linked to an opportunity is declared, transfers once the omissions are accepted, and arrives without the link.",
+    "implemented": true,
+    "featureIds": [
+      "F111"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T138",
+    "description": "Unit: in all 12 locales, the cleared-link sentence for every optional AMP link and the shortened-text sentence show translated record types and no column name.",
+    "implemented": true,
+    "featureIds": [
+      "F112"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T139",
+    "description": "DB: a tenant with a scheduled report, and on the Enterprise schema a renewal window rule, declares them, and the transfer preflight reports no blocking exclusion.",
+    "implemented": true,
+    "featureIds": [
+      "F113"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T140",
+    "description": "DB: a tenant with time logged from a ticket comment declares the link, exports the comment and the time entry, and the transfer preflight reports no blocking exclusion.",
+    "implemented": true,
+    "featureIds": [
+      "F114"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  }
+]

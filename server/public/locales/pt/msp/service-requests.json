@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Solicitações de serviço",
-    "description": "Gerencie definições de solicitação de serviço de rascunho, publicadas e arquivadas.",
-    "showArchived": "Mostrar arquivado",
     "showArchivedWithCount": "Mostrar arquivado ({{count}})",
-    "createBlank": "Criar em branco",
+    "createBlank": "Nova solicitação de serviço",
     "startFromExample": "Comece do exemplo",
     "loading": "Carregando solicitações de serviço…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Voltar para solicitações de serviço",
     "loading": "Carregando editor de definição…",
     "notFound": "Definição de solicitação de serviço não encontrada.",
     "currentState": "Estado atual: {{state}}",
@@ -53,7 +50,7 @@
     "preview": {
       "title": "Visualização",
       "badge": "Visualização ao vivo",
-      "cardSubheading": "Ficha de Catálogo",
+      "cardSubheading": "Ficha de catálogo",
       "formSubheading": "Formulário de solicitação"
     },
     "linkage": {
@@ -150,7 +147,7 @@
     },
     "execution": {
       "title": "Execução",
-      "executionProvider": "Provedor de Execução",
+      "executionProvider": "Provedor de execução",
       "formBehaviorProvider": "Provedor de comportamento de formulário",
       "visibilityProvider": "Provedor de visibilidade",
       "providerDisplay": "{{displayName}} ({{executionMode}})",
@@ -165,21 +162,21 @@
         "category": "Categoria",
         "categoryPlaceholder": "Selecione a categoria",
         "priority": "Prioridade",
-        "priorityPlaceholder": "Selecione Prioridade",
+        "priorityPlaceholder": "Selecione prioridade",
         "impact": "Impacto",
-        "impactPlaceholder": "Selecione Impacto",
+        "impactPlaceholder": "Selecione impacto",
         "urgency": "Urgência",
-        "urgencyPlaceholder": "Selecione Urgência",
+        "urgencyPlaceholder": "Selecione urgência",
         "priorityCalculated": "Prioridade (calculada)",
         "selectImpactAndUrgency": "Selecione impacto e urgência",
-        "priorityFormula": "{{label}} (Impacto {{impact}} x Urgência {{urgency}})",
+        "priorityFormula": "{{label}} (impacto {{impact}} x urgência {{urgency}})",
         "ticketSubject": "Assunto do ticket",
         "ticketSubjectHelp": "As respostas são preenchidas quando a solicitação é enviada. Deixe em branco para usar a primeira resposta.",
         "insertField": "Inserir campo",
         "noInsertableFields": "Este formulário ainda não tem campos para inserir.",
         "unknownFields": "Campo desconhecido: {{fields}}",
         "unknownFieldsBlocked": "Corrija os campos desconhecidos no assunto do ticket ou no prefixo da descrição antes de salvar.",
-        "descriptionPrefix": "Descrição Prefixo",
+        "descriptionPrefix": "Descrição prefixo",
         "save": "Salvar roteamento de tickets"
       },
       "storeOnly": {
@@ -275,10 +272,10 @@
           "noClients": "Ainda não há clientes selecionados.",
           "selectedClients": "Clientes selecionados",
           "removeClient": "Remover {{name}}",
-          "groupsOf": "Grupos de usuários de {{name}}",
+          "groupsOf": "Grupos de contatos de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "A carregar grupos...",
-          "noGroups": "Este cliente não tem grupos de usuários.",
+          "noGroups": "Este cliente não tem grupos de contatos.",
           "groupsHelp": "Cada cliente corresponde a todos os seus usuários ou apenas aos membros dos grupos selecionados. Um grupo só concede acesso aos membros do seu próprio cliente. Um cliente não pode estar definido para todos os usuários e ter também grupos selecionados.",
           "emptyWarning": "Ninguém pode ver este formulário até adicionar um público.",
           "save": "Guardar público-alvo",
@@ -287,23 +284,23 @@
         }
       },
       "fields": {
-        "executionProvider": "Provedor de Execução",
+        "executionProvider": "Provedor de execução",
         "executionConfig": "Configuração de execução",
         "formBehaviorProvider": "Provedor de comportamento de formulário",
         "visibilityProvider": "Provedor de visibilidade"
       },
       "itilImpact": {
         "1": "1 - Alto (função comercial crítica afetada)",
-        "2": "2 - Médio-Alto (Função importante afetada)",
+        "2": "2 - Médio-alto (função importante afetada)",
         "3": "3 - Médio (função menor afetada)",
-        "4": "4 - Médio-Baixo (Impacto mínimo)",
+        "4": "4 - Médio-baixo (impacto mínimo)",
         "5": "5 - Baixo (sem impacto nos negócios)"
       },
       "itilUrgency": {
         "1": "1 - Alto (o trabalho não pode continuar)",
-        "2": "2 - Médio-Alto (Trabalho gravemente prejudicado)",
+        "2": "2 - Médio-alto (trabalho gravemente prejudicado)",
         "3": "3 - Médio (O trabalho continua com limitações)",
-        "4": "4 - Médio-Baixo (pequeno inconveniente)",
+        "4": "4 - Médio-baixo (pequeno inconveniente)",
         "5": "5 - Baixo (O trabalho continua normalmente)"
       }
     },
@@ -512,7 +509,7 @@
     "delete": "Excluir"
   },
   "icons": {
-    "file-text": "Solicitação Geral",
+    "file-text": "Solicitação geral",
     "user-plus": "Novo usuário",
     "user-minus": "Desativação",
     "shield-check": "Segurança",
@@ -758,7 +755,7 @@
       "choiceLabel": "Opção {{index}}",
       "newChoice": "Opção {{index}}",
       "removeChoice": "Remover esta opção",
-      "addChoice": "Adicionar uma opção",
+      "addChoice": "Adicionar opção",
       "checkTheAnswer": "Verificar a resposta",
       "checkHelp": {
         "default": "Deixe um campo vazio para ignorar essa verificação.",
@@ -798,7 +795,7 @@
         "at-most": "no máximo",
         "at-least": "no mínimo"
       },
-      "addVisibilityRule": "Adicionar uma condição",
+      "addVisibilityRule": "Adicionar condição",
       "formSettings": {
         "title": "Todo o formulário",
         "description": "Como o formulário aparece e o que acontece depois do envio.",
@@ -1023,6 +1020,10 @@
     "noAccess": {
       "title": "Você não pode enviar solicitações de serviço",
       "description": "Enviar uma solicitação em nome de um contato do cliente exige permissão para criar tickets e para visualizar clientes e contatos. Peça a um administrador para conceder o acesso."
-    }
+    },
+    "failedTitle": "Solicitação salva, mas o processamento falhou",
+    "failedBody": "A solicitação foi salva, mas o processamento falhou. Consulte os detalhes do envio da solicitação para ver o motivo.",
+    "pendingTitle": "Solicitação salva",
+    "pendingBody": "A solicitação foi salva e ainda está sendo processada."
   }
 }

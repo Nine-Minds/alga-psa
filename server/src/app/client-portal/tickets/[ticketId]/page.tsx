@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: TicketPageProps): Promise<Met
     console.error('[generateMetadata] Failed to fetch ticket title:', error);
   }
   return {
-    title: t('clientPortal.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }),
+    title: t('clientPortal.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }),
   };
 }
 

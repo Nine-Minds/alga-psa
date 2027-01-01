@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -79,17 +80,17 @@ export default function CoManagedDelegatedAdministration({ relationshipId, onCha
     : t('coManaged.delegation.userProfile', { defaultValue: 'User profile' });
 
   const columns: ColumnDefinition<Grant>[] = [
-    { title: t('coManaged.delegation.technician', { defaultValue: 'Technician' }), dataIndex: 'principalName', sortable: false,
+    { title: t('coManaged.delegation.technician', { defaultValue: 'Technician' }), dataIndex: 'principalName', kind: 'person', sortable: false,
       render: (_v, row) => 'principalName' in row ? row.principalName : '—' },
-    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', sortable: false,
+    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', kind: 'text', keep: 2, sortable: false,
       render: (_v, row) => operationName(row.operation as Operation) },
-    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', id: 'label', sortable: false,
+    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', kind: 'name', keep: 1, id: 'label', sortable: false,
       render: (_v, row) => row.available && 'label' in row ? row.label : t('coManaged.delegation.unavailable', { defaultValue: 'No longer available' }) },
-    { title: t('coManaged.delegation.actions', { defaultValue: 'Actions' }), dataIndex: 'grantId', id: 'actions', sortable: false,
+    { title: t('coManaged.delegation.actions', { defaultValue: 'Actions' }), dataIndex: 'grantId', kind: 'actions', id: 'actions', sortable: false,
       render: (_v, row) => screen?.side === 'customer'
         ? <Button id={`co-managed-delegation-revoke-${row.grantId}`} variant="outline" size="sm" onClick={() => void revoke(row)}>
             {t('coManaged.delegation.revoke', { defaultValue: 'Revoke' })}</Button>
-        : <div className="flex flex-col items-start gap-1">
+        : <div className="flex flex-col items-start gap-fact">
             <Button id={`co-managed-delegation-edit-${row.grantId}`} variant="outline" size="sm"
               disabled={!row.available || !screen?.canWrite || !('canEdit' in row && row.canEdit)} onClick={() => { setRefusal(null); setEditing(row); }}>
               {t('coManaged.delegation.edit', { defaultValue: 'Edit' })}</Button>
@@ -98,7 +99,7 @@ export default function CoManagedDelegatedAdministration({ relationshipId, onCha
           </div> },
   ];
 
-  return <div id="co-managed-delegated-administration" className="space-y-4">
+  return <div id="co-managed-delegated-administration" className="space-y-block">
     {refusal && <Alert variant="destructive"><AlertDescription id="co-managed-delegation-message">{refusalText(refusal)}</AlertDescription></Alert>}
     {!screen && !refusal && <p role="status">{t('coManaged.loading')}</p>}
     {screen && <>
@@ -139,11 +140,11 @@ function ApproveDialog({ relationshipId, revision, operationName, onClose, onDon
     await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
   };
   return <Dialog id="co-managed-delegation-approve-dialog" isOpen onClose={onClose} title={t('coManaged.delegation.approveTitle', { defaultValue: 'Approve delegated access' })}
-    footer={<div className="flex justify-end gap-2">
+    footer={<div className="flex justify-end gap-toolbar">
       <Button id="co-managed-delegation-approve-cancel" variant="outline" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
       <Button id="co-managed-delegation-approve-save" disabled={!chosen || !target} onClick={() => void save()}>{t('coManaged.delegation.approve', { defaultValue: 'Approve access' })}</Button>
     </div>}>
-    <div className="space-y-3">
+    <div className="space-y-field">
       <CustomSelect id="co-managed-delegation-operation" label={t('coManaged.delegation.operation', { defaultValue: 'Can edit' })} value={operation}
         options={(['board_settings', 'user_profile'] as const).map(op => ({ value: op, label: operationName(op) }))} onValueChange={v => setOperation(v as Operation)} />
       <CustomSelect id="co-managed-delegation-principal" label={t('coManaged.delegation.technician', { defaultValue: 'Technician' })} value={principal}
@@ -168,17 +169,20 @@ function EditDialog({ relationshipId, grant, operationName, onClose, onDone }: {
     await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
   };
   return <Dialog id="co-managed-delegation-edit-dialog" isOpen onClose={onClose} title={operationName(grant.operation as Operation)} hasUnsavedChanges={Object.keys(patch).length > 0}
-    footer={<div className="flex justify-end gap-2">
-      <Button id="co-managed-delegation-edit-cancel" variant="outline" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-      <Button id="co-managed-delegation-edit-save" disabled={!Object.keys(patch).length} onClick={() => void save()}>{t('common.save', { defaultValue: 'Save' })}</Button>
-    </div>}>
-    <div className="space-y-3">
+    footer={<FormActions
+      id="co-managed-delegation-edit"
+      mode="edit"
+      saveDisabled={!Object.keys(patch).length}
+      onCancel={onClose}
+      onSave={() => void save()}
+    />}>
+    <div className="space-y-field">
       {fields.map(field => field.type === 'boolean'
-        ? <div key={field.key} className="flex items-center gap-2">
+        ? <div key={field.key} className="flex items-center gap-toolbar">
             <Switch id={`co-managed-delegation-field-${field.key}`} checked={Boolean(draft[field.key])} onCheckedChange={v => setDraft({ ...draft, [field.key]: v })} />
             <Label htmlFor={`co-managed-delegation-field-${field.key}`}>{t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}</Label>
           </div>
-        : <div key={field.key} className="space-y-1">
+        : <div key={field.key} className="space-y-label">
             <Label htmlFor={`co-managed-delegation-field-${field.key}`}>{t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}</Label>
             <Input id={`co-managed-delegation-field-${field.key}`} value={String(draft[field.key] ?? '')} maxLength={field.key === 'description' ? 2000 : 200}
               onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />

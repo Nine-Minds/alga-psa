@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UsageMetricsTab from './UsageMetricsTab';
 import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 
+// Pool names come from features/billing; tagging them shows they are translated.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
+  useTranslation: (namespace: string) => ({
     t: (key: string, options?: { defaultValue?: string } & Record<string, string>) => {
+      if (namespace === 'features/billing') return `[${key}]`;
       const text = options?.defaultValue ?? key;
       return text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
     },
@@ -40,7 +42,7 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data }: any) => <table><tbody>{(Array.isArray(data) ? data : []).map((record: any) => <tr key={record.service_id} />)}</tbody></table>,
 }));
-vi.mock('./BucketUsageHistoryChart', () => ({ default: () => <div>chart</div> }));
+vi.mock('./BucketUsageHistoryChart', () => ({ default: ({ serviceName }: any) => <div data-testid="history-chart">{serviceName}</div> }));
 
 const usageMetrics = [
   { service_id: 's1', service_name: 'Backup storage', unit_of_measure: 'GB', total_quantity: 12.5 },
@@ -138,7 +140,7 @@ describe('UsageMetricsTab export', () => {
     });
   });
 
-  it.each(['Start Date', 'End Date'])('keeps unfiltered history exportable after clearing %s', (label) => {
+  it.each(['Start date', 'End date'])('keeps unfiltered history exportable after clearing %s', (label) => {
     function FilteredTab() {
       const [dateRange, setDateRange] = React.useState({ startDate: '2026-03-01', endDate: '2026-03-31' });
       return (
@@ -174,16 +176,30 @@ describe('UsageMetricsTab export', () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0].filename).toBe('usage-metrics-2026-03-01-to-2026-03-31.csv');
     expect(downloads[0].body.split('\n')).toEqual([
-      '\uFEFFUsage Metrics',
-      'Service,Unit of Measure,Quantity',
+      '\uFEFFUsage metrics',
+      'Service,Unit of measure,Quantity',
       'Backup storage,GB,12.50',
       '"Email, archived",N/A,3.00',
       '',
-      'Bucket Hours Usage History',
+      'Bucket hours usage history',
       'Service,Period start,Period end,Hours used,Hours total,% used',
       'Support block,2026-01-01,2026-01-31,8.00,10.00,80',
       'Support block,2026-02-01,2026-02-28,5.00,10.00,50',
     ]);
+  });
+
+  it('gives an unnamed catch-all pool one translated name in the chart, print table and CSV', () => {
+    const { container } = renderTab({
+      bucketUsageHistory: [{
+        ...bucketUsageHistory[0], service_name: '', contract_line_name: 'Managed Support', covers_all_services: true,
+      }],
+    });
+    const name = 'Managed Support - [bucket.allServices]';
+
+    expect(screen.getByTestId('history-chart')).toHaveTextContent(name);
+    expect(container.querySelector('.app-print-root')).toHaveTextContent(name);
+    fireEvent.click(screen.getByText('Export CSV'));
+    expect(downloads[0].body).toContain(`${name},2026-01-01`);
   });
 
   it('waits for the rows a new range describes before exporting', () => {

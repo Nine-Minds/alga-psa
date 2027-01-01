@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.billing.invoices.detail.pay.title', { defaultValue: 'Pay Invoice' }),
+    title: t('clientPortal.billing.invoices.detail.pay.title', { defaultValue: 'Pay invoice' }),
   };
 }
 

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -13,8 +15,8 @@ import {
   deleteContractTemplatePriceSet,
   type ContractTemplatePricing,
 } from '@alga-psa/billing/actions/contractTemplatePriceSetActions';
-import { TemplateAmountInput } from './TemplateAmountInput';
 import { useTemplateMoney } from './useTemplateMoney';
+import { minorUnitsToTypedAmount, typedAmountToMinorUnits } from '../../../lib/typedAmount';
 
 interface TemplatePricingSectionProps {
   templateId: string;
@@ -92,14 +94,26 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
   const setAmount = (currency: string, slotKey: string, cents: number | undefined) =>
     setDrafts((prev) => ({ ...prev, [currency]: { ...prev[currency], [slotKey]: cents } }));
 
-  const save = (currency: string) =>
-    run(() => {
-      const amounts: Record<string, number> = {};
+  const save = (currency: string) => {
+    const free = rows.find((slot) => slot.per_unit_fixed_rate && drafts[currency]?.[slot.slot_key] === 0);
+    if (free) {
+      setError(t('templateDetail.pricing.unitRateZero', {
+        defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank and set the price when you create the contract.',
+        service: free.service_name ?? free.label,
+      }));
+      return Promise.resolve();
+    }
+    return run(() => {
+      const stored = pricing.sets.find((set) => set.currency_code === currency)?.amounts;
+      const amounts: Record<string, number | null> = {};
       for (const [key, value] of Object.entries(drafts[currency] ?? {})) {
         if (value !== undefined) amounts[key] = value;
+        // Blanked: clear the stored price. A blank that was never stored is omitted.
+        else if (stored?.[key] !== undefined) amounts[key] = null;
       }
       return saveContractTemplatePriceSet(templateId, currency, amounts);
     });
+  };
 
   const remove = (currency: string) => {
     const persisted = pricing.sets.some((set) => set.currency_code === currency);
@@ -118,7 +132,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
       <CardHeader>
         <CardTitle>{t('templateDetail.pricing.title', { defaultValue: 'Pricing by currency' })}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -133,8 +147,8 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  <th className="pr-4 py-2 font-medium">&nbsp;</th>
-                  <th className="px-2 py-2 font-medium">
+                  <th className="pr-4 py-list-row font-medium">&nbsp;</th>
+                  <th className="px-2 py-list-row font-medium">
                     {pricing.base_currency}{' '}
                     <span className="text-xs text-muted-foreground">
                       {t('templateDetail.pricing.baseCurrency', { defaultValue: '(base)' })}
@@ -143,8 +157,8 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                   {currencies.map((currency) => {
                     const set = pricing.sets.find((s) => s.currency_code === currency);
                     return (
-                      <th key={currency} className="px-2 py-2 font-medium">
-                        <div className="flex items-center gap-2">
+                      <th key={currency} className="px-2 py-list-row font-medium">
+                        <div className="flex items-center gap-toolbar">
                           <span>{currency}</span>
                           {canEdit && (
                             <>
@@ -155,7 +169,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                                 disabled={busy}
                                 onClick={() => void save(currency)}
                               >
-                                {t('common.actions.save', { defaultValue: 'Save' })}
+                                {t('common:actions.save')}
                               </Button>
                               <Button
                                 id={`template-pricing-remove-${currency}`}
@@ -185,17 +199,22 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
               <tbody>
                 {rows.map((slot) => (
                   <tr key={slot.slot_key} className="border-t">
-                    <td className="pr-4 py-2">{slot.label}</td>
-                    <td className="px-2 py-2 text-muted-foreground">{baseMoney(slot.base_amount)}</td>
+                    <td className="pr-4 py-list-row">{slot.label}</td>
+                    <td className="px-2 py-list-row text-muted-foreground">{baseMoney(slot.base_amount)}</td>
                     {currencies.map((currency) => (
-                      <td key={currency} className="px-2 py-2">
-                        <TemplateAmountInput
+                      <td key={currency} className="px-2 py-list-row">
+                        <CurrencyInput
                           id={`template-pricing-${currency}-${slot.slot_key}`}
-                          currency={currency}
-                          valueCents={drafts[currency]?.[slot.slot_key]}
+                          currencyCode={currency}
+                          min={0}
+                          value={minorUnitsToTypedAmount(drafts[currency]?.[slot.slot_key], currency)}
                           disabled={!canEdit || busy}
                           aria-label={`${slot.label} ${currency}`}
-                          onCommit={(cents) => setAmount(currency, slot.slot_key, cents)}
+                          onChange={(amount) => {
+                            const minor = amount === undefined ? undefined : typedAmountToMinorUnits(amount, currency);
+                            // More decimals than the currency has: not taken, never rounded.
+                            if (amount === undefined || minor !== undefined) setAmount(currency, slot.slot_key, minor);
+                          }}
                         />
                       </td>
                     ))}
@@ -206,7 +225,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
           </div>
         )}
         {canEdit && (
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             <div className="w-48">
               <CurrencyPicker
                 id="template-pricing-add-currency"
@@ -215,9 +234,13 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                 placeholder={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
               />
             </div>
-            <Button id="template-pricing-add-btn" variant="outline" disabled={!newCurrency || busy} onClick={addCurrency}>
-              {t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
-            </Button>
+            <CreateButton
+              id="template-pricing-add-btn"
+              variant="outline"
+              disabled={!newCurrency || busy}
+              onClick={addCurrency}
+              label={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
+            />
           </div>
         )}
       </CardContent>

@@ -40,7 +40,8 @@
     "sessionDetails": "Sessiebesonderhede (vir ondersteuning)",
     "sessionId": "Sessie-ID:",
     "goToAccountManagement": "Gaan na rekeningbestuur",
-    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar."
+    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar.",
+    "backToUsers": "Terug na Gebruikers"
   },
   "subscriptionForm": {
     "title": "Bestuur lisensie-intekening",
@@ -173,7 +174,7 @@
     "unavailable": "Die werkvloeiontwerper vereis Pro. Gradeer op om toegang tot hierdie funksie te kry."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
+    "unavailable": "Workflow run studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Datadeling vir AI",
@@ -238,11 +239,11 @@
   },
   "managementPage": {
     "metaTitle": "Lisensie",
-    "eyebrow": "Toestellisensiëring",
     "title": "Lisensie",
     "subtitle": "Bestuur die funksievlak van hierdie toestel wat u self huisves.",
     "notSelfHost": {
       "title": "Lisensie",
+      "sectionDescription": "Die lisensie bepaal watter funksies ’n installasie het wat u self huisves.",
       "description": "Lisensiebestuur is slegs beskikbaar vir installasies wat u self huisves."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-proeftydperk",
         "title": "U Pro-proeftydperk is aktief",
         "description_one": "U het nog {{count}} dag om al die Pro-funksies te gebruik.",
         "description_other": "U het nog {{count}} dae om al die Pro-funksies te gebruik.",
@@ -263,7 +263,6 @@
         "description_many": "U het nog {{count}} dae om al die Pro-funksies te gebruik."
       },
       "licensed": {
-        "eyebrow": "Betaalde lisensie",
         "title": "{{tier}} is aktief",
         "description": "U betaalde lisensie is op hierdie toestel aktief.",
         "descriptionWithExpiry": "U lisensie is tot en met {{date}} aktief.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "U Pro-intekening het weens ’n mislukte betaling geëindig. Pro bly tot en met {{date}} aktief."
       },
       "licenseExpired": {
-        "eyebrow": "Lisensie verg aandag",
         "title": "U lisensie het verval",
         "description": "Die toestel gebruik die Essentials-funksies totdat u ’n nuwe lisensiesleutel of opeisingskode aktiveer.",
         "badge": "Verval"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Lisensie verg aandag",
         "title": "Hierdie lisensie is nie hier geldig nie",
         "description": "Die gestoorde lisensie is vir ’n ander huurder as dié van hierdie toestel uitgereik. Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
         "badge": "Verkeerde installasie"
       },
       "trialExpired": {
-        "eyebrow": "Essentials",
         "title": "U gebruik Essentials",
         "description": "U Pro-proeftydperk het geëindig. Essentials bly aktief en bied steeds die kernfunksies van die PSA.",
         "badge": "Essentials aktief"
       },
       "essentials": {
-        "eyebrow": "Essentials",
         "title": "U gebruik Essentials",
         "description": "Essentials is op hierdie toestel aktief. Hou aan om die kernfunksies te gebruik of probeer Pro eenmalig vir 15 dae.",
         "badge": "Essentials aktief"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Intekening beëindig",
         "title": "U gebruik nou die gratis uitgawe",
         "description": "U Pro-intekening het geëindig. U data word behou en die Pro-funksies word weer geaktiveer wanneer u opnuut inteken.",
         "badge": "Gratis uitgawe"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Die gestoorde lisensie behoort aan ’n ander registrasie",
+        "description": "U Pro-proeftydperk duur voort tot {{date}}, maar die gestoorde lisensie neem nie daarna oor nie. Aktiveer die regte lisensie voor die proeftydperk eindig om Pro te behou."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Het u ’n lisensiekode of -sleutel?",
+      "description": "Aktiveer hierdie installasie met ’n opeisingskode, of met ’n lisensiesleutel wanneer dit nie aan die internet gekoppel is nie.",
       "introPrefix": "Voer die aktiveringskode of vanlyn sleutel in wat u van die",
       "introLink": "lisensieportaal",
       "introSuffix": "of van Nine Minds se ondersteuningspan ontvang het.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "U Pro-intekening het weens ’n mislukte betaling geëindig.",
       "subscriptionEndedPaymentFailed": "Pro het weens ’n mislukte betaling geëindig. U toestel gebruik Essentials.",
       "resubscribeAt": "Teken weer by {{url}} in.",
-      "resubscribeToRestore": "Teken weer in om Pro te herstel."
+      "resubscribeToRestore": "Teken weer in om Pro te herstel.",
+      "claimCodeTenantMismatch": "Hierdie opeisingskode behoort aan ’n ander registrasie, dus is niks op hierdie toestel verander nie. Maak die registrasie vir hierdie toestel in die lisensieportaal oop en reik daar ’n opeisingskode uit. As Pro onder die ander registrasie gekoop is, kontak Nine Minds se ondersteuning om dit oor te dra.",
+      "installCodeNotActivation": "Hierdie is ’n installasiekode, nie ’n opeisingskode nie, dus is niks geaktiveer nie. Nadat u Pro gekoop het, kry ’n opeisingskode in die lisensieportaal en voer dit hier in.",
+      "claimCodeSuperseded": "Hierdie opeisingskode is deur ’n nuwer een vervang. Gebruik die nuutste kode uit die lisensieportaal.",
+      "claimCodeInvalid": "Ongeldige opeisingskode. Kontroleer die kode en probeer weer.",
+      "claimCodeExpired": "Hierdie opeisingskode het verval. Vra ’n nuwe een in die lisensieportaal aan.",
+      "claimCodeConsumed": "Hierdie opeisingskode is reeds gebruik.",
+      "claimCodeLicenseUnusable": "Die lisensiediens het ’n lisensie teruggestuur wat nie op hierdie toestel gebruik kan word nie, dus is niks verander nie. Kontak Nine Minds se ondersteuning.",
+      "licenseServiceUnavailable": "Die lisensiediens is nie nou beskikbaar nie. Probeer binnekort weer.",
+      "claimCodeRejected": "Registrasie het misluk. Kontroleer die opeisingskode en probeer weer.",
+      "otherRegistrationEnded": "Die Pro-intekening wat geëindig het, behoort aan ’n ander registrasie, nie aan hierdie toestel nie.",
+      "trialNotAffected": "U Pro-proeftydperk word nie geraak nie en duur voort tot {{date}}.",
+      "activateCorrectLicense": "Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
+      "licenseServiceUnreachable": "Hierdie toestel kon nie die lisensiediens bereik nie. Gaan die toestel se internetverbinding na en probeer weer."
     },
     "lapse": {
       "lapsedTitle": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",
@@ -662,7 +674,6 @@
       "client": "Kliënt",
       "empty": "Geen kliënte met gesamentlike IT-bestuur pas by hierdie soektog nie.",
       "loadError": "Die kliënte met gesamentlike IT-bestuur kon nie gelaai word nie.",
-      "search": "Soek kliënte",
       "seats": "Gebruikersplekke",
       "status": "Status",
       "unnamed": "Kliënt",
@@ -870,7 +881,15 @@
       "target": "Rekord",
       "technician": "Tegnikus",
       "unavailable": "Nie meer beskikbaar nie",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beskrywing",
+        "enable_live_ticket_timer": "Regstreekse tydhouer vir ondersteuningskaartjies",
+        "first_name": "Voornaam",
+        "last_name": "Van",
+        "timezone": "Tydsone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -918,7 +937,6 @@
       "role": "Rol",
       "saved": "Gestoor.",
       "saveError": "Die wysigings kon nie gestoor word nie. Herlaai en probeer weer.",
-      "save": "Stoor",
       "search": "Soek",
       "shareTitle": "Wat u deel",
       "team": "span",
@@ -930,7 +948,21 @@
       "viewOnly": "Slegs bekyk",
       "visibility": "Sigbaarheid van ondersteuningskaartjies",
       "whyTitle": "Waarom kan iemand dit nie sien nie?",
-      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie."
+      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie.",
+      "reasons": {
+        "relationship_not_active": "Die verhouding is nie aktief nie.",
+        "workspace_unavailable": "Een van die werkruimtes is nie beskikbaar nie.",
+        "no_staff_assignment": "Hierdie persoon is nie aan die kliënt toegewys nie.",
+        "no_customer_grant": "Die kliënt het nie hierdie bord gedeel nie.",
+        "grant_dormant_escalation_only": "Die kliënt deel slegs individuele ondersteuningskaartjies wat hulle eskaleer. Bordtoegang is tans sonder uitwerking.",
+        "home_permission_denied": "Hierdie persoon het nie die nodige toestemming vir ondersteuningskaartjies in u werkruimte nie."
+      },
+      "layers": {
+        "lifecycle": "Verhouding",
+        "staff": "Toewysing",
+        "grant": "Toegang deur kliënt verleen",
+        "home": "U toestemmings"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde take",
@@ -956,7 +988,6 @@
       "due": "Sperdatum",
       "unassigned": "Nie toegewys nie",
       "projectHeading": "Gedeelde projektake",
-      "back": "Terug na gedeelde take",
       "projectNotFound": "Hierdie projek is nie beskikbaar nie. Dit word moontlik nie meer met u gedeel nie.",
       "search": "Soek gedeelde projekte",
       "searchSubmit": "Soek",
@@ -986,8 +1017,7 @@
       "conflict": "Hierdie taak het verander sedert u dit oopgemaak het. U wysiging is dus nie gestoor nie.",
       "reloadLatest": "Herlaai jongste weergawe",
       "rejected": "Hierdie taak kon nie gestoor word nie.",
-      "saved": "Gestoor.",
-      "save": "Stoor"
+      "saved": "Gestoor."
     },
     "section": {
       "title": "Gesamentlike bestuur",
@@ -1008,7 +1038,6 @@
       "note": "Oorhandigingsnota",
       "noteAudience": "Sigbaar vir gemagtigde IT-personeel in albei organisasies. Hierdie nota word nie aan versoekers gestuur nie.",
       "uncertain": "Die resultaat kon nie bevestig word nie. Probeer dieselfde versoek weer of herlaai om die huidige ondersteuningskaartjie na te gaan voordat u nog ’n wysiging aanbring.",
-      "saving": "Word gestoor…",
       "retry": "Probeer weer",
       "reload": "Herlaai huidige toestand",
       "cancel": "Kanselleer",
@@ -1067,7 +1096,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Soek ondersteuningskaartjies",
       "loadError": "Die ondersteuningskaartjies kon nie gelaai word nie. Verfris om u huidige toegang na te gaan.",
       "counts_one": "{{count}} ondersteuningskaartjie · {{open}} oop · {{closed}} gesluit",
       "counts_other": "{{count}} ondersteuningskaartjies · {{open}} oop · {{closed}} gesluit",
@@ -1117,7 +1145,11 @@
       "searchPlaceholder": "Soek volgens nommer of titel",
       "mspAlsoAssigned": "MSP ook toegewys",
       "unavailableWorkspace": "Onbeskikbare werkruimte",
-      "reset": "Stel terug"
+      "signals": {
+        "escalatedUnassigned": "Geëskaleer, nie toegewys nie",
+        "awaitingReply": "Wag op u antwoord"
+      },
+      "client": "Kliënt"
     },
     "projects": {
       "assignment": {
@@ -1331,11 +1363,13 @@
       "label": "Wie het ’n plek nodig?",
       "answer": "Slegs u kliënte se tegnici. Mense wat net ondersteuningskaartjies indien, betaal niks nie en u AlgaPSA-lisensies dek u eie tegnici."
     },
-    "backToOverview": "Gesamentlike IT-bestuur",
     "trialSeatsNote": "U plek vir die gratis proeftydperk is ekstra en word nie hier meegetel nie."
   },
   "common": {
-    "cancel": "Kanselleer",
-    "save": "Stoor"
+    "cancel": "Kanselleer"
+  },
+  "billingErrors": {
+    "customerUnverified": "Ons kon nie die faktureringsrekening van hierdie werkruimte verifieer nie, dus is faktureringsveranderinge onderbreek. Om weer te probeer sal nie help nie: ons ondersteuningspan moet die rekening verifieer en koppel.",
+    "contactSupport": "Kontak Nine Minds-ondersteuning"
   }
 }

@@ -46,14 +46,18 @@ export async function POST(
     return NextResponse.json({ error: 'AMP_PULL_STATE_INVALID' }, { status: 400 });
   }
   const action = body.action;
+  const options = body.excludeRecordTypes === undefined ? body.pullOptions : {
+    ...(body.pullOptions && typeof body.pullOptions === 'object' ? body.pullOptions : {}),
+    excludeRecordTypes: body.excludeRecordTypes,
+  };
   try {
     return await runWithTenant(user.tenant, async () => {
       const { knex } = await createTenantKnex(user.tenant!);
       const tenant = user.tenant!;
       const result = action === 'recount'
-        ? await recountPull(knex, tenant, user.user_id, jobId, body.pullOptions)
+        ? await recountPull(knex, tenant, user.user_id, jobId, options)
         : action === 'start'
-          ? await startPull(knex, tenant, user.user_id, jobId, body.pullOptions)
+          ? await startPull(knex, tenant, user.user_id, jobId, options)
           : action === 'cancel'
             ? await cancelPull(knex, tenant, jobId)
             : await retryPull(knex, tenant, user.user_id, jobId);

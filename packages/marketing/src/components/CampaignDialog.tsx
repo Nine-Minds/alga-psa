@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -103,7 +103,7 @@ export function CampaignDialog({
           : t('marketing.campaigns.dialog.createTitle', 'New campaign')
       }
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-campaign-name"
           label={t('marketing.campaigns.dialog.name', 'Name')}
@@ -134,7 +134,7 @@ export function CampaignDialog({
           value={status}
           onValueChange={(value: string) => setStatus(value as MarketingCampaignStatus)}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-field">
           <DatePicker
             id="marketing-campaign-start-date"
             label={t('marketing.campaigns.dialog.startDate', 'Start date')}
@@ -148,7 +148,7 @@ export function CampaignDialog({
             onChange={(date?: Date) => setEndDate(date)}
           />
         </div>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id="marketing-campaign-cancel"
             type="button"
@@ -166,9 +166,9 @@ export function CampaignDialog({
             onClick={() => void submit()}
             disabled={!valid || saving}
           >
-            {item ? t('marketing.dialogs.save', 'Save') : t('marketing.dialogs.create', 'Create')}
+            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

@@ -181,9 +181,9 @@ it.each([true, false])('saves and reopens a second-page selection with client re
   await selectDestinationClient();
 
   state.canReadClients = authorized;
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /save and close/i }));
     await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, { client_id: destinationId }, undefined));
     await state.update.mock.results[0].value;
   });
@@ -227,9 +227,9 @@ it.each([true, false])('handles an existing source contact with the project cont
   const editor = render(<ProjectDetailsEdit initialProject={initial} onSave={onSave} onCancel={vi.fn()} />);
 
   await selectDestinationClient();
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /save and close/i }));
     await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, {
       client_id: destinationId,
       ...(hidden ? {} : { contact_name_id: null }),
@@ -334,11 +334,11 @@ async function renderAndReorder(firstMappingId: string) {
 }
 
 async function saveEditor() {
-  await waitFor(() => expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() => expect((screen.getByRole('button', { name: /save changes/i }) as HTMLButtonElement).disabled).toBe(false));
   const callIndex = state.update.mock.calls.length;
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /save and close/i }));
     await waitFor(() => expect(state.update).toHaveBeenCalledTimes(callIndex + 1));
     await state.update.mock.results[callIndex].value;
   });
@@ -398,7 +398,7 @@ it('saves a compatible replacement contact and the reordered columns together', 
   const order = await commitStatusFixture();
   const onSave = await renderAndReorder(order[0]);
   await selectDestinationClient();
-  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select Contact' }), { key: 'Enter' });
+  fireEvent.keyDown(screen.getByRole('combobox', { name: /select contact/i }), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: 'Destination contact' }));
 
   await saveEditor();

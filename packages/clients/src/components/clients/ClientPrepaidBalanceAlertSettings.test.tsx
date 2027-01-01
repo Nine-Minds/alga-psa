@@ -38,6 +38,7 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
@@ -68,7 +69,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
   it('initializes the credit currency from the client default when no policy exists', async () => {
     render(<ClientPrepaidBalanceAlertSettings clientId="c1" defaultCurrencyCode="EUR" />);
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalledWith('c1'));
-    expect(screen.getByText('Prepaid Balance Alerts')).toBeDefined();
+    expect(screen.getByText('Prepaid balance alerts')).toBeDefined();
     // Credit and bucket controls start off; client opt-in is disabled.
     // findBy*: the mock having been called does not mean its resolved value
     // has committed to the DOM yet, so sync getBy* races on slow runners.
@@ -81,9 +82,9 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
 
     await userEvent.click(await screen.findByRole('switch', { name: /prepaid credit alerts/i }));
-    const amount = screen.getByPlaceholderText('e.g. 500.00');
+    const amount = screen.getByLabelText('Credit threshold');
     await userEvent.type(amount, '50');
-    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 
     await waitFor(() =>
       expect(updateSettingsMock).toHaveBeenCalledWith({
@@ -117,7 +118,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     expect(topUp).toBeDefined();
     await userEvent.clear(topUp);
     await userEvent.type(topUp, '750');
-    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(updateSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       prepaidCreditReplenishmentAmount: 75000,
     })));
@@ -128,12 +129,25 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
 
     await userEvent.click(await screen.findByRole('switch', { name: /bucket usage alerts/i }));
-    const percent = screen.getByPlaceholderText('e.g. 80');
+    const percent = screen.getByLabelText('Consumption threshold (%)');
     await userEvent.type(percent, '150');
 
-    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     expect(updateSettingsMock).not.toHaveBeenCalled();
     expect(screen.getByText(/whole number from 1 to 100/i)).toBeDefined();
+  });
+
+  it('leaves an emptied bucket percentage empty and asks for it', async () => {
+    render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
+    await userEvent.click(await screen.findByRole('switch', { name: /bucket usage alerts/i }));
+    const percent = screen.getByLabelText('Consumption threshold (%)');
+    await userEvent.type(percent, '80');
+    await userEvent.clear(percent);
+    await userEvent.tab();
+
+    expect(percent).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
+    expect(updateSettingsMock).not.toHaveBeenCalled();
   });
 
   it('submits bucket percentage and client opt-in together', async () => {
@@ -141,9 +155,9 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
 
     await userEvent.click(await screen.findByRole('switch', { name: /bucket usage alerts/i }));
-    await userEvent.type(screen.getByPlaceholderText('e.g. 80'), '80');
+    await userEvent.type(screen.getByLabelText('Consumption threshold (%)'), '80');
     await userEvent.click(screen.getByRole('switch', { name: /client billing recipient/i }));
-    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 
     await waitFor(() =>
       expect(updateSettingsMock).toHaveBeenCalledWith({
@@ -166,11 +180,11 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     await waitFor(() => expect(toastMock).toHaveBeenCalledWith('error', expect.any(String)));
 
     expect(screen.getByRole('alert')).toHaveTextContent(/failed to load prepaid balance alert settings/i);
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     expect(screen.queryByRole('switch', { name: /prepaid credit alerts/i })).toBeNull();
     expect(screen.queryByRole('switch', { name: /bucket usage alerts/i })).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(updateSettingsMock).not.toHaveBeenCalled();
   });
 
@@ -179,7 +193,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     const { rerender } = render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeDefined());
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     expect(updateSettingsMock).not.toHaveBeenCalled();
 
     getSettingsMock.mockResolvedValueOnce(null);
@@ -192,7 +206,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/failed to load prepaid balance alert settings/i)
     );
     expect(getSettingsMock).toHaveBeenCalledWith('c2');
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     expect(updateSettingsMock).not.toHaveBeenCalled();
   });
 
@@ -207,12 +221,12 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
 
-    expect(await screen.findByPlaceholderText('e.g. 500.00')).toHaveValue(50);
-    expect(screen.getByPlaceholderText('e.g. 80')).toHaveValue(80);
+    expect(await screen.findByLabelText('Credit threshold')).toHaveValue('50.00');
+    expect(screen.getByLabelText('Consumption threshold (%)')).toHaveValue('80');
     // Turning off both alert types disables and clears the client opt-in.
     await userEvent.click(screen.getByRole('switch', { name: /prepaid credit alerts/i }));
     await userEvent.click(screen.getByRole('switch', { name: /bucket usage alerts/i }));
-    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 
     await waitFor(() =>
       expect(updateSettingsMock).toHaveBeenCalledWith({
@@ -242,10 +256,10 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
 
     // JPY has 0 fraction digits: 500 JPY must display as "500", never "5.00".
-    const amount = await screen.findByPlaceholderText('e.g. 500.00') as HTMLInputElement;
+    const amount = await screen.findByLabelText('Credit threshold') as HTMLInputElement;
     expect(amount.value).toBe('500');
 
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() =>
       expect(updateSettingsMock).toHaveBeenCalledWith(
         expect.objectContaining({ prepaidCreditAlertThreshold: 500, prepaidCreditAlertCurrencyCode: 'JPY' })
@@ -258,7 +272,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     getSettingsMock.mockReturnValue(new Promise((res) => { resolveRead = res; }));
     render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
 
     resolveRead({
       prepaidCreditAlertThreshold: null,
@@ -267,6 +281,6 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
       notifyClientOnPrepaidAlert: false,
       defaultCurrencyCode: 'USD',
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeEnabled());
   });
 });

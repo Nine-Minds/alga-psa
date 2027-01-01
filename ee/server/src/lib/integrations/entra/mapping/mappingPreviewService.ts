@@ -1,6 +1,11 @@
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { mapEntraManagedTenantRow } from '../entraRowMappers';
+import type { EntraMappingPartitionCriteria } from '../../../../interfaces/entra.interfaces';
+import {
+  decodeEntraMappingPartitionCriteria,
+  mapEntraManagedTenantRow,
+  toNullableBooleanValue,
+} from '../entraRowMappers';
 import {
   extractDomainFromEmailOrUrl,
   findExactDomainMatches,
@@ -15,12 +20,13 @@ import {
   type FuzzyMatcherClient,
 } from './matchers/fuzzyMatcher';
 
-interface PreviewTenant {
+export interface PreviewTenant {
   managedTenantId: string;
   entraTenantId: string;
   displayName: string | null;
   primaryDomain: string | null;
   sourceUserCount: number;
+  existingMappings: PreviewMappingSettings[];
   existingMapping?: PreviewMappingSettings | null;
   mappingState?: 'mapped' | 'create_new' | 'skip_for_now' | 'needs_review';
   mappedClientId?: string | null;
@@ -35,13 +41,20 @@ interface PreviewCandidate {
   autoMatch?: false;
 }
 
-interface PreviewMappingSettings {
+export interface PreviewMappingSettings {
+  mappingId: string;
   clientId: string | null;
+  clientName: string | null;
   mappingState: string | null;
+  partitionCriteria: EntraMappingPartitionCriteria | null;
+  deactivateExcludedContacts: boolean | null;
+  revision: number;
   clientPortalEntraProvisioningMode: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntitlementGroupId: string | null;
-  clientPortalEntitlementMembershipMode: 'transitive';
+  clientPortalEntitlementMembershipMode: 'direct' | 'transitive';
   clientPortalDefaultRoleName: string | null;
+  clientPortalWorkflowTarget: string | null;
+  clientPortalWorkflowConfig: Record<string, unknown> | null;
 }
 
 export interface EntraMappingPreviewResult {
@@ -59,13 +72,19 @@ interface ClientRow {
 }
 
 interface MappingRow {
+  mapping_id?: string | null;
   managed_tenant_id: string;
   client_id: string | null;
   mapping_state: string | null;
-  client_portal_entra_provisioning_mode: string | null;
-  client_portal_entitlement_group_id: string | null;
-  client_portal_entitlement_membership_mode: string | null;
-  client_portal_default_role_name: string | null;
+  partition_criteria?: unknown;
+  deactivate_excluded_contacts?: unknown;
+  revision?: unknown;
+  client_portal_entra_provisioning_mode?: string | null;
+  client_portal_entitlement_group_id?: string | null;
+  client_portal_entitlement_membership_mode?: string | null;
+  client_portal_default_role_name?: string | null;
+  client_portal_workflow_target?: string | null;
+  client_portal_workflow_config?: unknown;
 }
 
 function toObject(value: unknown): Record<string, unknown> {
@@ -146,21 +165,59 @@ function normalizeProvisioningMode(
   return 'inherit';
 }
 
-function mapExistingMapping(row: MappingRow): PreviewMappingSettings {
+function toNullableObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function normalizeRevision(value: unknown): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+function mapExistingMapping(
+  row: MappingRow,
+  clientNameById: ReadonlyMap<string, string>
+): PreviewMappingSettings {
+  const clientId = row.client_id ? String(row.client_id) : null;
   return {
-    clientId: row.client_id ? String(row.client_id) : null,
+    mappingId: row.mapping_id ? String(row.mapping_id) : '',
+    clientId,
+    clientName: clientId ? (clientNameById.get(clientId) ?? null) : null,
     mappingState: row.mapping_state ? String(row.mapping_state) : null,
+    partitionCriteria: decodeEntraMappingPartitionCriteria(row.partition_criteria),
+    deactivateExcludedContacts: toNullableBooleanValue(
+      row.deactivate_excluded_contacts,
+      'deactivate_excluded_contacts'
+    ),
+    revision: normalizeRevision(row.revision),
     clientPortalEntraProvisioningMode: normalizeProvisioningMode(
       row.client_portal_entra_provisioning_mode
     ),
     clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
       ? String(row.client_portal_entitlement_group_id)
       : null,
-    clientPortalEntitlementMembershipMode: 'transitive',
+    clientPortalEntitlementMembershipMode:
+      row.client_portal_entitlement_membership_mode === 'direct' ? 'direct' : 'transitive',
     clientPortalDefaultRoleName: row.client_portal_default_role_name
       ? String(row.client_portal_default_role_name)
       : null,
+    clientPortalWorkflowTarget: row.client_portal_workflow_target
+      ? String(row.client_portal_workflow_target)
+      : null,
+    clientPortalWorkflowConfig: toNullableObject(row.client_portal_workflow_config),
   };
+}
+
+function comparePreviewMappings(a: PreviewMappingSettings, b: PreviewMappingSettings): number {
+  const nameA = (a.clientName || a.clientId || '').toLowerCase();
+  const nameB = (b.clientName || b.clientId || '').toLowerCase();
+  if (nameA !== nameB) return nameA.localeCompare(nameB);
+  const clientA = a.clientId || '';
+  const clientB = b.clientId || '';
+  if (clientA !== clientB) return clientA.localeCompare(clientB);
+  return a.mappingId.localeCompare(b.mappingId);
 }
 
 export async function buildEntraMappingPreview(
@@ -181,13 +238,19 @@ export async function buildEntraMappingPreview(
       db.table('entra_client_tenant_mappings')
         .where({ is_active: true })
         .select(
+          'mapping_id',
           'managed_tenant_id',
           'client_id',
           'mapping_state',
+          'partition_criteria',
+          'deactivate_excluded_contacts',
+          'revision',
           'client_portal_entra_provisioning_mode',
           'client_portal_entitlement_group_id',
           'client_portal_entitlement_membership_mode',
-          'client_portal_default_role_name'
+          'client_portal_default_role_name',
+          'client_portal_workflow_target',
+          'client_portal_workflow_config'
         ),
     ]);
 
@@ -199,14 +262,24 @@ export async function buildEntraMappingPreview(
     };
   });
 
-  const activeMappingByTenant = new Map<string, MappingRow>();
-  const mappingByManagedTenantId = new Map<string, PreviewMappingSettings>();
+  const clientNameById = new Map<string, string>();
+  for (const client of clients) {
+    if (client.client_id) {
+      clientNameById.set(String(client.client_id), String(client.client_name || ''));
+    }
+  }
+
+  const mappingsByManagedTenantId = new Map<string, PreviewMappingSettings[]>();
   for (const row of activeMappings) {
     if (row.managed_tenant_id) {
       const managedTenantKey = String(row.managed_tenant_id);
-      activeMappingByTenant.set(managedTenantKey, row);
-      mappingByManagedTenantId.set(managedTenantKey, mapExistingMapping(row));
+      const bucket = mappingsByManagedTenantId.get(managedTenantKey) || [];
+      bucket.push(mapExistingMapping(row, clientNameById));
+      mappingsByManagedTenantId.set(managedTenantKey, bucket);
     }
+  }
+  for (const bucket of mappingsByManagedTenantId.values()) {
+    bucket.sort(comparePreviewMappings);
   }
 
   const inboundDomainsByClient = new Map<string, string[]>();
@@ -227,16 +300,18 @@ export async function buildEntraMappingPreview(
 
   for (const rawManagedTenant of managedTenants) {
     const mapped = mapEntraManagedTenantRow(rawManagedTenant as Record<string, unknown>);
-    const activeMapping = activeMappingByTenant.get(mapped.managed_tenant_id);
+    const existingMappings = mappingsByManagedTenantId.get(mapped.managed_tenant_id) ?? [];
+    const primaryExistingMapping = existingMappings[0] ?? null;
     const tenantPreview: PreviewTenant = {
       managedTenantId: mapped.managed_tenant_id,
       entraTenantId: mapped.entra_tenant_id,
       displayName: mapped.display_name,
       primaryDomain: mapped.primary_domain,
       sourceUserCount: mapped.source_user_count,
-      existingMapping: mappingByManagedTenantId.get(mapped.managed_tenant_id) ?? null,
-      mappingState: (activeMapping?.mapping_state ?? undefined) as PreviewTenant['mappingState'],
-      mappedClientId: activeMapping?.client_id || null,
+      existingMappings,
+      existingMapping: primaryExistingMapping,
+      mappingState: (primaryExistingMapping?.mappingState ?? undefined) as PreviewTenant['mappingState'],
+      mappedClientId: primaryExistingMapping?.clientId || null,
     };
 
     const exactMatches = findExactDomainMatches(mapped.primary_domain, exactClients);

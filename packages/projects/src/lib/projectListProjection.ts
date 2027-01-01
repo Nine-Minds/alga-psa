@@ -1,6 +1,7 @@
 import type { IClient, IProject } from '@alga-psa/types';
 import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
-import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
+import { projectAuthorizedRecord } from './projectReadProjection';
 import { CO_MANAGED_PROJECT_COLUMNS, coManagedHiddenColumns, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 
 function isProjectClientHidden(fields: readonly string[], hiddenColumns: ReadonlySet<string>): boolean {
@@ -10,26 +11,25 @@ function isProjectClientHidden(fields: readonly string[], hiddenColumns: Readonl
 
 export function projectReadProjection(project: IProject, fields: readonly string[]): IProject | null {
   if (fields.length === 0) return project;
-  const readable = projectReadableRecord('project', project, fields);
+  const readable = projectAuthorizedRecord(project, { allowed: true, redactedFields: [...fields] });
   const mask = coManagedProjectFamilyMask(fields, 'project');
   if (!readable || mask.dropRow) return null;
 
-  // Preserve the list's neutral display values while applying every shared rule to the loaded row.
   const hidden = coManagedHiddenColumns(fields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
   for (const column of hidden) {
-    if (column !== 'manager_name' && Object.hasOwn(project, column)) {
-      Object.assign(readable, { [column]: null });
-    }
+    delete (readable as unknown as Record<string, unknown>)[column];
   }
   if (hidden.has('manager_name')) {
     delete readable.assigned_user;
-    Object.assign(readable, { assigned_to_first_name: null, assigned_to_last_name: null });
+    delete (readable as IProject & { assigned_to_first_name?: string }).assigned_to_first_name;
+    delete (readable as IProject & { assigned_to_last_name?: string }).assigned_to_last_name;
   }
-  if (mask.title || isRecordFieldHidden('project', 'project_name', fields)) readable.project_name = mask.neutralTitle;
-  if (mask.body || isRecordFieldHidden('project', 'description', fields)) readable.description = null;
+  if (mask.title) delete (readable as Partial<IProject>).project_name;
+  if (mask.body) delete (readable as Partial<IProject>).description;
   if (isProjectClientHidden(fields, hidden)) {
     delete (readable as IProject & { clientName?: string }).clientName;
-    Object.assign(readable, { client_id: null, client_name: null });
+    delete (readable as Partial<IProject>).client_id;
+    delete (readable as Partial<IProject>).client_name;
   }
   return readable;
 }

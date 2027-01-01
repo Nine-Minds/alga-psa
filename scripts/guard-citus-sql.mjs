@@ -88,6 +88,31 @@ function chainHasOnConflict(node) {
 const EXPRESSION_IN_SQL = /::\s*[a-z]|[a-z_]\s*\(/i;
 const NON_IMMUTABLE_IN_SQL = /\b(now\s*\(|current_timestamp|clock_timestamp\s*\(|transaction_timestamp\s*\(|statement_timestamp\s*\(|current_date|random\s*\(|gen_random_uuid\s*\(|uuid_generate_v4\s*\()/i;
 
+/** The text between the parenthesis at `open` and its match. */
+function parenthesized(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')' && (depth -= 1) === 0) return text.slice(open + 1, i);
+  }
+  return text.slice(open + 1);
+}
+
+/** A tenant compared with a bound value or literal, not with another column. */
+const BOUND_TENANT = /\btenant"?(?:::\w+)?\s*=\s*(?:cast\s*\(\s*)?(?:\?|:\w|\$\d|')/i;
+
+/** True when an arm of a recursive CTE reads a table without binding the tenant. */
+function recursiveArmLacksTenant(sql) {
+  for (const cte of sql.matchAll(/\b(\w+)\s*(?:\([^()]*\)\s*)?\bas\s*(?:(?:not\s+)?materialized\s*)?\(/gi)) {
+    const arms = parenthesized(sql, cte.index + cte[0].length - 1).split(/\bunion(?:\s+all)?\b/i);
+    if (arms.length < 2) continue;
+    const readsTable = (arm) => [...arm.matchAll(/\b(?:from|join)\s+"?(\w+)/gi)]
+      .some(([, table]) => table.toLowerCase() !== cte[1].toLowerCase());
+    if (arms.some((arm) => readsTable(arm) && !BOUND_TENANT.test(arm))) return true;
+  }
+  return false;
+}
+
 /**
  * Each rule: `check(node)` returns a message when the node has the refused
  * shape, otherwise null.
@@ -157,6 +182,17 @@ export const RULES = [
       return NON_IMMUTABLE_IN_SQL.test(match[1]) ? 'raw SQL calls a non-immutable function in DO UPDATE SET' : null;
     },
   },
+  {
+    id: 'raw-sql-recursive-cte-tenant',
+    citusError: 'recursive CTEs are only supported when they contain a filter on the distribution column',
+    fix: 'Bind the tenant in both arms of the CTE: tenant = ?. A tenant taken from an outer query does not count.',
+    check(node) {
+      const text = literalText(node)?.replace(/--[^\n]*/g, '');
+      if (!text || !/\bwith\s+recursive\b/i.test(text)) return null;
+      return recursiveArmLacksTenant(text.slice(text.search(/\bwith\s+recursive\b/i)))
+        ? 'raw SQL has a recursive CTE arm without a bound tenant' : null;
+    },
+  },
 ];
 
 function listFiles(roots) {
@@ -192,7 +228,7 @@ function main() {
   const findings = [];
   for (const file of listFiles(SEARCH_ROOTS)) {
     const source = readFileSync(resolvePath(REPO_ROOT, file), 'utf8');
-    if (!/returning|merge|do\s+update/i.test(source)) continue;
+    if (!/returning|merge|do\s+update|with\s+recursive/i.test(source)) continue;
     findings.push(...scanSource(file, source));
   }
   const allowed = new Map(CITUS_SQL_ALLOWLIST.map((entry) => [`${entry.file}::${entry.rule}::${entry.text}`, entry]));

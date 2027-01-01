@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isEnterprise } from '@alga-psa/core';
+import { isEnterprise } from '@alga-psa/core/features';
 
 export interface HuduClientTabGate {
   visible: boolean;
@@ -13,21 +13,48 @@ export interface HuduClientTabGate {
  * edition-swapped probe — Hudu connected AND this client mapped. Any probe
  * failure resolves hidden.
  */
-export function useHuduClientTab(clientId: string): HuduClientTabGate {
-  const enabled = isEnterprise;
+type HuduContext = { connected: boolean; mapped: boolean };
 
-  const [context, setContext] = useState<{ connected: boolean; mapped: boolean } | null>(null);
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
+}
+
+export function useHuduClientTab(
+  clientId: string,
+  initialContext?: HuduContext | PromiseLike<HuduContext | undefined>
+): HuduClientTabGate {
+  const enabled = isEnterprise;
+  const syncInitial = initialContext !== undefined && !isPromiseLike<HuduContext | undefined>(initialContext)
+    ? initialContext
+    : undefined;
+
+  const [context, setContext] = useState<HuduContext | null>(syncInitial ?? null);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!enabled || !clientId) {
       setContext(null);
+      setChecking(false);
+      return;
+    }
+    if (syncInitial !== undefined) {
+      // Server-resolved probe result; no client round trip needed.
+      setContext(syncInitial);
+      setChecking(false);
       return;
     }
     let cancelled = false;
     setChecking(true);
     (async () => {
       try {
+        let resolved: HuduContext | undefined;
+        if (isPromiseLike<HuduContext | undefined>(initialContext)) {
+          resolved = await Promise.resolve(initialContext).catch(() => undefined);
+        }
+        if (resolved !== undefined) {
+          if (!cancelled) setContext(resolved);
+          return;
+        }
         const { getHuduClientContext } = await import(
           '@enterprise/lib/actions/integrations/huduDataActions'
         );
@@ -42,7 +69,8 @@ export function useHuduClientTab(clientId: string): HuduClientTabGate {
     return () => {
       cancelled = true;
     };
-  }, [enabled, clientId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, clientId, initialContext]);
 
   return {
     visible: enabled && context?.connected === true && context?.mapped === true,

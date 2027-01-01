@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 
 export interface IdentityKey {
   namespace: string;
@@ -11,11 +12,14 @@ export interface OutcomeInput {
   migrationJobId: string;
   migrationStagedRecordId: string;
   attempt: number;
-  action: 'created' | 'skipped' | 'failed';
+  /** `updated` is used by records imports only; other migrations report a match as they always have. */
+  action: 'created' | 'updated' | 'skipped' | 'failed';
   targetEntityType?: string | null;
   targetEntityId?: string | null;
   errors?: string[];
   warnings?: string[];
+  /** A records import's message to the person who started it, with the key that translates it. */
+  detail?: { message: RecordsImportMessage; warnings?: RecordsImportMessage[] };
 }
 
 /**
@@ -98,6 +102,7 @@ export class MigrationLedger {
       target_entity_id: outcome.targetEntityId ?? null,
       errors: JSON.stringify(outcome.errors ?? []),
       warnings: JSON.stringify(outcome.warnings ?? []),
+      ...(outcome.detail ? { detail: JSON.stringify(outcome.detail) } : {}),
     });
   }
 

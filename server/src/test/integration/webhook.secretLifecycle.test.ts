@@ -10,6 +10,7 @@ const dbState = vi.hoisted(() => ({
       const chain: any = {
         where: () => chain,
         first: async () => dbState.storedRow,
+        del: async () => 1,
       };
       return chain;
     }
@@ -141,5 +142,40 @@ describe('webhook secret lifecycle (T032)', () => {
 
     expect(verifyWebhookSignature(headerSignedWithNew, body, NEW_SECRET)).toBe(true);
     expect(verifyWebhookSignature(headerSignedWithNew, body, OLD_SECRET)).toBe(false);
+  });
+
+  describe('rotation grace window', () => {
+    const now = new Date('2026-12-21T12:00:00.000Z');
+    const setGrace = (previous_expires_at: string | null) => {
+      dbState.storedRow!.subscription_meta = previous_expires_at ? { secret_rotation: { previous_expires_at } } : null;
+      secretsState.store.set(`${TENANT}/${SECRET_NAME}`, 'current');
+      secretsState.store.set(`${TENANT}/${SECRET_NAME}_previous`, 'previous');
+    };
+
+    it.each([
+      ['open', '2026-12-21T12:00:01.000Z', ['current', 'previous']],
+      ['just closed', '2026-12-21T12:00:00.000Z', ['current']],
+      ['absent', null, ['current']],
+    ])('returns the previous secret only while the window is open (%s)', async (_label, until, expected) => {
+      setGrace(until);
+      await expect(webhookModel.getSigningSecrets(WEBHOOK_ID, TENANT, now)).resolves.toEqual(expected);
+    });
+  });
+
+  it('deleting an MCP subscription removes the current and the previous secret', async () => {
+    Object.assign(dbState.storedRow!, { owner_kind: 'mcp_user', delivery_profile: 'mcp_events' });
+    secretsState.store.set(`${TENANT}/${SECRET_NAME}`, 'current');
+    secretsState.store.set(`${TENANT}/${SECRET_NAME}_previous`, 'previous');
+
+    await webhookModel.delete(WEBHOOK_ID, TENANT);
+
+    expect([...secretsState.store.keys()]).toEqual([]);
+  });
+
+  it('deleting still succeeds when there is no previous secret', async () => {
+    Object.assign(dbState.storedRow!, { owner_kind: 'mcp_user', delivery_profile: 'mcp_events' });
+    secretsState.deleteTenantSecretMock.mockRejectedValue(new Error('not found'));
+
+    await expect(webhookModel.delete(WEBHOOK_ID, TENANT)).resolves.toMatchObject({ webhookId: WEBHOOK_ID });
   });
 });

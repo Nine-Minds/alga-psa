@@ -22,10 +22,12 @@ const contactsByClientMock = vi.fn(async (_trx: any, _tenant: any, _id: any, _st
 });
 const searchClientsMock = vi.fn(async (_trx: any, _tenant: any, _user: any, params: any = {}, scope: any) => {
   scope?.narrowQuery?.({ where: () => { state.lastClientNarrowing = true; return {} as any; } });
+  const term = (params.search ?? '').trim();
+  const nameMatches = new Set(state.clientRows.filter(client => client.client_name.includes(term)).map(client => client.client_id));
   let clients = state.clientRows.filter((client) => state.permittedClientIds.has(client.client_id)
-    && client.client_name.includes(params.search ?? ''));
+    && (nameMatches.has(client.client_id) || client.notes?.includes(term)));
   if (scope?.filterClientIds) {
-    const ids = await scope.filterClientIds(clients.map(client => client.client_id), {});
+    const ids = await scope.filterClientIds(clients.map(client => client.client_id), {}, scope.includeNameMatches && term ? nameMatches : undefined);
     clients = clients.filter(client => ids.has(client.client_id));
   }
   const size = params.pageSize ?? 25;
@@ -61,10 +63,10 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createContactReadDecider: async () => async () => ({ allowed: true, redactedFields: state.contactFields }),
-  createClientAccessDecider: async () => async (row: any) => state.redactedFieldsOverride
-    ? { allowed: true, redactedFields: state.redactedFieldsOverride }
-    : row.client_id === 'client-denied'
+  createClientAccessDecider: async () => async (row: any) => row.client_id === 'client-denied'
     ? { allowed: false, redactedFields: [] }
+    : state.redactedFieldsOverride
+    ? { allowed: true, redactedFields: state.redactedFieldsOverride }
     : row.client_id === 'client-location-redacted'
       ? { allowed: true, redactedFields: ['location_address'] }
       : row.client_id === 'client-location-id-hidden'
@@ -193,6 +195,38 @@ describe('ticket client lookup authorization integration', () => {
       }
     },
   );
+
+  it('counts search hits only when the matching field is visible', async () => {
+    permissionsMock.mockResolvedValue([{ granted: true }, { granted: true }]);
+    state.clientRows = [
+      { client_id: 'client-1', client_name: 'Alpha', notes: 'Office' },
+      { client_id: 'client-2', client_name: 'Office West' },
+      { client_id: 'client-3', client_name: 'Office East' },
+      { client_id: 'client-denied', client_name: 'Office North' },
+      { client_id: 'client-out-of-scope', client_name: 'Office South' },
+    ];
+    state.permittedClientIds = new Set(['client-1', 'client-2', 'client-3', 'client-denied']);
+    state.redactedFieldsOverride = ['notes'];
+
+    const first = await searchClientsForPicker({ search: 'Office', pageSize: 1 });
+    const next = await searchClientsForPicker({ search: 'Office', pageSize: 1, page: 1 });
+    const empty = await searchClientsForPicker({ search: 'Office', pageSize: 1, page: 2 });
+    expect(first).toMatchObject({ total: 2, clients: [{ client_id: 'client-2' }] });
+    expect(next).toMatchObject({ total: 2, clients: [{ client_id: 'client-3' }] });
+    expect(empty).toEqual({ total: 2, clients: [] });
+
+    state.redactedFieldsOverride = ['client_name'];
+    await expect(searchClientsForPicker({ search: 'Office' })).resolves.toEqual({ total: 0, clients: [] });
+
+    state.redactedFieldsOverride = null;
+    const unrestricted = await searchClientsForPicker({ search: 'Office' });
+    expect(unrestricted.total).toBe(3);
+    expect(unrestricted.clients.map(client => client.client_id)).toEqual(['client-1', 'client-2', 'client-3']);
+
+    permissionsMock.mockResolvedValue([{ granted: true }, { granted: false }]);
+    await expect(searchClientsForPicker({ search: 'Office' })).resolves.toMatchObject({ total: 2 });
+    await expect(searchClientsForPicker({ search: 'Alpha' })).resolves.toMatchObject({ total: 1 });
+  });
 
   it('counts and pages authorized matches even when the first unrestricted page is denied', async () => {
     state.clientRows = [

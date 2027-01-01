@@ -21,10 +21,10 @@ export function AlgaPayOnboardingReviewCard({
 
   return (
     <Card id="algapay-onboarding-review-card">
-      <CardHeader className="p-4 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-toolbar">
+          <div className="min-w-0 space-y-title">
+            <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
               <CreditCard className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
               <span>
                 {isReconnect
@@ -57,13 +57,13 @@ export function AlgaPayOnboardingReviewCard({
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 pt-0">
-        <div className="grid gap-3 md:grid-cols-3">
+      <CardContent className="pt-0">
+        <div className="grid grid-cols-1 gap-block md:grid-cols-3">
           <div
             id="algapay-review-terms"
-            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-1.5 min-w-0"
+            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-fact min-w-0"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-800))] truncate">
                 {t('payments.onboarding.terms.title', { defaultValue: 'Terms and scope' })}
@@ -79,9 +79,9 @@ export function AlgaPayOnboardingReviewCard({
 
           <div
             id="algapay-review-data-sharing"
-            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-1.5 min-w-0"
+            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-fact min-w-0"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Lock className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-800))] truncate">
                 {t('payments.onboarding.dataSharing.title', { defaultValue: 'Data sharing' })}
@@ -97,9 +97,9 @@ export function AlgaPayOnboardingReviewCard({
 
           <div
             id="algapay-review-methods"
-            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-1.5 min-w-0"
+            className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-fact min-w-0"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <FileText className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-800))] truncate">
                 {t('payments.onboarding.methods.title', { defaultValue: 'Payment methods and fees' })}

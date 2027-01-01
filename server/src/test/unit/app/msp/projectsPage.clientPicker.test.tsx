@@ -3,10 +3,12 @@ import ProjectsPage from '../../../../app/msp/projects/page';
 
 const actions = vi.hoisted(() => ({
   getProjects: vi.fn(),
+  loadInitialListView: vi.fn(async () => ({ collection: { views: [] }, view: null, invalidView: false })),
   getAllClientsForProjects: vi.fn(async () => []),
   getProjectTableClients: vi.fn(async () => []),
 }));
 
+vi.mock('@alga-psa/list-views/lib/loadInitialListView', () => ({ loadInitialListView: actions.loadInitialListView }));
 vi.mock('@alga-psa/projects/components/Projects', () => ({ default: () => null }));
 vi.mock('@alga-psa/projects/actions/projectActions', () => actions);
 vi.mock('@alga-psa/tags/actions', () => ({
@@ -29,8 +31,9 @@ describe('Projects page client picker loading', () => {
     const page = await ProjectsPage({ searchParams: Promise.resolve({ clientId: 'saved-client-outside-first-page' }) });
     expect(actions.getAllClientsForProjects).not.toHaveBeenCalled();
     expect(actions.getProjectTableClients).not.toHaveBeenCalled();
-    const [, projects] = page.props.children;
-    expect(projects.props.initialFilters).toEqual({ clientId: 'saved-client-outside-first-page' });
+    const projects = page;
+    expect(actions.loadInitialListView).toHaveBeenCalledWith('projects', undefined, false);
+    expect(projects.props.initialProjects).toEqual(await actions.getProjects.mock.results[0].value);
     expect(projects.props).not.toHaveProperty('clients');
     expect(projects.props).not.toHaveProperty('projectClientMetadata');
   });

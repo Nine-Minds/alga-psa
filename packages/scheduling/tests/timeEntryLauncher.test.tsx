@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
-import { formatZonedTime } from '../src/lib/timeEntryPeriodSelection';
+import { formatZonedTime, resolveEntryDefaults } from '../src/lib/timeEntryPeriodSelection';
 
 // Launcher construction coverage: the work item handed to whichever stage opens
 // keeps ticket/project/interaction context, and existing entries route to their
@@ -9,36 +9,18 @@ import { formatZonedTime } from '../src/lib/timeEntryPeriodSelection';
 // newWorkItemTimeEntry.test.tsx.
 
 const {
-  getCurrentUser,
-  getTimeEntryUserTimeZone,
-  fetchTimePeriods,
+  bootstrapWorkItemTimeEntry,
   fetchOrCreateTimeSheet,
-  getTimeEntryById,
-  fetchTimeSheet,
 } = vi.hoisted(() => ({
-  getCurrentUser: vi.fn(),
-  getTimeEntryUserTimeZone: vi.fn(),
-  fetchTimePeriods: vi.fn(),
+  bootstrapWorkItemTimeEntry: vi.fn(),
   fetchOrCreateTimeSheet: vi.fn(),
-  getTimeEntryById: vi.fn(),
-  fetchTimeSheet: vi.fn(),
-}));
-
-vi.mock('@alga-psa/users/actions', () => ({ getCurrentUser }));
-vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser }));
-
-vi.mock('../src/actions/timePeriodsActions', () => ({
-  getTimeEntryUserTimeZone,
 }));
 
 vi.mock('../src/actions/timeEntryActions', () => ({
-  fetchTimePeriods,
+  bootstrapWorkItemTimeEntry,
   fetchOrCreateTimeSheet,
   saveTimeEntry: vi.fn(),
-  getTimeEntryById,
 }));
-
-vi.mock('../src/actions/timeSheetActions', () => ({ fetchTimeSheet }));
 
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn(), success: vi.fn() } }));
 
@@ -65,11 +47,17 @@ const periods = [
 ];
 
 beforeEach(() => {
-  getCurrentUser.mockResolvedValue({ user_id: 'user-1' });
-  getTimeEntryUserTimeZone.mockResolvedValue('America/New_York');
-  fetchTimePeriods.mockResolvedValue(periods);
+  bootstrapWorkItemTimeEntry.mockReset();
+  bootstrapWorkItemTimeEntry.mockImplementation(async (context) => ({
+    kind: 'new',
+    userId: 'user-1',
+    operationalMode: false,
+    periods,
+    userTimeZone: 'America/New_York',
+    defaults: resolveEntryDefaults({ context, periods, timeZone: 'America/New_York' }),
+    commercial: null,
+  }));
   fetchOrCreateTimeSheet.mockResolvedValue({ id: 'sheet-1' });
-  getTimeEntryById.mockResolvedValue(null);
 });
 
 describe('launchTimeEntryForWorkItem', () => {
@@ -152,17 +140,23 @@ describe('launchTimeEntryForWorkItem', () => {
   });
 
   it('routes existing entries to their saved sheet without creating today’s sheet', async () => {
-    getTimeEntryById.mockResolvedValueOnce({
-      entry_id: 'entry-1',
-      time_sheet_id: 'sheet-old',
-      start_time: '2026-02-10T14:00:00.000Z',
-      end_time: '2026-02-10T15:00:00.000Z',
-    });
-    fetchTimeSheet.mockResolvedValueOnce({
-      id: 'sheet-old',
-      approval_status: 'DRAFT',
-      tenant: 'tenant-1',
-      time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'existing',
+      userId: 'user-1',
+      operationalMode: false,
+      existingEntry: {
+        entry_id: 'entry-1',
+        time_sheet_id: 'sheet-old',
+        start_time: '2026-02-10T14:00:00.000Z',
+        end_time: '2026-02-10T15:00:00.000Z',
+      },
+      savedSheet: {
+        id: 'sheet-old',
+        approval_status: 'DRAFT',
+        tenant: 'tenant-1',
+        time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+      },
+      commercial: null,
     });
     const openDrawer = vi.fn();
 
@@ -180,11 +174,23 @@ describe('launchTimeEntryForWorkItem', () => {
   });
 
   it('opens the new-entry drawer with the tenant-default wall clock (Brisbane 08:00 at 22:00Z)', async () => {
-    // getTimeEntryUserTimeZone now returns the effective zone; here the tenant default is Brisbane.
-    getTimeEntryUserTimeZone.mockResolvedValue('Australia/Brisbane');
-    fetchTimePeriods.mockResolvedValue([
-      { period_id: 'period-oct', start_date: '2026-10-19', end_date: '2026-10-26', timeSheetStatus: 'DRAFT', timeSheetId: 'sheet-oct' },
-    ]);
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'new',
+      userId: 'user-1',
+      operationalMode: false,
+      userTimeZone: 'Australia/Brisbane',
+      defaults: {
+        date: new Date('2026-10-19T22:00:00Z'),
+        defaultStartTime: new Date('2026-10-19T22:00:00Z'),
+        defaultEndTime: new Date('2026-10-19T23:00:00Z'),
+        source: 'none',
+        moved: { kind: 'none' },
+      },
+      periods: [
+        { period_id: 'period-oct', start_date: '2026-10-19', end_date: '2026-10-26', timeSheetStatus: 'DRAFT', timeSheetId: 'sheet-oct' },
+      ],
+      commercial: null,
+    });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-19T22:00:00Z'));
     try {

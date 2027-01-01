@@ -16,7 +16,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
     const currentRequestId = ++requestId.current;
 
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">{t('clientDrawer.loading', { defaultValue: 'Loading...' })}</div>,
+      <div className="text-sm text-gray-600">{t('clientDrawer.loading', { defaultValue: 'Loading...' })}</div>,
       undefined,
       undefined,
       '900px'
@@ -27,7 +27,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
       if (currentRequestId !== requestId.current) return;
       if (!clientData || clientData.client_id !== clientId) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
+          <div className="text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
           undefined,
           '900px'
         );

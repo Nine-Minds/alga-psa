@@ -15,6 +15,9 @@ const hoisted = vi.hoisted(() => ({
   getClientLocationContacts: vi.fn(),
   deleteClientLocation: vi.fn(),
   setDefaultClientLocation: vi.fn(),
+  getAllCountries: vi.fn().mockResolvedValue([]),
+  getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
+  getActiveTaxRegions: vi.fn().mockResolvedValue([]),
   toast: vi.fn(),
 }));
 
@@ -42,10 +45,10 @@ vi.mock('@alga-psa/clients/actions', () => ({
   updateClientLocation: vi.fn(),
   deleteClientLocation: hoisted.deleteClientLocation,
   setDefaultClientLocation: hoisted.setDefaultClientLocation,
-  getAllCountries: vi.fn().mockResolvedValue([]),
-  getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
+  getAllCountries: hoisted.getAllCountries,
+  getTenantDefaultCountry: hoisted.getTenantDefaultCountry,
 }));
-vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: hoisted.getActiveTaxRegions }));
 vi.mock('../../actions/clientBillingProfileActions', () => ({ getClientBillingProfiles: vi.fn().mockResolvedValue([]) }));
 vi.mock('@alga-psa/ui', () => ({ useToast: () => ({ toast: hoisted.toast }) }));
 vi.mock('next/link', () => ({
@@ -71,10 +74,44 @@ beforeEach(() => {
   vi.clearAllMocks();
   hoisted.getClientLocations.mockResolvedValue([warehouse]);
   hoisted.getClientLocationContacts.mockResolvedValue({
-    'loc-warehouse': [
-      { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
-      { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
-    ],
+      'loc-warehouse': [
+        { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
+        { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
+      ],
+  });
+});
+
+describe('ClientLocations address', () => {
+  const location = {
+    ...warehouse,
+    address_line1: '2315 W Ayleen St',
+    city: 'Tampa',
+    postal_code: '33612',
+  };
+
+  it.each([' ', '\t', '\n', ' \t\n '])('omits blank address lines containing %j', async (blank) => {
+    hoisted.getClientLocations.mockResolvedValueOnce([{
+      ...location,
+      address_line2: blank,
+      address_line3: blank,
+      state_province: blank,
+    }]);
+    render(<ClientLocations clientId="acme" isEditing={false} showContacts={false} />);
+
+    expect(await screen.findByText('2315 W Ayleen St, Tampa, 33612, United States')).toBeInTheDocument();
+  });
+
+  it('keeps line three and groups state with postal code', async () => {
+    hoisted.getClientLocations.mockResolvedValueOnce([{
+      ...location,
+      address_line2: 'Building A',
+      address_line3: ' Suite 4 ',
+      state_province: ' FL ',
+    }]);
+    render(<ClientLocations clientId="acme" isEditing={false} showContacts={false} />);
+
+    expect(await screen.findByText('2315 W Ayleen St, Building A, Suite 4, Tampa, FL 33612, United States'))
+      .toBeInTheDocument();
   });
 });
 
@@ -95,7 +132,7 @@ describe('ClientLocations contact chip', () => {
     expect(hoisted.getClientLocationContacts).toHaveBeenCalledWith('acme');
     expect(screen.getByText('Warehouse')).toBeInTheDocument();
     expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Location' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /add location/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Edit location' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Delete location' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Set as default' })).toBeEnabled();
@@ -118,7 +155,7 @@ describe('ClientLocations contact chip', () => {
       await waitFor(() => expect(hoisted.getClientLocationContacts).toHaveBeenCalledTimes(2));
       expect(hoisted.setDefaultClientLocation).toHaveBeenCalledWith('loc-warehouse');
       expect(screen.getByText('Warehouse')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Add Location' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /add location/i })).toBeEnabled();
       expect(screen.queryByRole('button', { name: 'Set as default' })).not.toBeInTheDocument();
       expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
       expect(screen.queryByText('Dorothy Gale')).not.toBeInTheDocument();
@@ -139,7 +176,8 @@ describe('ClientLocations contact chip', () => {
       return found!;
     });
     expect(chip).toHaveTextContent('2 contacts');
-    expect(hoisted.getClientLocationContacts).toHaveBeenCalledWith('acme');
+    expect(hoisted.getClientLocationContacts).toHaveBeenCalledExactlyOnceWith('acme');
+    expect(hoisted.getClientLocations).toHaveBeenCalledExactlyOnceWith('acme');
 
     // Collapsed by default: the names appear only once the operator asks for them.
     expect(screen.queryByText('Dorothy Gale')).toBeNull();
@@ -148,6 +186,26 @@ describe('ClientLocations contact chip', () => {
     expect(await screen.findByText('Dorothy Gale')).toHaveAttribute('href', '/msp/contacts/contact-1');
     expect(screen.getByText('Toto')).toHaveAttribute('href', '/msp/contacts/contact-2');
     expect(screen.getByText(/• Primary/)).toBeInTheDocument();
+  });
+
+  it('keeps the location card editable without contacts and loads form options on demand', async () => {
+    hoisted.getClientLocationContacts.mockResolvedValueOnce({});
+    render(<ClientLocations clientId="acme" isEditing />);
+
+    expect(await screen.findByText('Warehouse')).toBeInTheDocument();
+    expect(document.getElementById('edit-location-loc-warehouse-button')).toBeInTheDocument();
+    expect(document.getElementById('client-location-contact-count-loc-warehouse')).toBeNull();
+    expect(hoisted.getActiveTaxRegions).not.toHaveBeenCalled();
+    expect(hoisted.getAllCountries).not.toHaveBeenCalled();
+    expect(hoisted.getTenantDefaultCountry).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    await waitFor(() => {
+      expect(hoisted.getActiveTaxRegions).toHaveBeenCalledTimes(1);
+      expect(hoisted.getAllCountries).toHaveBeenCalledTimes(1);
+      expect(hoisted.getTenantDefaultCountry).toHaveBeenCalledTimes(1);
+    });
+    expect(hoisted.getClientLocationContacts).toHaveBeenCalledExactlyOnceWith('acme');
   });
 
   it('T037: a refused delete reports the dependency and leaves the card in place', async () => {

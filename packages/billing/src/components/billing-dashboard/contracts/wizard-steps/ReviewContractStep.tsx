@@ -362,10 +362,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     t('wizardReview.fallback.notSpecified', { defaultValue: 'Not specified' });
 
   return (
-    <div className="space-y-6">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-2">
-          {t('wizardReview.heading', { defaultValue: 'Review Contract' })}
+    <div className="space-y-block">
+      <div className="mb-block">
+        <h3 className="text-lg font-semibold mb-title">
+          {t('wizardReview.heading', { defaultValue: 'Review contract' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('wizardReview.description', {
@@ -375,15 +375,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         </p>
       </div>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-2 mb-3">
+      <Card className="p-card">
+        <div className="flex items-center gap-toolbar mb-head">
           <FileText className="h-5 w-5 text-[rgb(var(--color-secondary-500))]" />
           <h4 className="font-semibold">
-            {t('wizardReview.sections.contractBasics', { defaultValue: 'Contract Basics' })}
+            {t('wizardReview.sections.contractBasics', { defaultValue: 'Contract basics' })}
           </h4>
         </div>
         <div className="space-y-2 text-sm">
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Building2 className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
@@ -395,11 +395,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           {isProfileSegmented && (
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-toolbar">
               <Wallet className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
-                  {t('wizardReview.fields.billingProfile', { defaultValue: 'Billing Profile' })}
+                  {t('wizardReview.fields.billingProfile', { defaultValue: 'Billing profile' })}
                 </p>
                 <p className="font-medium">
                   {selectedBillingProfileName ||
@@ -410,11 +410,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               </div>
             </div>
           )}
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <FileText className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
-                {t('wizardReview.fields.contractName', { defaultValue: 'Contract Name' })}
+                {t('wizardReview.fields.contractName', { defaultValue: 'Contract name' })}
               </p>
               <p className="font-medium">
                 {data.contract_name ||
@@ -422,16 +422,16 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Repeat className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
-                {t('wizardReview.fields.billingFrequency', { defaultValue: 'Billing Frequency' })}
+                {t('wizardReview.fields.billingFrequency', { defaultValue: 'Billing frequency' })}
               </p>
               <p className="font-medium">{billingFrequencyLabel}</p>
             </div>
           </div>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Coins className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
@@ -444,20 +444,20 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
-                {t('wizardReview.fields.startDate', { defaultValue: 'Start Date' })}
+                {t('wizardReview.fields.startDate', { defaultValue: 'Start date' })}
               </p>
               <p className="font-medium">{formatDate(data.start_date)}</p>
             </div>
           </div>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
             <div>
               <p className="text-[rgb(var(--color-text-500))]">
-                {t('wizardReview.fields.endDate', { defaultValue: 'End Date' })}
+                {t('wizardReview.fields.endDate', { defaultValue: 'End date' })}
               </p>
               <p className="font-medium">
                 {data.end_date
@@ -467,28 +467,28 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           </div>
           {data.renewal_mode && (
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-toolbar">
               <Repeat className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
-                  {t('wizardReview.fields.renewalMode', { defaultValue: 'Renewal Mode' })}
+                  {t('wizardReview.fields.renewalMode', { defaultValue: 'Renewal mode' })}
                 </p>
                 <p className="font-medium">
                   {data.renewal_mode === 'none'
-                    ? t('wizardReview.renewalMode.none', { defaultValue: 'No Renewal' })
+                    ? t('wizardReview.renewalMode.none', { defaultValue: 'No renewal' })
                     : data.renewal_mode === 'manual'
-                      ? t('wizardReview.renewalMode.manual', { defaultValue: 'Manual Renewal' })
-                      : t('wizardReview.renewalMode.auto', { defaultValue: 'Auto Renew' })}
+                      ? t('wizardReview.renewalMode.manual', { defaultValue: 'Manual renewal' })
+                      : t('wizardReview.renewalMode.auto', { defaultValue: 'Auto renew' })}
                 </p>
               </div>
             </div>
           )}
           {data.renewal_mode && data.renewal_mode !== 'none' && data.notice_period_days !== undefined && (
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-toolbar">
               <Clock className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
-                  {t('wizardReview.fields.noticePeriod', { defaultValue: 'Notice Period' })}
+                  {t('wizardReview.fields.noticePeriod', { defaultValue: 'Notice period' })}
                 </p>
                 <p className="font-medium">
                   {data.notice_period_days === 1
@@ -505,11 +505,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
           )}
           {data.renewal_mode === 'auto' && data.renewal_term_months !== undefined && (
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-toolbar">
               <Calendar className="h-4 w-4 mt-0.5 text-[rgb(var(--color-text-300))]" />
               <div>
                 <p className="text-[rgb(var(--color-text-500))]">
-                  {t('wizardReview.fields.renewalTerm', { defaultValue: 'Renewal Term' })}
+                  {t('wizardReview.fields.renewalTerm', { defaultValue: 'Renewal term' })}
                 </p>
                 <p className="font-medium">
                   {data.renewal_term_months === 1
@@ -529,29 +529,29 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       </Card>
 
       {(data.po_required || data.po_number || data.po_amount) && (
-        <Card className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))]">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))]">
+          <div className="flex items-center gap-toolbar mb-head">
             <FileCheck className="h-5 w-5 text-[rgb(var(--color-accent-700))]" />
             <h4 className="font-semibold text-[rgb(var(--color-accent-800))]">
-              {t('wizardReview.po.title', { defaultValue: 'Purchase Order Requirements' })}
+              {t('wizardReview.po.title', { defaultValue: 'Purchase order requirements' })}
             </h4>
           </div>
-          <div className="space-y-1 text-sm text-[rgb(var(--color-accent-800))]">
+          <div className="space-y-fact text-sm text-[rgb(var(--color-accent-800))]">
             <p>
-              <strong>{t('wizardReview.po.requiredLabel', { defaultValue: 'PO Required:' })}</strong>{' '}
+              <strong>{t('wizardReview.po.requiredLabel', { defaultValue: 'PO required:' })}</strong>{' '}
               {data.po_required
                 ? t('wizardReview.common.yes', { defaultValue: 'Yes' })
                 : t('wizardReview.common.no', { defaultValue: 'No' })}
             </p>
             {data.po_number && (
               <p>
-                <strong>{t('wizardReview.po.numberLabel', { defaultValue: 'PO Number:' })}</strong>{' '}
+                <strong>{t('wizardReview.po.numberLabel', { defaultValue: 'PO number:' })}</strong>{' '}
                 {data.po_number}
               </p>
             )}
             {data.po_amount !== undefined && (
               <p>
-                <strong>{t('wizardReview.po.amountLabel', { defaultValue: 'PO Amount:' })}</strong>{' '}
+                <strong>{t('wizardReview.po.amountLabel', { defaultValue: 'PO amount:' })}</strong>{' '}
                 {formatMinorCurrency(data.po_amount)}
               </p>
             )}
@@ -563,9 +563,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         const recurringPreview = previewForLine(line);
         const lineServices = line.services;
         return (
-        <Card key={line.line_key} id={`review-fixed-line-${lineIndex}`} className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+        <Card key={line.line_key} id={`review-fixed-line-${lineIndex}`} className="p-card">
+          <div className="flex items-center justify-between mb-head">
+            <div className="flex items-center gap-toolbar">
               <Package className="h-5 w-5 text-[rgb(var(--color-status-success))]" />
               <h4 className="font-semibold">
                 {fixedLineDisplayName(line, lineIndex, fixedLines.length, t)}
@@ -588,10 +588,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           <div className="space-y-2 text-sm">
             {(hasBundleFixedService(lineServices) || lineServices.length === 0) && (
-              <div className="flex items-center gap-2" id={`review-fixed-line-${lineIndex}-base-rate`}>
+              <div className="flex items-center gap-toolbar" id={`review-fixed-line-${lineIndex}-base-rate`}>
                 <Coins className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                 <span className="font-medium">
-                  {t('wizardReview.fixed.baseRate', { defaultValue: 'Recurring Base Rate:' })}
+                  {t('wizardReview.fixed.baseRate', { defaultValue: 'Recurring base rate:' })}
                 </span>
                 <span>{formatMinorCurrency(line.base_rate)}</span>
                 <span className="text-xs text-[rgb(var(--color-text-400))]">
@@ -599,9 +599,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </span>
               </div>
             )}
-            <ul className="list-disc list-inside space-y-1 ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-2">
               {lineServices.map((service, idx) => (
-                <li key={idx} className="space-y-1">
+                <li key={idx} className="space-y-fact">
                   <span className="font-medium">
                     {isUnitFixedService(service)
                       ? t('wizardReview.fixed.recurringUnitRow', {
@@ -616,7 +616,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                       : t('wizardReview.common.serviceQuantityRow', {
                           serviceName: service.service_name || service.service_id,
                           quantity: service.quantity,
-                          defaultValue: '{{serviceName}} (Qty: {{quantity}})',
+                          defaultValue: '{{serviceName}} (qty: {{quantity}})',
                         })}
                   </span>
                   {formatBucketSummary(service.bucket_overlay, 'hours') && (
@@ -628,19 +628,19 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </li>
               ))}
             </ul>
-            <div className="pt-2 border-t space-y-1">
-              <div className="flex items-center gap-2">
+            <div className="pt-2 border-t space-y-fact">
+              <div className="flex items-center gap-toolbar">
                 <CheckCircle2 className="h-4 w-4 text-[rgb(var(--color-status-success))]" />
                 <p className="text-[rgb(var(--color-text-500))]">
                   {t('wizardReview.fixed.partialPeriodAdjustment', {
-                    defaultValue: 'Partial-Period Adjustment:',
+                    defaultValue: 'Partial-period adjustment:',
                   })}{' '}
                   {line.enable_proration
                     ? t('wizardReview.common.enabled', { defaultValue: 'Enabled' })
                     : t('wizardReview.common.disabled', { defaultValue: 'Disabled' })}
                 </p>
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-toolbar">
                 <CheckCircle2 className="h-4 w-4 text-[rgb(var(--color-status-success))] mt-0.5" />
                 <div className="text-[rgb(var(--color-text-500))] space-y-1">
                   <p>
@@ -658,12 +658,13 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     billingFrequency={line.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
                     clientId={data.client_id}
+                    billingProfileId={data.billing_profile_id}
                     className="space-y-1"
                   />
                   <p>{partialPeriodSummaryFor(line.enable_proration)}</p>
                   <p className="font-medium">{recurringMaterializedHeading}</p>
                   <p>{recurringMaterializedSummary}</p>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {recurringPreview.materializedPeriods.map((period) => (
                       <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                         <span>
@@ -688,12 +689,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </div>
               </div>
               {line.billing_frequency && line.billing_frequency !== data.billing_frequency && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                   <p className="text-[rgb(var(--color-text-500))]">
                     <strong>
                       {t('wizardReview.common.billingFrequencyOverrideLabel', {
-                        defaultValue: 'Billing Frequency Override:',
+                        defaultValue: 'Billing frequency override:',
                       })}
                     </strong>{' '}
                     {formatBillingFrequency(line.billing_frequency) || line.billing_frequency}
@@ -707,9 +708,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       })}
 
       {hasProducts && (
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+        <Card className="p-card">
+          <div className="flex items-center justify-between mb-head">
+            <div className="flex items-center gap-toolbar">
               <Package className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
               <h4 className="font-semibold">
                 {t('wizardReview.sections.products', { defaultValue: 'Products' })}
@@ -730,14 +731,14 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <ul className="list-disc list-inside space-y-1 ml-2 text-sm">
+          <ul className="list-disc list-inside space-y-fact ml-2 text-sm">
             {data.product_services.map((product, idx) => (
               <li key={idx}>
                 <span className="font-medium">
                   {t('wizardReview.common.serviceQuantityRow', {
                     serviceName: product.service_name || product.service_id,
                     quantity: product.quantity,
-                    defaultValue: '{{serviceName}} (Qty: {{quantity}})',
+                    defaultValue: '{{serviceName}} (qty: {{quantity}})',
                   })}
                 </span>
                 {product.custom_rate !== undefined ? (
@@ -758,13 +759,14 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     billingFrequency={product.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
                     clientId={data.client_id}
-                    className="space-y-1 text-sm text-muted-foreground mt-2"
+                    billingProfileId={data.billing_profile_id}
+                    className="space-y-1 text-sm text-muted-foreground mt-head"
                   />
                 )}
               </li>
             ))}
           </ul>
-          <p className="text-sm text-[rgb(var(--color-text-500))] mt-3" id="contract-wizard-review-products-timing">
+          <p className="text-sm text-[rgb(var(--color-text-500))] mt-block" id="contract-wizard-review-products-timing">
             <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
             {reviewTimingLabel('Product', data.product_billing_timing)}
           </p>
@@ -776,19 +778,20 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               billingFrequency={data.billing_frequency}
               startDate={data.start_date}
               clientId={data.client_id}
-              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
+              billingProfileId={data.billing_profile_id}
+              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-head"
             />
           )}
         </Card>
       )}
 
       {hasHourlyServices && (
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+        <Card className="p-card">
+          <div className="flex items-center justify-between mb-head">
+            <div className="flex items-center gap-toolbar">
               <Clock className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
               <h4 className="font-semibold">
-                {t('wizardReview.sections.hourlyServices', { defaultValue: 'Hourly Services' })}
+                {t('wizardReview.sections.hourlyServices', { defaultValue: 'Hourly services' })}
               </h4>
             </div>
             <Badge
@@ -812,12 +815,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               {reviewTimingLabel('Hourly', undefined)}
             </p>
             <div>
-              <p className="text-[rgb(var(--color-text-500))] mb-1">
-                {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and Rates' })}
+              <p className="text-[rgb(var(--color-text-500))] mb-label">
+                {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and rates' })}
               </p>
-              <ul className="list-disc list-inside space-y-1 ml-2">
+              <ul className="list-disc list-inside space-y-fact ml-2">
                 {data.hourly_services.map((service, idx) => (
-                  <li key={idx} className="space-y-1">
+                  <li key={idx} className="space-y-fact">
                     <span className="font-medium">
                       {t('wizardReview.hourly.serviceRateRow', {
                         serviceName: service.service_name || service.service_id,
@@ -837,9 +840,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </div>
             {/* The minimum and rounding always show: these lines bill under them whether or not
                 the user typed anything, and an explicit 0 is "none", not "unset". */}
-            <div className="pt-2 border-t space-y-1">
+            <div className="pt-2 border-t space-y-fact">
               <p id="contract-wizard-review-hourly-minimum" className="text-[rgb(var(--color-text-500))]">
-                <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum time:' })}</strong>{' '}
                 {effectiveMinimumBillableTime === 0
                   ? t('wizardReview.hourly.noMinimum', { defaultValue: 'No minimum' })
                   : t('wizardReview.hourly.minutesValue', {
@@ -848,7 +851,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     })}
               </p>
               <p id="contract-wizard-review-hourly-rounding" className="text-[rgb(var(--color-text-500))]">
-                <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round Up:' })}</strong>{' '}
+                <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round up:' })}</strong>{' '}
                 {effectiveRoundUpToNearest === 0
                   ? t('wizardReview.hourly.noRounding', { defaultValue: 'No rounding' })
                   : t('wizardReview.hourly.minutesValue', {
@@ -858,12 +861,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               </p>
               {data.hourly_billing_frequency &&
                 data.hourly_billing_frequency !== data.billing_frequency && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                     <p className="text-[rgb(var(--color-text-500))]">
                       <strong>
                         {t('wizardReview.common.billingFrequencyOverrideLabel', {
-                          defaultValue: 'Billing Frequency Override:',
+                          defaultValue: 'Billing frequency override:',
                         })}
                       </strong>{' '}
                       {formatBillingFrequency(data.hourly_billing_frequency) ||
@@ -877,12 +880,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       )}
 
       {prepaidBlockLines.length > 0 && (
-        <Card className="p-4" id="wizard-review-prepaid-blocks">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+        <Card className="p-card" id="wizard-review-prepaid-blocks">
+          <div className="flex items-center justify-between mb-head">
+            <div className="flex items-center gap-toolbar">
               <Clock className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
               <h4 className="font-semibold">
-                {t('wizardReview.sections.prepaidBlocks', { defaultValue: 'Prepaid Block Lines' })}
+                {t('wizardReview.sections.prepaidBlocks', { defaultValue: 'Prepaid block lines' })}
               </h4>
             </div>
             <Badge variant="default" className="chip-primary">
@@ -892,7 +895,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               })}
             </Badge>
           </div>
-          <ul className="space-y-3 text-sm">
+          <ul className="space-y-block text-sm">
             {prepaidBlockLines.map((line, idx) => {
               const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
               const config = 'input' in parsed ? parsed.input : null;
@@ -901,7 +904,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 <li key={idx} id={`wizard-review-prepaid-block-${idx}`} className="space-y-1">
                   <p className="font-medium">
                     {line.name?.trim() ||
-                      t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid Block' })}
+                      t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   </p>
                   <ul className="list-disc list-inside ml-2">
                     {line.services
@@ -954,12 +957,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       )}
 
       {hasUsageServices && (
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+        <Card className="p-card">
+          <div className="flex items-center justify-between mb-head">
+            <div className="flex items-center gap-toolbar">
               <Activity className="h-5 w-5 text-[rgb(var(--badge-info-text))]" />
               <h4 className="font-semibold">
-                {t('wizardReview.sections.usageBasedServices', { defaultValue: 'Usage-Based Services' })}
+                {t('wizardReview.sections.usageBasedServices', { defaultValue: 'Usage-based services' })}
               </h4>
             </div>
             <Badge
@@ -982,9 +985,9 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
               {reviewTimingLabel('Usage', undefined)}
             </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-2">
               {(data.usage_services || []).map((service, idx) => (
-                <li key={idx} className="space-y-1">
+                <li key={idx} className="space-y-fact">
                   <span className="font-medium">
                     {t('wizardReview.usage.serviceRateRow', {
                       serviceName: service.service_name || service.service_id,
@@ -1008,12 +1011,12 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </ul>
             {data.usage_billing_frequency && data.usage_billing_frequency !== data.billing_frequency && (
               <div className="pt-2 border-t">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                   <p className="text-[rgb(var(--color-text-500))]">
                     <strong>
                       {t('wizardReview.common.billingFrequencyOverrideLabel', {
-                        defaultValue: 'Billing Frequency Override:',
+                        defaultValue: 'Billing frequency override:',
                       })}
                     </strong>{' '}
                     {formatBillingFrequency(data.usage_billing_frequency) || data.usage_billing_frequency}
@@ -1025,15 +1028,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         </Card>
       )}
 
-      <Card className="p-4 bg-gradient-to-r from-[rgb(var(--color-secondary-50))] to-[rgb(var(--color-primary-50))] border-2 border-[rgb(var(--color-secondary-200))]">
+      <Card className="p-card bg-gradient-to-r from-[rgb(var(--color-secondary-50))] to-[rgb(var(--color-primary-50))] border-2 border-[rgb(var(--color-secondary-200))]">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="font-semibold text-lg mb-1">
+            <h4 className="font-semibold text-lg mb-title">
               {isMixedFrequency
-                ? t('wizardReview.total.mixedFrequencyTitle', { defaultValue: 'Estimated Total by Billing Frequency' })
+                ? t('wizardReview.total.mixedFrequencyTitle', { defaultValue: 'Estimated total by billing frequency' })
                 : headlineFrequency === 'monthly'
-                  ? t('wizardReview.total.title', { defaultValue: 'Estimated Monthly Total' })
-                  : t('wizardReview.total.titleCadence', { defaultValue: 'Estimated Total' })}
+                  ? t('wizardReview.total.title', { defaultValue: 'Estimated monthly total' })
+                  : t('wizardReview.total.titleCadence', { defaultValue: 'Estimated total' })}
             </h4>
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('wizardReview.total.description', {
@@ -1095,11 +1098,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         </div>
       </Card>
 
-      <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
+      <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
           <strong>{t('wizardReview.finalChecklist.title', { defaultValue: 'Before you finish:' })}</strong>
         </p>
-        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-1 mt-2 ml-2">
+        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-fact mt-head ml-2">
           <li>
             {t('wizardReview.finalChecklist.itemRates', {
               defaultValue: 'Double-check all rates, quantities, and buckets',

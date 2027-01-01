@@ -117,7 +117,9 @@ vi.mock('../models/project', () => ({ default: {
   getByIds: (...args: any[]) => state.getByIds(...args),
   getMaskedByIds: (...args: any[]) => state.getMaskedByIds(...args),
   getById: (...args: any[]) => state.getById(...args),
-  getAll: async () => state.projectRows,
+  getAllRecords: async () => state.projectRows,
+  getByIdRecord: async (_trx: unknown, _tenant: string, id: string) => state.projectRows.find(p => p.project_id === id) ?? state.getById(),
+  enrichDisplayData: async (_trx: unknown, _tenant: string, projects: unknown[]) => projects,
   update: (...args: unknown[]) => state.updateProject(...args),
   getCustomStatus: async () => undefined,
   getPhases: () => state.getPhases(),
@@ -129,7 +131,7 @@ vi.mock('../models/projectTask', () => ({ default: {
   getTasks: async () => [], getAllTaskChecklistItems: async () => ({}),
   getAllTaskTicketLinks: async () => ({}), getAllTaskResources: async () => ({}),
 } }));
-vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsers: vi.fn(async () => []), findUserById: vi.fn() }));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsersBasic: vi.fn(async () => []), findUserById: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({ getContactByContactNameId: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getClientById: (...args: any[]) => state.getQuickViewClient(...args) }));
 vi.mock('@alga-psa/clients/actions/clientActions', () => ({ updateClient: (...args: any[]) => state.updateQuickViewClient(...args) }));
@@ -210,6 +212,7 @@ vi.mock('../../../authorization/src/bundles/service', () => ({
 vi.mock('../lib/projectReadAuthorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/projectReadAuthorization')>();
   return {
+    ...actual,
     assertProjectMutationAllowed: async (...args: Parameters<typeof actual.assertProjectMutationAllowed>) => {
       if (state.projectBundleRules) return actual.assertProjectMutationAllowed(...args);
       if (!state.projectDecisions.get(args[3])?.allowed) throw new Error('Permission denied: Cannot read project');
@@ -218,7 +221,19 @@ vi.mock('../lib/projectReadAuthorization', async (importOriginal) => {
     createProjectActionDecider: async (...args: Parameters<typeof actual.createProjectActionDecider>) =>
       state.projectBundleRules ? actual.createProjectActionDecider(...args) : async (project: { project_id?: string | null }) =>
         state.projectDecisions.get(project.project_id ?? '') ?? { allowed: false, redactedFields: [], governed: false },
-    createProjectReadAuthorizer: async () => async (project: any) => state.projectDecisions.get(project.project_id)?.allowed ?? false,
+    createProjectReadAuthorizer: async (...args: Parameters<typeof actual.createProjectReadAuthorizer>) =>
+      state.projectBundleRules ? actual.createProjectReadAuthorizer(...args)
+        : async (project: any) => state.projectDecisions.get(project.project_id) ?? { allowed: false, redactedFields: [], governed: false },
+    // Keep the production read projection while using this suite's preloaded decisions.
+    readProjectRecord: async (_trx: unknown, _tenant: string, _user: unknown, id: string) => {
+      const { projectReadProjection } = await import('../lib/projectListProjection');
+      const row = state.projectRows.find(p => p.project_id === id) ?? await state.getById();
+      if (!row) throw new Error('Project not found');
+      const decision = state.projectDecisions.get(id);
+      const project = decision?.allowed && projectReadProjection(row, decision.redactedFields);
+      if (!project) throw new Error('Permission denied: Cannot read project');
+      return { project, decision };
+    },
     createProjectReadDecider: async (...args: Parameters<typeof actual.createProjectReadDecider>) =>
       state.projectBundleRules ? actual.createProjectReadDecider(...args) : async (project: { project_id?: string | null }) =>
         state.projectDecisions.get(project.project_id ?? '') ?? { allowed: false, redactedFields: [], governed: false },
@@ -351,7 +366,7 @@ describe('project action authorization boundaries', () => {
       project_id, project_name: 'Allowed', description: fields.includes('description') ? null : 'secret', budgeted_hours: 8,
     })));
 
-    await expect(getProjects()).resolves.toEqual([{ project_id: 'p1', project_name: 'Allowed', description: null, budgeted_hours: 8 }]);
+    await expect(getProjects()).resolves.toEqual([{ project_id: 'p1', project_name: 'Allowed', budgeted_hours: 8 }]);
     expect(state.getByIds).not.toHaveBeenCalled();
     expect(state.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p1'], ['description']);
   });
@@ -384,8 +399,7 @@ describe('project action authorization boundaries', () => {
 
     const serialized = JSON.stringify(await load());
     const expectedRows = [{
-      project_id: 'p1', project_name: 'Visible project', client_id: null,
-      client_name: null, description: null, budgeted_hours: null,
+      project_id: 'p1', project_name: 'Visible project',
     }, unrestricted];
     expect(JSON.parse(serialized)).toEqual(path === 'initial project list'
       ? expectedRows
@@ -489,7 +503,7 @@ describe('project action authorization boundaries', () => {
     state.getByIds.mockResolvedValue([project]);
     state.getMaskedByIds.mockResolvedValue([project]);
     for (const load of [getProjectMetadata, getProjectDetails]) {
-      await expect(load('p1')).resolves.toMatchObject({ project: { client_id: null, client_name: null }, clients: [] });
+      await expect(load('p1')).resolves.toMatchObject({ project: { project_id: 'p1' }, clients: [] });
     }
     expect(state.queryTable).not.toHaveBeenCalledWith('clients as c');
   });
@@ -1311,7 +1325,7 @@ describe('project action authorization boundaries', () => {
     expect(authorized.holder).toMatchObject({ holder_name: address, location_address: address });
     expect(authorized.assets).toMatchObject([{ holder_name: address }]);
     const authorizedSheet = renderToStaticMarkup(createElement(HolderEquipmentSheet, { equipment: authorized }));
-    expect(authorizedSheet).toContain(`<h1>Equipment Held — ${address}</h1>`);
+    expect(authorizedSheet).toContain(`<h1>Equipment held — ${address}</h1>`);
   });
 
   it('requires client:update before a quick-view location edit reaches the existing writer', async () => {
@@ -1370,7 +1384,7 @@ describe('project action authorization boundaries', () => {
       return stored;
     });
 
-    expect(await getProject('p1')).toMatchObject({ budgeted_hours: 81374, description: null });
+    expect(await getProject('p1')).toMatchObject({ budgeted_hours: 81374 });
     expect(await getProjectEditAccess('p1')).toEqual({ restrictedFields: ['description', 'budgeted_hours'] });
     await expect(updateProject('p1', { description: 'replace description' })).resolves.toHaveProperty(
       'actionError', expect.stringContaining('description'),
@@ -1592,25 +1606,24 @@ describe('project action authorization boundaries', () => {
       const result = await read();
       const omitted = !allowed || fields.includes('*') || fields.includes('project_id');
       if (omitted) {
-        expect(result).toEqual(shape === 'metadata'
-          ? { permissionError: 'Permission denied: Cannot read project' }
-          : shape === 'row' ? null : []);
+        if (shape === 'metadata') expect(result).toHaveProperty('actionError', 'Project not found');
+        else expect(result).toEqual(shape === 'row' ? null : []);
         expect(state.getPhases).not.toHaveBeenCalled();
       } else if (shape === 'row' || shape === 'metadata') {
         const project = shape === 'metadata' ? (result as any).project : result;
-        expect(project).toMatchObject({
-          project_id: 'p1',
-          project_name: fields.includes('fields.project_name') ? 'Project' : raw.project_name,
-          description: fields.includes('description') ? null : raw.description,
-          client_id: fields.includes('client_id') || fields.includes('fields.client_name') ? null : raw.client_id,
-          client_name: fields.includes('client_id') || fields.includes('fields.client_name') ? null : raw.client_name,
-        });
+        expect(project).toHaveProperty('project_id', 'p1');
+        for (const key of ['project_name', 'description', 'client_id', 'client_name'] as const) {
+          const hidden = fields.includes(key) || fields.includes(`fields.${key}`)
+            || ((key === 'client_id' || key === 'client_name') && fields.some(field => ['client_id', 'fields.client_name'].includes(field)));
+          if (hidden) expect(project).not.toHaveProperty(key);
+          else expect(project).toHaveProperty(key, raw[key]);
+        }
       } else {
         expect(result).toMatchObject([shape === 'tree'
-          ? { label: fields.includes('fields.project_name') ? 'Project' : raw.project_name, value: 'p1' }
-          : { project_name: fields.includes('fields.project_name') ? 'Project' : raw.project_name, project_id: 'p1' }]);
+          ? { label: fields.includes('fields.project_name') ? '' : raw.project_name, value: 'p1' }
+          : { project_name: fields.includes('fields.project_name') ? '' : raw.project_name, project_id: 'p1' }]);
       }
-      if (allowed && fields.length && !fields.includes('*') && !fields.includes('project_id')) {
+      if (shape === 'row' && allowed && fields.length && !fields.includes('*') && !fields.includes('project_id')) {
         expect(state.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p1'], [...fields]);
         expect(state.getByIds).not.toHaveBeenCalled();
       }

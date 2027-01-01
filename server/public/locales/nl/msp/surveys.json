@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Klanttevredenheidsenquêtes",
-    "description": "Bewaak de kwaliteit van reacties, analyseer tevredenheidstrends en volg feedback op.",
-    "badge": "Tevredenheidsinzichten",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Reacties",
@@ -92,7 +90,6 @@
       },
       "actions": {
         "create": "Sjabloon maken",
-        "save": "Wijzigingen opslaan",
         "delete": "Sjabloon verwijderen"
       },
       "delete": {
@@ -176,7 +173,6 @@
       },
       "actions": {
         "create": "Trigger maken",
-        "save": "Wijzigingen opslaan",
         "delete": "Trigger verwijderen"
       },
       "noTemplates": "Maak een enquêtesjabloon voordat u triggers toevoegt.",
@@ -262,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Alle sjablonen",
-        "allTechnicians": "Alle technici",
-        "allClients": "Alle klanten"
+        "allTechnicians": "Alle technici"
       },
       "actions": {
-        "apply": "Toepassen",
         "reset": "Resetten"
       }
     },
     "page": {
-      "filterTitle": "Reacties filteren",
       "loading": "Reacties vernieuwen...",
       "error": "Kan enquêtereacties niet laden. Probeer het opnieuw.",
       "pageSizeOptions": {
@@ -341,7 +334,7 @@
         "rating": "Beoordeling",
         "comment": "Opmerking",
         "ticket": "Ticket",
-        "subject": "Ticket / Project"
+        "subject": "Ticket / project"
       },
       "fallbacks": {
         "unknownClient": "Onbekende klant",
@@ -479,7 +472,7 @@
       "technician": "Technicus",
       "submitted": "Ingediend",
       "comment": "Opmerking",
-      "subject": "Ticket / Project",
+      "subject": "Ticket / project",
       "answers": "Antwoorden"
     },
     "metrics": {

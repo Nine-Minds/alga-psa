@@ -23,13 +23,25 @@ const assignmentMigration = require(
 // — otherwise it would be asserting that S1 can be dropped out from under its
 // own dependants, which no rollback ever does.
 //
-// The list must name every migration that adds schema to, or hanging off,
-// client_billing_profiles: dropping the table takes that schema with it, and
-// re-running only S1 brings back a table without it. The suite shares one
-// test_database and later files reuse it, so a missed entry corrupts the
-// schema for every file that runs after this one. T008 compares the whole
-// public schema before and after the round trip, so a missing entry fails here.
-const dependentMigrationsNewestFirst = [
+// Every migration that adds schema to, or hanging off, client_billing_profiles
+// or any other table this rollback drops must be named in one of the two lists
+// below: dropping the table takes that schema with it, and re-running only the
+// older migrations brings back a table without it.
+//   - Its `down` works: rolledBackMigrations.
+//   - Its `down` refuses on purpose: forwardOnlyMigrations, with the reason and
+//     the refusal message.
+// The suite shares one test_database and later files reuse it, so a missed
+// entry corrupts the schema for every file that runs after this one. T008
+// compares the whole public schema before and after the round trip, so a
+// missing entry fails here.
+const rolledBackMigrations = [
+  '20261230001310_validate_algapay_credit_attempt_lease_pair.cjs',
+  '20261229120000_add_algapay_credit_attempt_leases.cjs',
+  '20261222120100_add_no_invoice_copies_to_billing_profiles.cjs',
+  '20261222120000_create_client_invoice_copy_recipients.cjs',
+  '20261220130100_validate_algapay_refund_origins.cjs',
+  '20261220130000_create_algapay_adjustment_ledger.cjs',
+  '20261220125900_index_algapay_adjustment_sources.cjs',
   '20261215120000_create_algapay_payer_autopay.cjs',
   '20261214010000_add_algapay_publish_preferences_and_hosted_url.cjs',
   '20261030110500_add_co_managed_work_reference_billing_profile.cjs',
@@ -42,7 +54,27 @@ const dependentMigrationsNewestFirst = [
   '20260818030000_create_portal_user_billing_profile_access.cjs',
   '20260818000000_add_contract_line_attribution_reasons.cjs',
   '20260817000000_enforce_client_billing_profile_default_guard.cjs',
-].map((file) => require(path.join(MIGRATION_DIR, file)));
+];
+
+// Skipped on the way down and re-applied on the way up, so each `up` must be
+// re-runnable. T008 asserts that each `down` really refuses: a migration that
+// can be rolled back does not belong here.
+const forwardOnlyMigrations = [
+  {
+    // Accepted adjustment snapshots must be retained, so its `down` throws. The
+    // tables it alters are dropped by the `down` of 20261220130000.
+    file: '20261226120000_extend_algapay_adjustment_snapshots.cjs',
+    downRefusal: /Disable adjustment admission to roll back/,
+  },
+];
+
+// File names start with a timestamp, so sorting by name is migration order.
+const dependentMigrationsOldestFirst = [
+  ...rolledBackMigrations.map((file) => ({ file, downRefusal: null })),
+  ...forwardOnlyMigrations,
+]
+  .sort((a, b) => (a.file < b.file ? -1 : 1))
+  .map((entry) => ({ ...entry, migration: require(path.join(MIGRATION_DIR, entry.file)) }));
 
 // Column matrix for F006–F012 (the assignment columns S1 adds).
 const ASSIGNMENT_COLUMNS: Array<[string, string]> = [
@@ -57,6 +89,9 @@ const ASSIGNMENT_COLUMNS: Array<[string, string]> = [
 ];
 
 let db: Knex;
+// Read once per file, not per attempt: a retry of T008 must not take the schema
+// that its failed first attempt left behind as the baseline.
+let schemaBefore: string[];
 
 /**
  * Every column, constraint, index, trigger and function in the public schema,
@@ -133,6 +168,7 @@ describe('billing profiles S1 — schema + default-profile backfill (T006–T009
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
     db = await createTestDbConnection({ runSeeds: false });
+    schemaBefore = await publicSchemaFingerprint();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -251,10 +287,16 @@ describe('billing profiles S1 — schema + default-profile backfill (T006–T009
       await expect(db.schema.hasColumn(tbl, col)).resolves.toBe(true);
     }
     await expect(db.schema.hasTable('client_billing_profiles')).resolves.toBe(true);
-    const schemaBefore = await publicSchemaFingerprint();
 
-    for (const migration of dependentMigrationsNewestFirst) {
-      await migration.down(db);
+    for (const { file, downRefusal, migration } of [...dependentMigrationsOldestFirst].reverse()) {
+      if (downRefusal) {
+        await expect(
+          migration.down(db),
+          `${file} is listed as forward-only, so its down must refuse`
+        ).rejects.toThrow(downRefusal);
+      } else {
+        await migration.down(db);
+      }
     }
     await assignmentMigration.down(db);
     await createMigration.down(db);
@@ -276,7 +318,7 @@ describe('billing profiles S1 — schema + default-profile backfill (T006–T009
     // Restore for the rest of the suite (and for T008's own re-apply invariant).
     await createMigration.up(db);
     await assignmentMigration.up(db);
-    for (const migration of [...dependentMigrationsNewestFirst].reverse()) {
+    for (const { migration } of dependentMigrationsOldestFirst) {
       await migration.up(db);
     }
     await expect(db.schema.hasTable('client_billing_profiles')).resolves.toBe(true);
@@ -285,8 +327,8 @@ describe('billing profiles S1 — schema + default-profile backfill (T006–T009
     }
 
     // The round trip restores the schema exactly. Anything only in `missing`
-    // was dropped with client_billing_profiles by a migration that the
-    // rollback list above does not name.
+    // was dropped by the rollback and belongs to a migration that neither list
+    // above names.
     const schemaAfter = await publicSchemaFingerprint();
     const afterSet = new Set(schemaAfter);
     const beforeSet = new Set(schemaBefore);

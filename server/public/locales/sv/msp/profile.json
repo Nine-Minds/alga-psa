@@ -6,13 +6,15 @@
       "security": "Säkerhet",
       "sso": "Enkel inloggning",
       "apiKeys": "API-nycklar",
+      "apiAndMcp": "API och MCP",
       "notifications": "Aviseringar",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tangentbordsgenvägar",
       "equipment": "Utrustning"
     },
     "basicInfo": {
-      "title": "Grundläggande uppgifter"
+      "title": "Grundläggande uppgifter",
+      "description": "Ditt namn och dina kontaktuppgifter så som andra ser dem, e-postadressen du loggar in med och tidszonen som avgör vilken dag dina tidposter räknas till."
     },
     "fields": {
       "firstName": {
@@ -34,11 +36,9 @@
         "label": "Tidszon"
       }
     },
-    "actions": {
-      "saveChanges": "Spara ändringar"
-    },
     "notifications": {
       "title": "Aviseringsinställningar",
+      "description": "Välj vilka aviseringar du får via e-post och vilka du får i appen. Detta ändrar bara dina egna aviseringar.",
       "viewSwitcher": {
         "email": "E-post",
         "internal": "Interna"
@@ -64,6 +64,7 @@
     },
     "changePassword": {
       "title": "Ändra lösenord",
+      "description": "Välj ett nytt lösenord för inloggning. Du behöver ditt nuvarande lösenord för att ändra det.",
       "current": "Nuvarande lösenord",
       "new": "Nytt lösenord",
       "confirm": "Bekräfta nytt lösenord",
@@ -84,10 +85,14 @@
         "title": "Kalender",
         "description": "Läser in kalenderinställningar…"
       }
+    },
+    "equipment": {
+      "description": "De tillgångar, licensplatser och tillbehör som du har, och komponenterna som är installerade i dem."
     }
   },
   "security": {
     "title": "Säkerhetsinställningar",
+    "description": "Hantera roller, behörigheter, inloggning och API-åtkomst för ditt team.",
     "tabs": {
       "roles": "Roller",
       "sessions": "Sessioner",
@@ -96,6 +101,7 @@
       "userRoles": "Användarroller",
       "policies": "Policyer",
       "apiKeys": "API-nycklar",
+      "apiAndMcp": "API och MCP",
       "webhooks": "Webhookar",
       "userProvisioning": "Användaretablering",
       "servicePrincipals": "Tjänstehuvudmän"
@@ -147,6 +153,7 @@
       },
       "health": {
         "title": "Anslutningens hälsostatus",
+        "description": "När Microsoft Entra senast skickade en begäran, när en begäran senast lyckades och när den nuvarande token skapades.",
         "lastRequest": "Senaste autentiserade anrop",
         "lastSuccess": "Senaste lyckade anrop",
         "tokenAge": "Nuvarande token skapad",
@@ -164,6 +171,7 @@
       },
       "links": {
         "title": "Hanterade användare",
+        "description": "Användare vars åtkomst följer deras Microsoft Entra-konto. Om du tar bort en koppling upphör det, och användarens nuvarande åtkomst ändras inte.",
         "user": "Alga-användare",
         "directory": "Katalogidentitet",
         "state": "Tillstånd",
@@ -238,8 +246,8 @@
     },
     "sessions": {
       "title": "Alla användarsessioner",
+      "description": "Alla som är inloggade just nu: dina egna användare och kundportalens användare. Om du återkallar en session loggas personen ut på den enheten.",
       "filters": {
-        "search": "Sök",
         "searchPlaceholder": "Sök efter namn, e-postadress, enhet eller IP-adress…",
         "user": "Användare",
         "allUsers": "Alla användare",
@@ -248,9 +256,7 @@
         "userType": "Användartyp",
         "allTypes": "Alla typer",
         "from": "Från",
-        "to": "Till",
-        "selectDate": "Välj datum",
-        "reset": "Återställ"
+        "to": "Till"
       },
       "loginMethods": {
         "password": "Lösenord",
@@ -335,7 +341,6 @@
           "editTitle": "Redigera inkommande webhook",
           "cancel": "Avbryt",
           "create": "Skapa webhook",
-          "save": "Spara ändringar",
           "saveUnavailable": "Fortsätt"
         },
         "identity": {
@@ -665,8 +670,6 @@
         "retryConfig": "Inställningar för nya försök i JSON",
         "verifySsl": "Verifiera SSL-certifikat",
         "webhookActive": "Webhooken är aktiv",
-        "save": "Spara ändringar",
-        "saving": "Sparar…",
         "create": "Skapa webhook",
         "clear": "Rensa",
         "delete": "Radera",
@@ -703,8 +706,7 @@
         "rotateSecret": "Rotera hemlighet",
         "rotating": "Roterar…",
         "retryFailed": "Försök misslyckade leveranser igen",
-        "retryingFailed": "Försöker igen…",
-        "back": "Tillbaka till webhookar"
+        "retryingFailed": "Försöker igen…"
       },
       "deliveries": {
         "title": "Leveranshistorik",
@@ -723,7 +725,31 @@
         "noResponseBody": "Ingen svarskropp har fångats.",
         "retry": "Försök igen",
         "previous": "Föregående",
-        "next": "Nästa"
+        "next": "Nästa",
+        "skipReasons": {
+          "connection_inactive": "Klienten har kopplats från eller så är dess nyckel inte längre giltig.",
+          "user_inactive": "Ägarens konto är inaktivt.",
+          "user_type_refused": "Den här typen av användare kan inte ta emot händelser.",
+          "principal_tier": "Den nuvarande planen omfattar inte den här tjänstehuvudmannen.",
+          "principal_archived": "Tjänstehuvudmannen är arkiverad.",
+          "credentials_refused": "Ägaren får inte längre använda API-uppgifter.",
+          "ticket_read_refused": "Ägaren får inte längre läsa ärenden.",
+          "edition_unavailable": "MCP är inte tillgängligt i den här utgåvan.",
+          "events_disabled": "MCP-händelseaviseringar har stängts av.",
+          "tenant_suspended": "Arbetsytan är avstängd.",
+          "tenant_awaiting_acceptance": "Den samförvaltade arbetsytan har inte godkänts ännu.",
+          "product_unavailable": "Ärenden är inte tillgängliga i den här produkten.",
+          "unsupported_event": "MCP-prenumerationer stöder inte den här händelsetypen.",
+          "ticket_missing": "Ärendet finns inte längre.",
+          "board_refused": "Ägaren får inte läsa tavlan för det här ärendet.",
+          "ticket_refused": "Ägaren får inte läsa det här ärendet.",
+          "comment_refused": "Ägaren får inte läsa den här kommentaren.",
+          "subscription_expired": "Prenumerationen hade gått ut."
+        },
+        "waitReasons": {
+          "rate_limited": "Webhooken låg över sin gräns per minut för länge, så händelsen skickades inte.",
+          "lease_held": "En annan leverans av samma händelse höll kvar den för länge, så den här övergavs."
+        }
       },
       "messages": {
         "loadFailed": "Det gick inte att läsa in webhookinställningarna.",
@@ -762,7 +788,38 @@
         "delivered": "Levererad",
         "retrying": "Försöker igen",
         "abandoned": "Övergiven",
-        "pending": "Väntande"
+        "pending": "Väntande",
+        "failed": "Misslyckad",
+        "rejected": "Avvisad",
+        "skipped_access": "Överhoppad, ingen åtkomst",
+        "wait_expired": "Inte skickad, väntade för länge"
+      },
+      "mcp": {
+        "title": "MCP-prenumerationer",
+        "description": "Aviseringar om ärendehändelser som MCP-klienter har begärt. AlgaPSA skickar dem till adressen som visas för varje prenumeration, utanför din arbetsyta.",
+        "total": "Totalt antal prenumerationer",
+        "empty": "Inga MCP-prenumerationer.",
+        "ownerFilter": "Ägare",
+        "allOwners": "Alla ägare",
+        "unknownOwner": "Okänd ägare",
+        "expired": "Gick ut {{date}}",
+        "readOnly": "En MCP-klient hanterar den här prenumerationen. Du kan pausa, återuppta eller radera den, men inte ändra den.",
+        "accessPaused": "Pausades {{date}} eftersom ägaren förlorade åtkomsten. Återställ åtkomsten innan du återupptar prenumerationen.",
+        "scope": {
+          "label": "Typ av webhook",
+          "webhooks": "Webhookar",
+          "subscriptions": "MCP-prenumerationer"
+        },
+        "columns": {
+          "owner": "Ägare",
+          "connection": "Klientanslutning",
+          "expires": "Går ut"
+        },
+        "ownerKind": {
+          "mcp_user": "Användare",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-nyckel"
+        }
       }
     },
     "apiKeys": {
@@ -781,7 +838,6 @@
         "actions": {
           "edit": "Redigera",
           "override": "Åsidosätt",
-          "save": "Spara",
           "cancel": "Avbryt",
           "reset": "Återställ"
         },
@@ -792,6 +848,7 @@
       },
       "generate": {
         "title": "Generera API-nyckel",
+        "sectionDescription": "En nyckel låter ett skript eller ett annat program använda API:et som du, med dina behörigheter. Nyckeln visas bara en gång, direkt efter att du har genererat den.",
         "description": "Beskrivning",
         "descriptionPlaceholder": "t.ex. API-nyckel för utveckling",
         "expiration": "Utgångsdatum (valfritt)",
@@ -800,14 +857,14 @@
       },
       "list": {
         "title": "Dina API-nycklar",
+        "description": "Nycklarna du har genererat. En nyckel som du inaktiverar ger inte längre åtkomst till API:et.",
         "searchPlaceholder": "Sök efter beskrivning",
         "filters": {
           "allStatuses": "Alla statusar",
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastUsedAfter": "Senast använd efter",
-          "expiresBefore": "Går ut före",
-          "reset": "Återställ"
+          "expiresBefore": "Går ut före"
         },
         "columns": {
           "description": "Beskrivning",
@@ -836,6 +893,7 @@
       },
       "admin": {
         "title": "Administration av API-nycklar",
+        "description": "API-nycklarna för alla användare. Du kan inaktivera en nyckel eller ge den en egen anropsgräns.",
         "searchPlaceholder": "Sök efter användare eller beskrivning",
         "columns": {
           "user": "Användare"
@@ -845,11 +903,37 @@
           "deactivateFailed": "Det gick inte att inaktivera API-nyckeln. Kontrollera att du har administratörsbehörighet."
         }
       }
+    },
+    "mcpConnections": {
+      "title": "Anslutna MCP-klienter",
+      "description": "AI-apparna som användare har anslutit till AlgaPSA via MCP. Varje app arbetar med sin ägares behörigheter. Datumet för senaste aktivitet är ungefärligt: det visar när appen senast förnyade sin åtkomst.",
+      "searchPlaceholder": "Sök efter ägare eller app",
+      "columns": {
+        "owner": "Ägare",
+        "app": "App",
+        "host": "Värd",
+        "connected": "Ansluten",
+        "lastActive": "Senast aktiv (ca)",
+        "actions": "Åtgärder"
+      },
+      "inactiveOwner": "Inaktiv",
+      "unknownOwner": "Okänd ägare",
+      "neverActive": "Aldrig",
+      "empty": "Inga anslutna klienter.",
+      "disconnect": "Koppla från",
+      "subscriptionsLink": "Visa MCP-prenumerationer",
+      "dialog": {
+        "title": "Koppla från klient",
+        "message": "Koppla från ”{{app}}”? Den här anslutningen tillhör {{owner}}. Åtkomsten upphör omedelbart och klientens händelseprenumerationer tas också bort. För att ansluta igen måste ägaren godkänna appen på nytt."
+      },
+      "errors": {
+        "loadFailed": "Det gick inte att läsa in anslutningar.",
+        "disconnectFailed": "Det gick inte att koppla från."
+      }
     }
   },
   "platformUpdates": {
     "detail": {
-      "back": "Tillbaka",
       "labels": {
         "info": "Info",
         "warning": "Varning",
@@ -927,12 +1011,18 @@
       "notFound": "API-nyckeln hittades inte.",
       "rateLimitsPositive": "API-anropsgränser måste vara positiva heltal."
     },
+    "mcpConnections": {
+      "internalOnly": "Åtkomst nekad: Endast interna användare får hantera MCP-anslutningar",
+      "notFound": "Anslutningen hittades inte."
+    },
     "webhooks": {
       "invalidInput": "Kontrollera webhookinställningarna och försök igen.",
       "notFound": "Webhooken hittades inte.",
       "signingSecretMissing": "Webhookens signeringshemlighet saknas. Rotera signeringshemligheten och försök igen.",
       "deliveryNotFound": "Leveransen hittades inte.",
       "testNotRetryable": "Testleveranser kan inte skickas igen.",
+      "managedByMcp": "Denna webhook hanteras av en MCP-klient. Du kan bara pausa, återuppta eller ta bort den.",
+      "tenantImportActive": "Ingen webhook skickas förrän den fullständiga importen till den här arbetsytan har bekräftats.",
       "unsupportedEventType": "Händelsetypen stöds inte: {{eventTypes}}",
       "payloadInvalid": "Denna leverans kan inte skickas igen eftersom den sparade nyttolasten är ogiltig.",
       "validation": {

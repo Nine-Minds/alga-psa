@@ -102,6 +102,7 @@ vi.mock('@alga-psa/telephony', () => ({
   getCallTicketClaim: vi.fn(async () => state.claim),
   settleCallTicketClaim: vi.fn(async () => undefined),
   attachClaimTicketToCall: vi.fn(async () => ({ wonRace: true, ticketId: null })),
+  claimClientConflictsWithNumber: vi.fn(async () => false),
   findCallRecordForClaim: vi.fn(async () => null),
   findCallTicketForClaim: vi.fn(async () => null),
   openCallTicketClaim: vi.fn(async () => ({ claim_id: 'claim-1', ticket_id: null })),

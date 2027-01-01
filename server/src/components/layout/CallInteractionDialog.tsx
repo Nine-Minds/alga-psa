@@ -85,10 +85,10 @@ export function CallInteractionDialog({
           </p>
         ) : !interaction ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('common:status.loading', { defaultValue: 'Loading…' })}
+            {t('common:status.loading', { defaultValue: 'Loading...' })}
           </p>
         ) : (
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-field text-sm">
             <div>
               <dt className="text-xs font-medium text-[rgb(var(--color-text-500))]">
                 {t('telephony.incomingCall.interactionType', { defaultValue: 'Type' })}

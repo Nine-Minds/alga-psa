@@ -4,12 +4,27 @@ import { normalizeGtin } from '@alga-psa/core';
 import {
   BaseService,
   type ListResult,
+  registerAfterCommit,
   type ServiceContext,
   tenantDb,
   withTransaction,
 } from '@alga-psa/db';
 import {
+  VendorCoreError,
+  addPoLineCore,
   adjustStockCore,
+  cancelPurchaseOrderCore,
+  createPurchaseOrderDraftCore,
+  createVendorCore,
+  deactivateVendorCore,
+  deletePurchaseOrderCore,
+  deleteVendorProductCore,
+  PurchaseOrderError,
+  queryVendor,
+  queryVendorProducts,
+  queryVendors,
+  updateVendorCore,
+  upsertVendorProductCore,
   assertLocationWritable,
   publishInventoryEvent,
   queryPurchaseOrder,
@@ -25,16 +40,32 @@ import {
   receiveStockCore,
   receiveTransferCore,
   recordCountCore,
+  removePoLineCore,
   startCountSessionCore,
   submitCountForReviewCore,
   cancelCountSessionCore,
+  submitPurchaseOrderCore,
   timestampPayload,
+  createVendorBillCore,
+  createVendorBillFromPoCore,
+  queryOpenVendorBillsAging,
+  queryVendorBill,
+  queryVendorBills,
+  setVendorBillStatusCore,
+  VendorBillError,
+  type CreateVendorBillInput,
+  type CreateVendorBillFromPoInput,
+  updatePoLineCore,
 } from '@alga-psa/inventory';
 import type {
+  IVendor,
+  IVendorProduct,
   IPurchaseOrder,
   IPurchaseOrderLine,
   IStockTransfer,
   PurchaseOrderStatus,
+  IVendorBill,
+  VendorBillStatus,
 } from '@alga-psa/types';
 import {
   ConflictError,
@@ -47,12 +78,20 @@ import type {
   InventoryCountListQuery,
   InventoryCountRecordApi,
   InventoryLookupResult,
+  InventoryPoLineAddApi,
   InventoryPoLineReceiveApi,
+  InventoryPoLineUpdateApi,
+  InventoryPurchaseOrderCreateApi,
   InventoryPurchaseOrderListQuery,
   InventoryReceiptApi,
   InventoryStockListQuery,
   InventoryTransferListQuery,
   InventoryUnitListQuery,
+  InventoryVendorCreateApi,
+  InventoryVendorListQuery,
+  InventoryVendorProductUpsertApi,
+  InventoryVendorUpdateApi,
+  InventoryVendorBillListQuery,
 } from '../schemas/inventorySchemas';
 
 type InventoryProduct = Extract<InventoryLookupResult, { type: 'product' }>['product'];
@@ -91,8 +130,18 @@ function pageSlice<T>(rows: T[], page: number, limit: number): ListResult<T> {
   };
 }
 
+// PostgreSQL returns bigint columns as strings. REST exposes minor units as numbers.
+function vendorBillAmounts<T extends IVendorBill>(bill: T): T {
+  return { ...bill, total_amount: Number(bill.total_amount) };
+}
+
 function numeric(value: unknown): number {
   return Number(value ?? 0);
+}
+
+// LEVERAGE: pattern bigint-money-as-string — vendor_products.unit_cost is a bigint, which pg returns as a string; the REST contract is integer minor units, so the service coerces it.
+function vendorProductApiRow<T extends { unit_cost?: unknown }>(row: T): T {
+  return row.unit_cost == null ? row : { ...row, unit_cost: Number(row.unit_cost) };
 }
 
 function escapeLike(value: string): string {
@@ -264,6 +313,23 @@ function conflictWithCode(code: 'DUPLICATE_SERIAL' | 'DUPLICATE_MAC', message: s
 
 function throwInventoryApiError(error: unknown): never {
   if (!(error instanceof Error)) throw error;
+  if (error instanceof VendorCoreError) {
+    // Typed core errors carry their own meaning; never infer it from the message text.
+    if (error.kind === 'not_found') throw new NotFoundError(error.message);
+    if (error.kind === 'conflict') {
+      if (error.code === 'duplicate_name') {
+        const { existing_vendor_id, existing_vendor_name } = error.details;
+        if (existing_vendor_id && existing_vendor_name) {
+          throw new ConflictError(
+            `A vendor named "${existing_vendor_name}" already exists (vendor_id ${existing_vendor_id})`,
+            { existing_vendor_id, existing_vendor_name },
+          );
+        }
+      }
+      throw new ConflictError(error.message);
+    }
+    throw new ValidationError(error.message, error.details.field ? [{ path: [error.details.field], message: error.message }] : undefined);
+  }
   if ('statusCode' in error) throw error;
 
   const message = error.message;
@@ -292,6 +358,22 @@ function throwInventoryApiError(error: unknown): never {
   }
 
   throw new ValidationError(message);
+}
+
+function throwPurchaseOrderApiError(error: unknown): never {
+  if (error instanceof PurchaseOrderError) {
+    switch (error.kind) {
+      case 'missing': throw new NotFoundError(error.message);
+      case 'conflict': throw new ConflictError(error.message);
+      case 'invalid':
+        throw new ValidationError(error.message, [{ path: error.path ?? [], message: error.message }]);
+    }
+  }
+  if (error instanceof Error && 'code' in error) {
+    if (error.code === '23505') throw new ConflictError('Purchase order conflicts with an existing record');
+    if (error.code === '23503') throw new ConflictError('A related purchase order record changed or is still in use');
+  }
+  throw error;
 }
 
 /**
@@ -815,7 +897,7 @@ export class InventoryService extends BaseService<any> {
   private async hydratePurchaseOrder(
     trx: Knex.Transaction,
     tenant: string,
-    base: IPurchaseOrder & { vendor_name?: string | null },
+    base: Pick<IPurchaseOrder, 'po_id'> & { vendor_name?: string | null },
   ): Promise<PurchaseOrderApiRow> {
     const detail = await queryPurchaseOrder(trx, tenant, base.po_id);
     if (!detail) throw new Error('Purchase order not found');
@@ -853,6 +935,71 @@ export class InventoryService extends BaseService<any> {
     };
   }
 
+  private async withVendorBillTransaction<T>(
+    context: ServiceContext,
+    work: (trx: Knex.Transaction) => Promise<T>,
+  ): Promise<T> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, work);
+    } catch (error) {
+      if (!(error instanceof VendorBillError)) throw error;
+      switch (error.code) {
+        case 'billNotFound':
+        case 'vendorNotFound':
+        case 'poNotFound':
+        case 'serviceNotFound':
+          throw new NotFoundError(error.message);
+        case 'invalidTransition':
+        case 'nothingReceived':
+        case 'duplicateNumber':
+          throw new ConflictError(error.message);
+        default:
+          throw new ValidationError(error.message, [{ path: error.path, message: error.message }]);
+      }
+    }
+  }
+
+  async listVendorBills({ page, limit, ...filters }: InventoryVendorBillListQuery, context: ServiceContext) {
+    const result = await this.withVendorBillTransaction(context, (trx) =>
+      queryVendorBills(trx, context.tenant, filters, { page, limit }));
+    return { data: result.data.map(vendorBillAmounts), total: result.total };
+  }
+
+  async getVendorBill(billId: string, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) => queryVendorBill(trx, context.tenant, billId));
+    return vendorBillAmounts({
+      ...bill,
+      lines: bill.lines.map((line) => ({
+        ...line,
+        unit_cost: Number(line.unit_cost),
+        amount: Number(line.amount),
+      })),
+    });
+  }
+
+  async createVendorBill(input: CreateVendorBillInput, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      createVendorBillCore(trx, context.tenant, context.userId, input));
+    return vendorBillAmounts(bill);
+  }
+
+  async createVendorBillFromPo(poId: string, input: CreateVendorBillFromPoInput, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      createVendorBillFromPoCore(trx, context.tenant, context.userId, poId, input));
+    return vendorBillAmounts(bill);
+  }
+
+  async setVendorBillStatus(billId: string, status: VendorBillStatus, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      setVendorBillStatusCore(trx, context.tenant, billId, status));
+    return vendorBillAmounts(bill);
+  }
+
+  getVendorBillAging(context: ServiceContext) {
+    return this.withVendorBillTransaction(context, (trx) => queryOpenVendorBillsAging(trx, context.tenant));
+  }
+
   async listPurchaseOrders(
     input: InventoryPurchaseOrderListQuery,
     context: ServiceContext,
@@ -878,6 +1025,89 @@ export class InventoryService extends BaseService<any> {
       const detail = await queryPurchaseOrder(trx, context.tenant, poId);
       return detail ? this.hydratePurchaseOrder(trx, context.tenant, detail) : null;
     });
+  }
+
+  private async writePurchaseOrder(
+    context: ServiceContext,
+    mutate: (trx: Knex.Transaction) => Promise<{
+      poId: string;
+      event?: 'INVENTORY_PURCHASE_ORDER_CREATED' | 'INVENTORY_PURCHASE_ORDER_UPDATED';
+      changedFields?: string[];
+    }>,
+  ): Promise<PurchaseOrderApiRow> {
+    const { tenant, userId } = context;
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, async (trx) => {
+        const { poId, event, changedFields } = await mutate(trx);
+        const order = await this.hydratePurchaseOrder(trx, tenant, { po_id: poId });
+        if (event) {
+          const payload = buildInventoryPurchaseOrderPayload({ tenant, poId, userId, changedFields });
+          registerAfterCommit(trx, () => publishInventoryEvent(event, payload));
+        }
+        return order;
+      });
+    } catch (error) {
+      throwPurchaseOrderApiError(error);
+    }
+  }
+
+  async createPurchaseOrder(data: InventoryPurchaseOrderCreateApi, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      const { purchase_order } = await createPurchaseOrderDraftCore(trx, context.tenant, context.userId, data);
+      return { poId: purchase_order.po_id, event: 'INVENTORY_PURCHASE_ORDER_CREATED' };
+    });
+  }
+
+  async addPurchaseOrderLine(poId: string, data: InventoryPoLineAddApi, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      await addPoLineCore(trx, context.tenant, poId, data);
+      return { poId, event: 'INVENTORY_PURCHASE_ORDER_UPDATED', changedFields: ['lines'] };
+    });
+  }
+
+  async updatePurchaseOrderLine(poId: string, lineId: string, data: InventoryPoLineUpdateApi, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      await updatePoLineCore(trx, context.tenant, lineId, data, poId);
+      return { poId, event: 'INVENTORY_PURCHASE_ORDER_UPDATED', changedFields: Object.keys(data) };
+    });
+  }
+
+  async removePurchaseOrderLine(poId: string, lineId: string, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      await removePoLineCore(trx, context.tenant, lineId, poId);
+      return { poId, event: 'INVENTORY_PURCHASE_ORDER_UPDATED', changedFields: ['lines'] };
+    });
+  }
+
+  async submitPurchaseOrder(poId: string, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      await submitPurchaseOrderCore(trx, context.tenant, poId);
+      return { poId, event: 'INVENTORY_PURCHASE_ORDER_UPDATED', changedFields: ['status'] };
+    });
+  }
+
+  async cancelPurchaseOrder(poId: string, context: ServiceContext) {
+    return this.writePurchaseOrder(context, async (trx) => {
+      const { changed } = await cancelPurchaseOrderCore(trx, context.tenant, poId);
+      return changed
+        ? { poId, event: 'INVENTORY_PURCHASE_ORDER_UPDATED', changedFields: ['status'] }
+        : { poId };
+    });
+  }
+
+  async deletePurchaseOrder(poId: string, context: ServiceContext): Promise<void> {
+    const { tenant, userId } = context;
+    const knex = await this.getDbForContext(context);
+    try {
+      await withTransaction(knex, async (trx) => {
+        await deletePurchaseOrderCore(trx, tenant, poId);
+        const payload = buildInventoryPurchaseOrderPayload({ tenant, poId, userId });
+        registerAfterCommit(trx, () => publishInventoryEvent('INVENTORY_PURCHASE_ORDER_DELETED', payload));
+      });
+    } catch (error) {
+      throwPurchaseOrderApiError(error);
+    }
   }
 
   async receivePurchaseOrderLine(
@@ -920,7 +1150,7 @@ export class InventoryService extends BaseService<any> {
       }
 
       return await withTransaction(knex, async (trx) => {
-        const po = await this.hydratePurchaseOrder(trx, context.tenant, { po_id: poId } as IPurchaseOrder);
+        const po = await this.hydratePurchaseOrder(trx, context.tenant, { po_id: poId });
         const line = po.lines.find((candidate) => candidate.po_line_id === lineId);
         if (!line) throw new Error('Purchase order line not found');
         return line;
@@ -978,6 +1208,109 @@ export class InventoryService extends BaseService<any> {
           to_location_name: to?.name ?? null,
           line_count: received.lines?.length ?? 0,
         };
+      });
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async listVendors(
+    input: InventoryVendorListQuery,
+    context: ServiceContext,
+  ): Promise<ListResult<IVendor>> {
+    const knex = await this.getDbForContext(context);
+    return withTransaction(knex, (trx) => queryVendors(trx, context.tenant, {
+      search: input.search,
+      includeInactive: input.include_inactive,
+      page: input.page,
+      limit: input.limit,
+    }));
+  }
+
+  async getVendor(vendorId: string, context: ServiceContext): Promise<IVendor | null> {
+    const knex = await this.getDbForContext(context);
+    return withTransaction(knex, (trx) => queryVendor(trx, context.tenant, vendorId));
+  }
+
+  async createVendor(data: InventoryVendorCreateApi, context: ServiceContext): Promise<IVendor> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, async (trx) => {
+        const result = await createVendorCore(trx, context.tenant, data);
+        if (result.ok === true) return result.vendor;
+        if (result.code === 'name_required') {
+          throw new VendorCoreError('validation', 'name_required', 'Vendor name is required', { field: 'vendor_name' });
+        }
+        throw new VendorCoreError('conflict', 'duplicate_name', `A vendor named "${result.name}" already exists`, {
+          name: result.name,
+          existing_vendor_id: result.existing.vendor_id,
+          existing_vendor_name: result.existing.vendor_name,
+        });
+      });
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async updateVendor(vendorId: string, data: InventoryVendorUpdateApi, context: ServiceContext): Promise<IVendor> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, (trx) => updateVendorCore(trx, context.tenant, vendorId, data));
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async deactivateVendor(vendorId: string, context: ServiceContext): Promise<IVendor> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, (trx) => deactivateVendorCore(trx, context.tenant, vendorId));
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async listVendorProducts(vendorId: string, context: ServiceContext) {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, async (trx) => {
+        if (!(await queryVendor(trx, context.tenant, vendorId))) {
+          throw new VendorCoreError('not_found', 'vendor_not_found', 'Vendor not found');
+        }
+        return (await queryVendorProducts(trx, context.tenant, { vendor_id: vendorId })).map(vendorProductApiRow);
+      });
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async upsertVendorProduct(
+    vendorId: string,
+    serviceId: string,
+    data: InventoryVendorProductUpsertApi,
+    context: ServiceContext,
+  ): Promise<IVendorProduct> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return vendorProductApiRow(await withTransaction(knex, (trx) => upsertVendorProductCore(trx, context.tenant, {
+        ...data,
+        vendor_id: vendorId,
+        service_id: serviceId,
+      })));
+    } catch (error) {
+      throwInventoryApiError(error);
+    }
+  }
+
+  async deleteVendorProduct(vendorId: string, serviceId: string, context: ServiceContext): Promise<{ removed: true }> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, async (trx) => {
+        const { removed } = await deleteVendorProductCore(trx, context.tenant, vendorId, serviceId);
+        if (!removed) {
+          throw new VendorCoreError('not_found', 'vendor_product_not_found', 'Vendor price list entry not found');
+        }
+        return { removed: true as const };
       });
     } catch (error) {
       throwInventoryApiError(error);

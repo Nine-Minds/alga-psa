@@ -88,14 +88,15 @@ export const PREREQUISITE_ACTION_DENIED_CODE = 'prerequisite_action_denied';
 
 /**
  * Evaluates the subject's record rules for every action the requested action
- * presupposes (see `prerequisiteActionsFor`). Returns the reasons for the first
- * prerequisite that denies, or null when all of them allow. Only the verdict
- * matters: a prerequisite's scope and redactions do not shape the mutation.
+ * presupposes (see `prerequisiteActionsFor`). Returns the reasons and the
+ * redacted fields for the first prerequisite that denies, or null when all of
+ * them allow. The mutation is denied regardless; the denying prerequisite's
+ * redactions are carried so a caller inspecting them still fails closed.
  */
 async function findDeniedPrerequisite(
   input: AuthorizationEvaluationInput,
   deps: RuleProviders
-): Promise<AuthorizationReason[] | null> {
+): Promise<{ reasons: AuthorizationReason[]; redactedFields: string[] } | null> {
   for (const requiredAction of prerequisiteActionsFor(input.resource.action)) {
     const { mutation: _mutation, ...recordInput } = input;
     const required = await evaluateRecordRules(
@@ -103,20 +104,23 @@ async function findDeniedPrerequisite(
       deps
     );
     if (!required.allowed) {
-      return [
-        ...required.reasons,
-        {
-          stage: 'mutation',
-          sourceType: 'system',
-          code: PREREQUISITE_ACTION_DENIED_CODE,
-          message: `The subject's ${requiredAction} rules deny this record, so ${input.resource.action} is refused.`,
-          metadata: {
-            resource: input.resource.type,
-            action: input.resource.action,
-            requiredAction,
+      return {
+        redactedFields: required.redactedFields,
+        reasons: [
+          ...required.reasons,
+          {
+            stage: 'mutation',
+            sourceType: 'system',
+            code: PREREQUISITE_ACTION_DENIED_CODE,
+            message: `The subject's ${requiredAction} rules deny this record, so ${input.resource.action} is refused.`,
+            metadata: {
+              resource: input.resource.type,
+              action: input.resource.action,
+              requiredAction,
+            },
           },
-        },
-      ];
+        ],
+      };
     }
   }
   return null;
@@ -205,7 +209,7 @@ function combineMutationDecisions(
     : [];
   return {
     allowed,
-    ...(redactedFields.length > 0 ? { redactedFields } : {}),
+    redactedFields,
     reasons: [...tagReasons(primary.reasons, primaryUserId), ...tagReasons(joint.reasons, jointUserId)],
   };
 }
@@ -269,7 +273,8 @@ class DefaultAuthorizationKernel implements AuthorizationKernel {
     if (prerequisiteDenial) {
       return {
         allowed: false,
-        reasons: prerequisiteDenial,
+        redactedFields: prerequisiteDenial.redactedFields,
+        reasons: prerequisiteDenial.reasons,
       };
     }
 
@@ -279,6 +284,7 @@ class DefaultAuthorizationKernel implements AuthorizationKernel {
     if (!resourceDecision.allowed) {
       return {
         allowed: false,
+        redactedFields: resourceDecision.redactedFields,
         reasons: resourceDecision.reasons,
       };
     }
@@ -287,6 +293,7 @@ class DefaultAuthorizationKernel implements AuthorizationKernel {
     if (!mutationDecision.allowed) {
       return {
         allowed: false,
+        redactedFields: resourceDecision.redactedFields,
         reasons: [...resourceDecision.reasons, ...mutationDecision.reasons],
       };
     }
@@ -294,13 +301,14 @@ class DefaultAuthorizationKernel implements AuthorizationKernel {
     if (mutationDeniedReason) {
       return {
         allowed: false,
+        redactedFields: resourceDecision.redactedFields,
         reasons: [...resourceDecision.reasons, ...mutationDecision.reasons, mutationDeniedReason],
       };
     }
 
     return {
       allowed: true,
-      ...(resourceDecision.redactedFields.length > 0 ? { redactedFields: resourceDecision.redactedFields } : {}),
+      redactedFields: resourceDecision.redactedFields,
       reasons: [...resourceDecision.reasons, ...mutationDecision.reasons],
     };
   }

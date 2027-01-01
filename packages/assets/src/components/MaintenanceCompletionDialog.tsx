@@ -4,14 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
-import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
-import {
-  formatCalendarDate,
-  getCurrentDateInUserTimeZone,
-} from "@alga-psa/core";
+import { DatePicker } from "@alga-psa/ui/components/DatePicker";
+import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
+import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { getCurrentDateInUserTimeZone } from "@alga-psa/core";
 import type { AssetMaintenanceOccurrence } from "@alga-psa/types";
 import { advanceMaintenanceDate } from "../lib/maintenanceRecurrence";
 
@@ -68,6 +66,7 @@ export function MaintenanceCompletionDialog({
   idPrefix: string;
 }) {
   const { t } = useTranslation("msp/assets");
+  const { formatCalendarDate } = useFormatters();
   const items = useMemo(
     () => checklistItems(occurrence?.schedule_config),
     [occurrence?.schedule_config],
@@ -95,6 +94,7 @@ export function MaintenanceCompletionDialog({
   const nextDue = useMemo(() => {
     if (!occurrence || !performedDate) return null;
     try {
+      // The next due date is a UTC-midnight calendar day, not a moment in the viewer's timezone.
       return formatCalendarDate(
         advanceMaintenanceDate(
           performedDate,
@@ -102,12 +102,18 @@ export function MaintenanceCompletionDialog({
           occurrence.frequency_interval || 1,
           occurrence.schedule_config,
         ),
-        "MMM d, yyyy",
+        { dateStyle: "medium" },
       );
     } catch {
       return null;
     }
-  }, [occurrence, performedDate]);
+  }, [occurrence, performedDate, formatCalendarDate]);
+
+  // The date stands inside the sentence in bold, so split the translated text where it goes.
+  const [nextDueStart, nextDueEnd = ""] = t("maintenanceCompletionDialog.nextDue", {
+    date: "\u0000",
+    defaultValue: "Next due advances from this completion date to {{date}}.",
+  }).split("\u0000");
 
   const submit = async () => {
     if (!performedDate) {
@@ -142,49 +148,58 @@ export function MaintenanceCompletionDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Complete maintenance"
+      title={t("maintenanceCommandCenter.actions.complete", { defaultValue: "Complete maintenance" })}
       id={`${idPrefix}-complete-maintenance-dialog`}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`${idPrefix}-cancel-maintenance-completion`}
             variant="secondary"
             onClick={onClose}
             disabled={isSubmitting}
           >
-            Cancel
+            {t("common:actions.cancel", { defaultValue: "Cancel" })}
           </Button>
           <Button
             id={`${idPrefix}-confirm-maintenance-completion`}
             onClick={submit}
             disabled={isSubmitting}
           >
-            Complete
+            {t("maintenanceCompletionDialog.complete", { defaultValue: "Complete" })}
           </Button>
         </div>
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
             <Label htmlFor={`${idPrefix}-maintenance-performed-date`}>
-              Performed date
+              {t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}
             </Label>
-            <Input
+            <DatePicker
               id={`${idPrefix}-maintenance-performed-date`}
-              type="date"
-              value={performedDate}
-              onChange={(event) => setPerformedDate(event.target.value)}
+              clearable
+              value={dateFromString(performedDate)}
+              onChange={(date) => setPerformedDate(dateToString(date))}
             />
           </div>
-          <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-3 text-sm text-[rgb(var(--color-text-700))]">
-            Next due advances from this completion date to{" "}
-            <strong>{nextDue ?? "an unavailable date"}</strong>.
+          <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
+            {nextDue ? (
+              <>
+                {nextDueStart}
+                <strong>{nextDue}</strong>
+                {nextDueEnd}
+              </>
+            ) : (
+              t("maintenanceCompletionDialog.nextDueUnavailable", {
+                defaultValue: "Next due advances from this completion date to an unavailable date.",
+              })
+            )}
           </p>
           {items.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
-                Checklist
+                {t("maintenanceCompletionDialog.checklist", { defaultValue: "Checklist" })}
               </div>
               {items.map((item) => (
                 <Checkbox
@@ -204,7 +219,7 @@ export function MaintenanceCompletionDialog({
           )}
           <div>
             <Label htmlFor={`${idPrefix}-maintenance-completion-notes`}>
-              Notes
+              {t("maintenanceCompletionDialog.notes", { defaultValue: "Notes" })}
             </Label>
             <TextArea
               id={`${idPrefix}-maintenance-completion-notes`}

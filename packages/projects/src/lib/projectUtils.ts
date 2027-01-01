@@ -46,7 +46,7 @@ export const calculateProjectCompletion = withAuth(async (
       .first() as Pick<IProject, 'project_id' | 'client_id' | 'assigned_to'> | undefined;
 
     if (!project) {
-      throw new Error(`Project with ID ${projectId} not found`);
+      throw new Error('Project not found');
     }
 
     const decideProjectRead = await createProjectReadDecider(trx, tenant, user);
@@ -87,7 +87,7 @@ export const calculateProjectCompletion = withAuth(async (
     const completedTasks = tasks.filter(task => task.is_closed === true).length;
     const taskCompletionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
-    if (decision.governed && budgetHidden) {
+    if (budgetHidden) {
       return { taskCompletionPercentage, totalTasks, completedTasks };
     }
 

@@ -83,6 +83,7 @@ async function processNotificationsForThreshold(
   // Find credits expiring on the target date
   let query = (tenantScopedTable(knex, 'credit_tracking', tenant) as Knex.QueryBuilder<ICreditTracking, ICreditTracking[]>)
     .where('is_expired', false)
+    .whereNull('refund_origin_leg_id')
     .whereNotNull('expiration_date')
     .where('remaining_amount', '>', 0)
     .whereBetween('expiration_date', [startOfDay.toISOString(), endOfDay.toISOString()]);

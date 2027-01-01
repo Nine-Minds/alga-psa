@@ -61,6 +61,13 @@ export {
   getTeamsAppPackageStatus,
 } from './teamsPackageActions';
 export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './teamsBrandingActions';
+export {
   createTelephonyCallIntent,
   createTicketFromTelephonyCall,
   getTelephonyCallLinkState,
@@ -76,7 +83,9 @@ export {
   getXeroIntegrationStatus,
   saveXeroCredentials,
   disconnectXero,
-  forceFinalizeXeroDisconnect
+  forceFinalizeXeroDisconnect,
+  getXeroInvoiceNumberingMode,
+  setXeroInvoiceNumberingMode
 } from './xeroActions';
 export { getXeroCsvSettings, saveXeroCsvSettings } from './xeroCsvActions';
 export { getQuickBooksDesktopSettings, updateQuickBooksDesktopSettings } from './quickBooksDesktopActions';
@@ -120,6 +129,12 @@ export {
   type EntraReconciliationQueueResponse,
   type EntraQueueResolutionResponse,
   type EntraFieldSyncConfig,
+  type EntraMappingPartitionCriteria,
+  type EntraMappingPartitionCriteriaInput,
+  type EntraConfirmMappingInput,
+  type EntraConfirmedMappingSummary,
+  type EntraConfirmMappingsResponse,
+  type EntraConfirmedMappingFilter,
   type EntraConfirmedMapping,
   type EntraPreflightBucketId,
   type EntraPreflightIdentity,

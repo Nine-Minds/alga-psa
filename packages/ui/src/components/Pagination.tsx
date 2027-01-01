@@ -30,7 +30,8 @@ interface PaginationProps {
  * - compact: Icon-only buttons with page info
  * - full: Text buttons with page info
  * - numbered: Page number buttons with ellipsis for many pages
- * - clients: Full featured pagination with page numbers and items per page selector
+ * - clients: Full featured pagination with page numbers and items per page selector. It has no
+ *   background or padding: it stands on the page, or on what the caller puts around it.
  */
 const Pagination = ({
     id,
@@ -63,19 +64,19 @@ const Pagination = ({
         [
             {
                 value: '9',
-                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '9 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '18',
-                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '18 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '27',
-                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '27 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '36',
-                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '36 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '{{count}} items/page' }),
             },
         ];
 
@@ -105,10 +106,10 @@ const Pagination = ({
         onPageChange(nextPage);
     };
 
-    const pageButtonBaseClassName = 'inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors';
+    const pageButtonBaseClassName = 'inline-flex h-control min-w-control items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors';
     const pageButtonIdleClassName = 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] hover:text-[rgb(var(--color-text-800))]';
     const pageButtonActiveClassName = 'chip-primary border-[rgb(var(--color-primary-400))]';
-    const pageEllipsisClassName = 'inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-[13px] font-medium text-[rgb(var(--color-text-400))]';
+    const pageEllipsisClassName = 'inline-flex h-control min-w-control items-center justify-center rounded-lg px-2 text-[13px] font-medium text-[rgb(var(--color-text-400))]';
 
     // Generate page number buttons with ellipsis for many pages
     const renderPageButtons = () => {
@@ -192,6 +193,8 @@ const Pagination = ({
         return null;
     }
 
+    const strip = variant === 'clients' ? '' : 'bg-[rgb(var(--color-card))] px-4 py-3';
+
     // If only one page but page size selector is available, show simplified version
     if (totalItemsExact && totalPages <= 1 && onItemsPerPageChange && showItemsPerPage) {
         return (
@@ -199,7 +202,7 @@ const Pagination = ({
                 id={id}
                 label={t('pagination.reflectionLabel', 'Pagination')}
             >
-                <div className={`flex items-center justify-end gap-3 bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
+                <div className={`flex flex-wrap items-center justify-end gap-3 ${strip} ${className}`}>
                     <p className="text-[13px] text-[rgb(var(--color-text-500))]">
                         {t('pagination.totalItems', {
                             count: totalItems,
@@ -226,7 +229,7 @@ const Pagination = ({
                 id={id}
                 label={t('pagination.reflectionLabel', 'Pagination')}
             >
-                <div className={`flex items-center justify-end gap-3 bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
+                <div className={`flex flex-wrap items-center justify-end gap-3 ${strip} ${className}`}>
                     <p className="text-[13px] text-[rgb(var(--color-text-500))]">
                         {totalItemsExact ? t('pagination.range', {
                             from: firstItemIndex,
@@ -238,14 +241,15 @@ const Pagination = ({
                     </p>
 
                     <div
-                        className="mr-3 inline-flex items-center gap-1.5 rounded-lg"
+                        className="mr-3 inline-flex flex-wrap items-center gap-1.5 rounded-lg"
+                        data-page-buttons=""
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
                         <button 
                             id={`${id}-prev-btn`}
                             onClick={() => handleChange(currentPage - 1)} 
                             disabled={currentPage === 1}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronLeft size={16} />
                         </button>
@@ -254,7 +258,7 @@ const Pagination = ({
                             id={`${id}-next-btn`}
                             onClick={() => handleChange(currentPage + 1)} 
                             disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronRight size={16} />
                         </button>
@@ -289,7 +293,7 @@ const Pagination = ({
                             id={`${id}-prev-btn`}
                             onClick={() => handleChange(currentPage - 1)} 
                             disabled={currentPage === 1}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronLeft size={16} />
                         </button>
@@ -298,7 +302,7 @@ const Pagination = ({
                             id={`${id}-next-btn`}
                             onClick={() => handleChange(currentPage + 1)} 
                             disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronRight size={16} />
                         </button>
@@ -322,7 +326,7 @@ const Pagination = ({
                                 id={`${id}-prev-btn`}
                                 onClick={() => handleChange(currentPage - 1)}
                                 disabled={currentPage === 1}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <ChevronLeft size={16} />
                             </button>
@@ -333,7 +337,7 @@ const Pagination = ({
                                 id={`${id}-next-btn`}
                                 onClick={() => handleChange(currentPage + 1)}
                             disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <ChevronRight size={16} />
                             </button>
