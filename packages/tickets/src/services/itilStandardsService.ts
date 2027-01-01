@@ -141,8 +141,16 @@ export class ItilStandardsService {
    * so a stray match can only err toward "in use".
    *
    * Not counted, on purpose: `board_close_rules.required_fields` (field names, not ids),
-   * `sla_organization_obligations.priority_id` (historical snapshot) and
-   * `co_managed_sla_priority_mappings.customer_priority_id` (a priority of the customer's tenant).
+   * `sla_organization_obligations.priority_id` (historical snapshot),
+   * `co_managed_sla_priority_mappings.customer_priority_id` (a priority of the customer's tenant),
+   * and `project_tasks` / `project_template_tasks.priority_id` (project_task priorities; the ITIL set
+   * is ticket-only, and the adopted row must match `item_type`).
+   *
+   * Checked and found to hold no ticket-priority id: `inbound_email_rules`, `rmm_alert_rules`
+   * (`priority_order` is a sort key), `co_managed_seat_arrangements.handoff_defaults`,
+   * `webhooks.event_filter`, `service_request_answer_mappings`, the text `priority` columns of
+   * notifications and workflow tasks. Not checkable: ids typed into free-form workflow definition
+   * action inputs.
    */
   private static async isPriorityInUse(
     trx: Knex.Transaction,
@@ -161,6 +169,9 @@ export class ItilStandardsService {
       ['sla_policy_targets', 'priority_id'],
       ['co_managed_sla_priority_mappings', 'msp_priority_id'],
       ['checklist_template_apply_rules', 'priority_id'],
+      // Renewal tickets are created with these priorities.
+      ['client_contracts', 'renewal_ticket_priority'],
+      ['default_billing_settings', 'renewal_ticket_priority'],
     ];
     for (const [table, column] of columnReferrers) {
       if (await db.table(table).where(column, priorityId).first(column)) return true;
@@ -176,6 +187,8 @@ export class ItilStandardsService {
       ['recurring_ticket_definition_clients', 'overrides'],
       ['checklist_template_apply_rules', 'where'],
       ['board_notification_rules', 'filter_priority_ids'],
+      ['list_views', 'settings'], // saved ticket filters: priorityId
+      ['survey_triggers', 'trigger_conditions'], // ticket_closed trigger: priority list
     ];
     for (const [table, column] of jsonReferrers) {
       if (await db.table(table).whereRaw('CAST(?? AS text) LIKE ?', [column, idPattern]).first()) return true;

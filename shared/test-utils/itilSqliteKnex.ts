@@ -64,4 +64,8 @@ export const PRIORITY_REFERRER_TABLES_SQL = `
   CREATE TABLE IF NOT EXISTS co_managed_sla_priority_mappings (tenant text, customer_tenant text, msp_priority_id text, customer_priority_id text);
   CREATE TABLE IF NOT EXISTS checklist_template_apply_rules (tenant text, priority_id text, "where" text);
   CREATE TABLE IF NOT EXISTS board_notification_rules (tenant text, filter_priority_ids text);
+  CREATE TABLE IF NOT EXISTS client_contracts (tenant text, renewal_ticket_priority text);
+  CREATE TABLE IF NOT EXISTS default_billing_settings (tenant text, renewal_ticket_priority text);
+  CREATE TABLE IF NOT EXISTS list_views (tenant text, settings text);
+  CREATE TABLE IF NOT EXISTS survey_triggers (tenant text, trigger_conditions text);
 `;

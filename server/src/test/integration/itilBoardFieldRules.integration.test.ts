@@ -76,6 +76,12 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tt(tenantId, 'co_managed_sla_priority_mappings').del();
   await tt(tenantId, 'sla_policy_targets').del();
   await tt(tenantId, 'sla_policies').del();
+  await tt(tenantId, 'survey_triggers').del();
+  await tt(tenantId, 'survey_templates').del();
+  await tt(tenantId, 'list_views').del();
+  await tt(tenantId, 'client_contracts').del();
+  await tt(tenantId, 'contracts').del();
+  await tt(tenantId, 'default_billing_settings').del();
   await tt(tenantId, 'clients').del();
   await tt(tenantId, 'categories').whereNotNull('parent_category').del();
   await tt(tenantId, 'categories').del();
@@ -268,6 +274,31 @@ const PRIORITY_REFERRERS: Array<[string, PriorityReferrerSeed]> = [
   ['board_notification_rules.filter_priority_ids', async (f, priorityId, boardId) => {
     await tt(f.tenantId, 'board_notification_rules').insert({
       tenant: f.tenantId, board_id: boardId, filter_priority_ids: JSON.stringify([priorityId]),
+    });
+  }],
+  ['client_contracts.renewal_ticket_priority', async (f, priorityId) => {
+    const contractId = uuidv4();
+    await tt(f.tenantId, 'contracts').insert({ tenant: f.tenantId, contract_id: contractId, contract_name: 'Contract' });
+    await tt(f.tenantId, 'client_contracts').insert({
+      tenant: f.tenantId, client_contract_id: uuidv4(), client_id: await insertClient(f), contract_id: contractId,
+      start_date: '2027-01-01', renewal_ticket_priority: priorityId,
+    });
+  }],
+  ['default_billing_settings.renewal_ticket_priority', async (f, priorityId) => {
+    await tt(f.tenantId, 'default_billing_settings').insert({ tenant: f.tenantId, renewal_ticket_priority: priorityId });
+  }],
+  ['list_views.settings (saved ticket filter)', async (f, priorityId) => {
+    await tt(f.tenantId, 'list_views').insert({
+      tenant: f.tenantId, list_key: 'tickets', name: 'Saved', owner_user_id: f.userId, visibility: 'private',
+      settings: JSON.stringify({ filters: { priorityId } }),
+    });
+  }],
+  ['survey_triggers.trigger_conditions', async (f, priorityId) => {
+    const templateId = uuidv4();
+    await tt(f.tenantId, 'survey_templates').insert({ tenant: f.tenantId, template_id: templateId, template_name: 'Survey' });
+    await tt(f.tenantId, 'survey_triggers').insert({
+      tenant: f.tenantId, template_id: templateId, trigger_type: 'ticket_closed',
+      trigger_conditions: JSON.stringify({ priority: [priorityId] }),
     });
   }],
 ];
