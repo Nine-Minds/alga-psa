@@ -125,6 +125,7 @@ const availabilityErrorKeys = new Map([
   ['Insufficient permissions to manage availability exceptions', 'availabilitySettings.exceptionDenied'],
   ['Insufficient permissions to delete availability exceptions', 'availabilitySettings.exceptionDeleteDenied'],
   ['Availability setting not found', 'availabilitySettings.settingMissing'],
+  ['Failed to add availability exception', 'availabilitySettings.exceptions.feedback.addError'],
   ['Availability exception not found', 'availabilitySettings.exceptionMissing'],
   ['Availability settings contain invalid fields. Check required fields and time ranges.', 'availabilitySettings.invalidFields'],
 ]);

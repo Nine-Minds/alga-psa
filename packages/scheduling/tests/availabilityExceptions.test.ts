@@ -32,3 +32,14 @@ it('writes a date-only value and returns a date-only string from Postgres DATE r
   const listed = await getAvailabilityExceptions();
   expect(listed).toMatchObject({ success: true, data: [{ date: '2026-12-25' }] });
 });
+
+it('returns a translation key for an unexpected exception write failure', async () => {
+  table.mockReturnValueOnce({ where: () => ({ whereNull: () => ({ first: async () => undefined }) }) })
+    .mockReturnValueOnce({ insert: vi.fn().mockRejectedValue(new Error('Database unavailable')) });
+
+  expect(await addAvailabilityException({ date: '2026-12-25', is_available: false })).toEqual({
+    success: false,
+    error: 'Failed to add availability exception',
+    messageKey: 'availabilitySettings.exceptions.feedback.addError',
+  });
+});
