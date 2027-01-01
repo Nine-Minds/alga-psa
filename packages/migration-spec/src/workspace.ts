@@ -2183,7 +2183,9 @@ export const AMP_WORKSPACE_FIELDS = {
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
     sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
     block_minutes: { kind: 'integer', required: true },
-    price_minor: { kind: 'money', required: true },
+    price_minor: { kind: 'money' },
+    /** 2.20: where the price came from. Without a price, every issuance reads the catalog. */
+    price_provenance: { kind: 'text' },
     expiry_months: { kind: 'integer' },
     replenish_when_empty: { kind: 'flag', required: true },
     replenish_at_percent: { kind: 'integer' },
@@ -2620,7 +2622,9 @@ export const AMP_WORKSPACE_FIELDS = {
     template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
     sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
     block_minutes: { kind: 'integer', required: true },
-    price_minor: { kind: 'money', required: true },
+    price_minor: { kind: 'money' },
+    /** 2.20: where the price came from. Without a price, every issuance reads the catalog. */
+    price_provenance: { kind: 'text' },
     expiry_months: { kind: 'integer' },
     replenish_when_empty: { kind: 'flag', required: true },
     replenish_at_percent: { kind: 'integer' },
@@ -2721,7 +2725,9 @@ export const AMP_WORKSPACE_FIELDS = {
     sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
     block_minutes: { kind: 'integer', required: true },
     /** Minor units, without a currency like every amount of a preset. */
-    price_minor: { kind: 'integer', required: true },
+    price_minor: { kind: 'integer' },
+    /** 2.20: where the price came from. Without a price, every issuance reads the catalog. */
+    price_provenance: { kind: 'text' },
     expiry_months: { kind: 'integer' },
     replenish_when_empty: { kind: 'flag', required: true },
     replenish_at_percent: { kind: 'integer' },

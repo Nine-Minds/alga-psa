@@ -706,7 +706,7 @@ Ordinary partial imports report them as carried, not applied.
 | --- | --- | --- |
 | `contract_buckets` | `contract_line_buckets` | `contract_line_package_record_id`, `calendar_package_record_id`, `name`, `total_minutes`, `overage_rate`, `rollover`, `period`, `after_hours_multiplier`, `covers_all_services` |
 | `contract_bucket_services` | `contract_line_bucket_services` | `bucket_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `burn_multiplier` |
-| `prepaid_block_terms` | `contract_line_prepaid_blocks` | `contract_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `prepaid_block_terms` | `contract_line_prepaid_blocks` | `contract_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `price_provenance` (2.20), `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
 | `prepaid_block_issuances` | `contract_line_block_issuances` | `contract_line_package_record_id`, `client_contract_package_record_id`, `organization_package_record_id`, `source_block_package_record_id`, `block_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `trigger_kind`, `due_on`, `state`, `block_minutes`, `price_minor`, `currency_code`, `cancel_reason` |
 | `contract_service_defaults` | `contract_line_service_defaults` | `contract_line_package_record_id`, `service_package_record_id`, `line_kind`, `tax_behavior`, `details` |
 | `unit_pricing_revisions` | `contract_line_unit_pricing_revisions` | `contract_line_package_record_id`, `service_package_record_id`, `configuration_package_record_id`, `quantity`, `rate_minor`, `price_policy`, `revision`, `effective_from`, `mid_period_from`, `creator_package_record_id`, `creator_name`, `editor_package_record_id`, `editor_name` |
@@ -881,7 +881,7 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 | `contract_template_line_fixed_configs` | `contract_template_line_fixed_config` | `template_line_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
 | `contract_template_buckets` | `contract_template_line_buckets` | `template_line_package_record_id`, `calendar_package_record_id`, `name`, `total_minutes`, `overage_rate`, `rollover`, `period`, `after_hours_multiplier`, `covers_all_services` |
 | `contract_template_bucket_services` | `contract_template_line_bucket_services` | `bucket_package_record_id`, `service_package_record_id`, `template_line_package_record_id`, `burn_multiplier` |
-| `contract_template_prepaid_blocks` | `contract_template_line_prepaid_blocks` | `template_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `contract_template_prepaid_blocks` | `contract_template_line_prepaid_blocks` | `template_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `price_provenance` (2.20), `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
 | `contract_template_service_defaults` | `contract_template_line_defaults` | `template_line_package_record_id`, `service_package_record_id`, `line_kind`, `tax_behavior`, `details` |
 | `contract_template_legacy_services` | `contract_template_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `notes`, `position` |
 | `contract_template_price_schedules` | `contract_template_pricing_schedules` | `template_package_record_id`, `effective_date`, `ends_on`, `duration_value`, `duration_unit`, `custom_rate_minor`, `notes`, `creator_package_record_id`, `editor_package_record_id` |
@@ -891,7 +891,7 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 | `contract_line_presets` | `contract_line_presets` | `name`, `billing_frequency`, `category`, `line_kind`, `hourly_rate`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `cadence_owner`, `billing_timing` |
 | `contract_line_preset_services` | `contract_line_preset_services` | `preset_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor`, `unit_of_measure`, `unit_code`, `pricing_basis`, `bucket_total_minutes`, `bucket_overage_rate_minor`, `bucket_rollover` |
 | `contract_line_preset_fixed_configs` | `contract_line_preset_fixed_config` | `preset_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
-| `contract_line_preset_prepaid_blocks` | `contract_line_preset_prepaid_blocks` | `preset_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `contract_line_preset_prepaid_blocks` | `contract_line_preset_prepaid_blocks` | `preset_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `price_provenance` (2.20), `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
 
 2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
 The link of a contract whose template was deleted is left out.
@@ -1082,6 +1082,17 @@ rewrites; the hash of the restored content differs from `snapshot_hash`.
 | `reversal_reason` | Why an approval was reversed |
 | `reversed_at` | When it was reversed |
 | `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Prepaid block price provenance (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `prepaid_block_terms`, `contract_template_prepaid_blocks`, `contract_line_preset_prepaid_blocks` | `price_provenance` | text | absent | Where the block's price came from: `custom` (chosen by hand), `inherited` (no price of its own: each issuance is priced from the catalog on its date) or `unreviewed` (a stored price from before provenance was recorded) |
+
+`price_minor` is optional on these entities from 2.20: it is absent exactly when `price_provenance` is `inherited`.
+A package in which every block has a price and is `unreviewed` or has no provenance declares an earlier version
+and has no such column, in the package and in the CSV bundle. A package without the column restores every block
+with no provenance, which bills its stored price as `unreviewed`.
 
 ### Price book, cadence and work item fields
 
