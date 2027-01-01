@@ -1,4 +1,5 @@
 
+import { repairPeriodStart, selectRepairView } from "@alga-psa/shared/billingClients/repairCutover";
 import {
   resolveUnitOfMeasure,
   type UnitOfMeasure,
@@ -353,7 +354,12 @@ export async function loadSimulationCalculationInput(
       const sourceFor = (timings: StreamTimings) =>
         new ScenarioChargeSource({
           scenario,
-          line,
+          // The line as billing saw it for this period, before any repair that
+          // has not started yet.
+          line: lineForPeriod(
+            line,
+            repairPeriodStart(timings.line?.servicePeriodStart, billingPeriod.startDate),
+          ),
           lineFacts,
           client,
           billingPeriod,
@@ -812,4 +818,15 @@ function formatPeriodLabel(
   }
   const endLabel = formatter.format(new Date(`${endInclusive}T00:00:00Z`));
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+}
+
+function lineForPeriod(line: ScenarioLine, periodStart: string): ScenarioLine {
+  const view = selectRepairView(
+    line.repair_views,
+    { services: line.services, pools: line.pools },
+    periodStart,
+  );
+  return view.services === line.services
+    ? line
+    : { ...line, services: view.services, ...(view.pools ? { pools: view.pools } : {}) };
 }

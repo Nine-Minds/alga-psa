@@ -719,7 +719,8 @@
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
       "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
-      "upcomingRate": "{{rate}} starts {{date}}"
+      "upcomingRate": "{{rate}} starts {{date}}",
+      "repairStartsFrom": "Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged."
     },
     "title": "Contract lines",
     "rateProvenance": {

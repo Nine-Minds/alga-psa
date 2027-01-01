@@ -1148,6 +1148,12 @@ export interface IContractLineOverview {
     item_kind: string | null;
     custom_rate: number | null;  // In cents
     /**
+     * The day the contract line service repair created this member's
+     * configuration. It bills from the first period starting on or after it;
+     * earlier work is not charged. Null for a member that was never repaired.
+     */
+    repair_effective_from?: string | null;
+    /**
      * Fixed-allocation quantity. Always null for Usage lines: usage billing is
      * record-driven (only usage_tracking records/period totals create charges),
      * so any legacy configured quantity is inert audit metadata that must never
@@ -1533,6 +1539,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
                   : null,
               unit_of_measure: svc.unit_of_measure || null,
               config_id: config?.config_id ?? null,
+              repair_effective_from: config?.repair_effective_from ?? null,
               pricing_basis: semantics?.pricing_basis ?? (isScheduledUnit ? 'unit' : null),
               measurement_mode: (config && usageSemanticsMap.get(config.config_id)?.measurement_mode) ?? null,
               // A catalog-policy revision inherits the catalog price; do not

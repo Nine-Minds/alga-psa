@@ -11,6 +11,7 @@
  * Pool definitions and per-window pool state (`bucket_usage`) are read here.
  */
 
+import { inEffectForPeriod, repairPeriodStart } from "@alga-psa/shared/billingClients/repairCutover";
 import { preservesMembershipPoolScope } from '../../contractLineServiceConfigPolicy';
 import type { Knex } from "knex";
 import { tenantDb } from "@alga-psa/db";
@@ -339,13 +340,28 @@ export class DatabaseChargeSource implements ContractChargeSource {
 
   async configuredServiceIds(): Promise<string[]> {
     const db = tenantDb(this.host.knex, this.host.tenant);
-    const rows = await db
-      .table<any>("contract_line_service_configuration")
-      .where({
-        tenant: this.host.tenant,
-        contract_line_id: this.input.clientContractLine.contract_line_id,
-      })
-      .select("service_id", "configuration_type", "usage_pool_only", "bucket_membership_only");
+    // A row the contract line service repair created counts from its start
+    // date: for an earlier billing period the service is not configured, so no
+    // pool covers it and it bills as it did before the repair.
+    const rows = inEffectForPeriod(
+      await db
+        .table<any>("contract_line_service_configuration")
+        .where({
+          tenant: this.host.tenant,
+          contract_line_id: this.input.clientContractLine.contract_line_id,
+        })
+        .select(
+          "service_id",
+          "configuration_type",
+          "usage_pool_only",
+          "bucket_membership_only",
+          'repair_effective_from',
+        ),
+      repairPeriodStart(
+        this.input.recurringTimingSelections?.line?.servicePeriodStart,
+        this.input.billingPeriod.startDate,
+      ),
+    );
     this.loadedServices = rows.map((row) => ({
       serviceId: row.service_id as string,
       configurationType: (row.configuration_type as string | null) ?? null,

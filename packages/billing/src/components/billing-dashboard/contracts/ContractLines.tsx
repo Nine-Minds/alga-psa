@@ -239,6 +239,8 @@ interface ServiceConfiguration {
     contract_line_id: string;
     configuration_type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
     usage_pool_only?: boolean;
+    /** The day the contract line service repair created this row; it bills from the first period starting on or after. */
+    repair_effective_from?: string | null;
     custom_rate?: number | null;
     quantity?: number;
   };
@@ -2434,6 +2436,17 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                   type: formatContractLineType(serviceConfig.configuration.configuration_type),
                                                 })}
                                             </p>
+                                            {serviceConfig.configuration.repair_effective_from && (
+                                              <p
+                                                className="text-xs text-muted-foreground"
+                                                data-testid={`repair-starts-${serviceConfig.configuration.config_id}`}
+                                              >
+                                                {t('contractLines.services.repairStartsFrom', {
+                                                  defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged.',
+                                                  date: formatDate(serviceConfig.configuration.repair_effective_from),
+                                                })}
+                                              </p>
+                                            )}
                                           </div>
                                           {/* Usage configs bill recorded usage, not a configured
                                               quantity — never badge a number billing ignores. */}

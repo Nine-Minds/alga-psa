@@ -44,6 +44,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatCurrency: (amount: number, currencyCode: string) =>
       `${currencyCode} ${amount.toFixed(2)}`,
+    formatDate: (value: string) => `on ${value}`,
   }),
 }));
 
@@ -237,5 +238,24 @@ describe('Overview cadence labels', () => {
     render(<ContractOverview contractId="contract-1" />);
     expect(await screen.findByText(owner === 'contract' ? 'quarterly' : 'monthly')).toBeTruthy();
     expect(screen.queryByText(owner === 'contract' ? 'monthly' : 'quarterly')).toBeNull();
+  });
+
+  it('says a repaired service is charged from its start date and that earlier work is not charged', async () => {
+    await renderExpanded(
+      [
+        line({
+          contract_line_name: 'Support',
+          contract_line_type: 'Hourly',
+          services: [
+            service({ service_id: 'repaired', service_name: 'Repaired', repair_effective_from: '2027-01-15' }),
+            service({ service_id: 'authored', service_name: 'Authored' }),
+          ],
+        }),
+      ],
+      'Support',
+    );
+    expect(screen.getByTestId('repair-starts-repaired').textContent)
+      .toBe('Charged from the first billing period that starts on or after on 2027-01-15. Earlier work is not charged.');
+    expect(screen.queryByTestId('repair-starts-authored')).toBeNull();
   });
 });

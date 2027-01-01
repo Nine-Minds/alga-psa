@@ -15,9 +15,13 @@ const targets = [
   },
 ];
 
-async function repairMemberships(knex, tenant, target) {
+async function repairMemberships(knex, tenant, target, { today } = {}) {
   const { line, member, config, lineId, lineType } = target;
   const metrics = { repaired: 0, skipped: 0, unresolved: 0 };
+  // Template configurations never bill, so only the live table carries the marker.
+  const repairedOn = lineId === 'contract_line_id'
+    ? today ?? (await knex.raw('select current_date::text as day')).rows[0].day
+    : null;
   let cursor;
   let batchSize;
   do {
@@ -65,6 +69,7 @@ async function repairMemberships(knex, tenant, target) {
           inserts.push({
             tenant, [lineId]: row[lineId], service_id: row.service_id, config_id: randomUUID(),
             configuration_type: 'Bucket', bucket_membership_only: true,
+            ...(repairedOn ? { repair_effective_from: repairedOn } : {}),
           });
         }
       }
@@ -82,6 +87,7 @@ async function repairMemberships(knex, tenant, target) {
 
 exports.up = async function up(knex) {
   await knex.raw('ALTER TABLE contract_line_service_configuration ADD COLUMN IF NOT EXISTS bucket_membership_only boolean NOT NULL DEFAULT false');
+  await knex.raw('ALTER TABLE contract_line_service_configuration ADD COLUMN IF NOT EXISTS repair_effective_from date');
   await knex.raw('ALTER TABLE contract_template_line_service_configuration ADD COLUMN IF NOT EXISTS bucket_membership_only boolean NOT NULL DEFAULT false');
   const tenants = await knex('tenants').orderBy('tenant').pluck('tenant');
   for (const target of targets) {
@@ -94,7 +100,7 @@ exports.up = async function up(knex) {
   }
 };
 
-exports.repairLiveTenant = (knex, tenant) => repairMemberships(knex, tenant, targets[0]);
+exports.repairLiveTenant = (knex, tenant, options) => repairMemberships(knex, tenant, targets[0], options);
 
 exports.down = async function down() {
   // Keep the metadata and persisted memberships so rollback cannot expand pool coverage.

@@ -1,3 +1,4 @@
+import { inEffectForPeriod, repairDay } from '@alga-psa/shared/billingClients/repairCutover';
 import { Knex } from 'knex';
 import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -39,6 +40,7 @@ type ContractLineConfigJoinRow = {
   configuration_type: IContractLineServiceConfiguration['configuration_type'];
   usage_pool_only: boolean;
   bucket_membership_only: boolean;
+  repair_effective_from: string | Date | null;
   custom_rate: DbNumeric | null;
   quantity: DbNumeric | null;
   created_at: Date;
@@ -126,7 +128,16 @@ export class ClientContractServiceConfigurationService {
     return tenantDb(this.knex, this.tenant).table<Row>(tableExpression);
   }
 
-  async getConfigurationsForClientContractLine(clientContractLineId: string): Promise<ClientConfigDetails[]> {
+  /**
+   * With `periodStart`, returns the configuration the billing period starting
+   * that day was billed on: a row the contract line service repair created
+   * counts only from its start date (see shared/billingClients/repairCutover).
+   * Without it, every row, for the screens and the simulator snapshot.
+   */
+  async getConfigurationsForClientContractLine(
+    clientContractLineId: string,
+    options: { periodStart?: string } = {},
+  ): Promise<ClientConfigDetails[]> {
     await this.initKnex();
 
     // Use contract_line_services and contract_line_service_configuration tables
@@ -149,6 +160,7 @@ export class ClientContractServiceConfigurationService {
         'clsc.configuration_type as configuration_type',
         'clsc.usage_pool_only',
         'clsc.bucket_membership_only',
+        'clsc.repair_effective_from',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -159,7 +171,8 @@ export class ClientContractServiceConfigurationService {
 
     const results: ClientConfigDetails[] = [];
 
-    for (const row of rows) {
+    const billed = options.periodStart === undefined ? rows : inEffectForPeriod(rows, options.periodStart);
+    for (const row of billed) {
       const baseConfig: IContractLineServiceConfiguration = {
         config_id: row.config_id,
         contract_line_id: clientContractLineId,
@@ -167,6 +180,7 @@ export class ClientContractServiceConfigurationService {
         configuration_type: row.configuration_type,
         usage_pool_only: row.usage_pool_only,
         bucket_membership_only: row.bucket_membership_only,
+        repair_effective_from: repairDay(row.repair_effective_from),
         custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
         quantity: row.quantity != null ? Number(row.quantity) : undefined,
         instance_name: undefined,
@@ -212,6 +226,7 @@ export class ClientContractServiceConfigurationService {
         'clsc.configuration_type as configuration_type',
         'clsc.usage_pool_only',
         'clsc.bucket_membership_only',
+        'clsc.repair_effective_from',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -232,6 +247,7 @@ export class ClientContractServiceConfigurationService {
       configuration_type: row.configuration_type,
       usage_pool_only: row.usage_pool_only,
       bucket_membership_only: row.bucket_membership_only,
+      repair_effective_from: repairDay(row.repair_effective_from),
       custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
       quantity: row.quantity != null ? Number(row.quantity) : undefined,
       instance_name: undefined,

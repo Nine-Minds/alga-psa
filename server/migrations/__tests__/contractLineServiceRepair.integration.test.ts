@@ -9,10 +9,12 @@ import { ensureContractLineServiceConfiguration } from '../../../shared/billingC
 
 const migration = createRequire(import.meta.url)('../20270101000000_repair_contract_line_service_configurations.cjs') as {
   up: (knex: Knex) => Promise<void>;
-  repairTenant: (knex: Knex, tenant: string) => Promise<unknown>;
+  repairTenant: (knex: Knex, tenant: string, options?: { today?: string }) => Promise<unknown>;
 };
 const forward = createRequire(import.meta.url)('../20270101010000_persist_usage_pool_only_configurations.cjs') as typeof migration;
-const bucketRepair = createRequire(import.meta.url)('../20270101020000_repair_legacy_bucket_memberships.cjs') as Pick<typeof migration, 'up'>;
+const bucketRepair = createRequire(import.meta.url)('../20270101020000_repair_legacy_bucket_memberships.cjs') as Pick<typeof migration, 'up'> & {
+  repairLiveTenant: (knex: Knex, tenant: string, options?: { today?: string }) => Promise<unknown>;
+};
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `line_roster_test_${randomUUID().replaceAll('-', '')}`;
 const tenant = randomUUID();
@@ -345,5 +347,56 @@ describe('contract line service membership repair', () => {
     expect(config).toMatchObject({ configuration_type: 'Hourly', custom_rate: null });
     expect(await db('contract_line_service_hourly_configs').where({ tenant, config_id: config.config_id }).first())
       .toMatchObject({ hourly_rate: null });
+  });
+  it('records the repair start day on each repaired row and never moves it on a rerun', async () => {
+    await bucketRepair.up(db);
+    // What the first repair migration does to the table before it inserts.
+    await db.raw('ALTER TABLE contract_line_service_hourly_configs ALTER COLUMN hourly_rate DROP NOT NULL');
+    // Its own tenant, so the repair cannot touch the fixture the other tests share.
+    const owner = randomUUID();
+    const service = randomUUID();
+    const authoredService = randomUUID();
+    try {
+      await db('tenants').insert({ tenant: owner });
+      await db('contracts').insert({ tenant: owner, contract_id: contractId, currency_code: 'CAD' });
+      await db('service_catalog').insert([service, authoredService].map((service_id) => ({
+        tenant: owner, service_id, service_name: service_id, item_kind: 'service', default_rate: 100,
+      })));
+      const lines = (['Fixed', 'Hourly', 'Usage', 'Bucket'] as const).map((type) => ({ type, id: randomUUID() }));
+      for (const { id, type } of lines) {
+        await db('contract_lines').insert({ tenant: owner, contract_line_id: id, contract_id: contractId, contract_line_type: type });
+        await db('contract_line_services').insert({ tenant: owner, contract_line_id: id, service_id: service });
+      }
+      const authored = { tenant: owner, contract_line_id: lines[0].id, service_id: authoredService };
+      await db('contract_line_services').insert(authored);
+      await db('contract_line_service_configuration').insert({ ...authored, configuration_type: 'Fixed' });
+      const markers = async () => Object.fromEntries((await db('contract_line_service_configuration')
+        .where({ tenant: owner }).select('contract_line_id', 'service_id', db.raw("to_char(repair_effective_from, 'YYYY-MM-DD') as repair_effective_from")))
+        .map((row) => [`${row.contract_line_id}/${row.service_id}`, row.repair_effective_from]));
+      expect(await migration.repairTenant(db, owner, { today: '2027-03-15' })).toMatchObject({ repaired: 3 });
+      await bucketRepair.repairLiveTenant(db, owner, { today: '2027-03-15' });
+      const first = await markers();
+      expect(first).toEqual({
+        [`${lines[0].id}/${service}`]: '2027-03-15',
+        [`${lines[0].id}/${authoredService}`]: null,
+        [`${lines[1].id}/${service}`]: '2027-03-15',
+        [`${lines[2].id}/${service}`]: '2027-03-15',
+        [`${lines[3].id}/${service}`]: '2027-03-15',
+      });
+      // A later run finds nothing to repair, so it inserts nothing and moves no marker.
+      expect(await migration.repairTenant(db, owner, { today: '2027-04-01' })).toMatchObject({ repaired: 0 });
+      await bucketRepair.repairLiveTenant(db, owner, { today: '2027-04-01' });
+      expect(await markers()).toEqual(first);
+      // The roster carries the marker for the screens.
+      const hourly = await loadContractLineServiceRoster(db, owner, lines[1].id, 'Hourly', 'CAD', '2027-03-15');
+      expect(hourly[0].configuration).toMatchObject({ repair_effective_from: '2027-03-15' });
+    } finally {
+      for (const table of [
+        'contract_line_service_usage_config', 'contract_line_service_fixed_config', 'contract_line_service_hourly_configs',
+        'contract_line_service_configuration', 'contract_line_services', 'contract_lines', 'service_catalog', 'contracts', 'tenants',
+      ]) {
+        await db(table).where({ tenant: owner }).delete();
+      }
+    }
   });
 });

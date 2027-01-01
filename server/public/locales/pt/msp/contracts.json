@@ -719,7 +719,8 @@
       "recurringUnits": "Postos/unidades recorrentes",
       "semanticsEffectiveFrom": "Alterações de preços e medição do serviço em vigor a partir de",
       "prospectiveSemanticsHelp": "As alterações se aplicam no limite deste período de serviço; as quantidades, a medição e os preços anteriores são preservados. Alterar a data recarrega as configurações aplicáveis para revisão.",
-      "upcomingRate": "{{rate}} a partir de {{date}}"
+      "upcomingRate": "{{rate}} a partir de {{date}}",
+      "repairStartsFrom": "Cobrado a partir do primeiro período de faturamento que começa em {{date}} ou depois. O trabalho anterior não é cobrado."
     },
     "title": "Linhas de contrato",
     "rateProvenance": {

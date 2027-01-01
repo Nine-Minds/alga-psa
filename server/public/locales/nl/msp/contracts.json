@@ -719,7 +719,8 @@
       "recurringUnits": "Terugkerende plaatsen/eenheden",
       "semanticsEffectiveFrom": "Wijzigingen in prijzen en meting van de service gelden vanaf",
       "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle.",
-      "upcomingRate": "{{rate}} gaat in op {{date}}"
+      "upcomingRate": "{{rate}} gaat in op {{date}}",
+      "repairStartsFrom": "Wordt in rekening gebracht vanaf de eerste factureringsperiode die op of na {{date}} begint. Eerder werk wordt niet in rekening gebracht."
     },
     "title": "Contractregels",
     "rateProvenance": {

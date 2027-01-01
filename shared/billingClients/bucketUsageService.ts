@@ -36,6 +36,7 @@
  * plus an optional after-hours schedule rule, combined max-wins (never
  * compounded) by `computeWeightedMinutes` in `./weightedBurn`.
  */
+import { inEffectForPeriod } from './repairCutover';
 import { preservesMembershipPoolScope } from './contractLineServiceConfigPolicy';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
@@ -168,15 +169,33 @@ interface MemberRow {
  * configured on the line must never draw from that line's catch-all pool, even
  * if some other line (or assignment) of the same client pools it.
  */
+/** The billing period a draw belongs to, given or looked up only when a repaired row needs it. */
+export type DrawPeriodStart = string | (() => Promise<string | null | undefined>);
+
 async function loadLineConfiguredServiceIds(
     trx: Knex | Knex.Transaction,
     tenant: string,
     contractLineId: string,
+    periodStart?: DrawPeriodStart,
 ): Promise<Set<string>> {
     const db = tenantDb(trx, tenant);
-    const rows = await db.table('contract_line_service_configuration')
+    const loaded = await db.table('contract_line_service_configuration')
         .where({ tenant, contract_line_id: contractLineId })
-        .select('service_id', 'configuration_type', 'usage_pool_only', 'bucket_membership_only');
+        .select(
+            'service_id',
+            'configuration_type',
+            'usage_pool_only',
+            'bucket_membership_only',
+            'repair_effective_from',
+        );
+    // A row the contract line service repair created draws from its start date:
+    // time in an earlier billing period keeps the billing it had before repair.
+    // Without a period, every row counts (callers that describe the line today).
+    let rows = loaded;
+    if (periodStart !== undefined && loaded.some((row) => row.repair_effective_from != null)) {
+        const start = typeof periodStart === 'string' ? periodStart : await periodStart();
+        if (start) rows = inEffectForPeriod(loaded, start);
+    }
     return new Set(rows.filter((row) => !preservesMembershipPoolScope(row)).map((row) => row.service_id));
 }
 
@@ -189,7 +208,8 @@ export async function resolveBucketForLine(
     trx: Knex | Knex.Transaction,
     tenant: string,
     contractLineId: string,
-    serviceCatalogId: string
+    serviceCatalogId: string,
+    periodStart?: DrawPeriodStart,
 ): Promise<{ bucket: BucketRow; multiplier: number } | null> {
     const db = tenantDb(trx, tenant);
 
@@ -224,7 +244,7 @@ export async function resolveBucketForLine(
         // bills". Without this check, a time entry for a service on ANOTHER
         // line (which happens to have no pool) would be hijacked by this line's
         // catch-all pool even though the line does not offer that service.
-        const lineServices = await loadLineConfiguredServiceIds(trx, tenant, contractLineId);
+        const lineServices = await loadLineConfiguredServiceIds(trx, tenant, contractLineId, periodStart);
         if (!lineServices.has(serviceCatalogId)) {
             return null;
         }
@@ -366,7 +386,10 @@ export async function resolveBucketDraw(
     }
     const matches: LineMatch[] = [];
     for (const plan of clientPlans) {
-        const resolved = await resolveBucketForLine(trx, tenant, plan.contract_line_id, serviceCatalogId);
+        const resolved = await resolveBucketForLine(trx, tenant, plan.contract_line_id, serviceCatalogId, async () => {
+            const period = await calculatePeriod(trx, tenant, clientId, plan.contract_line_id, date);
+            return period ? toISODate(period.periodStart) : targetDateISO;
+        });
         if (resolved) {
             matches.push({ plan, bucket: resolved.bucket, multiplier: resolved.multiplier });
         }
@@ -1258,7 +1281,7 @@ export async function calculateBucketUsageRecord(
        // The catch-all draw set is the services the LINE actually offers
        // (contract_line_service_configuration) — an entry for a service not
        // configured on this line must not inflate this pool's usage.
-       lineConfiguredServices = await loadLineConfiguredServiceIds(trx, tenant, contract_line_id);
+       lineConfiguredServices = await loadLineConfiguredServiceIds(trx, tenant, contract_line_id, periodStartDate);
    }
 
    if (usageRecord.covers_all_services) {
@@ -1456,7 +1479,7 @@ export async function computePoolContributionsByService(
             .whereNot('bucket_id', opts.bucketId)
             .select('service_id');
         servicesClaimedByOtherBuckets = new Set(otherMembers.map((m) => m.service_id));
-        lineConfiguredServices = await loadLineConfiguredServiceIds(connection, tenant, opts.contractLineId);
+        lineConfiguredServices = await loadLineConfiguredServiceIds(connection, tenant, opts.contractLineId, opts.periodStart.toISOString().slice(0, 10));
     }
 
     const afterHoursRule = await loadAfterHoursRuleForBucket(connection as Knex.Transaction, tenant, opts.bucketId);

@@ -719,7 +719,8 @@
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
       "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
-      "upcomingRate": "{{rate}} geld vanaf {{date}}"
+      "upcomingRate": "{{rate}} geld vanaf {{date}}",
+      "repairStartsFrom": "Word gehef vanaf die eerste faktureringstydperk wat op of na {{date}} begin. Vroeëre werk word nie gehef nie."
     },
     "title": "Kontrakreëls",
     "rateProvenance": {

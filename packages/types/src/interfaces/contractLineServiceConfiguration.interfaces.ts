@@ -13,6 +13,11 @@ export interface IContractLineServiceConfiguration extends TenantEntity {
   usage_pool_only?: boolean;
   /** Membership on a legacy Bucket line with terms owned by line pools. */
   bucket_membership_only?: boolean;
+  /**
+   * Set when the contract line service repair created this row: the day the
+   * repair ran (`YYYY-MM-DD`). Read it only through `shared/billingClients/repairCutover`.
+   */
+  repair_effective_from?: string | null;
   custom_rate?: number | null;
   quantity?: number;
   instance_name?: string;

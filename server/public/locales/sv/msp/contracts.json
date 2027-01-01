@@ -719,7 +719,8 @@
       "recurringUnits": "Återkommande användarlicenser/enheter",
       "semanticsEffectiveFrom": "Ändrad tjänsteprissättning och mätning gäller från",
       "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning.",
-      "upcomingRate": "{{rate}} gäller från {{date}}"
+      "upcomingRate": "{{rate}} gäller från {{date}}",
+      "repairStartsFrom": "Debiteras från den första faktureringsperioden som börjar den {{date}} eller senare. Tidigare arbete debiteras inte."
     },
     "title": "Avtalsrader",
     "rateProvenance": {

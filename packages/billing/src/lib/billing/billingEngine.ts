@@ -1,3 +1,4 @@
+import { inEffectForPeriod, repairFirstPeriodStart } from '@alga-psa/shared/billingClients/repairCutover';
 import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
@@ -3571,6 +3572,42 @@ export class BillingEngine {
    * period, oldest block first. Which of them count is the resolver's call.
    */
   /**
+   * Work dated before the first period the contract line service repair applies
+   * to stays unbilled, as the earlier period left it. Returns, per repaired
+   * service, the earliest date its work may bill on: a later invoice must not
+   * carry that work forward.
+   */
+  private async repairedWorkFloors(
+    clientContractLine: IClientContractLine,
+    configs: Array<{ serviceId: string; baseConfig: { repair_effective_from?: string | null } }>,
+    servicePeriodStart: string,
+  ): Promise<Map<string, string>> {
+    const floors = new Map<string, string>();
+    const anchors = [...new Set(configs.flatMap(({ baseConfig }) =>
+      baseConfig.repair_effective_from ? [baseConfig.repair_effective_from] : []))];
+    if (anchors.length === 0) return floors;
+    const db = tenantDb(this.knex, this.tenant!);
+    const byAnchor = new Map<string, string>();
+    for (const anchor of anchors) {
+      const periods = await db.table("recurring_service_periods")
+        .where({ obligation_id: clientContractLine.client_contract_line_id })
+        .where("service_period_start", ">=", anchor)
+        .whereNotIn("lifecycle_state", ["archived", "superseded"])
+        .min({ first: "service_period_start" })
+        .first();
+      byAnchor.set(anchor, repairFirstPeriodStart(
+        anchor,
+        periods?.first ? [toISODate(toPlainDate(periods.first))] : [],
+        servicePeriodStart,
+      ));
+    }
+    for (const { serviceId, baseConfig } of configs) {
+      if (baseConfig.repair_effective_from) floors.set(serviceId, byAnchor.get(baseConfig.repair_effective_from)!);
+    }
+    return floors;
+  }
+
+  /**
    * Earlier invoice-claimed windows whose approved time rides this line's
    * next invoice (see lateHourlyTime.ts). The hourly load and the block draw
    * lines read the same windows, so late time is priced, covered and shown on
@@ -4445,6 +4482,20 @@ export class BillingEngine {
   }
 
   /**
+   * Rows the contract line service repair created count from its start date.
+   * For an earlier billing period the member has no configuration, as before
+   * the repair. The marker is removed so it never reaches the charge math.
+   */
+  private billedConfigurationRows<T extends { repair_effective_from?: string | null }>(
+    rows: T[],
+    periodStart: string,
+  ): Array<Omit<T, "repair_effective_from">> {
+    return inEffectForPeriod(rows, periodStart).map(
+      ({ repair_effective_from: _marker, ...row }) => row,
+    );
+  }
+
+  /**
    * Batched twin of calculateFixedPriceCharges' per-line load phase: contract
    * line details and plan services (plus the product-only fallback service) for
    * every line in one invoice window, in three queries instead of three per
@@ -4536,7 +4587,7 @@ export class BillingEngine {
       "sc.service_id",
     );
 
-    const planServiceRows = await planServicesQuery
+    const planServiceRows = this.billedConfigurationRows(await planServicesQuery
       .whereIn("cls.contract_line_id", serviceLineIds)
       .where({
         "cls.tenant": this.tenant,
@@ -4562,7 +4613,8 @@ export class BillingEngine {
         "clsfc.base_rate as service_base_rate",
         "clsfc.base_rate_basis as base_rate_basis",
         "clsfc.pricing_basis as pricing_basis",
-      );
+        "clsc.repair_effective_from",
+      ), asOf);
 
     await this.suppressForeignOrNonDefaultFallbackRates(
       db,
@@ -4610,7 +4662,7 @@ export class BillingEngine {
         "cls_fallback.service_id",
       );
 
-      const fallbackRows = await fallbackServiceQuery
+      const fallbackRows = this.billedConfigurationRows(await fallbackServiceQuery
         .whereIn("cls_fallback.contract_line_id", fallbackLineIds)
         .where({ "cls_fallback.tenant": this.tenant })
         .whereNot("sc.item_kind", "product")
@@ -4621,7 +4673,8 @@ export class BillingEngine {
           "sc.service_name",
           "sc.tax_rate_id",
           "clsc_fallback.config_id",
-        );
+          "clsc_fallback.repair_effective_from",
+        ), asOf);
 
       for (const row of fallbackRows) {
         const { batched_contract_line_id: lineId, ...fallbackService } =
@@ -4751,7 +4804,7 @@ export class BillingEngine {
       "sc.service_id",
     );
 
-    const planServices = await planServicesQuery
+    const planServices = this.billedConfigurationRows(await planServicesQuery
       .where({
         "cls.contract_line_id": clientContractLine.client_contract_line_id,
         "cls.tenant": tenant,
@@ -4778,8 +4831,9 @@ export class BillingEngine {
         "clsfc.base_rate as service_base_rate",
         "clsfc.base_rate_basis as base_rate_basis",
         "clsfc.pricing_basis as pricing_basis",
+        "clsc.repair_effective_from",
         // Note: enable_proration is on contract_lines, not service config
-      );
+      ), asOf);
 
     await this.suppressForeignOrNonDefaultFallbackRates(
       db,
@@ -4788,7 +4842,7 @@ export class BillingEngine {
       asOf,
     );
 
-    let fallbackService = null;
+    let fallbackService: any = null;
     if (planServices.length === 0) {
       // config_id lives on contract_line_service_configuration, not on
       // contract_line_services; selecting it from cls_fallback raised
@@ -4820,7 +4874,7 @@ export class BillingEngine {
       );
 
       fallbackService =
-        (await fallbackServiceQuery
+        this.billedConfigurationRows(await fallbackServiceQuery
           .where({
             "cls_fallback.contract_line_id":
               clientContractLine.client_contract_line_id,
@@ -4828,12 +4882,13 @@ export class BillingEngine {
           })
           .whereNot("sc.item_kind", "product")
           .orderBy("sc.service_id", "asc")
-          .first(
+          .select(
             "sc.service_id",
             "sc.service_name",
             "sc.tax_rate_id",
             "clsc_fallback.config_id",
-          )) ?? null;
+            "clsc_fallback.repair_effective_from",
+          ), asOf)[0] ?? null;
     }
 
     const hasProductMembers =
@@ -6233,10 +6288,6 @@ export class BillingEngine {
       this.knex,
       tenant,
     );
-    const clientServiceConfigs =
-      await clientConfigService.getConfigurationsForClientContractLine(
-        clientContractLine.client_contract_line_id,
-      );
 
     const resolvedBillingCycle =
       billingCycle ??
@@ -6268,6 +6319,14 @@ export class BillingEngine {
     if (!timingResolution) {
       return;
     }
+
+    // A configuration the contract line service repair created counts only from
+    // its start date, judged by the service period these charges cover.
+    const clientServiceConfigs =
+      await clientConfigService.getConfigurationsForClientContractLine(
+        clientContractLine.client_contract_line_id,
+        { periodStart: timingResolution.servicePeriodStart },
+      );
 
     const servicePeriodStartExclusive =
       timingResolution.servicePeriodStartExclusive;
@@ -6493,6 +6552,20 @@ export class BillingEngine {
               .where("time_entries.start_time", "<", window.endExclusive);
           });
         }
+      });
+    }
+
+    const repairFloors = projectTarget
+      ? new Map<string, string>()
+      : await this.repairedWorkFloors(
+          clientContractLine,
+          clientServiceConfigs,
+          timingResolution.servicePeriodStart,
+        );
+    for (const floor of new Set(repairFloors.values())) {
+      const serviceIds = [...repairFloors].filter(([, start]) => start === floor).map(([id]) => id);
+      query.where(function (this: Knex.QueryBuilder) {
+        this.whereNotIn("time_entries.service_id", serviceIds).orWhere("time_entries.start_time", ">=", floor);
       });
     }
 
@@ -6741,10 +6814,6 @@ export class BillingEngine {
       this.knex,
       tenant,
     );
-    const clientServiceConfigs =
-      await clientConfigService.getConfigurationsForClientContractLine(
-        clientContractLine.client_contract_line_id,
-      );
 
     const resolvedBillingCycle =
       billingCycle ??
@@ -6763,6 +6832,14 @@ export class BillingEngine {
     if (!timingResolution) {
       return;
     }
+
+    // A configuration the contract line service repair created counts only from
+    // its start date, judged by the service period these charges cover.
+    const clientServiceConfigs =
+      await clientConfigService.getConfigurationsForClientContractLine(
+        clientContractLine.client_contract_line_id,
+        { periodStart: timingResolution.servicePeriodStart },
+      );
 
     const servicePeriodStartExclusive =
       timingResolution.servicePeriodStartExclusive;
@@ -7565,7 +7642,7 @@ export class BillingEngine {
       });
     }
 
-    const planServices = await planServicesQuery.select(
+    const planServices = this.billedConfigurationRows(await planServicesQuery.select(
       "sc.service_id",
       "sc.service_name",
       this.knex.raw(
@@ -7581,7 +7658,8 @@ export class BillingEngine {
       "sp.is_retired as price_retired",
       "sp.price_id as price_id",
       "sp.effective_date as price_effective_date",
-    );
+      "clsc.repair_effective_from",
+    ), timingResolution.servicePeriodStart);
 
     if (planServices.length === 0) {
       return;

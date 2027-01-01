@@ -22,7 +22,10 @@ export function configuredScenarioServiceIds(line: ScenarioLine): Set<string> {
   return new Set(
     line.services
       .filter((service) =>
-        service.item_kind !== "product" && !service.usage_membership_fallback && !service.bucket_membership_only,
+        service.item_kind !== "product"
+        && !service.usage_membership_fallback
+        && !service.hourly_membership_fallback
+        && !service.bucket_membership_only,
       )
       .map((service) => service.service_id),
   );

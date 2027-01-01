@@ -163,6 +163,7 @@ export default defineConfig({
     'billingClients/hourBlockService': 'billingClients/hourBlockService.ts',
     'billingClients/billingMutationLock': 'billingClients/billingMutationLock.ts',
     'billingClients/contractLineServiceConfigPolicy': 'billingClients/contractLineServiceConfigPolicy.ts',
+    'billingClients/repairCutover': 'billingClients/repairCutover.ts',
     'billingClients/ensureContractLineServiceConfiguration': 'billingClients/ensureContractLineServiceConfiguration.ts',
     'billingClients/bucketUsageService': 'billingClients/bucketUsageService.ts',
     'billingClients/bucketUsageErrors': 'billingClients/bucketUsageErrors.ts',

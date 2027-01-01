@@ -17,6 +17,7 @@
     "./billingClients/contractCadenceServicePeriods": "./dist/billingClients/contractCadenceServicePeriods.js",
     "./billingClients/billingMutationLock": "./dist/billingClients/billingMutationLock.js",
     "./billingClients/contractLineServiceConfigPolicy": "./dist/billingClients/contractLineServiceConfigPolicy.js",
+    "./billingClients/repairCutover": "./dist/billingClients/repairCutover.js",
     "./billingClients/ensureContractLineServiceConfiguration": "./dist/billingClients/ensureContractLineServiceConfiguration.js",
     "./billingClients/quoteDiscountAllocation": "./dist/billingClients/quoteDiscountAllocation.js",
     "./billingClients/quoteConversionDiscounts": "./dist/billingClients/quoteConversionDiscounts.js",

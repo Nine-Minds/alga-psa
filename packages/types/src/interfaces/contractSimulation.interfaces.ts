@@ -130,6 +130,12 @@ export interface ScenarioLineService {
   usage_catalog_prices?: ScenarioLineService['hourly_catalog_prices'];
   /** A synthesized live Usage member without a typed Usage configuration. */
   usage_membership_fallback?: boolean;
+  /**
+   * A synthesized live Hourly member with no Hourly configuration. Billing
+   * bills it from membership and no catch-all pool covers it until a
+   * configuration exists.
+   */
+  hourly_membership_fallback?: boolean;
   /** Legacy Bucket member whose allowance and coverage live entirely on the line pools. */
   bucket_membership_only?: boolean;
   service_quantity?: number | null;
@@ -300,6 +306,18 @@ export interface ScenarioLine {
   /** Line-owned pools; see ScenarioPool. */
   /** On legacy Bucket lines, a defined list is the complete pool inventory. */
   pools?: ScenarioPool[];
+  /**
+   * The line as billing saw it before each contract line service repair started,
+   * by ascending repair start day (`YYYY-MM-DD`). A billing period that starts
+   * before a repair's start day is simulated on the first view whose `before`
+   * is later than it; choose through `selectRepairView` in
+   * `@alga-psa/shared/billingClients/repairCutover`, never by comparing dates.
+   * Absent when no repaired configuration exists.
+   */
+  repair_views?: Array<{
+    before: string;
+    view: { services: ScenarioLineService[]; pools?: ScenarioPool[] };
+  }>;
 }
 
 export interface ScenarioPricingSchedule {

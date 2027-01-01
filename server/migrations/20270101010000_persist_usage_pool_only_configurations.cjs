@@ -9,6 +9,8 @@ exports.up = async function up(knex) {
     await knex.raw('ALTER TABLE ?? ADD COLUMN IF NOT EXISTS usage_pool_only boolean NOT NULL DEFAULT false', [table]);
   }
 
+  await knex.raw('ALTER TABLE contract_line_service_configuration ADD COLUMN IF NOT EXISTS repair_effective_from date');
+
   let repaired = 0;
   let repairedPoolUsage = 0;
   let hourlyWithoutCurrentPrice = 0;
@@ -27,8 +29,8 @@ exports.up = async function up(knex) {
   console.log(`Contract line service configuration forward repair: ${repaired} repaired (${repairedPoolUsage} pool-only Usage), ${hourlyWithoutCurrentPrice} repaired hourly memberships without a current catalog rate, ${existingUsageWithPool} existing additive Usage configurations overlapping pools retained, unresolved by reason ${JSON.stringify(unresolved)}`);
 };
 
-async function repairPoolMemberships(knex, tenant) {
-  const metrics = await repairTenant(knex, tenant, { repairPoolUsage: true });
+async function repairPoolMemberships(knex, tenant, { today } = {}) {
+  const metrics = await repairTenant(knex, tenant, { repairPoolUsage: true, today });
   const db = tenantDb(knex, tenant);
   const query = db.table('contract_line_service_configuration as cfg');
   db.tenantJoin(query, 'contract_line_buckets as pool', 'cfg.contract_line_id', 'pool.contract_line_id');

@@ -119,6 +119,7 @@ const ContractLineCard: React.FC<{
   onStartLegacyTransition,
 }) => {
   const { t } = useTranslation('msp/contracts');
+  const { formatDate } = useFormatters();
   // The server resolves every Fixed line's amount with the shared valuation —
   // the rate the engine would bill this period, including an active pricing
   // schedule — so a line header can never disagree with the contract's monthly
@@ -210,7 +211,20 @@ const ContractLineCard: React.FC<{
                 key={service.service_id}
                 className="flex items-center justify-between bg-card rounded border border-[rgb(var(--color-border-100))] px-card-x py-list-row"
               >
-                <span className="text-sm text-[rgb(var(--color-text-700))]">{service.service_name}</span>
+                <span className="text-sm text-[rgb(var(--color-text-700))]">
+                  {service.service_name}
+                  {service.repair_effective_from && (
+                    <span
+                      className="block text-xs text-muted-foreground"
+                      data-testid={`repair-starts-${service.service_id}`}
+                    >
+                      {t('contractLines.services.repairStartsFrom', {
+                        defaultValue: 'Charged from the first billing period that starts on or after {{date}}. Earlier work is not charged.',
+                        date: formatDate(service.repair_effective_from),
+                      })}
+                    </span>
+                  )}
+                </span>
                 <div className="flex items-center gap-toolbar text-sm text-muted-foreground flex-wrap justify-end">
                   {/* The quantity source is named per billing intent: a
                       unit-priced fixed member is a recurring seat count billed

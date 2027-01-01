@@ -50,18 +50,33 @@ import { resolveScenarioServiceRateDisplay } from "@ee/lib/billing/simulator/sce
 import { assumptionKey, setHourlyCustomRate, setUsageCustomRate, usageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
+import { loadContractLineServiceRoster } from "@alga-psa/billing/lib/billing/contractLineServiceRoster";
+import { isRepairInEffect } from "@alga-psa/shared/billingClients/repairCutover";
 import { fingerprintTenantTables } from "../utils/tableFingerprint";
 
 process.env.DB_PORT =
   process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;
 
-const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20270101010000_persist_usage_pool_only_configurations.cjs",
-) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> };
+type RepairOptions = { today?: string };
+const repairMigrations = {
+  forward: createRequire(import.meta.url)(
+    "../../../../../server/migrations/20270101010000_persist_usage_pool_only_configurations.cjs",
+  ) as { repairTenant(db: Knex, tenant: string, options?: RepairOptions): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> },
+  bucket: createRequire(import.meta.url)(
+    "../../../../../server/migrations/20270101020000_repair_legacy_bucket_memberships.cjs",
+  ) as { repairLiveTenant(db: Knex, tenant: string, options?: RepairOptions): Promise<{ repaired: number; skipped: number; unresolved: number }> },
+};
 
-const { repairLiveTenant: repairLegacyBucket } = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20270101020000_repair_legacy_bucket_memberships.cjs",
-) as { repairLiveTenant(db: Knex, tenant: string): Promise<{ repaired: number; skipped: number; unresolved: number }> };
+/**
+ * The fixtures bill January to April 2025. The repair takes effect from the
+ * first period that starts on or after the day it runs, so unless a test says
+ * otherwise the repair ran before those periods and applies to all of them.
+ */
+const REPAIR_BEFORE_HISTORY = "2025-01-01";
+const repairMemberships = (db: Knex, tenant: string, options: RepairOptions = {}) =>
+  repairMigrations.forward.repairTenant(db, tenant, { today: REPAIR_BEFORE_HISTORY, ...options });
+const repairLegacyBucket = (db: Knex, tenant: string, options: RepairOptions = {}) =>
+  repairMigrations.bucket.repairLiveTenant(db, tenant, { today: REPAIR_BEFORE_HISTORY, ...options });
 
 let authenticatedTenant = "";
 let authenticatedUser = "";
@@ -710,6 +725,262 @@ describe("Contract simulator – migrated-schema integration", () => {
       { type: "Usage", live: [600], simulated: [600], diagnostics: [] },
     ]));
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+  });
+
+  describe("repair start date", () => {
+    /**
+     * The repair takes effect from each contract's first billing period that
+     * starts on or after the day it ran. Service periods here run on the 15th
+     * and are invoiced one period later.
+     */
+    const periods = [
+      { start: "2025-01-15", end: "2025-02-15", windowStart: "2025-02-15T00:00:00Z", windowEnd: "2025-03-15T00:00:00Z" },
+      { start: "2025-02-15", end: "2025-03-15", windowStart: "2025-03-15T00:00:00Z", windowEnd: "2025-04-15T00:00:00Z" },
+    ] as const;
+    /** The repair ran between the two periods: the first is earlier, the second is not. */
+    const REPAIRED_ON = "2025-02-01";
+
+    const timingFor = (period: (typeof periods)[number]) => ({
+      duePosition: "arrears" as const, servicePeriodStart: period.start, servicePeriodEnd: period.end,
+      servicePeriodStartExclusive: period.start, servicePeriodEndExclusive: period.end, coverageRatio: 1,
+      servicePeriodRecordId: null,
+    });
+    const clientLineFor = (fixture: SimulatorFixture, lineKey: string, type: string, period: (typeof periods)[number]) => ({
+      client_contract_line_id: lineKey, contract_line_id: lineKey, client_contract_id: fixture.clientContractId,
+      client_id: context.clientId, contract_line_name: lineKey, contract_line_type: type,
+      currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: period.start, end_date: null,
+    });
+    const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + amount, 0);
+
+    /** What billing, the preview and the screens say about one period of one line. */
+    const measure = async (
+      fixture: SimulatorFixture,
+      lineKey: string,
+      type: "Fixed" | "Hourly",
+      assumptions: (periodIndex: number) => Record<string, { flat: number }>,
+    ) => {
+      const { db, tenantId: tenant, clientId } = context;
+      const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+      const snapshot = await snapshotContractToScenario(db, tenant, {
+        contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+      });
+      const line = snapshot.lines.find((entry) => entry.key === lineKey)!;
+      const roster = await loadContractLineServiceRoster(db, tenant, lineKey, type, "USD", periods[0].start);
+      return Promise.all(periods.map(async (period, index) => {
+        const billingPeriod = { tenant, startDate: period.start, endDate: period.end };
+        const live = await engine["calculateFamilyCharges"](type === "Fixed" ? "fixed" : "hourly", {
+          clientId, billingPeriod, line: clientLineFor(fixture, lineKey, type, period),
+          cycle: "monthly", timing: timingFor(period),
+        });
+        // Pool charges are part of the live bill of a line that carries a pool.
+        const pool = type === "Hourly"
+          ? await engine["calculateFamilyCharges"]("bucket", {
+            clientId, billingPeriod, line: clientLineFor(fixture, lineKey, type, period),
+            cycle: "monthly", timing: timingFor(period),
+          })
+          : [];
+        const scenario = { ...snapshot, lines: [line], assumptions: { ...snapshot.assumptions, ...assumptions(index) } };
+        scenario.horizon = { start_date: `${period.start}T00:00:00Z`, period_count: 2 };
+        // Arrears bill a service period on the next invoice, the second of two.
+        const simulated = await simulateContractScenario(db, tenant, scenario);
+        // The screens: what the roster says is charged for this period.
+        const display = roster.flatMap((member) => member.configuration ? [{
+          serviceId: member.service.service_id,
+          charged: isRepairInEffect(member.configuration.repair_effective_from, period.start),
+          rate: member.effectiveHourlyRate,
+        }] : []);
+        return {
+          index,
+          live: sum([...live, ...pool].map((charge) => charge.total)),
+          liveHourlyHours: sum(live.map((charge) => ("duration" in charge ? Number(charge.duration) : 0))),
+          simulated: sum((simulated.periods[1]?.lines ?? []).map((charge) => charge.net_amount)),
+          display,
+        };
+      }));
+    };
+
+    const generate = async (fixture: SimulatorFixture, lineKey: string, type: "Fixed" | "Hourly", period: (typeof periods)[number]) => {
+      const invoice = await generateInvoiceForNormalizedSelectionInputs({
+        user: { user_id: context.userId, user_type: "internal", tenant: context.tenantId } as never,
+        tenant: context.tenantId,
+        knex: context.db,
+        normalizedSelectorInputs: [
+          buildContractCadenceDueSelectionInput({
+            clientId: context.clientId, contractId: fixture.contractId, contractLineId: lineKey,
+            windowStart: period.windowStart, windowEnd: period.windowEnd,
+          }),
+        ],
+      });
+      if (!invoice) return 0;
+      const charges = await context.db("invoice_charges")
+        .where({ tenant: context.tenantId, invoice_id: invoice.invoice_id }).whereNot({ is_discount: true })
+        .select("net_amount");
+      return sum(charges.map((charge) => Number(charge.net_amount)));
+    };
+
+    const persistPeriods = async (lineKey: string, family: "fixed" | "hourly") => {
+      await insertSupportedRows(context.db, "recurring_service_periods", periods.map((period) => ({
+        tenant: context.tenantId, record_id: uuidv4(), schedule_key: `start-date:${lineKey}`,
+        period_key: `${period.start}:${period.end}`, revision: 1, obligation_id: lineKey,
+        charge_family: family, cadence_owner: "contract", due_position: "arrears", lifecycle_state: "generated",
+        service_period_start: period.start, service_period_end: period.end,
+        invoice_window_start: period.windowStart.slice(0, 10), invoice_window_end: period.windowEnd.slice(0, 10),
+        provenance_kind: "generated", source_rule_version: "start-date-v1", reason_code: "initial_materialization",
+        source_run_key: "start-date", created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      })));
+    };
+
+    it("keeps the open hourly bill at $50 before the start date and bills the corrected $130 from it", async () => {
+      const { db, tenantId: tenant } = context;
+      const fixture = await seedSimulatorFixture(context, false);
+      await repairMemberships(db, tenant);
+      const line = fixture.lines.hourly;
+      const configured = fixture.services.hourly;
+      const orphan = await createPricedService(context, "Current hourly service", "hourly", 8000, undefined);
+      await db("contract_lines").where({ tenant, contract_line_id: line }).update({ cadence_owner: "contract" });
+      await db("contract_line_services").insert({ tenant, contract_line_id: line, service_id: orphan });
+      await seedHistoricalActivity(context, fixture);
+      // One hour of the unconfigured service in each period. The configured
+      // service has one hour in the first and two in the second.
+      const template = await db("time_entries").where({ tenant, contract_line_id: line, work_date: "2025-01-20" }).first();
+      await insertSupportedRows(db, "time_entries", ["2025-01-20", "2025-02-20"].map((date) => ({
+        ...template, entry_id: uuidv4(), service_id: orphan, work_date: date, entry_date: date,
+        start_time: `${date}T13:00:00Z`, end_time: `${date}T14:00:00Z`, billable_duration: 60,
+      })));
+      await persistPeriods(line, "hourly");
+      // Period two has two hours of the configured service.
+      const assumptions = (periodIndex: number) => ({
+        [assumptionKey(line, configured)]: { flat: periodIndex === 0 ? 1 : 2 },
+        [assumptionKey(line, orphan)]: { flat: 1 },
+      });
+      const measureAll = async () => {
+        const [first, second] = await measure(fixture, line, "Hourly", assumptions);
+        return { first, second };
+      };
+
+      // Before repair: the unconfigured service is skipped everywhere.
+      const before = await measureAll();
+      expect([before.first.live, before.first.simulated]).toEqual([5000, 5000]);
+      expect(before.second.live).toBe(before.second.simulated);
+
+      // Repair between the periods. The open period keeps $50; the next
+      // period is billed on the corrected roster.
+      await repairMemberships(db, tenant, { today: REPAIRED_ON });
+      const after = await measureAll();
+      expect([after.first.live, after.first.simulated]).toEqual([5000, 5000]);
+      expect(after.second.live).toBe(after.second.simulated);
+      expect(after.second.live).toBe(before.second.live + 8000);
+      // The screens show the repaired service as charged from the same day.
+      expect(after.first.display.find((entry) => entry.serviceId === orphan)).toMatchObject({ charged: false, rate: 8000 });
+      expect(after.second.display.find((entry) => entry.serviceId === orphan)).toMatchObject({ charged: true, rate: 8000 });
+      // A member that was never repaired is charged in every period.
+      expect(after.first.display.find((entry) => entry.serviceId === configured)).toMatchObject({ charged: true });
+
+      // Generation agrees with both. The skipped hour stays unbilled, not hidden.
+      expect(await generate(fixture, line, "Hourly", periods[0])).toBe(5000);
+      const skipped = await db("time_entries").where({ tenant, service_id: orphan, work_date: "2025-01-20" }).first();
+      expect(skipped).toMatchObject({ invoiced: false, billable_duration: 60 });
+      expect(await generate(fixture, line, "Hourly", periods[1])).toBe(after.second.live);
+
+      // A rerun repairs nothing and moves nothing.
+      expect(await repairMemberships(db, tenant, { today: "2025-03-01" })).toMatchObject({ repaired: 0 });
+      expect(await db("contract_line_service_configuration").where({ tenant, contract_line_id: line, service_id: orphan })
+        .select(db.raw("to_char(repair_effective_from, 'YYYY-MM-DD') as repair_effective_from")))
+        .toEqual([{ repair_effective_from: REPAIRED_ON }]);
+      // The January hour the old behaviour skipped is still visible as unbilled.
+      expect(await db("time_entries").where({ tenant, service_id: orphan, work_date: "2025-01-20" }).first())
+        .toMatchObject({ invoiced: false });
+    }, 180_000);
+
+    it("charges no new $100 fixed fee for an earlier period and charges it from the start date", async () => {
+      const { db, tenantId: tenant } = context;
+      const fixture = await seedSimulatorFixture(context, false);
+      await repairMemberships(db, tenant);
+      const line = fixture.lines.fixed;
+      await db("contract_lines").where({ tenant, contract_line_id: line }).update({ cadence_owner: "contract" });
+      const configs = await db("contract_line_service_configuration").where({ tenant, contract_line_id: line }).pluck<string[]>("config_id");
+      for (const table of ["contract_line_service_rate_tiers", "contract_line_service_fixed_config", "contract_line_service_configuration"]) {
+        await db(table).where({ tenant }).whereIn("config_id", configs).delete();
+      }
+      await persistPeriods(line, "fixed");
+
+      const before = await measure(fixture, line, "Fixed", () => ({}));
+      expect(before.map((period) => [period.live, period.simulated])).toEqual([[0, 0], [0, 0]]);
+
+      await repairMemberships(db, tenant, { today: REPAIRED_ON });
+      const after = await measure(fixture, line, "Fixed", () => ({}));
+      expect(after.map((period) => [period.live, period.simulated])).toEqual([[0, 0], [10000, 10000]]);
+      expect(after.map((period) => period.display[0]?.charged)).toEqual([false, true]);
+
+      // The earlier period refuses exactly as it did before the repair: no $100
+      // fee, and no invoice. From the start date the fee bills.
+      const billedBefore = await db("invoice_charges").where({ tenant }).count({ count: "*" }).first();
+      await expect(generate(fixture, line, "Fixed", periods[0])).rejects.toMatchObject({ code: "FIXED_LINE_NO_SERVICES" });
+      expect(await db("invoice_charges").where({ tenant }).count({ count: "*" }).first()).toEqual(billedBefore);
+      expect(await generate(fixture, line, "Fixed", periods[1])).toBe(10000);
+      expect(await repairMemberships(db, tenant, { today: "2025-03-01" })).toMatchObject({ repaired: 0 });
+    }, 180_000);
+
+    it("simulates a catch-all pool on a line without Hourly configurations as billing does, before and after repair", async () => {
+      const { db, tenantId: tenant, clientId } = context;
+      const fixture = await seedSimulatorFixture(context, false);
+      await repairMemberships(db, tenant);
+      const line = fixture.lines.hourly;
+      const service = fixture.services.hourly;
+      await db("contract_lines").where({ tenant, contract_line_id: line }).update({ cadence_owner: "contract" });
+      for (const table of ["contract_line_service_hourly_configs", "contract_line_service_hourly_config"]) {
+        await db(table).where({ tenant, config_id: fixture.configs.hourly }).delete();
+      }
+      await db("contract_line_service_configuration").where({ tenant, config_id: fixture.configs.hourly }).delete();
+      // One included hour a period, billed at $10 an hour beyond it.
+      await db("contract_line_buckets").insert({
+        tenant, bucket_id: uuidv4(), contract_line_id: line, bucket_name: "Included support",
+        total_minutes: 60, overage_rate: 1000, allow_rollover: false, billing_period: "monthly", covers_all_services: true,
+      });
+      const pool = await db("contract_line_buckets").where({ tenant, contract_line_id: line }).first();
+      await seedHistoricalActivity(context, fixture);
+      await persistPeriods(line, "hourly");
+      const assumptions = (periodIndex: number) => ({ [assumptionKey(line, service)]: { flat: periodIndex === 0 ? 1 : 2 } });
+      // What the ledger holds once the repair is in effect: billing writes it
+      // when the time is recorded, so only the second period has a draw.
+      const ledger = async () => sum((await db("bucket_usage").where({ tenant, bucket_id: pool.bucket_id }))
+        .map((row) => Number(row.minutes_used)));
+      const measureBoth = async () => {
+        const [first, second] = await measure(fixture, line, "Hourly", assumptions);
+        return { first, second };
+      };
+
+      // Before repair no pool covers the member, in billing or the simulation.
+      const before = await measureBoth();
+      expect(before.first).toMatchObject({ live: 5000, simulated: 5000, liveHourlyHours: 1 });
+      expect(before.second).toMatchObject({ live: 10000, simulated: 10000, liveHourlyHours: 2 });
+      expect(await ledger()).toBe(0);
+
+      // Repair between the periods. The ledger gets the second period's draw.
+      expect(await repairMemberships(db, tenant, { today: REPAIRED_ON })).toMatchObject({ repaired: 1 });
+      await insertSupportedRows(db, "bucket_usage", [{
+        tenant, usage_id: uuidv4(), bucket_id: pool.bucket_id, client_id: clientId, contract_line_id: line,
+        period_start: "2025-02-15", period_end: "2025-03-14",
+        minutes_used: 120, overage_minutes: 60, rolled_over_minutes: 0, hours_used: 2, overage_hours: 1,
+      }]);
+      const after = await measureBoth();
+      // First period: unchanged, and still hourly. Second: the pool's overage
+      // replaces the hourly charge for the same two hours.
+      expect(after.first).toMatchObject({ live: 5000, simulated: 5000, liveHourlyHours: 1 });
+      expect(after.second).toMatchObject({ live: 1000, simulated: 1000, liveHourlyHours: 0 });
+      // Every recorded hour is in the ledger or on the hourly charge, never neither.
+      expect(after.first.liveHourlyHours * 60 + 0).toBe(60);
+      expect(after.second.liveHourlyHours * 60 + await ledger()).toBe(120);
+      // The screens show the repaired member as covered by the pool from the second period only.
+      expect(after.first.display.find((entry) => entry.serviceId === service)).toMatchObject({ charged: false, rate: 5000 });
+      expect(after.second.display.find((entry) => entry.serviceId === service)).toMatchObject({ charged: true, rate: 5000 });
+
+      // A rerun repairs nothing and changes neither period.
+      expect(await repairMemberships(db, tenant, { today: "2025-03-01" })).toMatchObject({ repaired: 0 });
+      const rerun = await measureBoth();
+      expect([rerun.first.live, rerun.first.simulated, rerun.second.live, rerun.second.simulated]).toEqual([5000, 5000, 1000, 1000]);
+      expect(await ledger()).toBe(120);
+    }, 180_000);
   });
 
   it.each([false, true])("prices historical Usage before and after repair (Bucket-only member: %s)", async (withBucket) => {

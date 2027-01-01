@@ -1,3 +1,4 @@
+import { inEffectBefore, repairBoundaries } from "@alga-psa/shared/billingClients/repairCutover";
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
 import { loadPublishedCatalogRates, priceBookCreatedCatalogItemIds, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
 import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
@@ -589,7 +590,7 @@ export async function snapshotContractToScenario(
             poolMembersByBucket,
             toScenarioPrepaidBlock(prepaidBlockByLine.get(lineRow.contract_line_id)),
           )
-        : buildScenarioLine(
+        : buildScenarioLineWithRepairViews(
             lineRow,
             contract,
             configsByLine.get(lineRow.contract_line_id) ?? [],
@@ -605,7 +606,8 @@ export async function snapshotContractToScenario(
   );
   if (!isTemplate) {
     for (const line of lines) {
-      for (const service of line.services) {
+      const viewServices = (line.repair_views ?? []).flatMap((entry) => entry.view.services);
+      for (const service of new Set([...line.services, ...viewServices])) {
         const history = historyByService.get(service.service_id) ?? [];
         if (service.configuration.configuration_type === "Hourly") {
           service.hourly_catalog_prices = history;
@@ -770,6 +772,59 @@ async function snapshotUsagePricing(knex: Knex, tenant: string, lines: ScenarioL
       },
     });
   }
+}
+
+/**
+ * A repaired configuration bills only from its start day. The line as billing
+ * saw it before each start day is built from the configurations in effect then,
+ * by the same builder, so an earlier period simulates exactly as it billed.
+ */
+async function buildScenarioLineWithRepairViews(
+  lineRow: ContractLineRow,
+  contract: ContractRow,
+  configs: ClientContractServiceConfigDetails[],
+  ...rest: [
+    catalogByServiceId: Map<string, CatalogRateRow>,
+    contractLineServiceByKey: Map<string, ContractLineServiceRow>,
+    db: ReturnType<typeof tenantDb>,
+    tenant: string,
+    poolRowsByLine: Map<string, PoolRow[]>,
+    poolMembersByBucket: Map<string, Array<{ service_id: string; burn_multiplier: number }>>,
+    prepaidBlock: ScenarioPrepaidBlockConfig | null,
+  ]
+): Promise<ScenarioLine> {
+  const line = await buildScenarioLine(lineRow, contract, configs, ...rest);
+  const anchored = configs.map((config) => ({
+    config,
+    repair_effective_from: config.baseConfig.repair_effective_from ?? null,
+  }));
+  const boundaries = repairBoundaries(anchored);
+  if (boundaries.length === 0) return line;
+
+  const mainByConfiguration = new Map(
+    line.services.flatMap((service) => service.configuration_id ? [[service.configuration_id, service] as const] : []),
+  );
+  const repair_views: NonNullable<ScenarioLine["repair_views"]> = [];
+  for (const before of boundaries) {
+    const earlier = await buildScenarioLine(
+      lineRow,
+      contract,
+      inEffectBefore(anchored, before).map(({ config }) => config),
+      ...rest,
+    );
+    repair_views.push({
+      before,
+      view: {
+        // Unchanged configurations are the same objects as on the line, so
+        // every later decoration of the line reaches the views too.
+        services: earlier.services.map((service) =>
+          (service.configuration_id && mainByConfiguration.get(service.configuration_id)) || service,
+        ),
+        ...(earlier.pools ? { pools: earlier.pools } : {}),
+      },
+    });
+  }
+  return { ...line, repair_views };
 }
 
 async function buildScenarioLine(
@@ -937,7 +992,9 @@ async function buildScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
-      ...(contractLineType === "Usage" ? { usage_membership_fallback: true } : {}),
+      ...(contractLineType === "Usage"
+        ? { usage_membership_fallback: true }
+        : { hourly_membership_fallback: true }),
       configuration: contractLineType === "Usage" ? {
         configuration_type: "Usage",
         unit_of_measure: catalog.unit_of_measure || resolveUnitOfMeasure({ fallback: "C62" }).label,

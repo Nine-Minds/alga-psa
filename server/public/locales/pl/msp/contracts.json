@@ -719,7 +719,8 @@
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
       "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
-      "upcomingRate": "{{rate}} od {{date}}"
+      "upcomingRate": "{{rate}} od {{date}}",
+      "repairStartsFrom": "Naliczane od pierwszego okresu rozliczeniowego, który zaczyna się {{date}} lub później. Wcześniejsza praca nie jest naliczana."
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {

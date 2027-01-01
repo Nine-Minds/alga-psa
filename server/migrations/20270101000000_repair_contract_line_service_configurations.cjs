@@ -16,6 +16,9 @@ exports.up = async function up(knex) {
     await knex.raw('ALTER TABLE ?? ADD COLUMN IF NOT EXISTS hourly_rate_explicit_zero boolean NOT NULL DEFAULT false', [table]);
   }
   await knex.raw('ALTER TABLE contract_line_service_hourly_configs ALTER COLUMN hourly_rate DROP NOT NULL');
+  // The day the repair ran, on each row it creates. Billing, the simulator and
+  // the screens read it only through shared/billingClients/repairCutover.
+  await knex.raw('ALTER TABLE contract_line_service_configuration ADD COLUMN IF NOT EXISTS repair_effective_from date');
 
   let repaired = 0;
   let skippedPoolUsage = 0;
@@ -35,7 +38,10 @@ exports.up = async function up(knex) {
   console.log(`Contract line service configuration repair: ${repaired} repaired, ${hourlyWithoutCurrentPrice} repaired hourly memberships without a current catalog rate, ${skippedPoolUsage} Usage memberships skipped for pool coverage, unresolved by reason ${JSON.stringify(unresolved)}`);
 };
 
-async function repairTenant(knex, tenant, { repairPoolUsage = false } = {}) {
+// `today` fixes the marker for tests. A rerun finds no missing rows, so it never
+// inserts a row and never moves a marker already written.
+async function repairTenant(knex, tenant, { repairPoolUsage = false, today } = {}) {
+  const repairedOn = today ?? (await knex.raw('select current_date::text as day')).rows[0].day;
   let repaired = 0;
   let skippedPoolUsage = 0;
   let repairedPoolUsage = 0;
@@ -137,6 +143,7 @@ async function repairTenant(knex, tenant, { repairPoolUsage = false } = {}) {
         await db.table('contract_line_service_configuration').insert({
           tenant, config_id, contract_line_id: row.contract_line_id, service_id: row.service_id,
           configuration_type: type,
+          repair_effective_from: repairedOn,
           ...(poolOnly ? { usage_pool_only: true } : {}),
         });
         if (type === 'Hourly') {

@@ -719,7 +719,8 @@
       "recurringUnits": "Wiederkehrende Plätze/Einheiten",
       "semanticsEffectiveFrom": "Preis- und Messänderungen des Dienstes wirksam ab",
       "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen.",
-      "upcomingRate": "{{rate}} gilt ab {{date}}"
+      "upcomingRate": "{{rate}} gilt ab {{date}}",
+      "repairStartsFrom": "Wird ab der ersten Abrechnungsperiode berechnet, die am oder nach dem {{date}} beginnt. Frühere Leistungen werden nicht berechnet."
     },
     "title": "Vertragslinien",
     "rateProvenance": {

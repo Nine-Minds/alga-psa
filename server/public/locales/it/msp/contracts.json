@@ -719,7 +719,8 @@
       "recurringUnits": "Postazioni/unità ricorrenti",
       "semanticsEffectiveFrom": "Modifiche a prezzi e misurazione del servizio con effetto dal",
       "prospectiveSemanticsHelp": "Le modifiche si applicano al confine del periodo di servizio; quantità, misurazione e prezzi precedenti restano invariati. Cambiando la data si ricaricano le impostazioni applicabili da rivedere.",
-      "upcomingRate": "{{rate}} a partire dal {{date}}"
+      "upcomingRate": "{{rate}} a partire dal {{date}}",
+      "repairStartsFrom": "Addebitato dal primo periodo di fatturazione che inizia il {{date}} o dopo. Il lavoro precedente non viene addebitato."
     },
     "title": "Linee contrattuali",
     "rateProvenance": {
