@@ -1116,12 +1116,29 @@ export default function WorkflowScheduleDialog({
       onClose={onClose}
       title={mode === 'edit'
         ? t('schedules.dialog.title.edit', { defaultValue: 'Edit schedule' })
-        : t('schedules.dialog.title.create', { defaultValue: 'Create schedule' })}
+        : t('schedules.dialog.title.create', { defaultValue: 'New schedule' })}
       width="sections"
       footer={footer}
     >
       <DialogContent>
-        <Form id="workflow-schedule-dialog-form" onSubmit={() => void handleSave()}>
+        <Form error={submitError && (
+              <>
+                {submitError}
+                {serverIssues.length > 0 && (
+                  <>
+                    <div className="space-y-fact text-xs">
+                      {serverIssues.map((issue, index) => (
+                        <div key={`${issue.path ?? 'payload'}-${index}`}>
+                          {(issue.path ?? t('schedules.dialog.payload.rootKey', { defaultValue: 'payload' }))}: {issue.message ?? t('schedules.dialog.validation.invalidValue', {
+                            defaultValue: 'Invalid value',
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )} id="workflow-schedule-dialog-form" onSubmit={() => void handleSave()}>
         <DialogHeader>
           <DialogDescription>
             {t('schedules.dialog.description', {
@@ -1577,24 +1594,6 @@ export default function WorkflowScheduleDialog({
 
             </FormField>
 
-            {submitError && (
-              <Alert variant="destructive">
-                <AlertTitle>{submitError}</AlertTitle>
-                {serverIssues.length > 0 && (
-                  <AlertDescription>
-                    <div className="space-y-fact text-xs">
-                      {serverIssues.map((issue, index) => (
-                        <div key={`${issue.path ?? 'payload'}-${index}`}>
-                          {(issue.path ?? t('schedules.dialog.payload.rootKey', { defaultValue: 'payload' }))}: {issue.message ?? t('schedules.dialog.validation.invalidValue', {
-                            defaultValue: 'Invalid value',
-                          })}
-                        </div>
-                      ))}
-                    </div>
-                  </AlertDescription>
-                )}
-              </Alert>
-            )}
           </div>
         )}
 

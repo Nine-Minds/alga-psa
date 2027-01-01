@@ -3225,7 +3225,7 @@
     "dialog": {
       "title": {
         "edit": "Editar agendamento",
-        "create": "Criar cronograma"
+        "create": "Novo horário"
       },
       "description": "Configure dados de tempo e carga estática para um agendamento de fluxo de trabalho.",
       "states": {
@@ -3477,7 +3477,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Criar novo fluxo de trabalho",
+      "dialogTitle": "Novo fluxo de trabalho",
       "fields": {
         "name": "Nome do fluxo de trabalho",
         "namePlaceholder": "por exemplo, enviar e-mail de boas-vindas",
@@ -4055,7 +4055,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Criar fluxo de trabalho a partir do ticket",
+    "title": "Novo fluxo de trabalho a partir do ticket",
     "description": "Cria um fluxo de trabalho em rascunho cujo primeiro passo cria um ticket como #{{number}}. Nada é publicado.",
     "cancel": "Cancelar",
     "creating": "Criando…",

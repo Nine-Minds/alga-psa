@@ -3347,7 +3347,7 @@
     "dialog": {
       "title": {
         "edit": "Zeitplan bearbeiten",
-        "create": "Zeitplan erstellen"
+        "create": "Neuer Zeitplan"
       },
       "description": "Konfigurieren Sie Zeit und statische Nutzdaten für einen Workflow-Zeitplan.",
       "states": {
@@ -3599,7 +3599,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Neuen Workflow erstellen",
+      "dialogTitle": "Neuer Workflow",
       "fields": {
         "name": "Workflow-Name",
         "namePlaceholder": "z. B. Begrüßungs-E-Mail senden",
@@ -4177,7 +4177,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Workflow aus Ticket erstellen",
+    "title": "Neuer Workflow aus Ticket",
     "description": "Erstellt einen Workflow-Entwurf, dessen erster Schritt ein Ticket wie #{{number}} anlegt. Es wird nichts veröffentlicht.",
     "cancel": "Abbrechen",
     "creating": "Wird erstellt…",

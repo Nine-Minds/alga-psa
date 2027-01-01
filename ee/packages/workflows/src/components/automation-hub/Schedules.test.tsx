@@ -702,7 +702,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     expect(await screen.findByLabelText('Run at')).toBeInTheDocument();
     tryInvalidSchedule('Workflow', 'Schedule name');
   });
@@ -711,7 +711,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     expect(await screen.findByLabelText('Run at')).toBeInTheDocument();
   });
 
@@ -719,7 +719,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Frequency')).toBeInTheDocument();
@@ -733,7 +733,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Run on')).toHaveValue('any');
@@ -761,7 +761,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Run on'), { target: { value: 'business' } });
 
@@ -792,7 +792,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Timezone')).toHaveValue('UTC');
@@ -803,7 +803,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: '__custom__' } });
     fireEvent.change(screen.getByLabelText('Custom timezone'), { target: { value: 'Pacific/Niue' } });
@@ -815,7 +815,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: '__browse_all__' } });
     fireEvent.change(screen.getByLabelText('Browse all time zones'), { target: { value: 'America/Chicago' } });
@@ -827,7 +827,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
@@ -859,7 +859,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
@@ -881,7 +881,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -894,7 +894,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -908,7 +908,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -927,7 +927,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -950,7 +950,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[2].workflow_id }
     });
@@ -970,7 +970,7 @@ describe('Schedules', () => {
     await renderSchedules();
 
     fireEvent.click(screen.getByText('New schedule'));
-    await screen.findByRole('dialog', { name: 'Create schedule' });
+    await screen.findByRole('dialog', { name: 'New schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type', { selector: 'select' }), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow', { selector: 'select' }), {
       target: { value: workflowFixtures[0].workflow_id }

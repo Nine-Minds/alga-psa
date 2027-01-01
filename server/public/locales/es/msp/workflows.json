@@ -3347,7 +3347,7 @@
     "dialog": {
       "title": {
         "edit": "Editar programación",
-        "create": "Crear programación"
+        "create": "Nuevo horario"
       },
       "description": "Configure el horario y los datos estáticos de carga útil para una programación de flujo de trabajo.",
       "states": {
@@ -3599,7 +3599,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Crear nuevo flujo de trabajo",
+      "dialogTitle": "Nuevo flujo de trabajo",
       "fields": {
         "name": "Nombre del flujo de trabajo",
         "namePlaceholder": "p. ej., Enviar correo de bienvenida",
@@ -4177,7 +4177,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Crear flujo de trabajo desde el ticket",
+    "title": "Nuevo flujo de trabajo desde ticket",
     "description": "Crea un flujo de trabajo en borrador cuyo primer paso crea un ticket como #{{number}}. No se publica nada.",
     "cancel": "Cancelar",
     "creating": "Creando…",

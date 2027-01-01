@@ -1911,7 +1911,14 @@ const SimulateDialog: React.FC<{
       }
     >
       <DialogContent>
-        <Form id="events-catalog-v2-4-form" onSubmit={() => { if (submitting || !eventType) return; void submit(); }}>
+        <Form error={submitError && (
+            <>
+
+                <div className="text-sm font-semibold mb-title">{t('automation.eventsCatalog.simulateDialog.errors.simulationTitle', { defaultValue: 'Simulation error' })}</div>
+                <div className="text-xs">{submitError}</div>
+
+            </>
+          )} id="events-catalog-v2-4-form" onSubmit={() => { if (submitting || !eventType) return; void submit(); }}>
           <FormRow>
             <FormField label={t('automation.eventsCatalog.simulateDialog.fields.correlationKey', { defaultValue: 'Correlation key (optional)' })}>
               <Input
@@ -1986,14 +1993,6 @@ const SimulateDialog: React.FC<{
             </Alert>
           )}
 
-          {submitError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <div className="text-sm font-semibold mb-title">{t('automation.eventsCatalog.simulateDialog.errors.simulationTitle', { defaultValue: 'Simulation error' })}</div>
-                <div className="text-xs">{submitError}</div>
-              </AlertDescription>
-            </Alert>
-          )}
 
           {result && (
             <Card className="p-tile">

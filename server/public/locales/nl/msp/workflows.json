@@ -3347,7 +3347,7 @@
     "dialog": {
       "title": {
         "edit": "Planning bewerken",
-        "create": "Planning maken"
+        "create": "Nieuw schema"
       },
       "description": "Configureer timing en statische payload-gegevens voor een workflowplanning.",
       "states": {
@@ -3599,7 +3599,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Nieuwe workflow maken",
+      "dialogTitle": "Nieuwe workflow",
       "fields": {
         "name": "Workflow-naam",
         "namePlaceholder": "bijv. Welkomst-e-mail verzenden",
@@ -4177,7 +4177,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Workflow maken van ticket",
+    "title": "Nieuwe workflow uit ticket",
     "description": "Maakt een conceptworkflow waarvan de eerste stap een ticket zoals #{{number}} aanmaakt. Er wordt niets gepubliceerd.",
     "cancel": "Annuleren",
     "creating": "Aanmaken…",

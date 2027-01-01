@@ -3347,7 +3347,7 @@
     "dialog": {
       "title": {
         "edit": "Modifier la planification",
-        "create": "Créer une planification"
+        "create": "Nouvel horaire"
       },
       "description": "Configurez le calendrier et les données statiques pour une planification de workflow.",
       "states": {
@@ -3599,7 +3599,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Créer un nouveau workflow",
+      "dialogTitle": "Nouveau workflow",
       "fields": {
         "name": "Nom du workflow",
         "namePlaceholder": "p. ex., Envoyer un e-mail de bienvenue",
@@ -4177,7 +4177,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Créer un workflow à partir du ticket",
+    "title": "Nouveau workflow à partir du ticket",
     "description": "Crée un workflow brouillon dont la première étape crée un ticket comme #{{number}}. Rien n’est publié.",
     "cancel": "Annuler",
     "creating": "Création…",

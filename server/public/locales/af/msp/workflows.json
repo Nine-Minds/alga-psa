@@ -3225,7 +3225,7 @@
     "dialog": {
       "title": {
         "edit": "Wysig skedule",
-        "create": "Skep skedule"
+        "create": "Nuwe skedule"
       },
       "description": "Stel die tydsberekening en statiese datalading vir ’n werkvloeiskedule op.",
       "states": {
@@ -3477,7 +3477,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Skep nuwe werkvloei",
+      "dialogTitle": "Nuwe werkvloei",
       "fields": {
         "name": "Werkvloeinaam",
         "namePlaceholder": "bv. Stuur verwelkomingsboodskap per e-pos",
@@ -4055,7 +4055,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Skep werkvloei uit ondersteuningskaartjie",
+    "title": "Nuwe werkvloei uit kaartjie",
     "description": "Skep ’n konsepwerkvloei waarvan die eerste stap ’n ondersteuningskaartjie soos #{{number}} skep. Niks word gepubliseer nie.",
     "cancel": "Kanselleer",
     "creating": "Skep tans…",

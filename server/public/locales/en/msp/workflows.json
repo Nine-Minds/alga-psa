@@ -3225,7 +3225,7 @@
     "dialog": {
       "title": {
         "edit": "Edit schedule",
-        "create": "Create schedule"
+        "create": "New schedule"
       },
       "description": "Configure timing and static payload data for a workflow schedule.",
       "states": {
@@ -3477,7 +3477,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Create new workflow",
+      "dialogTitle": "New workflow",
       "fields": {
         "name": "Workflow name",
         "namePlaceholder": "e.g., Send welcome email",
@@ -4055,7 +4055,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Create workflow from ticket",
+    "title": "New workflow from ticket",
     "description": "Creates a draft workflow whose first step creates a ticket like #{{number}}. Nothing is published.",
     "cancel": "Cancel",
     "creating": "Creating…",

@@ -3225,7 +3225,7 @@
     "dialog": {
       "title": {
         "edit": "Redigera schema",
-        "create": "Skapa schema"
+        "create": "Nytt schema"
       },
       "description": "Konfigurera tidpunkter och statiska nyttolastdata för ett arbetsflödesschema.",
       "states": {
@@ -3477,7 +3477,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Skapa nytt arbetsflöde",
+      "dialogTitle": "Nytt arbetsflöde",
       "fields": {
         "name": "Arbetsflödesnamn",
         "namePlaceholder": "t.ex. skicka välkomstmeddelande via e-post",
@@ -4055,7 +4055,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Skapa arbetsflöde från ärende",
+    "title": "Nytt arbetsflöde från ärende",
     "description": "Skapar ett arbetsflödesutkast vars första steg skapar ett ärende som #{{number}}. Inget publiceras.",
     "cancel": "Avbryt",
     "creating": "Skapar…",

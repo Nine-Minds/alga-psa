@@ -94,7 +94,7 @@ export default function CreateWorkflowDialog({
       id="create-workflow-dialog"
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create new workflow' })}
+      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'New workflow' })}
       draggable={false}
       footer={footer}
     >

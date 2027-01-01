@@ -3357,7 +3357,7 @@
     "dialog": {
       "title": {
         "edit": "Edytuj harmonogram",
-        "create": "Utwórz harmonogram"
+        "create": "Nowy harmonogram"
       },
       "description": "Skonfiguruj czas i statyczne dane ładunku dla harmonogramu workflow.",
       "states": {
@@ -3609,7 +3609,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Utwórz nowy workflow",
+      "dialogTitle": "Nowy workflow",
       "fields": {
         "name": "Nazwa workflow",
         "namePlaceholder": "np. Wyślij e-mail powitalny",
@@ -4187,7 +4187,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Utwórz workflow ze zgłoszenia",
+    "title": "Nowy workflow ze zgłoszenia",
     "description": "Tworzy szkic workflow, którego pierwszy krok tworzy zgłoszenie takie jak #{{number}}. Nic nie zostaje opublikowane.",
     "cancel": "Anuluj",
     "creating": "Tworzenie…",

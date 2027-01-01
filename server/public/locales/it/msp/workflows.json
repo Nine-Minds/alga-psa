@@ -3347,7 +3347,7 @@
     "dialog": {
       "title": {
         "edit": "Modifica pianificazione",
-        "create": "Crea pianificazione"
+        "create": "Nuova pianificazione"
       },
       "description": "Configura tempistica e dati statici del payload per una pianificazione di workflow.",
       "states": {
@@ -3599,7 +3599,7 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Crea nuovo workflow",
+      "dialogTitle": "Nuovo flusso di lavoro",
       "fields": {
         "name": "Nome workflow",
         "namePlaceholder": "ad es. Invia e-mail di benvenuto",
@@ -4177,7 +4177,7 @@
     }
   },
   "createFromTicket": {
-    "title": "Crea workflow dal ticket",
+    "title": "Nuovo flusso di lavoro da ticket",
     "description": "Crea un workflow in bozza il cui primo passaggio crea un ticket come #{{number}}. Non viene pubblicato nulla.",
     "cancel": "Annulla",
     "creating": "Creazione…",
