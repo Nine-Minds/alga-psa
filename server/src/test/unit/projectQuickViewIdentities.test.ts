@@ -79,14 +79,16 @@ describe('quick-view browser fixture identities', () => {
       .filter(row => row.role_id === fixture.identities[scenario].roleId).map(row => row.permission_id);
     try {
       const credentialInputs = hashPassword.mock.calls.map(([password]) => password);
-      expect(credentialInputs.length).toBe(4);
-      expect(new Set(credentialInputs).size).toBe(4);
+      expect(credentialInputs).toHaveLength(6);
+      expect(new Set(credentialInputs).size).toBe(credentialInputs.length);
       expect(credentialInputs.every(password => password.length >= 40)).toBe(true);
       expect(rows('users').slice(1).every(row => row.hashed_password !== existingUser.hashed_password)).toBe(true);
       expect(grants('authorized')).toEqual(['project:read', 'client:read', 'client:update', 'contact:read', 'ticket:read', 'ticket:create', 'user:read']);
       expect(grants('redacted')).toEqual(grants('authorized'));
       expect(grants('readonly')).toEqual(['project:read', 'client:read', 'contact:read']);
       expect(grants('noclient')).toEqual(['project:read']);
+      expect(grants('maskedProjectClient')).toEqual(['project:read', 'client:read']);
+      expect(grants('unrestricted')).toEqual(grants('readonly'));
       const execute = async () => {
         try {
           if (outcome === 'assertion failure') throw new Error('Fixture scenario failed');

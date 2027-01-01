@@ -38,7 +38,8 @@ describe('decision-aware project list projection', () => {
 
     const result = projectReadProjection(project, [field]);
 
-    expect(result?.assigned_to).toBe('u1');
+    expect(result?.project_id).toBe('p1');
+    expect(result).not.toHaveProperty('assigned_to');
     expect(result).not.toHaveProperty('assigned_user');
     expect(projectReadProjection(project, [])?.assigned_user).toEqual(project.assigned_user);
   });

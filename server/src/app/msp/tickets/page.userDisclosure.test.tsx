@@ -41,7 +41,10 @@ vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   getBoardIdentities: async () => [],
   getBoardListStats: async () => null,
 }));
-vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({ listTicketFilterLocations: async () => [] }));
+vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({
+  listTicketFilterLocations: async () => [],
+  listTicketFilterContactGroups: async () => [],
+}));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({ checkCurrentUserPermissions: async () => [] }));
 vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({ listListViews: async () => state.listViews }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ checkTagPermissions: async () => [], getAllTags: async () => [] }));

@@ -33,11 +33,11 @@ const auditRevision = process.env.PROJECT_SECURITY_REVISION;
 let db: Knex;
 const records = (table: string) => db(table).where({ tenant });
 
-// This is an opt-in owned-tenant replay rather than a CI skip: when no tenant
-// is supplied, do not register environment-specific browser cases at all.
-if (tenant) test.describe('Projects client quick view with real authorization and persistence', () => {
+test.describe('Projects client quick view with real authorization and persistence', () => {
+  test.skip(!tenant, 'Set PROJECT_SECURITY_TENANT to an isolated replay tenant');
   test.describe.configure({ mode: 'serial', timeout: 240_000 });
   test.beforeAll(async () => {
+    if (!tenant) throw new Error('Set PROJECT_SECURITY_TENANT before preparing replay fixtures');
     if (evidenceDir && !/^[a-f0-9]{40}$/.test(auditRevision ?? '')) {
       throw new Error('Set PROJECT_SECURITY_REVISION to the verified runtime Git SHA when collecting evidence');
     }
