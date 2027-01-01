@@ -215,6 +215,7 @@ export const createCommentSchema = z.object({
 
 type ResolvedTicketCandidate = {
   contact_group_id?: string | null;
+  inheritedContactGroupId?: string;
   location_id?: string | null;
   client_id?: string;
   board_id?: string;
@@ -1221,10 +1222,11 @@ export class TicketModel {
     // backdated ticket is a record of the past, so it never takes today's default.
     const recordsThePast = Boolean(input.historical)
       || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
+    const selectedContactGroupId = cleanedInput.contact_group_id;
     cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
       clientId: cleanedInput.client_id,
       boardId: cleanedInput.board_id,
-      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
+      contactGroupId: recordsThePast ? selectedContactGroupId ?? null : selectedContactGroupId,
     });
 
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
@@ -1315,7 +1317,8 @@ export class TicketModel {
       client_id: cleanedInput.client_id ?? undefined,
       board_id: cleanedInput.board_id ?? undefined,
       contact_name_id: cleanedInput.contact_id,
-      contact_group_id: cleanedInput.contact_group_id,
+      contact_group_id: selectedContactGroupId,
+      inheritedContactGroupId: selectedContactGroupId === undefined ? cleanedInput.contact_group_id ?? undefined : undefined,
       location_id: cleanedInput.location_id,
       billing_profile_id: resolvedBillingProfileId,
       assigned_to: assignedTo,

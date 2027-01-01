@@ -32,9 +32,17 @@ vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  getSession: async () => null,
   withAuth: (action: any) => (...args: any[]) => action(session.user, { tenant: dbRef.tenant }, ...args),
   withOptionalAuth: (action: any) => (...args: any[]) => action(session.user, { tenant: dbRef.tenant }, ...args),
 }));
+
+vi.mock('@alga-psa/users/actions', async (original) => ({
+  ...await original<typeof import('@alga-psa/users/actions')>(),
+  findUserByIdForApi: (await import('../../../../packages/users/src/actions/user-actions/findUserByIdForApi')).findUserByIdForApi,
+}));
+vi.mock('@alga-psa/user-composition/lib/avatarUtils', () => ({ getUserAvatarUrl: async () => null }));
+vi.mock('../../lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: async () => null }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => {
   const record = async (event: unknown) => { events.published.push(event); };
@@ -72,10 +80,14 @@ import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { removeAssetAssociation } from '@alga-psa/assets/actions/assetActions';
 import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
-import { addTicket, updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
+import { addTicket, createTicketFromAsset, updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
+import { NextRequest } from 'next/server';
+import { POST as postTicket } from '../../app/api/v1/tickets/route';
+import { POST as postTicketFromAsset } from '../../app/api/v1/tickets/from-asset/route';
 import { TicketService } from '../../lib/api/services/TicketService';
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
+import { createTestApiKey } from '../e2e/utils/apiTestHelpers';
 
 const HOOK_TIMEOUT = 240_000;
 
@@ -451,50 +463,105 @@ describe.each(Object.entries(writers))('ticket destination authorization through
   }, HOOK_TIMEOUT);
 });
 
-describe.each(['native create', 'REST create'] as const)('contact group client scope through %s', surface => {
-  function create(user: any, party: Party, title: string, groupId?: string) {
-    const data = {
-      title, client_id: party.clientId, board_id: fixture.boardId,
-      status_id: fixture.openStatusId, priority_id: fixture.priorityId,
-      ...(groupId ? { contact_group_id: groupId } : {}),
-    };
-    return run(user, async () => {
-      if (surface === 'native create') {
-        const form = new FormData();
-        for (const [key, value] of Object.entries(data)) form.set(key, value);
-        const result = await addTicket(form);
-        return result && 'ticket_id' in result ? 'success' : result;
-      }
-      await new TicketService().create(data, { tenant: tenant(), userId: user.user_id, user });
-      return 'success';
-    });
+describe('contact groups on creation with independent client scope', () => {
+  let defaultOfA: string;
+  let defaultOfB: string;
+  let apiKey: string;
+  const base = (party: Party, title: string) => ({
+    title, client_id: party.clientId, board_id: fixture.boardId,
+    status_id: fixture.openStatusId, priority_id: fixture.priorityId,
+  });
+
+  beforeAll(async () => {
+    defaultOfA = (await insertGroup(A, 'Default for A')).id;
+    defaultOfB = (await insertGroup(B, 'Default for B')).id;
+    await table('client_portal_visibility_groups').whereIn('group_id', [defaultOfA, defaultOfB])
+      .update({ is_client_default: true });
+    apiKey = (await createTestApiKey(db, clientRestricted.user_id, tenant())).api_key;
+  });
+
+  async function restCreate(data: Record<string, unknown>, fromAsset = false): Promise<Outcome> {
+    const route = fromAsset ? '/from-asset' : '';
+    const response = await (fromAsset ? postTicketFromAsset : postTicket)(
+      new NextRequest(`http://example.test/api/v1/tickets${route}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'x-tenant-id': tenant() },
+        body: JSON.stringify(data),
+      }),
+    );
+    return { ok: response.status === 201, status: response.status, message: await response.text() };
   }
 
-  it('rejects an explicitly supplied group outside independent client scope', async () => {
-    const [visible, hidden] = [await insertGroup(A, 'Visible group'), await insertGroup(B, 'Hidden group')];
-    const title = `Scoped create ${randomUUID()}`;
-    expect(await create(clientRestricted, B, `${title} without group`)).toMatchObject({ ok: true });
-    for (const groupId of [hidden.id, randomUUID()]) {
-      const denied = await create(clientRestricted, B, title, groupId);
-      expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/Permission denied/) });
-      if (surface === 'REST create') expect(denied.status).toBe(403);
+  describe.each(['native', 'REST'] as const)('%s create', surface => {
+    function create(party: Party, title: string, groupId?: string | null) {
+      const data = { ...base(party, title), ...(groupId === undefined ? {} : { contact_group_id: groupId }) };
+      if (surface === 'REST') return restCreate(data);
+      return run(clientRestricted, async () => {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(data)) form.set(key, value ?? 'none');
+        const result = await addTicket(form);
+        return result && 'ticket_id' in result ? 'success' : result;
+      });
     }
-    expect(await table('tickets').where({ title }).first()).toBeUndefined();
-    expect(await create(clientRestricted, A, title, visible.id)).toMatchObject({ ok: true });
-    expect(await table('tickets').where({ title }).first()).toMatchObject({ contact_group_id: visible.id });
-  }, HOOK_TIMEOUT);
 
-  it('reports an ownership mismatch when the group is in scope', async () => {
-    const group = await insertGroup(A, 'Wrong client group');
-    const title = `Wrong ownership ${randomUUID()}`;
-    const denied = await create(clientRestricted, B, title, group.id);
-    expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/contact group/i) });
-    if (surface === 'REST create') {
-      expect(denied.status).toBe(400);
-      expect(denied.message).toContain('contact_group_id');
-    }
-    expect(await table('tickets').where({ title }).first()).toBeUndefined();
-  }, HOOK_TIMEOUT);
+    it.each(['omitted', 'explicit null'] as const)('%s group follows the requested default behavior', async selection => {
+      const title = `Default create ${randomUUID()}`;
+      const omitted = selection === 'omitted';
+      const outcome = await create(B, title, omitted ? undefined : null);
+      expect(outcome.ok, outcome.message).toBe(true);
+      expect(await table('tickets').where({ title }).first()).toMatchObject({
+        client_id: B.clientId,
+        contact_group_id: omitted ? defaultOfB : null,
+      });
+    });
+
+    it('rejects explicit selection of the default outside client scope and an unknown group', async () => {
+      const title = `Scoped create ${randomUUID()}`;
+      for (const groupId of [defaultOfB, randomUUID()]) {
+        const denied = await create(B, title, groupId);
+        expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/Permission denied/) });
+        if (surface === 'REST') expect(denied.status).toBe(403);
+      }
+      expect(await table('tickets').where({ title }).first()).toBeUndefined();
+    });
+
+    it('uses the explicitly selected in-scope group instead of the default', async () => {
+      const group = await insertGroup(A, 'Visible group');
+      const title = `Selected group ${randomUUID()}`;
+      const outcome = await create(A, title, group.id);
+      expect(outcome.ok, outcome.message).toBe(true);
+      expect(await table('tickets').where({ title }).first()).toMatchObject({ contact_group_id: group.id });
+    });
+
+    it('reports an ownership mismatch when the selected group is in scope', async () => {
+      const title = `Wrong ownership ${randomUUID()}`;
+      const denied = await create(B, title, defaultOfA);
+      expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/contact group/i) });
+      if (surface === 'REST') {
+        expect(denied.status).toBe(400);
+        expect(denied.message).toContain('contact_group_id');
+      }
+      expect(await table('tickets').where({ title }).first()).toBeUndefined();
+    });
+
+    it('inherits the default and links the asset when creating from an asset', async () => {
+      const [asset] = await insertTestAssets(db, {
+        tenant: tenant(), asset_tag: randomUUID(), asset_type: 'workstation', client_id: B.clientId,
+        name: 'Contact group default device', status: 'active',
+      });
+      const title = `Asset group default ${randomUUID()}`;
+      const data = { ...base(B, title), description: '', asset_id: asset.asset_id };
+      const outcome = surface === 'REST' ? await restCreate(data, true) : await run(clientRestricted, async () => {
+        const result = await createTicketFromAsset(data);
+        return 'ticket_id' in result ? 'success' : result;
+      });
+      expect(outcome.ok, outcome.message).toBe(true);
+      const ticket = await table('tickets').where({ title }).first();
+      expect(ticket).toMatchObject({ contact_group_id: defaultOfB });
+      expect(await table('asset_associations').where({ asset_id: asset.asset_id }).first())
+        .toMatchObject({ entity_id: ticket.ticket_id, entity_type: 'ticket' });
+    });
+  });
 });
 
 /** Who may clear the linked-asset refusal: `removeAssetAssociation` for ticket staff without `asset:delete`. */

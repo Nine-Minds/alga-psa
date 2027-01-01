@@ -787,7 +787,10 @@ export async function authorizeResolvedTicketAssignment(input: {
   }
 }
 
-export type TicketCandidate = TicketProposedPlacement & Pick<Partial<ITicket>, 'entered_by'>;
+export type TicketCandidate = TicketProposedPlacement & Pick<Partial<ITicket>, 'entered_by'> & {
+  /** The model's client default when contact_group_id was omitted. A supplied ID or null takes precedence. */
+  inheritedContactGroupId?: string;
+};
 
 /** Judge the candidate before the caller inserts it in the same transaction. */
 export async function authorizeTicketRecordCandidate(input: {
@@ -802,7 +805,12 @@ export async function authorizeTicketRecordCandidate(input: {
 }): Promise<void> {
   const { trx, tenant, user, viaPrincipalUserId, candidate } = input;
   if (!trx.isTransaction) throw new Error('Ticket creation authorization requires a transaction');
-  const candidateRow = { ...candidate, entered_by: candidate.entered_by ?? user.user_id ?? undefined };
+  const { inheritedContactGroupId, ...requested } = candidate;
+  const candidateRow = {
+    ...requested,
+    contact_group_id: requested.contact_group_id === undefined ? inheritedContactGroupId : requested.contact_group_id,
+    entered_by: requested.entered_by ?? user.user_id ?? undefined,
+  };
   const contexts = await lockedTicketContexts(trx, tenant, user, viaPrincipalUserId);
   for (const entry of contexts) {
     if (input.requireCreatePermission
@@ -833,17 +841,17 @@ export async function authorizeTicketRecordCandidate(input: {
   }
   for (const reference of [...TICKET_CLIENT_RECORDS, CONTACT_GROUP_REFERENCE]) {
     const { field, table, message } = reference;
-    const id = candidate[field];
+    const id = candidateRow[field];
     if (!id) continue;
     const row = await tenantScopedTable(trx, tenant, table)
       .where({ ['idColumn' in reference ? reference.idColumn : field]: id }).forShare().first('client_id');
-    if (field === 'contact_group_id') {
+    if (field === 'contact_group_id' && requested.contact_group_id) {
       for (const entry of contexts) {
         const scope = await createClientScopeContext(trx, tenant, entry.user, entry.context.requestCache);
         await assertContactGroupClientInScope(scope, row?.client_id);
       }
     }
-    if (!row || (row.client_id ?? null) !== (candidate.client_id ?? null)) {
+    if (!row || (row.client_id ?? null) !== (candidateRow.client_id ?? null)) {
       throw new TicketDestinationOwnershipError(field, message);
     }
   }
