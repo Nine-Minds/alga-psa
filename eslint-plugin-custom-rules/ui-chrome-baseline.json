@@ -298,7 +298,6 @@
     "ui-page-spacing": 4
   },
   "ee/server/src/components/marketplace/ContractItemMarketplacePanel.tsx": {
-    "ui-native-date": 4,
     "ui-page-spacing": 17
   },
   "ee/server/src/components/marketplace/MarketplacePriceBookPreviewPanel.tsx": {
@@ -306,7 +305,6 @@
   },
   "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
     "ui-dialog-footer": 1,
-    "ui-native-date": 1,
     "ui-page-spacing": 1,
     "ui-settings-spacing": 1,
     "ui-table-column-fixed-width": 1
@@ -314,7 +312,6 @@
   "ee/server/src/components/marketplace/ProductMarketplacePanel.tsx": {
     "ui-create-button": 1,
     "ui-dialog-footer": 2,
-    "ui-native-date": 2,
     "ui-overlay-spacing": 1,
     "ui-page-spacing": 6
   },
@@ -697,7 +694,6 @@
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 14,
-    "ui-native-date": 1,
     "ui-raw-button": 10,
     "ui-raw-label": 8,
     "ui-record-spacing": 135,
@@ -898,8 +894,7 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/MaintenanceCompletionDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-native-date": 1
+    "ui-dialog-footer": 1
   },
   "packages/assets/src/components/QuickAddAsset.tsx": {
     "ui-dialog-footer": 1,
@@ -1252,7 +1247,6 @@
   "packages/billing/src/components/billing-dashboard/ManualInvoices.tsx": {
     "ui-create-button": 1,
     "ui-dialog-heading": 1,
-    "ui-native-date": 1,
     "ui-page-spacing": 9,
     "ui-raw-label": 6
   },
@@ -1293,7 +1287,6 @@
     "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contract-lines/ContractLineServiceForm.tsx": {
-    "ui-native-date": 1,
     "ui-raw-label": 1
   },
   "packages/billing/src/components/billing-dashboard/contract-lines/ContractLineTypeSelector.tsx": {
@@ -1371,9 +1364,6 @@
   "packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx": {
     "ui-overlay-spacing": 3
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractDiscounts.tsx": {
-    "ui-native-date": 2
-  },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLineEditDialog.tsx": {
     "ui-dialog-heading": 2
   },
@@ -1387,7 +1377,6 @@
     "ui-dialog-footer": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
-    "ui-native-date": 3,
     "ui-page-spacing": 7,
     "ui-raw-button": 1
   },
@@ -1413,7 +1402,6 @@
   "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-dialog-heading": 7,
-    "ui-native-date": 2,
     "ui-overlay-spacing": 2,
     "ui-page-spacing": 3,
     "ui-raw-button": 1
@@ -1455,7 +1443,6 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx": {
-    "ui-native-date": 2,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/TemplatePrepaidBlockPanel.tsx": {
@@ -1467,7 +1454,6 @@
   },
   "packages/billing/src/components/billing-dashboard/contracts/UsageLegacyTransitionDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-native-date": 1,
     "ui-raw-label": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx": {
@@ -1511,7 +1497,6 @@
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx": {
-    "ui-native-date": 2,
     "ui-page-spacing": 1,
     "ui-raw-label": 1
   },
@@ -1740,7 +1725,6 @@
   },
   "packages/billing/src/components/credits/AddCreditButton.tsx": {
     "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1,
     "ui-required-mark": 1
   },
   "packages/billing/src/components/credits/CreditDetailDialog.tsx": {
@@ -1752,7 +1736,7 @@
   },
   "packages/billing/src/components/credits/EditCreditExpirationDialog.tsx": {
     "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 2
+    "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/credits/ExpireCreditDialog.tsx": {
     "ui-dialog-footer": 1,
@@ -3595,7 +3579,6 @@
   },
   "packages/projects/src/components/TaskDocumentsSimple.tsx": {
     "ui-create-button": 1,
-    "ui-overlay-spacing": 3,
     "ui-page-spacing": 3,
     "ui-raw-button": 1
   },
@@ -4741,7 +4724,6 @@
   },
   "server/src/components/forms/builder/FormBuilderInspector.tsx": {
     "ui-create-button": 1,
-    "ui-native-date": 1,
     "ui-page-spacing": 7,
     "ui-raw-label": 3
   },
@@ -4995,7 +4977,6 @@
     "ui-page-spacing": 3
   },
   "server/src/components/settings/migrations/MigrationPullPanel.tsx": {
-    "ui-native-date": 1,
     "ui-page-spacing": 3
   },
   "server/src/components/settings/migrations/MigrationRecordTypePicker.tsx": {

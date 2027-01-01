@@ -2628,6 +2628,8 @@
       "externalIdPlaceholder": "e.g. 42 or 1234567890",
       "realm": "Realm",
       "sourceSystem": "Source system",
+      "workspace": "Workspace",
+      "organization": "Organization",
       "url": "URL",
       "urlOptional": "Optional override",
       "urlRequired": "https://...",

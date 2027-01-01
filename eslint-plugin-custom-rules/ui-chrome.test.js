@@ -56,7 +56,6 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-list-view-control', rule: uiListViewControl, fixture: 'list-view-control', count: 6, occurrence: '<ViewDensityControl />' },
-  { name: 'ui-native-date', rule: uiNativeDate, fixture: 'native-date', count: 6, occurrence: '<input type="date" />' },
   { name: 'ui-overlay-spacing', rule: uiOverlaySpacing, fixture: 'overlay-spacing', count: 8, occurrence: '<Dialog className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-page-spacing', rule: uiPageSpacing, fixture: 'page-spacing', count: 6, occurrence: '<div className="p-6" />' },
@@ -131,6 +130,17 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
       errors: [
         5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
       ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
+
+ruleTester.run('ui-native-date has no baseline', uiNativeDate, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('native-date'),
+      errors: [7, 8, 9, 10, 11, 12].map((line) => ({ messageId: 'found', line })),
     },
   ],
 });
@@ -376,6 +386,7 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiNativeDate), 'design_guidelines.md#date-and-time-fields');
   assert.equal(link(uiRawChoice), 'design_guidelines.md#tick-boxes-radios-and-switches');
   assert.equal(link(uiTypeface), 'design_guidelines.md#typeface');
   assert.equal(link(uiPaddingName), 'design_guidelines.md#spacing-rules');
@@ -384,7 +395,7 @@ it('the failure message links to the guideline section of the rule', () => {
     assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');
   }
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
-  for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiNativeDate, uiRawLabel, uiRequiredMark]) {
+  for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiRawLabel, uiRequiredMark]) {
     assert.equal(link(rule), 'design_guidelines.md#dialogs-and-forms');
   }
 });

@@ -115,7 +115,6 @@ export default async function RequestServiceDetailPage(props: RequestServiceDeta
             equipmentItems={detail.equipmentItems}
             labels={{
               selectPlaceholder: t('detail.selectOption'),
-              datePlaceholder: t('detail.datePlaceholder'),
               submit: t('detail.submit'),
               requiredField: t('detail.requiredField'),
               unsupportedField: t('detail.unsupportedField'),

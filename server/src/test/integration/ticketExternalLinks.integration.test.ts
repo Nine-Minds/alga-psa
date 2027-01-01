@@ -774,6 +774,65 @@ describe('ticket external system links', () => {
     }
   });
 
+  it('T325: a service principal manages links and custom systems within its permissions; a client user does not', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    const system = { key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' };
+    const unused = `${key}_unused`;
+    const denied = { permissionError: expect.stringMatching(/Permission denied/) };
+    const internalUser = userRef.user;
+    try {
+      userRef.user = { ...internalUser, user_type: 'service' };
+      expect(expectActionSuccess(await upsertTenantExternalSystem(system))).toEqual(system);
+      expectActionSuccess(await upsertTenantExternalSystem({ ...system, key: unused }));
+      expect(await deleteTenantExternalSystem(unused)).toEqual({ key: unused });
+      const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+      expect(expectActionSuccess(await getTicketExternalLinks(ticketId))).toEqual([link]);
+      expect(await findTicketByExternalLink({ system: key, external_id: 'CASE-1' })).toMatchObject({ ticket_id: ticketId });
+      expect(expectActionSuccess(await updateExternalLink(link.link_id, { external_status: 'Closed' })).external_status).toBe('Closed');
+
+      const writes = async () => [
+        await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-2' }),
+        await updateExternalLink(link.link_id, { external_status: 'Open' }),
+        await removeExternalLink(link.link_id),
+        await upsertTenantExternalSystem({ ...system, label: 'Renamed' }),
+        await deleteTenantExternalSystem(key),
+      ];
+      hasPermissionMock.mockImplementation((async (_user: unknown, _resource: string, action: string) => action === 'read') as any);
+      for (const refused of await writes()) expect(refused).toMatchObject(denied);
+
+      hasPermissionMock.mockResolvedValue(true);
+      userRef.user = { ...internalUser, user_type: 'client', clientId: fixture.clientId };
+      for (const refused of await writes()) expect(refused).toMatchObject(denied);
+
+      userRef.user = { ...internalUser, user_type: 'service' };
+      expect(expectActionSuccess(await getTicketExternalLinks(ticketId))).toMatchObject([{ link_id: link.link_id, external_status: 'Closed' }]);
+      expectActionSuccess(await removeExternalLink(link.link_id));
+      expectActionSuccess(await deleteTenantExternalSystem(key));
+    } finally {
+      userRef.user = internalUser;
+    }
+  });
+
+  it('T326: a sync can stamp a link whose system lost its address pattern, and its time alone is not announced', async () => {
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' }));
+    const ticketId = await insertTicket(db, fixture);
+    const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: null }));
+    publishWorkflowEventMock.mockClear();
+
+    expect(expectActionSuccess(await updateExternalLink(link.link_id, { last_synced_at: '2026-12-31T08:00:00.000Z' })).last_synced_at).toBeTruthy();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expectActionSuccess(await updateExternalLink(link.link_id, { external_status: 'Closed', external_updated_at: '2026-12-31T08:00:00.000Z' }));
+    expect(publishWorkflowEventMock.mock.calls.map(([event]: any[]) => event.eventType)).toEqual(['TICKET_EXTERNAL_LINK_UPDATED']);
+
+    // An edit that decides where the link goes still needs a destination.
+    for (const patch of [{ url: null }, { relationship: 'origin' as const }]) {
+      expect(await updateExternalLink(link.link_id, patch)).toMatchObject({ code: 'url_required' });
+    }
+  });
+
   it('T314: create/update reject links with no clickable destination', async () => {
     const ticketId = await insertTicket(db, fixture);
 

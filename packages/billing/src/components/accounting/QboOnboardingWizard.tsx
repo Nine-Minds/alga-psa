@@ -171,9 +171,6 @@ function StepHistory() {
             label={t('integrations.qbo.onboardingWizard.history.windowStart', {
               defaultValue: 'History window start (optional)',
             })}
-            placeholder={t('integrations.qbo.onboardingWizard.history.windowStart', {
-              defaultValue: 'History window start (optional)',
-            })}
             clearable
             value={dateFromString(windowStart)}
             onChange={(date) => setWindowStart(dateToString(date))}
@@ -417,9 +414,6 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
         <DatePicker
           id="qbo-golive-date"
           label={t('integrations.qbo.onboardingWizard.goLive.startDate', { defaultValue: 'Auto-sync start date' })}
-          placeholder={t('integrations.qbo.onboardingWizard.goLive.startDate', {
-            defaultValue: 'Auto-sync start date',
-          })}
           clearable
           value={dateFromString(autoSyncStartDate)}
           onChange={(date) => setAutoSyncStartDate(dateToString(date))}

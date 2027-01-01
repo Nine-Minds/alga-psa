@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -538,15 +539,24 @@ export async function applyExternalLinkUpdate(
   if (patch.last_synced_at !== undefined) updates.last_synced_at = patch.last_synced_at;
   if (patch.metadata !== undefined) updates.metadata = patch.metadata;
 
-  // Apply the registry destination contract on edits as well as creates.
-  // Retained source identities may have no URL.
-  assertLinkDestination(definition, target);
+  // Apply the registry destination contract to edits that can change where the link goes. A sync must
+  // still be able to stamp a link whose system has lost its address pattern since.
+  if (patch.url !== undefined || patch.relationship !== undefined) assertLinkDestination(definition, target);
 
   const [row] = await tenantTable(trx, tenant, 'external_entity_links')
     .where({ link_id: existing.link_id })
     .update(updates)
     .returning('*');
   return row;
+}
+
+/**
+ * Whether an update is worth announcing. One that only says when the link was last synced is not: each
+ * event starts workflows and webhooks, and would come back from an integration that echoes them.
+ */
+export function isExternalLinkChanged(before: IExternalEntityLink, after: IExternalEntityLink): boolean {
+  const announced = ({ last_synced_at: _synced, updated_at: _updated, ...link }: IExternalEntityLink) => link;
+  return !isDeepStrictEqual(announced(before), announced(after));
 }
 
 /** Load a link for writing. A link of another record family does not exist for the caller. */

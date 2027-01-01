@@ -2490,6 +2490,8 @@
       "externalIdPlaceholder": "z. B. 42 oder 1234567890",
       "realm": "Bereich",
       "sourceSystem": "Quellsystem",
+      "workspace": "Arbeitsbereich",
+      "organization": "Organisation",
       "url": "URL",
       "urlOptional": "Optionale Überschreibung",
       "urlRequired": "https://...",

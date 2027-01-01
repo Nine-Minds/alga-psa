@@ -126,6 +126,60 @@ describe('project task events from inbound webhooks', () => {
       expect(types()).toContain('PROJECT_TASK_EXTERNAL_LINK_UPDATED');
     });
 
+    it('moves the task and keeps its status when the system has lost its address pattern since', async () => {
+      const system = { tenant: world.tenant, key: 'custom:acme' };
+      await db('tenant_external_systems').insert({ ...system, label: 'Acme', url_template: 'https://acme.example/i/{external_id}' });
+      const created = await run('createProjectTask', { project_id: world.projectId, ...mapped, external_system: 'custom:acme', external_realm: undefined });
+      await db('tenant_external_systems').where(system).update({ url_template: null });
+      events.length = 0;
+      expect(await run('updateProjectTaskStatusByExternalId', { external_id: 'OPS-42', project_status_mapping_id: world.done, external_status: 'Done' }))
+        .toMatchObject({ success: true, entityId: created.entityId });
+      expect(await db('project_tasks').where({ tenant: world.tenant }).first()).toMatchObject({ project_status_mapping_id: world.done });
+      expect((await links())[0]).toMatchObject({ external_status: 'Done' });
+      expect(types()).toContain('PROJECT_TASK_EXTERNAL_LINK_UPDATED');
+    });
+
+    it('moves the task even when its link cannot be stamped', async () => {
+      await run('createProjectTask', { project_id: world.projectId, ...mapped });
+      events.length = 0;
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      // Postgres stores no NUL in text, so the write to the link fails.
+      expect(await run('updateProjectTaskStatusByExternalId', { external_id: 'OPS-42', project_status_mapping_id: world.done, external_status: 'Do\u0000ne' }))
+        .toMatchObject({ success: true });
+      expect(logged).toHaveBeenCalledOnce();
+      logged.mockRestore();
+      expect(await db('project_tasks').where({ tenant: world.tenant }).first()).toMatchObject({ project_status_mapping_id: world.done });
+      expect((await links())[0]).toMatchObject({ external_status: 'To Do' });
+      expect(types()).toEqual(['PROJECT_TASK_UPDATED', 'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED']);
+    });
+
+    it('notes the sync and announces nothing when the outside status is the same', async () => {
+      await run('createProjectTask', { project_id: world.projectId, ...mapped });
+      await links().update({ last_synced_at: '2026-01-01T00:00:00.000Z' });
+      events.length = 0;
+      const again = { external_id: 'OPS-42', project_status_mapping_id: world.todo };
+      expect(await run('updateProjectTaskStatusByExternalId', { ...again, external_status: 'To Do' })).toMatchObject({ success: true });
+      expect((await links())[0].last_synced_at.getTime()).toBeGreaterThan(Date.parse('2026-01-01T00:00:00.000Z'));
+      expect(events).toEqual([]);
+      await run('updateProjectTaskStatusByExternalId', { ...again, external_status: 'Blocked' });
+      expect(types()).toEqual(['PROJECT_TASK_EXTERNAL_LINK_UPDATED']);
+    });
+
+    it('answers a repeated create with the task it made the first time', async () => {
+      const first = await run('createProjectTask', { project_id: world.projectId, ...mapped });
+      events.length = 0;
+      expect(await run('createProjectTask', { project_id: world.projectId, ...mapped })).toEqual({
+        ...first, message: expect.stringContaining('already exists'),
+      });
+      expect(await db('project_tasks').where({ tenant: world.tenant })).toHaveLength(1);
+      expect(await links()).toHaveLength(1);
+      expect(events).toEqual([]);
+
+      // The same key on another site is another record, so it is not answered with this task.
+      await expect(run('createProjectTask', { project_id: world.projectId, ...mapped, external_realm: 'globex.atlassian.net' })).rejects.toThrow('already mapped');
+      expect(await db('project_tasks').where({ tenant: world.tenant })).toHaveLength(1);
+    });
+
     it('moves a task without a link and ignores the outside status', async () => {
       await run('createProjectTask', { project_id: world.projectId, task_name: 'Mirror', external_id: 'EXT-2' });
       expect(await run('updateProjectTaskStatusByExternalId', { external_id: 'EXT-2', project_status_mapping_id: world.done, external_status: 'Done' }))

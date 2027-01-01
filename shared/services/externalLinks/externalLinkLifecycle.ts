@@ -26,6 +26,7 @@ import {
   applyExternalLinkUpdate,
   deleteExternalLinkRow,
   insertExternalLink,
+  isExternalLinkChanged,
   loadTenantExternalSystems,
   lockExternalLink,
   prepareExternalLinkFor,
@@ -218,8 +219,9 @@ export async function updateExternalLinkAsActor(
   patch: Omit<UpdateExternalLinkPatch, 'portal_visible'>,
   actor: ExternalLinkActor,
 ): Promise<IExternalEntityLink> {
-  const row = await applyExternalLinkUpdate(trx, tenant, await lockExternalLink(trx, tenant, linkId), patch);
-  queueExternalLinkEvent(trx, 'UPDATED', tenant, row, actor);
+  const existing = await lockExternalLink(trx, tenant, linkId);
+  const row = await applyExternalLinkUpdate(trx, tenant, existing, patch);
+  if (isExternalLinkChanged(existing, row)) queueExternalLinkEvent(trx, 'UPDATED', tenant, row, actor);
   return row;
 }
 

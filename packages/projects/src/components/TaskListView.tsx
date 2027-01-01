@@ -1917,7 +1917,7 @@ export default function TaskListView({
                                               onChange={(date) => onTaskUpdate(task.task_id, { start_date: date ?? null })}
                                               maxDate={task.due_date ? new Date(task.due_date) : undefined}
                                               clearable
-                                              placeholder={t('startDate', 'Start date')}
+                                              label={t('startDate', 'Start date')}
                                             />
                                           </td>
                                         );
@@ -1939,7 +1939,7 @@ export default function TaskListView({
                                               value={task.due_date ? new Date(task.due_date) : undefined}
                                               onChange={(date) => onTaskUpdate(task.task_id, { due_date: date ?? null })}
                                               clearable
-                                              placeholder={t('tasks.dueDate', 'Due date')}
+                                              label={t('tasks.dueDate', 'Due date')}
                                             />
                                           </td>
                                         );
