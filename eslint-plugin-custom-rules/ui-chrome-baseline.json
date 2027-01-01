@@ -1405,7 +1405,7 @@
   },
   "packages/billing/src/components/billing-dashboard/invoicing/InvoicePaymentsDialog.tsx": {
     "ui-overlay-spacing": 1,
-    "ui-page-spacing": 3
+    "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/invoicing/InvoicePreviewPanel.tsx": {
     "ui-dialog-footer": 1,
@@ -1776,9 +1776,8 @@
     "ui-required-mark": 2
   },
   "packages/client-portal/src/components/account/ServicesSection.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 3,
-    "ui-error-text": 2,
+    "ui-error-text": 1,
     "ui-overlay-spacing": 1,
     "ui-settings-group": 5
   },
@@ -1800,7 +1799,7 @@
     "ui-dialog-footer": 1,
     "ui-page-spacing": 9,
     "ui-raw-button": 1,
-    "ui-raw-label": 2,
+    "ui-raw-label": 1,
     "ui-required-mark": 1
   },
   "packages/client-portal/src/components/assets/AssetDetails.tsx": {
@@ -2234,9 +2233,7 @@
     "ui-raw-label": 1
   },
   "packages/clients/src/components/contacts/QuickAddContact.tsx": {
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 2,
-    "ui-raw-button": 1
+    "ui-dialog-heading": 1
   },
   "packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx": {
     "ui-raw-button": 2,
@@ -2743,11 +2740,8 @@
   "packages/inventory/src/components/dashboard/shared.tsx": {
     "ui-page-spacing": 5
   },
-  "packages/inventory/src/components/rma/NewWarrantyClaimDialog.tsx": {
-    "ui-error-text": 1
-  },
   "packages/inventory/src/components/rma/RmaWarrantyPanel.tsx": {
-    "ui-page-spacing": 2
+    "ui-page-spacing": 1
   },
   "packages/jobs/src/components/monitoring/ClearJobHistoryButton.tsx": {
     "ui-dialog-footer": 1,
@@ -2912,7 +2906,7 @@
   },
   "packages/notifications/src/components/settings/ApplyEmailBrandingDialog.tsx": {
     "ui-dialog-footer": 2,
-    "ui-error-text": 3,
+    "ui-error-text": 2,
     "ui-overlay-spacing": 2
   },
   "packages/notifications/src/components/settings/EmailBrandingPanel.tsx": {
@@ -3116,9 +3110,8 @@
   },
   "packages/projects/src/components/ProjectMaterialsDrawer.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 1,
     "ui-overlay-spacing": 2,
-    "ui-page-spacing": 20,
+    "ui-page-spacing": 19,
     "ui-raw-label": 1
   },
   "packages/projects/src/components/ProjectPhases.tsx": {
@@ -3149,7 +3142,6 @@
     "ui-raw-label": 1
   },
   "packages/projects/src/components/SendStatusUpdateDialog.tsx": {
-    "ui-error-text": 1,
     "ui-overlay-spacing": 6
   },
   "packages/projects/src/components/StatusColumn.tsx": {
@@ -3224,7 +3216,6 @@
     "ui-overlay-spacing": 2
   },
   "packages/projects/src/components/project-templates/TemplateTaskForm.tsx": {
-    "ui-error-text": 1,
     "ui-overlay-spacing": 7,
     "ui-raw-button": 1
   },
@@ -3337,7 +3328,6 @@
   },
   "packages/scheduling/src/components/settings/time-entry/TimePeriodForm.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 1,
     "ui-page-spacing": 1
   },
   "packages/scheduling/src/components/settings/time-entry/TimePeriodList.tsx": {
@@ -3622,14 +3612,14 @@
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
     "ui-dialog-heading": 7,
     "ui-error-text": 2,
-    "ui-overlay-spacing": 44,
+    "ui-overlay-spacing": 43,
     "ui-page-spacing": 112,
     "ui-raw-button": 4,
     "ui-required-mark": 1,
     "ui-settings-group": 2
   },
   "packages/tickets/src/components/settings/CategoriesSettings.tsx": {
-    "ui-overlay-spacing": 8,
+    "ui-overlay-spacing": 7,
     "ui-page-spacing": 10
   },
   "packages/tickets/src/components/settings/DisplaySettings.tsx": {

@@ -7,8 +7,7 @@
     "createA": 2
   },
   "common": {
-    "addNew": 2,
-    "createNew": 2,
+    "createNew": 1,
     "createA": 2,
     "requiredStar": 3
   },
@@ -34,8 +33,7 @@
     "cancel": 4,
     "back": 3,
     "arrow": 1,
-    "addNew": 1,
-    "createNew": 4,
+    "createNew": 3,
     "requiredStar": 5
   },
   "features/tickets": {
@@ -80,8 +78,6 @@
   "msp/clients": {
     "cancel": 6,
     "back": 1,
-    "addNew": 1,
-    "createNew": 1,
     "createA": 2,
     "requiredStar": 11
   },
@@ -110,7 +106,7 @@
   "msp/core": {
     "cancel": 2,
     "back": 1,
-    "addNew": 3,
+    "addNew": 2,
     "createA": 4
   },
   "msp/credentials": {
@@ -189,7 +185,7 @@
   },
   "msp/schedule": {
     "cancel": 4,
-    "requiredStar": 3
+    "requiredStar": 2
   },
   "msp/service-catalog": {
     "cancel": 4,
@@ -200,8 +196,7 @@
   },
   "msp/settings": {
     "cancel": 24,
-    "addNew": 1,
-    "createNew": 5,
+    "createNew": 3,
     "createA": 1,
     "requiredStar": 10
   },
@@ -210,8 +205,7 @@
   },
   "msp/time-entry": {
     "cancel": 2,
-    "back": 1,
-    "addNew": 1
+    "back": 1
   },
   "msp/user-activities": {
     "cancel": 1
@@ -220,7 +214,6 @@
     "cancel": 11,
     "back": 1,
     "arrow": 2,
-    "createNew": 1,
     "createA": 3
   }
 }

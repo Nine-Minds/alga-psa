@@ -313,6 +313,7 @@
       "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]
     },
     "msp/contracts": {
+      "contractOverview.legacyTransition.errors.invalidConfig": ["Usage"],
       "contractOverview.legacyTransition.recurringSeats.explanation": ["Fixed", "Usage"],
       "contractOverview.legacyTransition.recurringSeats.nextStep": ["Contract", "Fixed", "Usage"],
       "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Contract", "Fixed", "Usage"],
