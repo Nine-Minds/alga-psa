@@ -1129,9 +1129,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }, 60_000,
   );
 
-  it.each([
-    ['immediate', true], ['background', true], ['immediate', false], ['background', false],
-  ] as const)('settles an intervening resend job observing a queued %s send (accepted=%s)', async (origin, accepted) => {
+  it.each((['immediate', 'background'] as const).flatMap((origin) =>
+    [true, false].flatMap((accepted) => [true, false].map((observerOutage) => ({ origin, accepted, observerOutage }))),
+  ))('settles an intervening resend from $origin (accepted=$accepted, observer outage=$observerOutage)', async ({ origin, accepted, observerOutage }) => {
     const tenant = await createTenant(db, `Observer ${origin} ${accepted}`);
     const userId = await seedTenantUser(tenant);
     testRuntime.tenant = tenant;
@@ -1162,7 +1162,26 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       ? sendInvoiceEmailAction([invoiceId])
       : InvoiceEmailHandler.handle('observer-origin', original)).resolves.toMatchObject({ pendingCount: 1 });
     const reservation = testRuntime.sentEmails[0].invoicePdfReservation;
-    await expect(InvoiceEmailHandler.handle('observer-resend', observer)).resolves.toMatchObject({ pendingCount: 1 });
+    const binding = () => db('pdf_delivery_job_operations')
+      .where({ tenant, operation_id: `job:observer-resend:${invoiceId}` }).first();
+    const observerJob = () => db('jobs').where({ tenant, job_id: observer.jobServiceId }).first();
+    const billing = await import('@alga-psa/billing/services');
+    const observation = vi.spyOn(billing, 'observePreparedPdfDelivery');
+    if (observerOutage) observation.mockRejectedValueOnce(new Error('Observer registration unavailable'));
+    try {
+      await expect(InvoiceEmailHandler.handle('observer-resend', observer)).resolves.toMatchObject({
+        pendingCount: 1,
+        results: [{
+          deliveryAttemptId: reservation.attemptId,
+          ...(observerOutage ? { progressRecordingFailed: true } : {}),
+        }],
+      });
+      expect(observation).toHaveBeenCalledOnce();
+    } finally {
+      observation.mockRestore();
+    }
+    if (observerOutage) expect(await binding()).toBeUndefined();
+    else expect(await binding()).toMatchObject({ attempt_id: reservation.attemptId });
 
     testRuntime.sendEmailBehavior.mockResolvedValueOnce({
       success: accepted, queued: false, providerMessageId: 'observer-provider-result',
@@ -1174,17 +1193,35 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(await worker.processReady()).toBe(0);
     expect(testRuntime.sentEmails).toHaveLength(2);
     expect(await isInvoiceDocumentClientVisible(tenant, invoiceId)).toBe(accepted);
+    const verdict = {
+      invoiceId, invoiceNumber, deliveryAttemptId: reservation.attemptId,
+      status: accepted ? 'sent' : 'failed',
+      guidance: accepted ? 'deliveryRecorded' : 'providerRefused',
+    };
+    if (observerOutage) {
+      expect((await observerJob()).metadata.deliverySummary).toMatchObject({ pendingCount: 1 });
+      expect(await binding()).toBeUndefined();
+      create.mockResolvedValueOnce(service);
+      const replay = await InvoiceEmailHandler.handle('observer-resend', observer);
+      expect(replay).toMatchObject({
+        pendingCount: 0, successCount: accepted ? 1 : 0, failureCount: accepted ? 0 : 1,
+        results: [verdict],
+      });
+      expect((await observerJob()).metadata.deliverySummary).toEqual(replay);
+      expect(await binding()).toMatchObject({ attempt_id: reservation.attemptId });
+      create.mockResolvedValueOnce(service);
+      await expect(InvoiceEmailHandler.handle('observer-resend', observer)).resolves.toEqual(replay);
+      expect(testRuntime.sentEmails).toHaveLength(2);
+    }
     for (const job of origin === 'immediate' ? [observer] : [original, observer]) {
       const jobRow = await db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
       expect(jobRow.metadata.deliverySummary).toMatchObject({
-        pendingCount: 0, results: [{
-          invoiceId, invoiceNumber, deliveryAttemptId: reservation.attemptId, status: accepted ? 'sent' : 'failed',
-        }],
+        pendingCount: 0, results: [verdict],
       });
       const details = (await service.getJobDetails(job.jobServiceId, db))
         .sort((first, second) => first.stepName.localeCompare(second.stepName));
       expect(details.map(({ status }) => status)).toEqual([accepted ? 'completed' : 'failed', 'completed']);
-      expect(details[0].metadata).toMatchObject({ deliveryAttemptId: reservation.attemptId, deliveryOutcome: accepted ? 'sent' : 'failed' });
+      expect(details[0].metadata).toMatchObject({ deliveryAttemptId: reservation.attemptId, deliveryOutcome: verdict.status, guidance: verdict.guidance });
     }
   }, 60_000);
 

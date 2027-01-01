@@ -178,6 +178,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
+import { classifyScheduledDelivery } from 'server/src/lib/jobs/handlers/scheduledInvoiceDeliveryOutcome';
 import { JobStatus } from 'server/src/types/job';
 
 const TENANT = 'tenant-1';
@@ -744,5 +745,20 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.updateJobDetailRecord).not.toHaveBeenCalledWith('pdf-detail-1', 'failed', expect.anything());
       expect(mocks.updateJobDetailRecord).not.toHaveBeenCalledWith('email-detail-1', 'failed', expect.anything());
     });
+  });
+});
+
+
+describe('scheduled resend replay', () => {
+  it.each([true, false])('ignores an unrelated settled alias (accepted=%s)', (success) => {
+    const input = {
+      invoiceId: 'invoice-1',
+      intent: { isResend: true, sendReference: 'new-send' },
+      alias: { success, deliveryAttemptId: 'unrelated-attempt', metadata: { definitelyNotSent: !success } },
+    };
+    expect(classifyScheduledDelivery(input)).toBeUndefined();
+
+    const previous = { invoiceId: input.invoiceId, status: 'pending' as const, deliveryAttemptId: 'prior-attempt' };
+    expect(classifyScheduledDelivery({ ...input, previous })).toEqual({ result: previous });
   });
 });

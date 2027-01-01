@@ -1,4 +1,4 @@
-import { mapInvoiceDeliveryOutcome, readPreparedPdfDeliveryOutcome } from '@alga-psa/billing/services';
+import { mapInvoiceDeliveryOutcome, readPreparedPdfDeliveryOutcome, readSettledInvoiceDeliveryAttempt } from '@alga-psa/billing/services';
 import type { PreparedPdfSendResult } from '@alga-psa/billing/services';
 import {
   isAlreadyAcknowledgedDeliveryRetry,
@@ -79,7 +79,7 @@ export async function resolveScheduledDelivery(input: {
   previous?: InvoiceEmailDeliverySummary['results'][number];
   previousUnavailable?: boolean;
 }): Promise<ScheduledDeliveryOutcome | undefined> {
-  const { tenant, invoiceId, jobOperationId, communicationKey } = input;
+  const { tenant, invoiceId, jobOperationId, communicationKey, previous } = input;
   const [direct, communication] = await Promise.allSettled([
     readPreparedPdfDeliveryOutcome(tenant, jobOperationId, { invoiceId }),
     (async () => {
@@ -90,10 +90,22 @@ export async function resolveScheduledDelivery(input: {
       ) : undefined;
     })(),
   ]);
+  let replay = direct.status === 'fulfilled' ? direct.value : undefined;
+  let settlementUnavailable = false;
+  // The job recorded which attempt it was waiting on, even if registering
+  // the observer failed. That attempt can settle or its communication can
+  // move to a new send reference before this job replays.
+  if (!replay && input.intent.isResend && previous?.deliveryAttemptId) {
+    try {
+      replay = await readSettledInvoiceDeliveryAttempt(tenant, invoiceId, previous.deliveryAttemptId);
+    } catch {
+      settlementUnavailable = true;
+    }
+  }
   const record = communication.status === 'fulfilled' ? communication.value ?? undefined : undefined;
   let alias: PreparedPdfSendResult | undefined;
   let aliasUnavailable = false;
-  if (record?.owner === 'psa' && !(direct.status === 'fulfilled' && direct.value)) {
+  if (record?.owner === 'psa' && !replay) {
     try {
       alias = await readPreparedPdfDeliveryOutcome(tenant, `algapay:${record.send_reference}`, {
         invoiceId, sendReference: record.send_reference,
@@ -104,9 +116,9 @@ export async function resolveScheduledDelivery(input: {
   }
   return classifyScheduledDelivery({
     ...input,
-    direct: direct.status === 'fulfilled' ? direct.value : undefined,
+    direct: replay,
     alias,
     record,
-    unavailable: input.previousUnavailable || direct.status === 'rejected' || communication.status === 'rejected' || aliasUnavailable,
+    unavailable: input.previousUnavailable || direct.status === 'rejected' || communication.status === 'rejected' || settlementUnavailable || aliasUnavailable,
   });
 }

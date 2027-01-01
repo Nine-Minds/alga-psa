@@ -272,6 +272,6 @@ export {
 // Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
 export * from './orderedQuoteImport';
 
-export { readPreparedPdfDeliveryOutcome, sendPreparedPdfAttachment, observePreparedPdfDelivery, pdfDeliveryRecovery, type PreparedPdfSendResult } from './pdfDeliverySettlement';
+export { readPreparedPdfDeliveryOutcome, readSettledInvoiceDeliveryAttempt, sendPreparedPdfAttachment, observePreparedPdfDelivery, pdfDeliveryRecovery, type PreparedPdfSendResult } from './pdfDeliverySettlement';
 
 export { mapInvoiceDeliveryOutcome } from './invoiceDeliveryOutcome';

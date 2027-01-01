@@ -188,6 +188,23 @@ function replayAttempt(row: PdfDeliveryAttempt): PreparedPdfSendResult {
   }
 }
 
+/** Read a settled AlgaPay attempt already identified by this scheduled job. */
+export async function readSettledInvoiceDeliveryAttempt(
+  tenant: string,
+  invoiceId: string,
+  attemptId: string,
+): Promise<PreparedPdfSendResult | undefined> {
+  const row = await getPdfAttempt(tenant, attemptId);
+  if (!row || !terminalPdfAttempt(row.state)) return undefined;
+  const { reservation } = row;
+  if (reservation.tenant !== tenant || reservation.attemptId !== attemptId ||
+      !('invoiceId' in reservation) || reservation.invoiceId !== invoiceId ||
+      !reservation.localDelivery?.sendReference ||
+      row.operation_id !== `algapay:${reservation.localDelivery.sendReference}`) return undefined;
+
+  return { ...replayAttempt(row), invoiceNumber: reservation.job?.invoiceNumber };
+}
+
 export async function observePreparedPdfDelivery(
   tenant: string,
   attemptId: string,
