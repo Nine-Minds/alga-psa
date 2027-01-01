@@ -2181,6 +2181,8 @@
       "mixedFrequencyTitle": "Total estimado por frequência de faturamento",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "cerca de {{amount}} por mês",
+      "loadingProductPrices": "A carregar os preços dos produtos…",
+      "productPricesUnavailable": "Preços dos produtos indisponíveis",
       "savedDraftValueMonthly": "Valor do rascunho guardado: {{amount}} por mês"
     },
     "finalChecklist": {

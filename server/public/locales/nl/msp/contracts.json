@@ -2181,6 +2181,8 @@
       "mixedFrequencyTitle": "Geschat totaal per factureringsfrequentie",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "ongeveer {{amount}} per maand",
+      "loadingProductPrices": "Productprijzen laden…",
+      "productPricesUnavailable": "Productprijzen zijn niet beschikbaar",
       "savedDraftValueMonthly": "Opgeslagen conceptwaarde: {{amount}} per maand"
     },
     "finalChecklist": {
