@@ -66,6 +66,7 @@ const holdable = (tenantParam) => ({
 /** Marks the assignments that have ended by `now`; see the header. */
 async function recordEndedAssignments(conn, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
+  // migration-lint: allow 5 - the cutoff must commit with the column's DDL: a rerun skips this once the column exists, so batches committed separately could leave cutoffs missing for good after an interruption
   await conn.raw(
     'update client_contracts set arrears_hold_through = ? where end_date < ? and arrears_hold_through is null',
     [today, today],
@@ -84,11 +85,13 @@ async function holdEndedContractFinalPeriods(knex) {
     heldByTenant[tenant] = await knex.transaction(async (trx) => {
       // The lock every billing mutation holds (shared/billingClients/billingMutationLock).
       await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
+      // migration-lint: allow 5 - a single-row upsert keyed by tenant, made to take that tenant's billing lock
       await trx.raw(
         'insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant',
         [tenant],
       );
       const rows = holdable(tenant);
+      // migration-lint: allow 5 - one tenant per transaction, and the rows are limited to unbilled arrears periods that start by an ended contract's end date and are invoiced after it (its last ones); all of a tenant's holds commit under one billing lock, so no invoice run sees some held and others still due
       const result = await trx.raw(
         `update recurring_service_periods as rsp
          set lifecycle_state = 'skipped', provenance_kind = 'repair', reason_code = ?, updated_at = ?
