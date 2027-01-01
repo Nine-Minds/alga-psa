@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/authorization/rbac';
-import { resolveTagReadScope } from '@alga-psa/tags/lib/tagReadScope';
-import TagMapping from '@alga-psa/tags/models/tagMapping';
+import { resolveTagReadScope } from './tagReadScope';
+import TagMapping from '../models/tagMapping';
 import type { IUserWithRoles, TaggedEntityType } from '@alga-psa/types';
 
 /** The tags of records as one cell each, by record. Empty for a reader who may not read tags. */

@@ -1711,8 +1711,6 @@
   "packages/projects/src/actions/projectTaskCommentTenantScoped.contract.test.ts": 456,
   "packages/projects/src/actions/projectTaskDependencyActionsTenantScoped.contract.test.ts": 314,
   "packages/projects/src/actions/projectTaskDetailReorderTenantScoped.contract.test.ts": 244,
-  "packages/projects/src/actions/projectTaskExport.permissions.test.ts": 639,
-  "packages/projects/src/actions/projectTaskExportTenantScoped.contract.test.ts": 435,
   "packages/projects/src/actions/projectTaskListDataTenantScoped.contract.test.ts": 437,
   "packages/projects/src/actions/projectTaskMovePhaseStatus.contract.test.ts": 251,
   "packages/projects/src/actions/projectTaskMoveTenantScoped.contract.test.ts": 323,

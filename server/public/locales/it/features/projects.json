@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} di {{total}} fasi selezionate",
     "fieldsSelected": "{{selected}} di {{total}} campi selezionati",
     "exportTasks": "Esporta attività",
-    "exporting": "Esportazione attività...",
-    "completeTitle": "Esportazione completata",
-    "success_one": "{{count}} attività esportata con successo in CSV.",
-    "success_other": "{{count}} attività esportate con successo in CSV.",
-    "failed": "Impossibile esportare le attività",
-    "done": "Fatto",
     "fields": {
       "taskName": "Nome attività",
       "description": "Descrizione",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} di {{total}} fasi selezionate",
     "phasesSelected_many": "{{selected}} di {{total}} fasi selezionate",
     "selectedTasksNotice_few": "Esportazione di {{count}} attività selezionate.",
-    "selectedTasksNotice_many": "Esportazione di {{count}} attività selezionate.",
-    "success_few": "{{count}} attività esportate con successo in CSV.",
-    "success_many": "{{count}} attività esportate con successo in CSV."
+    "selectedTasksNotice_many": "Esportazione di {{count}} attività selezionate."
   },
   "import": {
     "title": "Importa fasi e attività",

@@ -7,6 +7,7 @@ import {
   recordsExportBatches,
   type RecordsExportDefinition,
 } from '@alga-psa/shared/lib/recordsExport/definition';
+import { createTagTextReader } from '@alga-psa/tags/lib/tagTexts';
 import type { IContact, IUserWithRoles } from '@alga-psa/types';
 import { formatContactCsvAdditionalEmailAddresses, formatContactCsvPrimaryEmailType } from '../contactCsvEmailFields';
 import type { ContactListFilters } from '../contactListQuery';
@@ -20,7 +21,6 @@ import {
   type ContactListIdentity,
 } from '../contactListRead';
 import { attachContactLocations } from '../contactLocations';
-import { createTagTextReader } from './tagTexts';
 
 const COLUMNS = [
   'full_name', 'email', 'primary_email_type', 'additional_email_addresses', 'phone_number', 'client', 'role', 'notes', 'tags',

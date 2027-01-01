@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} van {{total}} fasen geselecteerd",
     "fieldsSelected": "{{selected}} van {{total}} velden geselecteerd",
     "exportTasks": "Taken exporteren",
-    "exporting": "Taken exporteren...",
-    "completeTitle": "Exporteren voltooid",
-    "success_one": "{{count}} taak naar CSV geëxporteerd.",
-    "success_other": "{{count}} taken naar CSV geëxporteerd.",
-    "failed": "Kan taken niet exporteren",
-    "done": "Klaar",
     "fields": {
       "taskName": "Taaknaam",
       "description": "Beschrijving",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} van {{total}} fasen geselecteerd",
     "phasesSelected_many": "{{selected}} van {{total}} fasen geselecteerd",
     "selectedTasksNotice_few": "{{count}} geselecteerde taken worden geëxporteerd.",
-    "selectedTasksNotice_many": "{{count}} geselecteerde taken worden geëxporteerd.",
-    "success_few": "{{count}} taken naar CSV geëxporteerd.",
-    "success_many": "{{count}} taken naar CSV geëxporteerd."
+    "selectedTasksNotice_many": "{{count}} geselecteerde taken worden geëxporteerd."
   },
   "import": {
     "title": "Fasen en taken importeren",

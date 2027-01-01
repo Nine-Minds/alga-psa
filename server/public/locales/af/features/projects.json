@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} van {{total}} fases gekies",
     "fieldsSelected": "{{selected}} van {{total}} velde gekies",
     "exportTasks": "Voer take uit",
-    "exporting": "Voer tans take uit...",
-    "completeTitle": "Uitvoer voltooi",
-    "success_one": "{{count}} taak is suksesvol na CSV uitgevoer.",
-    "success_other": "{{count}} take is suksesvol na CSV uitgevoer.",
-    "failed": "Die take kon nie uitgevoer word nie.",
-    "done": "Klaar",
     "fields": {
       "taskName": "Taaknaam",
       "description": "Beskrywing",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} van {{total}} fases gekies",
     "phasesSelected_many": "{{selected}} van {{total}} fases gekies",
     "selectedTasksNotice_few": "{{count}} gekose take word tans uitgevoer.",
-    "selectedTasksNotice_many": "{{count}} gekose take word tans uitgevoer.",
-    "success_few": "{{count}} take is suksesvol na CSV uitgevoer.",
-    "success_many": "{{count}} take is suksesvol na CSV uitgevoer."
+    "selectedTasksNotice_many": "{{count}} gekose take word tans uitgevoer."
   },
   "import": {
     "title": "Voer fases en take in",

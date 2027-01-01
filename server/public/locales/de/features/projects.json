@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} von {{total}} Phasen ausgewählt",
     "fieldsSelected": "{{selected}} von {{total}} Feldern ausgewählt",
     "exportTasks": "Aufgaben exportieren",
-    "exporting": "Aufgaben werden exportiert...",
-    "completeTitle": "Export abgeschlossen",
-    "success_one": "{{count}} Aufgabe erfolgreich als CSV exportiert.",
-    "success_other": "{{count}} Aufgaben erfolgreich als CSV exportiert.",
-    "failed": "Aufgaben konnten nicht exportiert werden",
-    "done": "Erledigt",
     "fields": {
       "taskName": "Aufgabenname",
       "description": "Beschreibung",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} von {{total}} Phasen ausgewählt",
     "phasesSelected_many": "{{selected}} von {{total}} Phasen ausgewählt",
     "selectedTasksNotice_few": "{{count}} ausgewählte Aufgaben werden exportiert.",
-    "selectedTasksNotice_many": "{{count}} ausgewählte Aufgaben werden exportiert.",
-    "success_few": "{{count}} Aufgaben erfolgreich als CSV exportiert.",
-    "success_many": "{{count}} Aufgaben erfolgreich als CSV exportiert."
+    "selectedTasksNotice_many": "{{count}} ausgewählte Aufgaben werden exportiert."
   },
   "import": {
     "title": "Phasen und Aufgaben importieren",

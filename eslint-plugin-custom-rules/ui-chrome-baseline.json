@@ -3548,8 +3548,8 @@
   },
   "packages/projects/src/components/ProjectTaskExportDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-dialog-heading": 3,
-    "ui-overlay-spacing": 4,
+    "ui-dialog-heading": 2,
+    "ui-overlay-spacing": 2,
     "ui-raw-button": 2
   },
   "packages/projects/src/components/ProjectTaskStatusSelector.tsx": {

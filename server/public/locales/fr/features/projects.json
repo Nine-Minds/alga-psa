@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} phase(s) sélectionnée(s) sur {{total}}",
     "fieldsSelected": "{{selected}} champs sur {{total}} sélectionnés",
     "exportTasks": "Exporter les tâches",
-    "exporting": "Export des tâches...",
-    "completeTitle": "Export terminé",
-    "success_one": "Export CSV réussi pour {{count}} tâche.",
-    "success_other": "Export CSV réussi pour {{count}} tâches.",
-    "failed": "Échec de l’export des tâches",
-    "done": "Terminé",
     "fields": {
       "taskName": "Nom de la tâche",
       "description": "Description",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} phase(s) sélectionnée(s) sur {{total}}",
     "phasesSelected_many": "{{selected}} phase(s) sélectionnée(s) sur {{total}}",
     "selectedTasksNotice_few": "Export de {{count}} tâches sélectionnées.",
-    "selectedTasksNotice_many": "Export de {{count}} tâches sélectionnées.",
-    "success_few": "Export CSV réussi pour {{count}} tâches.",
-    "success_many": "Export CSV réussi pour {{count}} tâches."
+    "selectedTasksNotice_many": "Export de {{count}} tâches sélectionnées."
   },
   "import": {
     "title": "Importer des phases et des tâches",

@@ -126,5 +126,6 @@ describe('client list export', () => {
     expect(record).toMatchObject({ state: 'completed', rowCounts: { clients: 10500 } });
     expect(rows[0].client_name).toBe('Bulk 000001');
     expect(rows.at(-1)!.client_name).toBe('Bulk 010500');
+    await db('clients').where({ tenant }).whereLike('client_name', 'Bulk %').delete();
   }, 300_000);
 });

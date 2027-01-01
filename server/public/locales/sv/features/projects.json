@@ -627,12 +627,6 @@
     "phasesSelected_other": "{{selected}} av {{total}} faser valda",
     "fieldsSelected": "{{selected}} av {{total}} fält valda",
     "exportTasks": "Exportera uppgifter",
-    "exporting": "Exporterar uppgifter…",
-    "completeTitle": "Exporten är klar",
-    "success_one": "{{count}} uppgift har exporterats till CSV.",
-    "success_other": "{{count}} uppgifter har exporterats till CSV.",
-    "failed": "Det gick inte att exportera uppgifter",
-    "done": "Klar",
     "fields": {
       "taskName": "Uppgiftsnamn",
       "description": "Beskrivning",
@@ -658,9 +652,7 @@
     "phasesSelected_few": "{{selected}} av {{total}} faser valda",
     "phasesSelected_many": "{{selected}} av {{total}} faser valda",
     "selectedTasksNotice_few": "Exporterar {{count}} markerade uppgifter.",
-    "selectedTasksNotice_many": "Exporterar {{count}} markerade uppgifter.",
-    "success_few": "{{count}} uppgifter har exporterats till CSV.",
-    "success_many": "{{count}} uppgifter har exporterats till CSV."
+    "selectedTasksNotice_many": "Exporterar {{count}} markerade uppgifter."
   },
   "import": {
     "title": "Importera faser och uppgifter",

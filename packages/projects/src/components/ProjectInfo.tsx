@@ -18,6 +18,8 @@ import { TagManager } from '@alga-psa/tags/components';
 import { toast } from 'react-hot-toast';
 import CreateTemplateDialog from './project-templates/CreateTemplateDialog';
 import ProjectMaterialsDrawer from './ProjectMaterialsDrawer';
+import { RecordsExportStatus } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
+import { useRecordsExport } from '@alga-psa/ui/components/recordsExport/useRecordsExport';
 import ProjectTaskExportDialog from './ProjectTaskExportDialog';
 import SendStatusUpdateDialog from './SendStatusUpdateDialog';
 import { useProjectBillingIntegration } from '../context/ProjectBillingIntegrationContext';
@@ -94,6 +96,7 @@ export default function ProjectInfo({
   useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
+  const exportRun = useRecordsExport('project_tasks');
   const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);
   const [projectMetrics, setProjectMetrics] = useState<{
     taskCompletionPercentage: number;
@@ -270,6 +273,8 @@ export default function ProjectInfo({
         ) : null}
       />
 
+      {manageOffered && <RecordsExportStatus idPrefix="project-tasks" run={exportRun} className="mb-block" />}
+
       {currentProject.description && (
         <p className="mb-head text-sm text-[rgb(var(--color-text-500))]">{currentProject.description}</p>
       )}
@@ -352,6 +357,7 @@ export default function ProjectInfo({
         projectId={currentProject.project_id}
         phases={phases}
         selectedTaskIds={selectedTaskIds}
+        run={exportRun}
       />
     </>
   );

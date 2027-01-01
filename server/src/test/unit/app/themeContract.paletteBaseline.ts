@@ -460,7 +460,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/projects/src/components/ProjectInfo.tsx', 1],
   ['packages/projects/src/components/ProjectMaterialsDrawer.tsx', 26],
   ['packages/projects/src/components/ProjectQuickAdd.tsx', 15],
-  ['packages/projects/src/components/ProjectTaskExportDialog.tsx', 8],
+  ['packages/projects/src/components/ProjectTaskExportDialog.tsx', 4],
   ['packages/projects/src/components/ProjectTaskStatusSelector.tsx', 16],
   ['packages/projects/src/components/Projects.tsx', 4],
   ['packages/projects/src/components/RemoveTeamDialog.tsx', 3],

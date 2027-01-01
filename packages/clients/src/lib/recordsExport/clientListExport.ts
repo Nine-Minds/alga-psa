@@ -8,10 +8,10 @@ import {
   recordsExportBatches,
   type RecordsExportDefinition,
 } from '@alga-psa/shared/lib/recordsExport/definition';
+import { createTagTextReader } from '@alga-psa/tags/lib/tagTexts';
 import type { IClient, IUserWithRoles } from '@alga-psa/types';
 import { applyClientListSort, clientListQuery } from '../clientListRead';
 import { toClientSinceDate } from '../clientSince';
-import { createTagTextReader } from './tagTexts';
 
 const COLUMNS = [
   'client_name', 'website', 'client_type', 'is_inactive', 'notes', 'client_since', 'tags',

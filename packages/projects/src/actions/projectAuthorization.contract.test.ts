@@ -127,7 +127,7 @@ describe('project authorization kernel contracts', () => {
     // it, or write to one by importing into it.
     const sharedAuthorizationSource = readSource('../lib/projectReadAuthorization.ts');
     const importActionsSource = readSource('phaseTaskImportActions.ts');
-    const exportActionsSource = readSource('projectTaskExportActions.ts');
+    const exportActionsSource = readSource('../lib/recordsExport/projectTaskExport.ts');
 
     expect(sharedAuthorizationSource).toContain('export async function assertProjectReadAllowed(');
     expect(sharedAuthorizationSource).toContain('export async function assertProjectMutationAllowed(');
@@ -145,9 +145,10 @@ describe('project authorization kernel contracts', () => {
     expect(importActionsSource).toContain('export const getImportReferenceData = withAuth(async (');
     expect(importActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
 
-    expect(exportActionsSource).toContain("import { readProjectRecord } from '../lib/projectReadAuthorization';");
-    expect(exportActionsSource).toContain('export const exportProjectTasksToCSV = withAuth(async (');
-    expect(exportActionsSource).toContain('await readProjectRecord(trx, tenant, _user as IUserWithRoles, projectId);');
+    expect(exportActionsSource).toContain("import { readProjectRecord } from '../projectReadAuthorization';");
+    // Once when the export is started and again when it runs.
+    expect(exportActionsSource).toContain('await readableProject(knex, tenant, user, (params as Params).projectId);');
+    expect(exportActionsSource).toContain('await readableProject(trx, tenant, user, request.projectId);');
     const stagingActionsSource = readSource('stagingActions.ts');
     expect(stagingActionsSource).toContain("if (action === 'update') {");
     expect(stagingActionsSource).toContain("await assertProjectMutationAllowed(db, tenant, user, projectId, 'update');");
