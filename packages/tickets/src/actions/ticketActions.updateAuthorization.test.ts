@@ -43,7 +43,13 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('../lib/ticketRecordAuthorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/ticketRecordAuthorization')>();
-  return { ...actual, authorizeTicketRecordAccess: authorize };
+  return {
+    ...actual,
+    authorizeTicketRecordAccess: authorize,
+    // The destination gate has its own suites and this fake database cannot answer its scope queries; recording the
+    // call keeps its place in the order visible.
+    assertTicketDestinationAllowed: async () => { state.steps.push('destination'); return {}; },
+  };
 });
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   authorizationEvaluationSnapshotQuery: vi.fn(),
@@ -91,7 +97,7 @@ describe('updateTicket record-level authorization', () => {
       proposed: { title: 'After', billing_profile_id: null },
     });
     expect(input.ticketRow).toBe(state.ticket);
-    expect(state.steps).toEqual(['lock tickets', 'authorize', 'update tickets', 'audit']);
+    expect(state.steps).toEqual(['lock tickets', 'authorize', 'destination', 'update tickets', 'audit']);
   });
 
   it('U2: a refusal returns permissionError with no update, audit entry or event', async () => {
