@@ -4,7 +4,7 @@ import type { Knex } from 'knex';
 import { findTicketFieldReferenceProblems } from '../lib/ticketFieldReferences';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { TagModel } from '@alga-psa/shared/models/tagModel.js';
+import { TagModel } from '@alga-psa/shared/models/tagModel';
 import { deleteTagReferences, replaceTagReferences } from '@alga-psa/tags/lib/tagReferences';
 import TagDefinition from '@alga-psa/tags/models/tagDefinition';
 import type {

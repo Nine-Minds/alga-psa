@@ -2,7 +2,7 @@ import type { TaggedEntityType } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
-import { deleteOrphanedTagDefinitions } from '@alga-psa/shared/models/tagReferences.js';
+import { deleteOrphanedTagDefinitions } from '@alga-psa/shared/models/tagReferences';
 
 export interface ITagDefinition {
   tenant: string;

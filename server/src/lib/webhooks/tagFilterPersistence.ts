@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { TagModel } from '@alga-psa/shared/models/tagModel.js';
+import { TagModel } from '@alga-psa/shared/models/tagModel';
 import TagDefinition from '@alga-psa/tags/models/tagDefinition';
 import { deleteTagReferences, replaceTagReferences } from '@alga-psa/tags/lib/tagReferences';
 import type { WebhookEventFilter } from './eventFilter';
