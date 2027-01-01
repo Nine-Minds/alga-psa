@@ -7,7 +7,11 @@ import type {
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { initializeClientDefaultTax, InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import {
+  initializeClientDefaultTax,
+  InvalidDefaultTaxRateError,
+  unusableRateParams,
+} from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   calculateTaxForAmount,
   calculateTaxForPeriod as calculateTaxForPeriodWithEngine,
@@ -24,14 +28,16 @@ export { normalizeTaxCapAmount } from '../lib/billing/taxCapMath';
 /** The invoice-side meaning of an unresolved single-date result. */
 function noTaxRateError(unresolved: UnresolvedTax): Error {
   if (unresolved.reason === 'invalid_default_rate') {
-    // Only a caller that passes its own connection gets here; a provisioning
-    // call raises InvalidDefaultTaxRateError from the initializer instead.
-    return new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', unresolved.message);
+    return new ManualInvoiceError(
+      'INVALID_DEFAULT_TAX_RATE',
+      unresolved.message,
+      unusableRateParams(unresolved.rate),
+    );
   }
   return new ManualInvoiceError(
     'NO_TAX_RATE',
-    noTaxRateMessage(unresolved.regionCode, unresolved.date),
-    { region: unresolved.regionCode, date: unresolved.date },
+    noTaxRateMessage(unresolved.regionCode, unresolved.date, unresolved.rate),
+    { region: unresolved.regionCode, date: unresolved.date, ...unusableRateParams(unresolved.rate) },
   );
 }
 
@@ -128,6 +134,9 @@ export class TaxService {
       throw new Error('Tenant context is required for tax calculation');
     }
 
+    // The engine reads past a default that cannot be provisioned; it only
+    // matters if this line turns out to need it.
+    let provisioningError: InvalidDefaultTaxRateError | undefined;
     const outcome = await calculateTaxForAmount(knex, tenant, {
       clientId,
       netAmount,
@@ -135,9 +144,16 @@ export class TaxService {
       regionCode,
       isTaxable: is_taxable,
       currencyCode,
-      provisionMissingSettings: caller ? undefined : () => this.createDefaultTaxSettings(clientId),
+      provisionMissingSettings: caller ? undefined : () => this.createDefaultTaxSettings(clientId).catch((error) => {
+        if (error instanceof InvalidDefaultTaxRateError) provisioningError = error;
+        throw error;
+      }),
     });
     if (outcome.resolved === false) {
+      // A provisioning caller keeps the initializer's typed error.
+      if (outcome.reason === 'invalid_default_rate' && provisioningError) {
+        throw provisioningError;
+      }
       throw noTaxRateError(outcome);
     }
     const { resolved, ...result } = outcome;

@@ -178,7 +178,6 @@ function throwRecurringInvoiceApiError(error: unknown): never {
     message.startsWith('Cannot generate invoice: No billing email address for ') ||
     message.startsWith('Blocked until approval: ') ||
     /^Service ".+" has an undefined rate$/.test(message) ||
-    /^Client '.+' does not have a default tax region configured\. Please set one before generating invoices\.$/.test(message) ||
     message === 'Purchase Order is required for this contract but has not been provided. Please add a PO number to the contract before generating invoices.'
   ) {
     throw new ConflictError(message);
@@ -848,8 +847,9 @@ export class InvoiceService extends BaseService<IInvoice> {
 
         // Totals come from the charges through the billing engine (the same tax
         // distribution + header-totals derivation invoice generation and manual
-        // invoices use). A client with no configured tax region simply gets no tax;
-        // we do not fabricate a region.
+        // invoices use). A client with no tax setup gets no tax; a taxable line
+        // that depends on an unusable default rate is refused. We do not
+        // fabricate a region.
         const client = await getClientDetails(trx, context.tenant, invoice.client_id);
         await withTaxConfigurationAs422(() =>
           calculateAndDistributeTax(trx, invoice.invoice_id, client, this.taxService, context.tenant));

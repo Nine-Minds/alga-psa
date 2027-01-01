@@ -112,6 +112,7 @@ import { v4 as uuidv4 } from "uuid";
 import ContractLineFixedConfig from "../../models/contractLineFixedConfig"; // Added import for new model
 import contractLine from "../../models/contractLine";
 import service from "../../models/service";
+import { InvalidDefaultTaxRateError } from "@alga-psa/shared/billingClients/defaultTaxRate";
 import { TaxService } from "../../services/taxService";
 import {
   isFixedLineUnpriceable,
@@ -1155,10 +1156,16 @@ export class BillingEngine {
       hasTaxableService
     ) {
       for (const billingProfileId of missingProfileIds) {
-        await this.ensureDefaultTaxSettingsForProfile(
-          input.client.client_id,
-          billingProfileId,
-        );
+        try {
+          await this.ensureDefaultTaxSettingsForProfile(
+            input.client.client_id,
+            billingProfileId,
+          );
+        } catch (error) {
+          // The run may not need the default rate at all; calculating tax
+          // refuses if it does. Missing settings are read as the defaults.
+          if (!(error instanceof InvalidDefaultTaxRateError)) throw error;
+        }
       }
       settingsRows = await db
         .table("client_tax_settings")

@@ -21,6 +21,7 @@ import {
 } from '@alga-psa/core';
 import { resolveQuoteItemTaxRegion } from '../lib/quotes/quoteItemTaxRegion';
 import { calculateTaxForAmount, noTaxRateMessage } from './taxEngine';
+import { unusableRateParams, type UnusableDefaultRate } from './defaultTaxRate';
 import { toQuoteTaxDate, type UnresolvedQuoteTaxBlocker } from './quoteTaxResolution';
 
 export interface QuoteTaxContext {
@@ -65,10 +66,12 @@ export interface ResolvedRowTax {
   /** A taxable row whose region has no active rate: tax is 0, not genuinely nil. */
   taxUnresolved: boolean;
   /**
-   * Set when the row is unresolved because the client's tenant default rate
-   * cannot be provisioned (no region to name): the actionable message to show.
+   * Set when the row is unresolved because the default rate it depends on cannot
+   * be used (no region to name): the actionable message to show.
    */
   invalidDefaultRateMessage?: string;
+  /** The default rate behind an unresolved row, when one can be named. */
+  unusableDefaultRate?: UnusableDefaultRate;
 }
 
 function toNumber(value: unknown): number {
@@ -159,6 +162,7 @@ export async function resolveQuoteRowTaxes(
     let taxPercentage = taxRate;
     let taxUnresolved = false;
     let invalidDefaultRateMessage: string | undefined;
+    let unusableDefaultRate: UnusableDefaultRate | undefined;
 
     if (!isDiscount) {
       if (quote.client_id && taxSource === 'internal') {
@@ -183,7 +187,10 @@ export async function resolveQuoteRowTaxes(
           taxAmount = 0;
           taxPercentage = 0;
           taxUnresolved = true;
-          if (taxResult.resolved === false && taxResult.reason === 'invalid_default_rate') invalidDefaultRateMessage = taxResult.message;
+          if (taxResult.resolved === false) {
+            if (taxResult.reason === 'invalid_default_rate') invalidDefaultRateMessage = taxResult.message;
+            unusableDefaultRate = taxResult.rate;
+          }
         }
         // Store the exact percentage: `quote_items.tax_rate` is numeric.
         taxRate = taxPercentage;
@@ -194,7 +201,7 @@ export async function resolveQuoteRowTaxes(
       }
     }
 
-    resolved.set(item.quote_item_id, { taxAmountIfIncluded: taxAmount, taxRate, taxPercentage, taxRegion, taxUnresolved, ...(invalidDefaultRateMessage ? { invalidDefaultRateMessage } : {}) });
+    resolved.set(item.quote_item_id, { taxAmountIfIncluded: taxAmount, taxRate, taxPercentage, taxRegion, taxUnresolved, ...(invalidDefaultRateMessage ? { invalidDefaultRateMessage } : {}), ...(unusableDefaultRate ? { unusableDefaultRate } : {}) });
   }
 
   return resolved;
@@ -278,11 +285,19 @@ export async function resolveQuoteConversionTax(
         date,
         reason: 'invalid_default_rate',
         message: blockedTax.invalidDefaultRateMessage,
+        params: { date, ...unusableRateParams(blockedTax.unusableDefaultRate) },
       },
     };
   }
   return {
     rowTaxes,
-    blocker: { quoteItemId: blocked.quote_item_id, region, date, reason: 'no_rate', message: noTaxRateMessage(region, date) },
+    blocker: {
+      quoteItemId: blocked.quote_item_id,
+      region,
+      date,
+      reason: 'no_rate',
+      message: noTaxRateMessage(region, date, blockedTax?.unusableDefaultRate),
+      params: { region, date, ...unusableRateParams(blockedTax?.unusableDefaultRate) },
+    },
   };
 }

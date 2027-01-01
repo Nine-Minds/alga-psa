@@ -772,9 +772,9 @@ async function resolveConversionTaxOrRefuse(
   );
   if (blocker) {
     if (blocker.reason === 'invalid_default_rate') {
-      throw new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', blocker.message, { date: blocker.date });
+      throw new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', blocker.message, blocker.params);
     }
-    throw new ManualInvoiceError('NO_TAX_RATE', blocker.message, { region: blocker.region, date: blocker.date });
+    throw new ManualInvoiceError('NO_TAX_RATE', blocker.message, blocker.params);
   }
   return rowTaxes;
 }

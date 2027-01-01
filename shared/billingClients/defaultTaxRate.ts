@@ -57,8 +57,59 @@ export interface ResolvedDefaultTaxRate {
   rate: ITaxRate;
 }
 
+export type UnusableRateProblem =
+  | 'missing'
+  | 'inactive'
+  | 'ended'
+  | 'not_started'
+  | 'region_inactive'
+  | 'currency';
+
+/** A default rate that cannot be used, described so a refusal can name it. */
+export interface UnusableDefaultRate {
+  taxRateId: string;
+  /** Description (else region name), percentage and region code. Empty when the rate is missing. */
+  label: string;
+  regionCode: string;
+  problem: UnusableRateProblem;
+  /** `YYYY-MM-DD`: the end date of an `ended` rate, the start date of a `not_started` one. */
+  date?: string;
+  /** `none_set`: no default is configured; this is the rate that ended last. */
+  source: 'client' | 'tenant' | 'none_set';
+}
+
+/** The parameters a translated refusal is filled with; none for a missing rate. */
+export function unusableRateParams(rate: UnusableDefaultRate | undefined): Record<string, string> {
+  if (!rate?.label) return {};
+  return { rate: rate.label, rateProblem: rate.problem, ...(rate.date ? { rateDate: rate.date } : {}) };
+}
+
+/** The English refusal naming the rate, or undefined when there is no rate to name. */
+export function unusableDefaultRateMessage(rate: UnusableDefaultRate | undefined): string | undefined {
+  if (!rate?.label) return undefined;
+  const subject = `The default tax rate ${rate.label}`;
+  const consequence = 'so tax cannot be calculated for this client.';
+  switch (rate.problem) {
+    case 'ended':
+      return `${subject} ended on ${rate.date}, ${consequence} Extend that rate or choose another default, then try again.`;
+    case 'not_started':
+      return `${subject} does not start until ${rate.date}, ${consequence} Change its start date or choose another default, then try again.`;
+    case 'inactive':
+      return `${subject} is inactive, ${consequence} Reactivate that rate or choose another default, then try again.`;
+    case 'region_inactive':
+      return `${subject} is in an inactive tax region, ${consequence} Reactivate the region or choose another default, then try again.`;
+    case 'currency':
+      return `${subject} does not apply to this invoice's currency, ${consequence} Choose another default, then try again.`;
+    default:
+      return undefined;
+  }
+}
+
 export class InvalidDefaultTaxRateError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    public readonly detail?: UnusableDefaultRate,
+  ) {
     super(message);
     this.name = 'InvalidDefaultTaxRateError';
   }
@@ -110,6 +161,79 @@ function isEligibleOnDate(rate: Pick<ITaxRate, 'start_date' | 'end_date'>, date:
     if (end <= date) return false;
   }
   return true;
+}
+
+function rateLabel(
+  rate: Pick<ITaxRate, 'description' | 'tax_percentage' | 'region_code'>,
+  regionName?: string
+): string {
+  const name = rate.description?.trim() || regionName || rate.region_code;
+  return `${name} ${Number(rate.tax_percentage)}% (${rate.region_code})`;
+}
+
+/**
+ * Why `taxRateId` cannot be used as a default on `date`, or null when it can.
+ * Read-only, and only run once a calculation or resolution has already failed.
+ *
+ * `source: 'tenant'` also requires an active region; a client's own default does
+ * not. `currency` is checked only when given (`null`: a calculation with no
+ * currency, which only currency-neutral rates serve).
+ */
+export async function describeUnusableRate(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  taxRateId: string,
+  date: string,
+  currency: string | null | undefined,
+  source: UnusableDefaultRate['source']
+): Promise<UnusableDefaultRate | null> {
+  const db = tenantDb(conn, tenant);
+  const rate = await db.table<ITaxRate>('tax_rates').where({ tax_rate_id: taxRateId }).first();
+  if (!rate) return { taxRateId, label: '', regionCode: '', problem: 'missing', source };
+
+  const region = await db
+    .table('tax_regions')
+    .where({ region_code: rate.region_code })
+    .first();
+  const day = date.slice(0, 10);
+  const start = toIsoDate(rate.start_date);
+  const end = rate.end_date ? toIsoDate(rate.end_date) : null;
+  const describe = (problem: UnusableRateProblem, problemDate?: string): UnusableDefaultRate => ({
+    taxRateId,
+    label: rateLabel(rate, region?.region_name as string | undefined),
+    regionCode: rate.region_code as string,
+    problem,
+    ...(problemDate ? { date: problemDate } : {}),
+    source,
+  });
+
+  if (rate.is_active !== true) return describe('inactive');
+  if (source === 'tenant' && region?.is_active !== true) return describe('region_inactive');
+  if (end && end <= day) return describe('ended', end);
+  if (start > day) return describe('not_started', start);
+  if (currency !== undefined && rate.currency_code && rate.currency_code !== currency) {
+    return describe('currency');
+  }
+  return null;
+}
+
+/** The switched-on rate whose end date passed most recently, or undefined. */
+async function describeLastEndedRate(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  date: string
+): Promise<UnusableDefaultRate | undefined> {
+  const ended = await tenantDb(conn, tenant)
+    .table<ITaxRate>('tax_rates')
+    .where({ is_active: true })
+    .where('end_date', '<=', date)
+    .orderBy([
+      { column: 'end_date', order: 'desc' },
+      { column: 'tax_rate_id', order: 'asc' },
+    ])
+    .first();
+  if (!ended) return undefined;
+  return (await describeUnusableRate(conn, tenant, ended.tax_rate_id, date, undefined, 'none_set')) ?? undefined;
 }
 
 export interface DefaultTaxRateResolveOptions {
@@ -239,6 +363,18 @@ async function loadEligibleRateById(
   return rate;
 }
 
+async function invalidConfiguredDefaultError(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  taxRateId: string,
+  date: string
+): Promise<InvalidDefaultTaxRateError> {
+  return new InvalidDefaultTaxRateError(
+    'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.',
+    (await describeUnusableRate(conn, tenant, taxRateId, date, undefined, 'tenant')) ?? undefined
+  );
+}
+
 /**
  * Locked resolver: lock `tax_rates`, then `tax_regions`, then re-read the
  * configured id and validate under the locks. Throws when the configured
@@ -254,15 +390,11 @@ async function resolveConfiguredDefaultTaxRateLocked(
 
   const rate = await lockTaxRateRow(conn, tenant, configuredId);
   if (!rate) {
-    throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
-    );
+    throw await invalidConfiguredDefaultError(conn, tenant, configuredId, date);
   }
   await lockTaxRegionRow(conn, tenant, rate.region_code);
   if (!(await isTaxRateUsableAsDefault(conn, tenant, rate, date))) {
-    throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
-    );
+    throw await invalidConfiguredDefaultError(conn, tenant, configuredId, date);
   }
   return rate;
 }
@@ -287,9 +419,7 @@ export async function resolveConfiguredDefaultTaxRate(
 
   const rate = await loadEligibleRateById(conn, tenant, configuredId, date);
   if (!rate) {
-    throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
-    );
+    throw await invalidConfiguredDefaultError(conn, tenant, configuredId, date);
   }
   return rate;
 }
@@ -464,7 +594,8 @@ export async function assertValidDefaultTaxRateCandidate(
 /**
  * What provisioning would do about the client-wide default association.
  *
- *  - `none`: no tenant default exists; nothing is created.
+ *  - `none`: no tenant default exists; nothing is created. `lastEndedRate` is
+ *    set when that is because a rate ended and nothing replaced it.
  *  - `keep`: the client already has a client-wide default (authoritative).
  *  - `promote`: a non-default, client-wide association for the resolved rate
  *    exists and would be flagged default.
@@ -472,7 +603,7 @@ export async function assertValidDefaultTaxRateCandidate(
  *    inserted.
  */
 export type ClientDefaultTaxPlan =
-  | { action: 'none' }
+  | { action: 'none'; lastEndedRate?: UnusableDefaultRate }
   | { action: 'keep'; taxRateId: string }
   | { action: 'promote'; taxRateId: string; clientTaxRatesId: string }
   | { action: 'insert'; taxRateId: string };
@@ -520,7 +651,8 @@ async function planClientDefaultTax(
     // fabricate a zero-rate or a client/rate association. A configured-but-
     // invalid default remains a hard failure via InvalidDefaultTaxRateError.
     if (error instanceof NoActiveTaxRateError) {
-      return { action: 'none' };
+      const lastEndedRate = await describeLastEndedRate(conn, tenant, date);
+      return lastEndedRate ? { action: 'none', lastEndedRate } : { action: 'none' };
     }
     throw error;
   }

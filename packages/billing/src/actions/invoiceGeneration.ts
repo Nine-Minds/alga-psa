@@ -73,6 +73,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { auditLog } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
 import { previewAutomaticInvoiceDiscounts, reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import {
@@ -3673,24 +3674,19 @@ export async function createInvoiceFromBillingResultImpl(
   const knex = options.knex ?? (await createTenantKnex()).knex;
 
   const client = await getClientDetails(knex, tenant, clientId);
-  let region_code = await getClientDefaultTaxRegionCode(knex, tenant, clientId);
   const taxService = new TaxService();
 
-  if (!region_code) {
-    console.warn(`[createInvoiceFromBillingResult] Client ${clientId} (${client.client_name}) has no default tax region. Attempting to create default tax settings automatically.`);
+  // Give a client with no default tax rate the tenant's. One that cannot be
+  // assigned is not a refusal here: whether any line needs it is decided by
+  // calculateAndDistributeTax inside the save transaction.
+  if (!(await getClientDefaultTaxRegionCode(knex, tenant, clientId))) {
     try {
       await taxService.ensureDefaultTaxSettings(clientId);
-      region_code = await getClientDefaultTaxRegionCode(knex, tenant, clientId);
-    } catch (autoConfigError) {
-      console.error(`[createInvoiceFromBillingResult] Failed to auto-configure default tax region for client ${clientId}:`, autoConfigError);
+    } catch (error) {
+      if (!(error instanceof InvalidDefaultTaxRateError)) throw error;
+      console.warn(`[createInvoiceFromBillingResult] Could not assign a default tax rate to client ${clientId} (${client.client_name}): ${error.message}`);
     }
   }
-
-  if (!region_code) {
-    console.error(`[createInvoiceFromBillingResult] Cannot create invoice for client ${clientId} (${client.client_name}) because it lacks a default tax region (region_code) even after auto-configuration attempt.`);
-    throw new Error(`Client '${client.client_name}' does not have a default tax region configured. Please set one before generating invoices.`);
-  }
-  // taxService initialized above
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
   // Determine tax source for this invoice based on client/tenant settings

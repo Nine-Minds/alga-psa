@@ -22,6 +22,7 @@ import {
   newSupportReference,
   unexpectedInvoiceFailureMessage,
 } from './invoiceGenerationActionErrors';
+import { taxConfigurationStringKey } from '../errors/manualInvoiceErrors';
 import type {
   HandledRecurringFailureCode,
   RecurringBillingRunInvoiceFailure,
@@ -47,7 +48,7 @@ export function handledRecurringFailureFromActionError(error: RecurringBillingRu
     'NO_TAX_RATE',
     'INVALID_DEFAULT_TAX_RATE',
   ] as const) {
-    if (error.messageKey === `msp/invoicing:manualInvoices.errors.${code}`) {
+    if (error.messageKey === `msp/invoicing:manualInvoices.errors.${taxConfigurationStringKey(code, error.messageParams)}`) {
       return { code, params: error.messageParams as Record<string, string> | undefined };
     }
   }
