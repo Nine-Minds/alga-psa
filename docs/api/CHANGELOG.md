@@ -4,7 +4,7 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 
 ## 2027-01-01 — Time sheet submitting, approving and reversing follow one set of rules
 
-**Affected endpoints:** `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `.../approve`, `.../reject`, `.../reverse`, `POST /api/v1/time-sheets/bulk`, and the time entry create, update and approve endpoints
+**Affected endpoints:** `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `.../approve`, `.../reject`, `/api/v1/time-sheets/{id}/reverse-approval`, `POST /api/v1/time-sheets/bulk`, and the time entry create, update and approve endpoints
 
 The time sheets screens and the API now share one lifecycle.
 
