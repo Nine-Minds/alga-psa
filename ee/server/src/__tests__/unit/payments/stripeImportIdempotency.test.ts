@@ -59,7 +59,12 @@ function replayingGateway(store: { metadata: Record<string, string> }, opts: { l
 }
 
 // Local writes are out of scope here (covered by the DB integration test): the transaction body is not run.
-const knexStub = () => ({ transaction: vi.fn(async () => undefined) }) as any;
+// It stands in for a caller's transaction with the customer lock free, so `transaction` means a local write.
+const knexStub = () => ({
+  isTransaction: true,
+  raw: vi.fn(async () => ({ rows: [{ locked: true }] })),
+  transaction: vi.fn(async () => undefined),
+}) as any;
 
 describe('Stripe customer import stamp idempotency and verification', () => {
   it('re-stamps after drift with a fresh key per attempt', async () => {

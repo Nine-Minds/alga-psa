@@ -24,6 +24,7 @@ import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import { evaluateStripeAch, stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
 import { ownershipOf, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot } from './stripeImportClassifier';
 import { StripeAchSubmissionRejected } from './stripeAchPolicy';
+import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError, StripeAutopayPreparationError } from './stripeAutopayParams';
 import {
   PaymentProvider,
@@ -462,17 +463,7 @@ export class StripePaymentProvider implements PaymentProvider {
       customer.metadata?.billing_profile_id === billingProfileId
     );
 
-    let customerId: string;
-
-    if (matchedCustomer) {
-      customerId = matchedCustomer.id;
-      logger.info('[StripePaymentProvider] Found existing Stripe customer by email', {
-        tenantId: this.tenantId,
-        clientId,
-        customerId,
-        email,
-      });
-    } else {
+    const createCustomer = async () => {
       // Create new customer in Stripe
       const customer = await stripe.customers.create({
         email,
@@ -485,29 +476,63 @@ export class StripePaymentProvider implements PaymentProvider {
           source: 'alga_psa_invoice_payment',
         },
       });
-      customerId = customer.id;
       logger.info('[StripePaymentProvider] Created new Stripe customer', {
+        tenantId: this.tenantId,
+        clientId,
+        customerId: customer.id,
+        email,
+      });
+      return customer.id;
+    };
+
+    let customerId: string;
+
+    if (matchedCustomer) {
+      customerId = matchedCustomer.id;
+      logger.info('[StripePaymentProvider] Found existing Stripe customer by email', {
         tenantId: this.tenantId,
         clientId,
         customerId,
         email,
       });
+    } else {
+      customerId = await createCustomer();
     }
 
-    // Store or update the mapping
-    await tenantDb(knex, this.tenantId).table<IClientPaymentCustomer>('client_payment_customers')
-      .insert({
-        tenant: this.tenantId,
-        client_id: clientId,
-        billing_profile_id: billingProfileId,
-        provider_type: 'stripe',
-        external_customer_id: customerId,
-        email,
-        metadata: { name, stripe_account_id: this.config?.accountId ?? '' },
-        updated_at: knex.fn.now(),
-      } as any)
-      .onConflict(['tenant', 'client_id', 'billing_profile_id', 'provider_type'])
-      .merge(['external_customer_id', 'email', 'metadata', 'updated_at']);
+    // Store or update the mapping. Its own transaction, so a refused write does not abort a caller's.
+    const saveMapping = () => knex.transaction(async (trx) => {
+      await tenantDb(trx, this.tenantId).table<IClientPaymentCustomer>('client_payment_customers')
+        .insert({
+          tenant: this.tenantId,
+          client_id: clientId,
+          billing_profile_id: billingProfileId,
+          provider_type: 'stripe',
+          external_customer_id: customerId,
+          email,
+          metadata: { name, stripe_account_id: this.config?.accountId ?? '' },
+          updated_at: trx.fn.now(),
+        } as any)
+        .onConflict(['tenant', 'client_id', 'billing_profile_id', 'provider_type'])
+        .merge(['external_customer_id', 'email', 'metadata', 'updated_at']);
+    });
+    try {
+      await saveMapping();
+    } catch (error) {
+      if (!isPaymentCustomerLinkViolation(error)) throw error;
+      // The conflict target is the profile key, so a simultaneous request for this same profile can land here too.
+      const holder = await tenantDb(knex, this.tenantId).table<IClientPaymentCustomer>('client_payment_customers')
+        .where({ provider_type: 'stripe', external_customer_id: customerId })
+        .first('client_id', 'billing_profile_id');
+      if (holder?.client_id === clientId && holder.billing_profile_id === billingProfileId) return customerId;
+      // That customer belongs to another profile, so this one needs its own.
+      logger.warn('[StripePaymentProvider] Stripe customer is linked to another billing profile, creating a new one', {
+        tenantId: this.tenantId,
+        clientId,
+        linkedCustomerId: customerId,
+      });
+      customerId = await createCustomer();
+      await saveMapping();
+    }
 
     return customerId;
   }
