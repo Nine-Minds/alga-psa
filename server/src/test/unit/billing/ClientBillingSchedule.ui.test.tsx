@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +12,7 @@ import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients
 import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
 import { ClientCrossFeatureProvider, type ClientCrossFeatureCallbacks } from '../../../../../packages/clients/src/context/ClientCrossFeatureContext';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
+import { ClientCadenceFinancialPreview } from '../../../../../packages/clients/src/components/clients/ClientCadenceFinancialPreview';
 
 vi.mock('react-hot-toast', () => ({
   toast: {
@@ -374,6 +377,35 @@ describe('ClientBillingSchedule', () => {
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
     await waitFor(() => expect(mockUpdateClientBillingSchedule).toHaveBeenCalledWith(expect.objectContaining({ billingCycle: 'quarterly' })));
+  });
+
+  // A real i18next over the shipped files, so the plural keys themselves resolve.
+  it.each([
+    ['en', 1, 'Unused hours carry forward for 1 more service period. That period changes from Monthly to Quarterly.'],
+    ['en', 2, 'Unused hours carry forward for 2 more service periods. Those periods change from Monthly to Quarterly.'],
+    ['pl', 1, /przez jeszcze 1 okres świadczenia/],
+    ['pl', 2, /przez jeszcze 2 okresy świadczenia/],
+    ['pl', 5, /przez jeszcze 5 okresów świadczenia/],
+  ] as const)('words the rollover periods in %s for a count of %i', async (lng, rolloverPeriods, text) => {
+    const i18n = createInstance();
+    await i18n.init({
+      lng,
+      ns: ['msp/clients'],
+      resources: { [lng]: { 'msp/clients': JSON.parse(readFileSync(
+        path.resolve(__dirname, `../../../../public/locales/${lng}/msp/clients.json`), 'utf8',
+      )) } },
+    });
+    const block = financialImpact.lineValues[1];
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ClientCadenceFinancialPreview
+          lines={[{ ...block, prepaidBlock: { blockMinutes: 600, rolloverPeriods } }]}
+          cycleLabel={cycle => cycle === 'monthly' ? 'Monthly' : 'Quarterly'}
+        />
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByText(text)).toBeTruthy();
   });
 
   it('localizes cadence, money and unavailable values', async () => {

@@ -74,6 +74,7 @@ export function ClientCadenceFinancialPreview({ lines, cycleLabel }: {
                             count: line.prepaidBlock.rolloverPeriods,
                             from: frequencyLabel(line.current.frequency),
                             to: frequencyLabel(line.proposed.frequency),
+                            defaultValue_one: 'Unused hours carry forward for {{count}} more service period. That period changes from {{from}} to {{to}}.',
                             defaultValue: 'Unused hours carry forward for {{count}} more service periods. Those periods change from {{from}} to {{to}}.',
                           })}
                         </div>
