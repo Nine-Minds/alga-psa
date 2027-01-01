@@ -278,7 +278,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
   }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const { can, scope } = await resolveDashboardAccess(trx, tenant, user);
+    const { can, scope, billingScope } = await resolveDashboardAccess(trx, tenant, user);
     // Tenant-wide stock value has no per-client rows to narrow to.
     const seesStockValue = !scope.narrowed;
 
@@ -460,7 +460,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     const ghost_week = can.tickets ? await queryGhostWeek(trx, tenant, user, scope) : null;
     const unbilled = can.salesOrders ? await queryUnbilled(trx, tenant, scope) : null;
     const soCreep = can.salesOrders ? await querySalesOrderPriceCreep(trx, tenant, scope) : null;
-    const quoteCreep = can.billing ? await queryQuotePriceCreep(trx, tenant, scope) : null;
+    const quoteCreep = can.billing ? await queryQuotePriceCreep(trx, tenant, billingScope) : null;
     const creepAtRisk = (soCreep ?? []).reduce((s, r) => s + r.at_risk, 0) + (quoteCreep?.at_risk ?? 0);
     const price_creep = creepAtRisk > 0
       ? {
@@ -480,11 +480,11 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     const deployments = can.salesOrders
       ? await queryDeployments(trx, tenant, scope, { includeFeeders: can.purchaseOrders })
       : null;
-    const quotePipeline = can.billing ? await queryQuotePipeline(trx, tenant, scope) : null;
+    const quotePipeline = can.billing ? await queryQuotePipeline(trx, tenant, billingScope) : null;
     const soPipeline = can.salesOrders
       ? await querySalesOrderPipeline(trx, tenant, scope, { includeBlocked: can.purchaseOrders })
       : null;
-    const invoicedWeek = can.billing ? await queryInvoicedWeek(trx, tenant, scope) : null;
+    const invoicedWeek = can.billing ? await queryInvoicedWeek(trx, tenant, billingScope) : null;
     const deadStock = seesStockValue ? await queryDeadStock(trx, tenant, currency_code) : null;
     const wowDeltaByCurrency = seesStockValue ? await queryValueWowDeltaByCurrency(trx, tenant, currency_code) : null;
     const overdueLoaners = await queryOverdueLoaners(trx, tenant, scope);

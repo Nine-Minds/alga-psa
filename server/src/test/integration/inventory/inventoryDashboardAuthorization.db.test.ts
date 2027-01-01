@@ -144,6 +144,7 @@ describe('inventory dashboard authorization (real DB)', () => {
   let limitedToAlpha: any;
   let limitedToAlphaByClientRule: any;
   let limitedToAlphaByAssetRule: any;
+  let limitedToAlphaByBillingRule: any;
   let limitedToNone: any;
 
   const alpha = { id: randomUUID(), name: 'Aurora Alpha Labs' };
@@ -455,6 +456,7 @@ describe('inventory dashboard authorization (real DB)', () => {
     limitedToAlpha = await restrictedUser('alpha', [alpha.id]);
     limitedToAlphaByClientRule = await restrictedUser('alpha-client-rule', [alpha.id], ['client']);
     limitedToAlphaByAssetRule = await restrictedUser('alpha-asset-rule', [alpha.id], ['asset']);
+    limitedToAlphaByBillingRule = await restrictedUser('alpha-billing-rule', [alpha.id], ['billing']);
     limitedToNone = await restrictedUser('none', []);
   }
 
@@ -716,6 +718,19 @@ describe('inventory dashboard authorization (real DB)', () => {
       await db('stock_units').where({ tenant, unit_id: unitId }).del();
       await db('assets').where({ tenant }).whereIn('asset_id', assetIds).del();
     }
+  });
+
+  it('5d. limits quotes and invoices, and nothing else, for a viewer restricted only by a billing rule', async () => {
+    const result = await load(EVERY_PERMISSION, limitedToAlphaByBillingRule);
+
+    expect(result.pipeline).toMatchObject({ quotes: { count: 1, amount: 131_300 }, invoiced_week: 141_400 });
+    expect(result.margin_mtd.price_creep.quote_count).toBe(1);
+    expect(item(result, 'price_creep_quotes').params).toMatchObject({ count: 1 });
+    expect(JSON.stringify(result)).not.toContain('BRV-QUOTE');
+    // No client rule, so sales orders, vendor bills and stock value stay tenant-wide.
+    expect(result.pipeline.booked).toEqual({ count: 10, draft_count: 0, amount: 2_139_700 });
+    expect(item(result, 'bills_overdue')).toMatchObject({ params: { count: 3 } });
+    expect(result.footer.value).toBe(32_000);
   });
 
   it('6. finds a restricted viewer’s deployment behind three earlier ones for another client', async () => {

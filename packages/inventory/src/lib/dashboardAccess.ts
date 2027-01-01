@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveReportClientScope, type ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import type { IUserWithRoles } from '@alga-psa/types';
 
@@ -26,6 +27,8 @@ export interface DashboardAccess {
     allSchedules: boolean;
   };
   scope: ReportClientScope;
+  /** For quotes and invoices, which a `billing` rule limits as well as a `client` rule. */
+  billingScope: ReportClientScope;
 }
 
 export async function resolveDashboardAccess(
@@ -34,6 +37,7 @@ export async function resolveDashboardAccess(
   user: IUserWithRoles,
 ): Promise<DashboardAccess> {
   const may = (resource: string, action = 'read') => hasPermission(user, resource, action, trx);
+  const requestCache = new RequestLocalAuthorizationCache();
   return {
     can: {
       salesOrders: await may('sales_order'),
@@ -46,8 +50,9 @@ export async function resolveDashboardAccess(
       ownSchedule: await may('user_schedule'),
       allSchedules: await may('user_schedule', 'update'),
     },
-    // Throws when the scope cannot be resolved, so the dashboard fails closed.
-    scope: await resolveReportClientScope(trx, { tenant, user }),
+    // Both throw when a scope cannot be resolved, so the dashboard fails closed.
+    scope: await resolveReportClientScope(trx, { tenant, user, requestCache }),
+    billingScope: await resolveReportClientScope(trx, { tenant, user, requestCache, resources: ['client', 'billing'] }),
   };
 }
 
