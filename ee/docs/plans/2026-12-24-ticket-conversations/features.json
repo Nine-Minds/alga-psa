@@ -624,7 +624,7 @@
     "id": "F070",
     "area": "Board policy",
     "description": "Pro: a reply inside the cutoff reopens the ticket under the same rules as a customer reply",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
