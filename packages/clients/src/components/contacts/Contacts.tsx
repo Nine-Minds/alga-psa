@@ -6,10 +6,10 @@ import type { DeletionValidationResult, IContact } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import {
-  exportContactsList, getAllContacts, getContactListOutput, getContactsByClient,
+  getAllContacts, getContactListOutput, getContactsByClient,
   searchContactListIds, type loadContactsPage,
 } from '@alga-psa/clients/actions';
-import { exportContactsToCSV, deleteContact, updateContact, getContactLastUsagePhoneTypes, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
+import { deleteContact, updateContact, getContactLastUsagePhoneTypes, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { groupContactTags, matchesContactListText } from '../../lib/contactListQuery';
@@ -19,6 +19,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
+import { RecordsExportStatus } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
+import { useRecordsExport } from '@alga-psa/ui/components/recordsExport/useRecordsExport';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -487,28 +489,10 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     setLastUsagePhoneTypes([]);
   };
 
-  const handleExportToCSV = async () => {
-    try {
-      const csvData = paginated
-        ? await exportContactsList(currentFilters)
-        : await exportContactsToCSV(filteredContacts, contactTags);
-
-      const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-
-      const link = document.createElement('a');
-      if (link.download !== undefined) {
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        link.setAttribute('download', 'contacts.csv');
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      }
-    } catch (error) {
-      console.error('Error exporting contacts to CSV:', error);
-    }
-  };
+  const exportRun = useRecordsExport('contacts');
+  const handleExportToCSV = () => exportRun.start({
+    filters: { ...currentFilters, ...(clientId ? { clientIds: [clientId] } : {}) },
+  });
 
   const handleImportComplete = () => {
     setRefreshKey((previous) => previous + 1);
@@ -1004,6 +988,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
                     icon: CloudDownload,
                     label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
                     closeOnSelect: true,
+                    disabled: exportRun.active || exportRun.starting,
                     onSelect: () => { void handleExportToCSV(); },
                   },
                 ]}
@@ -1033,6 +1018,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
           </ReflectionContainer>
           </ListToolbarSurface>
           <ListCardBody>
+          <RecordsExportStatus idPrefix="contacts" run={exportRun} />
           {loadError && (
             <Alert id="contacts-load-error" variant="destructive">
               <AlertDescription>

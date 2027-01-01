@@ -81,7 +81,6 @@
     "bulkInactiveError": "Ocorreu um erro ao marcar clientes como inativos. Por favor, tente novamente.",
     "singleInactiveError": "Ocorreu um erro ao marcar o cliente como inativo. Por favor, tente novamente.",
     "bulkReactivateError": "Ocorreu um erro ao reativar clientes. Por favor, tente novamente.",
-    "exportError": "Falha ao exportar clientes para CSV",
     "unknownClient": "Cliente desconhecido",
     "unknownError": "Erro desconhecido",
     "actions": "Ações",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} selecionado",
     "selectedPlural": "{{count}} selecionado",
     "createSuccess": "{{name}} foi criado com sucesso.",
-    "exportSuccess_one": "Cliente {{count}} exportado para CSV",
-    "exportSuccess_other": "Clientes {{count}} exportados para CSV",
     "bulkDeleteSuccess_one": "O cliente {{count}} foi excluído com sucesso.",
     "bulkDeleteSuccess_other": "Os clientes {{count}} foram excluídos com sucesso.",
     "bulkInactiveFailed_one": "O cliente {{count}} não pôde ser marcado como inativo.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Falha ao reativar o cliente",
-    "deactivateFailed": "Falha ao desativar o cliente"
+    "deactivateFailed": "Falha ao desativar o cliente",
+    "exportDialog": {
+      "title": "Exportar clientes",
+      "confirm": "Exportar",
+      "selected_one": "Será exportado {{count}} cliente selecionado.",
+      "selected_other": "Serão exportados {{count}} clientes selecionados.",
+      "matching_one": "Nenhum cliente está selecionado, por isso será exportado {{count}} cliente que corresponde aos filtros.",
+      "matching_other": "Nenhum cliente está selecionado, por isso serão exportados todos os {{count}} clientes que correspondem aos filtros."
+    }
   },
   "clientDetails": {
     "opportunities": "Oportunidades",

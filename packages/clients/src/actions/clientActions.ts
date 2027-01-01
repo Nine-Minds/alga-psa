@@ -50,6 +50,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { applyClientListIndexedSearchFilter } from '../lib/listSearchSql';
+import { ACCOUNT_MANAGER_NAME_SQL, applyClientListSort, buildDefaultClientLocationSubquery, clientListQuery } from '../lib/clientListRead';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate, withClientSinceDateString } from '../lib/clientSince';
 import { clientCoreFieldsSchema, parseSubmittedFields } from '@alga-psa/validation';
 import { isStructuralFailure, type StructuralResult } from '../lib/structuralResult';
@@ -708,34 +709,6 @@ export interface BillingCycleDateRange {
   to?: string;
 }
 
-function buildDefaultClientLocationSubquery(trx: Knex.Transaction, tenant: string): Knex.QueryBuilder {
-  return tenantScopedTable(trx, 'client_locations', tenant)
-    .select(
-      'tenant',
-      'client_id',
-      'phone',
-      'phone_extension',
-      'country_code',
-      'email',
-      'address_line1',
-      'address_line2',
-      'city',
-      'state_province',
-      'postal_code',
-      'country_name'
-    )
-    .select(
-      trx.raw(`
-        ROW_NUMBER() OVER (
-          PARTITION BY tenant, client_id
-          ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, location_id
-        ) as rn
-      `)
-    )
-    .where({ is_default: true })
-    .as('cl');
-}
-
 /**
  * Which record kinds the client-list search may match through. Asked only when
  * there is a search term: an unfiltered list never reads these permissions.
@@ -782,50 +755,10 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
 
     // Use a transaction to get paginated client data
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Build the base query with client_locations join
       const scopedDb = tenantDb(trx, tenant);
-      let baseQuery = scopedDb.table('clients as c');
-      // Bundle client scope: part of the query, so the count and the page agree.
-      (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(baseQuery);
-      scopedDb.tenantJoin(baseQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
-      scopedDb.tenantJoinSubquery(baseQuery, buildDefaultClientLocationSubquery(trx, tenant), 'c.client_id', 'cl.client_id', {
-        type: 'left',
-        rootTenantColumn: 'c.tenant',
-        joinedTenantColumn: 'cl.tenant',
-        on(join) {
-          join.andOn('cl.rn', '=', trx.raw('1'));
-        },
-      });
-
-      if (statusFilter === 'active') {
-        baseQuery = baseQuery.andWhere('c.is_inactive', false);
-      } else if (statusFilter === 'inactive') {
-        baseQuery = baseQuery.andWhere('c.is_inactive', true);
-      } else if (!statusFilter && !includeInactive) {
-        baseQuery = baseQuery.andWhere('c.is_inactive', false);
-      }
-
-      // Apply filters
-      baseQuery = applyClientListIndexedSearchFilter(trx, baseQuery, tenant, user, searchTerm, searchPermissions);
-
-      if (clientTypeFilter !== 'all') {
-        baseQuery = baseQuery.where('c.client_type', clientTypeFilter);
-      }
-
-      if (lifecycleFilter !== 'all') {
-        baseQuery = baseQuery.where('c.lifecycle_status', lifecycleFilter);
-      }
-
-      // Apply tag filter using new tag structure
-      if (selectedTags && selectedTags.length > 0) {
-        const tagSubquery = scopedDb.table('tag_mappings as tm')
-          .select('tm.tagged_id');
-        scopedDb.tenantJoin(tagSubquery, 'tag_definitions as td', 'tm.tag_id', 'td.tag_id');
-        tagSubquery
-          .where('tm.tagged_type', 'client')
-          .whereIn('td.tag_text', selectedTags);
-        baseQuery = baseQuery.whereIn('c.client_id', tagSubquery);
-      }
+      const { query: baseQuery } = await clientListQuery(trx, tenant, user, {
+        includeInactive, statusFilter, searchTerm, clientTypeFilter, lifecycleFilter, selectedTags,
+      }, searchPermissions);
 
       // The total is counted from the same scoped, filtered base (before the display-only join below).
       // It runs after the page read so a short first page can skip it.
@@ -838,7 +771,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
           // LEVERAGE: friction client-list-columns — the list select takes every clients column ('c.*'); callers share this query, so a list-only projection needs its own layer
           'c.*',
           'tc.is_default',
-          trx.raw(`CASE WHEN u.first_name IS NOT NULL AND u.last_name IS NOT NULL THEN CONCAT(u.first_name, ' ', u.last_name) ELSE NULL END as account_manager_full_name`),
+          trx.raw(`${ACCOUNT_MANAGER_NAME_SQL} as account_manager_full_name`),
           'cl.phone as location_phone',
           'cl.phone_extension as location_phone_extension',
           'cl.country_code as location_country_code',
@@ -851,37 +784,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
           'cl.country_name'
         );
 
-      // Apply sorting based on the column name
-      if (sortBy) {
-        // Map frontend column names to database column names
-        const sortColumnMap: Record<string, string> = {
-          'client_name': 'c.client_name',
-          'client_type': 'c.client_type',
-          'phone_no': 'cl.phone',
-          'address': 'cl.address_line1',
-          'account_manager_full_name': 'account_manager_full_name',
-          'url': 'c.url',
-          'created_at': 'c.created_at'
-        };
-
-        const sortColumn = sortColumnMap[sortBy] || 'c.client_name';
-        // Validate sortDirection to prevent SQL injection
-        const validSortDirection = sortDirection === 'desc' ? 'desc' : 'asc';
-
-        // Use case-insensitive sorting with LOWER() function
-        // This is compatible with both PostgreSQL and Citus distributed tables
-        const textColumns = ['client_name', 'client_type', 'address', 'account_manager_full_name', 'url'];
-        if (textColumns.includes(sortBy)) {
-          // Using LOWER() is Citus-compatible and provides case-insensitive sorting
-          clientsQuery = clientsQuery.orderByRaw(`LOWER(${sortColumn}) ${validSortDirection}`);
-        } else {
-          // Non-text columns use standard ordering (including created_at which is a timestamp)
-          clientsQuery = clientsQuery.orderBy(sortColumn, validSortDirection);
-        }
-      } else {
-        // Default case-insensitive sorting by client name
-        clientsQuery = clientsQuery.orderByRaw('LOWER(c.client_name) asc');
-      }
+      clientsQuery = applyClientListSort(clientsQuery, sortBy, sortDirection);
 
       const clients = await clientsQuery
         .limit(pageSize)
@@ -1431,114 +1334,6 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       alternatives: []
     };
   }
-});
-
-export const exportClientsToCSV = withAuth(async (user, { tenant }, clients: IClient[]): Promise<string | ClientUpdateActionError> => {
-  try {
-    await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot export clients');
-  } catch (error) {
-    const expected = updateClientExpectedErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-
-  const { knex } = await createTenantKnex();
-
-  const exportData = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    // The browser names WHICH clients to export; it is never trusted for WHAT they contain or whether the caller
-    // may read them. Re-read the requested clients through the same narrowed client query the list uses: an id
-    // outside the caller's client scope (or one that does not exist) is dropped, and every exported value comes
-    // from the database. Rows keep the order the caller asked for.
-    const requestedIds = Array.from(new Set(
-      (Array.isArray(clients) ? clients : [])
-        .map((client) => client?.client_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    ));
-    const readableQuery = tenantDb(trx, tenant).table('clients as c').whereIn('c.client_id', requestedIds);
-    (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(readableQuery);
-    const readableRows: IClient[] = requestedIds.length > 0 ? await readableQuery.select('c.*') : [];
-    const readableById = new Map(readableRows.map((row) => [row.client_id, row]));
-    const exportClients = requestedIds
-      .map((id) => readableById.get(id))
-      .filter((client): client is IClient => Boolean(client));
-
-    // Fetch location data for the readable clients
-    const clientIds = exportClients.map(c => c.client_id);
-    const locations = await tenantScopedTable(trx, 'client_locations', tenant)
-      .whereIn('client_id', clientIds)
-      .andWhere('is_default', true);
-
-    // Create a map of client_id to location
-    const locationMap = new Map();
-    locations.forEach((loc: { client_id: string }) => {
-      locationMap.set(loc.client_id, loc);
-    });
-
-    // Fetch tags for all clients
-    const { findTagsByEntityIds, isTagActionError: isImportedTagActionError } = await import('@alga-psa/tags/actions');
-    const tags = await findTagsByEntityIds(clientIds, 'client');
-    const safeTags = isImportedTagActionError(tags) ? [] : tags;
-    if (isImportedTagActionError(tags)) {
-      console.warn('[exportClientsToCSV] Failed to load client tags:', tags);
-    }
-
-    // Create a map of client_id to tags
-    const tagMap = new Map<string, string[]>();
-    safeTags.forEach(tag => {
-      if (!tagMap.has(tag.tagged_id)) {
-        tagMap.set(tag.tagged_id, []);
-      }
-      tagMap.get(tag.tagged_id)!.push(tag.tag_text);
-    });
-
-    // Prepare export data with location fields
-    return exportClients.map(client => {
-      const location = locationMap.get(client.client_id) || {};
-      const clientTags = tagMap.get(client.client_id) || [];
-      const tagNames = clientTags.join(', ');
-
-      return {
-        client_name: client.client_name,
-        website: client.url || '',
-        client_type: client.client_type || 'company',
-        is_inactive: client.is_inactive ? 'true' : 'false',
-        notes: client.notes || '',
-        client_since: toClientSinceDate(client.client_since) || '',
-        tags: tagNames,
-        // Location fields
-        location_name: location.location_name || '',
-        email: location.email || '',
-        phone_number: location.phone || '',
-        address_line1: location.address_line1 || '',
-        address_line2: location.address_line2 || '',
-        city: location.city || '',
-        state_province: location.state_province || '',
-        postal_code: location.postal_code || '',
-        country: location.country_name || ''
-      };
-    });
-  });
-
-  const fields = [
-    'client_name',
-    'website',
-    'client_type',
-    'is_inactive',
-    'notes',
-    'client_since',
-    'tags',
-    'location_name',
-    'email',
-    'phone_number',
-    'address_line1',
-    'address_line2',
-    'city',
-    'state_province',
-    'postal_code',
-    'country'
-  ];
-
-  return unparseCSV(exportData, fields);
 });
 
 export async function generateClientCSVTemplate(): Promise<string> {

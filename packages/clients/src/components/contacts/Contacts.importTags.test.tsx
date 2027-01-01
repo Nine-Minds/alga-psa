@@ -26,7 +26,6 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactsByClient: vi.fn(async () => []),
   getAllClients: hoisted.getAllClients,
   searchContactListIds: vi.fn(async () => []),
-  exportContactsToCSV: vi.fn(),
   deleteContact: vi.fn(),
   updateContact: vi.fn(),
   getContactLastUsagePhoneTypes: vi.fn(),

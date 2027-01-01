@@ -10,7 +10,7 @@
 // These will be gradually migrated to client-specific implementations
 export * from './clientActions';
 export { loadClientsPage, loadClientListPage } from './clientListPageActions';
-export { loadContactsPage, exportContactsList } from './contactListPageActions';
+export { loadContactsPage } from './contactListPageActions';
 export * from './clientLifecycleActions';
 export * from './clientLocationActions';
 export * from './clientLocaleActions';

@@ -27,15 +27,17 @@ import {
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { RecordsExportStatus } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
+import { useRecordsExport } from '@alga-psa/ui/components/recordsExport/useRecordsExport';
 import QuickAddClient from './QuickAddClient';
-import { getAllClients, getClientOpenTicketCounts } from '@alga-psa/clients/actions';
+import { getClientOpenTicketCounts } from '@alga-psa/clients/actions';
 import {
   getAllClientsPaginated,
   type loadClientsPage,
   loadClientListPage,
   deleteClient,
   validateClientDeletion,
-  exportClientsToCSV,
   markClientInactiveWithContacts,
   markClientActiveWithContacts,
 } from '@alga-psa/clients/actions';
@@ -58,11 +60,6 @@ import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
 import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewMenu } from '@alga-psa/list-views/components';
 import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW, type ListColumnState } from '@alga-psa/list-views';
@@ -113,9 +110,6 @@ function openAtAddress(initial: ClientsPageData | undefined, address: URLSearchP
   return { ...initial, listViews, live: openClientList(listViews?.view ?? null, initial.listPageSize) };
 }
 
-const isReturnedActionError = (value: unknown) =>
-  isActionMessageError(value) || isActionPermissionError(value);
-
 const formatClientPrintAddress = (client: IClient): string => {
   return [
     client.address_line1 ?? client.address,
@@ -151,6 +145,7 @@ interface ClientResultsProps {
   onPageSizeChange: (size: number) => void;
   onClientTagsLoaded: (clientTags: Record<string, ITag[]>) => void;
   onClientsLoaded?: (clients: IClient[]) => void;
+  onTotalCountChange: (totalCount: number) => void;
   clientTags: Record<string, ITag[]>;
   tagChoices: SharedTagChoices;
   tagPermissions: TagManagerPermissions;
@@ -188,6 +183,7 @@ const ClientResults = memo(({
   onPageSizeChange,
   onClientTagsLoaded,
   onClientsLoaded,
+  onTotalCountChange,
   clientTags,
   tagChoices,
   tagPermissions,
@@ -281,6 +277,10 @@ const ClientResults = memo(({
       onPageChange(Math.max(1, Math.ceil(page.totalCount / pageSize)));
     }
   }, [page, isLoading, currentPage, pageSize, onPageChange]);
+
+  useEffect(() => {
+    if (page) onTotalCountChange(page.totalCount);
+  }, [page, onTotalCountChange]);
 
   const filteredClients = clients;
 
@@ -1186,48 +1186,23 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     setIsDeleteProcessing(false);
   };
 
-  const handleExportToCSV = async () => {
-    try {
-      let clientsToExport: IClient[];
-      
-      // If clients are selected, export only those
-      if (selectedClients.length > 0) {
-        const allClients = await getAllClients(true);
-        clientsToExport = allClients.filter(client => 
-          selectedClients.includes(client.client_id)
-        );
-      } else {
-        // Otherwise export all clients with current filters
-        clientsToExport = await getAllClients(true);
-      }
-      
-      const csvData = await exportClientsToCSV(clientsToExport);
-      if (isReturnedActionError(csvData)) {
-        toast.error(getErrorMessage(csvData));
-        return;
-      }
-      
-      const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-      
-      const link = document.createElement('a');
-      if (link.download !== undefined) {
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        link.setAttribute('download', 'clients.csv');
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      }
-      
-      toast.success(t('clientsPage.exportSuccess', {
-        defaultValue: 'Exported {{count}} clients to CSV',
-        count: clientsToExport.length,
-      }));
-    } catch (error) {
-      console.error('Error exporting clients to CSV:', error);
-      toast.error(t('clientsPage.exportError', { defaultValue: 'Failed to export clients to CSV' }));
-    }
+  const exportRun = useRecordsExport('clients');
+  const [matchingClientCount, setMatchingClientCount] = useState(0);
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
+  const clientsToExportCount = selectedClients.length || matchingClientCount;
+
+  const confirmExport = async () => {
+    setIsExportDialogOpen(false);
+    await exportRun.start({
+      ...(selectedClients.length > 0
+        ? { mode: 'selected', clientIds: selectedClients }
+        : {
+          mode: 'matching',
+          filters: { statusFilter: filterStatus, searchTerm, clientTypeFilter, lifecycleFilter, selectedTags },
+        }),
+      sortBy,
+      sortDirection,
+    });
   };
 
   const hydratePrintClientTags = useCallback(async (clientsToPrint: IClient[]) => {
@@ -1467,7 +1442,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                         icon: CloudDownload,
                         label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
                         closeOnSelect: true,
-                        onSelect: () => { void handleExportToCSV(); },
+                        disabled: clientsToExportCount === 0 || exportRun.active || exportRun.starting,
+                        onSelect: () => setIsExportDialogOpen(true),
                       },
                     ]}
                   />
@@ -1515,6 +1491,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
             />
           }
         />
+
+      <RecordsExportStatus idPrefix="clients" run={exportRun} className="mb-block" />
 
       <div className="app-print-root app-print-only">
         <PrintableTable
@@ -1586,6 +1564,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onPageSizeChange={list.table.onItemsPerPageChange}
         onClientTagsLoaded={handleClientTagsLoaded}
         onClientsLoaded={handleClientsLoaded}
+        onTotalCountChange={setMatchingClientCount}
         clientTags={clientTags}
         tagChoices={tagChoices}
         tagPermissions={tagPermissions}
@@ -1748,6 +1727,24 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         validationResult={deleteValidation}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
+      />
+
+      <ConfirmationDialog
+        id="clients-export-dialog"
+        isOpen={isExportDialogOpen}
+        onClose={() => setIsExportDialogOpen(false)}
+        onConfirm={confirmExport}
+        title={t('clientsPage.exportDialog.title', { defaultValue: 'Export clients' })}
+        message={selectedClients.length > 0
+          ? t('clientsPage.exportDialog.selected', {
+              count: clientsToExportCount,
+              defaultValue: '{{count}} selected clients will be exported.',
+            })
+          : t('clientsPage.exportDialog.matching', {
+              count: clientsToExportCount,
+              defaultValue: 'No client is selected, so all {{count}} clients that match the filters will be exported.',
+            })}
+        confirmLabel={t('clientsPage.exportDialog.confirm', { defaultValue: 'Export' })}
       />
 
       {/* CSV Import Dialog */}

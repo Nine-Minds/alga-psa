@@ -22,6 +22,10 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
   ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
 }));
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: async () => true,
+}));
 
 import { getContactListOutput, getContactsListPage } from '../../../../packages/clients/src/actions/queryActions';
 

@@ -12,14 +12,19 @@ const contactQueryActionsSource = readFileSync(
   'utf8'
 );
 
+const contactListReadSource = readFileSync(
+  new URL('../../../../../packages/clients/src/lib/contactListRead.ts', import.meta.url),
+  'utf8'
+);
+
 describe('Contacts sorting contracts', () => {
   it('uses client_name as the contacts table sort key for the client column', () => {
     expect(contactsListSource).toContain("title: t('contactsPage.table.client', { defaultValue: 'Client' })");
     expect(contactsListSource).toContain("dataIndex: 'client_name'");
     expect(contactQueryActionsSource).toContain("client_name: 'clients.client_name'");
-    expect(contactQueryActionsSource).toContain("['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation']");
-    expect(contactQueryActionsSource).toContain("const dbSortBy = safeSortBy === 'client_name'");
-    expect(contactQueryActionsSource).toContain("? 'full_name'");
+    expect(contactListReadSource).toContain("['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation']");
+    expect(contactListReadSource).toContain("const dbSortBy = sortBy === 'client_name'");
+    expect(contactListReadSource).toContain("? 'full_name'");
   });
 
   // The Location column is sortable, and its value is not a column of `contacts`: the order is
@@ -27,7 +32,7 @@ describe('Contacts sorting contracts', () => {
   it('sorts the location column by the primary location name', () => {
     expect(contactsListSource).toContain("title: t('contactsPage.table.location', { defaultValue: 'Location' })");
     expect(contactsListSource).toContain("dataIndex: 'primaryLocation'");
-    expect(contactQueryActionsSource).toContain('primaryLocation: contactLocationSortKey');
+    expect(contactListReadSource).toContain('primaryLocation: contactLocationSortKey');
     expect(contactQueryActionsSource).toContain("safeSortBy === 'primaryLocation' ? sortContacts(withLocations");
   });
 

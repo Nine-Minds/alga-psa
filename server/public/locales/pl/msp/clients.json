@@ -81,7 +81,6 @@
     "bulkInactiveError": "Wystąpił błąd podczas oznaczania klientów jako nieaktywnych. Spróbuj ponownie.",
     "singleInactiveError": "Wystąpił błąd podczas oznaczania klienta jako nieaktywnego. Spróbuj ponownie.",
     "bulkReactivateError": "Wystąpił błąd podczas ponownej aktywacji klientów. Spróbuj ponownie.",
-    "exportError": "Nie udało się wyeksportować klientów do pliku CSV",
     "unknownClient": "Nieznany klient",
     "unknownError": "Nieznany błąd",
     "actions": "Działania",
@@ -89,10 +88,6 @@
     "selectedSingle": "{{count}} wybrano",
     "selectedPlural": "{{count}} wybrano",
     "createSuccess": "{{name}} został pomyślnie utworzony.",
-    "exportSuccess_one": "Wyeksportowano {{count}} klienta do pliku CSV",
-    "exportSuccess_few": "Wyeksportowano {{count}} klientów do pliku CSV",
-    "exportSuccess_many": "Wyeksportowano {{count}} klientów do pliku CSV",
-    "exportSuccess_other": "Wyeksportowano {{count}} klientów do pliku CSV",
     "bulkDeleteSuccess_one": "Pomyślnie usunięto {{count}} klienta.",
     "bulkDeleteSuccess_few": "Pomyślnie usunięto {{count}} klientów.",
     "bulkDeleteSuccess_many": "Pomyślnie usunięto {{count}} klientów.",
@@ -229,7 +224,19 @@
       }
     },
     "reactivateFailed": "Nie udało się ponownie aktywować klienta",
-    "deactivateFailed": "Nie udało się dezaktywować klienta"
+    "deactivateFailed": "Nie udało się dezaktywować klienta",
+    "exportDialog": {
+      "title": "Eksportuj klientów",
+      "confirm": "Eksportuj",
+      "selected_one": "Zostanie wyeksportowany {{count}} zaznaczony klient.",
+      "selected_few": "Zostaną wyeksportowani {{count}} zaznaczeni klienci.",
+      "selected_many": "Zostanie wyeksportowanych {{count}} zaznaczonych klientów.",
+      "selected_other": "Zostanie wyeksportowanych {{count}} zaznaczonych klientów.",
+      "matching_one": "Nie zaznaczono żadnego klienta, więc zostanie wyeksportowany {{count}} klient pasujący do filtrów.",
+      "matching_few": "Nie zaznaczono żadnego klienta, więc zostaną wyeksportowani wszyscy {{count}} klienci pasujący do filtrów.",
+      "matching_many": "Nie zaznaczono żadnego klienta, więc zostanie wyeksportowanych wszystkich {{count}} klientów pasujących do filtrów.",
+      "matching_other": "Nie zaznaczono żadnego klienta, więc zostanie wyeksportowanych wszystkich {{count}} klientów pasujących do filtrów."
+    }
   },
   "clientDetails": {
     "opportunities": "Szanse sprzedażowe",

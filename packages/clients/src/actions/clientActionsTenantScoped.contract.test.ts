@@ -3,6 +3,7 @@ import path from 'path';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(path.resolve(__dirname, 'clientActions.ts'), 'utf8');
+const listReadSource = readFileSync(path.resolve(__dirname, '../lib/clientListRead.ts'), 'utf8');
 const searchSqlSource = readFileSync(path.resolve(__dirname, '../../../../shared/ticketClients/listSearchSql.ts'), 'utf8');
 
 function sectionOf(content: string, startMarker: string, endMarker: string): string {
@@ -50,11 +51,12 @@ describe('clientActions tenant-scoped query contract', () => {
   });
 
   it('uses structural tenant scoping for paginated client list roots', () => {
-    const defaultLocationSection = sectionBetween('function buildDefaultClientLocationSubquery', 'export const getAllClientsPaginated');
-    const paginatedSection = sectionBetween('export const getAllClientsPaginated', 'export const getClientsWithBillingCycleRangePaginated');
+    const defaultLocationSection = sectionOf(listReadSource, 'export function buildDefaultClientLocationSubquery', 'export async function clientListQuery');
+    const paginatedSection = sectionOf(listReadSource, 'export async function clientListQuery', 'export const ACCOUNT_MANAGER_NAME_SQL')
+      + sectionBetween('export const getAllClientsPaginated', 'export const getClientsWithBillingCycleRangePaginated');
     const billingRangeSection = sectionBetween('export const getClientsWithBillingCycleRangePaginated', 'export const validateClientDeletion');
 
-    expect(defaultLocationSection).toContain("tenantScopedTable(trx, 'client_locations', tenant)");
+    expect(defaultLocationSection).toContain("tenantDb(trx, tenant).table('client_locations')");
     expect(defaultLocationSection).not.toContain('.where({ tenant, is_default: true })');
 
     expect(paginatedSection).toContain('const scopedDb = tenantDb(trx, tenant);');
@@ -86,8 +88,9 @@ describe('clientActions tenant-scoped query contract', () => {
   });
 
   it('selects every default-location column referenced by paginated client queries', () => {
-    const defaultLocationSection = sectionBetween('function buildDefaultClientLocationSubquery', 'export const getAllClientsPaginated');
-    const paginatedSection = sectionBetween('export const getAllClientsPaginated', 'export const getClientsWithBillingCycleRangePaginated');
+    const defaultLocationSection = sectionOf(listReadSource, 'export function buildDefaultClientLocationSubquery', 'export async function clientListQuery');
+    const paginatedSection = sectionOf(listReadSource, 'export async function clientListQuery', 'export const ACCOUNT_MANAGER_NAME_SQL')
+      + sectionBetween('export const getAllClientsPaginated', 'export const getClientsWithBillingCycleRangePaginated');
     const billingRangeSection = sectionBetween('export const getClientsWithBillingCycleRangePaginated', 'export const validateClientDeletion');
     const outerLocationColumns = new Set(
       [...`${paginatedSection}\n${billingRangeSection}`.matchAll(/\bcl\.([a-z_0-9]+)/g)].map((match) => match[1])
@@ -104,7 +107,7 @@ describe('clientActions tenant-scoped query contract', () => {
 
   it('uses structural tenant scoping for client deletion roots', () => {
     const validateDeleteSection = sectionBetween('export const validateClientDeletion', 'function tailorClientDeleteAlternatives');
-    const deleteSection = sectionBetween('export const deleteClient', 'export const exportClientsToCSV');
+    const deleteSection = sectionBetween('export const deleteClient', 'export async function generateClientCSVTemplate');
 
     expect(validateDeleteSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(validateDeleteSection).toContain("tenantScopedTable(trx, 'tenant_companies', tenant)");

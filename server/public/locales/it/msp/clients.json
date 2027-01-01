@@ -81,7 +81,6 @@
     "bulkInactiveError": "Si è verificato un errore durante la contrassegnazione dei client come inattivi. Per favore riprova.",
     "singleInactiveError": "Si è verificato un errore durante la contrassegnazione del client come inattivo. Per favore riprova.",
     "bulkReactivateError": "Si è verificato un errore durante la riattivazione dei client. Per favore riprova.",
-    "exportError": "Impossibile esportare i clienti in CSV",
     "unknownClient": "Cliente sconosciuto",
     "unknownError": "Errore sconosciuto",
     "actions": "Azioni",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} selezionato",
     "selectedPlural": "{{count}} selezionato",
     "createSuccess": "{{name}} è stato creato correttamente.",
-    "exportSuccess_one": "{{count}} cliente esportato in CSV",
-    "exportSuccess_other": "{{count}} clienti esportati in CSV",
     "bulkDeleteSuccess_one": "{{count}} cliente è stato eliminato correttamente.",
     "bulkDeleteSuccess_other": "{{count}} clienti sono stati eliminati correttamente.",
     "bulkInactiveFailed_one": "{{count}} cliente non può essere contrassegnato come inattivo.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Impossibile riattivare il cliente",
-    "deactivateFailed": "Impossibile disattivare il cliente"
+    "deactivateFailed": "Impossibile disattivare il cliente",
+    "exportDialog": {
+      "title": "Esporta clienti",
+      "confirm": "Esporta",
+      "selected_one": "Verrà esportato {{count}} cliente selezionato.",
+      "selected_other": "Verranno esportati {{count}} clienti selezionati.",
+      "matching_one": "Nessun cliente è selezionato, quindi verrà esportato {{count}} cliente che corrisponde ai filtri.",
+      "matching_other": "Nessun cliente è selezionato, quindi verranno esportati tutti i {{count}} clienti che corrispondono ai filtri."
+    }
   },
   "clientDetails": {
     "opportunities": "Opportunità",

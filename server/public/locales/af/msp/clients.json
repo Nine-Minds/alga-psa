@@ -81,7 +81,6 @@
     "bulkInactiveError": "’n Fout het voorgekom toe die kliënte as onaktief gemerk is. Probeer weer.",
     "singleInactiveError": "’n Fout het voorgekom toe die kliënt as onaktief gemerk is. Probeer weer.",
     "bulkReactivateError": "’n Fout het voorgekom toe die kliënte heraktiveer is. Probeer weer.",
-    "exportError": "Die kliënte kon nie na CSV uitgevoer word nie.",
     "unknownClient": "Onbekende kliënt",
     "unknownError": "Onbekende fout",
     "actions": "Aksies",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} gekies",
     "selectedPlural": "{{count}} gekies",
     "createSuccess": "{{name}} is suksesvol geskep.",
-    "exportSuccess_one": "{{count}} kliënt is na CSV uitgevoer.",
-    "exportSuccess_other": "{{count}} kliënte is na CSV uitgevoer.",
     "bulkDeleteSuccess_one": "{{count}} kliënt is suksesvol geskrap.",
     "bulkDeleteSuccess_other": "{{count}} kliënte is suksesvol geskrap.",
     "bulkInactiveFailed_one": "{{count}} kliënt kon nie as onaktief gemerk word nie.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Kon nie kliënt heraktiveer nie",
-    "deactivateFailed": "Kon nie kliënt deaktiveer nie"
+    "deactivateFailed": "Kon nie kliënt deaktiveer nie",
+    "exportDialog": {
+      "title": "Voer kliënte uit",
+      "confirm": "Voer uit",
+      "selected_one": "{{count}} gekose kliënt sal uitgevoer word.",
+      "selected_other": "{{count}} gekose kliënte sal uitgevoer word.",
+      "matching_one": "Geen kliënt is gekies nie, dus sal die {{count}} kliënt wat by die filters pas, uitgevoer word.",
+      "matching_other": "Geen kliënt is gekies nie, dus sal al {{count}} kliënte wat by die filters pas, uitgevoer word."
+    }
   },
   "clientDetails": {
     "opportunities": "Verkoopsgeleenthede",

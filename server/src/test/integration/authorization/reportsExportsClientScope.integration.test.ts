@@ -99,7 +99,8 @@ import { executeReport } from '../../../../../packages/reporting/src/lib/reports
 import { getTicketWorkloadReport, getEmailChannelHealthReport } from '../../../../../packages/reporting/src/actions/helpdeskReportActions';
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
-import { exportClientsToCSV } from '../../../../../packages/clients/src/actions/clientActions';
+import { clientListExport } from '@alga-psa/clients/lib/recordsExport/clientListExport';
+import { contactListExport } from '@alga-psa/clients/lib/recordsExport/contactListExport';
 import { ticketListExport } from '@alga-psa/tickets/lib/recordsExport/ticketListExport';
 import { openExport } from '../../../../test-utils/recordsExportHarness';
 import { ContactService } from '../../../lib/api/services/ContactService';
@@ -564,20 +565,23 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   // ------------------------------------------------------------------ F027: exports
 
   describe('F027 exports', () => {
-    const asInput = (...keys: Array<'a' | 'b' | 'c'>) => keys.map((key) => ({ client_id: clients[key], client_name: `FORGED ${key}` })) as any;
+    it('client export: no C rows, even when the caller names C', async () => {
+      const names = async (userId: string, params: Record<string, unknown>) =>
+        (await openExport(db, clientListExport, subject(userId), params)).rows.map((row) => row.client_name as string)
+          .filter((name) => (['a', 'b', 'c'] as const).some((key) => name === nameOf(key))).sort();
+      const all = (['a', 'b', 'c'] as const).map(nameOf).sort();
+      for (const params of [{ mode: 'matching', filters: {} }, { mode: 'selected', clientIds: [clients.a, clients.b, clients.c] }]) {
+        expect(await names(ids.restricted, params)).toEqual(all.filter((name) => name !== nameOf('c')));
+        expect(await names(ids.unrestricted, params)).toEqual(all);
+      }
+    }, HOOK_TIMEOUT);
 
-    it('client export: no C rows, even when the caller passes C; values come from the database, not the browser', async () => {
-      asUser(ids.restricted);
-      const csv = (await exportClientsToCSV(asInput('a', 'b', 'c'))) as string;
-      expect(csv).toContain(nameOf('a'));
-      expect(csv).toContain(nameOf('b'));
-      expect(csv).not.toContain(nameOf('c'));
-      expect(csv).not.toContain('FORGED');
-      expect(((await exportClientsToCSV(asInput('c'))) as string)).not.toContain(nameOf('c'));
-
-      asUser(ids.unrestricted);
-      const all = (await exportClientsToCSV(asInput('a', 'b', 'c'))) as string;
-      for (const key of ['a', 'b', 'c'] as const) expect(all).toContain(nameOf(key));
+    it('contact list export: no C contacts and no contact without a client', async () => {
+      const names = async (userId: string) =>
+        (await openExport(db, contactListExport, subject(userId), { filters: { status: 'all' } })).rows
+          .map((row) => row.full_name as string).filter((name) => name.endsWith(mark)).sort();
+      expect(await names(ids.restricted)).toEqual([`Contact A ${mark}`, `Contact B ${mark}`]);
+      expect(await names(ids.unrestricted)).toEqual([`Contact A ${mark}`, `Contact B ${mark}`, `Contact C ${mark}`, `Contact ORPHAN ${mark}`]);
     }, HOOK_TIMEOUT);
 
     it('contact export: no C contacts and no contact without a client', async () => {
@@ -610,7 +614,8 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     it('ticket export: no C tickets for the restricted user, all of them for the unrestricted one', async () => {
       const filters: ITicketListFilters = { boardFilterState: 'all', statusId: TICKET_STATUS_FILTER_ALL, showOpenOnly: false, bundleView: 'individual' } as any;
       const numbers = async (userId: string, params: Record<string, unknown>) =>
-        (await openExport(db, ticketListExport, subject(userId), params)).rows.map((row) => row['Ticket Number']).sort();
+        (await openExport(db, ticketListExport, subject(userId), params)).rows.map((row) => row['Ticket Number'] as string)
+          .filter((number) => number.startsWith(`T-${mark}`)).sort();
       const all = ['A', 'B', 'C'].map((label) => `T-${mark}-${label}`);
       for (const params of [{ mode: 'matching', filters }, { mode: 'selected', ticketIds: Object.values(tickets) }]) {
         expect(await numbers(ids.restricted, params)).toEqual(all.slice(0, 2));

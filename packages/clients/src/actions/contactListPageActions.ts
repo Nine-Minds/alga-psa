@@ -3,10 +3,8 @@
 import { addressedListView, type ContactListViewFilters } from '@alga-psa/list-views';
 import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getCurrentUser } from '@alga-psa/auth';
-import { getContactsListPage, getContactListOutput } from './queryActions';
+import { getContactsListPage } from './queryActions';
 import { searchClientsForPicker } from './clientPickerActions';
-import { exportContactsToCSV } from './contact-actions/contactActions';
-import type { ContactListFilters } from '../lib/contactListQuery';
 import {
   createContactListViewAdapter,
   DEFAULT_CONTACT_LIST_FILTERS,
@@ -108,9 +106,4 @@ export async function loadContactsPage(address?: string) {
     page, query, pageSize, listViews, live, userId: user?.user_id,
     tagPermissions, verifiedClientIds,
   };
-}
-
-export async function exportContactsList(query: ContactListFilters) {
-  const { contacts, tags } = await getContactListOutput(query);
-  return exportContactsToCSV(contacts, tags);
 }

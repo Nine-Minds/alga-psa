@@ -45,7 +45,7 @@ describe('contactActions tenant-scoped query contract', () => {
     const invitationSection = sectionBetween('export const getContactsEligibleForInvitation', 'export const addContact');
     const phoneTypeSection = sectionBetween('export const listContactPhoneTypeSuggestions', 'export const getCustomPhoneTypeUsageCount');
     const updateSection = sectionBetween('export const updateContact', 'export const updateContactsForClient');
-    const updateClientContactsSection = sectionBetween('export const updateContactsForClient', 'export async function exportContactsToCSV');
+    const updateClientContactsSection = sectionBetween('export const updateContactsForClient', 'export async function generateContactCSVTemplate');
 
     expect(invitationSection).toContain('const scopedDb = tenantDb(trx, tenant);');
     expect(invitationSection).toContain("const q = scopedDb.table('contacts as c')");

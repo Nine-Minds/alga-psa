@@ -77,7 +77,6 @@ vi.mock('./queryActions', () => ({
 vi.mock('./clientPickerActions', () => ({
   searchClientsForPicker: () => dep('clientLookup', () => clientLookup()),
 }));
-vi.mock('./contact-actions/contactActions', () => ({ exportContactsToCSV: vi.fn() }));
 vi.mock('./clientActions', () => ({
   getAllClientsPaginated: () => dep('page', { clients: clientRows, totalCount: 12, page: 1, pageSize: 12 }),
 }));

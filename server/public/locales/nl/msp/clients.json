@@ -81,7 +81,6 @@
     "bulkInactiveError": "Er is een fout opgetreden bij het markeren van clients als inactief. Probeer het opnieuw.",
     "singleInactiveError": "Er is een fout opgetreden bij het markeren van de client als inactief. Probeer het opnieuw.",
     "bulkReactivateError": "Er is een fout opgetreden bij het opnieuw activeren van clients. Probeer het opnieuw.",
-    "exportError": "Kan klanten niet naar CSV exporteren",
     "unknownClient": "Onbekende klant",
     "unknownError": "Onbekende fout",
     "actions": "Acties",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} geselecteerd",
     "selectedPlural": "{{count}} geselecteerd",
     "createSuccess": "{{name}} is succesvol aangemaakt.",
-    "exportSuccess_one": "{{count}} klant geëxporteerd naar CSV",
-    "exportSuccess_other": "{{count}} klanten geëxporteerd naar CSV",
     "bulkDeleteSuccess_one": "{{count}} klant is succesvol verwijderd.",
     "bulkDeleteSuccess_other": "{{count}} klanten zijn succesvol verwijderd.",
     "bulkInactiveFailed_one": "{{count}} klant kon niet als inactief worden gemarkeerd.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Kan de klant niet opnieuw activeren",
-    "deactivateFailed": "Kan de klant niet deactiveren"
+    "deactivateFailed": "Kan de klant niet deactiveren",
+    "exportDialog": {
+      "title": "Klanten exporteren",
+      "confirm": "Exporteren",
+      "selected_one": "{{count}} geselecteerde klant wordt geëxporteerd.",
+      "selected_other": "{{count}} geselecteerde klanten worden geëxporteerd.",
+      "matching_one": "Er is geen klant geselecteerd, dus de {{count}} klant die aan de filters voldoet wordt geëxporteerd.",
+      "matching_other": "Er is geen klant geselecteerd, dus alle {{count}} klanten die aan de filters voldoen worden geëxporteerd."
+    }
   },
   "clientDetails": {
     "opportunities": "Verkoopkansen",

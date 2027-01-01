@@ -81,7 +81,6 @@
     "bulkInactiveError": "Beim Markieren von Clients als inaktiv ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
     "singleInactiveError": "Beim Markieren des Clients als inaktiv ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
     "bulkReactivateError": "Beim Reaktivieren der Clients ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
-    "exportError": "Clients konnten nicht in CSV exportiert werden",
     "unknownClient": "Unbekannter Kunde",
     "unknownError": "Unbekannter Fehler",
     "actions": "Aktionen",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} Ausgewählt",
     "selectedPlural": "{{count}} Ausgewählt",
     "createSuccess": "{{name}} wurde erfolgreich erstellt.",
-    "exportSuccess_one": "{{count}} Kunde in CSV exportiert",
-    "exportSuccess_other": "{{count}} Kunden in CSV exportiert",
     "bulkDeleteSuccess_one": "{{count}} Kunde wurde erfolgreich gelöscht.",
     "bulkDeleteSuccess_other": "{{count}} Kunden wurden erfolgreich gelöscht.",
     "bulkInactiveFailed_one": "{{count}} Kunde konnte nicht als inaktiv markiert werden.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Der Kunde konnte nicht reaktiviert werden",
-    "deactivateFailed": "Der Kunde konnte nicht deaktiviert werden"
+    "deactivateFailed": "Der Kunde konnte nicht deaktiviert werden",
+    "exportDialog": {
+      "title": "Kunden exportieren",
+      "confirm": "Exportieren",
+      "selected_one": "{{count}} ausgewählter Kunde wird exportiert.",
+      "selected_other": "{{count}} ausgewählte Kunden werden exportiert.",
+      "matching_one": "Es ist kein Kunde ausgewählt. Exportiert wird der {{count}} Kunde, der den Filtern entspricht.",
+      "matching_other": "Es ist kein Kunde ausgewählt. Exportiert werden alle {{count}} Kunden, die den Filtern entsprechen."
+    }
   },
   "clientDetails": {
     "opportunities": "Verkaufschancen",

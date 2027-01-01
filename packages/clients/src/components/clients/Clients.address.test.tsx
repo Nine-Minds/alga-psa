@@ -4,7 +4,8 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { push, views, table } = vi.hoisted(() => ({
+const { push, views, table, exportRun } = vi.hoisted(() => ({
+  exportRun: { start: vi.fn(async () => true), dialog: null as any },
   push: vi.fn(),
   views: { options: null as any, picker: null as any, save: vi.fn(async () => true) },
   table: { props: null as any },
@@ -23,6 +24,14 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: () => undefined,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null, DialogContent: () => null, DialogFooter: () => null }));
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: (props: any) => {
+    exportRun.dialog = props;
+    return null;
+  },
+}));
+vi.mock('@alga-psa/ui/components/recordsExport/useRecordsExport', () => ({ useRecordsExport: () => ({ start: exportRun.start, active: false }) }));
+vi.mock('@alga-psa/ui/components/recordsExport/RecordsExportStatus', () => ({ RecordsExportStatus: () => null }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({ usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }) }));
 vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => ({
@@ -121,6 +130,19 @@ describe('client list and its address', () => {
     await open('');
     expect(load).not.toHaveBeenCalled();
     expect(window.location.search).toBe('');
+  });
+
+  it('exports what the filters show when nothing is ticked, else the ticked clients, and says how many', async () => {
+    await open('');
+    expect(exportRun.dialog.message).toContain('all 30 clients');
+    await act(async () => exportRun.dialog.onConfirm());
+    expect(exportRun.start).toHaveBeenLastCalledWith(expect.objectContaining({
+      mode: 'matching', filters: expect.objectContaining({ statusFilter: 'active', lifecycleFilter: 'active' }), sortBy: 'client_name',
+    }));
+    act(() => table.props.setSelectedClients(['emerald']));
+    expect(exportRun.dialog.message).toContain('1 selected');
+    await act(async () => exportRun.dialog.onConfirm());
+    expect(exportRun.start).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'selected', clientIds: ['emerald'] }));
   });
 
   it('loads what the address says when the rows were loaded for another one', async () => {

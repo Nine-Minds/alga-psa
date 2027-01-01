@@ -81,7 +81,6 @@
     "bulkInactiveError": "Ett fel uppstod när kunderna skulle markeras som inaktiva. Försök igen.",
     "singleInactiveError": "Ett fel uppstod när kunden skulle markeras som inaktiv. Försök igen.",
     "bulkReactivateError": "Ett fel uppstod när kunderna skulle återaktiveras. Försök igen.",
-    "exportError": "Det gick inte att exportera kunder till CSV",
     "unknownClient": "Okänd kund",
     "unknownError": "Okänt fel",
     "actions": "Åtgärder",
@@ -89,8 +88,6 @@
     "selectedSingle": "{{count}} markerad",
     "selectedPlural": "{{count}} markerade",
     "createSuccess": "{{name}} har skapats.",
-    "exportSuccess_one": "{{count}} kund exporterad till CSV",
-    "exportSuccess_other": "{{count}} kunder exporterade till CSV",
     "bulkDeleteSuccess_one": "{{count}} kund har raderats.",
     "bulkDeleteSuccess_other": "{{count}} kunder har raderats.",
     "bulkInactiveFailed_one": "{{count}} kund kunde inte markeras som inaktiv.",
@@ -203,7 +200,15 @@
       }
     },
     "reactivateFailed": "Det gick inte att återaktivera kunden",
-    "deactivateFailed": "Det gick inte att inaktivera kunden"
+    "deactivateFailed": "Det gick inte att inaktivera kunden",
+    "exportDialog": {
+      "title": "Exportera kunder",
+      "confirm": "Exportera",
+      "selected_one": "{{count}} markerad kund exporteras.",
+      "selected_other": "{{count}} markerade kunder exporteras.",
+      "matching_one": "Ingen kund är markerad, så den {{count}} kund som matchar filtren exporteras.",
+      "matching_other": "Ingen kund är markerad, så alla {{count}} kunder som matchar filtren exporteras."
+    }
   },
   "clientDetails": {
     "opportunities": "Affärsmöjligheter",

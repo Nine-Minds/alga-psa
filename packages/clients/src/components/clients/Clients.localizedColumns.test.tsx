@@ -42,6 +42,7 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: () => undefined,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null, DialogContent: () => null, DialogFooter: () => null }));
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({ default: () => null }));
 const { triggerPrint } = vi.hoisted(() => ({ triggerPrint: vi.fn() }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({

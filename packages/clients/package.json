@@ -115,6 +115,10 @@
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
     },
+    "./lib/recordsExport/*": {
+      "types": "./src/lib/recordsExport/*.ts",
+      "import": "./src/lib/recordsExport/*.ts"
+    },
     "./lib/recordsImport/*": {
       "types": "./src/lib/recordsImport/*.ts",
       "import": "./src/lib/recordsImport/*.ts"

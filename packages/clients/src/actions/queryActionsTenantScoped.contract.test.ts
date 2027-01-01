@@ -3,6 +3,7 @@ import path from 'path';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(path.resolve(__dirname, 'queryActions.ts'), 'utf8');
+const listReadSource = readFileSync(path.resolve(__dirname, '../lib/contactListRead.ts'), 'utf8');
 const searchSqlSource = readFileSync(path.resolve(__dirname, '../../../../shared/ticketClients/listSearchSql.ts'), 'utf8');
 
 function sectionOf(content: string, startMarker: string, endMarker: string): string {
@@ -58,7 +59,9 @@ describe('queryActions tenant-scoped query contract', () => {
     expect(contactsByClientSection).not.toContain("trx('contacts')");
     expect(contactsByClientSection).not.toContain(".andWhere('contacts.tenant'");
 
-    expect(getAllContactsSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
+    expect(getAllContactsSection).toContain('contactListQuery(trx, tenant, user');
+    expect(sectionOf(listReadSource, 'export async function contactListQuery', 'export async function searchContactIds'))
+      .toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(getAllContactsSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(getAllContactsSection).not.toContain("trx('contacts')");
     expect(getAllContactsSection).not.toContain("trx('clients')");
@@ -70,7 +73,7 @@ describe('queryActions tenant-scoped query contract', () => {
   });
 
   it('uses facade-derived tables for contact list indexed search joins', () => {
-    const actionSection = sectionBetween('export const searchContactListIds', 'export const getAllContacts');
+    const actionSection = sectionOf(listReadSource, 'export async function searchContactIds', 'export type ContactListIdentity');
     expect(actionSection).toContain('buildContactListSearchQuery(trx, tenant, rawSearch, permissions, user.user_id)');
 
     const searchSection = sectionOf(searchSqlSource, 'export function buildContactListSearchQuery', 'const bindings: Knex.RawBinding[] = [');

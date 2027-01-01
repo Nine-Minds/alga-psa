@@ -8,7 +8,6 @@ import type {
   ContactLocationInput,
   DeletionValidationResult,
   IContact,
-  ITag,
 } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -40,8 +39,6 @@ import {
   buildContactUpdatedPayload,
 } from '@alga-psa/workflow-streams';
 import {
-  formatContactCsvAdditionalEmailAddresses,
-  formatContactCsvPrimaryEmailType,
   isValidContactCsvEmailValue,
   normalizeContactCsvEmailList,
 } from '../../lib/contactCsvEmailFields';
@@ -318,12 +315,6 @@ async function prefixedContactActionErrorFrom(error: unknown, fallback: string):
 export type AddContactResult =
   | { success: true; contact: IContact }
   | { success: false; error: string; errorKey?: string };
-
-function getDerivedDefaultPhone(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
-  return contact.default_phone_number
-    || contact.phone_numbers.find((phoneNumber) => phoneNumber.is_default)?.phone_number
-    || '';
-}
 
 export const getContactByContactNameId = withAuth(async (
   user,
@@ -1064,50 +1055,6 @@ export const updateContactsForClient = withAuth(async (
     throw await contactError('errors.contact.updateFailed', 'SYSTEM_ERROR: ');
   }
 });
-
-export async function exportContactsToCSV(
-  contacts: IContact[],
-  contactTags: Record<string, ITag[]>
-): Promise<string> {
-  const fields = [
-    'full_name',
-    'email',
-    'primary_email_type',
-    'additional_email_addresses',
-    'phone_number',
-    'client',
-    'role',
-    'notes',
-    'tags',
-    'work_arrangement',
-    'locations',
-    'primary_location',
-  ];
-
-  const data = contacts.map((contact): Record<string, string> => {
-    const tags = contactTags[contact.contact_name_id] || [];
-    const tagText = tags.map((tag: ITag) => tag.tag_text).join(', ');
-
-    return {
-      full_name: contact.full_name || '',
-      email: contact.email || '',
-      primary_email_type: formatContactCsvPrimaryEmailType(contact),
-      additional_email_addresses: formatContactCsvAdditionalEmailAddresses(contact.additional_email_addresses),
-      phone_number: getDerivedDefaultPhone(contact),
-      // The list actions return client_name on every row, so no client list is needed here.
-      client: typeof contact.client_name === 'string' ? contact.client_name : '',
-      role: contact.role || '',
-      notes: contact.notes || '',
-      tags: tagText,
-      work_arrangement: contact.work_arrangement || '',
-      // Semicolon-separated so a location name may contain a comma; import reads the same form.
-      locations: (contact.locations ?? []).map((location) => location.location_name ?? '').filter(Boolean).join('; '),
-      primary_location: (contact.locations ?? []).find((location) => location.is_primary)?.location_name || '',
-    };
-  });
-
-  return unparseCSV(data, fields);
-}
 
 export async function generateContactCSVTemplate(): Promise<string> {
   const templateData = [

@@ -32,10 +32,8 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 
-import {
-  exportContactsToCSV,
-  generateContactCSVTemplate,
-} from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { generateContactCSVTemplate } from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { contactExportRow } from '../../../../../packages/clients/src/lib/recordsExport/contactListExport';
 
 const contactsImportDialogSource = readFileSync(
   new URL('../../../../../packages/clients/src/components/contacts/ContactsImportDialog.tsx', import.meta.url),
@@ -81,91 +79,71 @@ describe('contact CSV hybrid email contract', () => {
   });
 
   it('T030: contact CSV export includes primary email labels and additional-email rows while keeping the derived default phone', async () => {
-    const csv = await exportContactsToCSV(
-      [
+    const row = contactExportRow({
+      contact_name_id: 'contact-1',
+      full_name: 'CSV Export Contact',
+      email: 'csv-export@acme.com',
+      primary_email_canonical_type: null,
+      primary_email_type: 'Escalations',
+      additional_email_addresses: [
         {
-          contact_name_id: 'contact-1',
-          full_name: 'CSV Export Contact',
-          email: 'csv-export@acme.com',
-          primary_email_canonical_type: null,
-          primary_email_type: 'Escalations',
-          additional_email_addresses: [
-            {
-              contact_additional_email_address_id: 'email-1',
-              email_address: 'billing@acme.com',
-              normalized_email_address: 'billing@acme.com',
-              canonical_type: 'billing',
-              custom_type: null,
-              display_order: 0,
-            },
-            {
-              contact_additional_email_address_id: 'email-2',
-              email_address: 'afterhours@acme.com',
-              normalized_email_address: 'afterhours@acme.com',
-              canonical_type: null,
-              custom_type: 'After Hours',
-              display_order: 1,
-            },
-          ],
-          client_id: 'client-1',
-          client_name: 'Acme Client',
-          role: 'Coordinator',
-          notes: 'Export test',
-          default_phone_number: null,
-          phone_numbers: [
-            {
-              contact_phone_number_id: 'phone-1',
-              phone_number: '555-0000',
-              normalized_phone_number: '5550000',
-              canonical_type: 'work',
-              custom_type: null,
-              is_default: false,
-              display_order: 0,
-            },
-            {
-              contact_phone_number_id: 'phone-2',
-              phone_number: '555-1111',
-              normalized_phone_number: '5551111',
-              canonical_type: 'mobile',
-              custom_type: null,
-              is_default: true,
-              display_order: 1,
-            },
-          ],
-        } as any,
+          contact_additional_email_address_id: 'email-1',
+          email_address: 'billing@acme.com',
+          normalized_email_address: 'billing@acme.com',
+          canonical_type: 'billing',
+          custom_type: null,
+          display_order: 0,
+        },
+        {
+          contact_additional_email_address_id: 'email-2',
+          email_address: 'afterhours@acme.com',
+          normalized_email_address: 'afterhours@acme.com',
+          canonical_type: null,
+          custom_type: 'After Hours',
+          display_order: 1,
+        },
       ],
-      { 'contact-1': [] }
-    );
+      client_id: 'client-1',
+      client_name: 'Acme Client',
+      role: 'Coordinator',
+      notes: 'Export test',
+      default_phone_number: null,
+      phone_numbers: [
+        {
+          contact_phone_number_id: 'phone-1',
+          phone_number: '555-0000',
+          normalized_phone_number: '5550000',
+          canonical_type: 'work',
+          custom_type: null,
+          is_default: false,
+          display_order: 0,
+        },
+        {
+          contact_phone_number_id: 'phone-2',
+          phone_number: '555-1111',
+          normalized_phone_number: '5551111',
+          canonical_type: 'mobile',
+          custom_type: null,
+          is_default: true,
+          display_order: 1,
+        },
+      ],
+    } as any);
 
-    const rows = parseCSV(csv) as string[][];
-    expect(rows[0]).toEqual([
-      'full_name',
-      'email',
-      'primary_email_type',
-      'additional_email_addresses',
-      'phone_number',
-      'client',
-      'role',
-      'notes',
-      'tags',
-      'work_arrangement',
-      'locations',
-      'primary_location',
-    ]);
-    // The location columns stay empty for a contact with no links and no work arrangement.
-    expect(rows[1]).toEqual([
-      'CSV Export Contact',
-      'csv-export@acme.com',
-      'Escalations',
-      'billing: billing@acme.com | After Hours: afterhours@acme.com',
-      '555-1111',
-      'Acme Client',
-      'Coordinator',
-      'Export test',
-      '',
-      '',
-      '',
-      '',
+    // The columns, in order. The location columns stay empty for a contact with no links and no work arrangement.
+    expect(Object.entries(row)).toEqual([
+      ['full_name', 'CSV Export Contact'],
+      ['email', 'csv-export@acme.com'],
+      ['primary_email_type', 'Escalations'],
+      ['additional_email_addresses', 'billing: billing@acme.com | After Hours: afterhours@acme.com'],
+      ['phone_number', '555-1111'],
+      ['client', 'Acme Client'],
+      ['role', 'Coordinator'],
+      ['notes', 'Export test'],
+      ['tags', ''],
+      ['work_arrangement', ''],
+      ['locations', ''],
+      ['primary_location', ''],
     ]);
   });
 });

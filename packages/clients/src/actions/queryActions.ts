@@ -17,7 +17,6 @@ import { hasPermissionAsync } from '../lib/authHelpers';
 import { withClientSinceDateString } from '../lib/clientSince';
 import { attachDisplayTags } from '../lib/displayTags';
 import { attachContactLocations } from '../lib/contactLocations';
-import { contactLocationSortKey } from '../lib/contactLocationDisplay';
 import InteractionModel from '../models/interactions';
 import { resolveInteractionReadScope } from '../lib/interactionAuthorizationSql';
 import {
@@ -26,7 +25,6 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { buildContactListSearchQuery } from '../lib/listSearchSql';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   groupContactTags,
@@ -35,6 +33,14 @@ import {
   type ContactListPage,
   type ContactListQuery,
 } from '../lib/contactListQuery';
+import {
+  contactListQuery,
+  contactListSortKey,
+  matchContactListIdentities,
+  searchContactIds,
+  sortContacts,
+  type ContactListIdentity,
+} from '../lib/contactListRead';
 import { loadListTagMappings } from '../lib/listTagSeed';
 import { phoneSearchDigits } from '../lib/contactSearchMatch';
 
@@ -304,32 +310,6 @@ const CONTACT_SORT_COLUMNS = {
   phone_number: 'contacts.created_at'
 } as const;
 
-const CONTACT_SORT_COLUMNS_ALIASED = {
-  full_name: 'full_name',
-  created_at: 'created_at',
-  email: 'email',
-  phone_number: 'created_at'
-} as const;
-
-function getDefaultPhoneNumber(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
-  return contact.default_phone_number
-    || contact.phone_numbers.find((phoneNumber) => phoneNumber.is_default)?.phone_number
-    || '';
-}
-
-/** Sorts in TypeScript, for the columns whose value is not a column of `contacts`. */
-const CONTACT_SORT_VALUE: Record<string, (contact: IContact) => string> = {
-  phone_number: getDefaultPhoneNumber,
-  // The Location column: primary location name, then 'Remote', with the unlinked last.
-  primaryLocation: contactLocationSortKey,
-};
-
-function sortContacts(contacts: IContact[], sortBy: string, sortDirection: 'asc' | 'desc'): IContact[] {
-  const direction = sortDirection === 'desc' ? -1 : 1;
-  const valueOf = CONTACT_SORT_VALUE[sortBy] ?? ((contact: IContact) => String((contact as any)[sortBy] ?? ''));
-  return [...contacts].sort((left, right) => valueOf(left).localeCompare(valueOf(right)) * direction);
-}
-
 export type ContactFilterStatus = 'active' | 'inactive' | 'all';
 
 export const getContactsByClient = withAuth(async (
@@ -349,8 +329,7 @@ export const getContactsByClient = withAuth(async (
       throw new Error('VALIDATION_ERROR: Client ID is required');
     }
 
-    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation'];
-    const safeSortBy = allowedSortBy.includes(sortBy) ? sortBy : 'full_name';
+    const safeSortBy = contactListSortKey(sortBy);
     const safeSortDirection = sortDirection === 'desc' ? 'desc' : 'asc';
 
     // One scope for the request: the client check and the contact list share its probe, subject and rules.
@@ -427,35 +406,8 @@ export const searchContactListIds = withAuth(async (
 ): Promise<string[]> => {
   await assertMspPermissionForAction(user, 'contact', 'read', 'Permission denied: Cannot read contacts');
 
-  const rawSearch = query.replace(/\s+/g, ' ').trim();
-  if (!rawSearch) {
-    return [];
-  }
-
-  const permissions = ['contact:read'];
-  if (await hasMspPermissionForAction(user, 'document', 'read')) {
-    permissions.push('document:read');
-  }
-  if (await hasMspPermissionForAction(user, 'interaction', 'read')) {
-    permissions.push('interaction:read');
-  }
-
   const { knex: db } = await createTenantKnex();
-
-  return await withTransaction(db, async (trx: Knex.Transaction) => {
-    const { sql, bindings } = buildContactListSearchQuery(trx, tenant, rawSearch, permissions, user.user_id);
-    const result = await trx.raw<{ rows: Array<{ contact_id: string }> }>(sql, bindings);
-    const matchedIds = result.rows.map((row) => row.contact_id);
-
-    // The search legs are raw SQL; the matched ids are intersected with the in-scope contacts in SQL.
-    const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
-    if (!narrowing.narrowed || matchedIds.length === 0) return matchedIds;
-    const inScope = await narrowing
-      .apply(tenantDb(trx, tenant).table('contacts').whereIn('contacts.contact_name_id', matchedIds))
-      .select<Array<{ contact_name_id: string }>>('contacts.contact_name_id');
-    const allowed = new Set(inScope.map((row) => row.contact_name_id));
-    return matchedIds.filter((id) => allowed.has(id));
-  });
+  return withTransaction(db, (trx: Knex.Transaction) => searchContactIds(trx, tenant, user, query));
 });
 
 export const getAllContacts = withAuth(async (
@@ -486,57 +438,6 @@ export const getContactListOutput = withAuth(async (
   query: ContactListFilters,
 ): Promise<ContactListPage> => readContactList(user, tenant, query, 'output'));
 
-type ContactListIdentity = Pick<IContact, 'contact_name_id' | 'full_name'>;
-
-async function matchContactListIdentities(
-  trx: Knex.Transaction,
-  tenant: string,
-  scopedContacts: Knex.QueryBuilder,
-  search: string,
-  indexedMatches: Promise<Set<string>>,
-): Promise<ContactListIdentity[]> {
-  const needle = search.toLowerCase();
-  const digits = phoneSearchDigits(search);
-  const [contacts, clients, additionalEmails, phones, matches] = await Promise.all([
-    scopedContacts.clone().select<Array<Pick<IContact, 'contact_name_id' | 'full_name' | 'email' | 'notes' | 'client_id'>>>(
-      ['contact_name_id', 'full_name', 'email', 'notes', 'client_id'],
-    ),
-    tenantScopedTable(trx, 'clients', tenant).select<Array<Pick<IClient, 'client_id' | 'client_name'>>>(
-      ['client_id', 'client_name'],
-    ),
-    tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
-      .select<Array<{ contact_name_id: string; email_address: string }>>(['contact_name_id', 'email_address']),
-    digits ? tenantScopedTable(trx, 'contact_phone_numbers', tenant)
-      .distinct<Array<{ contact_name_id: string }>>(['contact_name_id'])
-      .whereRaw("strpos(regexp_replace(phone_number, '[^0-9]+', '', 'g'), ?) > 0", [digits]) : [],
-    indexedMatches,
-  ]);
-
-  const matchingClients = new Set(clients.filter((client) => client.client_name.toLowerCase().includes(needle))
-    .map((client) => client.client_id));
-  for (const { contact_name_id, email_address } of additionalEmails) {
-    if (email_address.toLowerCase().includes(needle)) matches.add(contact_name_id);
-  }
-  for (const { contact_name_id } of phones) matches.add(contact_name_id);
-  return contacts.filter((contact) => matches.has(contact.contact_name_id)
-    || contact.full_name.toLowerCase().includes(needle)
-    || contact.email?.toLowerCase().includes(needle)
-    || contact.notes?.toLowerCase().includes(needle)
-    || (contact.client_id && matchingClients.has(contact.client_id)));
-}
-
-const CLIENT_ID_SHAPE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const MAX_CONTACT_LIST_CLIENTS = 100;
-
-/**
- * Distinct, capped client ids that are safe to bind to a uuid column. A filter left with
- * no usable id matches nothing rather than silently listing every contact.
- */
-function contactListClientIds(clientIds: string[]): string[] {
-  return Array.from(new Set(clientIds.filter((id) => CLIENT_ID_SHAPE.test(id))))
-    .slice(0, MAX_CONTACT_LIST_CLIENTS);
-}
-
 async function readContactList(
   user: IUserWithRoles,
   tenant: string,
@@ -552,8 +453,7 @@ async function readContactList(
       throw new Error('VALIDATION_ERROR: Invalid status filter provided');
     }
 
-    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation'];
-    const safeSortBy = allowedSortBy.includes(sortBy) ? sortBy : 'full_name';
+    const safeSortBy = contactListSortKey(sortBy);
     const safeSortDirection = sortDirection === 'desc' ? 'desc' : 'asc';
 
     console.log('[getAllContacts] Fetching contacts with status:', status, 'for tenant:', tenant);
@@ -570,31 +470,11 @@ async function readContactList(
     let selectedPage: { totalCount: number; page: number } | undefined;
     try {
       contacts = await withTransaction(db, async (trx: Knex.Transaction) => {
-        const dbSortBy = safeSortBy === 'client_name'
-          ? 'full_name'
-          : CONTACT_SORT_COLUMNS_ALIASED[safeSortBy as keyof typeof CONTACT_SORT_COLUMNS_ALIASED] || 'full_name';
-
-        const contactScope = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
-        const scopedContacts = contactScope.apply(tenantScopedTable(trx, 'contacts', tenant))
-          .modify(function (queryBuilder: Knex.QueryBuilder) {
-            if (status !== 'all') {
-              queryBuilder.where('is_inactive', status === 'inactive');
-            }
-            if (filterClientIds?.length) {
-              queryBuilder.whereIn('contacts.client_id', contactListClientIds(filterClientIds));
-            }
-          })
-          .orderBy(dbSortBy, safeSortDirection)
-          .orderBy('contact_name_id', 'asc');
-
-        if (tags?.length) {
-          if (!await hasMspPermissionForAction(user, 'tag', 'read', trx)) return [];
-          const scopedDb = tenantDb(trx, tenant);
-          const taggedContacts = scopedDb.table('tag_mappings as tm').select('tm.tagged_id');
-          scopedDb.tenantJoin(taggedContacts, 'tag_definitions as td', 'tm.tag_id', 'td.tag_id');
-          taggedContacts.where('tm.tagged_type', 'contact').whereIn('td.tag_text', tags);
-          scopedContacts.whereIn('contacts.contact_name_id', taggedContacts);
-        }
+        const list = await contactListQuery(trx, tenant, user, {
+          status, sortBy: safeSortBy, sortDirection: safeSortDirection, tags, clientIds: filterClientIds,
+        });
+        if (!list) return [];
+        const scopedContacts = list.query;
 
         let pageQuery = scopedContacts;
         if (mode && mode !== 'output' && safeSortBy === 'full_name') {

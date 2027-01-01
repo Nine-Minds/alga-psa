@@ -11,7 +11,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { parseCSV } from '@alga-psa/core';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { importContactRows } from '../../../test-utils/recordsImportHarness';
 
@@ -44,11 +43,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { tenantDb } from '@alga-psa/db';
-import {
-  exportContactsToCSV,
-  generateContactCSVTemplate,
-} from '../../../../packages/clients/src/actions/contact-actions/contactActions';
-import { getContactsByClient } from '../../../../packages/clients/src/actions/queryActions';
+import { generateContactCSVTemplate } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { contactListExport } from '../../../../packages/clients/src/lib/recordsExport/contactListExport';
+import { openExport } from '../../../test-utils/recordsExportHarness';
 import { buildContactCsvImportRows } from '../../../../packages/clients/src/lib/contactCsvImportPayload';
 
 const HOOK_TIMEOUT = 240_000;
@@ -208,14 +205,10 @@ describe('contact locations through CSV (integration)', () => {
     ], false);
     expect(created?.success).toBe(true);
 
-    // Read back through the list loader, so the export sees exactly what the page does.
-    const contacts = await getContactsByClient(clientId, 'all');
-    const exported = contacts.filter((contact) => contact.email === email);
+    const { rows } = await openExport(db, contactListExport, { user_id: state.userId, tenant: state.tenant }, { filters: { status: 'all', clientIds: [clientId] } });
+    const exported = rows.filter((candidate) => candidate.email === email);
     expect(exported).toHaveLength(1);
-
-    const csv = await exportContactsToCSV(exported, [{ client_id: clientId, client_name: clientName } as any], {});
-    const [headers, values] = parseCSV<string[]>(csv);
-    const row = Object.fromEntries(headers.map((header, index) => [header, values[index] ?? '']));
+    const [row] = exported;
     expect(row.work_arrangement).toBe('on_site');
     // Semicolon-joined so a name may contain a comma; the primary is named separately.
     expect(row.locations.split(';').map((name) => name.trim()).sort()).toEqual(['Head office', 'Warehouse']);
