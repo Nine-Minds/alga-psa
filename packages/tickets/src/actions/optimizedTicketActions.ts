@@ -58,6 +58,7 @@ import type {
   IDisplayTag,
   TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
+import { resolveProductCode } from '@alga-psa/types';
 import { loadDisplayTagsForEntities, displayTagKey } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayTagsForEntityQuery } from '@alga-psa/tags/lib/displayTagsQuery';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
@@ -107,8 +108,8 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -136,6 +137,8 @@ import {
   buildTicketListBaseQuery,
   openReadableTicketList,
   countReadableTickets,
+  currentInstantIso,
+  summarizeTicketStats,
   applyTicketListSort,
   getTicketListSortOrderByClause,
   cleanFilterValues,
@@ -149,6 +152,7 @@ import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope
 import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
+import type { TicketStats } from '@alga-psa/types';
 import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
@@ -1539,8 +1543,9 @@ export const getTicketsForList = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
-): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
+  pageSize: number = 10,
+  includeStats = false,
+): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], stats?: TicketStats, seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
   const {knex: db} = await createTenantKnex();
 
   return withTransaction(db, async (trx) => {
@@ -1554,7 +1559,13 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
+    const nowIso = currentInstantIso();
+    const asOf = validatedFilters.quickStat?.asOf ?? nowIso;
+    const list = await openReadableTicketList(trx, tenant, user, validatedFilters, nowIso);
+    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = list;
+    const stats = includeStats === true
+      ? await summarizeTicketStats(trx, tenant, user, validatedFilters, list, asOf, nowIso)
+      : undefined;
 
     let totalCount = 0;
     let ticketListItems: ITicketListItem[] = [];
@@ -1651,6 +1662,7 @@ export const getTicketsForList = withAuth(async (
       loadedAt: Date.now(),
       metadata: enriched.metadata,
       ...(views ? { views } : {}),
+      ...(stats ? { stats } : {}),
       ...(responsibility ? { seatResponsibilityOffered: true } : {}),
       ...(handoff ? { seatHandoffDirection: handoff.direction } : {}),
     };
@@ -1884,7 +1896,7 @@ export const loadTicketListItemsByIds = withAuth(async (
       const ordered = await loadTicketRowsByReadTargets(
         trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
       );
-      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
+      return await enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -2556,8 +2568,15 @@ export async function updateTicketInTransaction(
 
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+        updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+      }
     }
 
     // Evaluate close rules against the final assignment after team resolution and
@@ -2866,50 +2885,22 @@ export async function updateTicketInTransaction(
           },
         }
       : undefined;
-    const curated = await buildCuratedTicketDiffWithLabels(
-      trx,
+    await recordTicketUpdateActivity(trx, {
       tenant,
-      currentTicket,
-      { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
-    );
-
-    if (hasCuratedChanges(curated)) {
-      const changedKeys = Object.keys(curated);
-      let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-      if (newStatus?.is_closed && !oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.CLOSED;
-      } else if (!newStatus?.is_closed && oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.REOPENED;
-      } else if (changedKeys.length === 1) {
-        if (changedKeys[0] === 'status_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-        } else if (changedKeys[0] === 'priority_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-        } else if (changedKeys[0] === 'assigned_to') {
-          activityEventType =
-            updateData.assigned_to == null
-              ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-              : TICKET_ACTIVITY_EVENT.ASSIGNED;
-        } else if (changedKeys[0] === 'board_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-        } else if (changedKeys[0] === 'response_state') {
-          activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-      }
-
-      await writeTicketActivity(trx, {
-        tenant,
-        ticketId: id,
-        eventType: activityEventType,
-        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-        entityId: id,
-        actor: actorInfo,
-        source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
-        changes: curated,
-        details: notificationSuppressionDetails,
-      });
-    }
+      ticketId: id,
+      before: currentTicket,
+      patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
+      actor: actorInfo,
+      source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+      // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+      occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
+      details: notificationSuppressionDetails,
+      // Both statuses are already loaded above; do not look them up again.
+      statusClosure: {
+        wasClosed: oldStatus ? Boolean(oldStatus.is_closed) : null,
+        isClosed: newStatus ? Boolean(newStatus.is_closed) : null,
+      },
+    });
 
     // Publish response state changes from explicit edits and the automatic
     // open-to-closed reset.
@@ -3685,7 +3676,8 @@ export const getConsolidatedTicketListData = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   try {
     const {knex: db} = await createTenantKnex();
@@ -3702,7 +3694,7 @@ export const getConsolidatedTicketListData = withAuth(async (
         // Fetch filter options and tickets in parallel
         const [formOptions, ticketsData] = await Promise.all([
           getTicketFormOptions(),
-          getTicketsForList(filters, page, pageSize)
+          getTicketsForList(filters, page, pageSize, includeStats)
         ]);
 
         if (isTicketActionError(formOptions)) {
@@ -3719,6 +3711,7 @@ export const getConsolidatedTicketListData = withAuth(async (
           totalCount: ticketsData.totalCount,
           loadedAt: ticketsData.loadedAt,
           metadata: ticketsData.metadata,
+          ...(ticketsData.stats ? { stats: ticketsData.stats } : {}),
           ...(ticketsData.views ? { views: ticketsData.views } : {}),
           ...(ticketsData.seatResponsibilityOffered ? { seatResponsibilityOffered: true } : {}),
           ...(ticketsData.seatHandoffDirection ? { seatHandoffDirection: ticketsData.seatHandoffDirection } : {})
@@ -3750,7 +3743,8 @@ export const fetchTicketsWithPagination = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   const {knex: db} = await createTenantKnex();
 
@@ -3760,7 +3754,7 @@ export const fetchTicketsWithPagination = withAuth(async (
         throw new Error('Permission denied: Cannot view tickets');
       }
 
-      const result = await getTicketsForList(filters, page, pageSize);
+      const result = await getTicketsForList(filters, page, pageSize, includeStats);
       if (isTicketActionError(result)) {
         return result;
       }
@@ -3889,7 +3883,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
       // bundle child renders exactly like a top-level row.
-      return enrichTicketListItems(trx, tenant, mapped);
+      return await enrichTicketListItems(trx, tenant, mapped);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { createAuthorizationKernel, BundleAuthorizationKernelProvider, BuiltinAuthorizationKernelProvider, RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { ApproveSubjectDeniedError } from '../../../../packages/scheduling/src/lib/selfApprovalDeniedError';
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: unknown) => action,
@@ -176,12 +177,15 @@ describe('time-entry bundle membership authorization (PostgreSQL)', () => {
       try {
         await createAuthorizationFixture(trx, kind, 'approve');
         const { assertCanApproveSubject } = await import('../../../../packages/scheduling/src/actions/timeEntryDelegationAuth');
-        await expect(assertCanApproveSubject(
+        // ACTOR approving SUBJECT's time: a policy refusal of someone else's time, never reported as self-approval.
+        const refusal = assertCanApproveSubject(
           { user_id: ACTOR, user_type: 'internal', clientId: null } as never,
           TENANT,
           SUBJECT,
           trx,
-        )).rejects.toThrow('Permission denied: Cannot approve your own time submissions');
+        );
+        await expect(refusal).rejects.toBeInstanceOf(ApproveSubjectDeniedError);
+        await expect(refusal).rejects.toThrow(/^Permission denied: You are not authorized to approve this user's time/);
       } finally {
         await trx.rollback();
       }

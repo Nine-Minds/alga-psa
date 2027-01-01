@@ -1131,6 +1131,20 @@
         "return": "Opłata za zwrot",
         "dispute": "Opłata za spór",
         "payout": "Opłata za wypłatę"
+      },
+      "repaymentWait": {
+        "queued": "Zwrot {{amount}} oczekuje. Alga dodała go do kolejki i wkrótce go wyśle.",
+        "closing_request": "Zwrot {{amount}} oczekuje. Alga zamyka stare żądanie płatności i wyśle zwrot, gdy AlgaPay potwierdzi jego zamknięcie.",
+        "active_payment": "Zwrot {{amount}} oczekuje. Płatność na stare żądanie nadal trwa. Alga zamknie żądanie i wyśle zwrot po zakończeniu tej płatności.",
+        "request_mismatch": "Zwrot {{amount}} oczekuje. Żądanie płatności w AlgaPay nie pasuje do tej faktury, dlatego zwrot nie został wysłany. Sprawdź żądanie w AlgaPay.",
+        "close_not_permitted": "Zwrot {{amount}} oczekuje. Alga nie ma uprawnień do zamknięcia starego żądania płatności. Autoryzuj ponownie połączenie AlgaPay z uprawnieniami do żądań płatności.",
+        "connection_unavailable": "Zwrot {{amount}} oczekuje. AlgaPay jest niedostępne przez to połączenie. Jeśli problem się utrzymuje, sprawdź połączenie AlgaPay.",
+        "refund_failed": "Zwrot {{amount}} nie powiódł się. Ponów zwrot lub odblokuj pobieranie niezmienionego salda.",
+        "needs_review": "Zwrot {{amount}} jest wstrzymany i nie zostanie wznowiony samoczynnie. Sprawdź płatność przed podjęciem dalszych działań.",
+        "actionRequired": "Wymagane jest działanie pracownika.",
+        "noAction": "Nie trzeba nic robić.",
+        "since": "Oczekuje od {{date}}.",
+        "nextCheck": "Następne sprawdzenie: {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3950,7 +3964,8 @@
       "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
       "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem.",
       "linkedRefundNote": "Ta faktura korygująca dokumentuje korektę zwrotu AlgaPay. Nie można jej anulować, usunąć, cofnąć jej zatwierdzenia ani zmienić.",
-      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu."
+      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu.",
+      "algaPayCreditInAccounting": "Na tej fakturze wykorzystano środki kredytowe AlgaPay, które są lub mogą być zapisane w systemie księgowym, dlatego nie można jej anulować tylko w AlgaPSA. Anuluj ją w obu systemach: użyj zwykłego anulowania, które przywraca te środki w księgowości. Jeśli korzystasz z systemu Xero, po przywróceniu środków samodzielnie anuluj fakturę w Xero."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",
@@ -4075,6 +4090,7 @@
       "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
       "withdrawPermissionDenied": "Odmowa uprawnień: do wycofania inkasa z AlgaPay wymagane jest algapay:withdraw.",
       "notFound": "Nie znaleziono faktury.",
+      "externalRefundReviewRequired": "Przed uzgodnieniem tej faktury rozstrzygnij w kolejce weryfikacji AlgaPay zwrot wykonany poza Alga.",
       "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
       "loadFailed": "Nie udało się wczytać delegacji AlgaPay.",
       "alreadyWithdrawn": "Ta faktura została już wycofana z AlgaPay.",

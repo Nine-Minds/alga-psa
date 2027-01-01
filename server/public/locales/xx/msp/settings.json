@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "⟦Ẏȯŭř ƈȯḿƥȧƞẏ ƞȧḿḗ⟧",
     "brandingPreviewMode": "⟦Ɓřȧƞḓīƞɠ ƥřḗṽīḗẇ ŧħḗḿḗ ḿȯḓḗ⟧",
-    "brandingUpdated": "⟦Ɓřȧƞḓīƞɠ şḗŧŧīƞɠş ŭƥḓȧŧḗḓ⟧"
+    "brandingUpdated": "⟦Ɓřȧƞḓīƞɠ şḗŧŧīƞɠş ŭƥḓȧŧḗḓ⟧",
+    "notices": {
+      "severity": {
+        "info": "⟦Īƞƒȯřḿȧŧīȯƞ⟧",
+        "warning": "⟦Ẇȧřƞīƞɠ⟧",
+        "critical": "⟦Ƈřīŧīƈȧŀ⟧"
+      },
+      "status": {
+        "live": "⟦Ŀīṽḗ⟧",
+        "scheduled": "⟦Şƈħḗḓŭŀḗḓ⟧",
+        "expired": "⟦Ḗẋƥīřḗḓ⟧"
+      },
+      "audience": {
+        "all": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
+        "clients": "⟦Şƥḗƈīƒīƈ ƈŀīḗƞŧş⟧",
+        "tags": "⟦Ƈŀīḗƞŧş ẇīŧħ ŧȧɠş⟧"
+      }
+    }
   },
   "appearance": {
     "title": "⟦Ŧħḗḿḗ⟧",
@@ -5444,6 +5461,7 @@
       },
       "breachChart": {
         "breachRate": "⟦Ɓřḗȧƈħ řȧŧḗ⟧",
+        "measured": "⟦{{count}} ḿḗȧşŭřḗḓ⟧",
         "empty": "⟦Ƞȯ ƀřḗȧƈħ ḓȧŧȧ ȧṽȧīŀȧƀŀḗ⟧",
         "title": "⟦Ɓřḗȧƈħḗş ƀẏ ƥřīȯřīŧẏ⟧"
       },
@@ -5472,6 +5490,8 @@
         "atRisk": "⟦Ȧŧ řīşķ⟧",
         "currentlyPaused": "⟦Ƈŭřřḗƞŧŀẏ ƥȧŭşḗḓ⟧",
         "metBreached": "⟦{{met}} ḿḗŧ / {{breached}} ƀřḗȧƈħḗḓ⟧",
+        "responseMet": "⟦{{count}} ḿḗŧ⟧",
+        "responseBreached": "⟦{{count}} ƀřḗȧƈħḗḓ⟧",
         "overallCompliance": "⟦Ȯṽḗřȧŀŀ ƈȯḿƥŀīȧƞƈḗ⟧",
         "pausedSla": "⟦ŧīƈķḗŧş ẇīŧħ ƥȧŭşḗḓ ŞĿȦ⟧",
         "ticketsTracked_one": "⟦{{count}} ŧīƈķḗŧ ŧřȧƈķḗḓ⟧",
@@ -5490,7 +5510,10 @@
         "compliancePercent": "⟦Ƈȯḿƥŀīȧƞƈḗ %⟧",
         "empty": "⟦Ƞȯ ŧřḗƞḓ ḓȧŧȧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħḗ şḗŀḗƈŧḗḓ ƥḗřīȯḓ⟧",
         "tickets": "⟦Ŧīƈķḗŧş⟧",
-        "title": "⟦Ƈȯḿƥŀīȧƞƈḗ ŧřḗƞḓ⟧"
+        "title": "⟦Ƈȯḿƥŀīȧƞƈḗ ŧřḗƞḓ⟧",
+        "ticketsByDay": "⟦Ŧīƈķḗŧş ƀẏ ḓȧẏ⟧",
+        "ticketCount_one": "⟦{{count}} ŧīƈķḗŧ⟧",
+        "ticketCount_other": "⟦{{count}} ŧīƈķḗŧş⟧"
       }
     },
     "pauseSettings": {

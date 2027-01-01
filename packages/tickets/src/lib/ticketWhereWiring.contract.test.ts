@@ -18,12 +18,13 @@ describe('where is carried by every list surface', () => {
     expect(exportBlock).toContain('where: selectedWhere');
     expect(exportBlock).toContain('selectedWhere,');
     // export / select-all use the list's filters (or the live-change focus request); smart search derives from the list's.
-    expect(src).toContain('focus ? buildFocusedListFilters(focus, { sortBy, sortDirection }) : listFilters');
+    expect(src).toContain('? buildFocusedListFilters(focus, {');
+    expect(src).toContain(': listFilters\n');
     expect(src).toContain('{ ...listFilters, searchQuery: \'\' }');
   });
   it('SSR page parses where and passes it to the first fetch', () => {
     const src = readFileSync(resolve(__dirname, '../../../../server/src/app/msp/tickets/page.tsx'), 'utf8');
-    expect(src).toContain('decodeTicketWhere(params.where)');
+    expect(src).toContain('readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter)');
     expect(src).toContain('where: initialFilters.where');
   });
   it('the dead server ticket schema is gone', () => {

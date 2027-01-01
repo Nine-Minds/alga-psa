@@ -813,7 +813,9 @@
       "lineNotFound": "Vertragslinie nicht gefunden oder ist eine Vorlage.",
       "linePreviewFailed": "Der Tarif der Vertragslinie konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
       "applyFailed": "Die Tarifüberprüfung konnte nicht angewendet werden. Es wurden keine Änderungen vorgenommen.",
-      "resetFailed": "Der Tarif der Vertragslinie konnte nicht zurückgesetzt werden. Es wurden keine Änderungen vorgenommen."
+      "resetFailed": "Der Tarif der Vertragslinie konnte nicht zurückgesetzt werden. Es wurden keine Änderungen vorgenommen.",
+      "ignoredRatesChanged": "Die ignorierten Servicepreise haben sich seit der Anzeige geändert. Prüfen Sie sie erneut.",
+      "clearIgnoredRatesFailed": "Die ignorierten Servicepreise konnten nicht entfernt werden. Es wurden keine Änderungen vorgenommen."
     },
     "rollout": {
       "usageFailed": "Die Dienstnutzung konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
@@ -1240,7 +1242,20 @@
       "lastKnownOutcome": "Letztes bekanntes Ergebnis: {{outcome}}.",
       "savedReceiptsFailed": "Einige gespeicherte Belege konnten nicht geladen werden.",
       "retrySavedReceipts": "Gespeicherte Belege erneut abrufen",
-      "repaymentConfirmation": "In {{currency}} bestätigen: {{cash}} auf die ursprüngliche Zahlungsmethode erstatten und die Zahlung des neuen offenen Betrags von {{due}} anfordern."
+      "repaymentConfirmation": "In {{currency}} bestätigen: {{cash}} auf die ursprüngliche Zahlungsmethode erstatten und die Zahlung des neuen offenen Betrags von {{due}} anfordern.",
+      "repaymentWait": {
+        "queued": "Eine Erstattung über {{amount}} steht aus. Alga hat sie eingereiht und sendet sie in Kürze.",
+        "closing_request": "Eine Erstattung über {{amount}} steht aus. Alga schließt die alte Zahlungsanforderung und sendet die Erstattung, sobald AlgaPay die Schließung bestätigt.",
+        "active_payment": "Eine Erstattung über {{amount}} steht aus. Eine Zahlung zur alten Anforderung läuft noch. Alga schließt die Anforderung und sendet die Erstattung, sobald diese Zahlung abgeschlossen ist.",
+        "request_mismatch": "Eine Erstattung über {{amount}} steht aus. Die Zahlungsanforderung in AlgaPay passt nicht zu dieser Rechnung, daher wurde die Erstattung nicht gesendet. Prüfen Sie die Anforderung in AlgaPay.",
+        "close_not_permitted": "Eine Erstattung über {{amount}} steht aus. Alga darf die alte Zahlungsanforderung nicht schließen. Autorisieren Sie die AlgaPay-Verbindung erneut mit Berechtigungen für Zahlungsanforderungen.",
+        "connection_unavailable": "Eine Erstattung über {{amount}} steht aus. AlgaPay ist über diese Verbindung nicht erreichbar. Prüfen Sie die AlgaPay-Verbindung, falls dies anhält.",
+        "refund_failed": "Eine Erstattung über {{amount}} ist fehlgeschlagen. Wiederholen Sie die Erstattung oder geben Sie den Einzug des unveränderten Saldos frei.",
+        "needs_review": "Eine Erstattung über {{amount}} ist angehalten und wird nicht von selbst fortgesetzt. Prüfen Sie die Zahlung, bevor Sie weitere Schritte unternehmen.",
+        "actionRequired": "Ein Eingreifen durch Mitarbeitende ist erforderlich.",
+        "noAction": "Es ist keine Aktion erforderlich."
+      },
+      "missingRequestGrant": "Autorisieren Sie die AlgaPay-Verbindung erneut mit Berechtigungen für Zahlungsanforderungen, bevor Sie eine Rückzahlungserstattung anfordern."
     },
     "alerts": {
       "openReviewQueue": "Prüfwarteschlange öffnen",

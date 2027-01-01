@@ -19,14 +19,17 @@ import {
   bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signIn, signOut, stagingKey,
   type ExtensionAuthHarness,
 } from './helpers/extensionAuthHarness';
+import { makeBundle } from '../helpers/extensionBundleFixtures';
+import { bundle, tarFiller } from '../unit/helpers/bundleFixtures';
 
 let h: ExtensionAuthHarness;
 
-const form = (content = 'bundle') => {
+const form = (content: string | Buffer = 'bundle') => {
+  const bytes = new Uint8Array(Buffer.from(content));
   const data = new FormData();
   data.set('filename', 'bundle.tar.zst');
-  data.set('size', String(content.length));
-  data.set('file', new File([content], 'bundle.tar.zst'));
+  data.set('size', String(bytes.length));
+  data.set('file', new File([bytes], 'bundle.tar.zst'));
   return data;
 };
 
@@ -84,11 +87,12 @@ describe('extFinalizeUpload result mode', () => {
   it.each(['result', 'throw'] as const)('reports a read-only co-managed workspace as a failure (%s)', async (responseMode) => {
     signIn(h.publisher);
     const key = stagingKey(h.tenant);
-    bucket.objects.set(key, Buffer.from('bundle'));
+    const manifestJson = manifest();
+    bucket.objects.set(key, await makeBundle(manifestJson));
     const upsert = vi.spyOn(registry, 'upsertVersionFromManifest').mockRejectedValue(
       new CoManagedLifecycleError({ state: 'read_only', canWrite: false, graceEndsAt: null }));
     try {
-      const params = { key, manifestJson: manifest() };
+      const params = { key, manifestJson };
       if (responseMode === 'result') {
         expect(await extFinalizeUpload({ ...params, responseMode })).toMatchObject({ success: false, error: { code: 'FORBIDDEN' } });
       } else {
@@ -116,12 +120,13 @@ describe('bundle actions tenant isolation', () => {
 describe('in-app installer as an authorized user', () => {
   it('uploads, finalizes and installs under the caller\'s tenant', async () => {
     signIn(h.publisher);
-    const content = `bundle ${randomUUID()}`;
+    const manifestJson = manifest();
+    const content = await makeBundle(manifestJson);
     const { upload } = await extUploadProxy(form(content));
     expect(upload.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
-    expect(bucket.objects.get(upload.key)?.toString()).toBe(content);
+    expect(bucket.objects.get(upload.key)?.equals(content)).toBe(true);
 
-    const finalized = await extFinalizeUpload({ key: upload.key, manifestJson: manifest(), responseMode: 'result' });
+    const finalized = await extFinalizeUpload({ key: upload.key, manifestJson, responseMode: 'result' });
     if (!finalized.success) throw new Error(JSON.stringify(finalized));
     expect(finalized.data.canonicalKey.startsWith(`tenants/${h.tenant}/extensions/${finalized.data.extension.id}/`)).toBe(true);
 
@@ -137,8 +142,9 @@ describe('in-app installer as an authorized user', () => {
     signIn(h.publisher);
     const name = `ext-${randomUUID()}`;
     const publish = async (version: string) => {
-      const { upload } = await extUploadProxy(form(`bundle ${name} ${version}`));
-      return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, { version }) });
+      const manifestJson = manifest(name, { version });
+      const { upload } = await extUploadProxy(form(await makeBundle(manifestJson)));
+      return extFinalizeUpload({ key: upload.key, manifestJson });
     };
     const first = await publish('1.0.0');
     await installExtensionForCurrentTenantV2({ registryId: first.extension.id, version: '1.0.0' });
@@ -151,6 +157,17 @@ describe('in-app installer as an authorized user', () => {
       .toMatchObject({ tenant_id: h.tenant, version_id: second.version.id });
   });
 
+  it('is refused a bundle that expands past the limit, and nothing is published', async () => {
+    signIn(h.publisher);
+    const { upload } = await extUploadProxy(form(bundle(tarFiller('ui/bomb.bin', 600 * 1024 * 1024))));
+    const before = await registryCounts(h.db);
+
+    expect(await extFinalizeUpload({ key: upload.key, manifestJson: manifest(), responseMode: 'result' }))
+      .toMatchObject({ success: false, error: { code: 'BUNDLE_LIMIT_EXCEEDED', details: { limit: 'expandedBytes' } } });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()]).toEqual([upload.key]);
+  });
+
   it('aborts a staged upload', async () => {
     signIn(h.publisher);
     const { upload } = await extUploadProxy(form());
@@ -161,8 +178,10 @@ describe('in-app installer as an authorized user', () => {
 
 describe('publishing a name that is already in use', () => {
   const finalize = async (name: string, overrides?: { version?: string; publisher?: string }) => {
-    const { upload } = await extUploadProxy(form(`bundle ${randomUUID()}`));
-    return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, overrides), responseMode: 'result' });
+    const manifestJson = manifest(name, overrides);
+    // A distinct file per upload, so two publishes of one manifest differ in content.
+    const { upload } = await extUploadProxy(form(await makeBundle(manifestJson, { nonce: randomUUID() })));
+    return extFinalizeUpload({ key: upload.key, manifestJson, responseMode: 'result' });
   };
 
   it('gives two tenants their own entry for the same publisher, name and version', async () => {

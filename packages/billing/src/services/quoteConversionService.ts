@@ -1,5 +1,6 @@
 import { resolveQuoteConversionLocationNames } from '@alga-psa/shared/lib/quotes/quoteConversionLocations';
 import { transitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import { assertQuoteDecisionCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import type { Knex } from 'knex';
 import type {
@@ -13,13 +14,7 @@ import type {
   QuoteConversionPreviewDiscount,
   QuoteConversionPreviewItem,
 } from '@alga-psa/types';
-import {
-  localDateForInstant,
-  resolveEffectiveTimeZone,
-  tenantDb,
-  toTemporalInstant,
-  withTransaction,
-} from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
@@ -35,7 +30,7 @@ import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
 import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates, resolveQuoteConversionInvoiceDate } from '../lib/billing/invoiceDueDate';
 import {
   allocatedOneTimeAmountFor,
   allocatedReductionForBase,
@@ -746,11 +741,6 @@ async function convertQuoteToDraftSalesOrderRecords(
   };
 }
 
-/** timestamptz columns come back from pg as Date at runtime despite the string typing. */
-function toIsoString(value: string | Date): string {
-  return value instanceof Date ? value.toISOString() : value;
-}
-
 /**
  * Refuse to bill a quote whose included one-time row has no tax rate: the
  * invoice engine would refuse the same line, and the quote's 0 is not a tax.
@@ -874,15 +864,8 @@ async function convertQuoteToDraftInvoiceRecords(
   // insert. A quote-converted charge has no contract line and no work item, so
   // the chain terminates immediately at the client default (F032). Terms
   // resolve profile first, then client.
-  let explicitQuoteDate: string | undefined;
-  if (quote.accepted_at) {
-    const timeZone = await resolveEffectiveTimeZone(knexOrTrx, tenant);
-    explicitQuoteDate = localDateForInstant(toTemporalInstant(quote.accepted_at), timeZone).toString();
-  } else if (quote.quote_date) {
-    explicitQuoteDate = toIsoString(quote.quote_date);
-  }
   const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
-    invoiceDate: explicitQuoteDate,
+    invoiceDate: await resolveQuoteConversionInvoiceDate(knexOrTrx, tenant, quote),
     clientId: quote.client_id,
   });
   const quoteBillingProfileId = billingTerms!.billingProfileId;
@@ -1044,6 +1027,7 @@ async function convertQuoteToDraftInvoiceRecords(
       invoiceId,
       provider: taxProviderStamp.tax_provider,
     });
+    await calculateTaxAfterCommit(knexOrTrx as Knex.Transaction, tenant, invoiceId);
   }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);

@@ -53,6 +53,8 @@ export {
   AMP_216_COLUMNS,
   AMP_217_COLUMNS,
   AMP_218_COLUMNS,
+  AMP_219_COLUMNS,
+  AMP_TIME_SHEET_REVERSAL_VERSION,
   AMP_QUOTE_DESCRIPTION_EDITED_VERSION,
   parseFormatVersion,
   tablesRequiringAmp23,
@@ -74,6 +76,7 @@ export {
   columnsRequiringAmp216,
   columnsRequiringAmp217,
   columnsRequiringAmp218,
+  columnsRequiringAmp219,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';

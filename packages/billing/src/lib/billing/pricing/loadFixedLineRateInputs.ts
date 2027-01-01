@@ -222,6 +222,7 @@ export async function loadFixedLineRateInputs(
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
       "clsc.config_id",
+      "clsc.configuration_type",
       "clsfc.base_rate as service_base_rate",
       "clsfc.base_rate_basis as base_rate_basis",
       "clsfc.rate_provenance as base_rate_provenance",

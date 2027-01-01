@@ -6,6 +6,7 @@
 
 import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
@@ -835,6 +836,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       return invoice.invoice_id;
     });
+    await calculateTaxAfterCommit(knex, context.tenant, invoiceId);
 
     await publishDeferredEvents(deferredEvents);
 
@@ -1275,6 +1277,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       }));
     });
 
+    await calculateTaxAfterCommit(knex, context.tenant, id);
     await publishDeferredEvents(deferredEvents);
 
     // Re-fetch after commit: getById runs on a pooled (non-transaction)
@@ -2744,6 +2747,10 @@ export class InvoiceService extends BaseService<IInvoice> {
     if (!createdInvoice) {
       throw new Error('Manual invoice creation completed without returning an invoice.');
     }
+
+    const taxAttempt = await calculateTaxAfterCommit(knex, tenant, invoiceId);
+    createdInvoice = await rereadAfterTaxAttempt(taxAttempt, createdInvoice as InvoiceViewModel, () =>
+      InvoiceModel.getFullInvoiceById(knex, tenant, invoiceId));
 
     return createdInvoice;
   }

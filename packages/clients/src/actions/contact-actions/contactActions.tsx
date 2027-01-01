@@ -1652,7 +1652,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
@@ -1727,7 +1727,7 @@ export const getContactReportCount = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const edges = await tenantScopedTable(trx, 'contacts', tenant)

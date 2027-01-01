@@ -390,6 +390,7 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
       "changeLayout": "Mudar",
+      "savedTotalReason": "Total salvo: {{amount}}. Ao salvar, esta cotação é recalculada com os itens e as alíquotas de imposto atuais.",
       "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página.",
       "hidden": "Oculto"
     },

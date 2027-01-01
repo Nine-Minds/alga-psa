@@ -149,6 +149,67 @@ describe('work trail actions (real DB)', () => {
     expect(theirs.find((s) => s.ticket_id === t.ticketId)?.event_count).toBe(1);
   });
 
+  it('watcher events are not work to suggest; a description edit is', async () => {
+    const user = await createStopwatchUser(db, tenantId, 'trail-watchers');
+    const t = await createTicket(db, tenantId);
+    for (const eventType of [
+      TICKET_ACTIVITY_EVENT.WATCHER_ADDED,
+      TICKET_ACTIVITY_EVENT.WATCHER_PAUSED,
+      TICKET_ACTIVITY_EVENT.WATCHER_RESUMED,
+      TICKET_ACTIVITY_EVENT.WATCHER_REMOVED,
+    ]) {
+      await touch(t.ticketId, user, `${DAY}T10:00:00Z`, eventType);
+    }
+    expect(((await suggestions(user, user)) as any[]).some((s) => s.ticket_id === t.ticketId)).toBe(false);
+
+    await writeTicketActivity(db, {
+      tenant: tenantId, ticketId: t.ticketId, eventType: TICKET_ACTIVITY_EVENT.UPDATED, entityType: 'ticket',
+      actor: { actorType: 'user', userId: user }, source: 'ui', occurredAt: `${DAY}T11:00:00Z`,
+      changes: { description: { old: null, new: null, redacted: true } },
+    });
+    const mine = ((await suggestions(user, user)) as any[]).filter((s) => s.ticket_id === t.ticketId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].event_count).toBe(1);
+  });
+
+  it('leaves out bundle-propagation and user-deactivation rows; a person\'s own edit and rows without those keys still suggest', async () => {
+    const write = (ticketId: string, user: string, iso: string, details: Record<string, unknown>) =>
+      writeTicketActivity(db, {
+        tenant: tenantId, ticketId, eventType: TICKET_ACTIVITY_EVENT.UPDATED, entityType: 'ticket',
+        actor: { actorType: 'user', userId: user }, source: 'ui', occurredAt: iso, details,
+        changes: { priority_id: { old: 'a', new: 'b' } },
+      });
+    const suggested = async (user: string, ticketId: string) =>
+      ((await suggestions(user, user)) as any[]).filter((s) => s.ticket_id === ticketId);
+
+    const bundled = await createStopwatchUser(db, tenantId, 'trail-bundle');
+    const child = await createTicket(db, tenantId);
+    await write(child.ticketId, bundled, `${DAY}T10:00:00Z`, { bundle_propagation: true });
+    expect(await suggested(bundled, child.ticketId)).toHaveLength(0);
+
+    const deactivated = await createStopwatchUser(db, tenantId, 'trail-deactivated');
+    const reassigned = await createTicket(db, tenantId);
+    await write(reassigned.ticketId, deactivated, `${DAY}T10:00:00Z`, { trigger: 'user_deactivation' });
+    expect(await suggested(deactivated, reassigned.ticketId)).toHaveLength(0);
+
+    // The person's own edit on the master ticket still suggests (bundle_propagation false or absent).
+    const editor = await createStopwatchUser(db, tenantId, 'trail-master-editor');
+    const master = await createTicket(db, tenantId);
+    await write(master.ticketId, editor, `${DAY}T10:00:00Z`, { bundle_propagation: false });
+    await write(master.ticketId, editor, `${DAY}T10:30:00Z`, {});
+    const mine = await suggested(editor, master.ticketId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].event_count).toBe(2);
+
+    // A row whose details is JSON null (details is NOT NULL in the table) must not be dropped by the filter.
+    const nullDetails = await createStopwatchUser(db, tenantId, 'trail-null-details');
+    const nullTicket = await createTicket(db, tenantId);
+    await write(nullTicket.ticketId, nullDetails, `${DAY}T10:00:00Z`, {});
+    await tenantDb(db, tenantId).table('ticket_audit_logs')
+      .where({ ticket_id: nullTicket.ticketId }).update({ details: db.raw("'null'::jsonb") });
+    expect(await suggested(nullDetails, nullTicket.ticketId)).toHaveLength(1);
+  });
+
   it('is hidden by a logged time entry for that ticket and day, but not for other days', async () => {
     const t = await createTicket(db, tenantId);
     await touch(t.ticketId, owner, `${DAY}T10:00:00Z`);

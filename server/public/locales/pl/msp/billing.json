@@ -813,7 +813,9 @@
       "lineNotFound": "Nie znaleziono linii umowy lub jest ona szablonem.",
       "linePreviewFailed": "Nie udało się sprawdzić stawki linii. Spróbuj ponownie.",
       "applyFailed": "Nie udało się zastosować przeglądu stawek. Nie wprowadzono żadnych zmian.",
-      "resetFailed": "Nie udało się zresetować stawki linii. Nie wprowadzono żadnych zmian."
+      "resetFailed": "Nie udało się zresetować stawki linii. Nie wprowadzono żadnych zmian.",
+      "ignoredRatesChanged": "Ignorowane ceny usług zmieniły się od momentu wyświetlenia. Sprawdź je ponownie.",
+      "clearIgnoredRatesFailed": "Nie udało się wyczyścić ignorowanych cen usług. Nie wprowadzono żadnych zmian."
     },
     "rollout": {
       "usageFailed": "Nie udało się wczytać informacji o korzystaniu z usługi. Spróbuj ponownie.",
@@ -1240,7 +1242,20 @@
       "lastKnownOutcome": "Ostatni znany wynik: {{outcome}}.",
       "savedReceiptsFailed": "Nie udało się wczytać niektórych zapisanych potwierdzeń.",
       "retrySavedReceipts": "Ponów odczyt zapisanych potwierdzeń",
-      "repaymentConfirmation": "Potwierdź w walucie {{currency}}: zwróć {{cash}} na pierwotną metodę płatności i poproś o uregulowanie nowego salda {{due}}."
+      "repaymentConfirmation": "Potwierdź w walucie {{currency}}: zwróć {{cash}} na pierwotną metodę płatności i poproś o uregulowanie nowego salda {{due}}.",
+      "repaymentWait": {
+        "queued": "Zwrot {{amount}} oczekuje. Alga dodała go do kolejki i wkrótce go wyśle.",
+        "closing_request": "Zwrot {{amount}} oczekuje. Alga zamyka stare żądanie płatności i wyśle zwrot, gdy AlgaPay potwierdzi jego zamknięcie.",
+        "active_payment": "Zwrot {{amount}} oczekuje. Płatność na stare żądanie nadal trwa. Alga zamknie żądanie i wyśle zwrot po zakończeniu tej płatności.",
+        "request_mismatch": "Zwrot {{amount}} oczekuje. Żądanie płatności w AlgaPay nie pasuje do tej faktury, dlatego zwrot nie został wysłany. Sprawdź żądanie w AlgaPay.",
+        "close_not_permitted": "Zwrot {{amount}} oczekuje. Alga nie ma uprawnień do zamknięcia starego żądania płatności. Autoryzuj ponownie połączenie AlgaPay z uprawnieniami do żądań płatności.",
+        "connection_unavailable": "Zwrot {{amount}} oczekuje. AlgaPay jest niedostępne przez to połączenie. Jeśli problem się utrzymuje, sprawdź połączenie AlgaPay.",
+        "refund_failed": "Zwrot {{amount}} nie powiódł się. Ponów zwrot lub odblokuj pobieranie niezmienionego salda.",
+        "needs_review": "Zwrot {{amount}} jest wstrzymany i nie zostanie wznowiony samoczynnie. Sprawdź płatność przed podjęciem dalszych działań.",
+        "actionRequired": "Wymagane jest działanie pracownika.",
+        "noAction": "Nie trzeba nic robić."
+      },
+      "missingRequestGrant": "Przed zleceniem zwrotu spłaty autoryzuj ponownie połączenie AlgaPay z uprawnieniami do żądań płatności."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",

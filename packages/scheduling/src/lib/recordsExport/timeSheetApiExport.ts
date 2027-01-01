@@ -1,5 +1,5 @@
-import type { Knex } from 'knex';
 import { z } from 'zod';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { subjectFromServiceContext } from '@alga-psa/authorization/rest/serviceContextSubject';
 import { tenantDb, type ServiceContext } from '@alga-psa/db';
 import { apiRecordsContent } from '@alga-psa/shared/lib/recordsExport/apiRecords';
@@ -9,6 +9,7 @@ import {
   type RecordsExportDefinition,
 } from '@alga-psa/shared/lib/recordsExport/definition';
 import { resolveTimeEntryReadScope } from '../timeEntryAuthorizationSql';
+import { resolveTimeSheetReadScope } from '../timeSheetReadScope';
 import { toApiTimeSheetRow } from '../timeSheetApiRow';
 import { delegateRest } from '../timeSource/registry';
 
@@ -27,7 +28,7 @@ const paramsSchema = z.object({
 });
 type TimeSheetExportParams = z.infer<typeof paramsSchema>;
 
-/** `GET /api/v1/time-sheets/export`: every sheet; the entries on it, counted and listed, are those the caller may read. */
+/** `GET /api/v1/time-sheets/export`: every sheet the caller may read; the entries counted and listed are those they may read. */
 export const timeSheetApiExport: RecordsExportDefinition = {
   source: 'api.time_sheets',
   origin: 'api',
@@ -44,6 +45,30 @@ export const timeSheetApiExport: RecordsExportDefinition = {
     const fields = filters.fields?.filter(Boolean);
     const db = tenantDb(trx, tenant);
     const context: ServiceContext = { tenant, userId: user.user_id, user, apiKeyId };
+    const project = (row: Record<string, any>) =>
+      fields?.length ? Object.fromEntries(fields.map((field) => [field, Object.hasOwn(row, field) ? row[field] : undefined])) : row;
+    const content = (batches: AsyncIterable<Array<Record<string, any>>>) =>
+      apiRecordsContent(format, batches, { fields: fields?.length ? fields : undefined });
+
+    // Authorization is resolved before provider selection, as for every other time sheet read.
+    const readScope = await resolveTimeSheetReadScope(trx, context, hasPermission);
+    const delegated = await delegateRest({ tenant, userId: user.user_id }, 'sheets', 'exportTimeSheets', [filters, context], async () => readScope);
+    if (delegated.handled) {
+      const dateOf = (value: unknown) => (value instanceof Date ? value.toISOString() : String(value ?? '')).slice(0, 10);
+      const rows = (delegated.value as Array<Record<string, any>>).filter((row) => {
+        if (filters.approval_statuses?.length && !filters.approval_statuses.includes(row.approval_status)) return false;
+        if (filters.user_ids?.length && !filters.user_ids.includes(row.user_id)) return false;
+        if (filters.period_ids?.length && !filters.period_ids.includes(row.period_id)) return false;
+        if (filters.date_from && (row.period_start == null || dateOf(row.period_start) < filters.date_from.slice(0, 10))) return false;
+        if (filters.date_to && (row.period_end == null || dateOf(row.period_end) > filters.date_to.slice(0, 10))) return false;
+        return true;
+      }).map(({ time_entries, comments, ...base }) => project({
+        ...base,
+        ...(filters.include_time_entries ? { time_entries: time_entries ?? [] } : {}),
+        ...(filters.include_comments ? { comments: comments ?? [] } : {}),
+      }));
+      return content((async function* () { yield rows; })());
+    }
     const entryScope = await resolveTimeEntryReadScope(trx, tenant, subjectFromServiceContext(context));
 
     const sheets = () => {
@@ -52,6 +77,7 @@ export const timeSheetApiExport: RecordsExportDefinition = {
       return query.orderBy('time_periods.start_date', 'desc').orderBy('time_sheets.id');
     };
     const matching = sheets();
+    if (readScope.subjectUserIds !== null) matching.whereIn('time_sheets.user_id', readScope.subjectUserIds);
     if (filters.approval_statuses?.length) matching.whereIn('time_sheets.approval_status', filters.approval_statuses);
     if (filters.user_ids?.length) matching.whereIn('time_sheets.user_id', filters.user_ids);
     if (filters.period_ids?.length) matching.whereIn('time_sheets.period_id', filters.period_ids);
@@ -63,18 +89,6 @@ export const timeSheetApiExport: RecordsExportDefinition = {
       const entries = db.table('time_entries').where('time_entries.time_sheet_id', trx.raw('time_sheets.id'));
       entryScope.apply(entries);
       return entries.select(trx.raw(expression)).toQuery();
-    };
-    /** What hangs on each sheet. A registered non-native time source may own a sheet; the rest is read in one query. */
-    const perSheet = async (method: string, batch: string[], native: (sheetIds: string[]) => Knex.QueryBuilder) => {
-      const bySheet = new Map<string, unknown[]>();
-      const own: string[] = [];
-      for (const id of batch) {
-        const delegated = await delegateRest({ tenant, userId: user.user_id }, 'sheets', method, [id, context]);
-        bySheet.set(id, delegated.handled ? delegated.value : []);
-        if (!delegated.handled) own.push(id);
-      }
-      for (const row of own.length ? await native(own) : []) bySheet.get(row.time_sheet_id)!.push(row);
-      return bySheet;
     };
     const entriesOf = (sheetIds: string[]) => {
       const query = db.table('time_entries').whereIn('time_entries.time_sheet_id', sheetIds);
@@ -89,7 +103,13 @@ export const timeSheetApiExport: RecordsExportDefinition = {
         .orderBy('time_sheet_comments.created_at', 'desc');
     };
 
-    return apiRecordsContent(format, recordsExportBatches(ids, async (batch) => {
+    const bySheet = (children: Array<Record<string, any>>) => {
+      const grouped = new Map<string, Array<Record<string, any>>>();
+      for (const child of children) grouped.set(child.time_sheet_id, [...grouped.get(child.time_sheet_id) ?? [], child]);
+      return grouped;
+    };
+
+    return content(recordsExportBatches(ids, async (batch) => {
       const query = sheets().whereIn('time_sheets.id', batch);
       db.tenantJoin(query, 'users', 'time_sheets.user_id', 'users.user_id', { type: 'left' });
       db.tenantJoin(query, 'users as approvers', 'time_sheets.approved_by', 'approvers.user_id', { type: 'left' });
@@ -103,16 +123,19 @@ export const timeSheetApiExport: RecordsExportDefinition = {
         trx.raw(`(${entryAggregate('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0')}) as billable_hours`),
         trx.raw(`(${entryAggregate('COUNT(*)')}) as entry_count`),
       )).map(toApiTimeSheetRow);
-      const entries = filters.include_time_entries ? await perSheet('getTimeSheetEntries', batch, entriesOf) : null;
-      const comments = filters.include_comments ? await perSheet('getTimeSheetComments', batch, commentsOf) : null;
+      // A sheet lists its owner's entries only, as `GET /api/v1/time-sheets/:id/entries` does.
+      const owners = new Map(rows.map((sheet) => [sheet.id, sheet.user_id]));
+      const entries = filters.include_time_entries
+        ? bySheet((await entriesOf(batch)).filter((entry: Record<string, any>) => entry.user_id === owners.get(entry.time_sheet_id)))
+        : null;
+      const comments = filters.include_comments ? bySheet(await commentsOf(batch)) : null;
       return rows.map((sheet) => {
-        const row: Record<string, any> = {
+        return project({
           ...sheet,
-          ...(entries ? { time_entries: entries.get(sheet.id) } : {}),
-          ...(comments ? { comments: comments.get(sheet.id) } : {}),
-        };
-        return fields?.length ? Object.fromEntries(fields.map((field) => [field, Object.hasOwn(row, field) ? row[field] : undefined])) : row;
+          ...(entries ? { time_entries: entries.get(sheet.id) ?? [] } : {}),
+          ...(comments ? { comments: comments.get(sheet.id) ?? [] } : {}),
+        });
       });
-    }, SHEETS_PER_BATCH), { fields: fields?.length ? fields : undefined });
+    }, SHEETS_PER_BATCH));
   },
 };

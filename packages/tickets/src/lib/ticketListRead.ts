@@ -6,9 +6,9 @@
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
-import { isMspPrincipalUserType } from '@alga-psa/types';
+import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
 import type { ContactVisibilityContext } from './clientPortalVisibility';
-import type { ITicket, ITicketListItem, ITicketListFilters, IUserWithRoles } from '@alga-psa/types';
+import type { ITicket, ITicketListItem, ITicketListFilters, IUserWithRoles, TicketStats } from '@alga-psa/types';
 import { tenantDb, resolveUserTimeZone, type TenantScopedQuery } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/authorization/rbac';
@@ -36,6 +36,10 @@ import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from './ticketTagFilter';
 import { createTicketQuerySchema } from './ticketQuerySchema';
+import { TICKET_STAT_KEYS, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { filterTimeEntryReportWindow, openTimeEntryReportPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketTimeEntries';
+import { readTimeEntryReportWindow } from '@alga-psa/shared/lib/ticketQuery/ticketWhereUrl';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from './ticketFilterPredicates';
 import { getClientContactVisibilityContext } from './clientPortalVisibility.server';
 import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
@@ -308,7 +312,7 @@ export async function decideTicketReadTargets(
 ): Promise<TicketReadTarget[]> {
   const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
-  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
+  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereRaw('t.ticket_id = ANY(?::uuid[])', [ids])
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
   return decideTicketReadTargetsFromRows(trx, context, ids, rows);
 }
@@ -343,6 +347,10 @@ export async function decideTicketReadTargetsFromRows(
   return ids.flatMap((id) => byId.has(id) ? [byId.get(id)!] : []);
 }
 
+function hasTicketReadFieldRestrictions(context: TicketAuthorizationContext) {
+  return context.ticketReadBundleNarrowingRules.some(rule => Boolean(rule.redactedFields?.length));
+}
+
 export function applyTicketReadAuthorizationSql(
   query: TenantScopedQuery,
   trx: Knex.Transaction,
@@ -356,7 +364,7 @@ export function applyTicketReadAuthorizationSql(
   // SQL narrowing preserves row authorization but has no per-row redaction
   // metadata. Use the kernel path whenever a policy carries field redactions,
   // as the REST ticket list does.
-  if (context.ticketReadBundleNarrowingRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
+  if (hasTicketReadFieldRestrictions(context)) {
     return { supported: false, reason: 'bundle rule redacts fields' };
   }
 
@@ -427,9 +435,9 @@ async function resolveTicketFilterCodecContext(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  filters: ITicketListFilters
+  filters: ITicketListFilters,
+  nowIso: string,
 ): Promise<TicketFilterCodecContext> {
-  const nowIso = Temporal.Now.instant().toString();
   const timeZone = filters.dueDateFilter === 'today'
     ? await resolveUserTimeZone(trx, tenant, user.user_id)
     : 'UTC';
@@ -439,6 +447,9 @@ async function resolveTicketFilterCodecContext(
   const ticketTagIdsByText = await resolveTicketTagIdsByText(trx, tenant, filters.tags);
   return { nowIso, timeZone, userId: user.user_id, assignedToMeBypass, ticketTagIdsByText };
 }
+
+/** The list's clock: the one the due-date codec reads, at the precision a quick stat's `asOf` requires. */
+export const currentInstantIso = () => Temporal.Now.instant().toString({ smallestUnit: 'millisecond' });
 
 /**
  * Build the base filtered query for the ticket list.
@@ -451,7 +462,8 @@ export async function buildTicketListBaseQuery(
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
-  listViews: readonly TicketListViewDefinition[] = []
+  listViews: readonly TicketListViewDefinition[] = [],
+  nowIso = currentInstantIso(),
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -470,10 +482,53 @@ export async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
+    const reportOnlyPaths = ['time_entry_report_window', 'email_processed_window', 'team_activity_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
+    if (validatedFilters.where?.clauses.some(clause => 'path' in clause && reportOnlyPaths.includes(clause.path))) {
+      throw new Error('Permission denied: These ticket filters require a report drill-down');
+    }
+    if (validatedFilters.reportScope) {
+      const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
+      reportScope.apply(baseQuery);
+      const { reportWhere } = validatedFilters;
+      if (reportWhere) {
+        const hasReportPath = (path: string) => reportWhere.clauses.some(clause => 'path' in clause && clause.path === path);
+        const usesTimeEntries = hasReportPath('time_entry_report_window');
+        if ((usesTimeEntries || hasReportPath('email_processed_window')) &&
+          !await hasPermission(user as IUserWithRoles, 'reports', 'read', trx)) {
+          throw new Error('Permission denied: Cannot view reports');
+        }
+
+        const schema = createTicketQuerySchema();
+        if (usesTimeEntries) {
+          const product = await tenantDb(trx, tenant).table('tenants').first('product_code');
+          if (user.user_type !== 'internal' || resolveProductCode(product?.product_code).productCode !== 'psa') {
+            throw new Error('Permission denied: Cannot view Time Utilization');
+          }
+          const { entries } = await openTimeEntryReportPopulation(trx, tenant, user as IUserWithRoles);
+          const attribute = schema.attributes.time_entry_report_window;
+          if (attribute.kind !== 'computed') throw new Error('Missing time entry report predicate');
+          attribute.resolve = ({ alias, value }) => {
+            const window = readTimeEntryReportWindow(value);
+            if (!window) return { sql: 'FALSE', bindings: [] };
+            const match = filterTimeEntryReportWindow(entries.clone(), window)
+              .select(trx.raw('1'))
+              .where('te.work_item_type', 'ticket')
+              .whereRaw('?? = ??', ['te.work_item_id', `${alias}.ticket_id`])
+              .toSQL();
+            return { sql: `EXISTS (${match.sql})`, bindings: [...match.bindings] };
+          };
+        }
+        const population = compilePredicateFragment(schema, reportWhere, {
+          rootAlias: 't', tenant,
+        });
+        baseQuery.whereRaw(population.sql, population.bindings as Knex.RawBinding[]);
+      }
+    }
+
     // Every filter goes through the predicate compiler: the legacy keys are translated by the codec,
     // `filters.where` is appended, and the group compiles to one tenant-correlated boolean. There is
     // no hand-written filter SQL here; see lib/ticketQuerySchema.ts for what each path means.
-    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters);
+    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters, nowIso);
     const filterGroup: PredicateGroup = {
       join: 'and',
       clauses: [
@@ -490,6 +545,14 @@ export async function buildTicketListBaseQuery(
     );
     if (compiled.sql !== 'TRUE') {
       baseQuery = baseQuery.whereRaw(compiled.sql, compiled.bindings as Knex.RawBinding[]);
+    }
+
+    if (validatedFilters.quickStat) {
+      const { key, asOf = nowIso } = validatedFilters.quickStat;
+      const stat = compilePredicateFragment(createTicketQuerySchema(() => asOf), ticketStatPopulation(key), {
+        rootAlias: 't', tenant,
+      });
+      baseQuery.whereRaw(stat.sql, stat.bindings as Knex.RawBinding[]);
     }
 
     const canReadOrigins = validatedFilters.searchQuery?.trim()
@@ -516,11 +579,15 @@ export async function openReadableTicketList(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  nowIso = currentInstantIso(),
 ) {
   const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+  if (validatedFilters.quickStat && hasTicketReadFieldRestrictions(authorizationContext)) {
+    throw new Error('Permission denied: Ticket stats are unavailable when your access policy hides ticket fields');
+  }
   const listViews = await resolveTicketListViews({ tenant, subject: authorizationContext.authorizationSubject });
-  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews);
+  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews, nowIso);
   return { builder, scopedQuery, authorizationContext, listViews };
 }
 
@@ -542,6 +609,44 @@ export async function countReadableTickets(
   const rows = await list.builder.clone().clearSelect().clearOrder()
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes');
   return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
+}
+
+/** One aggregate over the list with its quick-stat narrowing removed. */
+export async function summarizeTicketStats(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  filters: ITicketListFilters,
+  list: Awaited<ReturnType<typeof openReadableTicketList>>,
+  asOf: string,
+  nowIso: string,
+): Promise<TicketStats | undefined> {
+  if (hasTicketReadFieldRestrictions(list.authorizationContext)) return undefined;
+
+  const base = filters.quickStat
+    ? await buildTicketListBaseQuery(trx, tenant, user, { ...filters, quickStat: undefined }, list.listViews, nowIso)
+    : list;
+  const scoped = base.scopedQuery.clone();
+  let readableQuery = scoped.builder;
+  if (!applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) {
+    const candidates = await base.builder.clone().clearSelect().clearOrder().distinct('t.ticket_id');
+    const targets = await decideTicketReadTargets(trx, tenant, list.authorizationContext,
+      candidates.map(({ ticket_id }) => ticket_id));
+    if (targets.some(target => target.redactedFields.length > 0)) return undefined;
+    readableQuery = base.builder.clone().whereRaw('t.ticket_id = ANY(?::uuid[])', [targets.map(target => target.id)]);
+  }
+
+  const schema = createTicketQuerySchema(() => asOf);
+  const row = await readableQuery.clearSelect().clearOrder().select(TICKET_STAT_KEYS.map(key => {
+    const predicate = compilePredicateFragment(schema, ticketStatPopulation(key), { rootAlias: 't', tenant });
+    return trx.raw(`COUNT(DISTINCT t.ticket_id) FILTER (WHERE ${predicate.sql}) AS ??`,
+      [...predicate.bindings as Knex.RawBinding[], key]);
+  })).first();
+
+  return {
+    asOf,
+    counts: Object.fromEntries(TICKET_STAT_KEYS.map(key => [key, Number(row?.[key] ?? 0)])) as TicketStats['counts'],
+  };
 }
 
 function buildTicketListSearchPrefixTsquery(raw: string): string | null {

@@ -143,7 +143,8 @@ function makeCtx(
         },
       },
     },
-    store: {},
+    // No database behind these fixtures, so no outside-refund hold to read.
+    store: { connectionTransaction: async (_tenant: string, _connectionId: string, run: (tx: object) => unknown) => run({}) },
     clock: () => new Date('2027-01-01T12:00:00.000Z'),
   } as unknown as AlgaPayCommandHandlerContext;
 

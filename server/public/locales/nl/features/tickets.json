@@ -285,6 +285,7 @@
     "matchMode": "Overeenkomst",
     "excludingLabel": "Behalve {{label}}",
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
+    "invalidReportLink": "Deze rapportlink is ongeldig. Open het rapport voor een nieuwe link.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
     "requesterLocation": "Locatie van aanvrager"
@@ -725,6 +726,19 @@
     "uploadFile": "Bestand uploaden"
   },
   "dashboard": {
+    "stats": {
+      "title": "Ticketstatistieken",
+      "open": "Open",
+      "unassigned": "Niet toegewezen",
+      "slaAtRisk": "SLA loopt risico",
+      "slaBreached": "SLA overschreden",
+      "awaitingCustomer": "Wacht op klant",
+      "clear": "Filter ‘{{filter}}’ wissen",
+      "loading": "Ticketaantallen laden…",
+      "unavailable": "Ticketaantallen zijn niet beschikbaar in deze weergave.",
+      "reports": "Rapporten",
+      "reportFilter": "Rapportfilter actief"
+    },
     "title": "Ticketdashboard",
     "addTicket": "Nieuw ticket",
     "shareTooltip": "Afdrukken, importeren en exporteren",
@@ -2479,7 +2493,7 @@
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",
-      "fieldCleared": "{{field}} gewist",
+      "fieldCleared": "{{actor}} heeft {{field}} gewist",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2497,7 +2511,12 @@
         "response_state": "reactiestatus",
         "closed_at": "afsluitdatum",
         "closed_by": "afgesloten door",
-        "url": "URL"
+        "url": "URL",
+        "location": "locatie",
+        "itil_impact": "ITIL-impact",
+        "itil_urgency": "ITIL-urgentie",
+        "description": "beschrijving",
+        "master_ticket": "hoofdticket van bundel"
       },
       "event": {
         "created": "aangemaakt",
@@ -2525,7 +2544,12 @@
         "close_rules_overridden": "afsluitregels overschreven",
         "close_rules_bypassed": "afsluitregels omzeild",
         "auto_close_warning_sent": "waarschuwing voor automatisch afsluiten verzonden",
-        "bundle_child_added": "onderliggend ticket toegevoegd aan bundel"
+        "bundle_child_added": "onderliggend ticket toegevoegd aan bundel",
+        "watcher_added": "volger toegevoegd",
+        "watcher_paused": "volger gepauzeerd",
+        "watcher_resumed": "volger hervat",
+        "watcher_removed": "volger verwijderd",
+        "bundle_membership_changed": "bundellidmaatschap gewijzigd"
       },
       "filterEverything": "Alles",
       "filterReplies": "Reacties",
@@ -2543,7 +2567,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ticket bijgewerkt",
       "fieldChanged": "{{actor}} heeft {{field}} gewijzigd: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingesteld op {{to}}",
+      "fieldSet": "{{actor}} heeft {{field}} ingesteld op {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} heeft de masterstatus van de bundel gewijzigd (kindtickets niet bijgewerkt)",
       "bundleStatusClosed": "{{actor}} heeft de bundelmaster en {{count}} kindtickets gesloten",
@@ -2572,7 +2596,19 @@
       "showAllActivity": "Alle activiteit tonen",
       "collapseActivity": "Oudere activiteit inklappen",
       "replyingToComment": "Reageren op {{name}}",
-      "createdFromTemplate": "{{actor}} heeft dit ticket gemaakt uit sjabloon \"{{name}}\""
+      "createdFromTemplate": "{{actor}} heeft dit ticket gemaakt uit sjabloon \"{{name}}\"",
+      "watcherAdded": "{{actor}} heeft {{watcher}} toegevoegd aan de volglijst",
+      "watcherPaused": "{{actor}} heeft {{watcher}} op de volglijst gepauzeerd",
+      "watcherResumed": "{{actor}} heeft {{watcher}} op de volglijst hervat",
+      "watcherRemoved": "{{actor}} heeft {{watcher}} van de volglijst verwijderd",
+      "watcherFallback": "een volger",
+      "descriptionEdited": "{{actor}} heeft de beschrijving bewerkt",
+      "fieldChangedPlain": "{{actor}} heeft {{field}} gewijzigd",
+      "bundleJoined": "{{actor}} heeft dit ticket aan de bundel toegevoegd onder {{master}}",
+      "bundleLeft": "{{actor}} heeft dit ticket uit de bundel verwijderd (stond onder {{master}})",
+      "bundlePromoted": "{{actor}} heeft van dit ticket het hoofdticket van de bundel gemaakt (stond onder {{master}})",
+      "bundleMasterChanged": "{{actor}} heeft het hoofdticket van de bundel gewijzigd van {{from}} naar {{to}}",
+      "bundleMasterFallback": "een ander ticket"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3493,7 +3529,12 @@
       "closedAt": "gesloten op",
       "closedBy": "gesloten door",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "locatie",
+      "itilImpact": "ITIL-impact",
+      "itilUrgency": "ITIL-urgentie",
+      "description": "beschrijving",
+      "bundleMaster": "hoofdticket van bundel"
     },
     "externalSystemFallback": "een extern systeem",
     "annotation": {
@@ -3543,6 +3584,17 @@
       "externalLinkUpdated": "{{actor}} heeft de koppeling met {{reference}} bijgewerkt",
       "externalLinkRemoved": "{{actor}} heeft {{reference}} ontkoppeld",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} heeft de beschrijving bewerkt",
+      "watcherFallback": "een volger",
+      "watcherAdded": "{{actor}} heeft {{watcher}} toegevoegd aan de volglijst",
+      "watcherPaused": "{{actor}} heeft {{watcher}} op de volglijst gepauzeerd",
+      "watcherResumed": "{{actor}} heeft {{watcher}} op de volglijst hervat",
+      "watcherRemoved": "{{actor}} heeft {{watcher}} van de volglijst verwijderd",
+      "bundleJoined": "{{actor}} heeft dit ticket aan de bundel toegevoegd onder {{master}}",
+      "bundleLeft": "{{actor}} heeft dit ticket uit de bundel verwijderd (stond onder {{master}})",
+      "bundlePromoted": "{{actor}} heeft van dit ticket het hoofdticket van de bundel gemaakt (stond onder {{master}})",
+      "bundleMasterChanged": "{{actor}} heeft het hoofdticket van de bundel gewijzigd van {{from}} naar {{to}}",
+      "bundleMasterFallback": "een ander ticket",
       "contactGroupNotified_one": "Contactgroep {{group}} op de hoogte gebracht: {{count}} lid",
       "contactGroupNotified_few": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
       "contactGroupNotified_many": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
@@ -3587,6 +3639,7 @@
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
         "bundleStatusPropagated": "Bundelstatus doorgevoerd",
+        "bundleMembershipChanged": "Bundellidmaatschap gewijzigd",
         "contactGroupNotified": "Contactgroep op de hoogte gebracht"
       },
       "sources": {
@@ -3637,7 +3690,9 @@
     "boardFieldAdjusted": {
       "none": "geen",
       "unknownValue": "een waarde die niet meer bestaat"
-    }
+    },
+    "fieldCleared": "{{field}} gewist",
+    "fieldChangedPlain": "{{field}} gewijzigd"
   },
   "bundle": {
     "toggleChildren": "Onderliggende tickets van de bundel tonen of verbergen",
@@ -3859,6 +3914,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Onbekende gebruiker",
+      "filesMissing": "Niet opgeslagen: {{names}}. Vraag de afzender om het opnieuw te sturen.",
       "reply": "Beantwoorden",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",

@@ -62,6 +62,11 @@ const insertContentMock = vi.hoisted(() => vi.fn());
 const insertUploadedImagesMock = vi.hoisted(() => vi.fn(async () => undefined));
 const toastErrorMock = vi.hoisted(() => vi.fn());
 
+// Covered with a real editor in lib/syncedBodyTracker.test.ts; the editor here is a stub.
+vi.mock('../lib/syncedBodyTracker', () => ({
+  createSyncedBodyTracker: () => ({ hasUnsavedEdits: () => false, captureSyncedMatcher: () => () => false, destroy: vi.fn() }),
+}));
+
 vi.mock('react-hot-toast', () => ({
   toast: { error: toastErrorMock, success: vi.fn() },
 }));

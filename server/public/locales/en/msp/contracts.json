@@ -678,7 +678,9 @@
       "protectedEndDate": "End date must be on or after {{boundary}} to include protected service history.",
       "protectedCadenceOwner": "This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. Its billing frequency can still be confirmed as the billing cycle it bills on.",
       "cannotEditWithInvoices": "Cannot edit contract line: This contract has associated invoices. Contract lines cannot be edited once invoices have been generated.",
-      "reloadLatest": "Reload latest"
+      "reloadLatest": "Reload latest",
+      "ignoredRatesChanged": "The ignored service prices changed since they were shown. Nothing was changed. Review them and try again.",
+      "failedToClearIgnoredRates": "Failed to clear the ignored service prices"
     },
     "loading": {
       "contractLines": "Loading contract lines",
@@ -805,6 +807,12 @@
     "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Marketplace binding, pricing rules & impact preview"
+    },
+    "ignoredRates": {
+      "notice": "Billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice. Until they are cleared, this line cannot be renewed or copied.",
+      "clear": "Clear ignored prices",
+      "resetIntro": "After the reset, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.",
+      "alsoClear": "Also clear these prices"
     }
   },
   "contractLineEdit": {
@@ -2610,7 +2618,15 @@
       "prefillUnchanged": "Loaded values from {{window}} match the current assumed activity.",
       "loadingHistory": "Loading historical activity…",
       "prefillChange": "Loaded value: {{before}} → {{after}} {{unit}} per service period",
-      "prefillOverrides": "{{count}} period values loaded"
+      "prefillOverrides": "{{count}} period values loaded",
+      "advanceTiming": "In advance",
+      "arrearsTiming": "In arrears",
+      "entriesPerPeriod": "Entries per period",
+      "afterHoursPercent": "After-hours %",
+      "historyLoaded": "Historical activity loaded",
+      "invalidEntries": "Enter a positive whole number.",
+      "invalidAfterHours": "Enter a percentage from 0 to 100.",
+      "shapeHint": "Shape applies to every period. Blank fields use one entry and the pool’s regular burn rate."
     },
     "compare": {
       "added": "Added",
@@ -2636,6 +2652,7 @@
       "clientRequired": "Select a client before simulating.",
       "historyRequiresClient": "Historical assumptions need a scenario bound to a real client. Choose a client for this simulation, then try again.",
       "invalidReplayRange": "The replay range is not valid. Choose a range that ends after it starts and covers no more than 120 billing periods.",
+      "invalidActivityShape": "The activity shape is not valid. Use a positive whole number for entries per period and an after-hours percentage from 0 to 100.",
       "scenarioInvalid": "This scenario can't be simulated because its setup is incomplete. Reload the page and try again.",
       "scenarioReferenceInvalid": "This scenario refers to something that is no longer available, such as a contract line, service, tax rate or client location. Reload the page to start from the current contract.",
       "horizonTooLong": "A simulation can span at most {{maxPeriods}} whole billing periods. Choose a shorter horizon.",
@@ -2864,7 +2881,22 @@
         "timing": "Timing",
         "minimum": "Minimum",
         "maximum": "Maximum"
-      }
+      },
+      "editPool": "Edit included pool",
+      "sharedPoolHint": "These terms apply to every service in this pool.",
+      "poolOveragePerHour": "Overage per hour ({{currency}})",
+      "poolOveragePerUnit": "Overage per unit ({{currency}})",
+      "poolRollover": "Roll over unused allowance",
+      "applyPoolEdit": "Apply to simulation",
+      "poolEditChanged": "The selected service’s pool changed. Open the pool editor again.",
+      "poolEditUnavailable": "This service’s pool can’t be edited here. Check its pool configuration.",
+      "saveScenario": "Save scenario",
+      "reloadScenario": "Load saved scenario",
+      "savedInTab": "Scenario saved in this tab.",
+      "saveFailed": "This browser couldn’t save the scenario.",
+      "noSavedScenario": "There’s no saved scenario for this contract in this tab.",
+      "reloaded": "Saved scenario loaded.",
+      "reloadFailed": "This browser couldn’t load the saved scenario."
     },
     "timeline": {
       "deltaDown": "−{{amount}} from current contract",

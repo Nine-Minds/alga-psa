@@ -30,12 +30,12 @@ export function registerEmailRoutes(registry: ApiOpenApiRegistry) {
         .string()
         .url()
         .optional()
-        .describe('Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL.'),
+        .describe('Optional OAuth callback URI. For Google it must be this deployment\'s own /api/auth/google/callback, which is also the default.'),
       providerId: zOpenApi
         .string()
         .uuid()
         .optional()
-        .describe('Email provider configuration ID to carry through OAuth state and use during callback token persistence.'),
+        .describe('Email provider configuration ID. Required for Google, and must be a Google provider in the caller\'s tenant.'),
     }),
   );
 
@@ -47,20 +47,7 @@ export function registerEmailRoutes(registry: ApiOpenApiRegistry) {
       provider: zOpenApi.enum(['microsoft', 'google']).describe('Email OAuth provider being authorized.'),
       state: zOpenApi
         .string()
-        .describe('Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag.'),
-    }),
-  );
-
-  const EmailOAuthState = registry.registerSchema(
-    'EmailOAuthState',
-    zOpenApi.object({
-      tenant: zOpenApi.string().describe('Tenant identifier from the authenticated user session.'),
-      userId: zOpenApi.string().optional().describe('User UUID from the authenticated session.'),
-      providerId: zOpenApi.string().guid().optional().describe('Email provider configuration UUID from the initiate request.'),
-      redirectUri: zOpenApi.string().describe('OAuth redirect URI included in the authorization request.'),
-      timestamp: zOpenApi.number().describe('Epoch milliseconds when state was generated.'),
-      nonce: zOpenApi.string().describe('Random hex nonce for CSRF correlation.'),
-      hosted: zOpenApi.boolean().optional().describe('Whether hosted credentials are used for the flow.'),
+        .describe('Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it.'),
     }),
   );
 
@@ -261,7 +248,7 @@ export function registerEmailRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/email/oauth/initiate',
     summary: 'Initiate email OAuth flow',
     description:
-      'Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.',
+      'Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.',
     tags: [tag],
     security: [{ SessionCookieAuth: [] }],
     request: {
@@ -276,15 +263,23 @@ export function registerEmailRoutes(registry: ApiOpenApiRegistry) {
         schema: EmailOAuthInitiateResponse,
       },
       400: {
-        description: 'Provider is missing or not supported.',
+        description: 'Provider is missing or not supported, providerId is missing or is not a Google provider in the tenant, or redirectUri is not the deployment callback.',
         schema: EmailErrorResponse,
       },
       401: {
         description: 'No authenticated user session was found.',
         schema: EmailErrorResponse,
       },
+      403: {
+        description: 'The user may not configure email providers.',
+        schema: EmailErrorResponse,
+      },
+      409: {
+        description: 'Google OAuth client ID is not configured.',
+        schema: EmailErrorResponse,
+      },
       500: {
-        description: 'OAuth client ID was not configured or initiation failed unexpectedly.',
+        description: 'Initiation failed unexpectedly, including when no state signing secret is configured.',
         schema: EmailErrorResponse,
       },
     },
@@ -513,6 +508,5 @@ export function registerEmailRoutes(registry: ApiOpenApiRegistry) {
     edition: 'both',
   });
 
-  void EmailOAuthState;
   void GmailNotificationPayload;
 }

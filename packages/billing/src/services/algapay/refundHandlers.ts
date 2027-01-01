@@ -14,13 +14,15 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { deriveAlgaPayCustomerRef, deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
+import { closeRepaymentRequest } from './repaymentRequestClosure';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
+  AlgaPayCommandHandlerContext,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+import type { AlgaPaySyncTx } from './syncStore';
 
 /**
  * Outbox command handler for Slice S14 permissioned staff refunds
@@ -157,6 +159,25 @@ export function buildAlgaPayRefundIdempotencyKey(
 }
 
 /**
+ * Settles the refunds an unacknowledged legacy command claimed, in the caller's
+ * transaction. `acknowledgedTransactionId` is null when the command ended without one.
+ */
+async function settleLegacyClaims(
+  tx: AlgaPaySyncTx,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
+  acknowledgedTransactionId: string | null,
+  now: Date,
+): Promise<void> {
+  if (!tx.knexTx) return;
+  const { reconcileLegacyRefundClaimsInTx } = await import('./moneyPostingHandlers');
+  await reconcileLegacyRefundClaimsInTx(
+    tx.knexTx, tenant, connectionId, commandId, acknowledgedTransactionId, now,
+  );
+}
+
+/**
  * `refund.create` — executes `POST /v1/refunds` with `Idempotency-Key` and `X-Writer-Generation`.
  * Does NOT require active collection authority (`requiresUsableAuthority: false`) because refunds
  * target already-settled payments whose delegation may be in terminal `paid` or expired state.
@@ -200,26 +221,10 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
             : undefined)
           : undefined;
         if (adjustment?.mode === 'repayment') {
-          // Guest checkout uses provider authority. A queued withdrawal or a
-          // local hold cannot protect links already issued to the payer.
-          const protectionRequired = {
-            outcome: 'defer', errorCode: 'repayment_provider_withdrawal_required', delayMs: 60_000,
-          } as const;
-          const delegation = ctx.route.delegation;
-          const config = ctx.referenceConfig;
-          const requestId = delegation?.remote_request_id;
-          if (!requestId || !config || delegation.invoice_id !== adjustment.source_invoice_id ||
-              payload.invoice_id !== adjustment.source_invoice_id) return protectionRequired;
-          const remote = await ctx.client.getPaymentRequest(requestId);
-          if (remote.request_id !== requestId || remote.revision < delegation.revision ||
-              remote.currency !== adjustment.currency_code ||
-              remote.external_reference !== deriveAlgaPayInvoiceExternalRef(config, ctx.tenant, adjustment.source_invoice_id) ||
-              remote.customer_reference !== deriveAlgaPayCustomerRef(config, ctx.tenant, {
-                billingProfileId: adjustment.billing_profile_id, clientId: adjustment.client_id,
-              }) ||
-              !['paid', 'withdrawn'].includes(remote.state) || remote.amount_remaining !== 0 || remote.active_attempt_id) {
-            return protectionRequired;
-          }
+          // Guest checkout uses provider authority, so a local hold alone
+          // cannot protect links already issued to the payer.
+          const waiting = await closeRepaymentRequest(ctx, adjustment, payload.invoice_id);
+          if (waiting) return waiting;
         }
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,
@@ -259,6 +264,11 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               } : {}),
             },
           });
+          // With the IDs, so a stored acknowledgment never leaves claims unsettled.
+          if (!attempt) {
+            await settleLegacyClaims(tx, ctx.tenant, ctx.connectionId, ctx.command.command_id,
+              refund.transaction_id, ctx.clock());
+          }
         });
       }
 
@@ -271,7 +281,13 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
 
       return { outcome: 'succeeded' };
     },
-    onConflict: async (_ctx, error) => {
+    // A command abandoned without an acknowledgment cannot vouch for a refund it
+    // claimed. Adjustment commands never claim one, so this finds nothing for them.
+    onAbandoned: async ({ tenant, connectionId, command, tx, clock }) => {
+      if (command.payload.remote_transaction_id || command.payload.remote_refund_id) return;
+      await settleLegacyClaims(tx, tenant, connectionId, command.command_id, null, clock());
+    },
+    onConflict: async (ctx, error) => {
       const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
       return {
         outcome: 'park',

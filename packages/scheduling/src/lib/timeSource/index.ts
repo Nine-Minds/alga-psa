@@ -32,6 +32,7 @@ import { nativeTimeSource } from './nativeTimeSource';
 import { findRegisteredTimeSource } from './registry';
 
 export type * from './timeSource';
+export type { TimeSheetReadCollection, TimeSheetReadCollectionRow } from './timeSheetReadCollection';
 export { nativeTimeSource } from './nativeTimeSource';
 export {
   delegateRest,
