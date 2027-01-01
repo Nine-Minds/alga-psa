@@ -705,6 +705,12 @@ const storedLine = (id: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** A changed draft can be saved once the preview of the change has arrived. */
+const saveEnabled = () => waitFor(
+  () => expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(false),
+  { timeout: 3000 },
+);
+
 const SAVED_DRAFT = {
   quote_id: 'quote-1',
   quote_number: 'Q-001',
@@ -758,6 +764,7 @@ describe('QuoteForm saving a stored draft', () => {
   };
 
   const clickSave = async () => {
+    await saveEnabled();
     await act(async () => {
       (document.getElementById('quote-form-save') as HTMLButtonElement).click();
     });
@@ -924,6 +931,9 @@ describe('QuoteForm with prices and costs the user cannot read', () => {
     render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
     await waitFor(() => expect(editorProps?.items).toHaveLength(1));
 
+    // An unchanged draft cannot be saved; a quantity change keeps the hidden values hidden.
+    await setItems(currentItems().map((item) => ({ ...item, quantity: 3 })));
+    await saveEnabled();
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
@@ -1054,6 +1064,7 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
     await pickClientTwo();
     actionMocks.saveQuoteWithItems.mockResolvedValueOnce({ actionError: 'line write failed' });
 
+    await saveEnabled();
     await click('quote-form-save');
     await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1));
     await waitFor(() => expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(false));
@@ -1074,5 +1085,131 @@ describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
     await click('quote-form-save');
     await waitFor(() => expect(sentRegions()).toHaveLength(3));
     expect(sentRegions()).toEqual([['item-ny', 'NY'], ['item-tx', 'TX'], ['discount-1', 'NY']]);
+  });
+});
+
+describe('QuoteForm picked locations on a saved draft (alga-2027-0003963)', () => {
+  // Saved with no location: the editor fills in the client's default (loc-a) by itself.
+  const unsitedLine = (id: string, overrides: Record<string, unknown> = {}) => ({
+    quote_item_id: id, quote_id: 'quote-1', description: id, quantity: 1, unit_price: 50000, total_price: 50000,
+    net_amount: 50000, tax_amount: 0, display_order: 0, is_optional: false, is_selected: true,
+    is_recurring: false, is_taxable: true, location_id: null, ...overrides,
+  });
+  const quote = (items: unknown[]) => ({
+    quote_id: 'quote-1', quote_number: 'Q-1', status: 'draft', client_id: 'client-1', title: 'Saved draft',
+    currency_code: 'USD', quote_date: '2026-03-10', total_amount: 50000, quote_items: items,
+  });
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockImplementation(async (clientId: string) =>
+      (clientId === 'client-2' ? CLIENT_2_LOCATIONS : CLIENT_1_LOCATIONS));
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [] });
+    actionMocks.calculateQuoteDraftTax.mockResolvedValue({
+      rows: {},
+      totals: { subtotal: 50000, discount_total: 0, tax: 3000, total_amount: 53000, optional_subtotal: 0, optional_tax: 0, optional_total: 0 },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const button = () => document.getElementById('quote-form-save') as HTMLButtonElement;
+  const open = async (stored: ReturnType<typeof quote>) => {
+    actionMocks.getQuote.mockResolvedValue(stored);
+    actionMocks.saveQuoteWithItems.mockResolvedValue(stored);
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(currentItems().every((item) => item.location_id)).toBe(true));
+  };
+  /** Past the debounce, so any calculation the form asked for has landed. */
+  const settle = async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
+  };
+  const pick = async (from: string, to: string) => {
+    await act(async () => { editorProps!.onChangeLocationGroup?.(from, to); });
+  };
+  const expectUnchanged = async () => {
+    await settle();
+    expect(button().disabled).toBe(true);
+    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$500.00');
+    expect(document.getElementById('quote-form-sidebar-total-reason')).toBeNull();
+  };
+  const expectPickCounted = async () => {
+    await saveEnabled();
+    expect(actionMocks.calculateQuoteDraftTax).toHaveBeenCalled();
+    expect(document.getElementById('quote-form-sidebar-total-reason')?.textContent).toContain('Saved total:');
+  };
+  const save = async () => {
+    await act(async () => { button().click(); });
+    await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+    return actionMocks.saveQuoteWithItems.mock.calls[0][1];
+  };
+
+  it('neither enables Save nor asks for a preview when the editor fills in the default', async () => {
+    await open(quote([unsitedLine('item-a')]));
+    expect(currentItems()[0].location_id).toBe('loc-a');
+    await expectUnchanged();
+    expect(actionMocks.calculateQuoteDraftTax).not.toHaveBeenCalled();
+  });
+
+  it('does not count the stamping done by "+ Add location"', async () => {
+    await open(quote([unsitedLine('item-a')]));
+    await act(async () => { editorProps!.onAddLocationGroup?.(); });
+    await expectUnchanged();
+  });
+
+  it('counts the default location picked again through the group picker, and sends no marker', async () => {
+    await open(quote([unsitedLine('item-a')]));
+    await pick('loc-a', 'loc-b');
+    await pick('loc-b', 'loc-a');
+    expect(currentItems()[0].location_id).toBe('loc-a');
+    await expectPickCounted();
+
+    const input = await save();
+    expect(input.items[0].location_id).toBe('loc-a');
+    const taxInput = actionMocks.calculateQuoteDraftTax.mock.lastCall![0];
+    for (const payload of [input, taxInput]) expect(JSON.stringify(payload)).not.toMatch(/picked/i);
+    // The save cleared the pick.
+    await waitFor(() => expect(button().disabled).toBe(true));
+  });
+
+  it('counts a line dragged into another location group and back', async () => {
+    await open(quote([unsitedLine('item-a'), unsitedLine('item-b', { location_id: 'loc-b' })]));
+    await expectUnchanged();
+    const original = currentItems();
+    await setItems(original.map((item) => ({ ...item, location_id: 'loc-b' })));
+    await setItems(original);
+    await expectPickCounted();
+  });
+
+  it('counts lines moved to the default when their location is removed', async () => {
+    await open(quote([unsitedLine('item-a'), unsitedLine('item-b', { location_id: 'loc-b' })]));
+    await act(async () => { editorProps!.onRemoveLocationGroup?.('loc-b', 'user'); });
+    await act(async () => {
+      (document.getElementById('quote-location-remove-dialog-option-move') as HTMLButtonElement).click();
+    });
+    await expectPickCounted();
+  });
+
+  it('forgets the picks once a client switch has re-sited the lines', async () => {
+    await open(quote([unsitedLine('item-a', { location_id: 'loc-a' })]));
+    await pick('loc-a', 'loc-b');
+    await pick('loc-b', 'loc-a');
+    await expectPickCounted();
+
+    for (const client of ['client-2', 'client-1']) {
+      await act(async () => {
+        (document.getElementById(`quote-client-pick-${client}`) as HTMLButtonElement).click();
+      });
+      const site = client === 'client-2' ? 'loc-c' : 'loc-a';
+      await waitFor(() => expect(currentItems()[0].location_id).toBe(site));
+    }
+    await waitFor(() => expect(button().disabled).toBe(true));
   });
 });

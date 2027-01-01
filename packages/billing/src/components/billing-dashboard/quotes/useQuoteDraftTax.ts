@@ -26,7 +26,10 @@ export interface UseQuoteDraftTaxParams {
 export interface UseQuoteDraftTaxState {
   /** The engine's last result; null until the first one arrives. Never client-computed. */
   result: QuoteDraftTaxResult | null;
-  /** True from an edit until its response lands; `result` still holds the previous figures. */
+  /**
+   * True from an edit until its response lands, the render of the edit included.
+   * While true, `result` and `error` still belong to earlier input.
+   */
   isLoading: boolean;
   error: string | null;
 }
@@ -48,7 +51,8 @@ export function useQuoteDraftTax({
   enabled = true,
   scope = '',
 }: UseQuoteDraftTaxParams): UseQuoteDraftTaxState {
-  const [state, setState] = useState<UseQuoteDraftTaxState & { scope: string }>({ ...IDLE, scope });
+  // `settledKey` is the input the last response answered.
+  const [state, setState] = useState<UseQuoteDraftTaxState & { scope: string; settledKey?: string }>({ ...IDLE, scope });
   const latestRequest = useRef(0);
 
   const input = useMemo<QuoteDraftTaxInput>(
@@ -76,15 +80,16 @@ export function useQuoteDraftTax({
         const response = await calculateQuoteDraftTax(JSON.parse(inputKey) as QuoteDraftTaxInput);
         if (requestId !== latestRequest.current) return;
         if (isActionPermissionError(response) || isActionMessageError(response)) {
-          setState((current) => ({ ...current, isLoading: false, error: 'Failed to calculate tax' }));
+          setState((current) => ({ ...current, isLoading: false, error: 'Failed to calculate tax', settledKey: inputKey }));
           return;
         }
-        setState({ result: response, isLoading: false, error: null, scope });
+        setState({ result: response, isLoading: false, error: null, scope, settledKey: inputKey });
       } catch (error) {
         if (requestId !== latestRequest.current) return;
         setState((current) => ({
           ...current,
           isLoading: false,
+          settledKey: inputKey,
           error: error instanceof Error ? error.message : 'Failed to calculate tax',
         }));
       }
@@ -95,5 +100,6 @@ export function useQuoteDraftTax({
   // The effect has not caught up on the render that turns it off or changes scope.
   if (!enabled) return IDLE;
   if (state.scope !== scope) return { ...IDLE, isLoading: true };
-  return { result: state.result, isLoading: state.isLoading, error: state.error };
+  // The effect also runs after the render that changes the input.
+  return { result: state.result, isLoading: state.isLoading || state.settledKey !== inputKey, error: state.error };
 }

@@ -142,6 +142,20 @@ describe('Quote editor: the saved total', () => {
     expect(await storedRows(quoteId)).toEqual(before);
   });
 
+  it('stores today\'s total when only the title is changed and saved', async () => {
+    const quoteId = await savedBeforeRate();
+    const { items } = await openInEditor(quoteId);
+    const previewed = await preview(quoteId, items);
+
+    const saved = await saveQuoteWithItems(quoteId, {
+      quote: { title: 'Renamed' }, items: buildQuoteSaveItems(items), removed_item_ids: [],
+    } as any) as any;
+
+    expect(previewed.total_amount).toBe(53000);
+    expect(savedQuoteTotals(saved).total_amount).toBe(53000);
+    expect(Number((await storedRows(quoteId)).quote.total_amount)).toBe(53000);
+  });
+
   it('stores the previewed total when a changed line is saved', async () => {
     const quoteId = await savedBeforeRate();
     const { items } = await openInEditor(quoteId);

@@ -151,6 +151,32 @@ describe('useQuoteDraftTax', () => {
     expect(hook.current.error).toBeNull();
   });
 
+  it('reports loading on the very render of an edit, and again while retrying a failure', async () => {
+    const renders: Array<{ price: number; isLoading: boolean; error: string | null }> = [];
+    calculateQuoteDraftTax.mockResolvedValueOnce(result(3500, 113500));
+    const { rerender } = renderHook(({ price }) => {
+      const state = useQuoteDraftTax({ items: [item({ unit_price: price })], clientId: 'c1', currencyCode: 'USD' });
+      renders.push({ price, isLoading: state.isLoading, error: state.error });
+      return state;
+    }, { initialProps: { price: 100000 } });
+    await flush();
+
+    calculateQuoteDraftTax.mockRejectedValueOnce(new Error('boom'));
+    rerender({ price: 200000 });
+    await flush();
+    calculateQuoteDraftTax.mockResolvedValueOnce(result(2500, 302500));
+    rerender({ price: 300000 });
+    await flush();
+
+    for (const price of [200000, 300000]) {
+      const forPrice = renders.filter((entry) => entry.price === price);
+      // Loading from the first render until the one the response produced.
+      expect(forPrice.slice(0, -1).every((entry) => entry.isLoading)).toBe(true);
+      expect(forPrice.at(-1)!.isLoading).toBe(false);
+    }
+    expect(renders.filter((entry) => entry.price === 300000)[0]).toMatchObject({ isLoading: true, error: 'boom' });
+  });
+
   describe('failures', () => {
     const props = (price: number) => ({ items: [item({ unit_price: price })], clientId: 'c1', currencyCode: 'USD' });
 

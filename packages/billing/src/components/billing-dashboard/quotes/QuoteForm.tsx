@@ -288,6 +288,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [quote, setQuote] = useState<IQuote | null>(null);
   // The form as last loaded or saved; differing from it means unsaved changes.
   const [savedDraft, setSavedDraft] = useState<QuoteEditorDraft | null>(null);
+  // Lines whose location the user chose since then. The ids alone cannot tell a
+  // picked default location from the one the editor fills in by itself.
+  const [pickedLocationLineIds, setPickedLocationLineIds] = useState<ReadonlySet<string>>(new Set());
   const newRecordCrumb = isTemplate
     ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
     : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
@@ -456,6 +459,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
     const afterClientSwitch = pendingClientSwitchRef.current;
     pendingClientSwitchRef.current = false;
+    // Picks made among the previous client's sites no longer describe anything.
+    if (afterClientSwitch) setPickedLocationLineIds(new Set());
     const ownedLocationIds = new Set(clientLocations.map((location) => location.location_id));
     const isForeign = (locationId?: string | null): boolean =>
       afterClientSwitch && Boolean(locationId) && !ownedLocationIds.has(locationId as string);
@@ -556,6 +561,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         setIsTemplate(quote.is_template === true);
         setDocumentTemplateId(quote.template_id || '');
         setForm(loadedForm);
+        setPickedLocationLineIds(new Set());
         setSavedDraft({
           form: loadedForm,
           termsBlock: loadedTerms,
@@ -601,6 +607,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         });
         setCurrencySource(initialClient ? 'client' : 'tenant');
         setSavedDraft(null);
+        setPickedLocationLineIds(new Set());
         setTermsBlock(termsBlocksFromLegacyText(''));
         setLineItems([]);
         setPersistedQuoteItemIds([]);
@@ -758,6 +765,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isSaveHeld) return;
     setError(null);
 
     const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
@@ -906,6 +914,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const stored = result;
         setQuote((current) => ({ ...current, ...stored }));
         setSavedDraft({ ...submitted, items: nextLineItems });
+        setPickedLocationLineIds(new Set());
       }
 
       onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
@@ -1331,9 +1340,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     : null;
   const hasUnsavedChanges = useMemo(
     () => savedDraft !== null
-      && quoteDraftFingerprint({ form, termsBlock, items: lineItems, documentTemplateId, isTemplate }, defaultLocationId)
-        !== quoteDraftFingerprint(savedDraft, defaultLocationId),
-    [savedDraft, form, termsBlock, lineItems, documentTemplateId, isTemplate, defaultLocationId],
+      && (lineItems.some((item) => pickedLocationLineIds.has(item.local_id))
+        || quoteDraftFingerprint({ form, termsBlock, items: lineItems, documentTemplateId, isTemplate }, defaultLocationId)
+          !== quoteDraftFingerprint(savedDraft, defaultLocationId)),
+    [savedDraft, form, termsBlock, lineItems, pickedLocationLineIds, documentTemplateId, isTemplate, defaultLocationId],
   );
   // The saved quote's figures stand while it is locked or unchanged. A changed
   // draft, a new quote and a template show the calculated preview instead.
@@ -1369,6 +1379,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const usableDraftTax = draftTax.result && !draftTax.error ? draftTax.result : null;
   const previewFailed = !showsSavedFigures && Boolean(draftTax.error);
   const previewPending = !showsSavedFigures && !draftTax.error && (draftTax.isLoading || !draftTax.result);
+  // Saving recalculates an existing quote, so it waits for a change and then for
+  // the preview of that change. A failed preview does not block the save.
+  const isSaveHeld = isEditMode && !isTemplate && (!hasUnsavedChanges || draftTax.isLoading);
   // Until the first preview of a saved draft arrives, its saved figures stay up.
   const savedSource = showsSavedFigures || (storedQuote && !draftTax.result && !draftTax.error) ? storedQuote : null;
   const savedTotals = savedSource ? savedQuoteTotals(savedSource) : null;
@@ -1394,6 +1407,17 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     () => calculateDraftCadenceSummary(displayedItems),
     [displayedItems],
   );
+
+  // Line changes the user makes. A location that changes this way was picked by
+  // them; the editor's own filling-in goes to `setLineItems` directly.
+  const applyUserLineChange = (next: DraftQuoteItem[]) => {
+    const locationBefore = new Map(lineItems.map((item) => [item.local_id, item.location_id ?? null]));
+    const picked = next
+      .filter((item) => item.location_id && locationBefore.has(item.local_id) && locationBefore.get(item.local_id) !== item.location_id)
+      .map((item) => item.local_id);
+    if (picked.length > 0) setPickedLocationLineIds((current) => new Set([...current, ...picked]));
+    setLineItems(next);
+  };
 
   // +Add-location handler moved into the line-items toolbar. Seed an empty
   // second group so the user can pick a location before adding any items.
@@ -1435,7 +1459,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     const targetIsAnotherBand = locationGroupIds.includes(toLocationId);
     const swapWithTarget = targetIsAnotherBand && fromLocationId !== null;
 
-    setLineItems((current) => relocateLocationGroup(current, fromLocationId, toLocationId, swapWithTarget));
+    applyUserLineChange(relocateLocationGroup(lineItems, fromLocationId, toLocationId, swapWithTarget));
     setExtraGroupLocationIds((current) => current.map((id) => {
       if (id === fromLocationId) return toLocationId;
       if (swapWithTarget && id === toLocationId) return fromLocationId;
@@ -1491,7 +1515,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setLineItems((current) => current.filter((item) => item.location_id !== removedLocationId));
     } else if (locationRemovalTarget) {
       const targetLocationId = locationRemovalTarget.location_id;
-      setLineItems((current) => current.map((item) =>
+      applyUserLineChange(lineItems.map((item) =>
         item.location_id === removedLocationId ? { ...item, location_id: targetLocationId } : item
       ));
     }
@@ -1569,7 +1593,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
-        disabled: isSaving,
+        disabled: isSaving || isSaveHeld,
       };
     }
 
@@ -1640,7 +1664,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
-        disabled: isSaving,
+        disabled: isSaving || isSaveHeld,
       };
     }
     if (quoteStatus === 'pending_approval') {
@@ -1716,6 +1740,18 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const hasFigure = (minorUnits: number | null) => minorUnits === null || minorUnits > 0;
 
   const formattedTotal = formatTotal('total_amount');
+  // A changed draft whose current preview differs from what is stored says so.
+  // Only a user who may read both totals is told, and never from an old preview.
+  const savedTotalAmount = storedQuote ? savedQuoteTotals(storedQuote).total_amount : undefined;
+  const savedTotalCurrency = storedQuote?.currency_code || savedDraft?.form.currency_code || form.currency_code;
+  const previewTotalAmount = draftTax.isLoading ? undefined : usableDraftTax?.totals.total_amount;
+  const replacedTotal = !showsSavedFigures
+    && !hiddenTotals.total_amount
+    && savedTotalAmount !== undefined
+    && previewTotalAmount !== undefined
+    && (previewTotalAmount !== savedTotalAmount || form.currency_code !== savedTotalCurrency)
+    ? formatDraftQuoteMoney(savedTotalAmount, savedTotalCurrency)
+    : null;
   const formattedSubtotal = formatTotal('subtotal');
   const formattedDiscount = formatTotal('discount_total', (shownTotals?.discount_total ?? 0) > 0 ? '−' : '');
   const formattedTax = formatTotal('tax');
@@ -1969,7 +2005,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           currencyCode={linesCurrencyCode}
           taxRegionNames={taxRegionNames}
           rowTaxById={shownRowTaxById}
-          onChange={setLineItems}
+          onChange={applyUserLineChange}
           lineImages={lineImages}
           disabled={isSaving || isReadOnly}
           locations={clientLocations}
@@ -2145,6 +2181,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           >
             {formattedTotal}
           </div>
+          {replacedTotal && (
+            <p id="quote-form-sidebar-total-reason" className="text-xs text-muted-foreground">
+              {t('quoteForm.sidebar.savedTotalReason', {
+                defaultValue: 'Saved total: {{amount}}. Saving recalculates this quote with the current lines and tax rates.',
+                amount: replacedTotal,
+              })}
+            </p>
+          )}
           {previewFailed && (
             <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-head">
               <AlertDescription>

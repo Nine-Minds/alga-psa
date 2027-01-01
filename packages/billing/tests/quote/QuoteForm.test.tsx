@@ -312,6 +312,12 @@ const renderForm = (props: Record<string, unknown> = {}) =>
     <QuoteForm quoteId="new" onCancel={vi.fn()} onSaved={vi.fn()} {...(props as any)} />,
   );
 
+/** A changed draft can be saved once the preview of the change has arrived. */
+const saveEnabled = () => waitFor(
+  () => expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(false),
+  { timeout: 3000 },
+);
+
 describe('QuoteForm template instantiation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -496,6 +502,9 @@ describe('QuoteForm template instantiation', () => {
     renderForm({ quoteId: 'quote-1' });
 
     const titleInput = await screen.findByLabelText('Title');
+    // An unchanged draft cannot be saved, so change something that leaves the title empty.
+    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Scope' } });
+    await saveEnabled();
     fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
     await waitFor(() =>
       expect(screen.getByText('Title is required unless creating from template')).toBeTruthy(),
@@ -503,6 +512,7 @@ describe('QuoteForm template instantiation', () => {
     expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
 
     fireEvent.change(titleInput, { target: { value: 'Edited title' } });
+    await saveEnabled();
     fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
 
     await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
@@ -1300,6 +1310,162 @@ describe('QuoteForm shows the saved total (alga-2027-0003963)', () => {
       expect(document.getElementById('quote-form-sidebar-total')?.getAttribute('aria-busy')).toBe('true');
       await settle();
       expect(figures()).toEqual(CALCULATED);
+    });
+  });
+
+  describe('saving', () => {
+    const button = () => document.getElementById('quote-form-save') as HTMLButtonElement;
+    const reason = () => document.getElementById('quote-form-sidebar-total-reason')?.textContent ?? null;
+    const REASON = 'Saved total: $500.00. Saving recalculates this quote with the current lines and tax rates.';
+    const rename = async (title: string) => {
+      await act(async () => { fireEvent.change(screen.getByLabelText('Title'), { target: { value: title } }); });
+    };
+    /** Calls the handler of a button even while it is disabled, as no route should get past the guard. */
+    const forceClick = async (element: Element) => {
+      const key = Object.keys(element).find((name) => name.startsWith('__reactProps'))!;
+      await act(async () => { (element as any)[key].onClick(); });
+    };
+    /** Every route to Save: the heading button and the "More actions" item (whose stub ignores `disabled`). */
+    const forceEverySaveRoute = async () => {
+      await forceClick(button());
+      await save();
+    };
+
+    it('refuses every save route on an unchanged draft and keeps the saved total', async () => {
+      await open(savedQuote());
+      expect(button().disabled).toBe(true);
+      expect(document.getElementById('quote-form-save-footer')).toBeNull();
+      await forceEverySaveRoute();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      expect(total()).toBe('$500.00');
+      expect(reason()).toBeNull();
+    });
+
+    it('shows the new total and why before a title-only edit is saved', async () => {
+      await open(savedQuote());
+      await rename('Renamed');
+      await settle();
+      expect(total()).toBe('$530.00');
+      expect(reason()).toBe(REASON);
+      expect(button().disabled).toBe(false);
+
+      actions.saveQuoteWithItems.mockResolvedValue(savedQuote({ title: 'Renamed', total_amount: 53000 }));
+      await act(async () => { fireEvent.click(button()); });
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+      expect(total()).toBe('$530.00');
+      expect(reason()).toBeNull();
+      expect(button().disabled).toBe(true);
+    });
+
+    it('holds Save until the preview of the current edits has arrived', async () => {
+      await open(savedQuote());
+      await setQuantity(2);
+      expect(button().disabled).toBe(true);
+      await forceEverySaveRoute();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      await settle();
+      expect(button().disabled).toBe(false);
+
+      // A second edit: the first preview no longer answers for it, and is not compared.
+      await setQuantity(3);
+      expect(button().disabled).toBe(true);
+      expect(reason()).toBeNull();
+      await forceEverySaveRoute();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+      await settle();
+      expect(button().disabled).toBe(false);
+      expect(reason()).toBe(REASON);
+    });
+
+    it('allows Save once a preview fails, and holds it again during the retry', async () => {
+      actions.calculateQuoteDraftTax.mockRejectedValueOnce(new Error('boom'));
+      await open(savedQuote());
+      await setQuantity(2);
+      await settle();
+      expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull();
+      expect(button().disabled).toBe(false);
+      expect(reason()).toBeNull();
+
+      let resolve!: (value: unknown) => void;
+      actions.calculateQuoteDraftTax.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+      await setQuantity(3);
+      expect(button().disabled).toBe(true);
+      await settle();
+      expect(button().disabled).toBe(true);
+      await forceEverySaveRoute();
+      expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
+
+      await act(async () => { resolve(calculated()); });
+      expect(button().disabled).toBe(false);
+      expect(reason()).toBe(REASON);
+    });
+
+    it('saves after a failed preview', async () => {
+      actions.calculateQuoteDraftTax.mockRejectedValue(new Error('boom'));
+      actions.saveQuoteWithItems.mockResolvedValue(savedQuote());
+      await open(savedQuote());
+      await setQuantity(2);
+      await settle();
+      await act(async () => { fireEvent.click(button()); });
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives no reason when the totals are equal', async () => {
+      actions.calculateQuoteDraftTax.mockResolvedValue(calculated({ total_amount: 50000 }));
+      await open(savedQuote());
+      await rename('Renamed');
+      await settle();
+      expect(button().disabled).toBe(false);
+      expect(reason()).toBeNull();
+    });
+
+    it('treats another currency as a difference', async () => {
+      actions.calculateQuoteDraftTax.mockResolvedValue(calculated({ total_amount: 50000 }));
+      await open(savedQuote());
+      await act(async () => {
+        fireEvent.change(document.getElementById('quote-currency')!, { target: { value: 'EUR' } });
+      });
+      await settle();
+      expect(reason()).toBe(REASON);
+    });
+
+    it('gives no reason when the saved total may not be read', async () => {
+      const { total_amount: _hidden, ...unreadable } = savedQuote();
+      await open(unreadable);
+      await rename('Renamed');
+      await settle();
+      expect(total()).toBe('$530.00');
+      expect(reason()).toBeNull();
+    });
+
+    it('gives no reason when the previewed total rests on a hidden price', async () => {
+      await open(savedQuote());
+      await edit((items) => items.map((item) => ({ ...item, price_hidden: true, unit_price: undefined })));
+      await settle();
+      expect(total()).toBe('Hidden');
+      expect(reason()).toBeNull();
+    });
+
+    it('still saves an existing template that has not changed', async () => {
+      actions.saveQuoteWithItems.mockResolvedValue(savedQuote({ is_template: true }));
+      await open(savedQuote({ is_template: true }));
+      expect(button().disabled).toBe(false);
+      await act(async () => { fireEvent.click(button()); });
+      expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['quote', false],
+      ['template', true],
+    ])('still saves a new %s straight after an edit', async (_kind, isTemplate) => {
+      actions.createQuote.mockResolvedValue({ quote_id: 'quote-new', quote_items: [] });
+      clientCatalog.current = [{ client_id: 'client-1', client_name: 'Acme' }];
+      render(<QuoteForm quoteId={null} initialIsTemplate={isTemplate} initialContext={{ clientId: 'client-1' }} onCancel={vi.fn()} onSaved={vi.fn()} />);
+      await screen.findByLabelText('Title');
+      await rename('New');
+      expect(button().disabled).toBe(false);
+      await act(async () => { fireEvent.click(button()); });
+      expect(actions.createQuote).toHaveBeenCalledTimes(1);
     });
   });
 
