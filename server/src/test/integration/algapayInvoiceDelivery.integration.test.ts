@@ -1240,32 +1240,47 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   }, 60_000);
 
   it.each([
-    ['create', 'single'], ['processing', 'single'], ['create', 'mixed'], ['processing', 'mixed'],
-  ] as const)('keeps an acknowledged scheduled retry Sent after a PDF %s write fails in a %s job', async (write, batch) => {
-    const tenant = await createTenant(db, `Scheduled acknowledgement ${write} ${batch}`);
+    ['psa', 'create', 'single'], ['psa', 'processing', 'single'],
+    ['psa', 'create', 'mixed'], ['psa', 'processing', 'mixed'],
+    ['algapay', 'create', 'single'], ['algapay', 'processing', 'single'],
+    ['algapay', 'create', 'mixed'], ['algapay', 'processing', 'mixed'],
+  ] as const)('keeps an acknowledged %s scheduled retry Sent after a PDF %s write fails in a %s job', async (owner, write, batch) => {
+    const tenant = await createTenant(db, `Scheduled acknowledgement ${owner} ${write} ${batch}`);
     const userId = await seedTenantUser(tenant);
     testRuntime.tenant = tenant;
     testRuntime.userId = userId;
-    await seedLocalSmtpSender(tenant);
-    const { connectionId } = await connectTenant(tenant);
-    const invoice = await seedDraftInvoice(tenant, { billingEmail: 'acknowledged@example.test' });
+    if (owner === 'psa') await seedLocalSmtpSender(tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+    });
+    const sharing = { share_contact: true, share_pdf: true };
+    const invoice = await seedDraftInvoice(tenant, {
+      billingEmail: 'acknowledged@example.test', algapayPreferences: sharing,
+    });
     const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
-    await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
-    expect(await db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first())
-      .toMatchObject({ owner: 'psa', status: 'sent', acknowledged_at: expect.any(Date) });
-
     const otherInvoices = [];
     if (batch === 'mixed') {
-      const next = await seedDraftInvoice(tenant, { billingEmail: 'next@example.test' });
+      const next = await seedDraftInvoice(tenant, { billingEmail: 'next@example.test', algapayPreferences: sharing });
       await finalizeAndPublish(tenant, connectionId, next.invoiceId);
       const voided = await seedDraftInvoice(tenant);
       await db('invoices').where({ tenant, invoice_id: voided.invoiceId }).update({ status: 'cancelled' });
       otherInvoices.push({ ...next, status: 'sent' }, { ...voided, status: 'failed' });
     }
 
-    const job = buildJobData(tenant, userId, [invoice.invoiceId, ...otherInvoices.map(({ invoiceId }) => invoiceId)]);
+    const job = buildJobData(tenant, userId, [invoice.invoiceId, ...otherInvoices.map(({ invoiceId }) => invoiceId)], { isResend: owner === 'algapay' });
+    const dispatch = vi.spyOn(AlgaPayClient.prototype, 'createDelivery');
+    onTestFinished(() => dispatch.mockRestore());
+    const executionId = 'acknowledged-early-progress';
     const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
     await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    if (owner === 'algapay') {
+      await expect(InvoiceEmailHandler.handle(executionId, { ...job, invoiceIds: [invoice.invoiceId] })).resolves.toMatchObject({ successCount: 1 });
+    } else {
+      await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
+    }
+    expect(await db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first())
+      .toMatchObject({ owner, status: 'sent', acknowledged_at: expect.any(Date) });
+
     const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
     const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
     const jobModule = await import('server/src/services/job.service');
@@ -1301,10 +1316,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       ],
     };
     const expectedDeliveries = [invoice.invoiceId, ...otherInvoices.filter(({ status }) => status === 'sent').map(({ invoiceId }) => invoiceId)];
-    expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(1);
+    expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(owner === 'psa' ? 1 : 0);
+    expect(dispatch).toHaveBeenCalledTimes(owner === 'algapay' ? 1 : 0);
     for (const recovering of [false, true]) {
       create.mockResolvedValueOnce(service);
-      const summary = await InvoiceEmailHandler.handle('acknowledged-early-progress', job);
+      const summary = await InvoiceEmailHandler.handle(executionId, job);
       expect(injectFault).toHaveBeenCalledTimes(1);
       const persisted = await jobRow();
       expect(persisted.status).toBe('completed');
@@ -1313,13 +1329,24 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         // The acknowledged row carries only the Sent result and an optional progress warning.
         expect(result.results[0]).toEqual(recovering ? sent : { ...sent, progressRecordingFailed: true });
       }
-      expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(expectedDeliveries.length);
-      expect(testRuntime.sentEmails.map(({ entityId }) => entityId)).toEqual(expectedDeliveries);
+      expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(owner === 'psa' ? expectedDeliveries.length : 0);
+      if (owner === 'psa') {
+        expect(testRuntime.sentEmails.map(({ entityId }) => entityId)).toEqual(expectedDeliveries);
+      } else {
+        expect(dispatch).toHaveBeenCalledTimes(expectedDeliveries.length);
+        const remote = (await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries'))
+          .filter((row) => row.connection_id === remoteConnectionId && row.request_id === delegation.remote_request_id);
+        expect(remote).toHaveLength(1);
+      }
     }
-    expect(await service.getJobDetails(job.jobServiceId, db)).toEqual(expect.arrayContaining([
+    const acknowledgedDetails = (await service.getJobDetails(job.jobServiceId, db))
+      .filter(({ metadata }) => metadata?.invoiceId === invoice.invoiceId);
+    expect(acknowledgedDetails).toHaveLength(2);
+    expect(acknowledgedDetails).toEqual(expect.arrayContaining([
       expect.objectContaining({ stepName: job.steps[0].stepName, status: 'completed' }),
       expect.objectContaining({ stepName: job.steps[1].stepName, status: 'completed', metadata: expect.objectContaining({ deliveryOutcome: 'sent' }) }),
     ]));
+    expect(testRuntime.pdfGeneratedFor.filter((id) => id === invoice.invoiceId)).toHaveLength(1);
   }, 60_000);
 
   it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {

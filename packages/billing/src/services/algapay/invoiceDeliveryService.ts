@@ -469,6 +469,12 @@ export interface PrepareDeliveryRecordInput {
   sendReference?: string;
 }
 
+type DeliveryResendIntent = Pick<PrepareDeliveryRecordInput, 'isResend' | 'sendReference'>;
+
+function startsAlgaPayResend(record: AlgapayDeliveryRecordRow, intent: DeliveryResendIntent): boolean {
+  return Boolean(intent.isResend && intent.sendReference?.trim() !== record.send_reference);
+}
+
 /**
  * Atomically reserves or updates the single-owner `algapay_delivery_records` row
  * for `(tenant, connection_id, delegation_id, communication_key)`:
@@ -493,7 +499,7 @@ export async function prepareAlgaPayDeliveryRecordInTx(
       throw new AlgaPayDeliveryOwnerConflictError(existing.owner, input.owner);
     }
 
-    if (input.isResend && input.sendReference?.trim() !== existing.send_reference) {
+    if (startsAlgaPayResend(existing, input)) {
       // This read runs under the same connection lock as any reference change
       // and after an immediate dispatcher has acquired its journal claim.
       const operationId = `algapay:${existing.send_reference}`;
@@ -567,14 +573,14 @@ export function isQueuedLocalInvoiceDelivery(record: AlgapayDeliveryRecordRow): 
  * delivery record for a non-resend retry (`!created && !resent`, status `sent` or `delivered`
  * with `acknowledged_at`), so both local and delegated senders short-circuit without duplicating.
  */
-export function isAlreadyAcknowledgedDeliveryRetry(prepared: {
-  record: AlgapayDeliveryRecordRow;
-  created: boolean;
-  resent: boolean;
-}): boolean {
+export function isAlreadyAcknowledgedDeliveryRetry(
+  prepared: { record: AlgapayDeliveryRecordRow; created: boolean; resent: boolean },
+  intent?: DeliveryResendIntent,
+): boolean {
   return (
     !prepared.created &&
     !prepared.resent &&
+    (!intent || !startsAlgaPayResend(prepared.record, intent)) &&
     (prepared.record.status === 'sent' || prepared.record.status === 'delivered') &&
     Boolean(prepared.record.acknowledged_at)
   );

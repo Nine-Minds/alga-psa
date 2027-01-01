@@ -278,14 +278,21 @@ export class InvoiceEmailHandler {
             activeDeliveryPlan = { ...deliveryPlan, decision };
           }
 
+          const resendIntent = {
+            isResend: data.isResend,
+            ...(data.isResend && activeDeliveryPlan ? {
+              sendReference: 'send_job_' + createHash('sha256')
+                .update(JSON.stringify([tenantId, pgBossJobId, invoiceId, activeDeliveryPlan.communicationKey]))
+                .digest('hex'),
+            } : {}),
+          };
+          const existing = activeDeliveryPlan?.existingRecord;
+          let acknowledgedRecord = existing && existing.owner === activeDeliveryPlan?.decision.owner &&
+            isAlreadyAcknowledgedDeliveryRetry({ record: existing, created: false, resent: false }, resendIntent)
+            ? existing : undefined;
           let localDeliveryDeferred = false;
-          let acknowledgedRetryOutcome: typeof transportOutcome;
           let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
-          if (
-            activeDeliveryPlan &&
-            activeDeliveryPlan.decision.owner === 'psa' &&
-            activeDeliveryPlan.delegation
-          ) {
+          if (!acknowledgedRecord && activeDeliveryPlan?.decision.owner === 'psa' && activeDeliveryPlan.delegation) {
             const syncStore = createKnexAlgaPaySyncStore(knex);
             const prepared = await prepareAlgaPayDeliveryRecord(syncStore, {
               tenant: tenantId,
@@ -294,20 +301,19 @@ export class InvoiceEmailHandler {
               communicationKind: activeDeliveryPlan.communicationKind,
               communicationKey: activeDeliveryPlan.communicationKey,
               owner: 'psa',
-              isResend: data.isResend,
-              ...(data.isResend ? {
-                sendReference: 'send_job_' + createHash('sha256')
-                  .update(JSON.stringify([tenantId, pgBossJobId, invoiceId, activeDeliveryPlan.communicationKey]))
-                  .digest('hex'),
-              } : {}),
+              ...resendIntent,
             });
             localDeliveryRecord = prepared.record;
             localDeliveryDeferred = Boolean(prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record));
-            if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
-              acknowledgedRetryOutcome = { invoiceId, invoiceNumber, ...mapInvoiceDeliveryOutcome({ success: true }) };
-              transportOutcome = acknowledgedRetryOutcome;
+            if (!localDeliveryDeferred && isAlreadyAcknowledgedDeliveryRetry(prepared)) {
+              acknowledgedRecord = prepared.record;
             }
           }
+
+          const acknowledgedRetryOutcome = acknowledgedRecord && {
+            invoiceId, invoiceNumber, ...mapInvoiceDeliveryOutcome({ success: true }),
+          };
+          if (acknowledgedRetryOutcome) transportOutcome = acknowledgedRetryOutcome;
 
           const operationId = localDeliveryRecord
             ? `algapay:${localDeliveryRecord.send_reference}`
@@ -318,27 +324,38 @@ export class InvoiceEmailHandler {
             continue;
           }
 
-          // Create initial job detail records for both steps
-          pdfDetailId = await jobService.createJobDetail(
-            jobServiceId,
-            pdfStep.stepName,
-            'pending',
-            {
-              invoiceId,
-              details: `Preparing to generate PDF for Invoice #${invoiceNumber} (${client.client_name})`
-            }
-          );
+          // Resume any progress left unfinished by an acknowledged replay.
+          const unfinishedDetails = acknowledgedRecord
+            ? await tenantDb(knex, tenantId).table('job_details')
+                .where({ job_id: jobServiceId })
+                .whereRaw("metadata->>'invoiceId' = ?", [invoiceId])
+                .whereIn('status', ['pending', 'processing'])
+                .whereIn('step_name', [pdfStep.stepName, emailStep.stepName])
+                .orderBy('processed_at', 'desc')
+                .select('detail_id', 'step_name')
+            : [];
+          pdfDetailId = unfinishedDetails.find(({ step_name }) => step_name === pdfStep.stepName)?.detail_id ??
+            await jobService.createJobDetail(
+              jobServiceId,
+              pdfStep.stepName,
+              'pending',
+              {
+                invoiceId,
+                details: `Preparing to generate PDF for Invoice #${invoiceNumber} (${client.client_name})`
+              }
+            );
 
-          emailDetailId = await jobService.createJobDetail(
-            jobServiceId,
-            emailStep.stepName,
-            'pending',
-            {
-              invoiceId,
-              recipientEmail,
-              details: `Preparing to send Invoice #${invoiceNumber} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
-            }
-          );
+          emailDetailId = unfinishedDetails.find(({ step_name }) => step_name === emailStep.stepName)?.detail_id ??
+            await jobService.createJobDetail(
+              jobServiceId,
+              emailStep.stepName,
+              'pending',
+              {
+                invoiceId,
+                recipientEmail,
+                details: `Preparing to send Invoice #${invoiceNumber} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+              }
+            );
 
           // Start PDF generation
           const pdfProcessingDetails = {
@@ -362,6 +379,52 @@ export class InvoiceEmailHandler {
               ...pdfProcessingDetails
             }
           });
+
+          // Finish recording progress for an already-acknowledged delivery.
+          if (acknowledgedRecord && acknowledgedRetryOutcome) {
+            await jobService.updateJobDetailRecord(pdfDetailId, 'completed', {
+              invoiceId, details: `Using the previously acknowledged PDF for Invoice #${invoiceNumber}`,
+            });
+            const publicationError = (acknowledgedRecord.owner === 'psa' || acknowledgedRecord.invoice_attachment)
+              ? await publishInvoicePdfAttachmentForRetry(tenantId, invoiceId, acknowledgedRecord.invoice_attachment).catch((visibilityError) => {
+                  logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
+                    tenantId,
+                    invoiceId,
+                    error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
+                  });
+                  return 'The invoice email was sent, but its PDF could not be published.';
+                }) : undefined;
+
+            const emailCompleteDetails = {
+              invoiceId,
+              deliveryOutcome: 'sent' as const,
+              recipientEmail,
+              ...(publicationError ? { publicationError } : {}),
+              deliveryOwner: acknowledgedRecord.owner,
+              sendReference: acknowledgedRecord.send_reference,
+              deliveryStatus: acknowledgedRecord.status,
+              details: `Invoice #${invoiceNumber} was already sent to ${recipientName} at ${client.client_name}`,
+            };
+
+            await jobService.updateJobDetailRecord(
+              emailDetailId,
+              'completed',
+              emailCompleteDetails,
+            );
+
+            await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
+              tenantId,
+              pgBossJobId,
+              forwardedExecutionId: data.forwardedExecutionId,
+              stepResult: {
+                step: emailStep.type,
+                status: 'completed',
+                ...emailCompleteDetails,
+              },
+            });
+            results.push(acknowledgedRetryOutcome);
+            continue;
+          }
 
           const fileInvoicePdf = async () => {
             // Generate PDF with invoice number
@@ -488,12 +551,7 @@ export class InvoiceEmailHandler {
               recipientEmail,
               shareContactWithAlgaPay: activeDeliveryPlan.decision.shareContactWithAlgaPay,
               locale: amountLocale,
-              isResend: data.isResend,
-              ...(data.isResend ? {
-                sendReference: 'send_job_' + createHash('sha256')
-                  .update(JSON.stringify([tenantId, pgBossJobId, invoiceId, activeDeliveryPlan.communicationKey]))
-                  .digest('hex'),
-              } : {}),
+              ...resendIntent,
             });
 
             transportOutcome = {
@@ -558,51 +616,6 @@ export class InvoiceEmailHandler {
             recipientEmail,
           );
 
-          // Idempotent retry of an already-acknowledged local send: skip duplicate email.
-          if (localDeliveryRecord && acknowledgedRetryOutcome) {
-            await jobService.updateJobDetailRecord(pdfDetailId, 'completed', {
-              invoiceId, details: `Using the previously acknowledged PDF for Invoice #${invoiceNumber}`,
-            });
-            const priorAttachment = localDeliveryRecord.invoice_attachment;
-            const publicationError = await publishInvoicePdfAttachmentForRetry(tenantId, invoiceId, priorAttachment).catch((visibilityError) => {
-              logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
-                tenantId,
-                invoiceId,
-                error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
-              });
-              return 'The invoice email was sent, but its PDF could not be published.';
-            });
-
-            const emailCompleteDetails = {
-              invoiceId,
-              deliveryOutcome: 'sent' as const,
-              recipientEmail,
-              ...(publicationError ? { publicationError } : {}),
-              deliveryOwner: 'psa',
-              sendReference: localDeliveryRecord.send_reference,
-              deliveryStatus: localDeliveryRecord.status,
-              details: `Invoice #${invoiceNumber} was already sent to ${recipientName} at ${client.client_name}`,
-            };
-
-            await jobService.updateJobDetailRecord(
-              emailDetailId,
-              'completed',
-              emailCompleteDetails,
-            );
-
-            await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
-              tenantId,
-              pgBossJobId,
-              forwardedExecutionId: data.forwardedExecutionId,
-              stepResult: {
-                step: emailStep.type,
-                status: 'completed',
-                ...emailCompleteDetails,
-              },
-            });
-            results.push(acknowledgedRetryOutcome);
-            continue;
-          }
           {
             // Build the shared invoice-email link context (payment + portal
             // URLs). Link failures never fail the email; the retained error is
