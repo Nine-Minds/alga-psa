@@ -201,7 +201,8 @@ export function Input({
           {...props}
         />
         {trailingAdornment && (
-          <span className="absolute inset-y-0 right-control-x flex items-center text-[rgb(var(--color-text-500))]">
+          // A button takes clicks over the whole end of the field, not only on its icon: the slot's height and 8px to each side.
+          <span className="absolute inset-y-0 right-control-x flex items-center text-[rgb(var(--color-text-500))] [&>button]:static [&>button]:before:absolute [&>button]:before:inset-y-0 [&>button]:before:-inset-x-2 [&>button]:before:content-['']">
             {trailingAdornment}
           </span>
         )}

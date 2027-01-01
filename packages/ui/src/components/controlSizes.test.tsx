@@ -91,6 +91,13 @@ describe('shared control sizes', () => {
     expect(screen.getByRole('button', { name: 'Show' }).closest('[aria-hidden]')).toBeNull();
   });
 
+  it('lets a button at the right end of a field take clicks over the height of the field', () => {
+    render(<Input id="secret" aria-label="secret" trailingAdornment={<Button id="show" size="icon-bare">Show</Button>} />);
+    expect(screen.getByRole('button', { name: 'Show' }).parentElement!.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['inset-y-0', '[&>button]:static', '[&>button]:before:inset-y-0']),
+    );
+  });
+
   it('gives a view switch one look at every size, and size only the height', () => {
     const options = [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }];
     const lookAt = (size: 'default' | 'sm') => {
