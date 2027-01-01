@@ -121,7 +121,7 @@ export function EditExpectedCheckinDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           {holderSummary ? (
             <div
               id={`${id}-holder-summary`}

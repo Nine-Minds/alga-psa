@@ -2,7 +2,7 @@
 
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { CLIENT_BILLING_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import {
@@ -12,17 +12,13 @@ import {
   type InvoiceCopyRecipientInput,
   type InvoiceCopyRecipientRow,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { hasOtherInvoiceRecipient } from '@alga-psa/shared/billingClients/invoiceMainRecipient';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import type { IContact, IUserWithRoles } from '@alga-psa/types';
-import {
-  actionError,
-  permissionError,
-  type ActionMessageError,
-  type ActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
 import { assertMspPermission } from '../lib/authHelpers';
+import { copyRecipientErrorFrom, type InvoiceCopyRecipientActionError } from '../lib/invoiceCopyRecipientErrors';
 
-export type InvoiceCopyRecipientActionError = ActionMessageError | ActionPermissionError;
+export type { InvoiceCopyRecipientActionError } from '../lib/invoiceCopyRecipientErrors';
 
 /** A contact the list can take, with the addresses to choose from. */
 export type InvoiceCopyRecipientCandidate = Pick<
@@ -33,28 +29,8 @@ export type InvoiceCopyRecipientCandidate = Pick<
 export interface InvoiceCopyRecipientsState {
   recipients: InvoiceCopyRecipientRow[];
   candidates: InvoiceCopyRecipientCandidate[];
-}
-
-const ERROR_KEYS: Record<InvoiceCopyRecipientError['code'], string> = {
-  client_not_found: 'msp/clients:errors.client.notFound',
-  profile_not_on_client: 'msp/clients:errors.billingProfile.notThisClient',
-  limit_exceeded: 'msp/clients:errors.invoiceCopyRecipients.limit',
-  invalid_recipient: 'msp/clients:errors.invoiceCopyRecipients.invalidRecipient',
-  invalid_email: 'msp/clients:errors.invoiceCopyRecipients.invalidEmail',
-  contact_not_on_client: 'msp/clients:errors.invoiceCopyRecipients.contactNotOnClient',
-  address_not_on_contact: 'msp/clients:errors.invoiceCopyRecipients.addressNotOnContact',
-  duplicate: 'msp/clients:errors.invoiceCopyRecipients.duplicate',
-  no_copies_with_recipients: 'msp/clients:errors.invoiceCopyRecipients.noCopiesWithRecipients',
-};
-
-function copyRecipientErrorFrom(error: unknown): InvoiceCopyRecipientActionError | null {
-  if (error instanceof InvoiceCopyRecipientError) {
-    return actionError(error.message, ERROR_KEYS[error.code], error.params);
-  }
-  if (error instanceof Error && error.message.includes('Permission denied')) {
-    return permissionError(error.message);
-  }
-  return null;
+  /** An invoice has a main recipient even without the billing contact and email the screen itself edits. */
+  hasOtherMainRecipient: boolean;
 }
 
 async function assertClientInScope(knex: Knex, tenant: string, user: IUserWithRoles, clientId: string): Promise<void> {
@@ -94,6 +70,7 @@ export const getInvoiceCopyRecipients = withAuth(async (
           is_inactive: contact.is_inactive,
           additional_email_addresses: contact.additional_email_addresses ?? [],
         })),
+        hasOtherMainRecipient: await hasOtherInvoiceRecipient(trx, tenant, input),
       };
     });
   } catch (error) {
@@ -116,6 +93,10 @@ export const saveInvoiceCopyRecipients = withAuth(async (
 ): Promise<InvoiceCopyRecipientRow[] | InvoiceCopyRecipientActionError> => {
   try {
     await assertMspPermission(user, 'client', 'update', 'Permission denied: Cannot manage invoice copy recipients');
+    await assertMspPermission(
+      user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+      'Permission denied: Cannot manage invoice copy recipients without billing:update',
+    );
     const { knex } = await createTenantKnex();
     await assertClientInScope(knex, tenant, user as IUserWithRoles, input.clientId);
     return await withTransaction(knex, (trx: Knex.Transaction) =>

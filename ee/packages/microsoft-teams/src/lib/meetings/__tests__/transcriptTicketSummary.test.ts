@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { vttToDialogue } from '../transcriptTicketSummary';
+import { UNATTRIBUTED_TRANSCRIPT } from './fixtures/graphTranscriptErrors';
 
 describe('vttToDialogue', () => {
   it('drops WEBVTT structure and unwraps voice tags to speaker lines', () => {
@@ -32,6 +33,13 @@ describe('vttToDialogue', () => {
     const result = vttToDialogue(vtt);
     expect(result.startsWith('Hello there')).toBe(true);
     expect(result.length).toBeLessThanOrEqual(20_000);
+  });
+
+  it('reads the format without speaker names as plain dialogue', () => {
+    expect(vttToDialogue(UNATTRIBUTED_TRANSCRIPT)).toBe('This is a transcript test.\nIt has two lines.');
+    // Microsoft also shows it with a blank line between the time and the text.
+    expect(vttToDialogue('00:00:16.246 --> 00:00:17.726\r\n\r\nThis is a transcript test.\r\n'))
+      .toBe('This is a transcript test.');
   });
 
   it('returns empty for empty or header-only input', () => {

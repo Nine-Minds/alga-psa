@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import logger from '@alga-psa/core/logger';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -288,6 +289,7 @@ async function addCommentThreadReplyHeaders(params: {
       .where({
         comment_id: params.commentId,
       })
+      .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
       .first<{ thread_id?: string | null; parent_comment_id?: string | null }>();
 
     if (!comment?.thread_id || !comment.parent_comment_id) {
@@ -1059,6 +1061,8 @@ export abstract class BaseEmailService {
           .where({
             comment_id: params.replyContext.commentId,
           })
+          // A named thread must never collect the ticket's outbound message ids.
+          .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
           .first<{ thread_id?: string | null; parent_comment_id?: string | null }>()
         : null;
       const commentThreadId = comment?.thread_id ?? null;

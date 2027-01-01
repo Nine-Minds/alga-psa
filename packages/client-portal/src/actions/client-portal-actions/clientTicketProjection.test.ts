@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectClientTicketDetail, projectClientTicketList } from './clientTicketProjection';
+import { projectClientTicketDetail, projectClientTicketList } from '../../lib/clientTicketProjection';
 
 describe('client ticket response allowlists', () => {
   const description = { type: 'doc', content: [{ type: 'paragraph', text: 'Customer description' }] };
@@ -34,6 +34,15 @@ describe('client ticket response allowlists', () => {
     const serialized = JSON.stringify(response);
     for (const secret of ['watcher@example.test', 'watcher-id', 'internal-rule', 'private-attribute', 'provider-secret', 'message-secret', 'thread-secret', 'auth-secret', 'matching-secret', 'rule-secret', 'staff@example.test', 'staff-id', 'server-only-master-ticket-id', 'private-column']) {
       expect(serialized).not.toContain(secret);
+    }
+  });
+
+  it('names the contact group without its id', () => {
+    const shared = { ...row, contact_group_id: 'group-id', contact_group_name: 'Finance', shared_with_my_groups: true };
+    for (const project of [projectClientTicketList, projectClientTicketDetail]) {
+      expect(project(shared)).toMatchObject({ contact_group_name: 'Finance', shared_with_my_groups: true });
+      expect(project(shared)).not.toHaveProperty('contact_group_id');
+      expect(project(row)).toMatchObject({ contact_group_name: null, shared_with_my_groups: false });
     }
   });
 

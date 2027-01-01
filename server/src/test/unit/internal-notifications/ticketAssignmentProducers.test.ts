@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   publicationDuringTransaction: [] as string[],
   events: [] as Array<{ eventType: string; payload: Record<string, any> }>,
   notify: vi.fn(async () => undefined),
+  auditRows: [] as Array<Record<string, any>>,
 }));
 
 function table(name: string, committedRead = false) {
@@ -21,19 +22,24 @@ function table(name: string, committedRead = false) {
     if (name === 'ticket_resources') return committedRead ? state.committedResources : state.resources;
     if (name === 'team_members') return [{ user_id: 'lead' }, { user_id: 'member' }];
     if (name === 'teams') return [{ team_name: 'Support team' }];
+    if (name === 'client_portal_visibility_groups') return [{ group_id: 'group' }];
     if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
     return [];
   };
   const query: any = {
     select: () => query, where: () => query, whereIn: () => query,
     andWhere: () => query, whereNotNull: () => query,
-    forUpdate: () => query,
+    forUpdate: () => query, forShare: () => query,
     first: async () => rows()[0],
     update: (data: Record<string, any>) => {
       if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
       Object.assign(state.ticket, data);
       updated = true;
       return query;
+    },
+    insert: async (row: Record<string, any>) => {
+      if (name !== 'ticket_audit_logs') throw new Error(`Unexpected write: ${name}`);
+      state.auditRows.push(row);
     },
     returning: async () => {
       expect(updated).toBe(true);
@@ -89,9 +95,18 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 }));
 vi.mock('@alga-psa/db/reassignTicketResources', () => ({ prepareTicketResourceReassignment: async () => async () => undefined }));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: async () => undefined }));
+// The destination gate has its own suite; here it clears nothing, so the fake tables only serve the writer.
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<object>(), assertTicketDestinationAllowed: async () => ({}),
+}));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: async () => undefined }));
 vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({ propagateBundleMasterStatus: async () => undefined }));
+// The timeline recorder imports the diff builder from its own module, so double it there as well.
+vi.mock('@alga-psa/shared/lib/ticketActivity/curatedTicketDiff', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity/curatedTicketDiff')>(),
+  buildCuratedTicketDiffWithLabels: vi.fn(async () => ({})),
+}));
 vi.mock('@alga-psa/shared/lib/ticketActivity', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
   buildCuratedTicketDiffWithLabels: vi.fn(async () => ({})),
@@ -106,7 +121,7 @@ vi.mock('@alga-psa/shared/services/tickets/teamAssignmentCore', async importOrig
 }));
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
   TicketModel: {
-    updateTicket: async (_id: string, patch: Record<string, any>, tenant: string, _trx: unknown, _options: unknown, publisher: any) => {
+    updateTicket: async (_id: string, patch: Record<string, any>, tenant: string, _trx: unknown, _activity: unknown, _validationOptions: unknown, publisher: any) => {
       const before = { ...state.ticket };
       Object.assign(state.ticket, patch);
       if (state.ticket.assigned_team_id) state.ticket.assigned_to ??= 'lead';
@@ -132,11 +147,12 @@ import { TicketService } from '../../../lib/api/services/TicketService';
 import { ticketInboundActions } from '@alga-psa/tickets/actions/inboundActions';
 import { internalNotificationSubscriberTestHarness as subscriber } from '../../../lib/eventBus/subscribers/internalNotificationSubscriber';
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
-import { buildCuratedTicketDiffWithLabels } from '@alga-psa/shared/lib/ticketActivity';
+import { buildCuratedTicketDiffWithLabels } from '@alga-psa/shared/lib/ticketActivity/curatedTicketDiff';
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.events = [];
+  state.auditRows = [];
   state.resources = [{ additional_user_id: 'member' }, { additional_user_id: 'support' }];
   state.deliverImmediately = false;
   state.inTransaction = false;
@@ -259,10 +275,39 @@ describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
   it('publishes nothing when a delivery repeats the stored routing', async () => {
     Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'lead' });
     state.events = [];
+  state.auditRows = [];
     await update(surface, { assigned_to: 'lead', assigned_team_id: 'team' });
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([]);
     await deliver();
     expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).not.toContain('ticket-assigned');
+  });
+});
+
+describe('REST update of a ticket shared with a contact group', () => {
+  const rung = async (patch: Record<string, unknown>) => {
+    Object.assign(state.ticket, { assigned_to: 'lead', contact_name_id: 'requester', contact_group_id: 'old-group' });
+    await update('REST', patch);
+    await deliver();
+    return state.notify.mock.calls.map((call: any) => call[1].template_name);
+  };
+
+  it.each([
+    ['another group', { contact_group_id: 'group' }],
+    ['no group', { contact_group_id: null }],
+    ['another group next to an unchanged requester', { contact_group_id: 'group', contact_name_id: 'requester' }],
+  ])('notifies nobody in-app for %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual([]);
+    expect(state.events.map(event => event.eventType)).toEqual(['TICKET_UPDATED']);
+  });
+
+  it.each([
+    ['a client change, which drops the group', { client_id: 'other-client', location_id: null }],
+    ['a new requester', { contact_name_id: 'new-requester', contact_group_id: 'group' }],
+    ['a new location', { location_id: 'location', contact_group_id: 'group' }],
+    ['a new description', { attributes: { description: 'text' }, contact_group_id: 'group' }],
+    ['a new title', { title: 'Changed title', contact_group_id: 'group' }],
+  ])('notifies the staff and the requester of %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual(expect.arrayContaining(['ticket-updated', 'ticket-updated-client']));
   });
 });
 

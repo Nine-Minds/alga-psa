@@ -119,6 +119,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -140,7 +141,10 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -1533,6 +1537,7 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-reply-123',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           {
             email: 'watcher@example.com',
@@ -1548,6 +1553,49 @@ describe('processInboundEmailInApp', () => {
           },
         ],
       },
+      'tenant-1'
+    );
+  });
+
+  it('a reply from a matched contact that Cc\'s someone attributes the watcher entry to that contact', async () => {
+    findContactByEmailMock.mockResolvedValue({
+      contact_id: 'contact-cc-1',
+      client_id: 'client-123',
+      user_id: undefined,
+      email: 'client@example.com',
+      name: 'Client User',
+    });
+    parseEmailReplyBodyMock.mockResolvedValue({
+      sanitizedText: 'Reply body',
+      sanitizedHtml: undefined,
+      confidence: 0.95,
+      strategy: 'plain',
+      appliedHeuristics: [],
+      warnings: [],
+      tokens: { conversationToken: 'reply-token-123' },
+    });
+    findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-reply-123' });
+
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+
+    await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({
+        from: { email: 'client@example.com', name: 'Client User' },
+        headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com' },
+        cc: [{ email: 'newcomer@example.com', name: 'Newcomer' }],
+      }),
+    });
+
+    expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ticketId: 'ticket-reply-123',
+        activity: {
+          actor: { actorType: 'email_sender', contactId: 'contact-cc-1', displayName: 'Client User' },
+          source: 'inbound_email',
+        },
+      }),
       'tenant-1'
     );
   });
@@ -1639,6 +1687,7 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-reply-123',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           {
             email: 'client@example.com',

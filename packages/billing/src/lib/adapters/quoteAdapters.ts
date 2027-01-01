@@ -1,3 +1,6 @@
+import {
+  createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, quoteRenderRecordSource, type QuoteClientEmailSource,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
 import type { IQuote, QuoteViewModel, QuoteViewModelCadenceGroup, QuoteViewModelLineItem, QuoteViewModelLocation, QuoteViewModelLocationGroup, QuoteViewModelParty, QuoteViewModelPhase } from '@alga-psa/types';
 import { getClientDocumentLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import type { Knex } from 'knex';
@@ -16,7 +19,7 @@ import {
   resolveCadenceKey,
 } from '../quoteItemCadence';
 import { isPendingOptional, isQuoteItemIncluded, isSelected } from '../quoteItemInclusion';
-import { presentedTaxAmount } from '../quoteItemTax';
+import { resolveItemTaxesIfIncluded } from '../../services/quoteCalculationService';
 import { allocateIncludedQuoteDiscounts, summarizeQuoteTotals } from '../quoteTotals';
 import { buildQuoteViewModelAcceptance, loadQuoteAcceptance, toAcceptanceIso, type QuoteAcceptanceDetails } from '../quoteAcceptance';
 
@@ -201,9 +204,10 @@ const buildLocationGroups = (
 async function fetchQuoteItemLocations(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
+  clientId: string | null | undefined,
   locationIds: string[],
 ): Promise<QuoteViewModelLocation[]> {
-  if (locationIds.length === 0) return [];
+  if (!clientId || locationIds.length === 0) return [];
   const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
     .select(
       'location_id as id',
@@ -218,7 +222,7 @@ async function fetchQuoteItemLocations(
       'country_name',
       'region_code',
     )
-    .whereIn('location_id', locationIds);
+    .where({ client_id: clientId }).whereIn('location_id', locationIds);
 
   return rows.map((row: Record<string, unknown>) => {
     const base: QuoteViewModelLocation = {
@@ -407,6 +411,7 @@ function buildCadenceGroups(
   discountAllocations: Map<string, QuoteDiscountItemAllocation[]>,
   baseMeta: Map<string, CadenceBaseMeta>,
   customBandNames: Record<string, string | null> = {},
+  ifSelectedTaxById: Map<string, number> = new Map(),
 ): { groups: QuoteViewModelCadenceGroup[]; optionalGroups: QuoteViewModelCadenceGroup[] } {
   const groupsByKey = new Map<string, QuoteViewModelCadenceGroup>();
 
@@ -503,7 +508,7 @@ function buildCadenceGroups(
     group.tax = group.items.reduce((sum, item) => sum + toFiniteNumber(item.tax_amount), 0);
     group.total = group.subtotal + group.tax;
     group.optional_subtotal = group.optional_items.reduce((sum, item) => sum + toFiniteNumber(item.total_price), 0);
-    group.optional_tax = group.optional_items.reduce((sum, item) => sum + presentedTaxAmount(item), 0);
+    group.optional_tax = group.optional_items.reduce((sum, item) => sum + (ifSelectedTaxById.get(item.quote_item_id) ?? 0), 0);
     group.optional_total = group.optional_subtotal + group.optional_tax;
   }
 
@@ -517,11 +522,22 @@ function buildCadenceGroups(
   };
 }
 
+/** Internal provenance is stored with the render snapshot and stripped before serialization. */
+export type QuoteRenderViewModel = QuoteViewModel & { clientEmailSource?: QuoteClientEmailSource };
+
+export function projectQuoteViewModel(
+  viewModel: QuoteRenderViewModel, redactedFields: readonly string[] = [],
+): QuoteViewModel | null {
+  const { clientEmailSource, ...record } = viewModel;
+  return createRecordProjectionPolicy(redactedFields, QUOTE_RECORD_SOURCE)
+    .project(record, quoteRenderRecordSource(clientEmailSource)) as QuoteViewModel | null;
+}
+
 async function fetchClientParty(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientId?: string | null
-): Promise<QuoteViewModelParty | null> {
+): Promise<{ party: QuoteViewModelParty; emailSource: QuoteClientEmailSource } | null> {
   if (!clientId) {
     return null;
   }
@@ -562,12 +578,16 @@ async function fetchClientParty(
 
   const logoUrl = await getClientDocumentLogoUrl(clientId, tenant).catch(() => null);
 
+  const billingEmail = asTrimmedString(client.billing_email);
   return {
-    name: asTrimmedString(client.client_name) || 'Client',
-    address: buildAddress(client),
-    email: asTrimmedString(client.billing_email) || asTrimmedString(client.email) || null,
-    phone: asTrimmedString(client.phone) || null,
-    logo_url: logoUrl || null,
+    emailSource: billingEmail ? 'billing' : 'location',
+    party: {
+      name: asTrimmedString(client.client_name) || 'Client',
+      address: buildAddress(client),
+      email: billingEmail || asTrimmedString(client.email) || null,
+      phone: asTrimmedString(client.phone) || null,
+      logo_url: logoUrl || null,
+    },
   };
 }
 
@@ -697,7 +717,7 @@ export async function mapLoadedQuoteToViewModel(
   tenant: string,
   quote: IQuote,
   options: { acceptance?: QuoteAcceptanceDetails | null } = {}
-): Promise<QuoteViewModel> {
+): Promise<QuoteRenderViewModel> {
   // `acceptance` stamps the signed copy; only the signed-copy render passes it.
   // Every other render still names the signer: the recorded decision is the
   // only place a contact who accepted through an emailed link appears.
@@ -721,7 +741,7 @@ export async function mapLoadedQuoteToViewModel(
       signerName: signer?.signerName,
       signerContactId: signer?.signerContactId,
     }),
-    fetchQuoteItemLocations(knexOrTrx, tenant, locationIds),
+    fetchQuoteItemLocations(knexOrTrx, tenant, quote.client_id, locationIds),
   ]);
 
   const locationsById = new Map<string, QuoteViewModelLocation>();
@@ -730,6 +750,21 @@ export async function mapLoadedQuoteToViewModel(
   }
 
   const mappedItems = rawItems.map((item) => mapQuoteItemToViewModel(item, locationsById));
+
+  // "Optional (if selected)" tax comes from the engine, resolved for the row's
+  // own amount: a pending row persists tax_amount 0, so its would-be tax is
+  // never derived here.
+  const pendingRows = rawItems.filter((item) => !item.is_discount && isPendingOptional(item));
+  const ifSelectedTaxById = new Map<string, number>();
+  if (pendingRows.length > 0) {
+    const resolvedIfSelected = await resolveItemTaxesIfIncluded(
+      knexOrTrx,
+      tenant,
+      quote as Parameters<typeof resolveItemTaxesIfIncluded>[2],
+      pendingRows as unknown as Parameters<typeof resolveItemTaxesIfIncluded>[3],
+    );
+    for (const [id, resolved] of resolvedIfSelected) ifSelectedTaxById.set(id, resolved.taxAmount);
+  }
   const resolvedDiscounts = resolveQuoteItemDiscounts(rawItems);
 
   const baseMeta = new Map<string, CadenceBaseMeta>();
@@ -769,7 +804,7 @@ export async function mapLoadedQuoteToViewModel(
   const cadenceGroups = buildCadenceGroups(lineItems, resolvedDiscounts.allocationsByDiscountId, baseMeta, {
     [QUOTE_CADENCE_MONTHLY]: quote.recurring_section_title?.trim() || null,
     [QUOTE_CADENCE_ONE_TIME]: quote.onetime_section_title?.trim() || null,
-  });
+  }, ifSelectedTaxById);
 
   // Overall financials are derived from the same included bases and resolved
   // discounts the groups show, through the shared `summarizeQuoteTotals`:
@@ -784,7 +819,10 @@ export async function mapLoadedQuoteToViewModel(
   // same way (`recalculateQuoteFinancials` shares this derivation).
   const totals = summarizeQuoteTotals(rawItems, {
     amountOf: (item) => toFiniteNumber(item.total_price),
-    taxOf: (item) => presentedTaxAmount(item),
+    // Included rows: the persisted engine figure. Pending optional rows: the engine's if-selected figure.
+    taxOf: (item) => (isQuoteItemIncluded(item)
+      ? toFiniteNumber(item.tax_amount)
+      : (ifSelectedTaxById.get(item.quote_item_id) ?? 0)),
     discountTotal: resolvedDiscounts.totalDiscount,
   });
 
@@ -812,7 +850,8 @@ export async function mapLoadedQuoteToViewModel(
     client_notes: quote.client_notes ?? null,
     client_id: quote.client_id ?? null,
     contact_id: quote.contact_id ?? null,
-    client,
+    client: client?.party ?? null,
+    clientEmailSource: client?.emailSource,
     contact,
     tenant: tenantParty,
     line_items: lineItems,
@@ -851,7 +890,7 @@ export async function mapDbQuoteToViewModel(
   tenant: string,
   quoteId: string,
   options: { acceptance?: QuoteAcceptanceDetails | null } = {}
-): Promise<QuoteViewModel | null> {
+): Promise<QuoteRenderViewModel | null> {
   const quote = await Quote.getById(knexOrTrx, tenant, quoteId);
 
   if (!quote) {

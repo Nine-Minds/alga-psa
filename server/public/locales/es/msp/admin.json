@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Puerto",
-        "placeholder": "587"
+        "label": "Puerto"
       },
       "username": {
         "label": "Nombre de usuario",
@@ -253,7 +252,7 @@
         "unknownBoard": "Tablero desconocido"
       },
       "actions": {
-        "add": "Añadir remitente",
+        "add": "Agregar remitente",
         "verify": "Verificar",
         "delete": "Eliminar"
       },
@@ -321,7 +320,7 @@
       "description": "Configure los valores predeterminados para los tickets creados a partir del procesamiento de correos"
     },
     "actions": {
-      "addDefaults": "Agregar valores predeterminados"
+      "addDefaults": "Nuevos valores predeterminados"
     },
     "form": {
       "editTitle": "Editar valores predeterminados del ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Cómo funciona",
+      "description": "Cuándo se aplican estos valores predeterminados a un ticket.",
       "items": {
         "providerReference": "• Cada proveedor de correo puede hacer referencia a una configuración de valores predeterminados de tickets",
         "requiredValues": "• Cuando un correo crea un ticket, estos valores predeterminados proporcionan los campos requeridos",
@@ -383,7 +383,8 @@
       "clientPortfolio": "registros del portafolio de clientes del principal",
       "selectedClients": "registros en los ámbitos de cliente seleccionados",
       "sameTeam": "registros propiedad del mismo equipo",
-      "selectedBoards": "registros en los tableros seleccionados"
+      "selectedBoards": "registros en los tableros seleccionados",
+      "sameVisibilityGroup": "registros de contactos que comparten un grupo de contactos con quien consulta"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",
@@ -402,7 +403,6 @@
       "description": "La gestión avanzada de paquetes de autorización está disponible en el nivel Pro. Actualice para gestionar paquetes de restricción reutilizables."
     },
     "hero": {
-      "badge": "Espacio de trabajo Pro",
       "title": "Paquetes de autorización",
       "subtitle": "Gestione la restricción de acceso Pro con revisiones en borrador, asignaciones acotadas y simulación segura desde un único centro de control.",
       "newBundle": "Nuevo paquete",
@@ -428,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteca",
       "title": "Biblioteca de paquetes de autorización",
       "description": "Explore el estado de los paquetes, gestione cambios de ciclo de vida y abra un espacio de trabajo enfocado para un paquete a la vez.",
       "searchPlaceholder": "Buscar paquetes por nombre o descripción",
@@ -530,8 +529,8 @@
         "boardTitle": "Ámbitos de tablero seleccionados",
         "selectClient": "Seleccionar cliente",
         "selectBoard": "Seleccionar tablero",
-        "addClientScope": "Añadir ámbito de cliente",
-        "addBoardScope": "Añadir ámbito de tablero",
+        "addClientScope": "Agregar ámbito de cliente",
+        "addBoardScope": "Agregar ámbito de tablero",
         "noClientScopes": "Aún no se han añadido ámbitos de cliente.",
         "noBoardScopes": "Aún no se han añadido ámbitos de tablero.",
         "remove": "Eliminar"
@@ -647,6 +646,7 @@
         "unsupportedAction": "El simulador admite comprobaciones de Leer, Crear, Actualizar, Eliminar y Aprobar. Elija una de esas acciones e inténtelo de nuevo.",
         "unsupportedResource": "Este tipo de registro aún no está disponible en el simulador. Elija un tipo de registro compatible y vuelva a intentarlo.",
         "clientTicketNotSupported": "Las comprobaciones de tickets para usuarios cliente aún no están disponibles en el simulador porque la visibilidad del tablero de tickets no está incluida. Pruebe con un usuario interno o verifique el acceso de tickets de cliente en la aplicación.",
+        "serviceRequestNotSupported": "Las comprobaciones de solicitudes de servicio aún no están disponibles en el simulador porque no se tienen en cuenta los grupos de contactos ni las líneas jerárquicas. Verifique el acceso en el portal del cliente.",
         "syntheticRecordRequired": "Este tipo de registro no tiene registros almacenados para elegir. Use un escenario de registro sintético e inténtelo de nuevo."
       },
       "saveBaseline": "No se pudo cambiar si el paquete es cerrado."
@@ -662,13 +662,15 @@
       "client": "Clientes",
       "contact": "Contactos",
       "interaction": "Interacciones",
-      "schedule_entry": "Entradas de agenda"
+      "schedule_entry": "Entradas de agenda",
+      "service_request_submission": "Solicitudes de servicio"
     },
     "actions": {
       "read": "Leer",
       "create": "Crear",
       "update": "Actualizar",
       "delete": "Eliminar",
+      "create_task": "Crear tarea",
       "approve": "Aprobar"
     },
     "portfolio": {
@@ -701,10 +703,8 @@
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
       "status": "Estado",
-      "recipient": "Destinatario",
-      "recipientPlaceholder": "Buscar email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Buscar por destinatario…",
+      "ticket": "Número de ticket",
       "statusOptions": {
         "all": "Todos",
         "sent": "Enviado",

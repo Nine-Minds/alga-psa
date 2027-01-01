@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
 import { coManagedConversationBodySources as historySources, coManagedConversationAuthorSources as authorSources } from './conversationPolicy';
@@ -8,6 +9,8 @@ import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSh
 import { withCoManagedCustomerTicket } from './customerWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, assertCoManagedSessionUnexpired, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
+import { projectCoManagedConversationAuthor } from './sharedWorkProjection';
+import { readCoManagedTicketOrganizationName } from './sharedWorkRead';
 import { localAuthorReference } from './conversationAuthorReference';
 
 export interface CoManagedConversationCursor { createdAt: string; storeTenant: string; commentId: string }
@@ -69,12 +72,13 @@ async function readConversation(context: CoManagedSharedWorkContext, cursor?: Co
   const hidePrivate = isCoManagedReadFieldHidden(redactedFields, [...historySources, 'co_management_private_threads', 'co_management_private_comments']);
   if (hideCustomer && (!foreign || hidePrivate)) return { resource, items: [], nextBefore: null };
   const customer = tenantDb(trx, resource.tenant);
-  const customerName = (await customer.table('tenants').first('client_name')).client_name;
+  const customerName = await readCoManagedTicketOrganizationName(trx, resource.tenant, redactedFields);
   const comments = customer.table('comments as c').where('c.ticket_id', resource.id).where('c.publish_state', 'published');
   customer.tenantJoin(comments, 'comment_threads as t', 'c.thread_id', 't.thread_id', { on: join => join.andOn('t.ticket_id', '=', 'c.ticket_id') });
   customer.tenantJoin(comments, 'comments as root', 't.root_comment_id', 'root.comment_id', {
     on: join => join.andOn('root.thread_id', '=', 't.thread_id').andOn('root.ticket_id', '=', 'c.ticket_id') });
   comments.where('root.publish_state', 'published');
+  comments.whereRaw('?', [mainStreamThreadSql(trx, 't')]);
   const audience = commentAudienceSql(trx, 't', 'root', 'c');
   // The reader's organization is their tenant here: the owner reads everything, the other side of
   // the relationship reads requester and shared_it.
@@ -126,7 +130,7 @@ async function readConversation(context: CoManagedSharedWorkContext, cursor?: Co
     audience: row.audience, createdAt: row.created_at_exact, updatedAt: row.updated_at_exact, deleted: row.deleted_at != null,
     revision: isCoManagedReadFieldHidden(redactedFields, ['revision']) ? null : row.revision,
     note: row.deleted_at == null ? row.note : null, markdown: row.deleted_at == null ? row.markdown : null,
-    ...(hideAuthor ? {} : { author: shapeConversationAuthor(row, actor.tenant) }),
+    ...(hideAuthor ? {} : { author: projectCoManagedConversationAuthor(redactedFields, shapeConversationAuthor(row, actor.tenant)) }),
   }));
   const last = items.at(-1);
   return { resource, items, nextBefore: rows.length > 25 && last ? { createdAt: last.createdAt, storeTenant: last.storeTenant, commentId: last.commentId } : null };

@@ -30,7 +30,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
       "quoteLayouts": "Offertlayouter",
@@ -143,20 +142,17 @@
     "bucketLoadError": "Det gick inte att läsa in timpotternas saldon. Försök igen för att se aktuella saldon.",
     "retryBucketBalances": "Försök läsa in timpotternas saldon igen",
     "bucketHoursOverview": "Översikt över timpotter",
-    "usageRecords": "Förbrukningsposter",
     "actions": {
       "addUsage": "Lägg till förbrukning",
+      "newUsage": "Ny förbrukningspost",
       "updateUsage": "Uppdatera förbrukning",
       "edit": "Redigera",
-      "delete": "Radera",
-      "resetFilters": "Återställ"
+      "delete": "Radera"
     },
     "filters": {
       "client": "Kund",
       "service": "Tjänst",
       "clientPlaceholder": "Filtrera efter kund",
-      "servicePlaceholder": "Filtrera efter tjänst",
-      "allClients": "Alla kunder",
       "allServices": "Alla tjänster"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Förbrukningsrapport för perioden",
     "periodAlreadyInvoiced": "Denna period har redan fakturerats. Korrigera den genom processen för fakturajustering.",
     "periodFilter": {
-      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}",
-      "clear": "Rensa"
+      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Bokföringsexporter",
     "description": "Skapa exportbatcher, validera mappningar och leverera filer för manuell import till ditt bokföringssystem.",
     "table": {
       "batch": "Batch",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; månadsvärde {{billedMonthly}} (angiven frekvens: {{authoredMonthly}}/månad).",
-    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv, eller så omfattar dess datum inte i dag. När den är aktiv debiteras priset en gång per kundens faktureringsperiod.",
+    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv, eller så omfattar dess datum inte i dag. När den är aktiv debiteras priset en gång per faktureringsperiod.",
     "amountUnavailable": "Belopp per period saknas; öppna avtalsraden för prisuppgifter.",
     "loadError": "Det gick inte att läsa in fler avtalsrader. Försök igen.",
     "initialLoadError": "Det gick inte att läsa in kontrollen av avtalsradernas faktureringsintervall. Försök igen.",
     "title": "Avtalsrader som faktureras med ett annat intervall än det angivna",
-    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod så länge raden är aktiv. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
+    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per faktureringsperiod så länge raden är aktiv. Perioden är kundens, eller faktureringsprofilens om den har en egen cykel. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per faktureringsperiod.",
     "row": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, faktureras varje {{cycle}} period",
     "rowDormant": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, skulle faktureras varje {{cycle}} period",
     "more": "och {{count}} till"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalningar",
-      "description": "Övervaka indrivningar, utbetalningar, synkroniseringsstatus och granskningskonflikter samt hantera din AlgaPay-handlaranslutning.",
-      "staffDescription": "Övervaka AlgaPay-indrivningar, utbetalningar, synkroniseringsstatus och avstämningskonflikter."
-    },
     "tabs": {
       "collections": "Indrivningar",
       "payouts": "Utbetalningar",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
       "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
       "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundRefreshRequired": "Uppdatera fakturan och välj den avräknade betalningen igen. Om återbetalning fortfarande inte är tillgänglig, kontrollera AlgaPay-historiken innan du försöker igen.",
       "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
     "adjustments": {
@@ -1097,9 +1087,173 @@
       "sourceUnavailable": "Den här avräknade AlgaPay-betalningen är inte tillgänglig eller behöver granskas.",
       "invalidInput": "Kontrollera uppgifterna för justeringen och ange ett giltigt skäl när du begär en förhandsgranskning.",
       "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
-      "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
+      "noCapacity": "Det finns inget belopp kvar att justera. Kontrollera väntande och slutförda justeringar för betalningen.",
+      "splitMinimum": "En delad justering kräver två positiva belopp.",
+      "splitUseRefund": "Välj återbetalning till den ursprungliga betalningsmetoden.",
+      "splitUseCredit": "Välj tillgodohavande på kontot.",
       "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
-      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet."
+      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet.",
+      "pendingAch": "Vänta tills ACH-betalningen har avvecklats innan du granskar justeringsalternativen.",
+      "achServiceConfirmation": "AlgaPay måste bekräfta stöd för återbetalning av ACH-betalningar.",
+      "unsupportedCashMethod": "Kontrollera den ursprungliga betalningsmetoden. Återbetalning kräver en avvecklad kortbetalning.",
+      "refundConnectionUnavailable": "Återställ AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "refundsDisabled": "Aktivera återbetalningar för AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "missingRefundGrant": "Auktorisera AlgaPay-anslutningen på nytt med behörighet för återbetalningar innan du begär en återbetalning.",
+      "refundWriterUnavailable": "Stäm av AlgaPay-anslutningen och fakturadelegeringen med den aktiva skrivinstansen innan du begär en återbetalning.",
+      "invalidRefundPayload": "Kontrollera den ursprungliga betalningsreferensen och återbetalningsuppgifterna innan du försöker igen.",
+      "openDispute": "Lös den öppna AlgaPay-tvisten innan du gör en justering.",
+      "invalidSubmission": "Kontrollera justeringens uppgifter och ange en giltig anledning.",
+      "staleQuote": "Förhandsvisningen av justeringen har ändrats.",
+      "submissionConflict": "Den här inskickningsnyckeln har redan använts för en annan justering.",
+      "submissionFailed": "Det gick inte att reservera justeringen. Försök igen med samma inskickningsnyckel.",
+      "title": "Återbetala eller utfärda tillgodohavande",
+      "invoice": "Faktura",
+      "sourceDescription": "{{invoice}} · {{client}}",
+      "allocation": "Betalning som avräknats mot fakturan",
+      "allocationOption": "Betalning {{number}} · {{date}} · {{amount}} avräknat",
+      "profile": "Faktureringsprofil",
+      "currency": "Valuta",
+      "paymentDate": "Betalningsdatum",
+      "paymentMethod": "Betalningsmetod",
+      "paymentStatus": "Betalningsstatus",
+      "settled": "Avräknad",
+      "card": "Kort",
+      "ach_debit": "Bankdebitering (ACH)",
+      "maskedMethodUnavailable": "Maskerade betalningsuppgifter är inte tillgängliga",
+      "methodUnavailable": "Betalningsmetoden är inte tillgänglig",
+      "compensation": "Kompensation",
+      "mode": {
+        "refund": "Återbetala till den ursprungliga betalningsmetoden",
+        "credit": "Utfärda tillgodohavande",
+        "split": "Kombinera återbetalning och tillgodohavande",
+        "repayment": "Återbetala och begär en ny betalning"
+      },
+      "repaymentSection": "Ny betalning",
+      "repaymentWarning": "Återbetalningen gör att beloppet förfaller till betalning igen. Den ursprungliga debiteringen kvarstår och inget tillgodohavande utfärdas.",
+      "repaymentDue": "När återbetalningen är klar har kunden {{due}} ({{currency}}) kvar att betala.",
+      "resultingBalance": "När justeringen är klar är beloppet att betala {{due}}.",
+      "requestPermission": "Be en faktureringsadministratör om behörigheterna som krävs för detta val.",
+      "eligibleAmount": "Upp till {{amount}} kan användas för detta val.",
+      "amountInvalid": "Ange ett positivt belopp inom det tillgängliga saldot och med rätt antal decimaler för valutan.",
+      "lineSelectionInvalid": "Kontrollera återstående antal och bruttobelopp för raderna. Be ekonomiavdelningen granska fakturan om de ursprungliga skatteuppgifterna saknas.",
+      "splitAmountsInvalid": "Ange ett positivt återbetalningsbelopp som understiger justeringens totalbelopp.",
+      "splitEquality": "Ange två positiva belopp vars summa motsvarar justeringens totalbelopp.",
+      "splitLineRemainder": "Det återstående beloppet för de valda raderna blir ett tillgodohavande.",
+      "selection": "Underlag för justering",
+      "originalLines": "Ursprungliga fakturarader",
+      "customGross": "Anpassat bruttobelopp",
+      "lineNumber": "Fakturarad {{number}}",
+      "remainingLine": "{{amount}} återstår · Antal {{quantity}}",
+      "lineSelection": "Justering för {{line}}",
+      "lineKind": {
+        "none": "Hoppa över raden",
+        "whole": "Hela återstående raden",
+        "quantity": "Del av antalet",
+        "gross": "Del av bruttobeloppet"
+      },
+      "selectLines": "Välj minst en ursprunglig fakturarad.",
+      "quantity": "Antal att justera",
+      "lineGross": "Radens bruttobelopp",
+      "gross": "Justeringens bruttobelopp",
+      "cash": "Återbetalning",
+      "credit": "Tillgodohavande",
+      "noPaymentDetails": "Ange inga kortnummer eller bankuppgifter i dessa fält.",
+      "reason": "Skäl till justeringen",
+      "staffNotes": "Interna anteckningar",
+      "clientSafeText": "Text till kunden",
+      "preview": "Förhandsgranska justering",
+      "loadingPreview": "Förbereder förhandsgranskning…",
+      "previewUnavailable": "Förhandsgranskningen är inte tillgänglig. Kontrollera betalningsuppgifterna och försök igen.",
+      "projected": "Beräknat resultat efter slutförande",
+      "originalGross": "Fakturans ursprungliga bruttobelopp",
+      "sourcePayment": "Ursprunglig betalning",
+      "priorAdjustments": "Tidigare justeringar av den här avräkningen",
+      "pendingReservations": "Väntande reservationer för den här avräkningen",
+      "remainingEligibility": "Tillgängligt belopp före justeringen",
+      "currentDue": "Nuvarande belopp att betala",
+      "cashReturned": "Belopp som återbetalas till den ursprungliga betalningsmetoden",
+      "immediateOffset": "Omedelbar prisjustering på den här fakturan",
+      "futureCredit": "Nytt tillgodohavande utan förfallodatum",
+      "availableCredit": "Tillgängligt tillgodohavande från den här fakturan",
+      "netPaid": "Nettobetalning efter justeringen",
+      "amountDue": "Belopp att betala efter justeringen",
+      "quotedLines": "Specifikation av valda rader",
+      "quotedQuantity": "Antal {{quantity}}",
+      "quotedRevenue": "Netto före skatt {{amount}}",
+      "quotedTax": "Skattekomponent {{number}} · {{amount}}",
+      "autoCredit": "Tillgodohavandet används automatiskt för framtida fakturor som uppfyller villkoren för den här faktureringsprofilen.",
+      "manualCredit": "Behörig personal använder tillgodohavandet manuellt för fakturor som uppfyller villkoren för den här faktureringsprofilen.",
+      "confirmation": "Bekräfta i {{currency}}: {{cash}} återbetalas, {{offset}} avräknas på den här fakturan och {{credit}} utfärdas som tillgodohavande.",
+      "confirm": "Bekräfta justering",
+      "confirmRepayment": "Bekräfta återbetalning och begäran om ny betalning",
+      "receipt": "Justeringskvitto",
+      "earlierSubmissionAccepted": "En tidigare begäran har redan godkänts. Kvittot visas nedan.",
+      "checkingSubmission": "Kontrollerar begäran…",
+      "awaitingReceipt": "Resultatet är okänt. Uppdatera kvittot innan du fortsätter.",
+      "uncertain": "Ingen bekräftelse har kommit. Kontrollera kvittot. Ett nytt försök använder samma begäran.",
+      "reserved": "Justeringen är reserverad och väntar på att behandlas.",
+      "refreshReceipt": "Uppdatera kvitto",
+      "discoveryFailed": "Det gick inte att kontrollera om betalningen kan justeras.",
+      "checkingEligibility": "Kontrollerar om betalningen kan justeras…",
+      "retryDiscovery": "Kontrollera igen om betalningen kan justeras",
+      "retryRequest": "Ursprunglig begäran om justering",
+      "retryRepayment": "Bekräfta nytt försök med återbetalning och betalningsbegäran",
+      "retrySubmission": "Försök igen med samma begäran",
+      "storageUnavailable": "Tillåt webbläsarlagring och öppna förhandsgranskningen igen så att begäran kan återställas.",
+      "recoverDraft": "Ange justeringsuppgifterna igen",
+      "recoveryUsesOriginalKey": "Kontrollera justeringsuppgifterna innan du bekräftar. Återställningen använder den ursprungliga nyckeln, så att bara en begäran med den nyckeln kan godkännas.",
+      "eligibilityRefreshFailed": "Det gick inte att bekräfta det tillgängliga beloppet. Kvittot finns kvar. Försök igen innan du påbörjar en ny justering.",
+      "newAdjustment": "Påbörja en ny justering",
+      "outcome": {
+        "pending": "Väntar på behandling",
+        "partially_complete": "Delvis slutförd",
+        "complete": "Slutförd",
+        "failed_action_required": "Misslyckades · Åtgärd krävs"
+      },
+      "state": {
+        "reserved": "Reserverad",
+        "processing": "Behandlas",
+        "unknown": "Väntar på bekräftelse",
+        "succeeded": "Lyckades",
+        "failed": "Misslyckades",
+        "replaced": "Ersatt"
+      },
+      "failure": {
+        "refund_failed": "AlgaPay har bekräftat att återbetalningen misslyckades.",
+        "credit_issuance_failed": "Tillgodohavandet kunde inte utfärdas."
+      },
+      "returned": "Återbetalat belopp",
+      "issued": "Utfärdat tillgodohavande",
+      "accounting": "Överföring till bokföringen",
+      "accountingUnavailable": "Överföringsstatus är inte tillgänglig",
+      "viewInvoice": "Visa faktura",
+      "viewCreditApplication": "Visa fakturan där tillgodohavandet används",
+      "viewCreditNote": "Visa kreditnota",
+      "viewPaymentActivity": "Visa betalningsaktivitet",
+      "viewPayments": "Visa AlgaPay-betalningar",
+      "paymentReferenceLabel": "Betalningsreferens",
+      "paymentReference": "Betalningsreferens {{reference}}",
+      "savedReceipt": "Justeringskvitto · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "Det gick inte att uppdatera kvittot. Försök igen.",
+      "paymentRefreshFailed": "Det gick inte att uppdatera betalningsaktiviteten. Den senast tillgängliga betalningsaktiviteten visas.",
+      "retryPaymentRefresh": "Uppdatera betalningar igen",
+      "lastKnownOutcome": "Senast kända utfall: {{outcome}}.",
+      "savedReceiptsFailed": "Några sparade kvitton kunde inte läsas in.",
+      "retrySavedReceipts": "Försök läsa in sparade kvitton igen",
+      "repaymentConfirmation": "Bekräfta i {{currency}}: återbetala {{cash}} till den ursprungliga betalningsmetoden och begär betalning av det nya saldot på {{due}}.",
+      "repaymentWait": {
+        "queued": "En återbetalning på {{amount}} väntar. Alga har köat den och skickar den inom kort.",
+        "closing_request": "En återbetalning på {{amount}} väntar. Alga stänger den gamla betalningsbegäran och skickar återbetalningen när AlgaPay bekräftar att den är stängd.",
+        "active_payment": "En återbetalning på {{amount}} väntar. En betalning på den gamla begäran pågår fortfarande. Alga stänger begäran och skickar återbetalningen när den betalningen är klar.",
+        "request_mismatch": "En återbetalning på {{amount}} väntar. Betalningsbegäran i AlgaPay stämmer inte med den här fakturan, så återbetalningen har inte skickats. Kontrollera begäran i AlgaPay.",
+        "close_not_permitted": "En återbetalning på {{amount}} väntar. Alga får inte stänga den gamla betalningsbegäran. Auktorisera AlgaPay-anslutningen på nytt med behörigheter för betalningsbegäranden.",
+        "connection_unavailable": "En återbetalning på {{amount}} väntar. AlgaPay kan inte nås via den här anslutningen. Kontrollera AlgaPay-anslutningen om detta fortsätter.",
+        "refund_failed": "En återbetalning på {{amount}} misslyckades. Försök återbetala igen eller frisläpp indrivningen av det oförändrade saldot.",
+        "needs_review": "En återbetalning på {{amount}} har stoppats och fortsätter inte av sig själv. Granska betalningen innan du vidtar fler åtgärder.",
+        "actionRequired": "Åtgärd från personalen krävs.",
+        "noAction": "Ingen åtgärd behövs."
+      },
+      "missingRequestGrant": "Auktorisera AlgaPay-anslutningen på nytt med behörigheter för betalningsbegäranden innan du begär en återbetalning av en avbetalning."
     },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",
@@ -1160,15 +1314,7 @@
       "withdrawing": "Drar tillbaka...",
       "confirmWithdraw": "Bekräfta tillbakadragande",
       "filters": {
-        "all": "Alla",
-        "upcoming": "Kommande",
-        "processing": "Behandlas",
-        "settled": "Avräknade",
-        "failed": "Misslyckade",
-        "returned": "Returnerade",
-        "disputed": "Tvistade",
-        "refunded": "Återbetalda",
-        "ariaLabel": "Filter för inkasseringsstatus"
+        "all": "Alla"
       },
       "status": {
         "upcoming": "Kommande",
@@ -1256,7 +1402,7 @@
         "open": "Öppna",
         "resolved": "Lösta",
         "all": "Alla",
-        "ariaLabel": "Statusfilter för granskningskön"
+        "kind": "Konflikttyp"
       },
       "status": {
         "open": "Öppen",
@@ -1335,8 +1481,6 @@
     },
     "filters": {
       "searchPlaceholder": "Sök efter kund, avtal, produkt eller objekt...",
-      "statusLabel": "Filter för ärendestatus",
-      "severityLabel": "Filter för allvarlighetsgrad",
       "openAndAcknowledged": "Öppna och bekräftade",
       "openOnly": "Endast öppna",
       "acknowledgedOnly": "Endast bekräftade",
@@ -1344,7 +1488,9 @@
       "allStatuses": "Alla statusar",
       "allSeverities": "Alla allvarlighetsgrader",
       "blockingHolds": "Blockerande spärrar",
-      "warnings": "Varningar"
+      "warnings": "Varningar",
+      "status": "Status",
+      "severity": "Allvarlighetsgrad"
     },
     "history": {
       "title": "Ärendehistorik",
@@ -1500,7 +1646,6 @@
       "unmappedSubjects": "Omappade / tvetydiga objekt",
       "expectedUnusedCapacity": "Förväntad outnyttjad kapacitet"
     },
-    "title": "Ärendekö för marketplace-fakturering",
     "varianceCodes": {
       "expected_pool_residual": "Förväntad återstående poolkapacitet",
       "expected_contracted_commitment": "Förväntat avtalat åtagande",

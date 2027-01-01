@@ -14,6 +14,8 @@ export interface FormActionsProps extends AutomationProps {
   /** Keep an id that tests or automation already use. */
   cancelId?: string;
   saveId?: string;
+  /** Custom primary action label when the form does not save a record. */
+  saveLabel?: string;
   /** While true the primary button reads "Saving…" and both buttons are disabled. */
   isSaving?: boolean;
   /** Any other reason the entry cannot be saved yet. */
@@ -25,7 +27,9 @@ export interface FormActionsProps extends AutomationProps {
   /** Id of a form elsewhere on the page, for a button outside it. */
   form?: string;
   size?: 'default' | 'sm';
-  /** Extra buttons, placed before Cancel: "Save as draft", "Delete". */
+  /** Other ways to finish the form, at the far left: "Save as draft", "Save and open", "Delete". */
+  extra?: React.ReactNode;
+  /** The old place of extra buttons, right before Cancel. New screens use `extra`. */
   children?: React.ReactNode;
   /** Spacing and placement only; the look belongs to the control. */
   className?: string;
@@ -37,12 +41,14 @@ export function FormActions({
   id,
   cancelId = `${id}-cancel`,
   saveId = `${id}-save`,
+  saveLabel,
   isSaving = false,
   saveDisabled = false,
   onCancel,
   onSave,
   form,
   size = 'default',
+  extra,
   children,
   className,
 }: FormActionsProps) {
@@ -50,6 +56,7 @@ export function FormActions({
 
   return (
     <div className={cn('flex flex-wrap justify-end gap-2', className)} data-form-actions>
+      {extra ? <div className="mr-auto flex flex-wrap gap-2">{extra}</div> : null}
       {children}
       {onCancel ? (
         <Button id={cancelId} variant="outline" size={size} disabled={isSaving} onClick={onCancel}>
@@ -66,9 +73,9 @@ export function FormActions({
       >
         {isSaving
           ? t('actions.saving', 'Saving…')
-          : mode === 'edit'
+          : saveLabel ?? (mode === 'edit'
             ? t('actions.saveChanges', 'Save changes')
-            : t('actions.save', 'Save')}
+            : t('actions.save', 'Save'))}
       </Button>
     </div>
   );

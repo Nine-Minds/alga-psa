@@ -3,7 +3,10 @@ import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billing
 import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { SettingsList, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -25,6 +28,7 @@ import {
 } from './types';
 import { AccountingMappingDialog } from './AccountingMappingDialog';
 import { AccountingMappingBulkGrid } from './AccountingMappingBulkGrid';
+import { bulkSaveErrorMessage, isConnectionLostError } from './bulkSaveErrorMessage';
 import type { ColumnDefinition } from '@alga-psa/types';
 
 type DisplayMapping = ExternalEntityMapping & {
@@ -64,6 +68,9 @@ export function AccountingMappingModuleView({
   const [bulkLoadError, setBulkLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  // A failed silent reload. Kept apart from `error`, which replaces the view and
+  // would unmount the bulk grid along with the user's edits.
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMapping, setEditingMapping] = useState<DisplayMapping | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -107,8 +114,19 @@ export function AccountingMappingModuleView({
         module
       );
       setMappings(display);
+      setReloadError(null);
+      return result.mappings;
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      if (!options?.silent) {
+        setError(getErrorMessage(loadError));
+      } else {
+        setReloadError(
+          isConnectionLostError(loadError)
+            ? t('errors.mappings.loadFailed', { defaultValue: 'Unable to load mapping data. Please try again.' })
+            : getErrorMessage(loadError)
+        );
+      }
+      return null;
     } finally {
       if (!options?.silent) setIsLoading(false);
     }
@@ -221,43 +239,71 @@ export function AccountingMappingModuleView({
         };
       });
 
-      let results: AccountingMappingBulkCreateResult[];
-      if (module.createMany && !overrides?.createMapping) {
-        // One request for the whole batch; the module reports per-row outcomes.
-        results = await module.createMany(context, withMetadata);
-      } else {
-        // Sequential fallback (module without createMany, or test overrides):
-        // each row's failure is captured and never stops the others.
-        results = [];
-        for (const input of withMetadata) {
-          try {
-            if (overrides?.createMapping) {
-              await overrides.createMapping(context, {
-                integration_type: module.adapterType,
-                alga_entity_type: module.algaEntityType,
-                alga_entity_id: input.algaEntityId,
-                external_entity_id: input.externalEntityId,
-                external_realm_id: context.realmId ?? null,
-                metadata: input.metadata
+      let results: AccountingMappingBulkCreateResult[] = [];
+      // Rows whose request failed without a per-row answer from the server: any
+      // of them may have been saved, so only the reload can say.
+      const unanswered = new Map<string, unknown>();
+      let freshMappings: ExternalEntityMapping[] | null = null;
+      try {
+        if (module.createMany && !overrides?.createMapping) {
+          // One request for the whole batch; the module reports per-row outcomes.
+          results = await module.createMany(context, withMetadata);
+        } else {
+          // Sequential fallback (module without createMany, or test overrides):
+          // each row's failure is captured and never stops the others.
+          for (const input of withMetadata) {
+            try {
+              if (overrides?.createMapping) {
+                await overrides.createMapping(context, {
+                  integration_type: module.adapterType,
+                  alga_entity_type: module.algaEntityType,
+                  alga_entity_id: input.algaEntityId,
+                  external_entity_id: input.externalEntityId,
+                  external_realm_id: context.realmId ?? null,
+                  metadata: input.metadata
+                });
+                results.push({ algaEntityId: input.algaEntityId, ok: true });
+              } else {
+                const mapping = await module.create(context, input);
+                results.push({ algaEntityId: input.algaEntityId, ok: true, mapping });
+              }
+            } catch (rowError) {
+              if (isConnectionLostError(rowError)) unanswered.set(input.algaEntityId, rowError);
+              results.push({
+                algaEntityId: input.algaEntityId,
+                ok: false,
+                error: getErrorMessage(rowError)
               });
-              results.push({ algaEntityId: input.algaEntityId, ok: true });
-            } else {
-              const mapping = await module.create(context, input);
-              results.push({ algaEntityId: input.algaEntityId, ok: true, mapping });
             }
-          } catch (rowError) {
-            results.push({
-              algaEntityId: input.algaEntityId,
-              ok: false,
-              error: getErrorMessage(rowError)
-            });
           }
         }
+      } catch (saveError) {
+        for (const input of withMetadata) unanswered.set(input.algaEntityId, saveError);
+        results = withMetadata.map((input) => ({ algaEntityId: input.algaEntityId, ok: false }));
+      } finally {
+        freshMappings = await loadData({ silent: true });
       }
-      await loadData({ silent: true });
-      return results;
+
+      return results.map((result) => {
+        if (!unanswered.has(result.algaEntityId)) return result;
+        const input = withMetadata.find((candidate) => candidate.algaEntityId === result.algaEntityId);
+        const saved = freshMappings?.some(
+          (mapping) =>
+            mapping.alga_entity_id === result.algaEntityId &&
+            (module.externalTarget
+              ? module.externalTarget.optionIdForMapping(mapping)
+              : mapping.external_entity_id) === input?.externalEntityId
+        );
+        return saved
+          ? { algaEntityId: result.algaEntityId, ok: true }
+          : {
+              algaEntityId: result.algaEntityId,
+              ok: false,
+              error: bulkSaveErrorMessage(unanswered.get(result.algaEntityId), t)
+            };
+      });
     },
-    [context, externalOptions, loadData, module, overrides]
+    [context, externalOptions, loadData, module, overrides, t]
   );
 
   const mappedAlgaIds = useMemo(
@@ -286,12 +332,15 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.algaColumn,
         dataIndex: 'algaName',
+        kind: 'name',
         render: (_value: unknown, record: DisplayMapping) =>
           record.algaName ?? record.alga_entity_id ?? t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' })
       },
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        kind: 'text',
+        keep: 1,
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
             record.externalName ?? record.external_entity_id ??
@@ -304,7 +353,7 @@ export function AccountingMappingModuleView({
           }
           if (record.externalTargetMissing && module.externalTarget) {
             return (
-              <div className="space-y-1" data-testid={`${module.id}-invalid-target-${record.id}`}>
+              <div className="space-y-fact" data-testid={`${module.id}-invalid-target-${record.id}`}>
                 <span>{name}</span>
                 <p className="text-xs text-[rgb(var(--badge-warning-text))]">
                   {module.externalTarget.invalidNotice}
@@ -315,9 +364,11 @@ export function AccountingMappingModuleView({
           return name;
         }
       },
-      ...(module.metadata?.fields ?? []).map((field) => ({
+      ...(module.metadata?.fields ?? []).map((field): ColumnDefinition<DisplayMapping> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        kind: 'text',
+        keep: 2,
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
           return typeof value === 'string' && value.trim()
@@ -328,8 +379,9 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        kind: 'actions',
+        keep: 'always',
         sortable: false,
-        width: '1%',
         render: (_value: unknown, record: DisplayMapping) => {
           const editMenuId = module.elements?.editMenuPrefix
             ? `${module.elements.editMenuPrefix}${record.id}`
@@ -344,7 +396,7 @@ export function AccountingMappingModuleView({
                 <Button
                   id={`${module.id}-actions-${record.id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('integrations.accounting.moduleView.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -402,55 +454,73 @@ export function AccountingMappingModuleView({
     module.elements?.deleteDialogPrefix ?? `${module.id}-delete-dialog`;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
-      <div className="flex justify-end gap-2">
-        <Button
-          id={bulkButtonId}
-          variant="outline"
-          onClick={() => setBulkMode((current) => !current)}
-        >
-          {bulkMode
-            ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
-            : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
-        </Button>
-        <Button
-          id={addButtonId}
-          onClick={() => {
-            setEditingMapping(null);
-            setDialogOpen(true);
-          }}
-        >
-          {module.labels.addButton}
-        </Button>
-      </div>
+      <SettingsList>
+        <SettingsRow className="justify-end">
+          <Button
+            id={bulkButtonId}
+            variant="outline"
+            onClick={() => setBulkMode((current) => !current)}
+          >
+            {bulkMode
+              ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
+              : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
+          </Button>
+          <CreateButton
+            id={addButtonId}
+            onClick={() => {
+              setEditingMapping(null);
+              setDialogOpen(true);
+            }}
+            label={module.labels.addButton}
+          />
+        </SettingsRow>
 
-      {bulkMode && algaSearch && bulkLoadError ? (
-        <div className="text-destructive">{bulkLoadError}</div>
-      ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
-        <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
-      ) : bulkMode ? (
-        <AccountingMappingBulkGrid
-          module={module}
-          algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
-          externalEntities={externalOptions}
-          mappings={mappings}
-          onSave={handleBulkSave}
-        />
-      ) : mappings.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
-        </div>
-      ) : (
-        <DataTable
-          id={tableId}
-          data={mappings}
-          columns={columns}
-          pagination
-        />
-      )}
+        {bulkMode && algaSearch && bulkLoadError ? (
+          <div className="text-destructive">{bulkLoadError}</div>
+        ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
+          <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
+        ) : bulkMode ? (
+          <>
+            {reloadError ? (
+              <Alert variant="destructive">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <span>{reloadError}</span>
+                  <Button
+                    id={`${module.id}-bulk-reload`}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void loadData({ silent: true })}
+                  >
+                    {t('common:actions.refresh', { defaultValue: 'Refresh' })}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <AccountingMappingBulkGrid
+              module={module}
+              algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
+              externalEntities={externalOptions}
+              mappings={mappings}
+              onSave={handleBulkSave}
+            />
+          </>
+        ) : mappings.length === 0 ? (
+          <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
+            {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
+          </div>
+        ) : (
+          <DataTable
+            id={tableId}
+            data={mappings}
+            columns={columns}
+            pagination
+          />
+        )}
+      </SettingsList>
 
       {dialogOpen ? (
         <AccountingMappingDialog

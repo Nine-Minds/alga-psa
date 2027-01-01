@@ -199,6 +199,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children, footer, id, isOpen }: any) => id === 'busy-entry-dialog' && isOpen === false
     ? null
     : <div>{children}{id === 'busy-entry-dialog' ? footer : null}</div>,

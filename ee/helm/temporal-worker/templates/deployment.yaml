@@ -146,6 +146,9 @@ spec:
             - name: TEMPORAL_TASK_QUEUE
               value: "{{ .Values.temporal.taskQueue }}"
             
+            - name: ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS
+              value: {{ .Values.maintenanceTrackerRetirement.enabled | quote }}
+
             # Database Configuration
             - name: DB_HOST
               value: "{{ .Values.db.host }}"
@@ -225,6 +228,11 @@ spec:
             - name: MASTER_BILLING_TENANT_ID
               value: "{{ .Values.stripe.masterBillingTenantId }}"
             {{- end }}
+            {{- end }}
+
+            {{- if and .Values.stripe .Values.stripe.platformAccountId }}
+            - name: STRIPE_PLATFORM_ACCOUNT_ID
+              value: {{ .Values.stripe.platformAccountId | quote }}
             {{- end }}
 
             # Encryption Configuration

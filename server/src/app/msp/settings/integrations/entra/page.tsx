@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function EntraIntegrationRoute() {
   return (
-    <SettingsTab tabId="integrations">
+    <SettingsTab tabId="integrations" ownFrame>
       <EntraIntegrationRouteBody />
     </SettingsTab>
   );

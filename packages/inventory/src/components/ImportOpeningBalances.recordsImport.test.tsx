@@ -5,7 +5,7 @@
  * coming back to an import. The shared progress view has its own tests in packages/ui.
  */
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
+import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpeningBalancePreview } from '../lib/openingBalanceCsv';
@@ -78,8 +78,17 @@ describe('ImportOpeningBalances with a background import', () => {
   });
   afterEach(cleanup);
 
+  function OpenedFromThePage() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <button id="import-opening-button" type="button" onClick={() => setIsOpen(true)} />
+        <ImportOpeningBalances isOpen={isOpen} onClose={() => setIsOpen(false)} onApplied={onApplied} />
+      </>
+    );
+  }
   const open = async () => {
-    render(<RecordsImportClientProvider client={client}><ImportOpeningBalances onApplied={onApplied} /></RecordsImportClientProvider>);
+    render(<RecordsImportClientProvider client={client}><OpenedFromThePage /></RecordsImportClientProvider>);
     await click('import-opening-button');
   };
   const choose = async (csv: string | Uint8Array = CSV) => {

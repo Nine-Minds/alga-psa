@@ -63,7 +63,10 @@ import {
   withdrawPriceBookAction,
 } from '@alga-psa/billing/actions/priceBookActions';
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const utcToday = () => new Date().toISOString().slice(0, 10);
+// Re-read before every test: the code under test reads the clock, so a date captured
+// at module load goes stale when a CI shard runs across UTC midnight.
+let TODAY = utcToday();
 const addDays = (date: string, days: number) => {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -113,6 +116,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     setMocks();
   }, 120000);
   beforeEach(async () => {
+    TODAY = utcToday();
     context = await resetContext();
     flagState.on = true;
     grant('billing:read', 'service:update');

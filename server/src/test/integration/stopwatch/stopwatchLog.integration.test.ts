@@ -24,6 +24,8 @@ import {
   createPeriod,
   createSheet,
   createStopwatchUser,
+  createTicket,
+  grantPermissions,
   seedBucketClient,
   type BucketSeed,
 } from './stopwatchTestSeed';
@@ -510,5 +512,24 @@ describe('stopwatch log (real DB)', () => {
     const error = await inTrx((trx) => logSession(trx, tenantId, { ...actor, user_id: user }, sessionId, { service_id: bucket.serviceId }))
       .then(() => null, (e) => e);
     expect((error as StopwatchError).kind).toBe('notOpen');
+  });
+
+  it('auto-assigning an unassigned ticket from a logged entry leaves one timeline entry matching the stamp', async () => {
+    const fx = await freshUser('sw-log-autoassign');
+    // Staffing a ticket from a time entry needs ticket:update.
+    await grantPermissions(db, tenantId, fx.user, [{ resource: 'ticket', action: 'update' }]);
+    const ticket = await createTicket(db, tenantId, { clientId: bucket.clientId });
+    const sessionId = await seedPausedSession(fx.user, ticket.ticketId, bucket.serviceId);
+
+    await inTrx((trx) => logSession(trx, tenantId, fx.actor, sessionId, {}, { now: at(121) }));
+
+    const row = await tenantDb(db, tenantId).table('tickets').where({ ticket_id: ticket.ticketId }).first();
+    expect(row.assigned_to).toBe(fx.user);
+    const entries = await tenantDb(db, tenantId).table('ticket_audit_logs').where({ ticket_id: ticket.ticketId });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].event_type).toBe('TICKET_ASSIGNED');
+    expect(entries[0].actor_user_id).toBe(fx.user);
+    expect(entries[0].details.trigger).toBe('time_entry_auto_assign');
+    expect(new Date(entries[0].occurred_at).getTime()).toBe(new Date(row.updated_at).getTime());
   });
 });

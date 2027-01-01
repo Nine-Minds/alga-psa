@@ -15,6 +15,7 @@ function builder(row: any, updates: any[] = []) {
   const chain: any = {
     where: () => chain,
     whereNull: () => chain,
+    whereRaw: () => chain,
     select: () => chain,
     first: async () => row,
     update: async (data: any) => { updates.push(data); return 1; },
@@ -28,6 +29,7 @@ function makeConn(rows: Record<string, any>, updates: any[] = []) {
     return builder(rows[name], updates);
   };
   conn.fn = { now: () => 'now()' };
+  conn.raw = (sql: string) => sql;
   return conn;
 }
 
@@ -128,6 +130,16 @@ describe('dispatchCommentPublication author self-heal', () => {
     const payload = (publish.mock.calls[0][0] as any).payload;
     expect(payload).not.toHaveProperty('userId');
     expect(payload).toMatchObject({ actorType: 'CONTACT', actorContactId: contactId });
+  });
+
+  it('publishes the origin the comment was written with', async () => {
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' };
+    const conn = makeConn({ comments: { ...poisonRow, comment_publication_payload: { ...poisonRow.comment_publication_payload, origin } } });
+    const publish = vi.fn(async (_event: any, _options?: any) => undefined);
+
+    await dispatchCommentPublication(conn, tenant, commentId, publish);
+
+    expect((publish.mock.calls[0][0] as any).payload.origin).toEqual(origin);
   });
 
   it('keeps an author and actor the producer already recorded', async () => {

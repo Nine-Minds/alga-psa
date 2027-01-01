@@ -14,6 +14,7 @@ export type ProjectWebhookPublicEvent =
   | 'project.task.completed'
   | 'project.task.unassigned'
   | 'project.task.deleted'
+  | 'project.task.checklist.updated'
   | 'project.task.comment.added'
   | 'project.task.comment.updated'
   | 'project.task.comment.deleted';
@@ -31,6 +32,7 @@ export type ProjectWebhookInternalEvent =
   | 'PROJECT_TASK_COMPLETED'
   | 'PROJECT_TASK_UNASSIGNED'
   | 'PROJECT_TASK_DELETED'
+  | 'PROJECT_TASK_CHECKLIST_UPDATED'
   | 'PROJECT_TASK_COMMENT_CREATED'
   | 'PROJECT_TASK_COMMENT_UPDATED'
   | 'PROJECT_TASK_COMMENT_DELETED';
@@ -48,6 +50,7 @@ export const PROJECT_INTERNAL_TO_PUBLIC = {
   PROJECT_TASK_COMPLETED: ['project.task.completed'],
   PROJECT_TASK_UNASSIGNED: ['project.task.unassigned'],
   PROJECT_TASK_DELETED: ['project.task.deleted'],
+  PROJECT_TASK_CHECKLIST_UPDATED: ['project.task.checklist.updated'],
   PROJECT_TASK_COMMENT_CREATED: ['project.task.comment.added'],
   PROJECT_TASK_COMMENT_UPDATED: ['project.task.comment.updated'],
   PROJECT_TASK_COMMENT_DELETED: ['project.task.comment.deleted'],
@@ -61,6 +64,7 @@ const PROJECT_TASK_INTERNAL_EVENTS = new Set<ProjectWebhookInternalEvent>([
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_UNASSIGNED',
   'PROJECT_TASK_DELETED',
+  'PROJECT_TASK_CHECKLIST_UPDATED',
   'PROJECT_TASK_COMMENT_CREATED',
   'PROJECT_TASK_COMMENT_UPDATED',
   'PROJECT_TASK_COMMENT_DELETED',

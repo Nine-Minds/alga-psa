@@ -522,6 +522,7 @@
       "importExport": "Importar/exportar",
       "email": "E-mail",
       "integrations": "Integrações",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensões",
       "experimentalFeatures": "Recursos experimentais",
       "profile": "Perfil",
@@ -702,7 +703,8 @@
       },
       "rmm": {
         "syncError": "O {{providerName}} relatou um erro de sincronização, portanto os dados de dispositivos e alertas podem estar desatualizados.",
-        "reconnectRequired": "O {{providerName}} precisa ser reconectado: suas credenciais não podem mais ser renovadas."
+        "reconnectRequired": "O {{providerName}} precisa ser reconectado: suas credenciais não podem mais ser renovadas.",
+        "webhookSetupRequired": "A configuração do webhook do {{providerName}} está incompleta, por isso as atualizações em tempo real de dispositivos e alertas não estão sendo recebidas. Reconecte para corrigir."
       },
       "accounting": {
         "reconnectRequired": "O {{providerName}} precisa ser reconectado antes que a sincronização contábil possa ser executada novamente.",
@@ -765,6 +767,7 @@
     "emptyBroadenQuery": "Tente uma consulta mais ampla.",
     "emptyRemoveFilter": "Tente remover o filtro de tipo.",
     "error": "A pesquisa falhou. Tente novamente.",
+    "unnamedRequest": "Solicitação sem nome",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -912,7 +915,7 @@
       "openContact": "Abrir contato",
       "openClient": "Abrir cliente",
       "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
+      "createContact": "Novo contato",
       "dismiss": "Dispensar",
       "answer": "Atender",
       "answerFailed": "O PBX não conseguiu atender a chamada",

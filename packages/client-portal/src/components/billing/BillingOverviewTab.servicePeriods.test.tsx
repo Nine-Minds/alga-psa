@@ -153,3 +153,35 @@ describe('BillingOverviewTab recurring service periods', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('BillingOverviewTab without an active contract line', () => {
+  const renderWithoutLine = (isLoading: boolean) => {
+    render(
+      <BillingOverviewTab
+        contractLine={null}
+        invoices={[{ invoice_id: 'inv-1', status: 'paid', total: 100 }] as any}
+        quotes={[]}
+        bucketUsage={[]}
+        isBucketUsageLoading={false}
+        isUsageRestricted
+        isLoading={isLoading}
+        formatCurrency={String}
+        formatDate={String}
+      />
+    );
+    return document.getElementById('view-plan-details-button')!.parentElement!;
+  };
+
+  it('says there is no data once loading has finished, and offers no details', () => {
+    const card = renderWithoutLine(false);
+    expect(card).toHaveTextContent('common.noData');
+    expect(card).not.toHaveTextContent('loading');
+    expect(document.getElementById('view-plan-details-button')).toBeDisabled();
+  });
+
+  it('shows the placeholder while loading', () => {
+    const card = renderWithoutLine(true);
+    expect(card).toHaveTextContent('loading');
+    expect(card).not.toHaveTextContent('common.noData');
+  });
+});

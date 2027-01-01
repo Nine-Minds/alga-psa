@@ -33,7 +33,7 @@ const INTENTIONALLY_UNLINKED: Record<string, string> = {
   '/msp/co-management/administration': 'capability-gated Access & administration screen; the sidebar shows it only when the co-managed capability holds (SidebarWithFeatureFlags filters it out otherwise), so the registry-level coherence check does not see it',
   '/msp/co-management/customer-tickets': 'capability-gated (co-managed serves) sponsor queue of customer-shared tickets, now only redirects to the Customer Tickets queue at /msp/tickets/customer (sidebar: Tickets > Customer Tickets)',
   '/msp/co-management/tickets': 'capability-gated (co-managed serves) native shared-ticket screen, reached by row deep links from the Customer Tickets queue (/msp/tickets/customer, sidebar: Tickets > Customer Tickets) and by the old customer-tickets URLs, which redirect here',
-  '/msp/co-management/tasks': 'capability-gated (co-managed serves) sponsor Shared Tasks queue, reached from the Projects page via CoManagedProjectTaskQueueLink',
+  '/msp/co-management/tasks': 'capability-gated (co-managed serves) sponsor Shared Tasks queue, reached from the page actions of the project list (Projects.tsx)',
   '/msp/co-management/projects': 'capability-gated (co-managed serves) shared project screen, reached by deep links from the Shared Tasks queue and shared search results',
   '/msp/co-management/sla': 'capability-gated (co-managed admits) sponsor SLA priority mappings, reached from the Co-managed IT overview (CoManagedOverview) by an admit-only link',
   '/msp/co-management/upgrade': 'customer-admin upgrade entry on CoManagedCustomerHome; former customers retain the completed page after conversion',

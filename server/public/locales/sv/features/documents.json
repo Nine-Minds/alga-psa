@@ -14,7 +14,8 @@
     "visibleInPortal": "Synlig i kundportalen",
     "hiddenFromPortal": "Dold i kundportalen",
     "folderPathPlaceholder": "{{folder}} eller {{nested}}",
-    "unsaved": "osparat"
+    "unsaved": "osparat",
+    "addFolder": "Lägg till mapp"
   },
   "title": "Dokument",
   "noDocuments": "Inga bifogade dokument",
@@ -61,6 +62,7 @@
     "moveDocumentFailed": "Det gick inte att flytta dokumentet",
     "createFailed": "Det gick inte att skapa dokumentet",
     "saveFailed": "Det gick inte att spara dokumentet",
+    "contentNotSyncedYet": "Dina senaste ändringar är inte sparade än. Försök igen när anslutningen har återställts.",
     "loadContentFailed": "Det gick inte att läsa in dokumentets innehåll",
     "downloadFailed": "Det gick inte att ladda ner dokumentet",
     "bulkDeleteFailed": "Det gick inte att radera vissa dokument",
@@ -267,9 +269,9 @@
     "no": "Nej",
     "feedbackThanks": "Tack för dina synpunkter.",
     "feedbackError": "Det gick inte att skicka in synpunkterna",
-    "filterByTags": "Filtrera efter taggar…",
     "showCategories": "Visa kategorier",
-    "collapseCategories": "Dölj kategorier"
+    "collapseCategories": "Dölj kategorier",
+    "tags": "Taggar"
   },
   "visibility": {
     "cascadeTitle": "Uppdatera dokumentens synlighet",
@@ -330,7 +332,8 @@
     "edit": "Redigera",
     "upload": "Ladda upp",
     "closePreview": "Stäng förhandsvisning",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "close": "Stäng"
   },
   "card": {
     "noDate": "Inget datum",
@@ -349,6 +352,7 @@
     "connection": {
       "connected": "Ansluten",
       "connecting": "Ansluter",
+      "reconnecting": "Återansluter",
       "disconnected": "Frånkopplad",
       "restoreFailed": "Det gick inte att återställa samarbetsredigeringen. Kontrollera anslutningen och dokumentåtkomsten och läs sedan in redigeraren igen."
     },
@@ -377,6 +381,11 @@
       "notAnImage": "Endast bildfiler kan infogas i redigeraren",
       "noSession": "Logga in igen för att ladda upp bilder"
     }
+  },
+  "viewer": {
+    "empty": "Det här dokumentet är tomt.",
+    "degraded": "Vissa delar av dokumentet kan inte visas. Den text som gick att läsa visas.",
+    "unreadable": "Det här dokumentet kan inte visas. Text som gick att läsa visas nedan."
   },
   "form": {
     "errorsHeading": "Rätta följande fel:",
@@ -436,7 +445,7 @@
     "limitDownloads": "Begränsa nedladdningar",
     "maxDownloadsPlaceholder": "Max antal nedladdningar",
     "create": "Skapa länk",
-    "createNew": "Skapa ny delningslänk"
+    "createNew": "Lägg till delningslänk"
   },
   "skeleton": {
     "cardLabel": "Platshållare för dokumentkort"

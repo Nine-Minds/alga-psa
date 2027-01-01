@@ -24,7 +24,15 @@ vi.mock('@alga-psa/authorization/portal/ticketAccess.server', () => ({
 }));
 vi.mock('@alga-psa/authorization/kernel', async original => ({
   ...await original<any>(),
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: auth.projectAllowed }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: auth.projectAllowed }),
+    authorizeMutation: async () => ({ allowed: auth.projectAllowed }),
+  }),
+}));
+// This schema exercises document writes and rollback without provisioning the bundle catalog.
+vi.mock('@alga-psa/authorization/subject/tenantScope', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/subject/tenantScope')>(),
+  probeTenantAuthorizationScope: async () => ({ publishedAssignments: false, portfolios: false, resolverSubjects: false }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/auth', async () => ({
@@ -80,6 +88,8 @@ vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', async original => 
     const [task] = await trx('project_tasks').where({ tenant, task_id: taskId }).update(patch).returning('*');
     return { before, task };
   },
+  addProjectTaskChecklistItems: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); return []; },
+  saveProjectTaskChecklist: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 }));
 // Exercise the real action transaction boundaries with a minimal task model:
 // its SQL uses the action's transaction, without unrelated scheduling fixtures.
@@ -89,8 +99,6 @@ vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
   }).returning('*'))[0],
   updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
   getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
-  deleteChecklistItems: async () => undefined,
-  addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 } }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
@@ -172,7 +180,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
     // Workflow authorization looks up the actor’s direct reports on migrated databases.
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.uuid('contact_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -215,6 +223,10 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
     await db.schema.createTable('project_template_status_mappings', t => { t.uuid('tenant'); t.uuid('template_id'); t.uuid('template_status_mapping_id'); });
     await db.schema.createTable('project_task_dependencies', t => { t.uuid('tenant'); t.uuid('predecessor_task_id'); });
+    await db.schema.createTable('project_ticket_links', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('ticket_id'); });
+    await db.schema.createTable('ticket_entity_links', t => {
+      t.uuid('tenant'); t.uuid('entity_id'); t.uuid('ticket_id'); t.text('entity_type');
+    });
     await db.schema.createTable('project_template_dependencies', t => { t.uuid('tenant'); t.uuid('template_id'); });
     await db.schema.createTable('project_template_checklist_items', t => { t.uuid('tenant'); t.uuid('template_task_id'); });
     await createRequire(import.meta.url)('../../../migrations/20261211130000_project_template_task_images.cjs').up(db);
@@ -241,7 +253,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.text('state'); t.timestamp('expires_at');
     });
     await db.schema.createTable('comment_threads', t => {
-      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
+      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by', 'conversation_id']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });

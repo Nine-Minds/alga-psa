@@ -25,7 +25,6 @@
     "runReport": "Voer verslag uit",
     "running": "Word uitgevoer…",
     "saveFailed": "Stoor het misluk",
-    "search": "Soek",
     "status": "Status",
     "to": "Tot",
     "today": "Vandag",
@@ -731,6 +730,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Die eenheidskoste by hierdie verskaffer mag nie negatief wees nie.",
+      "currencyRequired": "Kies ’n geldeenheid vir hierdie pryslysinskrywing.",
       "duplicate": "Hierdie verskaffersaanbod bestaan reeds. Verfris en wysig die bestaande aanbod.",
       "recordInvalid": "Die gekose verskaffer of produk is nie meer geldig nie. Verfris en probeer weer.",
       "vendorAndProductRequired": "Kies ’n verskaffer en ’n produk voordat u die aanbod stoor."
@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Voeg komponent by",
       "createKit": "Skep stel",
-      "createSalesOrder": "Skep verkoopsbestelling",
+      "newKit": "Nuwe stel",
+      "createSalesOrder": "Nuwe verkoopsbestelling",
       "productSettings": "Maak produkinstellings oop",
       "updateQuantity": "Werk hoeveelheid by",
       "viewSalesOrders": "Bekyk verkoopsbestellings"
@@ -1093,8 +1094,6 @@
       "overdueSuffix": " · {{n}} laat"
     },
     "filter": {
-      "label": "Wys",
-      "all": "Alle leeneenhede",
       "overdue": "Slegs agterstallige terugbesorgings"
     },
     "empty": {
@@ -1122,6 +1121,7 @@
   },
   "locations": {
     "addLocation": "Voeg ligging by",
+    "newLocation": "Nuwe ligging",
     "addressLabel": "Adres (opsioneel)",
     "assignedPlaceholder": "Aan wie behoort hierdie ligging?",
     "cityPlaceholder": "Stad",
@@ -1271,6 +1271,7 @@
       "submit": "Dien in"
     },
     "addPurchaseOrder": "Voeg aankoopbestelling by",
+    "newPurchaseOrder": "Nuwe aankoopbestelling",
     "allVendors": "Alle verskaffers",
     "amountOnOrder": "{{amount}} bestel",
     "mixedCurrencyOnOrder": "Uitstaande aankoopbestellings in verskeie geldeenhede: {{count}}",
@@ -1419,9 +1420,6 @@
       "repaired": "Herstel"
     },
     "ageAtVendor": "{{days}} d by verskaffer",
-    "filters": {
-      "statusActive": "RMA-sake met die status “{{status}}” word gewys."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-verwysing",
@@ -1560,7 +1558,7 @@
       "confirmShipment": "Bevestig versending",
       "confirming": "Bevestig tans…",
       "createBackorderPo": "Skep konsepaankoopbestelling vir nabestelling",
-      "createDropShipPo": "Skep aankoopbestelling vir regstreekse versending",
+      "createDropShipPo": "Voeg aankoopbestelling vir regstreekse versending by",
       "createPo": "Skep aankoopbestelling",
       "creating": "Skep tans…",
       "document": "Dokument",
@@ -1578,6 +1576,7 @@
       "printLabel": "Druk etiket"
     },
     "addSalesOrder": "Voeg verkoopsbestelling by",
+    "newSalesOrder": "Nuwe verkoopsbestelling",
     "allocationMode": {
       "hard": "Eksklusief",
       "soft": "Voorlopig"
@@ -1676,8 +1675,8 @@
       "unitPriceIn": "Eenheidsprys ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Verkoopsbestellings wat {{kit}} gebruik, word gewys.",
-      "invoiceableActive": "Verkoopsbestellings met items wat reeds uitgevoer maar nog nie gefaktureer is nie, word gewys."
+      "invoiceable": "Uitgevoer, nie gefaktureer nie",
+      "kit": "Stel: {{kit}}"
     },
     "fromQuote": "Uit kwotasie",
     "fulfillDialog": {
@@ -2097,7 +2096,7 @@
       "open": "Merk as oop",
       "void": "Maak ongeldig"
     },
-    "addBill": "Voeg faktuur by",
+    "addBill": "Nuwe faktuur",
     "allStatuses": "Alle statusse",
     "billCreated": "Konsepfaktuur geskep.",
     "billLoadError": "Die faktuur kon nie gelaai word nie.",
@@ -2195,6 +2194,7 @@
   },
   "vendors": {
     "addVendor": "Voeg verskaffer by",
+    "newVendor": "Nuwe verskaffer",
     "columns": {
       "contact": "Kontakpersoon",
       "email": "E-pos",

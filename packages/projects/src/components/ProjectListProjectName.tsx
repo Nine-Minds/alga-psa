@@ -17,12 +17,15 @@ export function compareProjectsByName(a: IProject, b: IProject): number {
 export function ProjectListProjectName({
   project,
   fallback,
+  recordHref,
 }: {
   project: IProject;
   fallback: string;
+  /** Adds the way back to the list as it is now. */
+  recordHref: (href: string) => string;
 }) {
   const name = project.project_name || fallback;
   return project.project_id
-    ? <Link href={`/msp/projects/${project.project_id}`} className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] block whitespace-normal break-words">{name}</Link>
+    ? <Link href={recordHref(`/msp/projects/${project.project_id}`)} className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] block whitespace-normal break-words">{name}</Link>
     : <span>{name}</span>;
 }

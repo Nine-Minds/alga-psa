@@ -83,9 +83,10 @@ describe('enterprise opportunity management behavior', () => {
     let unresolved = 1;
     registerOpportunityCloseGate(createCommitmentsCloseGate(async () => unresolved, async () => true));
 
-    await expect(runOpportunityCloseGates({} as any, 'tenant', 'opportunity')).rejects.toThrow(
-      'Resolve or decline 1 open commitment',
-    );
+    await expect(runOpportunityCloseGates({} as any, 'tenant', 'opportunity')).rejects.toMatchObject({
+      message: 'Resolve or decline 1 open commitment before marking this opportunity won',
+      refusal: { code: 'open_commitments', count: 1 },
+    });
 
     unresolved = 0;
     await expect(runOpportunityCloseGates({} as any, 'tenant', 'opportunity')).resolves.toBeUndefined();

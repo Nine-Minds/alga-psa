@@ -249,7 +249,7 @@ describe('client portal ticket visibility enforcement', () => {
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
     getVisibilityContextMock.mockResolvedValue({
       ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false,
-      contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'group-1', visibleBoardIds: ['board-visible'],
+      contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['group-1'], visibleBoardIds: ['board-visible'],
     });
 
     const { getClientTicketDocuments } = await import('./client-tickets');
@@ -311,7 +311,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 
@@ -328,7 +328,7 @@ describe('client portal ticket visibility enforcement', () => {
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
       expect.objectContaining({ visibleBoardIds: ['board-1'] }),
-      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
+      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
     );
   });
 
@@ -368,7 +368,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: null,
+      visibilityGroupIds: [],
       visibleBoardIds: null,
     });
 
@@ -381,7 +381,7 @@ describe('client portal ticket visibility enforcement', () => {
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
       expect.objectContaining({ visibleBoardIds: null }),
-      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
+      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
     );
   });
 
@@ -459,7 +459,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 
@@ -470,7 +470,7 @@ describe('client portal ticket visibility enforcement', () => {
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       expect.any(Object),
       expect.objectContaining({ visibleBoardIds: ['board-1'] }),
-      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
+      { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id', sharedWorkspaceTickets: { ticketIdColumn: 't.ticket_id', closedColumn: 't.is_closed' } }
     );
   });
 
@@ -536,7 +536,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-visible'],
     });
 
@@ -599,7 +599,7 @@ describe('client portal ticket visibility enforcement', () => {
         isClientAdmin: false,
         contactId: 'contact-1',
         clientId: 'client-1',
-        visibilityGroupId: 'group-1',
+        visibilityGroupIds: ['group-1'],
         visibleBoardIds: ['board-1'],
       });
       const { getClientTicketDetails } = await import('./client-tickets');
@@ -812,7 +812,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 
@@ -824,8 +824,8 @@ describe('client portal ticket visibility enforcement', () => {
     // internal threads are excluded too. Scheduled (unpublished) comments are an
     // MSP-only draft state, so the query also restricts to published comments and
     // portal callers cannot infer a pending one.
+    expect(conversationsBuilder.whereIn).toHaveBeenCalledWith('comments.ticket_id', [TICKET_1]);
     expect(conversationsBuilder.where).toHaveBeenCalledWith({
-      'comments.ticket_id': TICKET_1,
       'comments.is_internal': false,
       'comments.publish_state': 'published',
     });
@@ -876,7 +876,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-visible'],
     });
 
@@ -930,7 +930,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-allowed'],
     });
 
@@ -979,7 +979,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-inactive'],
     });
 
@@ -1050,7 +1050,7 @@ describe('client portal ticket visibility enforcement', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: null,
+      visibilityGroupIds: [],
       visibleBoardIds: null,
     });
     createTicketWithRetryMock.mockResolvedValue({ ticket_id: 'ticket-new' });
@@ -1099,6 +1099,7 @@ describe('client portal own-comment deletion authorization', () => {
       else if (column && typeof column === 'object') predicates.push((row) => Object.entries(column).every(([key, expected]) => row[key.split('.').pop()!] === expected));
       return q;
     });
+    q.whereRaw = vi.fn(() => q);
     q.whereNull = vi.fn((column: string) => {
       predicates.push((row) => row[column.split('.').pop()!] == null);
       return q;
@@ -1132,7 +1133,7 @@ describe('client portal own-comment deletion authorization', () => {
     currentUser = { user_id: 'portal-user', user_type: 'client', email: 'portal@example.test', tenant: 'tenant-1' };
     getConnectionMock.mockResolvedValue({ raw: vi.fn() });
     hasPermissionMock.mockImplementation(async (_user: any, resource: string, action: string) => resource === 'ticket' && ['read', 'create', 'update'].includes(action));
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: null, visibleBoardIds: null });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: [], visibleBoardIds: null });
     deletedCount = 0;
     persistedComments = [ownComment];
     persistedReplyTokens = [];
@@ -1196,7 +1197,7 @@ describe('client portal ticket response projection', () => {
       ? makeChainable([{ contact_name_id: 'contact-1', full_name: 'Morgan Contact', email: 'contact-secret@example.test' }])
       : makeChainable([]));
     getConnectionMock.mockResolvedValue(db);
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: null, visibleBoardIds: null });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: [], visibleBoardIds: null });
   });
 
   it('serializes list and detail using safe identity and ticket allowlists', async () => {
@@ -1309,14 +1310,14 @@ describe('client portal ticket response projection', () => {
     expect(detail).not.toHaveProperty('userMap');
     expect(detail).not.toHaveProperty('contactMap');
 
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'different-contact', clientId: 'client-1', visibilityGroupId: null, visibleBoardIds: null, grantedProfileIds: [], includesUnattributed: false, watchGrant: false });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'different-contact', clientId: 'client-1', visibilityGroupIds: [], visibleBoardIds: null, grantedProfileIds: [], includesUnattributed: false, watchGrant: false });
     const sharedWorkspaceDetail = await getClientTicketDetails(TICKET_1) as any;
     expect(sharedWorkspaceDetail.can_interact).toBe(false);
     const sharedWorkspaceOwnComment = sharedWorkspaceDetail.conversations.find((c: any) => c.comment_id === 'comment-own');
     expect(sharedWorkspaceOwnComment.portal_can_edit).toBe(false);
     expect(sharedWorkspaceOwnComment.portal_can_delete).toBe(false);
 
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: null, visibleBoardIds: null });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'client', effectiveTicketScope: 'client', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: [], visibleBoardIds: null });
     hasPermissionMock.mockImplementation(async (_user: any, _resource: string, action: string) => action !== 'update');
     const readOnlyDetail = await getClientTicketDetails(TICKET_1) as any;
     const readOnlyOwnComment = readOnlyDetail.conversations.find((c: any) => c.comment_id === 'comment-own');
@@ -1347,7 +1348,7 @@ describe('contact-scoped portal enforcement', () => {
       { ticket_id: 'null', client_id: 'client-1', contact_name_id: null, board_id: 'board-1' },
       { ticket_id: 'other-board', client_id: 'client-1', contact_name_id: 'contact-1', board_id: 'board-2' },
     ];
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: scope, effectiveTicketScope: scope, isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: scope, effectiveTicketScope: scope, isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
     withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
       if (table === 'users') return makeUserQuery();
       if (table === 'tickets as t') return filteredTickets(rows);
@@ -1361,7 +1362,7 @@ describe('contact-scoped portal enforcement', () => {
   it.each(['detail', 'documents', 'comment', 'edit-comment', 'delete-comment', 'status'])('denies sibling direct-ID %s access before reading content or writing', async (path) => {
     const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
     applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
     const touched: string[] = [];
     withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
       touched.push(table);
@@ -1394,7 +1395,7 @@ describe('contact-scoped portal enforcement', () => {
     // above; `documents` is the read path this harness can drive to the end.
     ['documents', true],
   ] as Array<[string, boolean]>)('%s gate includes workspace tickets: %s', async (path, expectsWorkspace) => {
-    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
+    getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
     withTransactionMock.mockImplementation(async (_db: any, callback: any) => callback(Object.assign((table: string) => {
       if (table === 'comments') return filteredTickets([{ comment_id: 'comment-1', ticket_id: TICKET_1, user_id: 'u', is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null }]);
       if (table === 'users') return makeUserQuery();

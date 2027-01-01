@@ -111,9 +111,9 @@ describe('EE integrations wave 2 tenant facade contract', () => {
   it('routes Teams package, availability, notification, meeting, and PSA data roots through tenantDb', () => {
     const files = [
       'packages/integrations/src/actions/integrations/teamsActions.ts',
-      'packages/integrations/src/actions/integrations/teamsPackageActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsPackageActions.ts',
+      'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsBrandingActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsDiagnosticsActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/meetings/meetingCapabilityActions.ts',
       'ee/packages/microsoft-teams/src/lib/auth/teamsMicrosoftProviderResolution.ts',
@@ -206,12 +206,16 @@ describe('EE integrations wave 2 tenant facade contract', () => {
   it('routes remaining payment provider roots through tenantDb', () => {
     const paymentActions = read('ee/server/src/lib/actions/payment-actions.ts');
     const stripeProvider = read('ee/server/src/lib/payments/StripePaymentProvider.ts');
+    const stripeTenantAccount = read('ee/server/src/lib/payments/stripeTenantAccount.ts');
+    const stripeTenantConfig = read('ee/server/src/lib/payments/stripeTenantConfig.ts');
     const stripeWebhook = read('packages/integrations/src/webhooks/stripe/payments.ts');
     const alternativeWebhook = read('server/src/app/api/webhooks/alternative-payments/route.ts');
-    const combined = `${paymentActions}\n${stripeProvider}\n${stripeWebhook}\n${alternativeWebhook}`;
+    const combined = `${paymentActions}\n${stripeProvider}\n${stripeTenantAccount}\n${stripeTenantConfig}\n${stripeWebhook}\n${alternativeWebhook}`;
 
     expect(paymentActions).toContain("tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')");
-    expect(stripeProvider).toContain("tenantDb(knex, tenantId).table<IPaymentProviderConfig>('payment_provider_configs')");
+    expect(stripeProvider).toContain("tenantDb(knex, this.tenantId).table<IPaymentProviderConfig>('payment_provider_configs')");
+    expect(stripeTenantAccount).toContain("tenantDb(trx, tenant).table<IPaymentProviderConfig>('payment_provider_configs')");
+    expect(stripeTenantConfig).toContain("tenantDb(knex, tenant).table('payment_provider_configs')");
     expect(stripeProvider).toContain("tenantDb(knex, this.tenantId).table<IClientPaymentCustomer>('client_payment_customers')");
     expect(stripeProvider).toContain("tenantDb(knex, this.tenantId).table<IInvoicePaymentLink>('invoice_payment_links')");
     expect(stripeWebhook).toContain("tenantDb(knex, tenant).table('payment_webhook_events')");
