@@ -48,7 +48,11 @@ const baseTimeEntrySchema = z.object({
     '(details.reason = contract_line_ambiguous, details.eligible_contract_lines) and should be resent with contract_line_id set. ' +
     'Ignored for non-billable entries.'
   ),
-  is_billable: z.boolean().optional().default(true)
+  is_billable: z.boolean().optional().default(true),
+  approval_status: approvalStatusSchema.optional().describe(
+    'Accepted and ignored: DRAFT on create, the entry\'s current status on update. Any other value is rejected; ' +
+    'an entry\'s status is managed by the time-sheet lifecycle and can never be set by a save.'
+  )
 });
 
 function validateTimeEntryWrite(
@@ -95,10 +99,17 @@ const createTimeEntryObjectValidationSchema = createTimeEntryObjectSchema.superR
   validateTimeEntryWrite(data, ctx, { requireServiceId: true });
 });
 
-/** Zod objects strip unrelated keys by default; inspect raw writes so lifecycle status is rejected, not ignored. */
-function rejectApprovalStatusInjection<T extends z.ZodTypeAny>(schema: T) {
+/**
+ * A save may carry `approval_status` only when it changes nothing. On create that is DRAFT, checked here; on update
+ * it is the entry's current status, which the schema cannot know, so the service compares it with the stored row.
+ * Every other lifecycle status is rejected, not ignored, so a save can never approve an entry.
+ */
+function rejectApprovalStatusInjection<T extends z.ZodTypeAny>(schema: T, options: { newEntry: boolean }) {
   return z.preprocess((input, ctx) => {
-    if (input && typeof input === 'object' && Object.prototype.hasOwnProperty.call(input, 'approval_status')) {
+    if (
+      input && typeof input === 'object' && (input as { approval_status?: unknown }).approval_status !== undefined
+      && (options.newEntry ? (input as { approval_status?: unknown }).approval_status !== 'DRAFT' : !approvalStatusSchema.safeParse((input as { approval_status?: unknown }).approval_status).success)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['approval_status'],
@@ -109,14 +120,14 @@ function rejectApprovalStatusInjection<T extends z.ZodTypeAny>(schema: T) {
   }, schema);
 }
 
-export const createTimeEntrySchema = rejectApprovalStatusInjection(createTimeEntryObjectValidationSchema);
+export const createTimeEntrySchema = rejectApprovalStatusInjection(createTimeEntryObjectValidationSchema, { newEntry: true });
 
 // Update time entry schema (all fields optional except validation)
 const updateTimeEntryObjectSchema = createUpdateSchema(baseTimeEntrySchema).superRefine((data, ctx) => {
   validateTimeEntryWrite(data, ctx, { requireServiceId: false, rejectClearingServiceId: true });
 });
 
-export const updateTimeEntrySchema = rejectApprovalStatusInjection(updateTimeEntryObjectSchema);
+export const updateTimeEntrySchema = rejectApprovalStatusInjection(updateTimeEntryObjectSchema, { newEntry: false });
 
 // Time entry filter schema
 export const timeEntryFilterSchema = baseFilterSchema.extend({

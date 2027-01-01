@@ -51,6 +51,7 @@ import {
   publishPersistedTimeEntryEvents,
   type PersistedTimeEntry,
 } from '@alga-psa/scheduling/lib/timeEntryWriteCore';
+import { APPROVAL_STATUS_MANAGED_MESSAGE, isAdmissibleSubmittedApprovalStatus } from '@alga-psa/scheduling/lib/timeEntryApprovalStatusInput';
 import { getEligibleContractLines } from '@alga-psa/scheduling/lib/contractLineDisambiguation';
 import { resolveDeterministicContractLineSelection } from '@alga-psa/scheduling/lib/contractLineDisambiguation.shared';
 import { saveTimeEntryParamsSchema, type SaveTimeEntryParams } from '@alga-psa/scheduling/actions/timeEntrySchemas';
@@ -199,14 +200,23 @@ export class TimeEntryService extends BaseService<any> {
     }
   }
 
-  /** Lifecycle fields must be rejected before a registered source can receive a generic write. */
-  private assertNoApprovalStatusInjection(data: object): void {
-    if (Object.prototype.hasOwnProperty.call(data, 'approval_status')) {
+  /**
+   * A save may carry `approval_status` only when it changes nothing (new entry: DRAFT; existing entry: its current
+   * status, see timeEntryApprovalStatusInput); anything else is refused before a registered source can receive the
+   * write. Returns the write without the field: a status is never written from a save.
+   */
+  private admitApprovalStatus<T extends { approval_status?: unknown }>(
+    data: T,
+    current: string | null | undefined,
+  ): Omit<T, 'approval_status'> {
+    const { approval_status: submitted, ...write } = data;
+    if (!isAdmissibleSubmittedApprovalStatus(submitted, current)) {
       throw new ValidationError('Validation failed', [{
         path: ['approval_status'],
-        message: 'approval_status is managed by the time-sheet lifecycle',
+        message: APPROVAL_STATUS_MANAGED_MESSAGE,
       }]);
     }
+    return write;
   }
 
   protected applyFilters(query: Knex.QueryBuilder, filters: Record<string, any>, knex?: Knex, tenant?: string): Knex.QueryBuilder {
@@ -393,8 +403,8 @@ export class TimeEntryService extends BaseService<any> {
     };
   }
 
-  async create(data: CreateTimeEntryData, context: ServiceContext): Promise<any> {
-    this.assertNoApprovalStatusInjection(data);
+  async create(submitted: CreateTimeEntryData, context: ServiceContext): Promise<any> {
+    const data = this.admitApprovalStatus(submitted as CreateTimeEntryData & { approval_status?: unknown }, null) as CreateTimeEntryData;
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId, workItemType: data.work_item_type, workItemId: data.work_item_id }, 'entries', 'create', [data, context]);
     if (delegated.handled) return delegated.value;
@@ -547,8 +557,9 @@ export class TimeEntryService extends BaseService<any> {
     return this.getWithDetails(timeEntry.entry_id as string, context);
   }
 
-  async update(id: string, data: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
-    this.assertNoApprovalStatusInjection(data);
+  async update(id: string, submitted: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
+    // The status is compared with the stored row below (the schema cannot know it) and never written.
+    const { approval_status: submittedApprovalStatus, ...data } = submitted as UpdateTimeEntryData & { approval_status?: unknown };
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
@@ -558,6 +569,7 @@ export class TimeEntryService extends BaseService<any> {
     if (!existing) {
       return null;
     }
+    this.admitApprovalStatus({ approval_status: submittedApprovalStatus }, existing.approval_status);
 
     // Check if user can update this entry (owner / managed delegation + kernel bundle rules, F020)
     await this.assertCanMutateExistingEntry(knex, existing, 'update', context);
@@ -1079,9 +1091,6 @@ export class TimeEntryService extends BaseService<any> {
     operation: 'approveEntries' | 'requestEntryChanges',
     context: ServiceContext,
   ): Promise<void> {
-    if (!entry.time_sheet_id) {
-      throw new ConflictError('Time entry is not part of a time sheet');
-    }
     // LEVERAGE: pattern lifecycle-actor — session, REST sheet and REST entry actors repeat the subject-rule → delegation helper mapping; differ only in RBAC resource and denial error.
     const actor: TimeSheetLifecycleActor = {
       userId: context.userId,
@@ -1105,7 +1114,9 @@ export class TimeEntryService extends BaseService<any> {
       await runTimeSheetTransition({
         knex,
         tenant: context.tenant,
-        timeSheetId: entry.time_sheet_id,
+        // An entry that belongs to no sheet is reviewed through the same engine (entry lock, permission and
+        // self-approval checks), just without a sheet to move.
+        timeSheetId: entry.time_sheet_id ?? null,
         operation,
         actor,
         entryIds: [entry.entry_id],

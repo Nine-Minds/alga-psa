@@ -592,15 +592,27 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
       svc.approveTimeEntries({ entry_ids: [ids.entryUnmanaged, ids.entryManagerSelf] }, ctxFor(ids.manager)),
     ).rejects.toBeInstanceOf(ValidationError);
 
-    // Self-approval is denied by default (7c9677c312), including in a tenant with no bundle rules.
+    // Self-approval in a tenant with no bundle rules follows the sole-approver rule: denied while another
+    // active internal approver exists, allowed once they are inactive (or when nobody else can approve).
     const unbundledSvc = makeEntryService(unbundledTenant);
+    const unbundledEntryStatus = async () =>
+      (await db('time_entries').where({ tenant: unbundledTenant, entry_id: unbundledEntryId }).first()).approval_status;
+    const secondApproverId = await createUser(db, unbundledTenant, { user_type: 'internal', first_name: 'Second', last_name: 'Approver' });
+    ref.grantsByUser.set(secondApproverId, new Set(['*']));
     await expect(
       unbundledSvc.approveTimeEntries(
         { entry_ids: [unbundledEntryId] },
         ctxFor(unbundledUserId, { tenant: unbundledTenant }),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
-    expect((await db('time_entries').where({ tenant: unbundledTenant, entry_id: unbundledEntryId }).first()).approval_status).toBe('SUBMITTED');
+    expect(await unbundledEntryStatus()).toBe('SUBMITTED');
+
+    await db('users').where({ tenant: unbundledTenant, user_id: secondApproverId }).update({ is_inactive: true });
+    expect(await unbundledSvc.approveTimeEntries(
+      { entry_ids: [unbundledEntryId] },
+      ctxFor(unbundledUserId, { tenant: unbundledTenant }),
+    )).toMatchObject({ approved_count: 1 });
+    expect(await unbundledEntryStatus()).toBe('APPROVED');
 
     // Reset sheets and entries back to DRAFT for subsequent tests
     await db('time_sheets')

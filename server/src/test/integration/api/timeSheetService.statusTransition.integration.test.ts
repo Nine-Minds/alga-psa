@@ -106,9 +106,10 @@ async function seed() {
     start_date: '2026-01-05',
     end_date: '2026-01-12',
   });
-  grants.byUser.set(owner, new Set(['time_sheet:update', 'time_sheet:submit']));
-  grants.byUser.set(other, new Set(['time_sheet:update', 'time_sheet:submit']));
-  grants.byUser.set(approver, new Set(['time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
+  grants.byUser.set(owner, new Set(['time_sheet:read', 'time_sheet:update', 'time_sheet:submit']));
+  // read_all lets the scoped read admit the sheet, so the denial under test is the missing manage grant.
+  grants.byUser.set(other, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(approver, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
   return { tenantId, owner, approver, other, periodId };
 }
 

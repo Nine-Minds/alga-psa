@@ -45,7 +45,9 @@ describe('time sheet reject / bulk OpenAPI documents', () => {
     expect(op['x-route-controller-mismatch']).toBeUndefined();
     expect(op.summary).toMatch(/bulk approve/i);
     expect(op.description).toMatch(/per-sheet `results` array/);
-    expect(op.description).toMatch(/own sheets are never approved/i);
+    // Self-approval: only the sole approver, otherwise refused per sheet.
+    expect(op.description).toMatch(/sole approver/i);
+    expect(op.description).toMatch(/Permission denied: Cannot act on this time sheet/);
     expect(op.description).not.toMatch(/ApiTimeSheetController\.list/);
     const ref = op.requestBody.content['application/json'].schema;
     expect(ref.$ref).not.toMatch(/WorkV1GenericBody/);

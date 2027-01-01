@@ -63983,6 +63983,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "is_billable": {
           "type": "boolean",
           "default": true
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       },
       "required": [
@@ -64274,6 +64284,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "is_billable": {
                 "type": "boolean",
                 "default": true
+              },
+              "approval_status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "CHANGES_REQUESTED"
+                ],
+                "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
               }
             },
             "required": [
@@ -64410,6 +64430,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   },
                   "is_billable": {
                     "type": "boolean"
+                  },
+                  "approval_status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "SUBMITTED",
+                      "APPROVED",
+                      "CHANGES_REQUESTED"
+                    ],
+                    "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
                   }
                 }
               }
@@ -65402,6 +65432,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "is_billable": {
           "type": "boolean"
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       }
     },

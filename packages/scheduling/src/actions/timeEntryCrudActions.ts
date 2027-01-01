@@ -34,6 +34,7 @@ import {
 } from './timeEntryChangeRequestActions';
 import { deleteTimeEntryCore, TimeEntryDeleteError, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
+import { assertAdmissibleSubmittedApprovalStatus } from '../lib/timeEntryApprovalStatusInput';
 import { prepareTimeEntryForSave, type PreparedTimeEntrySave } from '../lib/timeEntrySavePreparation';
 import { commercialEntriesOnly } from '../lib/timeApprovalScope';
 import { assertSeatOwnOperationalEntry, isSeatTimePrincipal } from '../lib/seatTimeAccess';
@@ -505,7 +506,9 @@ async function logPreparedStopwatchEntries(
   if (prepared.length === 0) {
     throw new Error('Validation failed: a stopwatch session needs at least one time entry');
   }
-  for (const { validatedTimeEntry } of prepared) {
+  for (const { validatedTimeEntry, submittedApprovalStatus } of prepared) {
+    // A stopwatch log only creates entries: a submitted status is admitted only when it is the new-entry DRAFT.
+    assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, null);
     if (validatedTimeEntry.entry_id) {
       throw new Error('Validation failed: a stopwatch session can only be logged as a new time entry');
     }
@@ -551,22 +554,19 @@ async function logPreparedStopwatchEntries(
 export const saveTimeEntry = withAuth(async (
   user,
   { tenant },
-  timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { stopwatch_session_id?: string | null }
+  rawTimeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { approval_status?: unknown; stopwatch_session_id?: string | null }
 ): Promise<ITimeEntryWithWorkItem | TimeSheetActionError> => {
-  if (Object.prototype.hasOwnProperty.call(timeEntry, 'approval_status')) {
-    const error = new Error('Validation failed: approval_status is managed by the time-sheet lifecycle');
-    const expected = timeSheetActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
+  // A submitted approval_status is never written: prepareTimeEntryForSave records it and the write core checks it
+  // against the locked stored row (new entry: DRAFT only; existing entry: its current status only).
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  const { approval_status: _submittedApprovalStatus, ...timeEntry } = rawTimeEntry;
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: timeEntry.work_item_type, workItemId: timeEntry.work_item_id }, (source, ctx) => source.entries.admit(ctx, timeEntry));
   if (delegated.handled) return delegated.value;
   const {knex: db} = await createTenantKnex();
   const tenantScopedDb = tenantDb(db, tenant) as any;
 
   try {
-    const prepared = await prepareTimeEntryForSave(db, tenant, user, timeEntry);
+    const prepared = await prepareTimeEntryForSave(db, tenant, user, rawTimeEntry);
     const { mode, requestCache, validatedTimeEntry } = prepared;
 
     // With a stopwatch session the entry and the session close together: a one-element call to the
@@ -585,7 +585,7 @@ export const saveTimeEntry = withAuth(async (
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
     const persisted = await withTransaction(db, async (trx) =>
-      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
+      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, submittedApprovalStatus: prepared.submittedApprovalStatus, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
     // Post-commit: publish only after the transaction above has committed.
@@ -672,17 +672,14 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
     if (!operation) {
       throw new TimeSheetTransitionError('wrong_state', `Time entries cannot be reviewed to ${validatedParams.approvalStatus}`);
     }
-    if (!existingEntry.time_sheet_id) {
-      throw new TimeSheetTransitionError('not_found', 'Time entry is not part of a time sheet');
-    }
-
-    // The engine locks the parent sheet and its entries, then re-checks the actor, the sheet state
-    // and entry eligibility before any entry or parent-sheet write.
+    // The engine locks the parent sheet (when the entry has one) and its entries, then re-checks the actor,
+    // the sheet state and entry eligibility before any entry or parent-sheet write. An entry that belongs
+    // to no sheet is reviewed through the same engine with the same permission and self-approval checks.
     await db.transaction(async (trx) => {
       await runTimeSheetTransition({
         knex: trx,
         tenant,
-        timeSheetId: existingEntry.time_sheet_id,
+        timeSheetId: existingEntry.time_sheet_id ?? null,
         operation,
         actor: sessionLifecycleActor(user, tenant),
         entryIds: [validatedParams.entryId],
@@ -690,7 +687,8 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
 
       if (
         validatedParams.approvalStatus === 'CHANGES_REQUESTED' &&
-        validatedParams.changeRequestComment
+        validatedParams.changeRequestComment &&
+        existingEntry.time_sheet_id // change requests hang off a sheet; a sheetless entry has none to attach to
       ) {
         await createTimeEntryChangeRequestRecord(trx, {
           tenant,

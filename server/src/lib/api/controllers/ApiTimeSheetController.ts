@@ -34,9 +34,8 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
-import { 
-  getConnection 
-} from '../../db/db';
+import { runWithTenant } from '../../db';
+import { getConnection } from '../../db/db';
 import { AuthenticatedApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import {
   canAssignUser,

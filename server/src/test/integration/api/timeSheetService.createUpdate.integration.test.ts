@@ -23,6 +23,7 @@ import { POST as rejectTimeSheetRoute } from '@/app/api/v1/time-sheets/[id]/reje
 import { GET as exportTimeSheetsRoute } from '@/app/api/v1/time-sheets/export/route';
 import { reverseTimeSheetApproval } from '@alga-psa/scheduling/actions/timeSheetActions';
 import { approveTimeSheet as approveTimeSheetAction, bulkApproveTimeSheets } from '@alga-psa/scheduling/actions/timeSheetActions';
+import { SOLE_APPROVER_SELF_APPROVAL_COMMENT } from '@alga-psa/scheduling/lib/soleTimeApprover';
 import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
 
 /**
@@ -134,6 +135,9 @@ async function seed() {
   });
   const actor = await seedUser(tenantId, 'Actor');
   const subject = await seedUser(tenantId, 'Subject');
+  // A second active internal user. Holds no grants until a test gives them approver rights (see grantRival),
+  // which is what turns the actor from the sole approver into one of several.
+  const rival = await seedUser(tenantId, 'Rival');
   const periodId = uuidv4();
   await tenantTable(tenantId, 'time_periods').insert({
     period_id: periodId,
@@ -141,7 +145,13 @@ async function seed() {
     start_date: '2026-01-05',
     end_date: '2026-01-12',
   });
-  return { tenantId, actor, subject, periodId };
+  return { tenantId, actor, subject, rival, periodId };
+}
+
+const RIVAL_APPROVER_GRANTS = ['time_sheet:approve', 'time_sheet:read_all', 'time_entry:approve'];
+/** Makes `rival` a second active approver who can approve anyone's time, so nobody else is the sole approver. */
+function grantRival(f: { rival: string }) {
+  grants.byUser.set(f.rival, new Set(RIVAL_APPROVER_GRANTS));
 }
 
 function serviceFor(tenantId: string): TimeSheetService {
@@ -733,6 +743,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect((await tenantTable(f.tenantId, 'time_entries').where({ entry_id: entryId }).first()).approval_status).toBe('SUBMITTED');
 
     grants.byUser.set(f.actor, new Set(['time_sheet:approve']));
+    grantRival(f); // a second approver exists, so the owner may not approve their own sheet
     const submittedSheetBeforeApproval = await tenantTable(f.tenantId, 'time_sheets').where({ id: sheet.id }).first();
     const submittedEntryBeforeApproval = await tenantTable(f.tenantId, 'time_entries').where({ entry_id: entryId }).first();
     const submittedCommentsBeforeApproval = await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: sheet.id }).select('*');
@@ -912,6 +923,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const unrelated = await seedUiApprovalSheet(f, 'SUBMITTED');
     actAsUiApprover(f);
     grants.byUser.set(f.actor, new Set(['time_sheet:approve']));
+    grantRival(f);
 
     const selfBefore = await tenantTable(f.tenantId, 'time_sheets').where({ id: self.sheetId }).first();
     const selfResult = await approveTimeSheetAction(self.sheetId, f.actor);
@@ -930,6 +942,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const other = await seedUiApprovalSheet(f, 'SUBMITTED');
     actAsUiApprover(f);
     grants.byUser.set(f.actor, new Set(['time_sheet:approve', 'time_sheet:read_all']));
+    grantRival(f);
     const ids = [self.sheetId, other.sheetId];
     const snapshot = async () => ({
       sheets: await tenantTable(f.tenantId, 'time_sheets').whereIn('id', ids).orderBy('id').select('*'),
@@ -996,6 +1009,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const other = await seedUiApprovalSheet(f, 'SUBMITTED');
     actAsUiApprover(f);
     grants.byUser.set(f.actor, new Set(['time_sheet:approve', 'time_sheet:read_all']));
+    grantRival(f);
     const snapshotSelf = async () => ({
       sheet: await tenantTable(f.tenantId, 'time_sheets').where({ id: self.sheetId }).first(),
       entries: await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: self.sheetId }).orderBy('entry_id').select('*'),
@@ -1403,6 +1417,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       const { sheetId, entryId } = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
       actAsUiApprover(f);
       grants.byUser.set(f.actor, new Set(APPROVER_GRANTS));
+      grantRival(f);
       const before = await snapshot(f.tenantId, sheetId);
 
       expect(await uiEntryReview(entryId, 'APPROVED')).toMatchObject({ permissionError: expect.any(String) });
@@ -1478,6 +1493,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       // Self-approval.
       const own = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
       grants.byUser.set(f.actor, new Set(['time_entry:approve', 'time_sheet:approve', 'time_sheet:read_all']));
+      grantRival(f);
       const beforeOwn = await snapshot(f.tenantId, own.sheetId);
       await expect(runWithTenant(f.tenantId, () => entries.approveTimeEntries({ entry_ids: [own.entryId] } as any, ctx)))
         .rejects.toThrow('No time entries could be approved');
@@ -1588,6 +1604,8 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const permittedSingle = await makeSubmittedSheet();
     const permittedBulk = await makeSubmittedSheet();
     grants.byUser.set(f.actor, new Set(['time_sheet:approve']));
+    // A second active approver who can approve the actor's time: the actor is not the sole approver.
+    grants.byUser.set(coApprover, new Set(['time_sheet:approve', 'time_sheet:read_all']));
     const selfApprovalIds = [single.sheetId, bulk.sheetId, permittedSingle.sheetId, permittedBulk.sheetId];
     const commentsBefore = await tenantTable(f.tenantId, 'time_sheet_comments')
       .whereIn('time_sheet_id', selfApprovalIds).orderBy('comment_id').select('*');
@@ -1619,9 +1637,8 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(await tenantTable(f.tenantId, 'time_sheet_comments').whereIn('time_sheet_id', selfApprovalIds).orderBy('comment_id').select('*'))
       .toEqual(commentsBefore);
 
-    // Self approval remains denied with or without bundle or sole-approver restrictions.
+    // With no bundle rule in force a second active approver still blocks self-approval.
     approvalBundleRules.rules = [];
-    grants.byUser.set(coApprover, new Set(['time_sheet:approve']));
     await expect(runWithTenant(f.tenantId, () => service.approveTimeSheet(permittedSingle.sheetId, { approval_notes: 'should not persist' }, ctx)))
       .rejects.toBeInstanceOf(ForbiddenError);
     const deniedBulkResult = await runWithTenant(f.tenantId, () => service.bulkApprove(
@@ -1640,23 +1657,216 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       .toEqual(permittedEntriesBefore);
     expect(await tenantTable(f.tenantId, 'time_sheet_comments').whereIn('time_sheet_id', [permittedSingle.sheetId, permittedBulk.sheetId]).orderBy('comment_id').select('*'))
       .toEqual(permittedCommentsBefore);
+    expect(await tenantTable(f.tenantId, 'time_sheets').whereIn('id', selfApprovalIds).orderBy('id').select('*')).toEqual(metadataBefore);
 
-    // Removing co-approver grants does not create a sole-approver self-approval exception.
+    // The co-approver loses approve rights: the actor is now the sole approver, so even the
+    // not_self_approver rule no longer blocks approving their own sheets, and each is audited.
     grants.byUser.delete(coApprover);
-    await expect(runWithTenant(f.tenantId, () => service.approveTimeSheet(permittedSingle.sheetId, { approval_notes: 'approved' }, ctx)))
-      .rejects.toBeInstanceOf(ForbiddenError);
+    approvalBundleRules.rules = [{ resource: 'time_entry', action: 'approve', constraintKey: 'not_self_approver' }];
+    await runWithTenant(f.tenantId, () => service.approveTimeSheet(permittedSingle.sheetId, { approval_notes: 'approved' }, ctx));
     const permittedBulkResult = await runWithTenant(f.tenantId, () => service.bulkApprove(
       { time_sheet_ids: [permittedBulk.sheetId], approval_notes: 'bulk approved' } as any, ctx
     ));
-    expect(permittedBulkResult[0]).toMatchObject({ success: false, time_sheet_id: permittedBulk.sheetId });
+    expect(permittedBulkResult[0]).toMatchObject({ success: true, time_sheet_id: permittedBulk.sheetId });
     for (const { sheetId } of [permittedSingle, permittedBulk]) {
-      expect(await tenantTable(f.tenantId, 'time_sheets').where({ id: sheetId }).first()).toMatchObject({ approval_status: 'SUBMITTED', approved_by: null, approved_at: null });
-      expect(await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: sheetId }).first()).toMatchObject({ approval_status: 'SUBMITTED' });
-      expect(await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: sheetId })).toHaveLength(1);
+      expect(await tenantTable(f.tenantId, 'time_sheets').where({ id: sheetId }).first()).toMatchObject({ approval_status: 'APPROVED', approved_by: f.actor });
+      expect(await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: sheetId }).first()).toMatchObject({ approval_status: 'APPROVED' });
+      expect((await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: sheetId }).select('comment')).map((row: any) => row.comment))
+        .toContain(SOLE_APPROVER_SELF_APPROVAL_COMMENT);
     }
-    expect(await tenantTable(f.tenantId, 'time_sheets').whereIn('id', selfApprovalIds).orderBy('id').select('*')).toEqual(metadataBefore);
-    expect(await tenantTable(f.tenantId, 'time_entries').whereIn('time_sheet_id', selfApprovalIds).orderBy('entry_id').select('*')).toEqual(entriesBefore);
-    expect(await tenantTable(f.tenantId, 'time_sheet_comments').whereIn('time_sheet_id', selfApprovalIds).orderBy('comment_id').select('*')).toEqual(commentsBefore);
+    // The sheets that were never approved stay untouched.
+    const untouched = [single.sheetId, bulk.sheetId];
+    expect(await tenantTable(f.tenantId, 'time_sheets').whereIn('id', untouched).orderBy('id').select('*'))
+      .toEqual(metadataBefore.filter((row: any) => untouched.includes(row.id)));
+  });
+
+  describe('sole-approver self-approval: one shared predicate, every approval path', () => {
+    const SELF_APPROVER_GRANTS = ['time_sheet:approve', 'time_sheet:read_all', 'time_entry:approve'];
+
+    type Fixture = Awaited<ReturnType<typeof seed>>;
+    type Outcome = { approved: boolean };
+    const refused = (result: unknown) => !!result && typeof result === 'object' && 'permissionError' in (result as object);
+
+    // Each path approves the actor's own SUBMITTED sheet (or, for the entry paths, its entry).
+    const PATHS: Array<{
+      name: string;
+      level: 'sheet' | 'entry';
+      run: (f: Fixture, target: { sheetId: string; entryId: string }) => Promise<Outcome>;
+    }> = [
+      {
+        name: 'UI single', level: 'sheet',
+        run: async (f, t) => { actAsUiApprover(f); return { approved: !refused(await approveTimeSheetAction(t.sheetId, f.actor)) }; },
+      },
+      {
+        name: 'UI bulk', level: 'sheet',
+        run: async (f, t) => {
+          actAsUiApprover(f);
+          const result = await bulkApproveTimeSheets([t.sheetId], f.actor);
+          // An approved own sheet is neither skipped nor refused.
+          return { approved: !refused(result) && !(result as any).skipped };
+        },
+      },
+      {
+        name: 'UI entry', level: 'entry',
+        run: async (f, t) => {
+          actAsUiApprover(f);
+          const { updateTimeEntryApprovalStatus } = await import('@alga-psa/scheduling/actions/timeEntryCrudActions');
+          return { approved: !refused(await updateTimeEntryApprovalStatus({ entryId: t.entryId, approvalStatus: 'APPROVED' })) };
+        },
+      },
+      {
+        name: 'REST sheet', level: 'sheet',
+        run: async (f, t) => {
+          try {
+            await runWithTenant(f.tenantId, () => serviceFor(f.tenantId).approveTimeSheet(t.sheetId, {}, contextFor(f.tenantId, f.actor)));
+            return { approved: true };
+          } catch (error) {
+            if (error instanceof ForbiddenError) return { approved: false };
+            throw error;
+          }
+        },
+      },
+      {
+        // PUT only requests the transition; the engine applies the same checks as the dedicated route.
+        name: 'REST PUT status request', level: 'sheet',
+        run: async (f, t) => {
+          try {
+            await runWithTenant(f.tenantId, () => serviceFor(f.tenantId).update(t.sheetId, { approval_status: 'APPROVED' }, contextFor(f.tenantId, f.actor)));
+            return { approved: true };
+          } catch (error) {
+            if (error instanceof ForbiddenError) return { approved: false };
+            throw error;
+          }
+        },
+      },
+      {
+        name: 'REST bulk', level: 'sheet',
+        run: async (f, t) => {
+          const [result] = await runWithTenant(f.tenantId, () => serviceFor(f.tenantId).bulkApprove(
+            { time_sheet_ids: [t.sheetId] } as any, contextFor(f.tenantId, f.actor)));
+          return { approved: result.success === true };
+        },
+      },
+      {
+        name: 'REST entry', level: 'entry',
+        run: async (f, t) => {
+          const { TimeEntryService } = await import('@/lib/api/services/TimeEntryService');
+          const entries = new TimeEntryService();
+          vi.spyOn(entries as any, 'getKnex').mockResolvedValue({ knex: db, tenant: f.tenantId });
+          try {
+            const result = await runWithTenant(f.tenantId, () => entries.approveTimeEntries({ entry_ids: [t.entryId] } as any, contextFor(f.tenantId, f.actor)));
+            return { approved: result.approved_count === 1 };
+          } catch (error) {
+            if (error instanceof Error && /No time entries could be approved/.test(error.message)) return { approved: false };
+            throw error;
+          }
+        },
+      },
+    ];
+
+    const snapshotOf = async (f: Fixture, sheetId: string) => ({
+      sheet: await tenantTable(f.tenantId, 'time_sheets').where({ id: sheetId }).first(),
+      entries: await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: sheetId }).orderBy('entry_id').select('*'),
+      comments: await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: sheetId }).orderBy('comment_id').select('*'),
+    });
+
+    describe.each(PATHS)('$name approval', ({ level, run }) => {
+      it('sole approver: allowed, and audited as self-approved', async () => {
+        const f = await seed();
+        const target = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+        grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+        // Nobody else can approve: the rival holds no approver rights.
+
+        expect(await run(f, target)).toEqual({ approved: true });
+
+        expect((await tenantTable(f.tenantId, 'time_entries').where({ entry_id: target.entryId }).first()).approval_status).toBe('APPROVED');
+        const sheet = await tenantTable(f.tenantId, 'time_sheets').where({ id: target.sheetId }).first();
+        expect(sheet.approval_status).toBe(level === 'sheet' ? 'APPROVED' : 'SUBMITTED');
+        if (level === 'sheet') expect(sheet.approved_by).toBe(f.actor);
+        const comments = (await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: target.sheetId }).select('comment', 'user_id', 'is_approver'));
+        expect(comments).toContainEqual({ comment: SOLE_APPROVER_SELF_APPROVAL_COMMENT, user_id: f.actor, is_approver: true });
+      });
+
+      it('a second active approver exists: denied and every row unchanged', async () => {
+        const f = await seed();
+        const target = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+        grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+        grantRival(f);
+        const before = await snapshotOf(f, target.sheetId);
+
+        expect(await run(f, target)).toEqual({ approved: false });
+
+        expect(await snapshotOf(f, target.sheetId)).toEqual(before);
+      });
+
+      it('the second approver is inactive: allowed again', async () => {
+        const f = await seed();
+        const target = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+        grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+        grantRival(f);
+        await tenantTable(f.tenantId, 'users').where({ user_id: f.rival }).update({ is_inactive: true });
+
+        expect(await run(f, target)).toEqual({ approved: true });
+
+        expect((await tenantTable(f.tenantId, 'time_entries').where({ entry_id: target.entryId }).first()).approval_status).toBe('APPROVED');
+      });
+    });
+
+    it('a second approver who cannot approve this subject (no read_all, not their manager) does not block the sole approver', async () => {
+      const f = await seed();
+      const target = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+      grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+      grants.byUser.set(f.rival, new Set(['time_sheet:approve']));
+
+      expect(await PATHS[0].run(f, target)).toEqual({ approved: true });
+    });
+
+    it('a client-portal user holding approve rights is not an approver and does not block the sole approver', async () => {
+      const f = await seed();
+      const target = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+      grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+      grantRival(f);
+      await tenantTable(f.tenantId, 'users').where({ user_id: f.rival }).update({ user_type: 'client' });
+
+      expect(await PATHS[0].run(f, target)).toEqual({ approved: true });
+    });
+
+    it('an entry that belongs to no sheet is approvable through the same checks (REST and UI), with the entry locked', async () => {
+      const { TimeEntryService } = await import('@/lib/api/services/TimeEntryService');
+      const f = await seed();
+      const entries = new TimeEntryService();
+      vi.spyOn(entries as any, 'getKnex').mockResolvedValue({ knex: db, tenant: f.tenantId });
+      const sheetless = async (owner: string) => {
+        const entryId = uuidv4();
+        await tenantTable(f.tenantId, 'time_entries').insert({
+          tenant: f.tenantId, entry_id: entryId, user_id: owner, time_sheet_id: null,
+          start_time: new Date('2026-03-03T10:00:00Z'), end_time: new Date('2026-03-03T11:00:00Z'),
+          work_date: '2026-03-03', work_timezone: 'UTC', approval_status: 'SUBMITTED',
+          billable_duration: 60, created_at: db.fn.now(), updated_at: db.fn.now(),
+        });
+        return entryId;
+      };
+      const status = async (entryId: string) => (await tenantTable(f.tenantId, 'time_entries').where({ entry_id: entryId }).first()).approval_status;
+      const approve = (entryId: string) => runWithTenant(f.tenantId, () => entries.approveTimeEntries({ entry_ids: [entryId] } as any, contextFor(f.tenantId, f.actor)));
+
+      // Another user's entry: permission and delegation are still checked.
+      const theirs = await sheetless(f.subject);
+      grants.byUser.set(f.actor, new Set(['time_entry:approve']));
+      await expect(approve(theirs)).rejects.toThrow('No time entries could be approved');
+      expect(await status(theirs)).toBe('SUBMITTED');
+      grants.byUser.set(f.actor, new Set(SELF_APPROVER_GRANTS));
+      expect(await approve(theirs)).toMatchObject({ approved_count: 1 });
+      expect(await status(theirs)).toBe('APPROVED');
+
+      // Own entry: self-approval follows the sole-approver rule.
+      const own = await sheetless(f.actor);
+      grantRival(f);
+      await expect(approve(own)).rejects.toThrow('No time entries could be approved');
+      expect(await status(own)).toBe('SUBMITTED');
+      grants.byUser.delete(f.rival);
+      expect(await approve(own)).toMatchObject({ approved_count: 1 });
+      expect(await status(own)).toBe('APPROVED');
+    });
   });
 
   it('creating a sheet for yourself by explicit user_id needs no delegation rights', async () => {
@@ -2127,6 +2337,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     });
     configureRouteBoundary(f.tenantId, f.actor);
     grants.byUser.set(f.actor, new Set(['time_sheet:approve']));
+    grantRival(f); // not the sole approver, so the not_self_approver rule applies
     approvalBundleRules.rules = [{ resource: 'time_entry', action: 'approve', constraintKey: 'not_self_approver' }];
     const sheetBefore = await tenantTable(f.tenantId, 'time_sheets').where({ id: sheetId }).first();
     const entryBefore = await tenantTable(f.tenantId, 'time_entries').where({ entry_id: entryId }).first();

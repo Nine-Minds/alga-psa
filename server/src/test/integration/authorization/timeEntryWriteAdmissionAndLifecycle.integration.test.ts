@@ -821,6 +821,13 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     expect(created?.entry_id).toBeTruthy();
     expect((await db('time_entries').where({ tenant, entry_id: created.entry_id }).first()).approval_status).toBe('DRAFT');
 
+    // A new entry may carry DRAFT (what every new entry is): accepted and ignored, never a way to pick a status
+    const draftCreate: any = await saveTimeEntry(entryFor({
+      notes: 'draft create', approval_status: 'DRAFT', start_time: '2026-01-09T11:00:00Z', end_time: '2026-01-09T11:30:00Z', billable_duration: 30,
+    }) as any);
+    expect(draftCreate?.entry_id).toBeTruthy();
+    expect((await db('time_entries').where({ tenant, entry_id: draftCreate.entry_id }).first()).approval_status).toBe('DRAFT');
+
     // 2) Edit with a spoofed approval_status is rejected and leaves the stored 'CHANGES_REQUESTED' status and notes alone
     await db('time_entries').where({ tenant, entry_id: created.entry_id }).update({ approval_status: 'CHANGES_REQUESTED' });
     const spoofedEdit: any = await saveTimeEntry(entryFor({ entry_id: created.entry_id, notes: 'spoofed edit', approval_status: 'APPROVED' }) as any);
@@ -835,6 +842,13 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     const afterEdit = await db('time_entries').where({ tenant, entry_id: created.entry_id }).first();
     expect(afterEdit.approval_status).toBe('CHANGES_REQUESTED');
     expect(afterEdit.notes).toBe('plain edit');
+
+    // ...and re-sending the entry's own current status is accepted and ignored
+    const sameStatusEdit: any = await saveTimeEntry(entryFor({ entry_id: created.entry_id, notes: 'same-status edit', approval_status: 'CHANGES_REQUESTED' }) as any);
+    expect(sameStatusEdit?.entry_id).toBe(created.entry_id);
+    const afterSameStatus = await db('time_entries').where({ tenant, entry_id: created.entry_id }).first();
+    expect(afterSameStatus.approval_status).toBe('CHANGES_REQUESTED');
+    expect(afterSameStatus.notes).toBe('same-status edit');
 
     // 3) Quick Invoice eligibility does NOT select unapproved entry; after dedicated approval it DOES
     ref.currentUser = userObj(ids.admin);

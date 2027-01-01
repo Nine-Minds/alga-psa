@@ -219,7 +219,7 @@ const PERMISSION_DENIED: Record<TimeSheetLifecycleOperation, string> = {
 };
 
 export interface TimeSheetTransitionResult {
-  timeSheetId: string;
+  timeSheetId: string | null;
   employeeId: string;
   previousStatus: TimeSheetLifecycleStatus;
   sheet: SheetRow;
@@ -231,14 +231,18 @@ export async function runTimeSheetTransition(input: {
   /** A connection or an enclosing transaction; an enclosing transaction is reused. */
   knex: Knex | Knex.Transaction;
   tenant: string;
-  timeSheetId: string;
+  /**
+   * The sheet to transition. `null` reviews entries that belong to no sheet (entry operations only): there is
+   * no sheet to lock, move or annotate, so the entries themselves are locked, authorized and moved.
+   */
+  timeSheetId: string | null;
   operation: TimeSheetLifecycleOperation;
   actor: TimeSheetLifecycleActor;
   /** History comment written with the transition. */
   comment?: string;
   /** Reversal reason (reverse only). */
   reason?: string;
-  /** Entries under review (entry operations only). */
+  /** Entries under review (entry operations only; required when `timeSheetId` is null). */
   entryIds?: string[];
   /**
    * Entry operations: authorize each targeted entry (its work item, bundle rules) after the sheet
@@ -263,9 +267,15 @@ export async function runTimeSheetTransition(input: {
   await withTransaction(knex as Knex, async (trx) => {
     const scopedDb = tenantDb(trx, tenant);
     // Lock order shared with entry writes and invoicing: sheet first, then entries.
-    const sheet = await scopedDb.table('time_sheets').where({ id: timeSheetId }).forUpdate().first();
-    if (!sheet) throw new TimeSheetTransitionError('not_found', 'Time sheet not found', operation);
-    const entries = () => scopedDb.table('time_entries').where({ time_sheet_id: timeSheetId });
+    const sheetless = timeSheetId === null;
+    if (sheetless && (rule.entries === 'all' || !input.entryIds?.length)) {
+      throw new TimeSheetTransitionError('not_found', 'Time entry not found', operation);
+    }
+    const sheetRow = sheetless ? null : await scopedDb.table('time_sheets').where({ id: timeSheetId }).forUpdate().first();
+    if (!sheetless && !sheetRow) throw new TimeSheetTransitionError('not_found', 'Time sheet not found', operation);
+    const entries = () => (sheetless
+      ? scopedDb.table('time_entries').whereNull('time_sheet_id').whereIn('entry_id', input.entryIds!)
+      : scopedDb.table('time_entries').where({ time_sheet_id: timeSheetId }));
     const lockedEntries: Array<{
       entry_id: string;
       user_id: string;
@@ -277,6 +287,12 @@ export async function runTimeSheetTransition(input: {
     }> = await entries().forUpdate().select(
       'entry_id', 'user_id', 'approval_status', 'invoiced', 'billing_mode', 'work_item_type', 'work_item_id',
     );
+
+    // A sheetless review has no sheet row: the entries' owner and state stand in for the sheet's.
+    if (sheetless && lockedEntries.length === 0) {
+      throw new TimeSheetTransitionError('not_found', 'Time entry not found', operation);
+    }
+    const sheet: SheetRow = sheetRow ?? { user_id: lockedEntries[0].user_id, approval_status: lockedEntries[0].approval_status };
 
     // The approver is the caller, so naming a non-human principal discloses nothing; it is refused
     // with its own typed error ahead of the permission and subject checks.
@@ -293,8 +309,8 @@ export async function runTimeSheetTransition(input: {
     await actor.assertSubject(rule.subject, sheet.user_id, trx, { allowSelfApproval });
 
     const current = sheet.approval_status as TimeSheetLifecycleStatus;
-    if (!rule.from.includes(current)) {
-      throw new TimeSheetTransitionError('wrong_state', rule.wrongStateMessage(timeSheetId, current), operation, current);
+    if (!sheetless && !rule.from.includes(current)) {
+      throw new TimeSheetTransitionError('wrong_state', rule.wrongStateMessage(timeSheetId ?? '', current), operation, current);
     }
 
     if (lockedEntries.some((entry) => entry.user_id !== sheet.user_id)) {
@@ -352,7 +368,7 @@ export async function runTimeSheetTransition(input: {
       ? { ...basePatch, [rule.viaPrincipalColumn]: actor.viaPrincipalUserId }
       : basePatch;
     let updatedSheet: SheetRow = sheet;
-    if (patch) {
+    if (patch && !sheetless) {
       [updatedSheet] = await scopedDb.table('time_sheets').where({ id: timeSheetId }).update(patch).returning('*');
     }
     if (targetIds.length) {
@@ -367,7 +383,7 @@ export async function runTimeSheetTransition(input: {
           : {}),
       });
     }
-    if (input.note) {
+    if (input.note && !sheetless) {
       await scopedDb.table('time_sheet_notes').insert({
         tenant,
         time_sheet_id: timeSheetId,
@@ -379,7 +395,7 @@ export async function runTimeSheetTransition(input: {
       });
     }
     const history = rule.requiredHistory?.({ sheet, actorId: actor.userId, now, reason }) ?? comment;
-    if (history) {
+    if (history && !sheetless) {
       await scopedDb.table('time_sheet_comments').insert({
         comment_id: uuidv4(),
         time_sheet_id: timeSheetId,
@@ -391,7 +407,8 @@ export async function runTimeSheetTransition(input: {
       });
     }
 
-    if (allowSelfApproval) {
+    // A sheetless entry has no sheet history to annotate; its approval is attributed by updated_by (the approver).
+    if (allowSelfApproval && !sheetless) {
       await scopedDb.table('time_sheet_comments').insert({
         comment_id: uuidv4(),
         time_sheet_id: timeSheetId,
@@ -436,8 +453,8 @@ export async function approveSubmittedTimeSheet(input: {
   actor: TimeSheetLifecycleActor;
   comment?: string;
 }): Promise<TimeSheetApprovalResult> {
-  const { timeSheetId, employeeId, entryCount, totalHours } = await runTimeSheetTransition({ ...input, operation: 'approve' });
-  return { timeSheetId, employeeId, entryCount, totalHours };
+  const { employeeId, entryCount, totalHours } = await runTimeSheetTransition({ ...input, operation: 'approve' });
+  return { timeSheetId: input.timeSheetId, employeeId, entryCount, totalHours };
 }
 
 /** Reopen an approved, uninvoiced sheet through the lifecycle engine. */

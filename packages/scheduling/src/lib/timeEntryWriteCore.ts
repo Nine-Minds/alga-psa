@@ -46,6 +46,7 @@ import { assertCanActOnBehalf } from '../actions/timeEntryDelegationAuth';
 import { markTimeEntryChangeRequestsHandled } from '../actions/timeEntryChangeRequestActions';
 import type { SaveTimeEntryParams } from '../actions/timeEntrySchemas';
 import { operationalTimeEntryFields, type CoManagedTimeEntryMode } from './timeEntryMode';
+import { assertAdmissibleSubmittedApprovalStatus } from './timeEntryApprovalStatusInput';
 
 export { assertTimeEntryCreateInScope };
 
@@ -95,6 +96,11 @@ export interface PersistTimeEntryInput {
   viaPrincipalUserId?: string | null;
   /** Already validated with saveTimeEntryParamsSchema. */
   entry: SaveTimeEntryParams;
+  /**
+   * The `approval_status` the caller sent with the save, if any (validation strips it from `entry`). Accepted only
+   * when it changes nothing (see timeEntryApprovalStatusInput) and never written.
+   */
+  submittedApprovalStatus?: unknown;
   /**
    * Contract-line linkage the caller already decided (the REST time-entry API
    * validates an explicit line, preserves a still-eligible one on update and
@@ -274,9 +280,8 @@ export async function persistTimeEntry(
   trx: Knex.Transaction,
   input: PersistTimeEntryInput,
 ): Promise<PersistedTimeEntry> {
-  if (Object.prototype.hasOwnProperty.call(input.entry, 'approval_status')) {
-    throw new Error('Validation failed: approval_status is managed by the time-sheet lifecycle');
-  }
+  // Status is checked against the locked stored row below; it is never written from save input.
+  const submittedApprovalStatus = input.submittedApprovalStatus ?? (input.entry as { approval_status?: unknown }).approval_status;
   const { tenant, actor } = input;
   if (!actor?.user_id) {
     throw new Error('Permission denied: Explicit actor authorization context is required to persist a time entry');
@@ -312,12 +317,14 @@ export async function persistTimeEntry(
   if (validatedTimeEntry.entry_id) {
     const existing = await tenantScopedDb.table('time_entries')
       .where({ entry_id: validatedTimeEntry.entry_id })
-      .select('user_id', 'time_sheet_id', 'work_item_type', 'work_item_id', ...(isOperational ? ['billing_mode'] : []))
+      .select('user_id', 'time_sheet_id', 'work_item_type', 'work_item_id', 'approval_status', ...(isOperational ? ['billing_mode'] : []))
       .first();
 
     if (!existing) {
       throw new Error(`Original time entry with ID ${validatedTimeEntry.entry_id} not found for update.`);
     }
+    // Refuse a forged status before any other work; re-checked below against the locked row.
+    assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, existing.approval_status);
 
     originalEntryParentId = existing.time_sheet_id;
 
@@ -330,6 +337,7 @@ export async function persistTimeEntry(
     timeEntryUserId = existing.user_id;
   }
 
+  if (!validatedTimeEntry.entry_id) assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, null);
   await assertCanActOnBehalf(actor, tenant, timeEntryUserId, trx);
 
   // Human-work guard (new entries only; an existing entry's owner never changes here).
@@ -582,6 +590,7 @@ export async function persistTimeEntry(
   if (originalEntry?.time_sheet_id && !lockedSheetStatuses.has(originalEntry.time_sheet_id)) {
     throw new Error('Validation failed: Time entry sheet changed during save; retry the operation.');
   }
+  assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, originalEntry?.approval_status);
   if (originalEntry?.invoiced) {
     throw new Error('This time entry has already been invoiced and cannot be modified.');
   }
