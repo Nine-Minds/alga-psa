@@ -125,7 +125,9 @@ For test 5, hold a lock that blocks the `user_roles` insert, so acceptance pause
 
 Tests check database rows as well as return values. Also run the existing seat lock, seat acceptance, co-managed provisioning and `packages/users` suites. Citus is not available in this workspace, so Citus behaviour rests on matching existing query patterns.
 
-## 8. Open decisions
+## 8. Decisions
 
-1. **Role changed during acceptance.** Recommend succeeding with the current role. The alternative is to refuse and ask the invitee to reload.
-2. **The two resend fixes.** Recommend including them. Without the first, an administrator can be told a downgrade worked when it did not.
+1. **Role changed during acceptance.** If the role changes while the person signs up, the sign-up goes through with the new role.
+2. **The two resend fixes.** Both stay in this change.
+
+No Citus concurrency run is required. The limit remains: concurrent behaviour on Citus is untested.
