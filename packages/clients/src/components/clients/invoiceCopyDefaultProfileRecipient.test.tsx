@@ -34,6 +34,9 @@ vi.mock('../../actions/clientBillingProfileActions', () => ({
 }));
 vi.mock('../../actions/invoiceCopyRecipientActions', () => actions);
 vi.mock('../../lib/billingHelpers', () => ({
+  getClientBillingWritePermissions: vi.fn(async () => ({
+    canUpdateBilling: true, canCreateCycle: false, canUpdateClient: false, canCreateTaxRate: false,
+  })),
   getTaxRatesAsync: vi.fn(async () => []),
   setClientTemplateAsync: vi.fn(),
   getInvoiceTemplatesAsync: vi.fn(async () => []),
