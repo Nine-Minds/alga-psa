@@ -6,14 +6,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'react-hot-toast';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
 
 vi.mock('react-hot-toast', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    custom: vi.fn(),
   },
 }));
+
+// Permission errors go to a custom toast; render its body to read the message.
+const renderedToast = () => {
+  const renderToast = vi.mocked(toast.custom).mock.calls[0][0] as (t: { visible: boolean }) => React.ReactElement;
+  return render(renderToast({ visible: true })).container.textContent;
+};
 
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -436,5 +444,38 @@ describe('ClientBillingSchedule', () => {
     expect(text.toLowerCase()).not.toContain('monthly');
     expect(text).toContain('300,00');
     expect(text).not.toContain('300.00');
+  });
+
+  it('shows a returned permission error from save without reporting success', async () => {
+    mockUpdateClientBillingSchedule.mockResolvedValueOnce({
+      permissionError: 'Permission denied: billing update required',
+    } as never);
+    render(<ClientBillingSchedule clientId="client-1" />);
+    await openEditDialog();
+
+    fireEvent.click(screen.getByText('Review changes'));
+    await waitFor(() => expect(screen.getByText('Confirm & save')).toBeTruthy());
+    fireEvent.click(screen.getByText('Confirm & save'));
+
+    await waitFor(() => expect(toast.custom).toHaveBeenCalledTimes(1));
+    expect(renderedToast()).toContain('Permission denied: billing update required');
+    expect(toast.success).not.toHaveBeenCalled();
+    // The dialog stays open on the change that was not saved.
+    expect(screen.getByText('Confirm & save')).toBeTruthy();
+  });
+
+  it('shows a returned permission error from create next cycle', async () => {
+    mockCreateNextBillingCycle.mockResolvedValueOnce({
+      permissionError: 'Permission denied: billing create required',
+    } as never);
+    render(<ClientBillingSchedule clientId="client-1" />);
+    await waitFor(() => expect(screen.getByText('Edit schedule')).toBeTruthy());
+
+    fireEvent.click(screen.getByText('Create next cycle'));
+
+    await waitFor(() => expect(toast.custom).toHaveBeenCalledTimes(1));
+    expect(renderedToast()).toContain('Permission denied: billing create required');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

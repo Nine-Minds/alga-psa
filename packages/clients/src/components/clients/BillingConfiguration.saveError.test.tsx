@@ -62,6 +62,7 @@ vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null })
 
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import BillingConfiguration from './BillingConfiguration';
+import { setClientTemplateAsync } from '../../lib/billingHelpers';
 
 const CONFLICT_MESSAGE =
   'Cannot update the system-managed default contract currency from USD to AUD because non-voided invoices reference it.';
@@ -171,6 +172,37 @@ describe('BillingConfiguration save error surfacing', () => {
     expect(toastErrorMock).toHaveBeenCalledTimes(1);
     expect(toastErrorMock).toHaveBeenCalledWith(FALLBACK_MESSAGE);
     expect(toastCustomMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a permission error returned by the template save, without reporting success', async () => {
+    const message = 'Permission denied: billing update required';
+    vi.mocked(setClientTemplateAsync).mockResolvedValueOnce(permissionError(message));
+
+    render(
+      // No saved template differs from the form's empty choice, so the save writes it.
+      <BillingConfiguration
+        client={{ client_id: 'client-1', client_name: 'Legacy USD Co', default_currency_code: 'USD' } as never}
+        onSave={vi.fn()}
+      />
+    );
+
+    const saveButton = await waitFor(() => {
+      const btn = document.getElementById('save-billing-config-btn');
+      expect(btn).not.toBeNull();
+      return btn as HTMLButtonElement;
+    });
+
+    await userEvent.click(saveButton);
+
+    await waitFor(() => {
+      const dialog = document.getElementById('billing-config-error-dialog');
+      expect(dialog).not.toBeNull();
+      expect(within(dialog as HTMLElement).getByText(message)).toBeInTheDocument();
+    });
+
+    expect(setClientTemplateAsync).toHaveBeenCalledWith('client-1', null);
+    expect(toastCustomMock).toHaveBeenCalledTimes(1);
     expect(toastSuccessMock).not.toHaveBeenCalled();
   });
 });

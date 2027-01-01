@@ -257,7 +257,10 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             });
 
             if (invoice_template_id !== client.invoice_template_id) {
-                await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+                const templateResult = await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+                if (isReturnedActionError(templateResult)) {
+                    throw templateResult;
+                }
             }
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
