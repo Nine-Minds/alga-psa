@@ -81190,7 +81190,7 @@
       },
       "delete": {
         "summary": "Delete invoice",
-        "description": "Deletes one invoice using ApiBaseController.delete().",
+        "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
         "tags": [
           "Invoices"
         ],
@@ -81258,6 +81258,16 @@
           },
           "404": {
             "description": "Invoice not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion blocked because the invoice is exported, an export is in progress, or another invoice rule prevents deletion. The response includes the refusal message.",
             "content": {
               "application/json": {
                 "schema": {

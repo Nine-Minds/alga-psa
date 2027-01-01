@@ -132,6 +132,7 @@ export type InvoiceFinalizationBlockCode =
   | 'no_tenant'
   | 'not_found'
   | 'already_finalized'
+  | 'cancelled'
   | 'pending_external_tax'
   | 'tax_provider_not_current';
 
@@ -160,6 +161,10 @@ export async function validateInvoiceFinalizationInternal(
 
   if (!invoice) {
     return { canFinalize: false, code: 'not_found', error: 'Invoice not found' };
+  }
+
+  if (invoice.status === 'cancelled') {
+    return { canFinalize: false, code: 'cancelled', error: 'Cancelled invoices cannot be finalized' };
   }
 
   if (invoice.status === 'finalized' || invoice.status === 'paid') {

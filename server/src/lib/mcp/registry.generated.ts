@@ -29923,7 +29923,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Delete invoice",
     "summary": "Delete invoice",
-    "description": "Deletes one invoice using ApiBaseController.delete().",
+    "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
     "tags": [
       "Invoices"
     ],
