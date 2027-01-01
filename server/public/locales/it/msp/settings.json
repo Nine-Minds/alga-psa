@@ -5855,7 +5855,7 @@
       "endsAt": "Fine",
       "endsAtPlaceholder": "Nessuna data di fine",
       "dismissible": "I clienti possono chiudere questo avviso",
-      "dismissibleHelp": "La chiusura lo nasconde per quell'utente finché l'avviso non viene modificato.",
+      "dismissibleHelp": "La chiusura lo nasconde per quell'utente finché non cambiano il messaggio, il link o i destinatari.",
       "dismissibleCriticalHelp": "Gli avvisi critici non possono essere chiusi."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Scegli i tag dei clienti",
       "tagsSearch": "Cerca tag...",
       "tagsLoadError": "Impossibile caricare i tag dei clienti.",
-      "reach": "Raggiunge {{total}} clienti: {{names}}",
+      "reach": "Raggiunge: {{names}}",
       "reachMore": "Raggiunge {{total}} clienti: {{names}} e altri {{more}}",
       "reachNone": "Nessun cliente corrisponde ancora."
     },

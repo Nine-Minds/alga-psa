@@ -192,9 +192,8 @@ export function ClientPortalNoticeAudienceSelector({
                   defaultValue: 'Reaches {{total}} clients: {{names}} and {{more}} more',
                 })
               : t('clientPortalNotices.audience.reach', {
-                  total: reach.length,
                   names: reach.join(', '),
-                  defaultValue: 'Reaches {{total}} clients: {{names}}',
+                  defaultValue: 'Reaches: {{names}}',
                 })}
         </p>
       )}

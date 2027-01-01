@@ -5855,7 +5855,7 @@
       "endsAt": "Eindig",
       "endsAtPlaceholder": "Geen einddatum",
       "dismissible": "Kliënte kan hierdie kennisgewing toemaak",
-      "dismissibleHelp": "Toemaak versteek dit vir daardie gebruiker totdat die kennisgewing gewysig word.",
+      "dismissibleHelp": "Toemaak versteek dit vir daardie gebruiker totdat die boodskap, skakel of gehoor verander.",
       "dismissibleCriticalHelp": "Kritiese kennisgewings kan nie toegemaak word nie."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Kies kliëntetikette",
       "tagsSearch": "Soek etikette...",
       "tagsLoadError": "Kon nie kliëntetikette laai nie.",
-      "reach": "Bereik {{total}} kliënte: {{names}}",
+      "reach": "Bereik: {{names}}",
       "reachMore": "Bereik {{total}} kliënte: {{names}} en {{more}} meer",
       "reachNone": "Nog geen kliënte stem ooreen nie."
     },

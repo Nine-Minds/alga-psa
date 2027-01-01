@@ -5855,7 +5855,7 @@
       "endsAt": "Ends",
       "endsAtPlaceholder": "No end date",
       "dismissible": "Clients can dismiss this notice",
-      "dismissibleHelp": "Dismissing hides it for that user until the notice is edited.",
+      "dismissibleHelp": "Dismissing hides it for that user until its message, link or audience changes.",
       "dismissibleCriticalHelp": "Critical notices cannot be dismissed."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Choose client tags",
       "tagsSearch": "Search tags...",
       "tagsLoadError": "Could not load client tags.",
-      "reach": "Reaches {{total}} clients: {{names}}",
+      "reach": "Reaches: {{names}}",
       "reachMore": "Reaches {{total}} clients: {{names}} and {{more}} more",
       "reachNone": "No clients match yet."
     },

@@ -5885,7 +5885,7 @@
       "endsAt": "Koniec",
       "endsAtPlaceholder": "Bez daty zakończenia",
       "dismissible": "Klienci mogą zamknąć ten komunikat",
-      "dismissibleHelp": "Zamknięcie ukrywa go dla danego użytkownika do czasu edycji komunikatu.",
+      "dismissibleHelp": "Zamknięcie ukrywa go dla danego użytkownika do czasu zmiany treści, linku lub odbiorców.",
       "dismissibleCriticalHelp": "Komunikatów krytycznych nie można zamknąć."
     },
     "content": {
@@ -5908,7 +5908,7 @@
       "tagsPlaceholder": "Wybierz tagi klientów",
       "tagsSearch": "Szukaj tagów...",
       "tagsLoadError": "Nie udało się załadować tagów klientów.",
-      "reach": "Obejmuje klientów: {{total}} ({{names}})",
+      "reach": "Obejmuje: {{names}}",
       "reachMore": "Obejmuje klientów: {{total}} ({{names}} i {{more}} więcej)",
       "reachNone": "Żaden klient jeszcze nie pasuje."
     },

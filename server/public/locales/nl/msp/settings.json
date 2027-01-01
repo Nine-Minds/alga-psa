@@ -5855,7 +5855,7 @@
       "endsAt": "Eindigt",
       "endsAtPlaceholder": "Geen einddatum",
       "dismissible": "Klanten kunnen deze mededeling sluiten",
-      "dismissibleHelp": "Sluiten verbergt de mededeling voor die gebruiker totdat de mededeling wordt bewerkt.",
+      "dismissibleHelp": "Sluiten verbergt de mededeling voor die gebruiker totdat het bericht, de link of de doelgroep verandert.",
       "dismissibleCriticalHelp": "Kritieke mededelingen kunnen niet worden gesloten."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Klanttags kiezen",
       "tagsSearch": "Tags zoeken...",
       "tagsLoadError": "Klanttags konden niet worden geladen.",
-      "reach": "Bereikt {{total}} klanten: {{names}}",
+      "reach": "Bereikt: {{names}}",
       "reachMore": "Bereikt {{total}} klanten: {{names}} en {{more}} meer",
       "reachNone": "Er komen nog geen klanten overeen."
     },

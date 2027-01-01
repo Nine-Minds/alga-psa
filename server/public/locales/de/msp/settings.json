@@ -5855,7 +5855,7 @@
       "endsAt": "Ende",
       "endsAtPlaceholder": "Kein Enddatum",
       "dismissible": "Kunden können diesen Hinweis schließen",
-      "dismissibleHelp": "Durch das Schließen wird er für diesen Benutzer ausgeblendet, bis der Hinweis bearbeitet wird.",
+      "dismissibleHelp": "Durch das Schließen wird er für diesen Benutzer ausgeblendet, bis sich Nachricht, Link oder Zielgruppe ändern.",
       "dismissibleCriticalHelp": "Kritische Hinweise können nicht geschlossen werden."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Kunden-Tags auswählen",
       "tagsSearch": "Tags suchen...",
       "tagsLoadError": "Kunden-Tags konnten nicht geladen werden.",
-      "reach": "Erreicht {{total}} Kunden: {{names}}",
+      "reach": "Erreicht: {{names}}",
       "reachMore": "Erreicht {{total}} Kunden: {{names}} und {{more}} weitere",
       "reachNone": "Noch keine passenden Kunden."
     },

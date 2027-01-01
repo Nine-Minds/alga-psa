@@ -5855,7 +5855,7 @@
       "endsAt": "Slutar",
       "endsAtPlaceholder": "Inget slutdatum",
       "dismissible": "Kunder kan avfärda det här meddelandet",
-      "dismissibleHelp": "När det avfärdas döljs det för den användaren tills meddelandet redigeras.",
+      "dismissibleHelp": "När det avfärdas döljs det för den användaren tills meddelandet, länken eller målgruppen ändras.",
       "dismissibleCriticalHelp": "Kritiska meddelanden kan inte avfärdas."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Välj kundtaggar",
       "tagsSearch": "Sök taggar...",
       "tagsLoadError": "Det gick inte att läsa in kundtaggar.",
-      "reach": "Når {{total}} kunder: {{names}}",
+      "reach": "Når: {{names}}",
       "reachMore": "Når {{total}} kunder: {{names}} och {{more}} till",
       "reachNone": "Inga kunder matchar ännu."
     },

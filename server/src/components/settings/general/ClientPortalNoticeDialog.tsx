@@ -314,7 +314,7 @@ export function ClientPortalNoticeDialog({ isOpen, noticeId, onClose, onSaved }:
                         defaultValue: 'Critical notices cannot be dismissed.',
                       })
                     : t('clientPortalNotices.fields.dismissibleHelp', {
-                        defaultValue: 'Dismissing hides it for that user until the notice is edited.',
+                        defaultValue: 'Dismissing hides it for that user until its message, link or audience changes.',
                       })}
                 </p>
               </div>

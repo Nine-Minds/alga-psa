@@ -5855,7 +5855,7 @@
       "endsAt": "Fin",
       "endsAtPlaceholder": "Sans date de fin",
       "dismissible": "Les clients peuvent fermer cet avis",
-      "dismissibleHelp": "La fermeture le masque pour cet utilisateur jusqu'à ce que l'avis soit modifié.",
+      "dismissibleHelp": "La fermeture le masque pour cet utilisateur jusqu'à ce que son message, son lien ou ses destinataires changent.",
       "dismissibleCriticalHelp": "Les avis critiques ne peuvent pas être fermés."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Choisir des étiquettes de client",
       "tagsSearch": "Rechercher des étiquettes...",
       "tagsLoadError": "Impossible de charger les étiquettes de client.",
-      "reach": "Touche {{total}} clients : {{names}}",
+      "reach": "Touche : {{names}}",
       "reachMore": "Touche {{total}} clients : {{names}} et {{more}} de plus",
       "reachNone": "Aucun client ne correspond pour l'instant."
     },

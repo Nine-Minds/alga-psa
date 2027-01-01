@@ -80,7 +80,10 @@ export function applyNoticeVisibility<T extends Knex.QueryBuilder>(
   return query;
 }
 
-/** Live, audience-matched notices this user has not dismissed: one query, severity then newest first. */
+/**
+ * Live, audience-matched notices this user has not dismissed (a dismissal only counts while the
+ * notice is dismissible): one query, severity then newest first.
+ */
 export async function listPortalNotices(
   conn: Conn,
   tenant: string,
@@ -93,13 +96,21 @@ export async function listPortalNotices(
     `${N}.notice_id`, `${N}.severity`, `${N}.content`, `${N}.link_url`, `${N}.dismissible`, `${N}.created_at`,
   );
   applyNoticeVisibility(conn, tenant, query, clientId, now);
-  query.whereNotExists(
-    db.subquery(`${DISMISSALS_TABLE} as d`)
-      .select(conn.raw('1'))
-      .whereRaw(`d.notice_id = ${N}.notice_id`)
-      .whereRaw(`d.tenant = ${N}.tenant`)
-      .where('d.user_id', userId),
-  );
+  // A dismissal hides a notice only while it is dismissible (the SQL form of
+  // isNoticeDismissible). A notice dismissed earlier and since made critical or
+  // non-dismissible comes back: severity- and flag-only edits keep dismissal rows.
+  query.where((visible) => {
+    visible
+      .where(`${N}.severity`, 'critical')
+      .orWhere(`${N}.dismissible`, false)
+      .orWhereNotExists(
+        db.subquery(`${DISMISSALS_TABLE} as d`)
+          .select(conn.raw('1'))
+          .whereRaw(`d.notice_id = ${N}.notice_id`)
+          .whereRaw(`d.tenant = ${N}.tenant`)
+          .where('d.user_id', userId),
+      );
+  });
   query
     .orderByRaw(`CASE ${N}.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END`)
     .orderBy(`${N}.created_at`, 'desc')

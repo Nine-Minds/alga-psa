@@ -241,6 +241,32 @@ describeDb('client portal notice delivery (DB-backed)', () => {
     expect(await ids(user1)).toEqual([id]);
   });
 
+  it('T005: a dismissal stops hiding a notice once it is escalated to critical or made non-dismissible', async () => {
+    await reset();
+    const escalated = await create({ severity: 'warning' });
+    const locked = await create({ severity: 'info' });
+    as(user1);
+    expect(await actions.dismissClientPortalNotice(escalated)).toEqual({ success: true });
+    expect(await actions.dismissClientPortalNotice(locked)).toEqual({ success: true });
+    expect(await ids(user1)).toEqual([]);
+
+    // Severity- and flag-only edits keep the dismissal rows (content is unchanged)...
+    as(admin);
+    const toCritical: any = await actions.updateClientPortalNotice(escalated, {
+      severity: 'critical', content: { default: { message: 'm' } }, dismissible: false, audience_type: 'all',
+    } as any);
+    const toFixed: any = await actions.updateClientPortalNotice(locked, {
+      severity: 'info', content: { default: { message: 'm' } }, dismissible: false, audience_type: 'all',
+    } as any);
+    expect(toCritical.success && toFixed.success).toBe(true);
+    expect(await db(DISMISSALS).where({ tenant, user_id: user1.user_id })).toHaveLength(2);
+
+    // ...but neither notice can be dismissed any more, so both are shown again, critical first.
+    const list: any = await (as(user1), actions.getActiveClientPortalNotices());
+    expect(list.map((n: any) => n.notice_id)).toEqual([escalated, locked]);
+    expect(list.every((n: any) => n.dismissible === false)).toBe(true);
+  });
+
   it('T006: critical and non-dismissible are refused; invisible notices are refused; nothing written', async () => {
     await reset();
     const critical = await create({ severity: 'critical', dismissible: false });

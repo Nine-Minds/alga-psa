@@ -5855,7 +5855,7 @@
       "endsAt": "Fin",
       "endsAtPlaceholder": "Sin fecha de fin",
       "dismissible": "Los clientes pueden descartar este aviso",
-      "dismissibleHelp": "Al descartarlo se oculta para ese usuario hasta que se edite el aviso.",
+      "dismissibleHelp": "Al descartarlo se oculta para ese usuario hasta que cambien su mensaje, su enlace o sus destinatarios.",
       "dismissibleCriticalHelp": "Los avisos críticos no se pueden descartar."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Elegir etiquetas de cliente",
       "tagsSearch": "Buscar etiquetas...",
       "tagsLoadError": "No se pudieron cargar las etiquetas de cliente.",
-      "reach": "Llega a {{total}} clientes: {{names}}",
+      "reach": "Llega a: {{names}}",
       "reachMore": "Llega a {{total}} clientes: {{names}} y {{more}} más",
       "reachNone": "Todavía no coincide ningún cliente."
     },

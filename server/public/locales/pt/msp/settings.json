@@ -5855,7 +5855,7 @@
       "endsAt": "Fim",
       "endsAtPlaceholder": "Sem data de fim",
       "dismissible": "Os clientes podem dispensar este aviso",
-      "dismissibleHelp": "Ao dispensar, o aviso fica oculto para esse usuário até ser editado.",
+      "dismissibleHelp": "Ao dispensar, o aviso fica oculto para esse usuário até que a mensagem, o link ou o público mudem.",
       "dismissibleCriticalHelp": "Os avisos críticos não podem ser dispensados."
     },
     "content": {
@@ -5878,7 +5878,7 @@
       "tagsPlaceholder": "Escolher etiquetas de cliente",
       "tagsSearch": "Pesquisar etiquetas...",
       "tagsLoadError": "Não foi possível carregar as etiquetas de cliente.",
-      "reach": "Chega a {{total}} clientes: {{names}}",
+      "reach": "Chega a: {{names}}",
       "reachMore": "Chega a {{total}} clientes: {{names}} e mais {{more}}",
       "reachNone": "Ainda nenhum cliente corresponde."
     },
