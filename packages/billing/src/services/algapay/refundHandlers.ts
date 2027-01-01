@@ -20,6 +20,7 @@ import type {
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+import type { AlgaPaySyncTx } from './syncStore';
 
 /**
  * Outbox command handler for Slice S14 permissioned staff refunds
@@ -148,17 +149,23 @@ export function buildAlgaPayRefundIdempotencyKey(
   return `ap_refund_${digest}`;
 }
 
+/**
+ * Settles the refunds an unacknowledged legacy command claimed, in the caller's
+ * transaction. `acknowledgedTransactionId` is null when the command ended without one.
+ */
 async function settleLegacyClaims(
-  ctx: AlgaPayCommandHandlerContext,
+  tx: AlgaPaySyncTx,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
   acknowledgedTransactionId: string | null,
+  now: Date,
 ): Promise<void> {
+  if (!tx.knexTx) return;
   const { reconcileLegacyRefundClaimsInTx } = await import('./moneyPostingHandlers');
-  await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
-    if (!tx.knexTx) return;
-    await reconcileLegacyRefundClaimsInTx(
-      tx.knexTx, ctx.tenant, ctx.connectionId, ctx.command.command_id, acknowledgedTransactionId, ctx.clock(),
-    );
-  });
+  await reconcileLegacyRefundClaimsInTx(
+    tx.knexTx, tenant, connectionId, commandId, acknowledgedTransactionId, now,
+  );
 }
 
 /**
@@ -207,12 +214,6 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         const refund = await ctx.client.createRefund(requestBody, {
           idempotencyKey: ctx.command.idempotency_key,
           writerGeneration: ctx.route.writerGeneration,
-        }).catch(async (error: unknown) => {
-          // A rejected request refunded nothing, so it owns no refund it claimed.
-          if (!adjustmentCommand && error instanceof AlgaPayValidationError) {
-            await settleLegacyClaims(ctx, null);
-          }
-          throw error;
         });
 
         const pinnedRequestId = ctx.route.delegation?.remote_request_id;
@@ -239,8 +240,12 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               } : {}),
             },
           });
+          // With the IDs, so a stored acknowledgment never leaves claims unsettled.
+          if (!adjustmentCommand) {
+            await settleLegacyClaims(tx, ctx.tenant, ctx.connectionId, ctx.command.command_id,
+              refund.transaction_id, ctx.clock());
+          }
         });
-        if (!adjustmentCommand) await settleLegacyClaims(ctx, refund.transaction_id);
       }
 
       if (adjustmentCommand) {
@@ -252,8 +257,13 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
 
       return { outcome: 'succeeded' };
     },
+    // A command abandoned without an acknowledgment cannot vouch for a refund it
+    // claimed. Adjustment commands never claim one, so this finds nothing for them.
+    onAbandoned: async ({ tenant, connectionId, command, tx, clock }) => {
+      if (command.payload.remote_transaction_id || command.payload.remote_refund_id) return;
+      await settleLegacyClaims(tx, tenant, connectionId, command.command_id, null, clock());
+    },
     onConflict: async (ctx, error) => {
-      await settleLegacyClaims(ctx, null);
       const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
       return {
         outcome: 'park',

@@ -95,6 +95,17 @@ export interface AlgaPayCommandHandler {
     error: AlgaPayConflictError,
     currentState: PaymentRequest | Record<string, unknown> | null,
   ) => Promise<AlgaPayConflictResolution>;
+  /**
+   * Optional hook for a command the engine ends as `failed` or `cancelled`, whatever
+   * the cause, including before `execute` runs. `tx` is the transaction writing that status.
+   */
+  onAbandoned?: (ctx: {
+    tenant: string;
+    connectionId: string;
+    command: AlgapayCommandOutboxRow;
+    tx: AlgaPaySyncTx;
+    clock: () => Date;
+  }) => Promise<void>;
 }
 
 export interface AlgaPayEventHandlerContext {

@@ -1169,7 +1169,12 @@ export class AlgaPaySyncEngine {
     discrepancy?: AlgaPaySnapshotDiscrepancyInput,
   ): Promise<void> {
     await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
-      await tx.updateCommand(tenant, connectionId, commandId, patch);
+      const command = await tx.updateCommand(tenant, connectionId, commandId, patch);
+      if (patch.status === 'failed' || patch.status === 'cancelled') {
+        await this.registry.getCommandHandler(command.operation)?.onAbandoned?.(
+          { tenant, connectionId, command, tx, clock: () => this.clock() },
+        );
+      }
       if (delegationId && delegationPatch && Object.keys(delegationPatch).length > 0) {
         await tx.updateDelegationReconciliation(tenant, connectionId, delegationId, delegationPatch);
       }

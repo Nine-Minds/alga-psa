@@ -1146,6 +1146,110 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await holds(f)).toEqual([external.transaction_id]);
     });
 
+    /** A dispatched, unacknowledged command that has provisionally claimed a dashboard refund. */
+    async function claimedByLegacyCommand(f: Settled) {
+      const command = await legacyCommand(f, 10000);
+      await command.sent();
+      const external = await dashboardRefund(f, 10000);
+      await sendRefund(f, external);
+      expect(await holds(f)).toEqual([]);
+      return { command, external };
+    }
+    const failRefundCall = (status: number, code: string) => control('algapay/faults/operation-fault/arm', {
+      operation: 'POST /refunds', status, code, remaining: 1,
+    });
+
+    it.each([
+      { status: 404, code: 'not_found' },
+      { status: 403, code: 'missing_grant' },
+    ])('holds the claimed refund when the retry is parked by $code, and releases it if later acknowledged as its own', async ({ status, code }) => {
+      const f = await scenario();
+      const { command, external } = await claimedByLegacyCommand(f);
+
+      await failRefundCall(status, code);
+      await command.dispatch();
+
+      expect(await command.row().first()).toMatchObject({ status: 'failed', last_error_code: code });
+      expect(await holds(f)).toEqual([external.transaction_id]);
+      await reopened(f, 10000);
+      expect(await gates(f)).toEqual(HELD);
+
+      // The provider had accepted this command's key, so a manual retry names its own refund.
+      const own = await command.remoteRefund();
+      await sendRefund(f, own);
+      expect(await holds(f)).toEqual([external.transaction_id, own.transaction_id].sort());
+      await command.row().update({ status: 'pending' });
+      await command.dispatch();
+
+      expect((await command.row().first()).status).toBe('succeeded');
+      expect(await holds(f)).toEqual([external.transaction_id]);
+    });
+
+    it('releases a held claim when a failed command is retried and acknowledges that refund', async () => {
+      const f = await scenario();
+      const command = await legacyCommand(f, 10000);
+      await command.sent();
+      const own = await command.remoteRefund();
+      await sendRefund(f, own);
+      await failRefundCall(404, 'not_found');
+      await command.dispatch();
+      expect(await holds(f)).toEqual([own.transaction_id]);
+
+      await command.row().update({ status: 'pending' });
+      await command.dispatch();
+
+      expect((await command.row().first()).status).toBe('succeeded');
+      expect(await holds(f)).toEqual([]);
+    });
+
+    it('holds the claimed refund when the publish gate parks the command before it is sent', async () => {
+      const f = await scenario();
+      const { command, external } = await claimedByLegacyCommand(f);
+      const connection = () => db('algapay_connections').where({ tenant: f.tenant, connection_id: f.connectionId });
+      const { capabilities } = await connection().first();
+      await connection().update({
+        capabilities: { ...capabilities, enabled: { ...capabilities.enabled, refunds: false } },
+      });
+
+      // The status change and the hold commit together.
+      await db.raw(`CREATE FUNCTION reject_claim_review() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN RAISE EXCEPTION 'injected review failure'; END $$`);
+      await db.raw(`CREATE TRIGGER reject_claim_review BEFORE INSERT ON algapay_reconciliation_discrepancies
+        FOR EACH ROW EXECUTE FUNCTION reject_claim_review()`);
+      try {
+        await command.dispatch().catch(() => undefined);
+        expect((await command.row().first()).status).not.toBe('failed');
+        expect(await holds(f)).toEqual([]);
+      } finally {
+        await db.raw('DROP TRIGGER reject_claim_review ON algapay_reconciliation_discrepancies');
+        await db.raw('DROP FUNCTION reject_claim_review()');
+      }
+
+      await command.row().update({ status: 'pending' });
+      await command.dispatch();
+
+      expect(await command.row().first()).toMatchObject({ status: 'failed', last_error_code: 'capability_disabled' });
+      expect(await holds(f)).toEqual([external.transaction_id]);
+    });
+
+    it('waits through a transient failure and never holds the refund the command then acknowledges', async () => {
+      const f = await scenario();
+      const command = await legacyCommand(f, 10000);
+      await command.sent();
+      const own = await command.remoteRefund();
+      await sendRefund(f, own);
+      await failRefundCall(503, 'service_unavailable');
+      await command.dispatch();
+
+      expect(await command.row().first()).toMatchObject({ status: 'pending', attempt_count: 2 });
+      expect(await reviews(f)).toEqual([]);
+
+      await command.dispatch();
+
+      expect((await command.row().first()).status).toBe('succeeded');
+      expect(await reviews(f)).toEqual([]);
+    });
+
     it('holds an external refund that was deferred behind an adjustment command once replay rules it out', async () => {
       const a = await adjustmentFixture(50000, 10000, 'refund');
       await a.commandQuery().update({ status: 'in_flight' });

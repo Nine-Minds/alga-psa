@@ -215,7 +215,15 @@ After release, if AlgaPay still reports the payment request as paid, a status re
 
 Resolving needs `alga-pay` enabled. Holds survive the flag being turned off.
 
-**Refunds requested in Alga.** A refund is recognised as Alga's by the IDs AlgaPay returns when it acknowledges the command. If the refund arrives before that acknowledgement, one dispatched, unacknowledged command with the same source payment, payment ID, amount and currency claims one matching refund, which is posted without a hold. When the command is acknowledged with a different refund, or rejected, the claimed refund gets a review item and is held. A dashboard refund that looks exactly like a pending Alga refund is therefore unheld until the command's outcome is known. A command that is cancelled or stranded without an outcome leaves its claim unheld; check `metadata->>'legacy_refund_command_id'` in `algapay_transaction_identities` for such commands.
+**Refunds requested in Alga.** A refund is recognised as Alga's by the IDs AlgaPay returns when it acknowledges the command. If the refund arrives before that acknowledgement, one dispatched, unacknowledged command with the same source payment, payment ID, amount and currency claims one matching refund, which is posted without a hold. The claim is settled when the command's outcome is known:
+
+- Acknowledged with that refund: nothing is held.
+- Acknowledged with a different refund: the claimed one gets a review item and is held.
+- Ended as `failed` or `cancelled` without an acknowledgement, for any reason (rejection, 404, missing grant or capability, publish gate, conflict): the claimed refund is held, in the same transaction as the status change. It may be the refund Alga asked for if AlgaPay's response was lost. If the command is later retried and acknowledged with it, that review item resolves itself.
+
+A claimed refund stays unheld while its command has no outcome and remains `pending` or `in_flight`: transient errors still being retried (there is no attempt limit), a connection that is offline, disconnected, revoked, rejecting credentials, writer-fenced or transferring, or outbound dispatch not running. A dashboard refund that looks exactly like such a command's refund is therefore collectible during that time. To find claims, check `metadata->>'legacy_refund_command_id'` in `algapay_transaction_identities` and compare the command's status in `algapay_command_outbox`.
+
+Claims are only made while `alga-pay` is on, but they are settled regardless of the flag. A refund claimed with the flag on can gain a review item and hold after the flag is turned off; it can be resolved once the flag is on again.
 
 A `reversal_mismatch` item saying that reversals, refund credit and outstanding refunds exceeded the original payment means the source is over-committed. Credit already issued or used is not changed, new refunds and adjustments on that source are refused, and requests already accepted can still execute. Review pending adjustment legs and refund commands on that payment.
 
