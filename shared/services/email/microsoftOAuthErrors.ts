@@ -7,6 +7,21 @@
 
 import { MICROSOFT_EMAIL_CALLBACK_PATH } from './microsoftRedirectUris';
 
+/** Computes the stored expiry only when it is representable and still in the future. */
+export function getMicrosoftTokenExpiry(
+  expiresInSeconds: unknown,
+  nowMs: number,
+  bufferSeconds = 0,
+): Date | null {
+  if (typeof expiresInSeconds !== 'number' || !Number.isFinite(expiresInSeconds) ||
+      expiresInSeconds <= bufferSeconds) {
+    return null;
+  }
+
+  const expiresAt = new Date(nowMs + (expiresInSeconds - bufferSeconds) * 1000);
+  return expiresAt.getTime() > nowMs ? expiresAt : null;
+}
+
 export type MicrosoftOAuthFailureKind =
   | 'single_tenant_app' // AADSTS50194
   | 'app_not_in_directory' // AADSTS700016

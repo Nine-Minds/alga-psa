@@ -112,13 +112,62 @@ describe.each([
       .not.toMatch(/private-|client_secret=|responseBody|error_description/);
   });
 
-  it('rejects a malformed 200 token response safely', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    axiosPost.mockResolvedValue({ status: 200, data: { access_token: 'private-incomplete-token' } });
-    await expect(new Adapter(makeConfig()).listCalendars()).rejects.toMatchObject({
-      code: 'microsoft_token_refresh_failed', status: 200,
+  it.each([
+    { label: 'missing', expiresIn: undefined },
+    { label: 'zero', expiresIn: 0 },
+    { label: 'negative', expiresIn: -3600 },
+    { label: 'outside the Date range', expiresIn: 9e12 },
+    { label: 'shorter than the refresh buffer', expiresIn: 299 },
+    { label: 'equal to the refresh buffer', expiresIn: 300 },
+  ])('rejects a 200 token response with a $label lifetime before using new credentials', async ({ expiresIn }) => {
+    const logs = (['log', 'info', 'warn', 'error'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => undefined));
+    const config = makeConfig();
+    const original = { ...config.provider_config };
+    const adapter = new Adapter(config);
+    const graphGet = vi.spyOn(Reflect.get(adapter, 'httpClient'), 'get');
+    axiosPost.mockResolvedValue({
+      status: 200,
+      data: {
+        access_token: 'private-new-access',
+        refresh_token: 'private-new-refresh',
+        expires_in: expiresIn,
+        error_description: 'private-provider-text',
+      },
     });
+
+    const failure = await adapter.listCalendars().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(MicrosoftCalendarRefreshError);
+    expect(failure).toMatchObject({
+      code: 'microsoft_token_refresh_failed', status: 200,
+      message: expect.stringMatching(/Check the Microsoft app credentials/),
+    });
+    expect(JSON.stringify([failure, (failure as Error).stack, logs.flatMap(spy => spy.mock.calls)]))
+      .not.toMatch(/private-|error_description/);
+    expect(config.provider_config).toEqual(original);
+    expect(Reflect.get(adapter, 'accessToken')).toBe(original.accessToken);
+    expect(Reflect.get(adapter, 'refreshToken')).toBe(original.refreshToken);
+    expect(Reflect.get(adapter, 'tokenExpiresAt')).toEqual(new Date(original.tokenExpiresAt!));
     expect(persistTokens).not.toHaveBeenCalled();
+    expect(graphGet).not.toHaveBeenCalled();
+  });
+
+  it('reports credential storage failure separately without logging the rejected write', async () => {
+    const warningLog = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    persistTokens.mockRejectedValueOnce(new Error('database rejected private-new-access'));
+    axiosPost.mockResolvedValue({
+      status: 200,
+      data: { access_token: 'private-new-access', expires_in: 3600 },
+    });
+    const adapter = new Adapter(makeConfig());
+    const graphGet = vi.spyOn(Reflect.get(adapter, 'httpClient'), 'get')
+      .mockResolvedValue({ data: { value: [] } });
+
+    expect(await adapter.listCalendars()).toEqual([]);
+    expect(persistTokens).toHaveBeenCalledTimes(1);
+    expect(graphGet).toHaveBeenCalledTimes(1);
+    expect(warningLog.mock.calls.flat().join(' ')).toContain('Failed to update stored credentials');
+    expect(JSON.stringify(warningLog.mock.calls)).not.toContain('private-new-access');
   });
 
   it.each([undefined, 'rotated-refresh-token'])('resumes calendar operations after a transient failure, with rotated token %s', async (rotated) => {

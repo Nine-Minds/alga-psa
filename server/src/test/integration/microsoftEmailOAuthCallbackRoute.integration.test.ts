@@ -421,9 +421,15 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
 
       const { payload } = await invokeCallback({ code: 'auth-code-create', state });
 
-      expect(payload).toMatchObject({ type: 'oauth-callback', provider: 'microsoft', success: true });
+      expect(payload).toEqual({
+        type: 'oauth-callback', provider: 'microsoft', success: true,
+        data: { expiresAt: expect.any(String) },
+      });
+      expect(JSON.stringify(payload)).not.toContain(state);
+      expect(JSON.stringify(payload)).not.toMatch(/auth-code-create|new-access-token|new-refresh-token/);
 
       const config = await readProviderRow(providerId);
+      expect(new Date(config.token_expires_at).toISOString()).toBe(payload.data.expiresAt);
       expect(config).toMatchObject({
         client_id: 'profile-client-id',
         microsoft_profile_id: profileId,
@@ -616,6 +622,51 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     }
   });
 
+  it.each([
+    { label: 'zero', expiresIn: 0 },
+    { label: 'negative', expiresIn: -3600 },
+    { label: 'outside the Date range', expiresIn: 9e12 },
+    { label: 'too short to represent a future Date', expiresIn: 0.0001 },
+  ])('rejects a 200 token response with a $label lifetime before persisting credentials', async ({ expiresIn }) => {
+    const providerId = await seedProvider();
+    const originalConfig = await readProviderRow(providerId);
+    const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+    tokenPost.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        access_token: 'private-new-access',
+        refresh_token: 'private-new-refresh',
+        expires_in: expiresIn,
+        error_description: 'private-provider-text',
+      },
+    });
+
+    const logs = (['error', 'warn', 'log', 'info'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => undefined));
+    try {
+      const { payload } = await invokeCallback({ code: 'private-auth-code', state });
+      expect(payload).toMatchObject({
+        success: false, error: 'token_exchange_failed',
+        errorDescription: expect.stringMatching(/Start authorization again/),
+      });
+      const provider = await readProviderStatus(providerId);
+      expect(provider).toMatchObject({
+        status: 'error', error_message: `token_exchange_failed: ${payload.errorDescription}`,
+      });
+      const emitted = JSON.stringify([payload, provider.error_message, logs.flatMap(spy => spy.mock.calls)]);
+      expect(emitted).not.toMatch(/private-|profile-secret-value|error_description/);
+      expect(emitted).not.toContain(state);
+      expect(await readProviderRow(providerId)).toEqual(originalConfig);
+      expect(capturedAdapterConfigs).toHaveLength(0);
+      expect(registerWebhookCalls).toBe(0);
+      expect(deletedSubscriptions).toHaveLength(0);
+      expect(usePollingDeliveryCalls).toHaveLength(0);
+      expect(reconcileProviderMessages).not.toHaveBeenCalled();
+    } finally {
+      logs.forEach(spy => spy.mockRestore());
+    }
+  });
+
   describe('blocker 1: Microsoft-error callbacks are fully guarded', () => {
     it('does not log authorization code, signed state or provider error description on denial', async () => {
       const providerId = await seedProvider({});
@@ -761,11 +812,20 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       // config row pointing at a subscription deleted from Graph.
       failSetupWebhook = true;
       failSetupWebhookKind = 'other';
-      failSetupWebhookMessage = 'Failed to persist Microsoft webhook subscription state';
+      failSetupWebhookMessage = 'Failed to persist Microsoft webhook subscription state with private-credential';
+      const warningLog = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-      const { payload } = await invokeCallback({ code: 'auth-code-db-persist-fail', state });
-      expect(payload.success).toBe(false);
-      expect(payload.error).toBe(MICROSOFT_EMAIL_ISSUER_ERRORS.CALLBACK_PERSISTENCE_FAILED);
+      try {
+        const { payload } = await invokeCallback({ code: 'auth-code-db-persist-fail', state });
+        expect(payload).toMatchObject({
+          success: false,
+          error: MICROSOFT_EMAIL_ISSUER_ERRORS.CALLBACK_PERSISTENCE_FAILED,
+          errorDescription: expect.stringMatching(/Reconnect the mailbox/),
+        });
+        expect(JSON.stringify([payload, warningLog.mock.calls])).not.toContain('private-credential');
+      } finally {
+        warningLog.mockRestore();
+      }
 
       // Compensation ran and deleted the created Graph subscription; the row
       // landed on coherent polling (never the new or deleted-prior id).

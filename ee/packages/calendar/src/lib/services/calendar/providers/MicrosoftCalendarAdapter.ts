@@ -5,6 +5,7 @@ import {
   MicrosoftCalendarRefreshError,
   MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
   getMicrosoftCalendarCategoryConsentWarning,
+  getMicrosoftTokenExpiry,
   normalizeMicrosoftOAuthFailure,
   normalizeMicrosoftTokenRequestFailure,
 } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
@@ -264,7 +265,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       }
 
       const { access_token, refresh_token, expires_in } = response.data ?? {};
-      if (typeof access_token !== 'string' || !access_token || !Number.isFinite(expires_in) ||
+      const expiresAt = getMicrosoftTokenExpiry(expires_in, Date.now(), 300);
+      if (typeof access_token !== 'string' || !access_token || !expiresAt ||
           (refresh_token != null && typeof refresh_token !== 'string')) {
         throw new MicrosoftCalendarRefreshError(
           normalizeMicrosoftOAuthFailure('refresh', response.data, { status: response.status }),
@@ -277,9 +279,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         this.refreshToken = refresh_token;
       }
 
-      // Calculate expiry with 5-minute buffer
-      const expiryTime = new Date(Date.now() + (expires_in - 300) * 1000);
-      this.tokenExpiresAt = expiryTime;
+      this.tokenExpiresAt = expiresAt;
 
       // Update stored credentials
       await this.updateStoredCredentials();
@@ -315,8 +315,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
           tokenExpiresAt: this.tokenExpiresAt?.toISOString() || null
         }
       });
-    } catch (error) {
-      this.log('warn', 'Failed to update stored credentials', error);
+    } catch {
+      this.log('warn', 'Failed to update stored credentials');
     }
   }
 

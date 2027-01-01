@@ -32,6 +32,7 @@ import { randomBytes } from 'crypto';
 import { buildMicrosoftEmailRedirectUri } from '@alga-psa/shared/services/email/microsoftRedirectUris';
 import { resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
 import {
+  getMicrosoftTokenExpiry,
   normalizeMicrosoftOAuthFailure,
   normalizeMicrosoftTokenRequestFailure,
   withMicrosoftOAuthSupportReference,
@@ -397,11 +398,8 @@ export async function GET(request: NextRequest) {
           stateProvider = await runWithTenant(stateContext.tenant!, () =>
             loadStateProviderRow(stateContext)
           );
-        } catch (providerError: any) {
-          console.error('[MS OAuth] Failed to load state provider for verification', {
-            providerId: signedPayload.providerId,
-            error: providerError?.message || String(providerError),
-          });
+        } catch {
+          console.error('[MS OAuth] Failed to load state provider for verification');
           return respondWithPostMessage({
             type: 'oauth-callback',
             provider: 'microsoft',
@@ -452,22 +450,23 @@ export async function GET(request: NextRequest) {
       });
       clientId = issuerResolution.clientId;
       clientSecret = issuerResolution.clientSecret;
-    } catch (issuerError: any) {
-      const code = issuerError instanceof MicrosoftEmailIssuerError
-        ? issuerError.code
-        : MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE;
+    } catch (issuerError) {
+      const knownIssuerError = issuerError instanceof MicrosoftEmailIssuerError ? issuerError : null;
+      const code = knownIssuerError?.code ?? MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE;
+      const message = knownIssuerError?.message
+        ?? 'The selected Microsoft application could not be verified. Check the Microsoft app setup and try again.';
       console.error('[MS OAuth] Issuer revalidation failed', { code });
       try {
-        await persistProviderError(stateContext, code, issuerError?.message || 'Issuer revalidation failed');
-      } catch (persistError: any) {
-        console.warn('⚠️ Failed to persist Microsoft OAuth issuer error:', persistError?.message || persistError);
+        await persistProviderError(stateContext, code, message);
+      } catch {
+        console.warn('[MS OAuth] Failed to persist issuer revalidation error');
       }
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
         error: code,
-        errorDescription: issuerError?.message || 'The selected Microsoft application is no longer eligible for mailbox authorization.'
+        errorDescription: message
       });
     }
 
@@ -485,8 +484,8 @@ export async function GET(request: NextRequest) {
       console.error('Microsoft OAuth credentials not configured');
       try {
         await persistProviderError(stateContext, 'configuration_error', 'OAuth credentials not configured');
-      } catch (persistError: any) {
-        console.warn('⚠️ Failed to persist Microsoft OAuth configuration error:', persistError?.message || persistError);
+      } catch {
+        console.warn('[MS OAuth] Failed to persist configuration error');
       }
       return respondWithPostMessage({
         type: 'oauth-callback',
@@ -535,13 +534,11 @@ export async function GET(request: NextRequest) {
       return rejectTokenExchange(normalizeMicrosoftTokenRequestFailure('exchange', tokenError));
     }
     const { access_token, refresh_token, expires_in } = response.data ?? {};
-    if (typeof access_token !== 'string' || !access_token || !Number.isFinite(expires_in) ||
+    const expiresAt = getMicrosoftTokenExpiry(expires_in, Date.now());
+    if (typeof access_token !== 'string' || !access_token || !expiresAt ||
         (refresh_token != null && typeof refresh_token !== 'string')) {
       return rejectTokenExchange(normalizeMicrosoftOAuthFailure('exchange', response.data, { status: response.status }));
     }
-
-    // Calculate expiration time
-    const expiresAt = new Date(Date.now() + expires_in * 1000);
 
     // Persist tokens and initialize the webhook if we have provider context.
     // The write is atomic with webhook/subscription setup: any failure after
@@ -671,16 +668,9 @@ export async function GET(request: NextRequest) {
                   return;
                 }
 
-                // Context logging before attempting subscription
-                const maskedToken = providerConfig.webhook_verification_token
-                  ? `${String(providerConfig.webhook_verification_token).slice(0, 4)}...(${String(providerConfig.webhook_verification_token).length})`
-                  : 'none';
                 console.log('[MS OAuth Callback] Registering webhook subscription', {
                   tenant: provider.tenant,
                   providerId: provider.id,
-                  mailbox: provider.mailbox,
-                  url: webhookUrl,
-                  clientState: maskedToken,
                 });
 
                 await adapter.registerWebhookSubscription();
@@ -696,7 +686,7 @@ export async function GET(request: NextRequest) {
                   const nextProbeAt = await new EmailWebhookMaintenanceService().usePollingDelivery({
                     providerId: provider.id,
                     tenant: provider.tenant,
-                    reason: subErr.message,
+                    reason: 'Microsoft could not validate the webhook notification endpoint',
                   });
                   console.info('[MS OAuth Callback] Webhook endpoint validation failed; using polling delivery', {
                     tenant: provider.tenant,
@@ -705,12 +695,7 @@ export async function GET(request: NextRequest) {
                   });
                   return;
                 }
-                console.warn('⚠️ Failed to register Microsoft webhook subscription in callback:', {
-                  message: subErr?.message || String(subErr),
-                  status: subErr?.status,
-                  code: subErr?.code,
-                  requestId: subErr?.requestId,
-                });
+                console.warn('[MS OAuth Callback] Failed to register Microsoft webhook subscription');
                 throw subErr;
               }
             },
@@ -757,17 +742,12 @@ export async function GET(request: NextRequest) {
                   try {
                     await compAdapter.deleteSubscription(subscriptionId);
                     console.info('[MS OAuth Callback] Deleted subscription created by failed webhook setup', { subscriptionId });
-                  } catch (delErr: any) {
-                    console.warn('[MS OAuth Callback] Failed to delete subscription created by failed webhook setup', {
-                      subscriptionId,
-                      error: delErr?.message || String(delErr),
-                    });
+                  } catch {
+                    console.warn('[MS OAuth Callback] Failed to delete subscription created by failed webhook setup', { subscriptionId });
                   }
                 }
-              } catch (compErr: any) {
-                console.warn('[MS OAuth Callback] Graph compensation failed; leaving cleanup to the maintenance probe', {
-                  error: compErr?.message || String(compErr),
-                });
+              } catch {
+                console.warn('[MS OAuth Callback] Graph compensation failed. The maintenance probe will retry cleanup.');
               }
             },
           });
@@ -780,8 +760,8 @@ export async function GET(request: NextRequest) {
             .table('microsoft_email_provider_config')
             .where({ email_provider_id: stateContext.providerId })
             .update({ last_callback_diagnostic: null });
-        } catch (clearError: any) {
-          console.warn('[MS OAuth Callback] Could not clear stale callback diagnostics:', clearError?.message || String(clearError));
+        } catch {
+          console.warn('[MS OAuth Callback] Could not clear stale callback diagnostics');
         }
 
         // A successful reconnect for a provider auto-paused on repeated
@@ -808,22 +788,20 @@ export async function GET(request: NextRequest) {
               tenant: stateContext.tenant,
               providerId: stateContext.providerId,
               resumed: recovery.resumed,
-              reconciliation: recovery.reconciliation,
-              error: recovery.error,
             });
           }
-        } catch (recoveryError: any) {
+        } catch {
           // The reconnect itself succeeded; the durable settings banner
           // keeps prompting until a retry completes the recovery.
-          console.warn('⚠️ Microsoft auth-failure recovery after reconnect failed (provider stays paused):', recoveryError?.message || recoveryError);
+          console.warn('[MS OAuth Callback] Auth-failure recovery failed. The mailbox remains paused.');
         }
-      } catch (persistErr: any) {
+      } catch {
         // `persistMicrosoftEmailOAuthResult` already compensated the Graph
         // side and restored the provider to its prior connected/polling
         // snapshot before throwing. Do NOT mark the provider `error` here —
         // that would clobber the restored state and take a working mailbox
         // offline. The user still sees the failed callback.
-        console.warn('⚠️ Failed to persist Microsoft OAuth tokens or initialize webhook (provider restored to its prior state):', persistErr?.message || persistErr);
+        console.warn('[MS OAuth Callback] Failed to save the mailbox connection or set up delivery');
         // Capture a redacted callback-time report using the fresh credentials
         // in memory. This write is deliberately after compensation and only
         // touches the diagnostic column, never provider state or token fields.
@@ -844,30 +822,26 @@ export async function GET(request: NextRequest) {
               last_callback_diagnostic: diagnostic,
             });
           }
-        } catch (diagnosticError: any) {
-          console.warn('[MS OAuth Callback] Could not store callback-time diagnostics:', diagnosticError?.message || String(diagnosticError));
+        } catch {
+          console.warn('[MS OAuth Callback] Could not store callback-time diagnostics');
         }
         return respondWithPostMessage({
           type: 'oauth-callback',
           provider: 'microsoft',
           success: false,
           error: MICROSOFT_EMAIL_ISSUER_ERRORS.CALLBACK_PERSISTENCE_FAILED,
-          errorDescription: persistErr?.message || 'Failed to persist Microsoft OAuth tokens or initialize webhook'
+          errorDescription: 'Alga PSA could not save the Microsoft mailbox connection or set up delivery. Reconnect the mailbox to try again.'
         });
       }
     }
 
-    // Return success with tokens back to the opener
+    // The opener only needs the result. Credentials stay on the server.
     return respondWithPostMessage({
       type: 'oauth-callback',
       provider: 'microsoft',
       success: true,
       data: {
-        accessToken: access_token,
-        refreshToken: refresh_token,
         expiresAt: expiresAt.toISOString(),
-        code,
-        state
       }
     });
   } catch {
