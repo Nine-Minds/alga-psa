@@ -270,6 +270,7 @@ export async function loadSimulationCalculationInput(
       invoiceSchedule: scenario.invoice_schedule,
       contractStartDate: scenario.contract_start_date,
       contractEndDate: scenario.contract_end_date,
+      activityWindow,
       scenarioId: scenario.scenario_id,
       invoicePeriods,
     });

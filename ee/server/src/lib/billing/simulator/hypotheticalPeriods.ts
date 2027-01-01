@@ -397,8 +397,13 @@ export function assignServicePeriodsToInvoicePeriods(
 export function assignLineServiceTimings(input: GenerateLineServicePeriodsInput & {
   contractEndDate: ISO8601String | null;
   invoicePeriods: SimulatedInvoicePeriodWindow[];
+  /**
+   * Coverage after the line's own dates narrow the contract's. Optional only because the client-side
+   * rate display cannot import the server-side window resolver; the billing projection always passes it.
+   */
+  activityWindow?: IRecurringActivityWindow;
 }) {
-  const activityWindow: IRecurringActivityWindow = {
+  const activityWindow: IRecurringActivityWindow = input.activityWindow ?? {
     start: input.contractStartDate ? toISODate(toPlainDate(input.contractStartDate)) : undefined,
     // Contract end dates are inclusive.
     end: input.contractEndDate
