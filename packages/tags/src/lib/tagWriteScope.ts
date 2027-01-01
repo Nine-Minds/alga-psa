@@ -1,11 +1,11 @@
 /**
  * Who may write a tag, decided by the kernel and not by a role name.
  *
- * Three questions. Apart from project tasks, each is neutral (answered "allowed" before any rule is read) for
+ * Three questions. Apart from projects and project tasks, each is neutral (answered "allowed" before any rule is read) for
  * everyone a built-in rule resolver does not govern, so ordinary MSP tagging is unchanged:
  *
- *  - may the caller write THE RECORD being tagged (`assertTagTargetWritable`): a project task follows its project
- *    for everyone. Otherwise a seat technician works a ticket on
+ *  - may the caller write THE RECORD being tagged (`assertTagTargetWritable`): a project or project task follows
+ *    the project for everyone. Otherwise a seat technician works a ticket on
  *    an in-scope board or a task of a shared project, and RBAC alone (`ticket:update`, `project_task:update`) does
  *    not say which;
  *  - may the caller use THIS tag (`isTagDefinitionVisible`): the tag read scope, the same one the picker's list is
@@ -27,7 +27,7 @@ import {
   isResolverGovernedUser,
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
-import { lockProjectTaskTagWrites, visibleProjectTaskTagRows } from '@alga-psa/authorization/projectTaskTagAccess';
+import { isProjectTaggedType, lockProjectTagWrites, visibleProjectTagRows } from '@alga-psa/authorization/projectTaskTagAccess';
 import { projectTaskTagPrincipal } from './projectTaskTagPrincipal';
 import { resolveTagReadScope } from './tagReadScope';
 
@@ -61,18 +61,22 @@ const recordRefusal = (taggedType: TaggedEntityType) =>
   new Error(`Permission denied: You don't have permission to update this ${taggedType.replace('_', ' ')}`);
 
 /**
- * Throws `Permission denied` unless every project task may have its tags changed by the caller, everyone included:
- * the task's project must be theirs to update and its tags not hidden from them. Takes the project, phase and task
- * locks, so call it before writing.
+ * Throws `Permission denied` unless every project or project task may have its tags changed by the caller, everyone
+ * included: the project must be theirs to update and its tags not hidden from them. Takes the project, phase and
+ * task locks, so call it before writing.
  */
-async function assertProjectTaskTagsWritable(
+async function assertProjectTagsWritable(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
-  taskIds: readonly string[],
+  taggedType: 'project' | 'project_task',
+  taggedIds: readonly string[],
 ): Promise<void> {
-  const decisions = await lockProjectTaskTagWrites(trx, projectTaskTagPrincipal(trx, tenant, user), taskIds);
-  if ([...decisions.values()].some((decision) => decision.access !== 'writable')) throw recordRefusal('project_task');
+  const locked = await lockProjectTagWrites(trx, projectTaskTagPrincipal(trx, tenant, user),
+    taggedType === 'project' ? { projectIds: taggedIds } : { taskIds: taggedIds });
+  if ([...locked.projects.values(), ...locked.tasks.values()].some((decision) => decision.access !== 'writable')) {
+    throw recordRefusal(taggedType);
+  }
 }
 
 /** A governed caller's own record decision. Resolves `false` for everyone else. */
@@ -102,8 +106,8 @@ async function assertGovernedTargetWritable(
 }
 
 /**
- * Throws `Permission denied` when the caller may not write the records being tagged. A project task is decided for
- * every caller by its project. Resolves `true` for a caller a resolver governs (a seat technician), whose record
+ * Throws `Permission denied` when the caller may not write the records being tagged. A project or project task is
+ * decided for every caller by the project. Resolves `true` for a caller a resolver governs (a seat technician), whose record
  * decision replaces the tag-creator rule, and `false` for everyone else, whose RBAC decision stands. A ticket is
  * decided for a governed caller by its own record authorization; any other kind has no record path such a caller is
  * granted: refused.
@@ -116,7 +120,7 @@ export async function assertTagTargetsWritable(
   taggedIds: readonly string[],
 ): Promise<boolean> {
   // Project locks come first, ahead of any record lock the governed check takes.
-  if (taggedType === 'project_task') await assertProjectTaskTagsWritable(trx, tenant, user, taggedIds);
+  if (isProjectTaggedType(taggedType)) await assertProjectTagsWritable(trx, tenant, user, taggedType, taggedIds);
   let governed = false;
   for (const taggedId of taggedIds) {
     governed = await assertGovernedTargetWritable(trx, tenant, user, taggedType, taggedId);
@@ -134,15 +138,15 @@ export async function assertTagTargetWritable(
   return assertTagTargetsWritable(trx, tenant, user, taggedType, [taggedId]);
 }
 
-/** Whether the caller may see this mapping. Only a project task's mapping can be hidden here. */
+/** Whether the caller may see this mapping. Only a project's or project task's mapping can be hidden here. */
 export async function isTagMappingVisible(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   mapping: { tagged_type: TaggedEntityType; tagged_id: string },
 ): Promise<boolean> {
-  if (mapping.tagged_type !== 'project_task') return true;
-  return (await visibleProjectTaskTagRows(conn, projectTaskTagPrincipal(conn, tenant, user), [mapping])).length > 0;
+  if (!isProjectTaggedType(mapping.tagged_type)) return true;
+  return (await visibleProjectTagRows(conn, projectTaskTagPrincipal(conn, tenant, user), [mapping])).length > 0;
 }
 
 /**

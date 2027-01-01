@@ -51,6 +51,7 @@ import { actionError, isActionMessageError, isActionPermissionError, permissionE
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ITag } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
+import { projectOwnTagRows } from '@alga-psa/authorization/projectTaskTagAccess';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
@@ -634,12 +635,13 @@ export const loadProjectListItemsByIds = withAuth(async (
     return withTransaction(knex, async (trx: Knex.Transaction) => {
         const rows = await ProjectModel.getByIdsRecords(trx, tenant, requestedIds);
         const authorize = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+        const redactionsById = new Map<string, string[]>();
         const authorizeWithHints = async (project: Partial<IProject>) => {
             const decision = await authorize(project);
             const hints = project.project_id ? callerRedactions?.[project.project_id] ?? [] : [];
-            return hints.length === 0
-                ? decision
-                : { ...decision, redactedFields: Array.from(new Set([...(decision.redactedFields ?? []), ...hints])) };
+            const redactedFields = Array.from(new Set([...(decision.redactedFields ?? []), ...hints]));
+            if (project.project_id) redactionsById.set(project.project_id, redactedFields);
+            return hints.length === 0 ? decision : { ...decision, redactedFields };
         };
         const authorized = await authorizeProjectRecordsForDisplay<IProject>(rows, authorizeWithHints, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
         const byId = new Map(authorized.map((project) => [project.project_id, project] as const));
@@ -651,8 +653,7 @@ export const loadProjectListItemsByIds = withAuth(async (
         if (ordered.length > 0) {
             const tagRows = await TagMapping.getByEntities(trx, tenant, ordered.map((project) => project.project_id), 'project');
             for (const tag of tagRows) {
-                const list = projectTags[tag.tagged_id] ?? (projectTags[tag.tagged_id] = []);
-                list.push({
+                const [visible] = projectOwnTagRows([{
                     tag_id: tag.mapping_id,
                     tenant,
                     board_id: tag.board_id || undefined,
@@ -661,7 +662,8 @@ export const loadProjectListItemsByIds = withAuth(async (
                     tagged_type: tag.tagged_type,
                     background_color: tag.background_color,
                     text_color: tag.text_color,
-                });
+                }], redactionsById.get(tag.tagged_id) ?? []);
+                if (visible) (projectTags[tag.tagged_id] ??= []).push(visible);
             }
         }
 
