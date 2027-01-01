@@ -93,6 +93,7 @@ const TicketCreatorNode = ({ data, id }: NodeProps<TicketCreatorNodeData>) => {
         />
       </div>
       <div style={styles.field}>
+        {/* i18n-literal: unused screen */}
         <label htmlFor="ticketBoard" style={styles.label}>Board:</label>
         <ComboBoxFieldSelector
           value={nodeData.ticketBoard || { template: '', type: { value: '' } }}
@@ -103,6 +104,7 @@ const TicketCreatorNode = ({ data, id }: NodeProps<TicketCreatorNodeData>) => {
         />
       </div>
       <div style={styles.field}>
+        {/* i18n-literal: unused screen */}
         <label htmlFor="ticketPriority" style={styles.label}>Priority:</label>
         <ComboBoxFieldSelector
           value={nodeData.ticketPriority || { template: '', type: { value: '' } }}

@@ -211,3 +211,31 @@ describe('contract overview products lines', () => {
     expect(screen.queryByTestId('fixed-recurring-seats-svc-bundle')).toBeNull();
   });
 });
+
+describe('Overview service rates', () => {
+  it('prints an hourly override as a rate per hour', async () => {
+    const card = await renderExpanded(
+      [
+        line({
+          contract_line_name: 'Labor',
+          contract_line_type: 'Hourly',
+          services: [service({ service_id: 'svc-hourly', billing_method: 'hourly', custom_rate: 15000 })],
+        }),
+      ],
+      'Labor',
+    );
+    expect(card.textContent).toContain('AUD 150.00/hr');
+  });
+});
+
+describe('Overview cadence labels', () => {
+  it.each(['client', 'contract'])('uses the correct frequency for a %s line on a monthly client', async (owner) => {
+    actionMocks.getContractOverview.mockResolvedValue({
+      ...overviewOf([line({ cadence_owner: owner, billing_frequency: 'quarterly' })]),
+      clientBillingCycle: 'monthly',
+    });
+    render(<ContractOverview contractId="contract-1" />);
+    expect(await screen.findByText(owner === 'contract' ? 'quarterly' : 'monthly')).toBeTruthy();
+    expect(screen.queryByText(owner === 'contract' ? 'monthly' : 'quarterly')).toBeNull();
+  });
+});

@@ -27,6 +27,7 @@ describe('buildCuratedTicketDiff', () => {
     subcategory_id: null,
     client_id: 'client-old',
     contact_name_id: null,
+    contact_group_id: null,
     due_date: '2026-06-01',
     response_state: null,
     closed_at: null,
@@ -71,6 +72,16 @@ describe('buildCuratedTicketDiff', () => {
       },
     });
     expect(hasCuratedChanges(out)).toBe(true);
+  });
+
+  it('records a contact group by name, and removing it', () => {
+    const labels: LabelResolutionMap = { contactGroup: new Map([['group-1', 'Approvers']]) };
+    expect(buildCuratedTicketDiff(baseTicket, { contact_group_id: 'group-1' }, labels)).toEqual({
+      contact_group_id: { old: null, new: 'group-1', oldLabel: null, newLabel: 'Approvers' },
+    });
+    expect(buildCuratedTicketDiff({ ...baseTicket, contact_group_id: 'group-1' }, { contact_group_id: null }, labels)).toEqual({
+      contact_group_id: { old: 'group-1', new: null, oldLabel: 'Approvers', newLabel: null },
+    });
   });
 
   it('captures multiple curated fields and ignores non-curated ones', () => {

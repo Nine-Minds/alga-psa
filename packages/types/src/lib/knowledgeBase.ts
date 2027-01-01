@@ -26,7 +26,7 @@ export const ARTICLE_STATUS_VALUES: ReadonlyArray<ArticleStatus> = [
 ] as const;
 
 export const ARTICLE_TYPE_LABEL_DEFAULTS: Record<ArticleType, string> = {
-  how_to: 'How-To',
+  how_to: 'How-to',
   faq: 'FAQ',
   troubleshooting: 'Troubleshooting',
   reference: 'Reference',
@@ -40,7 +40,7 @@ export const ARTICLE_AUDIENCE_LABEL_DEFAULTS: Record<ArticleAudience, string> = 
 
 export const ARTICLE_STATUS_LABEL_DEFAULTS: Record<ArticleStatus, string> = {
   draft: 'Draft',
-  review: 'In Review',
+  review: 'In review',
   published: 'Published',
   archived: 'Archived',
 };
@@ -61,6 +61,12 @@ export interface IKBArticle {
   helpful_count: number;
   not_helpful_count: number;
   category_id: string | null;
+  /**
+   * `all` (the default: every client sees it, subject to status and audience)
+   * or `restricted`, in which case `kb_article_clients` names the clients that
+   * may. A restricted article with no clients is visible to none of them.
+   */
+  client_scope: KbArticleClientScopeValue;
   created_at: Date;
   updated_at: Date;
   created_by: string | null;
@@ -69,10 +75,34 @@ export interface IKBArticle {
   published_by: string | null;
 }
 
+export type KbArticleClientScopeValue = 'all' | 'restricted';
+
+/** What the current user may do with one article. The server decides; screens only follow. */
+export interface IKBArticlePermissions {
+  /** Change the text and the details. */
+  canEdit: boolean;
+  /** Submit for review, publish and archive. */
+  canChangeStatus: boolean;
+  canDelete: boolean;
+}
+
+/** What the current user may do in the knowledge base as a whole. */
+export interface IKnowledgeBasePermissions {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
 export interface IKBArticleWithDocument extends IKBArticle {
   document?: IDocument;
   document_name?: string;
   block_data?: unknown;
+  /** Present on single-article reads by internal users. */
+  permissions?: IKBArticlePermissions;
+  /** The clients a `restricted` article is visible to; present on single-article reads. */
+  client_ids?: string[];
+  /** Those clients, named; present with `client_ids`. */
+  clients?: Array<{ client_id: string; client_name: string }>;
 }
 
 export interface IKBArticleReviewer {

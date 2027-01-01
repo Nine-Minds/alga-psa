@@ -96,19 +96,19 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
 
   if (status === 'success') {
     return (
-      <Card className="mx-auto max-w-xl shadow-lg" id="survey-response-success-card">
+      <Card className="shadow-lg" id="survey-response-success-card">
         <CardHeader>
           <CardTitle>{t('response.submittedTitle', { defaultValue: 'Thank you for your response!' })}</CardTitle>
           <CardDescription>{invitation.template.promptText}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-block">
           <p>
             {interpolateFallback(
               t('response.submittedMessage', { defaultValue: '{{thankYouText}}', thankYouText: thankYouMessage }),
               { thankYouText: thankYouMessage }
             )}
           </p>
-          <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-4">
+          <div className="flex items-center gap-block rounded-lg bg-gray-50 p-tile">
             <span className="text-sm font-medium text-gray-600">
               {t('response.ratingSubmitted', { defaultValue: 'Feedback submitted' })}:
             </span>
@@ -130,17 +130,17 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
   }
 
   return (
-    <Card className="mx-auto max-w-xl shadow-lg" id="survey-response-card">
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <Card className="shadow-lg" id="survey-response-card">
+      <form onSubmit={handleSubmit} className="space-y-block">
         <CardHeader>
           <CardTitle>{invitation.template.promptText}</CardTitle>
           <CardDescription>
             {t('response.ratingPrompt', { defaultValue: 'How was your experience?' })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {status === 'submitting' && (
-            <div className="rounded-md border border-blue-100 bg-blue-50 px-4 py-3">
+            <div className="rounded-md border border-blue-100 bg-blue-50 px-tile-x py-tile-y">
               <LoadingIndicator layout="inline" text={t('response.submitting', { defaultValue: 'Submitting feedback...' })} />
             </div>
           )}
@@ -151,7 +151,7 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
             </Alert>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {interpolateFallback(
                 t('response.ratingAssistive', {
@@ -161,7 +161,7 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
                 { scale: ratingScale }
               )}
             </p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-field sm:grid-cols-3 md:grid-cols-5">
               {ratingOptions.map(({ rating, label }) => {
                 const isSelected = selectedRating === rating;
                 return (
@@ -180,9 +180,11 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-comment`}>
-              {t('response.commentLabel', { defaultValue: 'Additional comments (optional)' })}
+              {/* The template's own prompt, which the fixed label used to bury. */}
+              {invitation.template.commentPrompt?.trim()
+                || t('response.commentLabel', { defaultValue: 'Additional comments (optional)' })}
             </label>
             <TextArea
               id={`${formInstanceId}-comment`}

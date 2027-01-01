@@ -40,7 +40,7 @@ export function TaskForm({
     // Always add the submit button
     taskActions.push({
       id: 'submit',
-      label: t('taskForm.actions.complete', { defaultValue: 'Complete Task' }),
+      label: t('taskForm.actions.complete', { defaultValue: 'Complete task' }),
       primary: true,
       variant: 'default' as const,
       disabled: false,

@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.clientSettings.title', { defaultValue: 'Company Settings' }),
+    title: t('clientPortal.clientSettings.title', { defaultValue: 'Company settings' }),
     description: t('clientPortal.clientSettings.description', { defaultValue: 'Manage your company settings and configurations' }),
   };
 }

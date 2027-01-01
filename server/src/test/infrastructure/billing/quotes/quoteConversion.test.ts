@@ -26,9 +26,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { TestContext } from '../../../../../test-utils/testContext';
 import { createTestService, setupClientTaxConfiguration } from '../../../../../test-utils/billingTestHelpers';
-import { recalculateQuoteFinancials } from '../../../../../../packages/billing/src/services/quoteCalculationService';
+import { recalculateQuoteFinancials, resolveQuoteDraftTax } from '../../../../../../packages/billing/src/services/quoteCalculationService';
 import { mapLoadedQuoteToViewModel } from '../../../../../../packages/billing/src/lib/adapters/quoteAdapters';
-import { calculateDraftQuoteTotals, type DraftQuoteItem } from '../../../../../../packages/billing/src/components/billing-dashboard/quotes/quoteLineItemDraft';
+import { toDraftTaxItem, type DraftQuoteItem } from '../../../../../../packages/billing/src/components/billing-dashboard/quotes/quoteLineItemDraft';
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../../../packages/billing/src/models/quoteItem';
 import {
@@ -108,6 +108,16 @@ describe('Quote conversion infrastructure', () => {
   afterAll(async () => {
     await cleanupContext();
   }, 120000);
+
+  /** Lines are only writable in draft, so seed them there and restore the status under test. */
+  async function seedQuoteItem(item: Parameters<typeof QuoteItem.create>[2]) {
+    const quotes = () => context.db('quotes').where({ tenant: context.tenantId, quote_id: item.quote_id });
+    const { status } = await quotes().first('status');
+    await quotes().update({ status: 'draft' });
+    const created = await QuoteItem.create(context.db, context.tenantId, item);
+    await quotes().update({ status });
+    return created;
+  }
 
   async function createAcceptedQuote(itemSpecs: QuoteItemSpec[], overrides: Partial<Record<string, unknown>> = {}) {
     const quote = await Quote.create(context.db, context.tenantId, {
@@ -306,6 +316,68 @@ describe('Quote conversion infrastructure', () => {
       expect(dateOnly(header.due_date)).toBe('2026-03-29');
       expect(header.payment_method).toBe('credit_card');
       expect(header.billing_profile_id).toBe(defaultProfileId);
+    });
+
+    it('(d) dates accepted_at quotes in the tenant local timezone and computes payment-term due_date from that date', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Australia/Sydney',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem);
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: '2026-10-18T22:00:00.000Z' });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-19');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-18');
+    });
+
+    it('(e) preserves quote_date as a calendar date without timezone shifting when accepted_at is absent', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Pacific/Honolulu',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem, {
+        quote_date: '2026-10-18T00:00:00.000Z',
+      });
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: null });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-18');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-17');
     });
   });
 
@@ -526,7 +598,7 @@ describe('Quote conversion infrastructure', () => {
       .where({ tenant: context.tenantId, quote_id: quote.quote_id })
       .update({ tax_source: 'external' });
 
-    const discountItem = await QuoteItem.create(context.db, context.tenantId, {
+    const discountItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Project implementation discount',
       quantity: 1,
@@ -1280,7 +1352,7 @@ describe('Quote conversion infrastructure', () => {
     // Stack + cap: an item-targeted fixed discount consumes the recurring row,
     // then a whole-quote 10% resolves to the remaining $35 one-time capacity as
     // a $6.00 allocation (10% of the $60 quote base = $6.00).
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 fixed on recurring ${label}`,
       quantity: 1,
@@ -1293,7 +1365,7 @@ describe('Quote conversion infrastructure', () => {
       is_taxable: false,
       created_by: context.userId,
     } as any);
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 whole 10% ${label}`,
       quantity: 1,
@@ -1574,10 +1646,17 @@ describe('Quote conversion infrastructure', () => {
       expect(viewModel.tax).toBe(Number(stored.tax));
       expect(viewModel.optional_total).toBe(expectedOptional);
 
-      // 3. Editor draft built from the persisted rows.
-      const draft = calculateDraftQuoteTotals((loaded.quote_items ?? []).map(toDraft));
-      expect(draft.total_amount).toBe(expectedTotal);
-      expect(draft.optional_total).toBe(expectedOptional);
+      // 3. Editor figures: the engine's answer for the draft built from the
+      //    persisted rows (the same server action the editor calls).
+      const draft = await resolveQuoteDraftTax(context.db, context.tenantId, {
+        client_id: loaded.client_id,
+        quote_id: loaded.quote_id,
+        quote_date: loaded.quote_date as string,
+        currency_code: loaded.currency_code,
+        items: (loaded.quote_items ?? []).map((item) => toDraftTaxItem(toDraft(item))),
+      });
+      expect(draft.totals.total_amount).toBe(expectedTotal);
+      expect(draft.totals.optional_total).toBe(expectedOptional);
 
       // 4. Conversion converts exactly the included rows: recurring lines to
       //    the contract at their quoted rates, one-time rows to the invoice.
@@ -1623,7 +1702,7 @@ describe('Quote conversion infrastructure', () => {
       applies_to_item_id?: string | null;
       applies_to_service_id?: string | null;
     }) {
-      return QuoteItem.create(context.db, context.tenantId, {
+      return seedQuoteItem({
         quote_id: quoteId,
         description: spec.description,
         quantity: 1,
@@ -1729,7 +1808,7 @@ describe('Quote conversion infrastructure', () => {
     it('service-targeted discount is split across the lines carrying that service in exact cents', async () => {
       const { quote, items } = await createAcceptedQuote([recurring('Seat licences A', 100000)]);
       // A second recurring row on the SAME catalog service.
-      await QuoteItem.create(context.db, context.tenantId, {
+      await seedQuoteItem({
         quote_id: quote.quote_id, service_id: items[0].service_id, description: 'Seat licences B',
         quantity: 1, unit_price: 20000, is_recurring: true, billing_frequency: 'monthly',
         billing_method: 'fixed', is_taxable: false, created_by: context.userId,
@@ -1908,6 +1987,62 @@ describe('Quote conversion infrastructure', () => {
         expect(previewShape(runtimePreview)).toEqual(previewShape(servicePreview));
       });
 
+      // A quoted price is a price per QUOTED period. One shared rule decides the
+      // cadence, and it has to decide it the same way whichever implementation
+      // runs — otherwise an annual 200.00 quoted item becomes 200.00 every month
+      // on one path and not the other.
+      it('routes a divergent quoted frequency the same way on both paths', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const divergentQuote = (title: string) => createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          { ...recurring('Backup', 20000, 'annually'), quantity: 3 },
+        ], { title });
+
+        const serviceQuote = await divergentQuote('Service cadence path');
+        const runtimeQuote = await divergentQuote('Runtime cadence path');
+        const serviceContract = await convert(serviceQuote.quote.quote_id);
+        const runtimeContract = await context.db.transaction((trx) =>
+          runtimeConvertQuoteToDraftContract(trx, context.tenantId, runtimeQuote.quote.quote_id, context.userId));
+
+        const cadenceShape = async (contractId: string) =>
+          (await readContractSide(contractId)).perLine.map(({ line, gross }) => ({
+            name: line.contract_line_name,
+            cadence_owner: line.cadence_owner,
+            billing_frequency: line.billing_frequency,
+            rate: gross,
+          }));
+
+        const serviceShape = await cadenceShape(serviceContract.contract.contract_id);
+        expect(await cadenceShape(runtimeContract.contract.contract_id)).toEqual(serviceShape);
+        expect(serviceShape).toEqual([
+          // Matching items keep the client's invoice windows.
+          { name: 'Managed endpoints Service', cadence_owner: 'client', billing_frequency: clientCycle, rate: 100000 },
+          { name: 'Backup Service', cadence_owner: 'contract', billing_frequency: 'annually', rate: 60000 },
+        ]);
+      });
+
+      it('honours a divergent metered frequency without moving its matching sibling', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const quote = await createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          { ...recurring('Support hours', 15000, 'annually'), billing_method: 'hourly' as const },
+        ], { title: 'Metered cadence path' });
+        const converted = await convert(quote.quote.quote_id);
+
+        const lines = (await readContractSide(converted.contract.contract_id)).perLine.map(({ line }) => ({
+          cadence_owner: line.cadence_owner,
+          billing_frequency: line.billing_frequency,
+        }));
+        expect(lines).toEqual([
+          { cadence_owner: 'client', billing_frequency: clientCycle },
+          { cadence_owner: 'contract', billing_frequency: 'annually' },
+        ]);
+      });
+
       it('combined runtime conversion bills each share once, like the service', async () => {
         const serviceQuote = await buildMixedQuote('Service both');
         const runtimeQuote = await buildMixedQuote('Runtime both');
@@ -1979,6 +2114,7 @@ describe('Quote conversion infrastructure', () => {
               type: line.contract_line_type,
               timing: line.billing_timing,
               frequency: line.billing_frequency,
+              cadenceOwner: line.cadence_owner,
               displayOrder: Number(line.display_order),
               // Service ids differ per quote; what matters is that both paths
               // carry the catalog category (here: none) the same way.

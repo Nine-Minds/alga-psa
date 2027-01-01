@@ -591,6 +591,38 @@ describe('runAuthorizationBundleSimulationAction', () => {
     });
   });
 
+  it.each([
+    ['client', { ownerUserId: null, clientId: 'client-1' }],
+    ['client', undefined],
+    ['internal', { ownerUserId: null, clientId: 'client-1' }],
+    ['internal', undefined],
+  ] as const)('refuses service requests for a %s principal (synthetic record: %o)', async (userType, syntheticRecord) => {
+    dbMocks.createTenantKnex.mockResolvedValue({
+      knex: buildKnexMock({
+        principal: { user_id: principalUserId, user_type: userType, client_id: userType === 'client' ? 'client-1' : null },
+        principalOptions: [],
+        ticket: {},
+        bundle: { published_revision_id: revisionContext.publishedRevisionId },
+      }),
+      tenant: authContext.tenant,
+    });
+
+    // A decision here would always be "Denied": the portal's group context and permission rule are not simulated.
+    await expect(runAuthorizationBundleSimulationAction({
+      bundleId: 'bundle-1',
+      principalUserId,
+      resourceType: 'service_request_submission',
+      action: 'read',
+      syntheticRecord,
+    })).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'unsupported_service_request_simulation',
+        message: expect.stringContaining('Service request checks are not available in the simulator yet'),
+      },
+    });
+  });
+
   it('fails closed for unsupported simulator resource types', async () => {
     await expect(
       listAuthorizationSimulationRecordsAction({ resourceType: 'unknown_resource' })

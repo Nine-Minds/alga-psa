@@ -6,9 +6,9 @@
  * ordinary MSP user without tag:create keeps today's tagging. Until permissions load, nothing is writable.
  */
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITag } from '@alga-psa/types';
 
 const hoisted = vi.hoisted(() => ({
@@ -48,16 +48,16 @@ vi.mock('@alga-psa/ui/components/tags', () => ({
       ))}
     </ul>
   ),
-  TagInput: ({ existingTags }: { existingTags: ITag[] }) => (
-    <div data-testid="picker">{existingTags.map(t => <span key={t.tag_id}>offer-{t.tag_text}</span>)}</div>
+  TagInput: ({ existingTags, onOpen }: { existingTags: ITag[]; onOpen?: () => void }) => (
+    <div data-testid="picker"><button type="button" onClick={() => onOpen?.()}>open-picker</button>{existingTags.map(t => <span key={t.tag_id}>offer-{t.tag_text}</span>)}</div>
   ),
-  TagInputInline: ({ existingTags }: { existingTags: ITag[] }) => (
-    <div data-testid="picker">{existingTags.map(t => <span key={t.tag_id}>offer-{t.tag_text}</span>)}</div>
+  TagInputInline: ({ existingTags, onOpen }: { existingTags: ITag[]; onOpen?: () => void }) => (
+    <div data-testid="picker"><button type="button" onClick={() => onOpen?.()}>open-picker</button>{existingTags.map(t => <span key={t.tag_id}>offer-{t.tag_text}</span>)}</div>
   ),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-import { TagManager } from './TagManager';
+import { TagManager, type SharedTagChoices } from './TagManager';
 
 const BASE = { canAddExisting: true, canCreateNew: false, canEditColors: false, canEditText: false, canDelete: true, canDeleteAll: false };
 const SEAT = { ...BASE, canDeleteDefinition: false, resolverGoverned: true };
@@ -190,5 +190,143 @@ describe('TagManager before permissions load', () => {
     expect(screen.queryByTestId('picker')).not.toBeInTheDocument();
     expect(screen.queryByText('remove-blocked')).not.toBeInTheDocument();
     spy.mockRestore();
+  });
+});
+
+/**
+ * Mirrors clients' useListTagChoices (one lazy, screen-scoped catalog fetched through findAllTagsByType; invalidate
+ * refetches a catalog that had been requested, keeping the old list until the new one lands).
+ */
+function useCatalog(): SharedTagChoices {
+  const [tags, setTags] = useState<ITag[] | null>(null);
+  const status = useRef<'idle' | 'loading' | 'loaded'>('idle');
+  const version = useRef(0);
+  const load = useCallback(() => {
+    if (status.current !== 'idle') return;
+    status.current = 'loading';
+    const v = version.current;
+    void (hoisted.findAllTagsByType as any)('project_task').then((r: ITag[]) => {
+      if (v !== version.current) return;
+      setTags(r);
+      status.current = 'loaded';
+    });
+  }, []);
+  const invalidate = useCallback(() => {
+    if (status.current === 'idle') return;
+    version.current++;
+    status.current = 'idle';
+    load();
+  }, [load]);
+  return { tags, load, invalidate };
+}
+
+const SharedRow: React.FC<{ initialTags: ITag[]; permissions: object }> = ({ initialTags, permissions }) => {
+  const sharedChoices = useCatalog();
+  return (
+    <TagManager
+      id="t"
+      entityId="task-1"
+      entityType="project_task"
+      initialTags={initialTags}
+      useInlineInput
+      emptyChoicesMessage={EMPTY}
+      permissions={permissions as any}
+      sharedChoices={sharedChoices}
+    />
+  );
+};
+const renderShared = (initialTags: ITag[], permissions: object) =>
+  render(<SharedRow initialTags={initialTags} permissions={permissions} />);
+
+describe('TagManager seat with a screen-shared catalog keeps main\'s choices and gating', () => {
+  beforeEach(() => {
+    // clearAllMocks keeps implementations: do not let one case's pending fetch leak into the next.
+    hoisted.findAllTagsByType.mockReset();
+    hoisted.findAllTagsByType.mockResolvedValue([]);
+  });
+
+  it('offers the visible unapplied definitions, and only once they have loaded', async () => {
+    let resolveChoices: (choices: ITag[]) => void = () => undefined;
+    hoisted.findAllTagsByType.mockImplementation(() => new Promise<ITag[]>(resolve => { resolveChoices = resolve; }));
+    setContext({ perms: SEAT });
+    renderShared([mapping('m1', 'blocked')], SEAT);
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledWith('project_task'));
+    expect(screen.getByText('remove-blocked')).toBeInTheDocument();
+    expect(screen.queryByTestId('picker')).not.toBeInTheDocument();
+    resolveChoices([definition('d1', 'blocked'), definition('d2', 'urgent')]);
+    expect(await screen.findByText('offer-urgent')).toBeInTheDocument();
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no "+" when every visible tag is applied, and applied tags stay removable', async () => {
+    hoisted.findAllTagsByType.mockResolvedValue([definition('d1', 'blocked')]);
+    setContext({ perms: SEAT });
+    renderShared([mapping('m1', 'blocked')], SEAT);
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('picker')).not.toBeInTheDocument();
+    expect(screen.getByText('remove-blocked')).toBeInTheDocument();
+  });
+
+  it('shows the empty state and no picker when there is nothing to pick or remove', async () => {
+    hoisted.findAllTagsByType.mockResolvedValue([]);
+    setContext({ perms: SEAT });
+    renderShared([], SEAT);
+    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    expect(screen.queryByTestId('picker')).not.toBeInTheDocument();
+  });
+
+  it('offers a definition again after its last use is removed (the catalog is refetched)', async () => {
+    hoisted.getTagMappingUsageCount.mockResolvedValue({ tagId: 'd1', tagText: 'blocked', usageCount: 1 });
+    hoisted.findAllTagsByType
+      .mockResolvedValueOnce([definition('d1', 'blocked')])
+      .mockResolvedValue([definition('d1', 'blocked'), definition('d2', 'urgent')]);
+    setContext({ perms: SEAT });
+    renderShared([mapping('m1', 'blocked')], SEAT);
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByText('remove-blocked'));
+    await waitFor(() => expect(hoisted.deleteTag).toHaveBeenCalledWith('m1', false));
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('offer-blocked')).toBeInTheDocument();
+  });
+
+  it('two seat rows on one screen share a single eager request, and both are offered the definition after a last-use removal', async () => {
+    hoisted.getTagMappingUsageCount.mockResolvedValue({ tagId: 'd1', tagText: 'blocked', usageCount: 1 });
+    hoisted.findAllTagsByType
+      .mockResolvedValueOnce([definition('d1', 'blocked')])
+      .mockResolvedValue([definition('d1', 'blocked'), definition('d2', 'urgent')]);
+    setContext({ perms: SEAT });
+    const Screen: React.FC = () => {
+      const sharedChoices = useCatalog();
+      return (
+        <>
+          <TagManager id="a" entityId="task-1" entityType="project_task" initialTags={[mapping('m1', 'blocked')]}
+            useInlineInput emptyChoicesMessage={EMPTY} permissions={SEAT as any} sharedChoices={sharedChoices} />
+          <TagManager id="b" entityId="task-2" entityType="project_task" initialTags={[]}
+            useInlineInput emptyChoicesMessage={EMPTY} permissions={SEAT as any} sharedChoices={sharedChoices} />
+        </>
+      );
+    };
+    render(<Screen />);
+    // Row b has nothing applied, so it is offered the one visible definition; both rows loaded off one request.
+    expect(await screen.findByText('offer-blocked')).toBeInTheDocument();
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('remove-blocked'));
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(2));
+    // The other row (which did not remove anything) sees the refreshed catalog too.
+    expect(await screen.findAllByText('offer-urgent')).toHaveLength(2);
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(2);
+  });
+
+  it('control: a non-governed caller loads the catalog lazily on picker open, with no fetch on mount', async () => {
+    hoisted.findAllTagsByType.mockResolvedValue([definition('d2', 'urgent')]);
+    setContext({ perms: MSP_NO_CREATE });
+    renderShared([mapping('m1', 'blocked')], MSP_NO_CREATE);
+    expect(await screen.findByTestId('picker')).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 20));
+    expect(hoisted.findAllTagsByType).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('open-picker'));
+    expect(await screen.findByText('offer-urgent')).toBeInTheDocument();
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(1);
   });
 });

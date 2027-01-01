@@ -93,21 +93,3 @@ export function formatTimeWaitDuration(durationMs?: number | null): string {
 
   return tokens.length > 0 ? tokens.join(' ') : '0s';
 }
-
-export function parseTimeWaitDurationPart(raw: string): number {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return 0;
-  }
-
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value <= 0) {
-    return 0;
-  }
-
-  return Math.floor(value);
-}
-
-export function formatTimeWaitDurationPart(value: number): string {
-  return value > 0 ? String(value) : '';
-}

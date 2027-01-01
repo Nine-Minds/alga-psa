@@ -1,18 +1,23 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import { Trash2, Lock, Eye, EyeOff } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
+import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import {
   fetchExtensionById,
@@ -40,8 +45,12 @@ const automationId = (id: string) => ({ 'data-automation-id': id });
 
 export default function ExtensionSettings() {
   const { t } = useTranslation('msp/extensions');
+  const scheduleStatusLabels: Record<string, string> = {
+    success: t('settings.schedules.statuses.success'),
+    error: t('settings.schedules.statuses.error'),
+    skipped: t('settings.schedules.statuses.skipped'),
+  };
   const params = useParams();
-  const router = useRouter();
   const extensionId = params?.id as string;
 
   const [isLoading, setIsLoading] = useState(true);
@@ -221,7 +230,9 @@ export default function ExtensionSettings() {
           }
         } catch (scheduleErr) {
           console.warn('Failed to load extension schedules', scheduleErr);
-          setSchedulesError('Failed to load extension schedules');
+          setSchedulesError(t('messages.loadSchedulesFailed', {
+            defaultValue: 'Failed to load extension schedules',
+          }));
         } finally {
           setSchedulesLoading(false);
         }
@@ -248,7 +259,7 @@ export default function ExtensionSettings() {
       setSchedules(scheduleRows);
     } catch (e) {
       console.error('Failed to refresh schedules', e);
-      setSchedulesError('Failed to refresh schedules');
+      setSchedulesError(t('messages.refreshSchedulesFailed', { defaultValue: 'Failed to refresh schedules.' }));
       toast.error(t('messages.refreshSchedulesFailed'));
     } finally {
       setSchedulesLoading(false);
@@ -342,7 +353,7 @@ export default function ExtensionSettings() {
 
     try {
       const shouldUpdateConfig = hasChanges;
-      let configMessage: string | null = null;
+      let configSaved = false;
 
       // Validate custom keys
       const invalidKeys = customSettings.filter(
@@ -383,10 +394,10 @@ export default function ExtensionSettings() {
       if (hasChanges || customSecretKeys.length > 0) {
         const updateResult = await updateExtensionSettings(extensionId, mergedSettings);
         if (!updateResult.success) {
-          toast.error(updateResult.message || t('messages.saveSettingsFailed'));
+          toast.error(updateResult.error || t('messages.saveSettingsFailed'));
           return;
         }
-        configMessage = updateResult.message || 'Extension settings saved successfully.';
+        configSaved = true;
       }
 
       const secretsPayload = secretDefinitions.reduce<Record<string, string>>((acc, definition) => {
@@ -422,10 +433,10 @@ export default function ExtensionSettings() {
       if (hasSecretsToSave || (secretDefinitions.length > 0 && !hasStoredSecrets)) {
         const secretResult = await updateExtensionSecrets(extensionId, secretsPayload);
         if (!secretResult.success) {
-          toast.error(secretResult.message || t('messages.updateSecretsFailed'));
+          toast.error(secretResult.error || t('messages.updateSecretsFailed'));
           return;
         }
-        toast.success(secretResult.message || t('messages.secretsUpdated'));
+        toast.success(t('messages.secretsUpdated'));
         const metadata = await getExtensionSecretsMetadata(extensionId);
         setHasStoredSecrets(Boolean(metadata?.hasEnvelope));
         setSecretsVersion(metadata?.secretsVersion ?? null);
@@ -438,10 +449,10 @@ export default function ExtensionSettings() {
         setSecretChanged(false);
       }
 
-      if (configMessage) {
-        toast.success(configMessage);
+      if (configSaved) {
+        toast.success(t('messages.settingsSaved'));
       }
-      if (!configMessage && !(secretDefinitions.length > 0 && (Object.keys(secretsPayload).length > 0 || !hasStoredSecrets))) {
+      if (!configSaved && !(secretDefinitions.length > 0 && (Object.keys(secretsPayload).length > 0 || !hasStoredSecrets))) {
         toast.success(t('messages.settingsSaved'));
       }
       setHasChanges(false);
@@ -465,7 +476,7 @@ export default function ExtensionSettings() {
       const result = await resetExtensionSettings(extensionId);
 
       if (!result.success) {
-        toast.error(result.message || t('messages.resetSettingsFailed'));
+        toast.error(result.error || t('messages.resetSettingsFailed'));
         return;
       }
 
@@ -509,7 +520,6 @@ export default function ExtensionSettings() {
             value={value || ''}
             placeholder={placeholder || ''}
             onChange={(e) => handleSettingChange(key, e.target.value)}
-            className="max-w-md"
             {...automationIdProps}
           />
         );
@@ -518,34 +528,23 @@ export default function ExtensionSettings() {
         return (
           <TextArea
             id={`setting-${key}`}
+            wrapperClassName="mb-0"
             value={value || ''}
             placeholder={placeholder || ''}
             onChange={(e) => handleSettingChange(key, e.target.value)}
-            className="max-w-md"
             {...automationIdProps}
           />
         );
 
       case 'number':
         return (
-          <Input
+          <NumericInput
             id={`setting-${key}`}
-            type="number"
-            value={value === null ? '' : value}
-            placeholder={placeholder || ''}
-            onChange={(e) => handleSettingChange(key, Number(e.target.value))}
-            className="max-w-md"
+            placeholder={placeholder || undefined}
             {...automationIdProps}
-          />
-        );
-
-      case 'boolean':
-        return (
-          <Switch
-            id={`setting-${key}`}
-            checked={Boolean(value)}
-            onCheckedChange={(checked) => handleSettingChange(key, checked)}
-            {...automationIdProps}
+            maxDecimals={20}
+            value={value == null ? undefined : Number(value)}
+            onChange={(next) => handleSettingChange(key, next ?? setting.default ?? setting.defaultValue ?? null)}
           />
         );
 
@@ -556,7 +555,6 @@ export default function ExtensionSettings() {
             value={value || ''}
             onValueChange={(val) => handleSettingChange(key, val)}
             placeholder={placeholder || t('settings.selectOption')}
-            className="max-w-md"
             {...automationIdProps}
           />
         );
@@ -567,7 +565,6 @@ export default function ExtensionSettings() {
             value={value || ''}
             placeholder={placeholder || ''}
             onChange={(e) => handleSettingChange(key, e.target.value)}
-            className="max-w-md"
             {...automationIdProps}
           />
         );
@@ -576,564 +573,473 @@ export default function ExtensionSettings() {
 
   if (isLoading) {
     return (
-      <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')}>
-        <div className="p-6 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-8 w-8" />
-              <Skeleton className="h-8 w-64" />
-            </div>
-            <div className="flex gap-2">
-              <Skeleton className="h-10 w-36" />
-              <Skeleton className="h-10 w-32" />
-            </div>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-3/4" />
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Skeleton className="h-10 w-40" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-52" />
-              <Skeleton className="h-4 w-2/3" />
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </CardContent>
-          </Card>
-        </div>
+      <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')} className="h-full">
+        <SettingsPageFrame title={t('settings.heading')} crumb={false}>
+          <SettingsTabSkeleton showTable={false} showForm />
+        </SettingsPageFrame>
       </ReflectionContainer>
     );
   }
 
   if (!extension) {
     return (
-      <div className="p-6">
-        <div className="text-center">
-          <h2 className="text-xl font-medium">{t('settings.notFound')}</h2>
-          <p className="text-gray-500 mt-2">{t('settings.notFoundDescription')}</p>
-          <Button
-            id="back-to-extensions-button"
-            variant="outline"
-            className="mt-4"
-            onClick={() => router.push('/msp/settings/extensions')}
-          >
-            {t('settings.backToExtensions')}
-          </Button>
-        </div>
-      </div>
+      <SettingsPageFrame
+        back={<BackNav id="back-to-extensions-button" href="/msp/settings/extensions" backTo="extensions" />}
+        title={t('settings.notFound')}
+        subtitle={t('settings.notFoundDescription')}
+      >
+        {null}
+      </SettingsPageFrame>
     );
   }
 
   const automationIdProps = automationId(`extension-settings-${extensionId}`);
 
   return (
-    <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')}>
-      <div className="p-6" {...automationIdProps}>
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center">
-            <Button
+    <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')} className="h-full">
+      <div className="h-full" {...automationIdProps}>
+        <SettingsPageFrame
+          back={
+            <BackNav
               id="back-to-extension-button"
-              variant="ghost"
-              size="sm"
-              className="mr-2"
-              onClick={() => router.push(`/msp/settings/extensions/${extensionId}`)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              {t('settings.nameSuffix', { name: extension.name })}
-            </h1>
-          </div>
+              href={`/msp/settings/extensions/${extensionId}`}
+              backTo="extension"
+            />
+          }
+          title={t('settings.nameSuffix', { name: extension.name })}
+          actions={
+            <>
+              <Button
+                id="reset-to-defaults-button"
+                variant="outline"
+                onClick={handleResetToDefaults}
+                disabled={isLoading}
+              >
+                {t('settings.resetToDefaults')}
+              </Button>
+              <FormActions
+                id="extension-settings"
+                saveId="save-settings-button"
+                mode="edit"
+                saveDisabled={isLoading || !hasChanges && !secretChanged}
+                onSave={handleSaveSettings}
+              />
+            </>
+          }
+        >
+          <SettingsSections>
+            <SettingsSection title={t('settings.cardTitle')} description={t('settings.cardDescription')}>
+              {configSettingDefinitions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('settings.noConfigurable')}</p>
+              ) : (
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                  <TabsList>
+                    {categories.map((category) => (
+                      <TabsTrigger key={category} value={category}>
+                        {category === 'General' ? t('settings.generalCategory', { defaultValue: 'General' }) : category}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
 
-          <div className="flex gap-2">
-            <Button
-              id="reset-to-defaults-button"
-              variant="outline"
-              onClick={handleResetToDefaults}
-              disabled={isLoading}
-            >
-              {t('settings.resetToDefaults')}
-            </Button>
-            <Button
-              id="save-settings-button"
-              onClick={handleSaveSettings}
-              disabled={isLoading || (!hasChanges && !secretChanged)}
-            >
-              {t('settings.saveChanges')}
-            </Button>
-          </div>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('settings.cardTitle')}</CardTitle>
-            <CardDescription>
-              {t('settings.cardDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {configSettingDefinitions.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-gray-500">{t('settings.noConfigurable')}</p>
-              </div>
-            ) : (
-              <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList>
                   {categories.map((category) => (
-                    <TabsTrigger key={category} value={category}>
-                      {category}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                {categories.map((category) => (
-                  <TabsContent key={category} value={category}>
-                    <div className="space-y-6">
-                      {settingsByCategory[category].map((setting) => (
-                        <div key={setting.key} className="grid gap-2">
-                          <div className="flex items-center justify-between">
-                            <label
-                              htmlFor={`setting-${setting.key}`}
-                              className="text-sm font-medium"
-                            >
+                    <TabsContent key={category} value={category}>
+                      <div className="space-y-field">
+                        {settingsByCategory[category].map((setting) => {
+                          const label = (
+                            <>
                               {setting.label || setting.key}
                               {setting.required && <span className="text-destructive ml-1">*</span>}
-                            </label>
+                            </>
+                          );
+                          return setting.type === 'boolean' ? (
+                            <SettingsSwitchField
+                              key={setting.key}
+                              id={`setting-${setting.key}`}
+                              checked={Boolean(settingsData[setting.key])}
+                              onCheckedChange={(checked) => handleSettingChange(setting.key, checked)}
+                              label={label}
+                              help={setting.description}
+                              {...automationId(`extension-setting-${setting.key}`)}
+                            />
+                          ) : (
+                            <SettingsField
+                              key={setting.key}
+                              label={label}
+                              htmlFor={`setting-${setting.key}`}
+                              help={setting.description}
+                            >
+                              {renderSettingInput(setting)}
+                            </SettingsField>
+                          );
+                        })}
+                      </div>
+                    </TabsContent>
+                  ))}
+                </Tabs>
+              )}
+            </SettingsSection>
+
+            <SettingsSection title={t('settings.customConfig.title')} description={t('settings.customConfig.description')}>
+              {customSettings.length === 0 && (
+                <p className="text-sm text-muted-foreground">{t('settings.customConfig.empty')}</p>
+              )}
+              {customSettings.map((item) => (
+                <SettingsRow key={item.id}>
+                  <Input
+                    containerClassName="min-w-0 flex-[1_1_8rem]"
+                    placeholder={t('settings.customConfig.keyPlaceholder')}
+                    value={item.key}
+                    onChange={(e) => handleCustomSettingChange(item.id, 'key', e.target.value)}
+                    data-automation-id={`custom-setting-key-${item.id}`}
+                  />
+                  <Input
+                    containerClassName="min-w-0 flex-[1_1_8rem]"
+                    type={item.isSensitive ? 'password' : 'text'}
+                    placeholder={t('settings.customConfig.valuePlaceholder')}
+                    value={item.value}
+                    onChange={(e) => handleCustomSettingChange(item.id, 'value', e.target.value)}
+                    data-automation-id={`custom-setting-value-${item.id}`}
+                  />
+                  <Button
+                    id={`toggle-custom-setting-sensitive-${item.id}`}
+                    variant="ghost"
+                    onClick={() => handleCustomSettingToggleSensitive(item.id)}
+                    className="h-control w-control p-0"
+                    title={item.isSensitive ? t('settings.customConfig.markPublic') : t('settings.customConfig.markSensitive')}
+                  >
+                    {item.isSensitive ? <Lock className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button
+                    id={`remove-custom-setting-${item.id}`}
+                    variant="ghost"
+                    onClick={() => handleRemoveCustomSetting(item.id)}
+                    className="h-control w-control p-0 hover:text-destructive"
+                    data-automation-id={`remove-custom-setting-${item.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </SettingsRow>
+              ))}
+              <SettingsRow>
+                <CreateButton
+                  id={customSettings.length === 0 ? 'add-custom-setting-empty-button' : 'add-custom-setting-button'}
+                  variant="outline"
+                  onClick={handleAddCustomSetting}
+                  data-automation-id={customSettings.length === 0 ? 'add-custom-setting-empty' : 'add-custom-setting'}
+                  label={t('settings.customConfig.addEntry')}
+                />
+              </SettingsRow>
+            </SettingsSection>
+
+            <SettingsSection
+              title={t('settings.schedules.title')}
+              description={t('settings.schedules.description')}
+              actions={!schedulesError && !schedulesLoading && apiEndpoints.length > 0 && (
+                <Button id="refresh-schedules-button" variant="outline" onClick={refreshSchedules}>
+                  {t('settings.schedules.refresh')}
+                </Button>
+              )}
+            >
+              {schedulesError ? (
+                <div className="text-sm text-destructive">{schedulesError}</div>
+              ) : schedulesLoading ? (
+                <div className="text-sm text-muted-foreground">{t('settings.schedules.loading')}</div>
+              ) : (
+                <>
+                  {apiEndpoints.length === 0 ? (
+                    <div className="text-sm text-muted-foreground">
+                      {t('settings.schedules.noEndpoints')}
+                    </div>
+                  ) : (
+                    <>
+                      <SettingsRow>
+                        <SettingsField label={t('settings.schedules.endpoint')}>
+                          <CustomSelect
+                            options={apiEndpoints.map((e) => ({
+                              value: e.id,
+                              label: `${e.method} ${e.path}`,
+                            }))}
+                            value={newScheduleEndpointId}
+                            onValueChange={(val) => setNewScheduleEndpointId(val)}
+                            placeholder={t('settings.schedules.selectEndpoint')}
+                            {...automationId('extension-schedule-endpoint')}
+                          />
+                        </SettingsField>
+                        <SettingsField label={t('settings.schedules.cron')} className="min-w-0 flex-[1_1_8rem]">
+                          <Input
+                            value={newScheduleCron}
+                            onChange={(e) => setNewScheduleCron(e.target.value)}
+                            placeholder="0 0 * * *"
+                            {...automationId('extension-schedule-cron')}
+                          />
+                        </SettingsField>
+                        <SettingsField label={t('settings.schedules.timezone')} className="min-w-0 flex-[1_1_8rem]">
+                          <Input
+                            value={newScheduleTimezone}
+                            onChange={(e) => {
+                              didTouchScheduleTimezoneRef.current = true;
+                              setNewScheduleTimezone(e.target.value);
+                            }}
+                            placeholder="UTC"
+                            {...automationId('extension-schedule-timezone')}
+                          />
+                        </SettingsField>
+                      </SettingsRow>
+                      <SettingsField label={t('settings.schedules.payloadLabel')} help={t('settings.schedules.payloadHelp')}>
+                        <TextArea
+                          wrapperClassName="mb-0"
+                          value={newSchedulePayload}
+                          onChange={(e) => setNewSchedulePayload(e.target.value)}
+                          placeholder='{"example":"value"}'
+                          {...automationId('extension-schedule-payload')}
+                        />
+                      </SettingsField>
+                      <SettingsRow>
+                        <Button
+                          id="create-schedule-button"
+                          variant="outline"
+                          disabled={!newScheduleEndpointId || schedulesLoading || creatingSchedule}
+                          onClick={async () => {
+                            if (creatingScheduleRef.current || !newScheduleEndpointId || schedulesLoading) {
+                              return;
+                            }
+                            let payloadJson: any = undefined;
+                            const trimmed = newSchedulePayload.trim();
+                            if (trimmed.length > 0) {
+                              try {
+                                payloadJson = JSON.parse(trimmed);
+                              } catch {
+                                toast.error(t('messages.invalidPayloadJson'));
+                                return;
+                              }
+                            }
+                            creatingScheduleRef.current = true;
+                            setCreatingSchedule(true);
+                            try {
+                              const result = await createExtensionSchedule(extensionId, {
+                                endpointId: newScheduleEndpointId,
+                                cron: newScheduleCron,
+                                timezone: newScheduleTimezone,
+                                enabled: true,
+                                payloadJson,
+                              });
+                              if (!result.success) {
+                                toast.error(result.message || t('messages.createScheduleFailed'));
+                                return;
+                              }
+                              toast.success(t('messages.scheduleCreated'));
+                              setNewSchedulePayload('');
+                              await refreshSchedules();
+                            } finally {
+                              creatingScheduleRef.current = false;
+                              setCreatingSchedule(false);
+                            }
+                          }}
+                        >
+                          {creatingSchedule ? t('settings.schedules.creating') : t('settings.schedules.create')}
+                        </Button>
+                      </SettingsRow>
+                    </>
+                  )}
+
+                  {schedules.length === 0 ? (
+                    <div className="text-sm text-muted-foreground">{t('settings.schedules.empty')}</div>
+                  ) : (
+                    <div className="space-y-head">
+                      {schedules.map((s: any) => (
+                        <div key={s.id} className="flex flex-wrap items-center justify-between gap-toolbar rounded-lg border border-border p-tile">
+                          <div className="min-w-0 flex-[1_1_12rem]">
+                            {editingScheduleId === s.id ? (
+                              <div className="space-y-field">
+                                <CustomSelect
+                                  options={apiEndpoints.map((e) => ({
+                                    value: e.id,
+                                    label: `${e.method} ${e.path}`,
+                                  }))}
+                                  value={editEndpointId}
+                                  onValueChange={(val) => setEditEndpointId(val)}
+                                  placeholder={t('settings.schedules.selectEndpoint')}
+                                />
+                                <SettingsRow>
+                                  <Input containerClassName="min-w-0 flex-[1_1_8rem]" value={editCron} onChange={(e) => setEditCron(e.target.value)} placeholder="0 0 * * *" />
+                                  <Input containerClassName="min-w-0 flex-[1_1_8rem]" value={editTimezone} onChange={(e) => setEditTimezone(e.target.value)} placeholder="UTC" />
+                                </SettingsRow>
+                                <TextArea
+                                  wrapperClassName="mb-0"
+                                  value={editPayload}
+                                  onChange={(e) => setEditPayload(e.target.value)}
+                                  placeholder='{"example":"value"}'
+                                />
+                                <SettingsRow>
+                                  <Button
+                                    id={`cancel-edit-schedule-${s.id}`}
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingScheduleId(null)}
+                                  >
+                                    {t('settings.schedules.cancel')}
+                                  </Button>
+                                  <Button
+                                    id={`save-schedule-${s.id}`}
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={async () => {
+                                      let payloadJson: any = null;
+                                      const trimmed = editPayload.trim();
+                                      if (trimmed.length > 0) {
+                                        try {
+                                          payloadJson = JSON.parse(trimmed);
+                                        } catch {
+                                          toast.error(t('messages.invalidPayloadJson'));
+                                          return;
+                                        }
+                                      } else {
+                                        payloadJson = null;
+                                      }
+                                      const out = await updateExtensionSchedule(extensionId, s.id, {
+                                        endpointId: editEndpointId,
+                                        cron: editCron,
+                                        timezone: editTimezone,
+                                        payloadJson,
+                                      });
+                                      if (!out.success) {
+                                        toast.error(out.message || t('messages.updateScheduleFailed'));
+                                        return;
+                                      }
+                                      toast.success(t('messages.scheduleUpdated'));
+                                      setEditingScheduleId(null);
+                                      await refreshSchedules();
+                                    }}
+                                  >
+                                    {t('common:actions.save')}
+                                  </Button>
+                                </SettingsRow>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="text-sm font-medium truncate">
+                                  {s.endpoint_method} {s.endpoint_path}
+                                </div>
+                                <div className="text-xs text-muted-foreground truncate">
+                                  {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: scheduleStatusLabels[s.last_run_status] ?? s.last_run_status }) : ''}
+                                </div>
+                              </>
+                            )}
                           </div>
-                          {setting.description && (
-                            <p className="text-sm text-gray-500 mb-1">{setting.description}</p>
-                          )}
-                          {renderSettingInput(setting)}
+                          <SettingsRow className="items-center">
+                            <Switch
+                              checked={Boolean(s.enabled)}
+                              onCheckedChange={async (checked) => {
+                                const out = await updateExtensionSchedule(extensionId, s.id, { enabled: checked });
+                                if (!out.success) {
+                                  toast.error(out.message || t('messages.updateScheduleFailed'));
+                                  return;
+                                }
+                                await refreshSchedules();
+                              }}
+                            />
+                            <Button
+                              id={`edit-schedule-${s.id}`}
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingScheduleId(s.id);
+                                setEditCron(String(s.cron || ''));
+                                setEditTimezone(String(s.timezone || 'UTC'));
+                                setEditEndpointId(String(s.endpoint_id || ''));
+                                setEditPayload(s.payload_json ? JSON.stringify(s.payload_json, null, 2) : '');
+                              }}
+                              disabled={editingScheduleId === s.id}
+                            >
+                              {t('settings.schedules.edit')}
+                            </Button>
+                            <Button
+                              id={`run-schedule-now-${s.id}`}
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                const out = await runExtensionScheduleNow(extensionId, s.id);
+                                if (!out.success) {
+                                  toast.error(out.message || t('messages.runScheduleFailed'));
+                                  return;
+                                }
+                                toast.success(t('messages.scheduleRunEnqueued'));
+                              }}
+                            >
+                              {t('settings.schedules.runNow')}
+                            </Button>
+                            <Button
+                              id={`delete-schedule-${s.id}`}
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={async () => {
+                                if (!confirm(t('settings.schedules.confirmDelete'))) return;
+                                const out = await deleteExtensionSchedule(extensionId, s.id);
+                                if (!out.success) {
+                                  toast.error(out.message || t('messages.deleteScheduleFailed'));
+                                  return;
+                                }
+                                toast.success(t('messages.scheduleDeleted'));
+                                await refreshSchedules();
+                              }}
+                            >
+                              {t('settings.schedules.delete')}
+                            </Button>
+                          </SettingsRow>
                         </div>
                       ))}
                     </div>
-                  </TabsContent>
-                ))}
-              </Tabs>
-            )}
-          </CardContent>
-        </Card>
+                  )}
+                </>
+              )}
+            </SettingsSection>
 
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>{t('settings.customConfig.title')}</CardTitle>
-            <CardDescription>
-              {t('settings.customConfig.description')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {customSettings.length === 0 ? (
-              <div className="text-center py-6 border-2 border-dashed border-gray-200 rounded-lg mb-4">
-                <p className="text-gray-500 mb-2">{t('settings.customConfig.empty')}</p>
-                <Button
-                  id="add-custom-setting-empty-button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddCustomSetting}
-                  className="mt-2"
-                  data-automation-id="add-custom-setting-empty"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('settings.customConfig.addEntry')}
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {customSettings.map((item) => (
-                  <div key={item.id} className="flex items-start gap-3">
-                    <div className="flex-1">
-                      <Input
-                        placeholder={t('settings.customConfig.keyPlaceholder')}
-                        value={item.key}
-                        onChange={(e) => handleCustomSettingChange(item.id, 'key', e.target.value)}
-                        data-automation-id={`custom-setting-key-${item.id}`}
-                      />
-                    </div>
-                    <div className="flex-1 relative">
-                      <Input
-                        type={item.isSensitive ? 'password' : 'text'}
-                        placeholder={t('settings.customConfig.valuePlaceholder')}
-                        value={item.value}
-                        onChange={(e) => handleCustomSettingChange(item.id, 'value', e.target.value)}
-                        data-automation-id={`custom-setting-value-${item.id}`}
-                        className="pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleCustomSettingToggleSensitive(item.id)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                        title={item.isSensitive ? t('settings.customConfig.markPublic') : t('settings.customConfig.markSensitive')}
-                      >
-                        {item.isSensitive ? <Lock className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                    <Button
-                      id={`remove-custom-setting-${item.id}`}
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleRemoveCustomSetting(item.id)}
-                      className="text-gray-500 hover:text-destructive"
-                      data-automation-id={`remove-custom-setting-${item.id}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-                <div className="pt-2">
-                  <Button
-                    id="add-custom-setting-button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddCustomSetting}
-                    data-automation-id="add-custom-setting"
+            {secretDefinitions.length > 0 && (
+              <SettingsSection
+                title={t('settings.secrets.title')}
+                description={(
+                  <>
+                    {t('settings.secrets.descriptionPrefix')} {hasStoredSecrets ? t('settings.secrets.descriptionHasStored') : t('settings.secrets.descriptionNoStored')}
+                    {secretsVersion && (
+                      <span className="ml-2 text-xs">{t('settings.secrets.version', { version: secretsVersion })}</span>
+                    )}
+                  </>
+                )}
+              >
+                {secretDefinitions.map((secret) => (
+                  <SettingsField
+                    key={secret.key}
+                    label={(
+                      <>
+                        {secret.label || secret.key}
+                        {secret.required && <span className="text-destructive ml-1">*</span>}
+                      </>
+                    )}
+                    htmlFor={`secret-${secret.key}`}
+                    help={(secret.description || hasStoredSecrets) && (
+                      <>
+                        {secret.description && <span className="block">{secret.description}</span>}
+                        {hasStoredSecrets && <span className="block">{t('settings.secrets.storedHint')}</span>}
+                      </>
+                    )}
                   >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('settings.customConfig.addEntry')}
-                  </Button>
-                </div>
-              </div>
+                    <Input
+                      id={`secret-${secret.key}`}
+                      type="password"
+                      autoComplete="new-password"
+                      value={secretValues[secret.key] ?? ''}
+                      placeholder={secret.placeholder || t('settings.secrets.valuePlaceholder')}
+                      onChange={(e) => handleSecretChange(secret.key, e.target.value)}
+                      {...automationId(`extension-secret-${secret.key}`)}
+                    />
+                  </SettingsField>
+                ))}
+              </SettingsSection>
             )}
-          </CardContent>
-        </Card>
-
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>{t('settings.schedules.title')}</CardTitle>
-            <CardDescription>
-              {t('settings.schedules.description')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {schedulesError ? (
-              <div className="text-sm text-destructive">{schedulesError}</div>
-            ) : schedulesLoading ? (
-              <div className="text-sm text-gray-500">{t('settings.schedules.loading')}</div>
-            ) : (
-              <div className="space-y-6">
-                {apiEndpoints.length === 0 ? (
-                  <div className="text-sm text-gray-500">
-                    {t('settings.schedules.noEndpoints')}
-                  </div>
-                ) : (
-                  <div className="grid gap-3 max-w-2xl">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                      <div className="md:col-span-2">
-                        <label className="text-sm font-medium">{t('settings.schedules.endpoint')}</label>
-                        <CustomSelect
-                          options={apiEndpoints.map((e) => ({
-                            value: e.id,
-                            label: `${e.method} ${e.path}`,
-                          }))}
-                          value={newScheduleEndpointId}
-                          onValueChange={(val) => setNewScheduleEndpointId(val)}
-                          placeholder={t('settings.schedules.selectEndpoint')}
-                          {...automationId('extension-schedule-endpoint')}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium">{t('settings.schedules.cron')}</label>
-                        <Input
-                          value={newScheduleCron}
-                          onChange={(e) => setNewScheduleCron(e.target.value)}
-                          placeholder="0 0 * * *"
-                          {...automationId('extension-schedule-cron')}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium">{t('settings.schedules.timezone')}</label>
-                        <Input
-                          value={newScheduleTimezone}
-                          onChange={(e) => {
-                            didTouchScheduleTimezoneRef.current = true;
-                            setNewScheduleTimezone(e.target.value);
-                          }}
-                          placeholder="UTC"
-                          {...automationId('extension-schedule-timezone')}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-2 max-w-2xl">
-                      <label className="text-sm font-medium">{t('settings.schedules.payloadLabel')}</label>
-                      <TextArea
-                        value={newSchedulePayload}
-                        onChange={(e) => setNewSchedulePayload(e.target.value)}
-                        placeholder='{"example":"value"}'
-                        {...automationId('extension-schedule-payload')}
-                      />
-                      <div className="text-xs text-gray-500">
-                        {t('settings.schedules.payloadHelp')}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        id="create-schedule-button"
-                        variant="outline"
-                        disabled={!newScheduleEndpointId || schedulesLoading || creatingSchedule}
-                        onClick={async () => {
-                          if (creatingScheduleRef.current || !newScheduleEndpointId || schedulesLoading) {
-                            return;
-                          }
-                          let payloadJson: any = undefined;
-                          const trimmed = newSchedulePayload.trim();
-                          if (trimmed.length > 0) {
-                            try {
-                              payloadJson = JSON.parse(trimmed);
-                            } catch {
-                              toast.error(t('messages.invalidPayloadJson'));
-                              return;
-                            }
-                          }
-                          creatingScheduleRef.current = true;
-                          setCreatingSchedule(true);
-                          try {
-                            const result = await createExtensionSchedule(extensionId, {
-                              endpointId: newScheduleEndpointId,
-                              cron: newScheduleCron,
-                              timezone: newScheduleTimezone,
-                              enabled: true,
-                              payloadJson,
-                            });
-                            if (!result.success) {
-                              toast.error(result.message || t('messages.createScheduleFailed'));
-                              return;
-                            }
-                            toast.success(t('messages.scheduleCreated'));
-                            setNewSchedulePayload('');
-                            await refreshSchedules();
-                          } finally {
-                            creatingScheduleRef.current = false;
-                            setCreatingSchedule(false);
-                          }
-                        }}
-                      >
-                        {creatingSchedule ? t('settings.schedules.creating') : t('settings.schedules.create')}
-                      </Button>
-                      <Button
-                        id="refresh-schedules-button"
-                        variant="ghost"
-                        disabled={schedulesLoading}
-                        onClick={refreshSchedules}
-                      >
-                        {t('settings.schedules.refresh')}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {schedules.length === 0 ? (
-                  <div className="text-sm text-gray-500">{t('settings.schedules.empty')}</div>
-                ) : (
-                  <div className="space-y-3">
-                    {schedules.map((s: any) => (
-                      <div key={s.id} className="flex items-center justify-between gap-4 border rounded-md p-3">
-                        <div className="min-w-0">
-                          {editingScheduleId === s.id ? (
-                            <div className="grid gap-2 max-w-xl">
-                              <CustomSelect
-                                options={apiEndpoints.map((e) => ({
-                                  value: e.id,
-                                  label: `${e.method} ${e.path}`,
-                                }))}
-                                value={editEndpointId}
-                                onValueChange={(val) => setEditEndpointId(val)}
-                                placeholder={t('settings.schedules.selectEndpoint')}
-                              />
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                <Input value={editCron} onChange={(e) => setEditCron(e.target.value)} placeholder="0 0 * * *" />
-                                <Input value={editTimezone} onChange={(e) => setEditTimezone(e.target.value)} placeholder="UTC" />
-                              </div>
-                              <TextArea
-                                value={editPayload}
-                                onChange={(e) => setEditPayload(e.target.value)}
-                                placeholder='{"example":"value"}'
-                              />
-                              <div className="flex gap-2">
-                                <Button
-                                  id={`save-schedule-${s.id}`}
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={async () => {
-                                    let payloadJson: any = null;
-                                    const trimmed = editPayload.trim();
-                                    if (trimmed.length > 0) {
-                                      try {
-                                        payloadJson = JSON.parse(trimmed);
-                                      } catch {
-                                        toast.error(t('messages.invalidPayloadJson'));
-                                        return;
-                                      }
-                                    } else {
-                                      payloadJson = null;
-                                    }
-                                    const out = await updateExtensionSchedule(extensionId, s.id, {
-                                      endpointId: editEndpointId,
-                                      cron: editCron,
-                                      timezone: editTimezone,
-                                      payloadJson,
-                                    });
-                                    if (!out.success) {
-                                      toast.error(out.message || t('messages.updateScheduleFailed'));
-                                      return;
-                                    }
-                                    toast.success(t('messages.scheduleUpdated'));
-                                    setEditingScheduleId(null);
-                                    await refreshSchedules();
-                                  }}
-                                >
-                                  {t('settings.schedules.save')}
-                                </Button>
-                                <Button
-                                  id={`cancel-edit-schedule-${s.id}`}
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setEditingScheduleId(null)}
-                                >
-                                  {t('settings.schedules.cancel')}
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="text-sm font-medium truncate">
-                                {s.endpoint_method} {s.endpoint_path}
-                              </div>
-                              <div className="text-xs text-gray-500 truncate">
-                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: s.last_run_status }) : ''}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <Switch
-                            checked={Boolean(s.enabled)}
-                            onCheckedChange={async (checked) => {
-                              const out = await updateExtensionSchedule(extensionId, s.id, { enabled: checked });
-                              if (!out.success) {
-                                toast.error(out.message || t('messages.updateScheduleFailed'));
-                                return;
-                              }
-                              await refreshSchedules();
-                            }}
-                          />
-                          <Button
-                            id={`edit-schedule-${s.id}`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditingScheduleId(s.id);
-                              setEditCron(String(s.cron || ''));
-                              setEditTimezone(String(s.timezone || 'UTC'));
-                              setEditEndpointId(String(s.endpoint_id || ''));
-                              setEditPayload(s.payload_json ? JSON.stringify(s.payload_json, null, 2) : '');
-                            }}
-                            disabled={editingScheduleId === s.id}
-                          >
-                            {t('settings.schedules.edit')}
-                          </Button>
-                          <Button
-                            id={`run-schedule-now-${s.id}`}
-                            variant="outline"
-                            size="sm"
-                            onClick={async () => {
-                              const out = await runExtensionScheduleNow(extensionId, s.id);
-                              if (!out.success) {
-                                toast.error(out.message || t('messages.runScheduleFailed'));
-                                return;
-                              }
-                              toast.success(t('messages.scheduleRunEnqueued'));
-                            }}
-                          >
-                            {t('settings.schedules.runNow')}
-                          </Button>
-                          <Button
-                            id={`delete-schedule-${s.id}`}
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={async () => {
-                              if (!confirm(t('settings.schedules.confirmDelete'))) return;
-                              const out = await deleteExtensionSchedule(extensionId, s.id);
-                              if (!out.success) {
-                                toast.error(out.message || t('messages.deleteScheduleFailed'));
-                                return;
-                              }
-                              toast.success(t('messages.scheduleDeleted'));
-                              await refreshSchedules();
-                            }}
-                          >
-                            {t('settings.schedules.delete')}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {secretDefinitions.length > 0 && (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>{t('settings.secrets.title')}</CardTitle>
-              <CardDescription>
-                {t('settings.secrets.descriptionPrefix')} {hasStoredSecrets ? t('settings.secrets.descriptionHasStored') : t('settings.secrets.descriptionNoStored')}
-                {secretsVersion && (
-                  <span className="ml-2 text-xs text-gray-500">{t('settings.secrets.version', { version: secretsVersion })}</span>
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                {secretDefinitions.map((secret) => {
-                  const automationProps = automationId(`extension-secret-${secret.key}`)
-                  const value = secretValues[secret.key] ?? ''
-                  return (
-                    <div key={secret.key} className="grid gap-2">
-                      <div className="flex items-center justify-between">
-                        <label htmlFor={`secret-${secret.key}`} className="text-sm font-medium">
-                          {secret.label || secret.key}
-                          {secret.required && <span className="text-destructive ml-1">*</span>}
-                        </label>
-                      </div>
-                      {secret.description && (
-                        <p className="text-sm text-gray-500 mb-1">{secret.description}</p>
-                      )}
-                      <Input
-                        id={`secret-${secret.key}`}
-                        type="password"
-                        autoComplete="new-password"
-                        value={value}
-                        placeholder={secret.placeholder || t('settings.secrets.valuePlaceholder')}
-                        onChange={(e) => handleSecretChange(secret.key, e.target.value)}
-                        className="max-w-md"
-                        {...automationProps}
-                      />
-                      {hasStoredSecrets && (
-                        <p className="text-xs text-gray-500">
-                          {t('settings.secrets.storedHint')}
-                        </p>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+          </SettingsSections>
+        </SettingsPageFrame>
       </div>
-    </ReflectionContainer >
+    </ReflectionContainer>
   );
 }

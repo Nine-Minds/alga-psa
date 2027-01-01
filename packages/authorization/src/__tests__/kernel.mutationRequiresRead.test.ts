@@ -80,6 +80,26 @@ describe('authorization kernel: mutation read prerequisites', () => {
     expect(decision.reasons.some((reason) => reason.code === 'prerequisite_action_denied')).toBe(false);
   });
 
+  it.each([
+    { name: 'inherits update scope', explicitScope: false, allowed: true },
+    { name: 'honors explicit scope over update scope', explicitScope: true, allowed: false },
+  ])('$name for task creation in a closed policy', async ({ explicitScope, allowed }) => {
+    const rules: BundleNarrowingRule[] = [
+      { id: 'parent-read', resource: 'project', action: 'read', templateKey: 'assigned' },
+      { id: 'parent-update', resource: 'project', action: 'update', templateKey: 'assigned' },
+    ];
+    if (explicitScope) {
+      rules.push({ id: 'task-create', resource: 'project', action: 'create_task', templateKey: 'own' });
+    }
+    const { kernel, rbac } = buildKernel(() => rules.map((rule) => ({ ...rule, baseline: 'closed', bundleId: 'project-policy' })));
+    expect((await kernel.authorizeMutation({
+      subject: subject('user-a'),
+      resource: { type: 'project', action: 'create_task', id: 'project-1' },
+      record: { ...record, id: 'project-1' },
+    })).allowed).toBe(allowed);
+    expect(rbac.mock.calls.map(([input]) => input.resource.action)).toEqual(['create_task']);
+  });
+
   it('still applies the update rule after read allows', async () => {
     const { kernel } = buildKernel(() => [
       readAssigned,

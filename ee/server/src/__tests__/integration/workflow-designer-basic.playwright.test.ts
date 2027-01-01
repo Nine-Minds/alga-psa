@@ -529,9 +529,9 @@ test.describe('Workflow Designer UI - basic', () => {
       workflowName = await workflowPage.nameInput.inputValue();
 
       await workflowPage.saveDraftButton.click();
-      await expect(workflowPage.saveDraftButton).toHaveText('Saving...');
+      await expect(workflowPage.saveDraftButton).toHaveText('Saving…');
       await expect(workflowPage.saveDraftButton).toBeDisabled();
-      await expect(workflowPage.saveDraftButton).toHaveText('Save Draft');
+      await expect(workflowPage.saveDraftButton).toHaveText('Save draft');
     } finally {
       if (workflowName) {
         await tenantTable(db, tenantData.tenant.tenantId, 'workflow_definitions').where({ name: workflowName }).del().catch(() => undefined);
@@ -595,7 +595,7 @@ test.describe('Workflow Designer UI - basic', () => {
 
       const stepButton = workflowPage.stepSelectButton(stepId);
       await expect(stepButton).toBeVisible();
-      await expect(stepButton).toContainText('Set State');
+      await expect(stepButton).toContainText('Set state');
       await expect(stepButton).toContainText(stepId);
     } finally {
       await tenantTable(db, tenantData.tenant.tenantId, 'workflow_definitions').where({ name: workflowName }).del().catch(() => undefined);
@@ -688,7 +688,7 @@ test.describe('Workflow Designer UI - basic', () => {
       const callWorkflowButton = workflowPage.addButtonFor('control.callWorkflow');
       const forEachButton = workflowPage.addButtonFor('control.forEach');
 
-      await workflowPage.searchPalette('Call Workflow');
+      await workflowPage.searchPalette('Call workflow');
       await expect(callWorkflowButton).toBeVisible();
       await expect(forEachButton).toBeHidden();
 
@@ -825,7 +825,7 @@ test.describe('Workflow Designer UI - basic', () => {
       await workflowPage.addButtonFor('ticket').click();
       await expect(stepButtons).toHaveCount(1);
 
-      await workflowPage.searchPalette('Call Workflow');
+      await workflowPage.searchPalette('Call workflow');
       await expect(workflowPage.addButtonFor('control.callWorkflow')).toBeVisible();
       await expect(workflowPage.addButtonFor('ticket')).toBeHidden();
 
@@ -850,7 +850,7 @@ test.describe('Workflow Designer UI - basic', () => {
       await beginPaletteDrag(page, workflowPage.addButtonFor('ticket'));
       await expect(page.getByText('Drop on pipeline to add')).toBeVisible();
 
-      await setPaletteSearchValue(page, 'Call Workflow');
+      await setPaletteSearchValue(page, 'Call workflow');
       await expect(workflowPage.addButtonFor('control.callWorkflow')).toBeVisible();
       await expect(workflowPage.addButtonFor('ticket')).toBeHidden();
       await expect(page.getByText('Drop on pipeline to add')).toBeVisible();

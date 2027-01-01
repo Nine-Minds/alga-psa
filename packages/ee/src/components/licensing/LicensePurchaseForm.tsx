@@ -14,7 +14,7 @@ export default function LicensePurchaseForm() {
     <UpgradePrompt
       featureName={t('purchaseForm.title', { defaultValue: 'License purchase' })}
       pitch={t('purchaseForm.enterpriseOnlyHosted', {
-        defaultValue: 'Purchase and manage additional user licenses with a hosted AlgaPSA Pro deployment.',
+        defaultValue: 'License purchasing is available in Pro for hosted deployments.',
       })}
       ctaId="upgrade-license-purchase-button"
     >

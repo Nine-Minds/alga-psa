@@ -169,11 +169,11 @@ async function renderWizard(props: Partial<React.ComponentProps<typeof TemplateC
   );
   // Let the reference-data load effect settle so it cannot be mistaken for
   // an authored change in any assertion below.
-  await waitFor(() => expect(screen.getByLabelText(/Template Name/)).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByLabelText(/Template name/)).toBeInTheDocument());
   return { onOpenChange, onComplete, ...utils };
 }
 
-const nameInput = () => screen.getByLabelText(/Template Name/) as HTMLInputElement;
+const nameInput = () => screen.getByLabelText(/Template name/) as HTMLInputElement;
 
 describe('TemplateCreationWizard dismissal guard', () => {
   beforeEach(() => {
@@ -257,7 +257,7 @@ describe('TemplateCreationWizard dismissal guard', () => {
   it('discards the draft and closes; reopening presents a fresh wizard', async () => {
     const onOpenChange = vi.fn();
     const { rerender } = render(<TemplateCreationWizard open onOpenChange={onOpenChange} />);
-    await waitFor(() => expect(screen.getByLabelText(/Template Name/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/Template name/)).toBeInTheDocument());
 
     fireEvent.change(nameInput(), { target: { value: 'Doomed Draft' } });
     fireEvent.click(screen.getByTestId('wizard-dismiss'));
@@ -268,7 +268,7 @@ describe('TemplateCreationWizard dismissal guard', () => {
     // Simulate the parent closing and reopening the wizard.
     rerender(<TemplateCreationWizard open={false} onOpenChange={onOpenChange} />);
     rerender(<TemplateCreationWizard open onOpenChange={onOpenChange} />);
-    await waitFor(() => expect(screen.getByLabelText(/Template Name/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/Template name/)).toBeInTheDocument());
 
     expect(nameInput().value).toBe('');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

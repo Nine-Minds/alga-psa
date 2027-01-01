@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IExtendedWorkItem, ITimePeriodWithStatusView } from '@alga-psa/types';
+import type { TimeEntryBootstrapCommercialData } from '../../../../actions/timeEntryActions';
 import { dateOnlyToLocalDate, type ResolvedEntryDefaults } from '../../../../lib/timeEntryPeriodSelection';
 import {
   createCatalogSheetResolver,
@@ -29,6 +30,8 @@ interface NewWorkItemTimeEntryProps {
    * multi-day drawer; a single item (or none) renders the ordinary one-entry drawer.
    */
   entryPlan?: Array<{ start: Date; end: Date }>;
+  /** Preloaded commercial lookup payload from bootstrapWorkItemTimeEntry. */
+  initialBootstrap?: TimeEntryBootstrapCommercialData | null;
 }
 
 /**
@@ -48,6 +51,7 @@ export default function NewWorkItemTimeEntry({
   contextNotice,
   stopwatchSessionId,
   entryPlan,
+  initialBootstrap,
 }: NewWorkItemTimeEntryProps): React.JSX.Element {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
@@ -111,6 +115,7 @@ export default function NewWorkItemTimeEntry({
       inDrawer={true}
       notice={notice}
       workTimeZone={userTimeZone}
+      initialBootstrap={initialBootstrap}
     />
   );
 }

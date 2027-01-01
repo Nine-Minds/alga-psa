@@ -1,11 +1,12 @@
 import { dynamic, ok, runtime } from './_responses';
 import { requireEntraAccess } from './_guards';
-import { createTenantKnex, runWithTenant } from '@enterprise/lib/db';
+import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { getActiveEntraPartnerConnection } from '@enterprise/lib/integrations/entra/connectionRepository';
-import { getEntraCippCredentials } from '@enterprise/lib/integrations/entra/providers/cipp/cippSecretStore';
-import { buildCippStatusDetails } from '@enterprise/lib/integrations/entra/providers/cipp/cippConnectionDetails';
-import { resolveMicrosoftCredentialsForTenant } from '@enterprise/lib/integrations/entra/auth/microsoftCredentialResolver';
+import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
+import { getEntraCippCredentials } from '@ee/lib/integrations/entra/providers/cipp/cippSecretStore';
+import { buildCippStatusDetails } from '@ee/lib/integrations/entra/providers/cipp/cippConnectionDetails';
+import { resolveMicrosoftCredentialsForTenant } from '@ee/lib/integrations/entra/auth/microsoftCredentialResolver';
+import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
 
 export { dynamic, runtime };
 
@@ -104,5 +105,8 @@ export async function GET(): Promise<Response> {
         ? connection.last_validation_error
         : null,
     connectionDetails,
+    capabilities: {
+      sharedDirectoryWrites: isEntraSharedDirectoryWritesEnabled(),
+    },
   });
 }

@@ -14,7 +14,7 @@ const fixtures = vi.hoisted(() => {
     { category_id: 'own', category_name: 'Hardware custom', board_id: 'b3', parent_category: null, standard_category_id: null },
   ];
   const tickets = [
-    { ticket_id: 'first', category_id: 'h1', subcategory_id: 's1' },
+    { ticket_id: 'first', source_ticket_number: 'OLD-10421', category_id: 'h1', subcategory_id: 's1' },
     { ticket_id: 'second', category_id: 'h2', subcategory_id: 's2' },
     { ticket_id: 'custom', category_id: 'own', subcategory_id: null },
     { ticket_id: 'empty', category_id: null, subcategory_id: null },
@@ -22,8 +22,12 @@ const fixtures = vi.hoisted(() => {
   return { categories, tickets, translation: { t: (key: string) => key } };
 });
 vi.mock('next/navigation', () => ({ useSearchParams: () => null, useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => fixtures.translation }));
-vi.mock('@alga-psa/client-portal/actions', () => ({ getClientTickets: async () => fixtures.tickets, updateTicketStatus: vi.fn(), getClientPortalTicketStatuses: async () => [] }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+  useTranslation: () => fixtures.translation,
+}));
+vi.mock('@alga-psa/client-portal/actions', () => ({ getClientTickets: async () => fixtures.tickets, isInClientContactGroup: async () => false, updateTicketStatus: vi.fn(), getClientPortalTicketStatuses: async () => [] }));
 vi.mock('@alga-psa/reference-data/actions', () => ({ getTicketStatuses: async () => [], getAllPriorities: async () => [] }));
 vi.mock('@alga-psa/tickets/actions/ticketCategoryActions', () => ({ getTicketCategories: async () => fixtures.categories }));
 vi.mock('@alga-psa/tickets/actions/ticketDisplaySettings', () => ({ getTicketingDisplaySettings: async () => ({ responseStateTrackingEnabled: false }) }));
@@ -34,13 +38,13 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
+vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data }: any) => <div data-testid="rows">{data.map((row: any) => row.ticket_id).sort().join(',')}</div> }));
 vi.mock('@alga-psa/tickets/lib', async () => ({
   ...await import('@alga-psa/tickets/lib/ticketStatusFilter'),
   ...await import('@alga-psa/tickets/lib/ticketListPresentation'),
 }));
-vi.mock('@alga-psa/tickets/components', () => ({ CategoryPicker: ({ categories, onSelect }: any) => <div>
+vi.mock('@alga-psa/tickets/components/CategoryPicker', () => ({ default: ({ categories, onSelect }: any) => <div>
   <div data-testid="options">{categories.map((row: any) => row.category_id).join(',')}</div>
   {['h1', 'h2', 's1', 's2', 'old-hardware', 'old-server', 'own', 'no-category'].map(id => <React.Fragment key={id}>
     <button onClick={() => onSelect([id], [])}>include {id}</button>
@@ -65,4 +69,11 @@ it('filters both boards by a standard parent or child, including exclusions and 
     fireEvent.click(screen.getByText(selection));
     await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe(expected));
   }
+});
+
+it('finds a ticket by its public source number even when the title and Alga number differ', async () => {
+  render(<TicketList />);
+  await waitFor(() => expect(screen.getByTestId('rows').textContent).toContain('first'));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'old-10421' } });
+  await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('first'));
 });

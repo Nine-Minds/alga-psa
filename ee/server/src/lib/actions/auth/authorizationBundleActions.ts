@@ -144,7 +144,10 @@ export type AuthorizationBundleSimulationActionResult =
       error: AuthorizationBundleSimulationValidationError;
     };
 
-/** Every catalog type can be simulated; only some can load a stored record (see SIMULATION_RECORD_LOADERS). */
+/**
+ * Every catalog type is accepted here; getSimulationModeValidationError refuses the ones the simulator cannot
+ * answer, and only some can load a stored record (see SIMULATION_RECORD_LOADER_TYPES).
+ */
 const SUPPORTED_SIMULATION_RESOURCE_TYPES: ReadonlySet<string> = new Set(BUNDLE_RULE_RESOURCE_TYPES);
 const MUTATION_SIMULATION_ACTIONS = new Set(['create', 'create_task', 'update', 'delete']);
 const SIMULATION_RECORD_LOADER_TYPES: ReadonlySet<string> = new Set([
@@ -640,7 +643,8 @@ export const listAuthorizationBundleAssignmentsAction = withAuth(
       apiKeyIds.length > 0
         ? tenantScopedTable(knex, tenant, 'api_keys').whereIn('api_key_id', apiKeyIds).select<{ api_key_id: string; description: string | null }[]>('api_key_id', 'description')
         : Promise.resolve([]),
-      tenantScopedTable(knex, tenant, 'roles').orderBy('role_name', 'asc').select<{ role_id: string; role_name: string; msp: boolean; client: boolean }[]>('role_id', 'role_name', 'msp', 'client'),
+      // A capability-owned role is never a manual choice: its access is not assigned through bundles.
+      tenantScopedTable(knex, tenant, 'roles').whereNull('managed_by').orderBy('role_name', 'asc').select<{ role_id: string; role_name: string; msp: boolean; client: boolean }[]>('role_id', 'role_name', 'msp', 'client'),
       tenantScopedTable(knex, tenant, 'teams').orderBy('team_name', 'asc').select<{ team_id: string; team_name: string }[]>('team_id', 'team_name'),
       tenantScopedTable(knex, tenant, 'users').orderBy('username', 'asc').select<{ user_id: string; first_name: string | null; last_name: string | null; username: string | null; email: string | null }[]>('user_id', 'first_name', 'last_name', 'username', 'email'),
       tenantScopedTable(knex, tenant, 'api_keys as ak')
@@ -782,7 +786,7 @@ export const listAuthorizationSimulationRecordsAction = withAuth(
     const { knex } = await createTenantKnex();
 
     if (input.resourceType === 'ticket') {
-      return listSimulationTicketOptions(knex, tenant, input.search);
+      return listSimulationTicketOptions(knex, tenant, input.search, user);
     }
 
     if (input.resourceType === 'document') {
@@ -958,6 +962,16 @@ function getSimulationModeValidationError(input: {
     return {
       code: 'unsupported_simulation_resource_type',
       message: 'This record type is not available in the simulator yet. Choose a supported record type and try again.',
+    };
+  }
+
+  // Portal reads of service requests have no role permission and start from the viewer's contact groups.
+  // Neither is simulated, so every answer would be a wrong "Denied", for internal users too.
+  if (input.resourceType === 'service_request_submission') {
+    return {
+      code: 'unsupported_service_request_simulation',
+      message:
+        'Service request checks are not available in the simulator yet because contact groups and reporting lines are not included. Verify access in the client portal.',
     };
   }
 

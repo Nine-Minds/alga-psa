@@ -56,7 +56,8 @@ describe('LoginPolicySettings client portal SSO options', () => {
     expect(box('azure-ad')!.checked).toBe(true);
     expect(box('keycloak')).toBeNull();
     const group = document.getElementById('login-policy-client-portal-sso')!;
-    expect(group.textContent).toContain('Client portal sign-in options');
+    const labelId = group.getAttribute('aria-labelledby')!;
+    expect(document.getElementById(labelId)!.textContent).toBe('Client portal sign-in options');
     expect(group.textContent).toContain('Microsoft');
     expect(document.getElementById('login-policy-client-portal-sso-none')).toBeNull();
   });

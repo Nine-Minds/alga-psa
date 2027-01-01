@@ -54,6 +54,14 @@ export interface QueryDefinition {
   joins?: JoinDefinition[];       // Table joins
   fields?: string[];              // Fields to select
   aggregation?: AggregationType;  // Aggregation method
+  /** Normalize each per-period amount before aggregating, retaining structured client scope. */
+  monthlyRecurringFrequency?: {
+    cadenceOwnerField: string;
+    billingFrequencyField: string;
+    clientBillingCycleField: string;
+    /** Aliases of the joined `client_billing_profiles`, whose own cycle replaces the client's. */
+    billingProfileAliases: { lineProfile: string; contractProfile: string; defaultProfile: string };
+  };
   filters?: FilterDefinition[];   // Where conditions
   groupBy?: string[];             // Group by fields
   orderBy?: OrderDefinition[];    // Sorting
@@ -68,7 +76,7 @@ export interface JoinDefinition {
 
 export interface JoinCondition {
   left: string;                   // Left side of condition
-  right: string;                  // Right side of condition
+  right: string | boolean;        // Right side of condition; a boolean is compared as a value
   operator?: string;              // Comparison operator (defaults to =)
 }
 

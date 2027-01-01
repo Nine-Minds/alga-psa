@@ -80,8 +80,9 @@ describe('T002: duplicate emails are projected through contact read scope', () =
     run(() => db.transaction((trx) => createContactAs(trx, {
       tenant, actor: ref.user, input: { full_name: `Cmd ${e}`, email: e, client_id: clientId ?? undefined } as any,
     }))));
+  // Either the found/created contact, or a returned (user-safe) refusal; the assertions say which.
   const viaFindOrCreate = (e: string, clientId: string) =>
-    attempt(() => run(() => createOrFindContactByEmail({ email: e, clientId, name: 'Finder' })));
+    attempt<any>(() => run(() => createOrFindContactByEmail({ email: e, clientId, name: 'Finder' })));
 
   /** The generic result carries the code and one fixed message, and nothing else. */
   function expectGeneric(error: Error | undefined) {
@@ -187,17 +188,18 @@ describe('T002: duplicate emails are projected through contact read scope', () =
   });
 
   describe('unrestricted MSP user', () => {
-    it('still gets the named-client message on find-or-create', async () => {
+    it('gets the holder and client named on find-or-create', async () => {
       actAs(ids.unrestricted);
       const found = await viaFindOrCreate(emails.outOfScope, ids.clientA);
-      expect(found.error?.message).toBe(`EMAIL_EXISTS: This email is already associated with ${clientCName}`);
-      expect((found.error as any).code).toBeUndefined();
+      // Returned, not thrown: production builds redact thrown server-action messages.
+      expect(found.error).toBeUndefined();
+      expect(found.value).toEqual({ actionError: `This email address already belongs to Out ${mark} at ${clientCName}.` });
     });
 
-    it('still gets the no-client message for a client-less holder, and the plain duplicate on create', async () => {
+    it('gets the no-client holder named on find-or-create, and the plain duplicate on create', async () => {
       actAs(ids.unrestricted);
       const found = await viaFindOrCreate(emails.clientless, ids.clientA);
-      expect(found.error?.message).toMatch(/without a client assignment/);
+      expect(found.value).toEqual({ actionError: `This email address already belongs to Clientless ${mark}, a contact with no client.` });
       const created = await viaCommand(emails.outOfScope, ids.clientC);
       expect(created.error?.message).toMatch(/already exists/i);
     });

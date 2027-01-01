@@ -1,6 +1,7 @@
 'use server';
 
-import { buildTenantPortalSlug, getConnection, getTenantIdBySlug, tenantDb } from '@alga-psa/db';
+import { buildTenantPortalSlug, getTenantIdBySlug } from '@alga-psa/db';
+import { resolveTenantFromPortalDomain } from '@alga-psa/auth/lib/portalDomainTenant';
 import { readTenantPortalSettings } from '../../server/tenantSettingsStore';
 import { TenantBranding } from './tenantBrandingActions';
 import { unstable_cache } from 'next/cache';
@@ -24,8 +25,6 @@ export interface TenantPortalConfig {
   theme: TenantTheme;
 }
 
-const PORTAL_DOMAIN_TENANT_DISCOVERY = 'tenant-discovery';
-
 const getTenantSettings = readTenantPortalSettings;
 
 function normalizePortalHost(domain: string): string {
@@ -41,50 +40,17 @@ function isDevPortalHost(normalizedDomain: string): boolean {
   return DEV_HOSTS.has(normalizedDomain) || normalizedDomain.endsWith('.localhost');
 }
 
+// `normalizedDomain` comes from normalizePortalHost, which strips `www.`; that is a
+// branding/slug convenience, not something the shared resolver does.
 async function lookupTenantSettingsByDomain(normalizedDomain: string) {
-  if (normalizedDomain.includes('.algapsa.com') || normalizedDomain.includes('.9minds.ai')) {
-    const parts = normalizedDomain.split('.');
-    if (parts.length >= 3 && parts[1] === 'portal') {
-      const tenantPrefix = parts[0];
-      const knex = await getConnection();
-
-      const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-        .unscoped('portal_domains', 'tenant discovery from client portal subdomain')
-        .where('canonical_host', 'like', `${tenantPrefix}.portal.%`)
-        .andWhere('status', 'active')
-        .first();
-
-      if (!portalDomain) {
-        console.log('[getTenantBrandingByDomain] No portal found for subdomain:', tenantPrefix);
-        return { tenantSettings: null, tenantId: null };
-      }
-
-      const tenantSettings = await getTenantSettings(portalDomain.tenant);
-      return { tenantSettings, tenantId: portalDomain.tenant };
-    }
-
+  const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
+  if (!tenantId) {
+    console.log('[getTenantBrandingByDomain] No active portal domain found for:', normalizedDomain);
     return { tenantSettings: null, tenantId: null };
   }
 
-  const knex = await getConnection();
-  const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-    .unscoped('portal_domains', 'tenant discovery from client portal custom domain')
-    .whereRaw('lower(domain) = ?', [normalizedDomain])
-    .first();
-
-  console.log('[getTenantBrandingByDomain] Portal domain query result:', portalDomain);
-
-  if (!portalDomain) {
-    console.log('[getTenantBrandingByDomain] No portal domain found for:', normalizedDomain);
-    return { tenantSettings: null, tenantId: null };
-  }
-
-  if (portalDomain.status !== 'active') {
-    console.log('[getTenantBrandingByDomain] Portal domain not active. Status:', portalDomain.status);
-  }
-
-  const tenantSettings = await getTenantSettings(portalDomain.tenant);
-  return { tenantSettings, tenantId: portalDomain.tenant };
+  const tenantSettings = await getTenantSettings(tenantId);
+  return { tenantSettings, tenantId };
 }
 
 async function fetchTenantPortalConfig(domain: string): Promise<TenantPortalConfig> {
@@ -142,40 +108,6 @@ const getTenantPortalConfigCached = unstable_cache(
   }
 );
 
-/**
- * Tenant that owns an *active* portal host, by the same two resolution paths the
- * branding lookup uses (custom domain, and the `<prefix>.portal.*` canonical
- * host). Unlike branding this refuses non-active rows: sign-in scoping hangs off
- * this answer, and authenticating against a domain that is not serving yet would
- * be worse than asking the visitor which organization they meant.
- */
-async function lookupActivePortalDomainTenant(normalizedDomain: string): Promise<string | null> {
-  if (normalizedDomain.includes('.algapsa.com') || normalizedDomain.includes('.9minds.ai')) {
-    const parts = normalizedDomain.split('.');
-    if (parts.length >= 3 && parts[1] === 'portal') {
-      const knex = await getConnection();
-      const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-        .unscoped('portal_domains', 'tenant discovery from client portal subdomain')
-        .where('canonical_host', 'like', `${parts[0]}.portal.%`)
-        .andWhere('status', 'active')
-        .first();
-
-      return portalDomain?.tenant ?? null;
-    }
-
-    return null;
-  }
-
-  const knex = await getConnection();
-  const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-    .unscoped('portal_domains', 'tenant discovery from client portal custom domain')
-    .whereRaw('lower(domain) = ?', [normalizedDomain])
-    .andWhere('status', 'active')
-    .first();
-
-  return portalDomain?.tenant ?? null;
-}
-
 async function fetchTenantSlugByDomain(domain: string): Promise<string | null> {
   try {
     const normalizedDomain = normalizePortalHost(domain);
@@ -183,7 +115,7 @@ async function fetchTenantSlugByDomain(domain: string): Promise<string | null> {
       return null;
     }
 
-    const tenantId = await lookupActivePortalDomainTenant(normalizedDomain);
+    const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
     if (!tenantId) {
       console.log('[getTenantSlugByDomain] No active portal domain for:', normalizedDomain);
       return null;

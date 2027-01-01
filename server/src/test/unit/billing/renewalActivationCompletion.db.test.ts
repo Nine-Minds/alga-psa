@@ -44,6 +44,13 @@ vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientBillingPerm
   hasClientBillingReadPermission: vi.fn(async () => true),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The hour-block usage report now runs the reports hub's access gate, which resolves the tenant's
+// product through the admin connection. That gate has its own tests in `packages/reporting`; this
+// suite is about renewal ownership against a real database, so it is stubbed open.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
 vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
   projectClientForSubject: vi.fn((client: any) => client),
   projectClientsForSubject: vi.fn((clients: any) => clients),
@@ -282,6 +289,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
   });
 
   it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
+    // Balances are read as of today, which must precede the 2027-01-01 handoff.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
     const w = await setup();
     const blockId = await insertBlock(w);
     const ticketId = uuidv4();

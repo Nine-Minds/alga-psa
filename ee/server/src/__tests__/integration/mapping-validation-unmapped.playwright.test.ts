@@ -30,9 +30,9 @@ test.describe('Accounting Exports – ValidationUnmapped Harness', () => {
 
     // Add the service ↔ QBO item mapping.
     await page.click('#add-qbo-item-mapping-button');
-    await page.locator('button[aria-label="Select Alga Service..."]').click();
+    await page.locator('button[aria-label="Select Alga service..."]').click();
     await page.getByRole('option', { name: 'Managed Services' }).click();
-    await page.locator('button[aria-label="Select QuickBooks Item..."]').click();
+    await page.locator('button[aria-label="Select QuickBooks item..."]').click();
     await page.getByRole('option', { name: 'Consulting', exact: true }).click();
     await page.click('#qbo-item-mapping-dialog-save-button');
     await page.locator('#qbo-item-mapping-dialog').waitFor({ state: 'hidden' });

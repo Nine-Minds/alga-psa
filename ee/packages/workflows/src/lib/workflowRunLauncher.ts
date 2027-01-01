@@ -9,6 +9,7 @@ import {
   evaluateWorkflowAutoPause,
   type WorkflowDefinitionVersionRecord,
 } from '@alga-psa/workflows/persistence';
+import type { WorkflowRunRecord } from '../persistence/workflowRunModelV2';
 import {
   WorkflowRuntimeV2,
   getSchemaRegistry,
@@ -46,6 +47,14 @@ export type WorkflowRunLaunchRequest = {
    * background triggers keep the client default.
    */
   engineConnectTimeoutMs?: number;
+  /**
+   * For a caller retrying its own `triggerFireKey`: return the run that key already
+   * has before pause and concurrency are checked (the run was admitted once and
+   * would otherwise block itself), and start it if the engine never received it.
+   * Engine hand-offs of one run are then serialized, and may end in
+   * {@link WorkflowRunStartPendingError}.
+   */
+  resumeExistingRun?: boolean;
 };
 
 /** Engine connect deadline for runs someone is waiting on (an in-cluster connect takes well under 1s). */
@@ -125,6 +134,18 @@ export class WorkflowRunLaunchError extends Error {
 export const isWorkflowRunLaunchError = (error: unknown): error is WorkflowRunLaunchError =>
   error instanceof WorkflowRunLaunchError;
 
+/**
+ * Only for `resumeExistingRun` callers: nobody can say yet whether the engine has
+ * the run, because another attempt is handing it over, or an earlier one may have
+ * before the engine became unreachable. The run is left as it was; ask again later.
+ */
+export class WorkflowRunStartPendingError extends Error {
+  constructor(readonly runId: string) {
+    super('The workflow run has not been confirmed by the engine yet');
+    this.name = 'WorkflowRunStartPendingError';
+  }
+}
+
 async function resolveVersionRecord(
   knex: Knex,
   tenant: string,
@@ -140,8 +161,16 @@ async function resolveVersionRecord(
 
 const isTriggerFireKeyDuplicateError = (error: unknown): boolean => {
   const candidate = error as { code?: string; constraint?: string } | null;
-  return candidate?.code === '23505' && candidate?.constraint === WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE;
+  if (candidate?.code !== '23505' || typeof candidate.constraint !== 'string') {
+    return false;
+  }
+  return (
+    candidate.constraint === WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE ||
+    candidate.constraint.startsWith(`${WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE}_`)
+  );
 };
+
+export { buildEventTriggerFireKey } from './workflowEventTriggerFireKey';
 
 /**
  * Enforces the workflow's auto-pause setting after a failed run. Never throws:
@@ -210,11 +239,143 @@ export async function recordFailedWorkflowRunLaunch(
   };
 }
 
+type RecordedRun = {
+  runId: string;
+  tenant: string | null | undefined;
+  workflowVersion: number;
+  triggerType: 'event' | 'schedule' | 'recurring' | 'date' | null;
+};
+
+/**
+ * One engine start. Resolves to null once the engine has the run. A refusal marks
+ * the run FAILED and is returned, not thrown, so a surrounding transaction commits
+ * that mark. `resumed` means an earlier attempt recorded the run.
+ */
+async function requestEngineStart(
+  knex: Knex,
+  request: WorkflowRunLaunchRequest,
+  run: RecordedRun,
+  resumed: boolean
+): Promise<WorkflowRunLaunchError | WorkflowRunStartPendingError | null> {
+  const { runId, tenant, workflowVersion, triggerType } = run;
+  const executionKey = request.executionKey ?? `launch-${request.workflowId}-${Date.now()}`;
+  try {
+    const temporalStart = await startWorkflowRuntimeV2TemporalRun({
+      runId,
+      tenantId: request.tenantId ?? null,
+      workflowId: request.workflowId,
+      workflowVersion,
+      triggerType,
+      executionKey,
+    }, { connectTimeoutMs: request.engineConnectTimeoutMs });
+    await WorkflowRunModelV2.update(knex, runId, {
+      temporal_workflow_id: temporalStart.workflowId,
+      // Absent when the engine already had the run.
+      ...(temporalStart.firstExecutionRunId ? { temporal_run_id: temporalStart.firstExecutionRunId } : {}),
+    }, tenant);
+    return null;
+  } catch (error) {
+    const launchError = new WorkflowRunLaunchError({ runId, workflowVersion, cause: error });
+    if (resumed && launchError.reason === 'runtime_unavailable') {
+      return new WorkflowRunStartPendingError(runId);
+    }
+    await WorkflowRunModelV2.update(knex, runId, {
+      status: 'FAILED',
+      completed_at: new Date().toISOString(),
+      error_json: {
+        message: error instanceof Error ? error.message : 'Failed to start Temporal workflow runtime',
+        stage: 'launch',
+        details: error instanceof Error
+          ? { name: error.name, stack: error.stack }
+          : { raw: error }
+      }
+    }, tenant);
+    return launchError;
+  }
+}
+
+/**
+ * Lets one attempt at a time hand a run to the engine, so a losing attempt can
+ * never mark FAILED a run that another one is starting or has started.
+ */
+async function requestExclusiveEngineStart(
+  knex: Knex,
+  request: WorkflowRunLaunchRequest,
+  run: RecordedRun,
+  resumed: boolean
+): Promise<WorkflowRunLaunchError | WorkflowRunStartPendingError | null> {
+  return knex.transaction(async (trx) => {
+    const { rows } = await trx.raw(
+      'SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS locked',
+      [`workflow-run-start:${run.runId}`]
+    );
+    if (!rows[0].locked) {
+      return new WorkflowRunStartPendingError(run.runId);
+    }
+    const current = await WorkflowRunModelV2.getById(trx, run.runId, run.tenant);
+    if (current?.temporal_workflow_id) return null;
+    if (current?.status === 'FAILED' || current?.status === 'CANCELED') {
+      return new WorkflowRunLaunchError({
+        runId: run.runId,
+        workflowVersion: run.workflowVersion,
+        cause: new Error(`The workflow run already ended as ${current.status}`),
+      });
+    }
+    return requestEngineStart(trx, request, run, resumed);
+  });
+}
+
+/** Hands a recorded run to the workflow engine; marks it FAILED if the engine will not take it. */
+async function startRunInEngine(
+  knex: Knex,
+  request: WorkflowRunLaunchRequest,
+  run: RecordedRun,
+  { resumed }: { resumed: boolean }
+): Promise<void> {
+  const failure = request.resumeExistingRun
+    ? await requestExclusiveEngineStart(knex, request, run, resumed)
+    : await requestEngineStart(knex, request, run, resumed);
+  if (!failure) return;
+  if (isWorkflowRunLaunchError(failure)) {
+    await applyWorkflowAutoPause(knex, run.tenant, request.workflowId, run.runId);
+  }
+  throw failure;
+}
+
+/** The result for a fire key that already has a run; a resuming caller also starts an unstarted one. */
+async function adoptExistingRun(
+  knex: Knex,
+  request: WorkflowRunLaunchRequest,
+  tenant: string | null | undefined,
+  existingRun: WorkflowRunRecord
+): Promise<WorkflowRunLaunchResult> {
+  if (request.resumeExistingRun && existingRun.status === 'RUNNING' && !existingRun.temporal_workflow_id) {
+    await startRunInEngine(knex, request, {
+      runId: existingRun.run_id,
+      tenant,
+      workflowVersion: existingRun.workflow_version,
+      triggerType: existingRun.trigger_type ?? null,
+    }, { resumed: true });
+  }
+  return {
+    runId: existingRun.run_id,
+    workflowVersion: existingRun.workflow_version,
+    created: false,
+  };
+}
+
 export async function launchPublishedWorkflowRun(
   knex: Knex,
   request: WorkflowRunLaunchRequest
 ): Promise<WorkflowRunLaunchResult> {
   initializeWorkflowRuntimeV2();
+
+  if (request.resumeExistingRun && request.triggerFireKey && request.tenantId) {
+    const existingRun = await WorkflowRunModelV2.getByTriggerFireKey(knex, request.triggerFireKey, request.tenantId);
+    if (existingRun) {
+      return adoptExistingRun(knex, request, request.tenantId, existingRun);
+    }
+  }
 
   const workflow = await WorkflowDefinitionModelV2.getById(knex, request.tenantId ?? '', request.workflowId);
   if (!workflow) {
@@ -282,11 +443,7 @@ export async function launchPublishedWorkflowRun(
   if (request.triggerFireKey) {
     const existingRun = await WorkflowRunModelV2.getByTriggerFireKey(knex, request.triggerFireKey, tenant);
     if (existingRun) {
-      return {
-        runId: existingRun.run_id,
-        workflowVersion: existingRun.workflow_version,
-        created: false,
-      };
+      return adoptExistingRun(knex, request, tenant, existingRun);
     }
   }
 
@@ -317,43 +474,15 @@ export async function launchPublishedWorkflowRun(
     if (!existingRun) {
       throw error;
     }
-
-    return {
-      runId: existingRun.run_id,
-      workflowVersion: existingRun.workflow_version,
-      created: false,
-    };
+    return adoptExistingRun(knex, request, tenant, existingRun);
   }
 
-  const executionKey = request.executionKey ?? `launch-${request.workflowId}-${Date.now()}`;
-  try {
-    const temporalStart = await startWorkflowRuntimeV2TemporalRun({
-      runId,
-      tenantId: request.tenantId ?? null,
-      workflowId: request.workflowId,
-      workflowVersion: versionRecord.version,
-      triggerType: request.triggerType ?? null,
-      executionKey,
-    }, { connectTimeoutMs: request.engineConnectTimeoutMs });
-    await WorkflowRunModelV2.update(knex, runId, {
-      temporal_workflow_id: temporalStart.workflowId,
-      temporal_run_id: temporalStart.firstExecutionRunId,
-    }, tenant);
-  } catch (error) {
-    await WorkflowRunModelV2.update(knex, runId, {
-      status: 'FAILED',
-      completed_at: new Date().toISOString(),
-      error_json: {
-        message: error instanceof Error ? error.message : 'Failed to start Temporal workflow runtime',
-        stage: 'launch',
-        details: error instanceof Error
-          ? { name: error.name, stack: error.stack }
-          : { raw: error }
-      }
-    }, tenant);
-    await applyWorkflowAutoPause(knex, tenant, request.workflowId, runId);
-    throw new WorkflowRunLaunchError({ runId, workflowVersion: versionRecord.version, cause: error });
-  }
+  await startRunInEngine(knex, request, {
+    runId,
+    tenant,
+    workflowVersion: versionRecord.version,
+    triggerType: request.triggerType ?? null,
+  }, { resumed: false });
 
   return {
     runId,

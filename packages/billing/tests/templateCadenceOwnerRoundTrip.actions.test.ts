@@ -4,8 +4,9 @@ const createTenantKnex = vi.fn();
 const getContractLineServicesWithConfigurations = vi.fn();
 const getTemplateLineServicesWithConfigurations = vi.fn();
 
-// Resume checks the draft client against the actor's client scope; these drafts
-// are in scope, so the fake knex never has to answer bundle-rule queries.
+// Resume checks the draft client against the actor's client scope and reads the
+// owning client's billing cycle through the client read scope; these drafts are
+// in scope, so the narrowing is a pass-through over this file's fake knex.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),
@@ -27,6 +28,11 @@ class FakeQuery {
     private readonly table: string,
     private readonly rows: RowSet,
   ) {}
+
+  // No fixture has a billing profile with its own cycle.
+  whereNotNull() {
+    return this;
+  }
 
   whereIn(column: string, values: readonly unknown[]) {
     this.inFilters[normalizeKey(column)] = values;
@@ -228,6 +234,7 @@ describe('template cadence owner roundtrip actions', () => {
             created_at: '2026-03-17T00:00:00.000Z',
             contract_line_name: 'Usage Contract Line',
             contract_line_type: 'Usage',
+            is_active: true,
             billing_frequency: 'monthly',
             enable_proration: false,
             billing_cycle_alignment: 'start',
@@ -284,10 +291,17 @@ describe('template cadence owner roundtrip actions', () => {
     expect(draft).toMatchObject({
       contract_id: 'contract-1',
       billing_frequency: 'monthly',
-      usage_billing_frequency: 'monthly',
       cadence_owner: 'contract',
       billing_timing: 'advance',
       template_id: 'template-1',
     });
+    // The usage frequency is no longer flattened onto one contract-wide field:
+    // each resumed service carries its own line's cadence owner and frequency,
+    // so a draft that mixes schedules round-trips instead of collapsing onto
+    // whichever line was read last.
+    expect((draft as any).usage_billing_frequency).toBeUndefined();
+    expect((draft as any).usage_services).toEqual([
+      expect.objectContaining({ billing_frequency: 'monthly', cadence_owner: 'contract' }),
+    ]);
   });
 });

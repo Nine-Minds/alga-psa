@@ -333,9 +333,7 @@ describe('Single-client technician starter bundle', () => {
     const preview = computeClosedBundleDenialPreview(bundle.rules);
     expect(preview.deniedResourceTypes).toEqual(BUNDLE_RULE_RESOURCE_TYPES.filter(type => !(SINGLE_CLIENT_TECHNICIAN_RESOURCE_TYPES as readonly string[]).includes(type)));
     expect(preview.deniedResourceTypes).toContain('billing');
-    expect(preview.partiallyDeniedResourceTypes).toEqual([
-      { resourceType: 'project', deniedActions: ['create_task'], fullyDenied: false },
-    ]);
+    expect(preview.partiallyDeniedResourceTypes).toEqual([]);
   });
 
   it('allows read, create and update inside the portfolio and explains each denial outside it', async () => {

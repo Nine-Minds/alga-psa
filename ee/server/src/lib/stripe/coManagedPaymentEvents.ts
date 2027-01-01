@@ -1,13 +1,16 @@
 /**
  * Co-managed payment-event handlers for the registry in ./paymentEventRegistry.
  *
- * Admission order (cheapest first), so an ordinary PSA tenant's webhook runs ZERO co-managed
- * queries and cannot fail because the co-managed tables are missing:
+ * Admission order (cheapest first), so an ordinary PSA tenant's webhook cannot fail because the
+ * co-managed tables are missing:
  *   - `claims` reads only the event payload;
  *   - the co-managed handler is admitted by configuration (price id set) and the kill switch;
  *   - the base-Pro sponsor handler is additionally admitted by the capability gate
- *     (`admits`: release flag AND entitlement), which is flag-first and cached, so a flag-off tenant
- *     never reaches a co-managed table.
+ *     (`admits`: an entitlement row, since co-managed carries no release flag). Configuration is
+ *     still checked first, so with no co-managed offer configured — and under the kill switch —
+ *     zero co-managed queries are issued. With an offer configured every sponsor-sync event costs
+ *     the gate's own eligibility read, cached per tenant and failing closed if the tables are
+ *     absent, before an unentitled tenant is dropped.
  */
 import type Stripe from 'stripe';
 import type { Knex } from 'knex';
@@ -112,8 +115,8 @@ export function createCoManagedPaymentHandlers(deps: CoManagedPaymentDeps): Paym
     {
       name: 'co-managed-subscription',
       claims: (event) => isCoManagedPaymentEvent(event, deps.recognizedPrices()),
-      // Configuration and kill switch only: the event itself proves the tenant participates, and
-      // an existing pool keeps being reconciled even if the release flag is later turned off.
+      // Configuration and kill switch only: the event itself proves the tenant participates, and an
+      // existing pool keeps being reconciled without asking the gate about eligibility at all.
       admits: async ({ event }) => {
         const configured = await deps.refreshRecognition();
         const object = event.data.object as any;

@@ -20,7 +20,19 @@ const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetAssetCountsByType = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
@@ -75,10 +87,13 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 
 // Named views have their own tests; here they only need to stay out of the way
 // (the real hook reaches the server actions and the auth stack).
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -100,6 +115,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => stableTranslation,
 }));
 
@@ -163,6 +180,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -195,7 +213,7 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, id }: any) => <div id={id}>{children}</div>,
+  DropdownMenuItem: ({ children, id, onSelect }: any) => <div id={id} onClick={onSelect}>{children}</div>,
   DropdownMenuSeparator: () => null,
 }));
 
@@ -297,6 +315,9 @@ function initialAssets(): AssetListResponse {
   };
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetDashboardClient custom types (T314)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
@@ -346,8 +367,8 @@ describe('AssetDashboardClient custom types (T314)', () => {
       expect(table.textContent).toContain('Door Access System');
     });
     expect(table.textContent).toContain('Workstation');
-    // Unknown slug keeps the historical title-cased fallback.
-    expect(table.textContent).toContain('Mystery Thing');
+    // Unknown slugs use sentence case.
+    expect(table.textContent).toContain('Mystery thing');
     expect(table.textContent).not.toContain('door_access');
     // Custom registry icon renders in the type cell.
     expect(screen.getAllByTestId('custom-type-icon').length).toBeGreaterThan(0);
@@ -357,16 +378,14 @@ describe('AssetDashboardClient custom types (T314)', () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
 
     // Filter option appears once the registry resolves.
-    const checkbox = await waitFor(() => {
-      const el = document.getElementById('type-checkbox-door_access');
+    const option = await waitFor(() => {
+      const el = document.getElementById('assets-filter-type-door_access');
       expect(el).toBeTruthy();
-      return el as HTMLInputElement;
+      return el!;
     });
+    expect(option.textContent).toContain('Door Access System');
 
-    const optionRow = document.getElementById('filter-type-door_access')!;
-    expect(optionRow.textContent).toContain('Door Access System');
-
-    await userEvent.click(checkbox);
+    await userEvent.click(option);
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenLastCalledWith(
@@ -429,7 +448,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, or serial number'), { target: { value: 'Door' } });
+    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, serial number, or source ID'), { target: { value: 'Door' } });
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'Door' }));
@@ -462,7 +481,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
       throw new Error(`Unexpected asset search: ${params.search}`);
     });
 
-    const search = screen.getByPlaceholderText('Search by name, tag, or serial number');
+    const search = screen.getByPlaceholderText('Search by name, tag, serial number, or source ID');
     fireEvent.change(search, { target: { value: 'slow' } });
     await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'slow' })));
     fireEvent.change(search, { target: { value: 'fast' } });

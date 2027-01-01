@@ -52,10 +52,17 @@ export class UserInvitationService {
 
   /**
    * Create a new team invitation within a transaction.
+   *
+   * `validityDays` is the tenant's resolved setting (see
+   * `../lib/userInvitationValidity`), and the expiry is computed in the
+   * database (`now() + make_interval`) to avoid timezone/DST drift. A resend
+   * reuses the pending invitation's token but resets its expiry to the full
+   * period, so the window the new email states is the window the row holds.
    */
   static async createInvitationWithTransaction(
     params: { email: string; firstName: string; lastName: string; roleId: string | null },
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    validityDays: number
   ): Promise<{
     success: boolean;
     invitationId?: string;
@@ -78,6 +85,7 @@ export class UserInvitationService {
 
       const token = this.generateSecureToken();
       const normalizedEmail = params.email.toLowerCase();
+      const expiresAt = trx.raw('now() + make_interval(days => ?)', [validityDays]);
 
       // Reuse an existing active invitation for the same email to allow
       // resending without erroring.
@@ -89,15 +97,15 @@ export class UserInvitationService {
       if (existingInvitation) {
         // Refresh the pending invitation on resend: the email is rendered
         // from the latest params, so persist the same name/role for the
-        // account created at acceptance, and restart the 24-hour window the
-        // email promises.
+        // account created at acceptance, and restart the full validity window
+        // the email promises.
         await tenantDb(trx, tenant).table('user_invitations')
           .where({ invitation_id: existingInvitation.invitation_id })
           .update({
             first_name: params.firstName,
             last_name: params.lastName,
             role_id: params.roleId,
-            expires_at: trx.raw("now() + interval '24 hours'")
+            expires_at: expiresAt
           });
 
         return {
@@ -121,8 +129,8 @@ export class UserInvitationService {
           last_name: params.lastName,
           role_id: params.roleId,
           token,
-          // Use DB time for expiration: now() + 24 hours
-          expires_at: trx.raw("now() + interval '24 hours'"),
+          // Use DB time for expiration: now() + the tenant's validity
+          expires_at: expiresAt,
           metadata: {
             created_by: user.user_id,
             invited_by_name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username

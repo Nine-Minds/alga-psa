@@ -28,13 +28,22 @@
       "minDate": "Elija {{minDate}} o posterior.",
       "maxDate": "Elija {{maxDate}} o anterior.",
       "minSelected": "Elija al menos {{minSelected}}.",
-      "maxSelected": "Elija {{maxSelected}} como máximo."
+      "maxSelected": "Elija {{maxSelected}} como máximo.",
+      "equipment": "Este artículo ya no está disponible para solicitar."
+    },
+    "unsupportedField": "Esta pregunta no está disponible.",
+    "equipment": {
+      "none": "No hay nada disponible para solicitar.",
+      "available": "Disponible",
+      "unavailable": "No disponible",
+      "availableCount": "{{quantity}} disponibles"
     }
   },
   "myRequests": {
     "title": "Mis solicitudes",
     "browseServices": "Explorar servicios",
-    "empty": "Aún no has enviado ninguna solicitud de servicio.",
+    "empty": "No hay solicitudes de servicio para mostrar.",
+    "unnamedRequest": "Solicitud sin nombre",
     "columns": {
       "request": "Solicitud",
       "submitted": "Enviada",
@@ -47,12 +56,12 @@
     "statuses": {
       "pending": "Pendiente",
       "succeeded": "Completada",
-      "failed": "Fallida"
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
     },
     "noTicket": "Sin ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Volver a Mis solicitudes",
     "statusSection": "Estado",
     "submittedAt": "Enviada: {{date}}",
     "submittedAnswersTitle": "Respuestas enviadas",
@@ -66,9 +75,11 @@
     "historyOperations": {
       "service_request_submission_created": "Solicitud enviada",
       "service_request_submission_execution_succeeded": "Procesamiento completado",
-      "service_request_submission_execution_failed": "Error en el procesamiento"
+      "service_request_submission_execution_failed": "Error en el procesamiento",
+      "service_request_submission_cancelled": "Solicitud cancelada"
     },
-    "unnamedAttachment": "Archivo adjunto"
+    "unnamedAttachment": "Archivo adjunto",
+    "lookupUnavailable": "(ya no está disponible)"
   },
   "recent": {
     "title": "Sus solicitudes recientes",
@@ -81,7 +92,13 @@
     "title": "Sus solicitudes"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, enviada el {{date}}"
+    "summary": "{{requestName}}, enviada el {{date}}",
+    "failedTitle": "Solicitud recibida, pero no procesada",
+    "failedBody": "Su solicitud se recibió y se guardó, pero no se pudo procesar automáticamente. No la envíe de nuevo. Póngase en contacto con su proveedor de servicios.",
+    "pendingTitle": "Solicitud recibida",
+    "pendingBody": "Su solicitud se recibió y todavía se está procesando.",
+    "cancelledTitle": "Solicitud cancelada",
+    "cancelledBody": "Esta solicitud se canceló y no se está procesando. Póngase en contacto con su proveedor de servicios si tiene preguntas."
   },
   "ticketReference": {
     "label": "Ticket",

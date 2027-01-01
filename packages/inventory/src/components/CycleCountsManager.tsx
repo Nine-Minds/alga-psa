@@ -3,11 +3,13 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -251,10 +253,12 @@ export function CycleCountsManager({
   };
 
   const columns: ColumnDefinition<SessionRow>[] = [
-    { title: t('counts.fields.location', 'Location'), dataIndex: 'location_name', render: (v: any, rec) => v || rec.location_id },
+    { title: t('counts.fields.location', 'Location'), dataIndex: 'location_name', kind: 'name', render: (v: any, rec) => v || rec.location_id },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
         return (
@@ -267,17 +271,22 @@ export function CycleCountsManager({
     {
       title: t('counts.columns.progress', 'Progress'),
       dataIndex: 'line_count',
+      kind: 'number',
+      keep: 2,
       render: (_: any, rec) => t('counts.progressValue', '{{counted}} of {{total}} counted', { counted: rec.counted_count, total: rec.line_count }),
     },
     {
       title: t('counts.columns.started', 'Started'),
       dataIndex: 'started_at',
+      kind: 'date',
+      keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'session_id',
-      width: '120px',
+      kind: 'actions',
+      keep: 'always',
       render: (_: any, rec) => (
         <Button id={`open-count-${rec.session_id}`} variant="outline" size="sm" onClick={() => openDetail(rec.session_id)}>
           {t('counts.open', 'Open')}
@@ -289,24 +298,22 @@ export function CycleCountsManager({
   const editable = detail?.status === 'in_progress';
 
   return (
-    <div className="p-6 space-y-4" id="cycle-counts-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('counts.title', 'Cycle Counts')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
-          </p>
-        </div>
-        <Button id="cycle-counts-start-button" onClick={openStart}>
-          {t('counts.startCount', 'Start count')}
-        </Button>
-      </div>
+    <ListPage edge="shell" id="cycle-counts-page">
+      <ListPageHeading
+        title={t('counts.title', 'Cycle counts')}
+        subtitle={t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
+        actions={
+          <Button id="cycle-counts-start-button" onClick={openStart}>
+            {t('counts.startCount', 'Start count')}
+          </Button>
+        }
+      />
 
       <DataTable id="cycle-counts-table" data={sessions} columns={columns} />
 
       {/* ---- Start dialog ---- */}
       <Dialog isOpen={startOpen} onClose={() => setStartOpen(false)} title={t('counts.startDialogTitle', 'Start a cycle count')} id="start-count-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="start-count-location"
             label={t('counts.fields.location', 'Location')}
@@ -318,14 +325,14 @@ export function CycleCountsManager({
           <p className="text-xs text-gray-500">
             {t('counts.blindCountHint', 'Expected quantities are snapshotted now and hidden during counting (blind count).')}
           </p>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button id="start-count-cancel" variant="outline" onClick={() => setStartOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="start-count-submit" onClick={start} disabled={busy !== null}>
               {busy === 'start' ? t('counts.starting', 'Starting…') : t('counts.startCount', 'Start count')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -338,12 +345,12 @@ export function CycleCountsManager({
         className="max-w-4xl"
       >
         {detail && (
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <Badge variant={(STATUS_BADGES[detail.status] ?? { variant: 'secondary' }).variant as BadgeVariant} size="sm">
                 {(STATUS_BADGES[detail.status] ?? { label: detail.status }).label}
               </Badge>
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {detail.status === 'in_progress' && (
                   <Button id="count-submit-review" size="sm" disabled={busy !== null} onClick={submit}>
                     {busy === 'submit' ? t('counts.submitting', 'Submitting…') : t('counts.submitForReview', 'Submit for review')}
@@ -365,12 +372,12 @@ export function CycleCountsManager({
             {detail.lines.length === 0 ? (
               <p className="text-sm text-gray-500">{t('counts.noProducts', 'No tracked products at this location.')}</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-field">
                 {detail.lines.map((line) => {
                   const unexpected = unexpectedSerials(line);
                   return (
-                    <div key={line.service_id} className="border rounded p-3 space-y-2" id={`count-line-${line.service_id}`}>
-                      <div className="flex items-center gap-2">
+                    <div key={line.service_id} className="border rounded p-tile space-y-field" id={`count-line-${line.service_id}`}>
+                      <div className="flex items-center gap-toolbar">
                         <span className="text-sm font-medium">{line.service_name || line.service_id}</span>
                         {line.sku && <span className="text-xs text-gray-500">{line.sku}</span>}
                         {line.stale && (
@@ -406,14 +413,14 @@ export function CycleCountsManager({
                         />
                       ) : (
                         <div className="w-40">
-                          <Input
+                          <NumericInput
                             id={`count-qty-${line.service_id}`}
                             label={t('counts.fields.countedQty', 'Counted quantity')}
-                            type="number"
-                            min={0}
                             disabled={!editable}
-                            value={entries[line.service_id] ?? ''}
-                            onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
+                            maxDecimals={0}
+                            min={0}
+                            value={textToNumber(entries[line.service_id])}
+                            onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
                           />
                         </div>
                       )}
@@ -426,19 +433,19 @@ export function CycleCountsManager({
                           disabled={busy !== null}
                           onClick={() => saveLine(line)}
                         >
-                          {busy === `line:${line.service_id}` ? t('common.saving', 'Saving…') : t('counts.saveCount', 'Save count')}
+                          {busy === `line:${line.service_id}` ? t('common:actions.saving') : t('counts.saveCount', 'Save count')}
                         </Button>
                       )}
 
                       {/* Unexpected serials need an explicit disposition before approval (F066). */}
                       {unexpected.length > 0 && (
-                        <div className="space-y-1 border-t pt-2">
+                        <div className="space-y-fact border-t pt-2">
                           <p className="text-xs font-medium text-amber-700">
                             {t('counts.unexpectedPrompt', 'Unexpected serial(s) — choose what to do before approving:')}
                           </p>
                           {unexpected.map((serial) => (
-                            <div key={serial} className="flex items-center gap-2 text-sm">
-                              <span className="font-mono">{serial}</span>
+                            <div key={serial} className="flex items-center gap-toolbar text-sm">
+                              <span className="font-identifier">{serial}</span>
                               <CustomSelect
                                 id={`disposition-${line.service_id}-${serial}`}
                                 value={dispositions[serial] ?? ''}
@@ -461,14 +468,14 @@ export function CycleCountsManager({
               </div>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button id="count-session-close" variant="outline" onClick={() => setDetail(null)}>
                 {t('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

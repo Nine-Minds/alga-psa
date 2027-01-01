@@ -13,7 +13,7 @@ exports.seed = async function (knex, tenantId) {
     }
 
     const roleDefinitions = [
-        { role_name: 'Admin', description: 'Full Algadesk administrator access', msp: true, client: false },
+        { role_name: 'Admin', description: 'Full Algadesk administrator access', msp: true, client: false, system_role_key: 'msp_admin' },
         { role_name: 'Agent', description: 'Help desk agent access for tickets, clients, contacts, and documents', msp: true, client: false },
         // Keep client portal role names compatible with existing invitation/onboarding lookups.
         { role_name: 'Admin', description: 'Client portal administrator', msp: false, client: true },

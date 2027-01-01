@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -168,43 +170,43 @@ export function VendorPriceList({
       id="vendor-price-list-dialog"
       className="max-w-3xl"
     >
-      <div className="space-y-4 p-1">
+      <div className="space-y-field">
         {offers.length === 0 ? (
           <p className="text-sm text-gray-500">{t('vendorPriceList.emptyState', "No offers yet — add the vendor's part numbers and contract costs below.")}</p>
         ) : (
           <table className="w-full text-sm" id="vendor-price-list-table">
             <thead>
               <tr className="text-left text-gray-500 border-b">
-                <th className="py-2 pr-2 font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
-                <th className="py-2 px-2 font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
-                <th className="py-2 px-2 font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
-                <th className="py-2 px-2 font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
-                <th className="py-2 px-2" />
-                <th className="py-2 pl-2" />
+                <th className="py-list-row pr-2 font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
+                <th className="py-list-row px-2 font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
+                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
+                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
+                <th className="py-list-row px-2" />
+                <th className="py-list-row pl-2" />
               </tr>
             </thead>
             <tbody>
               {offers.map((o) => (
                 <tr key={o.service_id} className="border-b last:border-0">
-                  <td className="py-2 pr-2">
+                  <td className="py-list-row pr-2">
                     <span className="font-medium">{o.service_name || o.service_id}</span>
                     {o.sku && <span className="ml-2 text-xs text-gray-500">{o.sku}</span>}
                   </td>
-                  <td className="py-2 px-2 font-mono text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
-                  <td className="py-2 px-2 text-right tabular-nums">
+                  <td className="py-list-row px-2 font-identifier text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
+                  <td className="py-list-row px-2 text-right tabular-nums">
                     {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency ?? defaultCurrencyCode) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-2 px-2 text-right tabular-nums">
+                  <td className="py-list-row px-2 text-right tabular-nums">
                     {o.lead_time_days != null ? t('vendorPriceList.leadTimeDays', '{{days}}d', { days: o.lead_time_days }) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-2 px-2">
+                  <td className="py-list-row px-2">
                     {o.is_preferred && (
                       <Badge variant="success" size="sm">
                         {t('vendorPriceList.preferred', 'Preferred')}
                       </Badge>
                     )}
                   </td>
-                  <td className="py-2 pl-2 text-right whitespace-nowrap space-x-2">
+                  <td className="py-list-row pl-2 text-right whitespace-nowrap space-x-toolbar">
                     <Button
                       id={`vendor-offer-edit-${o.service_id}`}
                       variant="ghost"
@@ -228,7 +230,7 @@ export function VendorPriceList({
           </table>
         )}
 
-        <div className="border rounded p-3 space-y-3">
+        <div className="border rounded p-tile space-y-field">
           <CustomSelect
             id="vendor-offer-product"
             label={t('vendorPriceList.fields.product', 'Product')}
@@ -240,7 +242,7 @@ export function VendorPriceList({
               label: `${p.service_name || t('vendorPriceList.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`,
             }))}
           />
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-field">
             <Input
               id="vendor-offer-sku"
               label={t('vendorPriceList.fields.vendorSku', 'Vendor SKU')}
@@ -260,12 +262,12 @@ export function VendorPriceList({
               value={form.cost_currency}
               onValueChange={(value) => setForm({ ...form, cost_currency: value })}
             />
-            <Input
+            <NumericInput
               id="vendor-offer-lead-time"
               label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}
-              type="number"
-              value={form.lead_time_days}
-              onChange={(e) => setForm({ ...form, lead_time_days: e.target.value })}
+              maxDecimals={0}
+              value={textToNumber(form.lead_time_days)}
+              onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
             />
           </div>
           <Checkbox
@@ -276,16 +278,16 @@ export function VendorPriceList({
           />
           <div className="flex justify-end">
             <Button id="vendor-offer-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('vendorPriceList.saveOffer', 'Save offer')}
+              {saving ? t('common:actions.saving') : t('vendorPriceList.saveOffer', 'Save offer')}
             </Button>
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button id="vendor-price-list-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

@@ -13,8 +13,8 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: null }),
 }));
 
-vi.mock('posthog-js/react', () => ({
-  usePostHog: () => posthog,
+vi.mock('../context/PostHogClientContext', () => ({
+  usePostHogClient: () => posthog,
 }));
 
 import { FeatureFlagBootstrapProvider, useFeatureFlag } from './useFeatureFlag';

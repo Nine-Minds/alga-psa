@@ -56,6 +56,7 @@ export type {
   IntegrationHealthSeverity
 } from './integrationHealthActions';
 export {
+  getMappingPaymentTerms,
   getExternalEntityMappings,
   createExternalEntityMapping,
   createExternalEntityMappings,
@@ -66,10 +67,6 @@ export {
   type ExternalEntityMapping,
   type UpdateMappingData
 } from './externalMappingActions';
-export {
-  configureGmailProvider,
-  type ConfigureGmailProviderResult
-} from './email-actions/configureGmailProvider';
 export {
   getEmailProviders,
   upsertEmailProvider,
@@ -87,6 +84,10 @@ export {
   resumeEmailProvider,
   type EmailProviderPauseActionResult
 } from './email-actions/inboundPauseActions';
+export {
+  getInboundAuthTrust,
+  updateInboundAuthTrust,
+} from './email-actions/inboundAuthTrustActions';
 export {
   getEmailDomains,
   addEmailDomain,
@@ -125,9 +126,6 @@ export {
   getAvailableStatuses,
   getCategoriesByBoard
 } from './email-actions/ticketFieldOptionsActions';
-export {
-  setupPubSub
-} from './email-actions/setupPubSub';
 export {
   initiateEmailOAuth
 } from './email-actions/oauthActions';
@@ -187,17 +185,25 @@ export {
   getTeamsIntegrationStatus,
   runTeamsDiagnostics,
   sendTeamsTestMessage,
+  sendTeamsTestChannelCardAction,
+  listTeamsDiagnosticChannels,
   saveTeamsIntegrationSettings,
   validateTeamsGraphCredentials,
   probeTeamsGraphPermissions,
   validateTeamsBotConnector,
+  validateTeamsChannelBotReadiness,
   listTeamsDeliveries,
   listTeamsAuditEvents,
   type TeamsDiagnosticsReport,
   type TeamsTestMessageResult,
+  type SendTeamsTestChannelCardInput,
+  type TeamsTestChannelCardResult,
+  type TeamsDiagnosticChannelsResult,
+  type TeamsDiagnosticChannel,
   type TeamsGraphCredentialValidationResult,
   type TeamsGraphPermissionsProbeResult,
   type TeamsBotConnectorValidationResult,
+  type TeamsChannelBotReadinessResult,
   type TeamsDeliveriesPage,
   type TeamsAuditEventsPage,
   type TeamsDeliveryLogRow,
@@ -208,6 +214,13 @@ export {
 export {
   getTeamsAppPackageStatus,
 } from './integrations/teamsPackageActions';
+export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './integrations/teamsBrandingActions';
 export {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
@@ -239,9 +252,11 @@ export {
   discoverEntraManagedTenants,
   getEntraMappingPreview,
   listEntraMappingGroups,
+  listEntraClientPortalRoles,
   confirmEntraMappings,
   skipEntraTenantMapping,
   importEntraTenantAsClient,
+  inspectEntraMappingAffectedLinks,
   unmapEntraTenant,
   remapEntraTenant,
   startEntraSync,
@@ -251,18 +266,56 @@ export {
   type EntraStatusResponse,
   type EntraMappingPreviewResponse,
   type EntraMappingGroupOption,
+  type EntraClientPortalRoleOption,
+  type EntraUnmapLinkReconciliation,
+  type EntraRemapLinkReconciliation,
+  type EntraMappingAffectedLink,
+  type EntraInspectMappingAffectedLinksResponse,
+  type EntraMappingAmbiguousTransferCandidate,
+  type EntraMappingAmbiguousTransferItem,
+  type EntraUnmapMappingInput,
+  type EntraRemapMappingInput,
+  type EntraProposedPreflightMappingInput,
   type EntraSyncHistoryRun,
   type EntraSyncHistoryResponse,
   type EntraSyncRunDetail,
   type EntraSyncRunTenantResult,
   type EntraSyncRunUserIssue,
+  type EntraReconciliationQueueCompetingOwner,
+  type EntraReconciliationQueuePriorOwner,
   type EntraReconciliationQueueItem,
+  type EntraIncompleteReconciliationItem,
   type EntraReconciliationQueueResponse,
   type EntraQueueResolutionResponse,
   type EntraFieldSyncConfig,
+  type EntraMappingPartitionCriteria,
+  type EntraMappingPartitionCriteriaInput,
+  type EntraConfirmMappingInput,
+  type EntraConfirmedMappingSummary,
+  type EntraConfirmMappingsResponse,
+  type EntraConfirmedMappingFilter,
   type EntraConfirmedMapping,
   type EntraPreflightBucketId,
   type EntraPreflightIdentity,
+  type EntraPreflightGroupRef,
+  type EntraPreflightMatchedCriteria,
+  type EntraPreflightPortalConsequence,
+  type EntraPreflightIdentitySample,
+  type EntraPreflightJoinSample,
+  type EntraPreflightTransferSample,
+  type EntraPreflightExclusionSample,
+  type EntraPreflightDepartureSample,
+  type EntraPreflightCompetingOwner,
+  type EntraPreflightAmbiguousSample,
+  type EntraPreflightUnassignedSample,
+  type EntraPreflightDeferredSample,
+  type EntraPreflightCategory,
+  type EntraPreflightClientGroup,
+  type EntraPreflightCoManagedSeatConsequenceItem,
+  type EntraPreflightCoManagedSeatConsequenceSummary,
+  type EntraPreflightLegacyCoManagedSeatReviewItem,
+  type EntraPreflightLegacyCoManagedSeatReviewSummary,
+  type EntraPreflightDirectoryPreview,
   type EntraPreflightResponse,
   type EntraSyncScheduleSettings,
   getEntraUserFilterDefaults,
@@ -320,6 +373,8 @@ export {
   getXeroItems,
   getXeroTaxRates,
   getXeroTrackingCategories,
+  getXeroInvoiceNumberingMode,
+  setXeroInvoiceNumberingMode,
   type XeroConnectionStatus,
   type XeroAccountOption,
   type XeroItemOption,

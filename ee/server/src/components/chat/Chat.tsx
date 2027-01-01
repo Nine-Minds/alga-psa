@@ -15,6 +15,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, TextPreview } from '@alga-psa/ui/components/Code';
+import type { TFunction } from 'i18next';
 import { useAIChatContext } from '@product/chat/context';
 
 import {
@@ -26,6 +28,8 @@ import {
 import { ChatMentionChip, type ChatMention } from './ChatMentionChip';
 import {
   ChatMentionPopup,
+  MENTION_QUERY_PATTERN,
+  mentionTypeLabel,
   type ChatMentionPopupHandle,
 } from './ChatMentionPopup';
 import type { MentionableEntity } from '../../lib/chat-actions/searchEntitiesForMention';
@@ -241,14 +245,24 @@ const buildFunctionCallMeta = (
   };
 };
 
-const buildAutoToolBundleMeta = (items: FunctionCallMeta[]): FunctionCallMeta => ({
-  displayName: `Ran ${items.length} read-only calls`,
+const buildAutoToolBundleMeta = (items: FunctionCallMeta[], t: TFunction): FunctionCallMeta => ({
+  displayName: t('chat.function.bundleTitle', {
+    count: items.length,
+    defaultValue_one: 'Ran {{count}} read-only call',
+    defaultValue_other: 'Ran {{count}} read-only calls',
+  }),
   method: 'AUTO',
-  endpoint: `${items.length} searches/API calls`,
+  endpoint: t('chat.function.bundleSummary', {
+    count: items.length,
+    defaultValue_one: '{{count}} search/API call',
+    defaultValue_other: '{{count}} searches/API calls',
+  }),
   action: 'approve',
   status: items.some((item) => item.status === 'error') ? 'error' : 'success',
   timestamp: items.at(-1)?.timestamp ?? new Date().toISOString(),
-  preview: 'Alga automatically gathered read-only context. Expand to inspect each call.',
+  preview: t('chat.function.bundlePreview', {
+    defaultValue: 'Alga automatically gathered read-only context. Expand to inspect each call.',
+  }),
   autoExecuted: true,
   bundleItems: items,
 });
@@ -475,7 +489,7 @@ export const Chat: React.FC<ChatProps> = ({
         ...prev.slice(0, -1),
         {
           ...last,
-          functionCallMeta: buildAutoToolBundleMeta(bundleItems),
+          functionCallMeta: buildAutoToolBundleMeta(bundleItems, t),
         },
       ];
     });
@@ -607,11 +621,9 @@ export const Chat: React.FC<ChatProps> = ({
     }
     requestAnimationFrame(autoResizeTextarea);
 
-    // Detect @mention query — allow spaces so ticket titles / client names work.
-    // Negative lookahead excludes already-confirmed mentions like "@Ticket: …".
     const cursorPos = e.target.selectionStart ?? value.length;
     const textBeforeCursor = value.slice(0, cursorPos);
-    const mentionMatch = textBeforeCursor.match(/(?:^|\s)@(?!\w+:\s)([^\n@]{0,60})$/);
+    const mentionMatch = textBeforeCursor.match(MENTION_QUERY_PATTERN);
     setMentionQuery(mentionMatch ? mentionMatch[1] : null);
 
     if (onUserInput) {
@@ -680,8 +692,7 @@ export const Chat: React.FC<ChatProps> = ({
         return;
       }
 
-      const typeLabel = entity.type.charAt(0).toUpperCase() + entity.type.slice(1);
-      const displayText = `@${typeLabel}: ${entity.displayName}`;
+      const displayText = `@${mentionTypeLabel(entity.type, t)}: ${entity.displayName}`;
 
       setMentions((prev) => [
         ...prev,
@@ -714,7 +725,7 @@ export const Chat: React.FC<ChatProps> = ({
 
       setMentionQuery(null);
     },
-    [mentions, messageText],
+    [mentions, messageText, t],
   );
 
   const handleMentionRemove = useCallback((mention: ChatMention) => {
@@ -1639,7 +1650,7 @@ export const Chat: React.FC<ChatProps> = ({
   const formatArgumentKey = (key: string) =>
     key
       .replace(/_/g, ' ')
-      .replace(/\b\w/g, (char) => char.toUpperCase());
+      .replace(/^./, (char) => char.toUpperCase());
 
   const formatArgumentValue = (value: unknown): string => {
     if (value === null || value === undefined) {
@@ -1682,14 +1693,17 @@ export const Chat: React.FC<ChatProps> = ({
       formatted.includes('\n') ||
       formatted.split(',').length > 6;
 
+    const isStructured = value !== null && typeof value === 'object';
     if (!isLongValue) {
-      return formatted;
+      return isStructured ? <Code>{formatted}</Code> : formatted;
     }
 
     return (
       <details className="function-arg-value-collapsible">
         <summary>{t('chat.viewFullValue')}</summary>
-        <pre className="function-arg-value-full">{formatted}</pre>
+        <TextPreview mimeType={isStructured ? 'application/json' : undefined} className="function-arg-value-full">
+          {formatted}
+        </TextPreview>
       </details>
     );
   };
@@ -1754,13 +1768,13 @@ export const Chat: React.FC<ChatProps> = ({
             <div className="m-auto justify-center flex items-center text-center" style={{ minHeight: '300px' }}>
               <div className="initial-alga">
                 <Image
-                  className="mb-6"
+                  className="mb-block"
                   src="/avatar-purple-no-shadow.svg"
                   alt={t('chat.avatarAlt')}
                   width={150}
                   height={150}
                 />
-                <h1 className="mt-6 text-2xl mx-1">
+                <h1 className="mt-block text-2xl mx-1">
                   {t('chat.greeting')}
                 </h1>
               </div>
@@ -1847,7 +1861,7 @@ export const Chat: React.FC<ChatProps> = ({
                   <div className="function-approval-bubble">
                     <div className="function-approval-header">
                       <span className="function-approval-badge">{method}</span>
-                      <span className="function-approval-endpoint">{endpointLabel}</span>
+                      <span className="function-approval-endpoint font-identifier">{endpointLabel}</span>
                     </div>
                     <h3 className="function-approval-title">
                       {pendingFunction.metadata.displayName}
@@ -1892,7 +1906,7 @@ export const Chat: React.FC<ChatProps> = ({
                               {pendingArgumentEntries.map(([key, value]) => (
                                 <li key={key} className="function-arg-item">
                                   <span className="function-arg-key">{formatArgumentKey(key)}</span>
-                                  <span className="function-arg-value">{renderArgumentValue(value)}</span>
+                                  <div className="function-arg-value">{renderArgumentValue(value)}</div>
                                 </li>
                               ))}
                             </ul>
@@ -1963,7 +1977,7 @@ export const Chat: React.FC<ChatProps> = ({
                     })}
                   </p>
                   <a className="ai-credits-block__link" href="/msp/account" id="chat-ai-credits-subscribe-link">
-                    {t('aiCredits.noSubscription.cta', { defaultValue: 'View AI Usage settings' })}
+                    {t('aiCredits.noSubscription.cta', { defaultValue: 'View AI usage settings' })}
                   </a>
                 </div>
               )}
@@ -2091,7 +2105,7 @@ export const Chat: React.FC<ChatProps> = ({
         title={t('chat.validation.dialogTitle')}
         id="chat-empty-message-dialog"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="chat-empty-message-dialog-ok"
               onClick={closeValidationDialog}

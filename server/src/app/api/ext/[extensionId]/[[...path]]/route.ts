@@ -13,6 +13,7 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { assertSessionProductAccess } from '@/lib/api/standaloneProductGuards';
 import { tenantDb } from '@alga-psa/db';
 import { isClientUserType } from '@alga-psa/types';
+import { allowedCorsOrigin, buildCorsAllowlist, extensionCorsAllowlist } from 'server/src/middleware/cors';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -174,35 +175,28 @@ async function getUserInfo(tenantId: string): Promise<UserInfo | null> {
   }
 }
 
-function normalizeOrigin(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return `${url.protocol}//${url.host}`.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
-function extraAllowedOrigins(): string[] {
-  const raw = process.env.EXT_GATEWAY_ALLOWED_ORIGINS;
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
-
+// Only the app's own origin, the canonical origin and the configured runner/gateway origins get
+// credentialed CORS; any other origin gets no ACAO/credentials. Shares the middleware allowlist.
 function pickCorsOrigin(req: NextRequest): string | null {
   const originHeader = req.headers.get('origin');
   if (!originHeader) return null;
-  return originHeader;
+  const allowed = extensionCorsAllowlist(
+    '/api/ext/',
+    buildCorsAllowlist({
+      canonicalOrigin: process.env.NEXTAUTH_URL ?? null,
+      requestOrigin: req.nextUrl.origin,
+      nodeEnv: process.env.NODE_ENV,
+    }),
+    process.env,
+  );
+  return allowedCorsOrigin(originHeader, allowed);
 }
 
 function applyCorsHeaders(response: NextResponse, origin: string | null): NextResponse {
-  if (!origin) return response;
-  response.headers.set('access-control-allow-origin', origin);
-  response.headers.set('access-control-allow-credentials', 'true');
+  if (origin) {
+    response.headers.set('access-control-allow-origin', origin);
+    response.headers.set('access-control-allow-credentials', 'true');
+  }
   const vary = response.headers.get('vary');
   response.headers.set('vary', vary ? `${vary}, Origin` : 'Origin');
   return response;

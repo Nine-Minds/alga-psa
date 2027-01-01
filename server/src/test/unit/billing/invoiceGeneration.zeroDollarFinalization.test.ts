@@ -319,6 +319,7 @@ const mocks = vi.hoisted(() => {
     getClientDefaultTaxRegionCode: vi.fn(async () => 'US-WA'),
     getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
     shouldUseTaxDelegation: vi.fn(async () => false),
+    resolveEffectiveTaxSourceForClientInternal: vi.fn(async () => ({ taxSource: 'internal', isOverride: false })),
     getClientContractPurchaseOrderContext: vi.fn(async () => ({ po_number: null })),
     getPurchaseOrderConsumedCents: vi.fn(async () => 0),
     computePurchaseOrderOverage: vi.fn(),
@@ -437,6 +438,10 @@ vi.mock('@alga-psa/shared/billingClients', () => ({
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: mocks.getInitialInvoiceTaxSource,
   shouldUseTaxDelegation: mocks.shouldUseTaxDelegation,
+}));
+
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: mocks.resolveEffectiveTaxSourceForClientInternal,
 }));
 
 vi.mock('../../../../../packages/billing/src/services/purchaseOrderService', () => ({

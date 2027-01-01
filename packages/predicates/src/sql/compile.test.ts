@@ -71,6 +71,46 @@ describe('compilePredicateFragment Knex bindings', () => {
     expect(pins(unpinned.bindings)).toBe(0);
   });
 
+  it('reaches a many-to-many relation through its join table inside one EXISTS', () => {
+    const contacts: QuerySchema = {
+      table: 'contacts',
+      attributes: {},
+      relations: {
+        group: {
+          kind: 'many',
+          table: 'groups',
+          local: 'contact_id',
+          foreign: 'group_id',
+          through: { table: 'memberships', local: 'contact_id', foreign: 'group_id' },
+          correlate: [{ local: 'client_id', foreign: 'client_id' }],
+          attributes: { id: { kind: 'column', column: 'group_id', type: 'uuid' } },
+        },
+      },
+    };
+    const group = '11111111-1111-4111-8111-111111111111';
+    const db = knex({ client: 'pg' });
+    const compile = (operator: 'in' | 'not_in') => {
+      const fragment = compilePredicateFragment(contacts, { path: 'group.id', operator, value: [group] }, { rootAlias: 'c', tenant: 'tenant-1' });
+      return db.raw(fragment.sql, fragment.bindings).toSQL().toNative();
+    };
+
+    try {
+      const { sql, bindings } = compile('in');
+      const [, m, g] = /FROM "memberships" AS "(\w+)" JOIN "groups" AS "(\w+)"/.exec(sql) ?? [];
+      expect(sql.match(/EXISTS \(SELECT 1 FROM/g)).toHaveLength(1);
+      // Joined on tenant and key, and correlated on tenant and key.
+      expect(sql).toContain(`ON "${g}"."tenant" = "${m}"."tenant" AND "${g}"."group_id" = "${m}"."group_id"`);
+      expect(sql).toContain(`"${m}"."contact_id" = "c"."contact_id"`);
+      expect(sql).toContain(`"${g}"."client_id" = "c"."client_id"`);
+      // The tenant constant on both tables keeps the subquery on one shard.
+      expect(bindings).toEqual(['tenant-1', 'tenant-1', group]);
+
+      expect(compile('not_in').sql).toMatch(/^\(NOT \(EXISTS/);
+    } finally {
+      void db.destroy();
+    }
+  });
+
   it('rejects runtime predicate values outside the supported literal model', () => {
     const persistedPredicate = JSON.parse('{"path":"title","operator":"equals","value":{"unsupported":true}}');
     expect(() => compilePredicateFragment(schema, persistedPredicate, { rootAlias: 't' })).toThrow(PredicateSchemaError);

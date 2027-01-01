@@ -52,6 +52,8 @@ function schemaTable(table: string) {
 async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'invoice_charges').del();
   await tenantTable(tenantId, 'invoices').del();
+  await tenantTable(tenantId, 'service_catalog').del();
+  await tenantTable(tenantId, 'service_types').del();
   // Billing profiles hold an FK to clients, so they have to go first. The rows
   // are not created by this fixture — the code under test provisions a default
   // profile for the client — so the teardown clears them defensively.
@@ -190,5 +192,78 @@ describe('invoice service line item persistence integration', () => {
     expect(rows).toHaveLength(1);
     expect(Number(rows[0].total_price)).toBe(2000);
     expect(Number(rows[0].net_amount)).toBe(1500);
+  });
+
+  it('resolves and persists unit_code and unit_label with caller -> service_catalog -> C62/Each precedence', async () => {
+    const fixture = await createFixture();
+    const serviceTypeId = uuidv4();
+    const licenseServiceId = uuidv4();
+    const eachServiceId = uuidv4();
+
+    await tenantTable(fixture.tenantId, 'service_types').insert({
+      tenant: fixture.tenantId,
+      id: serviceTypeId,
+      name: 'SaaS Licenses',
+      is_active: true,
+    });
+
+    await tenantTable(fixture.tenantId, 'service_catalog').insert([
+      {
+        tenant: fixture.tenantId,
+        service_id: licenseServiceId,
+        service_name: 'M365 License',
+        description: 'Cloud license',
+        custom_service_type_id: serviceTypeId,
+        billing_method: 'fixed',
+        default_rate: 2200,
+        unit_code: 'C62',
+        unit_of_measure: 'License',
+      },
+      {
+        tenant: fixture.tenantId,
+        service_id: eachServiceId,
+        service_name: 'Generic Bundle',
+        description: 'Each service',
+        custom_service_type_id: serviceTypeId,
+        billing_method: 'fixed',
+        default_rate: 5000,
+        unit_code: 'C62',
+        unit_of_measure: 'Each',
+      },
+    ]);
+
+    const rows = await createLineItems(fixture, [
+      {
+        description: 'Explicit code + label',
+        quantity: 2,
+        unit_price: 2200,
+        unit_code: 'C62',
+        unit_label: 'License',
+      },
+      {
+        description: 'Caller label derives C62 and overrides catalog Each',
+        service_id: eachServiceId,
+        quantity: 3,
+        unit_price: 2200,
+        unit_label: 'License',
+      },
+      {
+        description: 'Service-linked line inherits catalog License',
+        service_id: licenseServiceId,
+        quantity: 4,
+        unit_price: 2200,
+      },
+      {
+        description: 'Fallback default line',
+        quantity: 1,
+        unit_price: 1000,
+      },
+    ]);
+
+    const byDesc = new Map(rows.map((r: any) => [r.description, r]));
+    expect(byDesc.get('Explicit code + label')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(byDesc.get('Caller label derives C62 and overrides catalog Each')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(byDesc.get('Service-linked line inherits catalog License')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(byDesc.get('Fallback default line')).toMatchObject({ unit_code: 'C62', unit_label: 'Each' });
   });
 });

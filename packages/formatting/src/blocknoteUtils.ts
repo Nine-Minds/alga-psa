@@ -10,6 +10,10 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+export function convertPlainTextToHTML(text: string): string {
+  return `<p>${escapeHtml(text).replace(/\r\n|[\r\n]/g, '<br>')}</p>`;
+}
+
 const ALLOWED_URL_SCHEMES = new Set(['http', 'https', 'mailto']);
 // Strip C0/C1 control characters (including tab, newline and NUL) before
 // evaluating a URL so `java\tscript:` and `JaVaScRiPt:` are normalized.
@@ -187,7 +191,7 @@ export function formatBlockNoteContent(content: unknown): { html: string; text: 
 
     const fallback = typeof input === 'string' ? input : JSON.stringify(input);
     return {
-      html: normalizeBlockHtmlForEmail(`<p>${escapeHtml(fallback)}</p>`),
+      html: normalizeBlockHtmlForEmail(convertPlainTextToHTML(fallback)),
       text: fallback,
     };
   };
@@ -202,7 +206,7 @@ export function formatBlockNoteContent(content: unknown): { html: string; text: 
       parsed = JSON.parse(content);
     } catch {
       return {
-        html: normalizeBlockHtmlForEmail(`<p>${escapeHtml(content)}</p>`),
+        html: normalizeBlockHtmlForEmail(convertPlainTextToHTML(content)),
         text: content,
       };
     }
@@ -1531,6 +1535,12 @@ function proseMirrorNodeToPlainText(node: any): string {
   switch (node.type) {
     case 'text':
       return node.text ?? '';
+    case 'mention': {
+      const username = typeof node.attrs?.username === 'string' ? node.attrs.username.trim() : '';
+      if (username) return `@${username}`;
+      const displayName = typeof node.attrs?.displayName === 'string' ? node.attrs.displayName.trim() : '';
+      return displayName ? `@[${displayName}]` : '';
+    }
     case 'hard_break':
     case 'hardBreak':
       return '\n';

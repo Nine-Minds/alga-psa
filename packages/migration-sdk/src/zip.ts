@@ -19,8 +19,11 @@ const FIXED_DOS_TIME = 0;
 const FIXED_DOS_DATE = (1 << 5) | 1; // 1980-01-01, deterministic output
 
 export class ZipFormatError extends Error {
-  constructor(message: string, readonly kind: 'structure' | 'limit' | 'hash' = 'structure') {
+  readonly kind: 'structure' | 'limit' | 'hash';
+
+  constructor(message: string, kind: 'structure' | 'limit' | 'hash' = 'structure') {
     super(message);
+    this.kind = kind;
     this.name = 'ZipFormatError';
   }
 }

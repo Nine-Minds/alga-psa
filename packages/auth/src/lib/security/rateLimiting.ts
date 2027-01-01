@@ -3,6 +3,7 @@
 import { createTenantKnex } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
+import { retryAfterMinutes } from './retryAfter';
 
 const registrationLimiter = new RateLimiterMemory({
   points: 5,
@@ -66,7 +67,7 @@ export async function formatRateLimitError(msBeforeNext?: number): Promise<strin
     return 'Too many attempts. Please try again later.';
   }
 
-  const minutes = Math.ceil(msBeforeNext / 1000 / 60);
+  const minutes = retryAfterMinutes(msBeforeNext);
   return `Too many attempts. Please try again in ${minutes} minute${minutes > 1 ? 's' : ''}.`;
 }
 

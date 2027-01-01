@@ -25,11 +25,19 @@ describe('closed bundle denial preview', () => {
     expect(preview.deniedResourceTypes).toEqual(['future_type']);
   });
 
-  it('shows when task creation is denied for projects', () => {
+  it('covers task creation with project update scope', () => {
     const preview = computeClosedBundleDenialPreview([rule('project', 'read'), rule('project', 'create'), rule('project', 'update')]);
-    expect(preview.partiallyDeniedResourceTypes).toContainEqual({
-      resourceType: 'project', deniedActions: ['create_task'], fullyDenied: false,
-    });
+    expect(preview.partiallyDeniedResourceTypes).toEqual([]);
+  });
+
+  it('requires update or explicit task creation scope even when project creation is named', () => {
+    const rules = [rule('project', 'read'), rule('project', 'create')];
+    expect(computeClosedBundleDenialPreview(rules).partiallyDeniedResourceTypes).toEqual([
+      { resourceType: 'project', deniedActions: ['update', 'delete', 'create_task'], fullyDenied: false },
+    ]);
+    expect(computeClosedBundleDenialPreview([...rules, rule('project', 'create_task')]).partiallyDeniedResourceTypes).toEqual([
+      { resourceType: 'project', deniedActions: ['update', 'delete'], fullyDenied: false },
+    ]);
   });
 
   it('agrees with the kernel rule for every catalog type and preview action', () => {

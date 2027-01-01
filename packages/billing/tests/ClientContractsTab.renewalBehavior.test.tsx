@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), more: vi.fn(), create: vi.fn(), replace: vi.fn(), push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/billing/actions/contractActions', () => ({ getContractsWithClients: async () => [], deleteContract: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/contractWizardActions', () => ({ getDraftContractForResume: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({ activateClientContractForBilling: vi.fn(), updateClientContractForBilling: vi.fn() }));
@@ -17,6 +20,7 @@ vi.mock('../src/components/billing-dashboard/contracts/ContractWizard', () => ({
 vi.mock('../src/components/billing-dashboard/contracts/ContractDialog', () => ({ ContractDialog: () => null }));
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({ useFormatBillingFrequency: () => (v: string) => v }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (key: string, args: any = {}) => (args.defaultValue ?? key)
     .replace(/{{(\w+)}}/g, (_: string, k: string) => String(args[k])) }),
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
@@ -25,7 +29,6 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionMessageError: () => false, isActionPermissionError: () => false,
   getErrorMessage: (e: any) => String(e), handleError: vi.fn(),
 }));
-vi.mock('@radix-ui/themes', () => ({ Card: ({ children }: any) => <div>{children}</div>, Box: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Tabs', () => ({
   Tabs: ({ children }: any) => <div>{children}</div>, TabsContent: ({ children }: any) => <div>{children}</div>,
   TabsList: ({ children }: any) => <div>{children}</div>, TabsTrigger: ({ children }: any) => <button>{children}</button>,

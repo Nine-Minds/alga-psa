@@ -1,6 +1,22 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MAX_CLIPBOARD_IMAGE_BYTES } from './clipboardImageUtils';
 import { useRichTextUploadSession } from './useRichTextUploadSession';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const de = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../server/public/locales/de/features/tickets.json'), 'utf8'));
+const translateToGerman = (key: string, options?: Record<string, unknown>) => key
+  .split('.')
+  .reduce<any>((node, part) => node[part], de)
+  .replace(/{{(\w+)}}/g, (_match: string, name: string) => String(options?.[name]));
+
+function imageOverLimit() {
+  const file = new File(['image'], 'big.png', { type: 'image/png' });
+  Object.defineProperty(file, 'size', { value: DEFAULT_MAX_CLIPBOARD_IMAGE_BYTES + 1 });
+  return file;
+}
 
 describe('useRichTextUploadSession', () => {
   it('uploads and discards only the owned draft for its Project Task scope', async () => {
@@ -170,5 +186,29 @@ describe('useRichTextUploadSession', () => {
       scope: { entityType: 'project_task', entityId: currentTask }, documentIds: ['doc-B'],
     });
     unmount();
+  });
+
+  it.each([
+    ['an image over the limit in German', imageOverLimit(), translateToGerman,
+      'Das Bild aus der Zwischenablage überschreitet das Upload-Limit von 10 MB.', 'Clipboard image exceeds the 10MB upload limit.'],
+    ['a file that is not an image in German', new File(['txt'], 'notes.txt', { type: 'text/plain' }), translateToGerman,
+      'Aus der Zwischenablage können nur Bilder an Ticket-Kommentare angehängt werden.', 'Only image clipboard content can be attached to ticket comments.'],
+    ['an image over the limit in English without a translator', imageOverLimit(), undefined,
+      'Clipboard image exceeds the 10MB upload limit.', 'Clipboard image exceeds the 10MB upload limit.'],
+  ])('rejects %s and logs the English reason', async (_case, file, translate, message, logged) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const upload = vi.fn();
+    const { result } = renderHook(() => useRichTextUploadSession({
+      componentLabel: 'test',
+      scope: { entityType: 'ticket', entityId: 'ticket-1' }, userId: 'user-1',
+      trackDraftUploads: true, uploadDocumentAction: upload, onDiscard: vi.fn(), translate,
+    }));
+
+    let failure: unknown;
+    await act(async () => { failure = await result.current.uploadFile(file).catch(error => error); });
+    expect((failure as Error).message).toBe(message);
+    expect(warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: logged }));
+    expect(upload).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

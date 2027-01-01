@@ -11,13 +11,21 @@ const contextSource = readFileSync(
   'utf8'
 );
 
-/** The header's action cluster, from its container to the Entra sync action. */
+/** The heading row of the page and the header of the drawer, up to the printable content area. */
 function headerClusterBody(): string {
-  const start = clientDetailsSource.indexOf('<div className="flex items-center gap-2 mr-8" data-print-hide>');
-  const end = clientDetailsSource.indexOf('{showEntraSyncAction', start);
-  expect(start).toBeGreaterThan(-1);
-  expect(end).toBeGreaterThan(start);
-  return clientDetailsSource.slice(start, end);
+  const [pageHeading, drawerHeader] = [
+    ['const renderRecordHeading', 'const renderClientBody'],
+    ['{commandCenterMode ? renderRecordHeading()', 'data-print-region'],
+  ].map(([from, to]) => {
+    const start = clientDetailsSource.indexOf(from);
+    const end = clientDetailsSource.indexOf(to, start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return clientDetailsSource.slice(start, end);
+  });
+  expect(pageHeading).toContain('<RecordHeading');
+  expect(drawerHeader).toContain('data-client-header-actions');
+  return pageHeading + drawerHeader;
 }
 
 describe('client header carries no co-managed status', () => {

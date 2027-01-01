@@ -20,7 +20,7 @@ import type { ClientAttentionFlag } from '../../../lib/commandCenterTypes';
 interface ConcernsCardProps {
   id: string;
   flags: ClientAttentionFlag[];
-  formatMoney: (cents: number) => string;
+  formatMoney: (cents: number, currency?: string) => string;
   onFlagClick: (flag: ClientAttentionFlag) => void;
   className?: string;
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -57,13 +57,16 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
   }
 
   const labelFor = (flag: ClientAttentionFlag): string => {
+    const amounts = flag.amountsByCurrency?.map(entry =>
+      formatMoney(entry.amountCents, entry.currencyCode)).join(' · ')
+      ?? (flag.amountCents != null ? formatMoney(flag.amountCents) : '');
     switch (flag.kind) {
       case 'draft_invoices':
         return t('clientCommandCenter.flags.draftInvoices', {
           defaultValue_one: '1 draft invoice — {{amount}} unbilled · {{ref}}',
           defaultValue_other: '{{count}} draft invoices — {{amount}} unbilled · {{ref}}',
           count: flag.count,
-          amount: flag.amountCents != null ? formatMoney(flag.amountCents) : '',
+          amount: amounts,
           ref: flag.refLabel ?? '',
         });
       case 'so_partial':
@@ -117,7 +120,9 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
           ref: flag.refLabel ?? '',
         });
       case 'wip_aging': {
-        const materials = flag.amountCents ? ` · ${formatMoney(flag.amountCents)} materials` : '';
+        const materials = amounts ? ` · ${t('clientCommandCenter.money.unbilledMaterials', {
+          defaultValue: '{{amount}} materials', amount: amounts,
+        })}` : '';
         return t('clientCommandCenter.flags.wipAging', {
           defaultValue_one: '1 unbilled item — {{days}}d old{{materials}}',
           defaultValue_other: '{{count}} unbilled items — oldest {{days}}d{{materials}}',
@@ -147,7 +152,7 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
         // light in dark mode and swallow its own text.
         surfaceClassName="border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-900/20"
       >
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-block">
           {flags.map((flag, index) => {
             const FlagIcon = flagIcon[flag.kind];
             return (
@@ -156,7 +161,7 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
                 id={`${id}-flag-${flag.kind}-${index}`}
                 type="button"
                 onClick={() => onFlagClick(flag)}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-[rgb(var(--color-text-800))] hover:bg-[rgb(var(--color-card)/0.8)] transition-colors"
+                className="w-full flex items-center gap-toolbar rounded-lg px-2 py-1.5 text-left text-sm text-[rgb(var(--color-text-800))] hover:bg-[rgb(var(--color-card)/0.8)] transition-colors"
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${severityDot[flag.severity]}`} aria-hidden="true" />
                 {FlagIcon ? <FlagIcon className="w-3.5 h-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" /> : null}

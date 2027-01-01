@@ -28,6 +28,9 @@ vi.mock('@alga-psa/auth', () => ({
   })),
 }));
 
+const hasPermissionMock = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: hasPermissionMock }));
+
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -59,6 +62,7 @@ const itilPriority = {
 describe('ITIL priority deletion guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hasPermissionMock.mockResolvedValue(true);
     state.priority = itilPriority;
     deleteEntityWithValidationMock.mockImplementation(async (
       _entityType: string,
@@ -82,6 +86,20 @@ describe('ITIL priority deletion guard', () => {
     const result = await deletePriority(itilPriority.priority_id);
     expect(result.success).toBe(false);
     expect(deleteEntityWithValidationMock).not.toHaveBeenCalled();
+  });
+
+  it('denies deletion without ticket settings delete permission', async () => {
+    state.itilBoards = [];
+    hasPermissionMock.mockResolvedValue(false);
+
+    await expect(deletePriority(itilPriority.priority_id)).resolves.toMatchObject({
+      success: false,
+      code: 'PERMISSION_DENIED',
+      dependencies: [],
+    });
+    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'ticket_settings', 'delete');
+    expect(deleteEntityWithValidationMock).not.toHaveBeenCalled();
+    expect(priorityDeleteMock).not.toHaveBeenCalled();
   });
 
   it('allows deletion once no board uses ITIL priorities', async () => {

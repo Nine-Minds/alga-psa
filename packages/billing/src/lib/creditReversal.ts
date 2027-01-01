@@ -1,6 +1,10 @@
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { deriveInvoiceStatus } from './balanceDue';
+import { assertAlgaPayDelegatedInvoiceMutationAllowedInTx } from '../services/algapay/delegationMutationGuard';
+import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
+import { requireRefundCreditIssuance, type RefundCreditSource } from './refundCreditApplication';
 
 /**
  * Canonical reversal of the credits applied to an invoice — the single
@@ -26,8 +30,8 @@ import { v4 as uuidv4 } from 'uuid';
  *   reversed state is determined by the explicit `reversal_of` link.
  * - Malformed or missing provenance fails the transaction instead of silently
  *   losing customer credit.
- * - `invoices.credit_applied` is set to zero before returning: a draft,
- *   cancelled, or deleted invoice carries no applied credit.
+ * - `invoices.credit_applied` retains any consumed cash adjustment. These
+ *   offsets are permanent price corrections, outside the spendable pool.
  */
 
 export interface RestoredCredit {
@@ -112,10 +116,20 @@ export async function reverseCreditApplicationsForInvoice(
   invoiceId: string,
   /** Null for system-driven reversals (accounting-sync external void). */
   userId: string | null,
-  reason: string
+  reason: string,
+  /** The invoice remains finalized. Lifecycle callers already coordinate withdrawal. */
+  keepFinalized = false,
 ): Promise<CreditReversalResult> {
   const now = new Date().toISOString();
   const db = tenantDb(trx, tenant);
+
+  const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .whereIn('effect_kind', ['credit_application', 'consumed_adjustment'])
+    .whereIn('transaction_id', db.table('transactions').where({ invoice_id: invoiceId }).select('transaction_id'))
+    .select('*');
+  const offsets = effects.filter((effect) => effect.effect_kind === 'consumed_adjustment');
+  const offsetTransactionIds = new Set(offsets.map((effect) => effect.transaction_id));
+  const offsetAmount = offsets.reduce((total, effect) => total + Number(effect.amount_minor), 0);
 
   // Every credit_application for this invoice — not only the first.
   // Deterministic order keeps reversal audit rows reproducible.
@@ -127,6 +141,12 @@ export async function reverseCreditApplicationsForInvoice(
       { column: 'transaction_id', order: 'asc' },
     ])
     .select('*');
+
+  const applicationIds = new Set(creditAppTxns.map(({ transaction_id }) => transaction_id));
+  if (effects.some(({ effect_kind, transaction_id }) => effect_kind === 'credit_application' &&
+    (!applicationIds.has(transaction_id) || offsetTransactionIds.has(transaction_id)))) {
+    throw new Error(`Invalid refund credit application effects for invoice ${invoiceId}`);
+  }
 
   // Idempotency boundary: an application already reversed by a completed
   // credit_adjustment (metadata.reversal_of) must not be restored again, or
@@ -147,8 +167,39 @@ export async function reverseCreditApplicationsForInvoice(
   // Validate provenance for every active application up front so nothing is
   // mutated when any of them would fail.
   const activeApplications = creditAppTxns
-    .filter((txn: any) => !alreadyReversedIds.has(txn.transaction_id))
+    .filter((txn: any) => !alreadyReversedIds.has(txn.transaction_id) && !offsetTransactionIds.has(txn.transaction_id))
     .map((txn: any) => ({ txn, appliedCredits: extractAppliedCredits(txn) }));
+
+  // Finalized unapplication uses the same ledger reversal as void and
+  // unfinalize. Coordinate the restored balance before locking credit rows.
+  let reopenedStatus: string | undefined;
+  if (keepFinalized && activeApplications.length > 0) {
+    const invoice = await db.table('invoices').where({ invoice_id: invoiceId })
+      .forUpdate().first('status', 'finalized_at', 'total_amount');
+    if (!invoice?.finalized_at || ['draft', 'void', 'cancelled'].includes(invoice.status)) {
+      throw new Error('Only an active finalized invoice can reopen collection after credit reversal.');
+    }
+    const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
+      .sum('amount as total').first();
+    const totalPaid = Number(payments?.total);
+    if (!payments || !Number.isSafeInteger(totalPaid)) {
+      throw new Error('Cannot verify the invoice payment total for credit reversal.');
+    }
+    const balance = { totalAmount: Number(invoice.total_amount), creditApplied: offsetAmount, totalPaid };
+    await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'credit_reversal',
+      actorUserId: userId,
+      reason: 'credit_application_reversed',
+      ...balance,
+    });
+    reopenedStatus = deriveInvoiceStatus({ ...balance, currentStatus: invoice.status });
+  }
+  if (keepFinalized && activeApplications.length === 0) {
+    return { reversedApplications: [], totalRestored: 0 };
+  }
 
   // Lock the referenced credit rows in stable credit_id order (the invoice row
   // is already locked by the caller — invoice first, then credit rows). A
@@ -162,19 +213,65 @@ export async function reverseCreditApplicationsForInvoice(
     )
   ).sort();
 
+  const lockedCredits = new Map<string, RefundCreditSource>();
   if (creditIds.length > 0) {
-    const lockedRows = await db
-      .table('credit_tracking')
-      .whereIn('credit_id', creditIds)
-      .orderBy('credit_id', 'asc')
-      .forUpdate()
-      .select('credit_id');
+    const lockedRows = await lockCreditRowsInCanonicalOrder(
+      db.table<RefundCreditSource & { tenant: string }>('credit_tracking').whereIn('credit_id', creditIds)
+    ).select('*');
     if (lockedRows.length !== creditIds.length) {
       const found = new Set(lockedRows.map((row: any) => String(row.credit_id)));
       const missing = creditIds.filter((id) => !found.has(id));
       throw new Error(
         `Cannot reverse credit applications for invoice ${invoiceId}: credit_tracking rows missing for credit id(s) ${missing.join(', ')}`
       );
+    }
+    for (const row of lockedRows) lockedCredits.set(row.credit_id, row);
+  }
+
+  const restoredByCredit = new Map<string, number>();
+  for (const { txn, appliedCredits } of activeApplications) {
+    const protectedCredits = appliedCredits.flatMap((applied) => {
+      const credit = lockedCredits.get(applied.creditId);
+      return credit?.refund_origin_leg_id ? [{ applied, credit }] : [];
+    });
+    const applicationEffects = effects.filter((effect) =>
+      effect.effect_kind === 'credit_application' && effect.transaction_id === txn.transaction_id);
+    if (protectedCredits.length === 0 && applicationEffects.length === 0) continue;
+
+    const invalid = () => new Error(`Invalid refund credit application provenance for transaction ${txn.transaction_id}`);
+    const [allocation, ...extraAllocations] = await db.table('credit_allocations')
+      .where({ transaction_id: txn.transaction_id, invoice_id: invoiceId })
+      .select('allocation_id', 'amount', 'billing_profile_id');
+    if (
+      !allocation || extraAllocations.length > 0 ||
+      Number(allocation.amount) !== -Number(txn.amount) ||
+      Number(allocation.amount) !== appliedCredits.reduce((total, credit) => total + credit.amount, 0) ||
+      allocation.billing_profile_id !== txn.billing_profile_id ||
+      applicationEffects.length !== protectedCredits.length ||
+      new Set(appliedCredits.map(({ creditId }) => creditId)).size !== appliedCredits.length
+    ) throw invalid();
+
+    const metadata = parseTransactionMetadata(txn.metadata, txn.transaction_id);
+    const sourceTransactions = new Map((metadata?.applied_credits as Array<{ creditId: string; transactionId?: string }>)
+      .map(({ creditId, transactionId }) => [creditId, transactionId]));
+    for (const { applied, credit } of protectedCredits) {
+      const issuance = await requireRefundCreditIssuance(trx, tenant, credit);
+      const effect = applicationEffects.find(({ leg_id }) => leg_id === issuance.leg_id);
+      const restored = (restoredByCredit.get(applied.creditId) ?? 0) + applied.amount;
+      if (
+        !effect || effect.adjustment_id !== issuance.adjustment_id ||
+        effect.attempt_id !== issuance.attempt_id ||
+        effect.credit_allocation_id !== allocation.allocation_id ||
+        effect.source_effect_key !== allocation.allocation_id ||
+        Number(effect.amount_minor) !== applied.amount ||
+        sourceTransactions.get(applied.creditId) !== issuance.transaction_id ||
+        !Number.isSafeInteger(applied.amount) || applied.amount <= 0 ||
+        credit.client_id !== txn.client_id ||
+        credit.currency_code !== txn.currency_code ||
+        credit.billing_profile_id !== txn.billing_profile_id ||
+        Number(credit.remaining_amount) + restored > Number(issuance.amount_minor)
+      ) throw invalid();
+      restoredByCredit.set(applied.creditId, restored);
     }
   }
 
@@ -230,12 +327,11 @@ export async function reverseCreditApplicationsForInvoice(
     }
   }
 
-  // A reversed invoice carries no applied credit — unconditionally, so drift
-  // between credit_applied and the ledger heals rather than persists.
+  // Remove spendable applications while retaining any consumed cash offset.
   await db
     .table('invoices')
     .where({ invoice_id: invoiceId })
-    .update({ credit_applied: 0, updated_at: now });
+    .update({ credit_applied: offsetAmount, updated_at: now, ...(reopenedStatus ? { status: reopenedStatus } : {}) });
 
   return { reversedApplications, totalRestored };
 }

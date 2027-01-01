@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use server'
 
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { requireTenantId } from '@alga-psa/db';
@@ -9,6 +10,13 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { BillingEngine, UnresolvedCatalogPricingError } from '../lib/billing/billingEngine';
+import {
+  assertSameRecurringSelectionWindow,
+  calculateBillingForSelectionInputs,
+  isNonPeriodSelectorInput,
+  isUnresolvedSelectorInput,
+  parseUnresolvedSelectionFromScheduleKey,
+} from '../lib/billing/calculateBillingForSelectionInputs';
 import { reconcileWindowAttribution } from '../lib/billing/contractLineAttributionWriter';
 import { listUnmaterializedClientCadenceWindowLineIds } from '../lib/billing/clientCadenceWindowMaterialization';
 import {
@@ -24,10 +32,10 @@ import { findRecurringInvoiceBillingCycle } from '../lib/billing/recurringInvoic
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
 import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { invoiceTermsFromIdentity, resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
-import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import {
   capAppliesToInvoiceCurrency,
   computeCapWriteDown,
@@ -51,6 +59,7 @@ import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITime
 import { IClient, IClientWithLocation } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { applyInvoiceDiscountSummary, attachInvoiceTimeCollections } from '../lib/adapters/invoiceAdapters';
+import { roundInvoiceQuantity } from '../lib/invoiceQuantity';
 import { buildBundleComponents, buildPreviewFixedBundles } from '../lib/invoiceBundleComponents';
 import { createTenantKnex } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
@@ -63,7 +72,7 @@ import { ITaxCalculationResult } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { auditLog } from '@alga-psa/db';
-import { getClientDocumentLogoUrl } from '@alga-psa/formatting/avatarUtils';
+import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
 import { previewAutomaticInvoiceDiscounts, reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import {
@@ -78,11 +87,18 @@ import {
 import { getNextBillingDate } from './billingAndTax';
 import { calculatePreviewTaxAfterDiscounts } from '../lib/billing/taxAfterDiscounts';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
+import {
+  DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+  DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+} from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
-import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
+import { persistProjectScheduleCharges } from '../services/projectScheduleChargePersistence';
+import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
   getClientContractPurchaseOrderContext,
@@ -94,7 +110,6 @@ import {
 } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
 import {
   canonicalizeRecurringServicePeriodScheduleKey,
-  parseRecurringServicePeriodScheduleKey,
 } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
 import {
   DUPLICATE_RECURRING_INVOICE_CODE,
@@ -380,7 +395,7 @@ function buildPreviewViewModelItem(item: IInvoiceCharge) {
     ...(bundle ? { subtitle: bundle.subtitle, hasComponents: bundle.hasComponents, components: bundle.components } : {}),
     id: item.item_id,
     description: item.description,
-    quantity: item.quantity,
+    quantity: roundInvoiceQuantity(Number(item.quantity ?? 0)),
     unitPrice: item.unit_price,
     total: item.total_price,
     servicePeriodStart: recurringSummary.servicePeriodStart,
@@ -526,141 +541,6 @@ async function prepareProjectCapChargesForPersistence(
   }
 
   return deltas;
-}
-
-async function persistProjectScheduleCharges(
-  trx: Knex.Transaction,
-  invoiceId: string,
-  charges: IBillingCharge[],
-  client: IClient,
-  tenant: string,
-  userId: string,
-): Promise<number> {
-  if (charges.length === 0) {
-    return 0;
-  }
-
-  let subtotal = 0;
-  const now = Temporal.Now.instant().toString();
-  let exportServiceIds: Awaited<ReturnType<typeof ensureProjectScheduleExportServices>> | null = null;
-
-  for (const charge of charges) {
-    const projectCharge = charge as IBillingCharge & {
-      schedule_entry_id: string;
-    };
-    let itemId: string | null = null;
-    if (charge.total !== 0 || (charge.tax_amount || 0) !== 0) {
-      exportServiceIds ??= await ensureProjectScheduleExportServices(trx, tenant);
-      itemId = uuidv4();
-      const unit = resolveUnitOfMeasure({
-        catalog: charge.unit_code ? { code: charge.unit_code, label: charge.unit_label } : null,
-        fallback: charge.type === 'time' ? 'HUR' : 'C62',
-      });
-      await tenantDb(trx, tenant).table('invoice_charges').insert({
-        item_id: itemId,
-        invoice_id: invoiceId,
-        service_id: charge.serviceId ?? exportServiceIds[charge.type as 'project_milestone' | 'project_deposit'],
-        unit_code: unit.code,
-        unit_label: unit.label,
-        description: charge.serviceName,
-        quantity: charge.quantity ?? 1,
-        unit_price: charge.rate,
-        net_amount: charge.total,
-        tax_amount: charge.tax_amount || 0,
-        tax_region: charge.tax_region || client.tax_region,
-        tax_rate: charge.tax_rate || 0,
-        total_price: charge.total + (charge.tax_amount || 0),
-        is_manual: false,
-        is_discount: false,
-        is_taxable: charge.is_taxable ?? false,
-        billing_profile_id: charge.billing_profile_id ?? null,
-        billing_profile_source: charge.billing_profile_source ?? null,
-        created_by: userId,
-        created_at: now,
-        tenant,
-      });
-    }
-
-    const transitioned = await ProjectBillingScheduleEntry.transitionStatus(
-      projectCharge.schedule_entry_id,
-      'approved',
-      'invoiced',
-      {
-        invoice_id: invoiceId,
-        invoice_charge_id: itemId,
-      },
-      trx,
-    );
-    if (!transitioned) {
-      throw new Error(
-        `Project billing schedule entry ${projectCharge.schedule_entry_id} is no longer approved`,
-      );
-    }
-    subtotal += charge.total;
-  }
-
-  return subtotal;
-}
-
-async function ensureProjectScheduleExportServices(
-  trx: Knex.Transaction,
-  tenant: string,
-): Promise<Record<'project_milestone' | 'project_deposit', string>> {
-  await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`project-billing-export-services:${tenant}`]);
-  const db = tenantDb(trx, tenant);
-  let serviceType = await db.table('service_types')
-    .where({ name: 'Project Billing' })
-    .first('id');
-  if (!serviceType) {
-    const maxOrder = await db.table('service_types').max({ max_order: 'order_number' }).first();
-    [serviceType] = await db.table('service_types').insert({
-      id: uuidv4(),
-      tenant,
-      name: 'Project Billing',
-      description: 'System services used to map project billing charges to accounting items',
-      is_active: true,
-      order_number: Number(maxOrder?.max_order ?? 0) + 1,
-    }).returning('id');
-  }
-
-  const definitions = [
-    {
-      chargeType: 'project_milestone' as const,
-      serviceName: 'Project Milestone',
-      description: 'Project milestone billing charge',
-    },
-    {
-      chargeType: 'project_deposit' as const,
-      serviceName: 'Project Deposit',
-      description: 'Project deposit billing charge',
-    },
-  ];
-  const result = {} as Record<'project_milestone' | 'project_deposit', string>;
-  for (const definition of definitions) {
-    let service = await db.table('service_catalog')
-      .where({
-        service_name: definition.serviceName,
-        item_kind: 'service',
-        custom_service_type_id: serviceType.id,
-      })
-      .first('service_id');
-    if (!service) {
-      [service] = await db.table('service_catalog').insert({
-        service_id: uuidv4(),
-        tenant,
-        service_name: definition.serviceName,
-        description: definition.description,
-        custom_service_type_id: serviceType.id,
-        billing_method: 'fixed',
-        default_rate: 0,
-        unit_of_measure: 'Each',
-        item_kind: 'service',
-        is_active: true,
-      }).returning('service_id');
-    }
-    result[definition.chargeType] = String(service.service_id);
-  }
-  return result;
 }
 
 type RecurringBridgeMetadata = {
@@ -1036,7 +916,7 @@ function previewInvoiceErrorInfo(error: unknown): {
     'Recurring selector input is missing contract-cadence assignment identity (contract line).',
   ]);
 
-  if (expectedMessages.has(message)) {
+  if (expectedMessages.has(message) || message.startsWith('A recurring invoice selection cannot combine lines')) {
     return { message };
   }
 
@@ -1300,8 +1180,8 @@ async function resolveCanonicalClientCadenceSelectorInput(params: {
 
 /**
  * Resolves every live recurring obligation (anything not archived or
- * superseded) in a client's invoice window, **including obligations that are
- * already billed**. It is meant for whole-window previews such as
+ * superseded) of the active lines in a client's invoice window, **including
+ * obligations that are already billed**. It is meant for whole-window previews such as
  * previewRecurringUnitRevisionInvoiceImpact. Generation must not select its
  * members here: a billed member trips the duplicate-invoice guard for the whole
  * request. Generation selects members through due-work
@@ -1332,6 +1212,7 @@ async function resolveCanonicalSelectorInputsForClientWindow(params: {
         'c.client_id': params.clientId,
         'rsp.invoice_window_start': normalizedWindowStart,
         'rsp.invoice_window_end': normalizedWindowEnd,
+        'cl.is_active': true,
       })
       .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
       .orderBy('rsp.service_period_start', 'asc')
@@ -1578,182 +1459,6 @@ async function previewInvoiceTotalAfterDiscounts(
   return Math.trunc(Math.max(0, grossTotal - discountTotal) + tax);
 }
 
-function parseClientContractLineIdFromScheduleKey(scheduleKey: string | null | undefined): string | null {
-  const parsed = parseRecurringServicePeriodScheduleKey(scheduleKey);
-  return parsed?.cadenceOwner === 'client' ? parsed.obligationId : null;
-}
-
-function parseUnresolvedSelectionFromScheduleKey(scheduleKey: string | null | undefined): {
-  chargeType: 'time' | 'usage';
-  recordId: string;
-} | null {
-  if (!scheduleKey) {
-    return null;
-  }
-
-  // Keep `non_contract` parse support only for historical schedule keys.
-  const match = scheduleKey.match(/:(?:unresolved|non_contract):(time|usage):([^:]+)$/);
-  if (!match?.[1] || !match?.[2]) {
-    return null;
-  }
-
-  return {
-    chargeType: match[1] as 'time' | 'usage',
-    recordId: match[2],
-  };
-}
-
-/**
- * `schedule:{tenant}:prepaid_block:{issuanceId}` identifies a scheduled Prepaid
- * Block issuance (contract_line_block_issuances), not a recurring obligation.
- * Like unresolved time/usage keys it rides in a client-cadence selector and has
- * no recurring_service_periods rows.
- */
-function parsePrepaidBlockSelectionFromScheduleKey(
-  scheduleKey: string | null | undefined,
-): { issuanceId: string } | null {
-  if (!scheduleKey) {
-    return null;
-  }
-  const match = scheduleKey.match(/^schedule:[^:]+:prepaid_block:([^:]+)$/);
-  return match?.[1] ? { issuanceId: match[1] } : null;
-}
-
-function isPrepaidBlockSelectorInput(selectorInput: IRecurringDueSelectionInput): boolean {
-  return (
-    selectorInput.executionWindow.kind === 'client_cadence_window'
-    && Boolean(
-      parsePrepaidBlockSelectionFromScheduleKey(selectorInput.executionWindow.scheduleKey ?? null),
-    )
-  );
-}
-
-/** Selectors that identify source records rather than persisted recurring obligations. */
-function isNonPeriodSelectorInput(selectorInput: IRecurringDueSelectionInput): boolean {
-  return isUnresolvedSelectorInput(selectorInput) || isPrepaidBlockSelectorInput(selectorInput);
-}
-
-function isUnresolvedSelectorInput(selectorInput: IRecurringDueSelectionInput): boolean {
-  if (selectorInput.executionWindow.kind !== 'client_cadence_window') {
-    return false;
-  }
-
-  return Boolean(
-    parseUnresolvedSelectionFromScheduleKey(selectorInput.executionWindow.scheduleKey ?? null),
-  );
-}
-
-function getSelectedRecurringObligationIdFromSelectorInput(
-  selectorInput: IRecurringDueSelectionInput,
-): string {
-  const executionWindow = selectorInput.executionWindow;
-  if (executionWindow.kind === 'client_cadence_window') {
-    const nonContractSelection = parseUnresolvedSelectionFromScheduleKey(
-      executionWindow.scheduleKey,
-    );
-    const prepaidBlockSelection = parsePrepaidBlockSelectionFromScheduleKey(
-      executionWindow.scheduleKey,
-    );
-    if (prepaidBlockSelection) {
-      return `__prepaid_block__:${prepaidBlockSelection.issuanceId}`;
-    }
-    if (nonContractSelection) {
-      return `__unresolved__:${nonContractSelection.chargeType}:${nonContractSelection.recordId}`;
-    }
-
-    const selectedClientContractLineId = parseClientContractLineIdFromScheduleKey(
-      executionWindow.scheduleKey,
-    );
-    if (!selectedClientContractLineId) {
-      throw new Error(
-        'Recurring selector input is missing client-cadence assignment identity (schedule key).',
-      );
-    }
-    return selectedClientContractLineId;
-  }
-
-  if (executionWindow.kind === 'contract_cadence_window') {
-    const selectedContractLineId = executionWindow.contractLineId;
-    if (!selectedContractLineId) {
-      throw new Error(
-        'Recurring selector input is missing contract-cadence assignment identity (contract line).',
-      );
-    }
-    return selectedContractLineId;
-  }
-
-  throw new Error('Recurring selector input execution window kind is not supported.');
-}
-
-/**
- * Scopes the engine's selections to the selected obligations. Selections are
- * keyed by line, then stream, so scoping by line keeps every stream of a
- * selected line (a line is due when any of its streams is).
- */
-function scopeRecurringTimingSelectionsForSelectorInputs(
-  recurringTimingSelections: Record<string, unknown>,
-  selectorInputs: IRecurringDueSelectionInput[],
-): Record<string, unknown> {
-  const matchesObligationId = (obligationId: string, selectedId: string): boolean => {
-    return (
-      obligationId === selectedId
-      || obligationId.endsWith(`:${selectedId}`)
-      || obligationId.endsWith(`-${selectedId}`)
-    );
-  };
-
-  const selectedObligationIds = Array.from(
-    new Set(selectorInputs.map(getSelectedRecurringObligationIdFromSelectorInput)),
-  );
-  const selectedContractObligationIds = selectedObligationIds.filter(
-    (obligationId) =>
-      !obligationId.startsWith('__unresolved__:') && !obligationId.startsWith('__prepaid_block__:'),
-  );
-  const selectionEntries = Object.entries(recurringTimingSelections ?? {});
-  if (selectionEntries.length === 0) {
-    return recurringTimingSelections ?? {};
-  }
-
-  if (selectedContractObligationIds.length === 0) {
-    return {};
-  }
-
-  const scoped = Object.fromEntries(
-    selectionEntries.filter(([obligationId]) =>
-      selectedContractObligationIds.some((selectedId) =>
-        matchesObligationId(obligationId, selectedId),
-      ),
-    ),
-  );
-  if (Object.keys(scoped).length === 0) {
-    throw new Error(
-      'Recurring service periods were not materialized for this recurring execution window.',
-    );
-  }
-  return scoped;
-}
-
-function assertSameRecurringSelectionWindow(
-  selectorInputs: IRecurringDueSelectionInput[],
-): IRecurringDueSelectionInput {
-  if (selectorInputs.length === 0) {
-    throw new Error('No recurring execution windows selected');
-  }
-
-  const first = selectorInputs[0];
-  const hasMismatchedWindow = selectorInputs.some((selectorInput) =>
-    selectorInput.clientId !== first.clientId
-    || selectorInput.windowStart !== first.windowStart
-    || selectorInput.windowEnd !== first.windowEnd,
-  );
-  if (hasMismatchedWindow) {
-    throw new Error(
-      'Grouped recurring selection inputs must share the same client and invoice window.',
-    );
-  }
-  return first;
-}
-
 async function resolveApprovalBlockerRowsForSelectorInputs(params: {
   knex: Knex;
   tenant: string;
@@ -1794,6 +1499,8 @@ async function resolveApprovalBlockerRowsForSelectorInputs(params: {
       .where('ct.owner_client_id', canonicalSelection.clientId)
       .where('rsp.invoice_window_start', canonicalSelection.windowStart)
       .where('rsp.invoice_window_end', canonicalSelection.windowEnd)
+      // Same rows as the due-work list: nothing bills an inactive line, so its time blocks nothing.
+      .where('cl.is_active', true)
       .whereIn('rsp.lifecycle_state', [...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES])
       .select('rsp.obligation_id', 'rsp.service_period_start', 'rsp.service_period_end', 'rsp.schedule_key');
   });
@@ -1829,81 +1536,6 @@ async function resolveApprovalBlockerRowsForSelectorInputs(params: {
   }
 
   return resolvedRows;
-}
-
-export async function calculateBillingForSelectionInputs(input: {
-  billingEngine: BillingEngine;
-  selectorInputs: IRecurringDueSelectionInput[];
-}) {
-  const canonicalSelection = assertSameRecurringSelectionWindow(input.selectorInputs);
-  const selectedNonContractSelections = input.selectorInputs
-    .map((selectorInput) =>
-      parseUnresolvedSelectionFromScheduleKey(
-        selectorInput.executionWindow.kind === 'client_cadence_window'
-          ? selectorInput.executionWindow.scheduleKey ?? null
-          : null,
-      ),
-    )
-    .filter((selection): selection is { chargeType: 'time' | 'usage'; recordId: string } =>
-      Boolean(selection),
-    );
-  const nonContractTimeEntryIds = selectedNonContractSelections
-    .filter((selection) => selection.chargeType === 'time')
-    .map((selection) => selection.recordId);
-  const nonContractUsageRecordIds = selectedNonContractSelections
-    .filter((selection) => selection.chargeType === 'usage')
-    .map((selection) => selection.recordId);
-
-  const prepaidBlockIssuanceIds = Array.from(
-    new Set(
-      input.selectorInputs
-        .map((selectorInput) =>
-          parsePrepaidBlockSelectionFromScheduleKey(
-            selectorInput.executionWindow.kind === 'client_cadence_window'
-              ? selectorInput.executionWindow.scheduleKey ?? null
-              : null,
-          ),
-        )
-        .filter((selection): selection is { issuanceId: string } => Boolean(selection))
-        .map((selection) => selection.issuanceId),
-    ),
-  );
-
-  // A selection made only of source-record rows (unresolved time/usage, prepaid
-  // block issuances) selects no persisted periods, and scoping below would
-  // discard them anyway. Skipping the lookup also lets a client whose only live
-  // line is an Hourly / Prepaid Block line (which has no materialized periods)
-  // generate instead of failing the "not materialized" guard.
-  const selectsPersistedPeriods = input.selectorInputs.some((selectorInput) => !isNonPeriodSelectorInput(selectorInput));
-  const recurringTimingSelections = selectsPersistedPeriods
-    ? await input.billingEngine.selectDueRecurringServicePeriodsForBillingWindow(
-      canonicalSelection.clientId,
-      canonicalSelection.windowStart,
-      canonicalSelection.windowEnd,
-    )
-    : {};
-  const scopedRecurringTimingSelections = scopeRecurringTimingSelectionsForSelectorInputs(
-    recurringTimingSelections,
-    input.selectorInputs,
-  );
-
-  return input.billingEngine.calculateBillingForExecutionWindow(
-    canonicalSelection.clientId,
-    canonicalSelection.windowStart,
-    canonicalSelection.windowEnd,
-    {
-      recurringTimingSelections: scopedRecurringTimingSelections,
-      recurringTimingSelectionSource: 'persisted',
-      ...(prepaidBlockIssuanceIds.length > 0
-        ? { prepaidBlockSelection: { issuanceIds: prepaidBlockIssuanceIds } }
-        : {}),
-      nonContractSelection: {
-        include: selectedNonContractSelections.length > 0,
-        timeEntryIds: nonContractTimeEntryIds,
-        usageRecordIds: nonContractUsageRecordIds,
-      },
-    },
-  );
 }
 
 class RollbackReconciliation extends Error {
@@ -1951,6 +1583,8 @@ async function calculateBillingWithReconciledAttribution(params: {
 
   try {
     return await withTransaction(params.knex, async (trx: Knex.Transaction) => {
+      // Attribution writes usage rows, which have no billing trigger on Citus.
+      await lockTenantBilling(trx, params.tenant);
       await reconcileWindowAttribution({
         trx,
         tenant: params.tenant,
@@ -1959,7 +1593,6 @@ async function calculateBillingWithReconciledAttribution(params: {
         windowEnd: reconcileWindowEnd,
       });
 
-      await lockTenantBilling(trx, params.tenant);
       const billingResult = await calculateBillingForSelectionInputs({
         billingEngine: BillingEngine.forTransaction(trx, params.tenant),
         selectorInputs: params.selectorInputs,
@@ -1982,16 +1615,6 @@ async function calculateBillingWithReconciledAttribution(params: {
     }
     throw error;
   }
-}
-
-export async function calculateBillingForSelectionInput(input: {
-  billingEngine: BillingEngine;
-  selectorInput: IRecurringDueSelectionInput;
-}) {
-  return calculateBillingForSelectionInputs({
-    billingEngine: input.billingEngine,
-    selectorInputs: [input.selectorInput],
-  });
 }
 
 export type PurchaseOrderOverageDecision = 'allow' | 'skip';
@@ -2196,48 +1819,19 @@ async function adaptToWasmViewModel(
   previewTax: number,
   tenant: string | null // Added tenant for fetching tenant client info
 ): Promise<WasmInvoiceViewModel> {
-  // Fetch Tenant Client Info (similar logic to getFullInvoiceById)
+  // Tenant party (name, address, Settings > Branding logo) comes from the same
+  // adapter the invoice screen view and the PDF use.
   let tenantClientInfo: { name: any; address: any; logoUrl: string | null } | null = null;
   let poNumber: string | null = null;
   if (tenant) {
     const { knex } = await createTenantKnex(tenant); // Get knex instance again if needed
-    const tenantClientLink = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tenant_companies')
-        .where({ is_default: true })
-        .select('client_id')
-        .first();
-    });
-
-    if (tenantClientLink) {
-      const tenantClientDetails = await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const db = tenantDb(trx, tenant);
-        const query = db.table('clients as c');
-        db.tenantJoin(query, 'client_locations as cl', 'c.client_id', 'cl.client_id', {
-          type: 'left',
-          on(join) {
-            join.andOn('cl.is_default', '=', trx.raw('true'));
-          },
-        });
-
-        return await query
-          .select(
-            'c.client_name',
-            'cl.address_line1 as address'
-          )
-          .where({
-            'c.client_id': tenantClientLink.client_id,
-          })
-          .first();
-      });
-
-      if (tenantClientDetails) {
-        const logoUrl = await getClientDocumentLogoUrl(tenantClientLink.client_id, tenant);
-        tenantClientInfo = {
-          name: tenantClientDetails.client_name,
-          address: tenantClientDetails.address || 'N/A',
-          logoUrl: logoUrl || null, // Use null if logoUrl is empty/null
-        };
-      }
+    const tenantParty = await fetchTenantParty(knex, tenant);
+    if (tenantParty) {
+      tenantClientInfo = {
+        name: tenantParty.name,
+        address: tenantParty.address || 'N/A',
+        logoUrl: tenantParty.logo_url,
+      };
     }
 
     const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
@@ -2423,7 +2017,8 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
   const { knex, tenant, selectorInputs } = params;
   const canonicalSelection = assertSameRecurringSelectionWindow(selectorInputs);
   const client_id = canonicalSelection.clientId;
-  const selectedProfileId = await resolveRecurringSelectionBillingProfileId(
+  // Refuses a selection that is not this client's before anything is calculated.
+  const requestedProfileId = await resolveRecurringSelectionBillingProfileId(
     knex,
     tenant,
     selectorInputs,
@@ -2434,6 +2029,26 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     .map((selectorInput) => selectorInput.executionWindow.identityKey)
     .sort()
     .join('|');
+
+  const billingResult = await calculateBillingWithReconciledAttribution({
+    knex,
+    tenant,
+    selectorInputs,
+    persistReconciliation: false,
+  });
+
+  if (billingResult.error) {
+    throw withRecurringWindowErrorContext(new Error(billingResult.error), canonicalSelection);
+  }
+
+  const selectedProfileId = selectorInputs.every(isNonPeriodSelectorInput)
+    ? await resolveRecurringSelectionBillingProfileId(
+      knex,
+      tenant,
+      selectorInputs,
+      { billingProfileId: params.billingProfileId, charges: billingResult.charges },
+    )
+    : requestedProfileId;
 
   const clientForValidation = await tenantDb(knex, tenant).table('clients')
     .where({ client_id })
@@ -2457,17 +2072,6 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
         params: { clientName: clientForValidation.client_name },
       };
     }
-  }
-
-  const billingResult = await calculateBillingWithReconciledAttribution({
-    knex,
-    tenant,
-    selectorInputs,
-    persistReconciliation: false,
-  });
-
-  if (billingResult.error) {
-    throw withRecurringWindowErrorContext(new Error(billingResult.error), canonicalSelection);
   }
 
   if (billingResult.fixedLineBlockers && billingResult.fixedLineBlockers.length > 0) {
@@ -2517,7 +2121,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     client_id,
     selectedProfileId,
   );
-  const due_date = dueDateForPaymentTerms(previewInvoiceDate, previewBillingIdentity.paymentTerms);
+  const previewTerms = invoiceTermSnapshot(invoiceTermsFromIdentity(previewBillingIdentity, previewInvoiceDate));
   const previewProfileScope = await resolveInvoiceProfileScope(
     knex,
     tenant,
@@ -2781,10 +2385,11 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     },
     client,
     invoiceItems,
-    due_date,
+    previewTerms.due_date,
     previewTax,
     tenant,
   );
+  Object.assign(viewModel, previewTerms);
   viewModel.paymentMethod = paymentMethodDisplayLabel(previewBillingIdentity.preferredPaymentMethod);
 
   const usageServicePeriodStatuses = billingResult.usageServicePeriodStatuses;
@@ -2814,7 +2419,11 @@ async function resolveRecurringSelectionBillingProfileId(
   knex: Knex | Knex.Transaction,
   tenant: string,
   selectorInputs: IRecurringDueSelectionInput[],
-  options: { billingProfileId?: string | null } = {},
+  options: {
+    billingProfileId?: string | null;
+    /** What the selection bills. Source records (time, usage, prepaid blocks) name their profile only here. */
+    charges?: readonly IBillingCharge[];
+  } = {},
 ): Promise<string | null> {
   const clientId = assertSameRecurringSelectionWindow(selectorInputs).clientId;
   const defaultScope = await resolveInvoiceProfileScope(knex, tenant, clientId, null);
@@ -2929,11 +2538,17 @@ async function resolveRecurringSelectionBillingProfileId(
   // one profile would silently drop every other profile's charges, so a mixed
   // selection is an error, never "pick one" (the Generate UI splits such groups
   // into one selection per landing profile before it ever gets here).
-  const landingProfileIds = new Set(
-    [...resolvedProfileIds].map((billingProfileId) =>
+  const landingProfilesOf = (billingProfileIds: Iterable<string | null | undefined>) => new Set(
+    [...billingProfileIds].map((billingProfileId) =>
       resolveInvoiceProfileForAttribution(billingProfileId, defaultScope),
     ),
   );
+  if (resolvedProfileIds.size === 0 && options.charges) {
+    // Charges of several invoices are refused by assertSelectionChargesFitProfileScope.
+    const chargeProfileIds = landingProfilesOf(options.charges.map((charge) => charge.billing_profile_id));
+    if (chargeProfileIds.size === 1) return [...chargeProfileIds][0];
+  }
+  const landingProfileIds = landingProfilesOf(resolvedProfileIds);
   if (landingProfileIds.size > 1) {
     throw new Error(
       'A recurring invoice selection cannot combine lines that land on different invoice profiles '
@@ -3164,6 +2779,7 @@ export const previewInvoiceForSelectionInput = withAuth(async (
     return {
       success: true,
       data: preview.viewModel,
+      billingProfileId: preview.billingProfileId,
       ...(preview.usageServicePeriodStatuses
         ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
         : {}),
@@ -3621,7 +3237,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     knex,
     tenant,
     params.normalizedSelectorInputs,
-    { billingProfileId: params.options?.billingProfileId },
+    { billingProfileId: params.options?.billingProfileId, charges: billingResult.charges },
   );
   if (intendedBillingProfileId) {
     const intendedScope = await resolveInvoiceProfileScope(
@@ -3779,15 +3395,19 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
   const defaultSettings = await withTransaction(knex, async (trx: Knex.Transaction) => {
     return tenantDb(trx, tenant).table('default_billing_settings').first();
   });
-  const settings = clientSettings || defaultSettings;
-  if (!settings) {
-    throw new Error('No billing settings found');
-  }
+  const suppressZeroDollarInvoices =
+    clientSettings?.suppress_zero_dollar_invoices ??
+    defaultSettings?.suppress_zero_dollar_invoices ??
+    DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES;
+  const zeroDollarInvoiceHandling =
+    clientSettings?.zero_dollar_invoice_handling ??
+    defaultSettings?.zero_dollar_invoice_handling ??
+    DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING;
 
   const zeroDollarInvoice = billingResult.finalAmount === 0;
   const zeroDollarHasPersistableContent = hasPersistedInvoiceContent(billingResult);
   if (zeroDollarInvoice) {
-    if (settings.suppress_zero_dollar_invoices && !zeroDollarHasPersistableContent) {
+    if (suppressZeroDollarInvoices && !zeroDollarHasPersistableContent) {
       return null;
     }
 
@@ -3805,9 +3425,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         invoiceDate: params.options?.invoiceDate,
         recurringSelectorInputs: params.normalizedSelectorInputs,
         billingProfileId: intendedBillingProfileId,
+        billingLockHeld: true,
       },
     );
-    if (settings.zero_dollar_invoice_handling === 'finalized') {
+    if (zeroDollarInvoiceHandling === 'finalized') {
       await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id);
     }
     return Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id);
@@ -3839,6 +3460,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       invoiceDate: params.options?.invoiceDate,
       recurringSelectorInputs: params.normalizedSelectorInputs,
       billingProfileId: intendedBillingProfileId,
+      billingLockHeld: true,
     },
   );
 
@@ -3939,7 +3561,13 @@ export const generateInvoicePDF = withAuth(async (
   const fileRecord = await pdfGenerationService.generateAndStore({
     invoiceId,
     invoiceNumber: invoice.invoice_number,
-    userId: user.user_id
+    userId: user.user_id,
+    actor: {
+      user_id: user.user_id,
+      tenant,
+      user_type: user.user_type ?? null,
+      contact_id: user.contact_id ?? null,
+    },
   });
 
   return { file_id: fileRecord.file_id };
@@ -3982,6 +3610,12 @@ export const downloadInvoicePDF = withAuth(async (
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant,
+        user_type: user.user_type ?? null,
+        contact_id: user.contact_id ?? null,
+      },
       templateId: templateId || undefined,
       logLabel: '[downloadInvoicePDF]',
     });
@@ -4024,6 +3658,11 @@ export async function createInvoiceFromBillingResultImpl(
     recurringSelectorInputs?: IRecurringDueSelectionInput[];
     /** Resolved from the selected recurring execution window. */
     billingProfileId?: string | null;
+    /**
+     * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+     * in the active transaction (e.g., `generateInvoiceForNormalizedSelectionInputs`).
+     */
+    billingLockHeld?: boolean;
   } = {},
 ): Promise<IInvoice> {
   // Verify that the userId matches the current user
@@ -4051,18 +3690,17 @@ export async function createInvoiceFromBillingResultImpl(
     console.error(`[createInvoiceFromBillingResult] Cannot create invoice for client ${clientId} (${client.client_name}) because it lacks a default tax region (region_code) even after auto-configuration attempt.`);
     throw new Error(`Client '${client.client_name}' does not have a default tax region configured. Please set one before generating invoices.`);
   }
-  // `invoice_date` (and the due date computed from it) is the invoice's "today".
-  // The calendar month-end close passes `options.invoiceDate` — the tenant-local
-  // final calendar day its eligibility gate approved — so the draft is stamped on
-  // the billing calendar. Every other caller omits it and gets the tenant-local
-  // calendar date (never the server host's UTC date). `knex` may be a transaction.
-  const currentDate = options.invoiceDate ?? (await resolveTenantToday(knex, tenant)).toString();
   // taxService initialized above
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
   // Determine tax source for this invoice based on client/tenant settings
-  const taxSource = await getInitialInvoiceTaxSource(clientId);
-  const useTaxDelegation = await shouldUseTaxDelegation(clientId);
+  // using the active transaction/connection (avoiding a nested `billing:read`
+  // action check that would reject invoice:create/generate-only principals).
+  const effectiveTaxSource = await resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
+  const useTaxDelegation = effectiveTaxSource.taxSource === 'external';
+  const taxSource: TaxSource = useTaxDelegation ? 'pending_external' : 'internal';
+
+  const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, clientId, taxSource);
 
   const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
 
@@ -4096,7 +3734,13 @@ export async function createInvoiceFromBillingResultImpl(
   // Terms and payment method come from the invoice's profile too. The method
   // is snapshotted so a later profile edit never changes an issued invoice,
   // including whether it offers online payment.
-  const due_date = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
+  // `invoice_date` (and the due date computed from it) comes from the shared
+  // resolver: `options.invoiceDate` when supplied (e.g., month-end close),
+  // otherwise the tenant-local calendar date via `resolveTenantToday`.
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knex, tenant, {
+    invoiceDate: options.invoiceDate,
+    billingIdentity,
+  });
 
   // Create base invoice object
   const invoiceData = {
@@ -4106,8 +3750,8 @@ export async function createInvoiceFromBillingResultImpl(
     billing_profile_id: profileScope.billingProfileId,
     payment_method: billingIdentity.preferredPaymentMethod,
     po_number: invoicePoNumber,
-    invoice_date: toISODate(Temporal.PlainDate.from(currentDate)),
-    due_date,
+    invoice_date: invoiceDate,
+    ...invoiceTermSnapshot(billingTerms!),
     subtotal: 0,
     tax: 0,
     total_amount: 0,
@@ -4124,12 +3768,17 @@ export async function createInvoiceFromBillingResultImpl(
     billing_period_start: toPlainDate(cycleStart),
     billing_period_end: toPlainDate(cycleEnd),
     // Tax source: 'internal', 'pending_external', or 'external'
-    tax_source: taxSource
+    tax_source: taxSource,
+    ...taxProviderStamp,
   };
 
   const persistInvoice = async (trx: Knex.Transaction) => {
     if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
       throw new Error('Permission denied: Cannot create invoices');
+    }
+    const hasRealSqlTrx = typeof trx.raw === 'function';
+    if (!options.billingLockHeld && hasRealSqlTrx) {
+      await lockTenantBilling(trx, tenant);
     }
     const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
     if (!invoice) {
@@ -4203,6 +3852,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
+      billingLockHeld: Boolean(options.billingLockHeld || hasRealSqlTrx),
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;
@@ -4339,6 +3989,14 @@ export async function createInvoiceFromBillingResultImpl(
       credit_applied: 0,
     };
 
+    // Persist draft marketplace licence evidence snapshot atomically inside
+    // this generation transaction (zero queries/locks on CE or unbound invoices).
+    await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId: invoice.invoice_id,
+      invoice: persistedInvoice as unknown as Record<string, unknown>,
+      capturedBy: userId ?? null,
+    });
+
     if (capDeltas.length > 0) {
       const invoiceTransaction = await tenantDb(trx, tenant).table('transactions')
         .where({
@@ -4397,6 +4055,12 @@ export async function createInvoiceFromBillingResultImpl(
 
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
+  }
+
+  // A delegated-tax draft is ready as soon as it is generated: queue it so the
+  // next scheduled cycle exports it for tax calculation without Sync Now.
+  if (taxSource === 'pending_external') {
+    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id, { trigger: 'tax_pending' });
   }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')

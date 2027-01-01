@@ -5,6 +5,7 @@ import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateA
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { ContactModel, type CreateContactInput } from './contactModel';
+import { EmailOwnershipError, resolveContactEmailOwnership } from './contactEmailOwnership';
 import { queueContactCreated } from '../lib/contacts/contactEvents';
 
 /** The caller's identity, as the authorization kernel and RBAC read it. */
@@ -21,13 +22,6 @@ export interface CreateContactAsParams {
    * after it (record-create authorization, the scope-projected duplicate check) is unchanged.
    */
   authorizeActor?: (trx: Knex.Transaction) => Promise<void>;
-  /**
-   * Default true: the command queues `contact.created` on `trx` (published after commit). Set false only for a
-   * caller whose own rollbacks do not unwind queued hooks, i.e. one using raw `SAVEPOINT` SQL rather than knex
-   * savepoints (the ticket CSV import). That caller then owns the one publish and must queue it for the contacts
-   * that survive.
-   */
-  queueCreatedEvent?: boolean;
   /**
    * Default false. Lets a contact be created with no email. Only the ticket CSV import sets it: its file carries
    * a contact name and nothing else. Every other caller keeps the email-required rule. A supplied email is still
@@ -171,7 +165,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, queueCreatedEvent, allowMissingEmail }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, allowMissingEmail }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -180,11 +174,13 @@ export async function createContactAs(
     const holder = await findEmailHolder(trx, tenant, email);
     if (holder) {
       if (!(await mayDiscloseHolder(trx, tenant, actor, holder, input.client_id))) throw new ContactEmailInUseError();
-      throw new Error(CONTACT_EMAIL_EXISTS_MESSAGE);
+      // Same text as before, now carrying the owner so a caller that may read it can name it.
+      const owner = await resolveContactEmailOwnership(tenant, email, trx);
+      throw owner ? new EmailOwnershipError(owner, CONTACT_EMAIL_EXISTS_MESSAGE) : new Error(CONTACT_EMAIL_EXISTS_MESSAGE);
     }
   }
 
-  return insertContact(trx, tenant, actor, input, queueCreatedEvent, allowMissingEmail);
+  return insertContact(trx, tenant, actor, input, allowMissingEmail);
 }
 
 async function insertContact(
@@ -192,7 +188,6 @@ async function insertContact(
   tenant: string,
   actor: ContactCreateActor,
   input: CreateContactInput,
-  queueCreatedEvent = true,
   allowMissingEmail = false,
 ): Promise<IContact> {
   // The model's options are passed only for the one caller that relaxes the email rule; every other create
@@ -200,7 +195,7 @@ async function insertContact(
   const created = allowMissingEmail
     ? await ContactModel.createContact(input, tenant, trx, { allowMissingEmail: true })
     : await ContactModel.createContact(input, tenant, trx);
-  if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
+  queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }
 
@@ -219,7 +214,7 @@ export interface FindOrCreateContactResult {
  */
 export async function findOrCreateContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
 ): Promise<FindOrCreateContactResult> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -230,14 +225,19 @@ export async function findOrCreateContactAs(
       if (!(await mayDiscloseHolder(trx, tenant, actor, holder, input.client_id))) throw new ContactEmailInUseError();
 
       if (holder.client_id !== (input.client_id ?? null)) {
+        let message: string;
         if (!holder.client_id) {
-          throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment');
+          message = 'EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment';
+        } else {
+          const client = await tenantDb(trx, tenant)
+            .table('clients')
+            .where({ client_id: holder.client_id })
+            .first<{ client_name: string }>('client_name');
+          message = `EMAIL_EXISTS: This email is already associated with ${client?.client_name || 'another client'}`;
         }
-        const client = await tenantDb(trx, tenant)
-          .table('clients')
-          .where({ client_id: holder.client_id })
-          .first<{ client_name: string }>('client_name');
-        throw new Error(`EMAIL_EXISTS: This email is already associated with ${client?.client_name || 'another client'}`);
+        // Same text as before, now carrying the owner so a caller that may read it can name the contact too.
+        const owner = await resolveContactEmailOwnership(tenant, email, trx);
+        throw owner ? new EmailOwnershipError(owner, message) : new Error(message);
       }
 
       const existing = await ContactModel.getContactByEmail(email, tenant, trx);
@@ -248,7 +248,7 @@ export async function findOrCreateContactAs(
     }
   }
 
-  const created = await insertContact(trx, tenant, actor, input, queueCreatedEvent);
+  const created = await insertContact(trx, tenant, actor, input);
   return { contact: { ...created, client_name: await clientNameOf(trx, tenant, input.client_id) }, isNew: true };
 }
 

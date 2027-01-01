@@ -472,7 +472,7 @@ describe("TicketResolutionDialog", () => {
       />,
     );
 
-    const internalToggle = screen.getByRole("switch", { name: "Mark as Internal" });
+    const internalToggle = screen.getByRole("switch", { name: "Mark as internal" });
     expect(internalToggle).toHaveAttribute("aria-checked", "false");
     fireEvent.click(internalToggle);
     fireEvent.change(screen.getByLabelText("Resolution"), {
@@ -544,7 +544,7 @@ describe("TicketResolutionDialog", () => {
       fireEvent.click(toggle());
       fireEvent.change(ccInput(), { target: { value: "vendor@acme.test" } });
       fireEvent.keyDown(ccInput(), { key: "Enter" });
-      fireEvent.click(screen.getByRole("switch", { name: "Mark as Internal" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Mark as internal" }));
       // Hidden, not discarded: turning Internal off brings the row back.
       expect(ccInput()).toBeNull();
       fireEvent.change(screen.getByLabelText("Resolution"), {
@@ -661,8 +661,8 @@ describe("TicketResolutionDialog", () => {
     };
     const { rerender } = render(<TicketResolutionDialog {...props} isOpen />);
 
-    fireEvent.click(screen.getByRole("switch", { name: "Mark as Internal" }));
-    expect(screen.getByRole("switch", { name: "Mark as Internal" })).toHaveAttribute(
+    fireEvent.click(screen.getByRole("switch", { name: "Mark as internal" }));
+    expect(screen.getByRole("switch", { name: "Mark as internal" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -670,7 +670,7 @@ describe("TicketResolutionDialog", () => {
     rerender(<TicketResolutionDialog {...props} isOpen={false} />);
     rerender(<TicketResolutionDialog {...props} isOpen />);
 
-    expect(screen.getByRole("switch", { name: "Mark as Internal" })).toHaveAttribute(
+    expect(screen.getByRole("switch", { name: "Mark as internal" })).toHaveAttribute(
       "aria-checked",
       "false",
     );

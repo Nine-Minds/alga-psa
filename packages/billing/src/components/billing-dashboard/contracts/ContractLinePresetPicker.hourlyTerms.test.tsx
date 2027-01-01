@@ -24,7 +24,7 @@ const stableTranslation = {
   t: (key: string, options?: Record<string, unknown>) =>
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => stableTranslation }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: () => '',
@@ -196,6 +196,8 @@ describe('ContractLinePresetPicker hourly terms', () => {
     await waitFor(() => {
       expect(terms('p-custom')).toContain('Min 45 min');
     });
-    expect(overridesFor('p-custom')).toEqual({ minimum_billable_time: 45, round_up_to_nearest: 10 });
+    // Unedited terms stay on the preset; the copy service merges only overrides.
+    expect(overridesFor('p-custom')).toEqual({ minimum_billable_time: 45 });
+    expect(terms('p-custom')).toContain('Rounds to 10 min');
   });
 });

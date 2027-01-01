@@ -13,13 +13,16 @@
     }
   },
   "scripts": {
+    "test": "vitest run --config vitest.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@alga-psa/migration-sdk": "*",
+    "@alga-psa/migration-sources": "*",
     "@alga-psa/migration-spec": "*"
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.11"
   }
 }

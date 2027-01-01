@@ -13,7 +13,7 @@ describe('EntraIntegrationPage dynamic import target', () => {
 
     render(<EntraIntegrationPage />);
 
-    expect(screen.getByText('Pro Feature')).toBeInTheDocument();
+    expect(screen.getByText('Pro feature')).toBeInTheDocument();
     expect(
       screen.getByText('Microsoft Entra integration is available in AlgaPSA Pro.')
     ).toBeInTheDocument();

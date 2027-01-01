@@ -61,3 +61,39 @@ export function whereLiveClientCadenceRecurringLine<TQuery extends Knex.QueryBui
     .where('cl.cadence_owner', 'client')
     .whereNotNull('cl.billing_timing') as TQuery;
 }
+
+/**
+ * The assignment and line windows that cover `asOfDate` (a `YYYY-MM-DD`).
+ *
+ * Active flags say nothing about dates: the engine loads a line for an invoice
+ * window only while the ASSIGNMENT covers it (`billingEngine`:
+ * `cc.start_date < periodEnd` and `cc.end_date >= periodStart`), and the
+ * authored line bounds narrow that coverage (`resolveContractLineBillingWindow`,
+ * where the line end is half-open). So an active assignment that starts in 2030,
+ * or ended last year, bills nothing today and a reader that claims otherwise is
+ * reporting a charge nobody is being invoiced for.
+ *
+ * Callers must have joined `client_contracts as cc` and `contract_lines as cl`.
+ */
+export function whereRecurringLineWindowCovers<TQuery extends Knex.QueryBuilder>(
+  query: TQuery,
+  asOfDate: string,
+  aliases: LiveRecurringLineAliases = DEFAULT_ALIASES,
+): TQuery {
+  query
+    .andWhere((builder) => {
+      builder.whereNull(`${aliases.cc}.start_date`).orWhere(`${aliases.cc}.start_date`, '<=', asOfDate);
+    })
+    .andWhere((builder) => {
+      builder.whereNull(`${aliases.cc}.end_date`).orWhere(`${aliases.cc}.end_date`, '>=', asOfDate);
+    })
+    .andWhere((builder) => {
+      builder.whereNull(`${aliases.cl}.start_date`).orWhere(`${aliases.cl}.start_date`, '<=', asOfDate);
+    })
+    // Half-open: a line ending today covered its last day yesterday.
+    .andWhere((builder) => {
+      builder.whereNull(`${aliases.cl}.end_date`).orWhere(`${aliases.cl}.end_date`, '>', asOfDate);
+    });
+
+  return query;
+}

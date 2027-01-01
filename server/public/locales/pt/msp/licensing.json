@@ -40,7 +40,8 @@
     "sessionDetails": "Detalhes da sessão (para suporte)",
     "sessionId": "ID da sessão:",
     "goToAccountManagement": "Vá para Gerenciamento de contas",
-    "enterpriseOnly": "Este recurso está disponível apenas no Pro."
+    "enterpriseOnly": "Este recurso está disponível apenas no Pro.",
+    "backToUsers": "Voltar para Usuários"
   },
   "subscriptionForm": {
     "title": "Gerenciar assinatura de licença",
@@ -64,7 +65,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlyIncrease": "Aumento Mensal",
+      "monthlyIncrease": "Aumento mensal",
       "paymentMethod": "Método de pagamento",
       "changePaymentMethod": "Mudar",
       "immediateChargeTitle": "Cobrança imediata",
@@ -92,7 +93,7 @@
       "newTotal": "Novo total:"
     },
     "actions": {
-      "creatingCheckout": "Criando Check-out...",
+      "creatingCheckout": "Criando check-out...",
       "addLicenses": "Adicionar {{count}} {{licenseLabel}}"
     },
     "info": {
@@ -143,7 +144,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlySavings": "Poupança Mensal",
+      "monthlySavings": "Poupança mensal",
       "creditNotice": "As alterações entrarão em vigor no final do período de faturamento atual. Você receberá um crédito proporcional em sua próxima fatura."
     },
     "errors": {
@@ -173,7 +174,7 @@
     "unavailable": "O designer de fluxo de trabalho requer Pro. Atualize para acessar esse recurso."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio não está disponível nesta edição. (ID de execução: {{runId}})"
+    "unavailable": "Workflow run studio não está disponível nesta edição. (ID de execução: {{runId}})"
   },
   "aiConsent": {
     "title": "Compartilhamento de dados de IA",
@@ -238,11 +239,11 @@
   },
   "managementPage": {
     "metaTitle": "Licença",
-    "eyebrow": "Licenciamento do appliance",
     "title": "Licença",
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {
       "title": "Licença",
+      "sectionDescription": "A licença determina quais recursos uma instalação auto-hospedada tem.",
       "description": "O gerenciamento de licenças está disponível apenas para instalações auto-hospedadas."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Avaliação Pro",
         "title": "Sua avaliação Pro está ativa",
         "description_one": "Você tem mais {{count}} dia para usar todos os recursos Pro.",
         "description_many": "Você tem mais {{count}} dias para usar todos os recursos Pro.",
@@ -263,7 +263,6 @@
         "description_few": "Você tem mais {{count}} dias para usar todos os recursos Pro."
       },
       "licensed": {
-        "eyebrow": "Licença paga",
         "title": "{{tier}} está ativo",
         "description": "Sua licença paga está ativa neste appliance.",
         "descriptionWithExpiry": "Sua licença está ativa até {{date}}.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "A sua subscrição Pro terminou — falha no pagamento. O Pro permanece ativo até {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "A licença requer atenção",
         "title": "Sua licença expirou",
         "description": "O appliance usa os recursos Essentials até que você ative uma nova chave de licença ou um novo código de ativação.",
         "badge": "Expirada"
       },
       "licenseWrongTenant": {
-        "eyebrow": "A licença requer atenção",
         "title": "Esta licença não é válida aqui",
         "description": "A licença armazenada foi emitida para outro tenant do appliance. Ative a licença correta para desbloquear os recursos pagos.",
         "badge": "Instalação incorreta"
       },
       "trialExpired": {
-        "eyebrow": "Plano Essentials",
         "title": "Você está usando o Essentials",
         "description": "Sua avaliação Pro terminou. O Essentials permanece ativo para o conjunto principal de recursos de PSA.",
         "badge": "Essentials ativo"
       },
       "essentials": {
-        "eyebrow": "Plano Essentials",
         "title": "Você está usando o Essentials",
         "description": "O Essentials está ativo neste appliance. Continue usando o conjunto principal de recursos ou inicie uma avaliação Pro única de 15 dias.",
         "badge": "Essentials ativo"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Subscrição terminada",
         "title": "Está agora na edição gratuita",
         "description": "A sua subscrição Pro terminou. Os seus dados são mantidos e as funcionalidades Pro voltam a ativar-se quando subscrever novamente.",
         "badge": "Edição gratuita"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "A licença armazenada pertence a outro cadastro",
+        "description": "Sua avaliação Pro continua até {{date}}, mas a licença armazenada não entrará em vigor depois disso. Ative a licença correta antes do fim da avaliação para manter o Pro."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Tem um código ou uma chave de licença?",
+      "description": "Ative esta instalação com um código de ativação ou com uma chave de licença quando ela não estiver conectada à internet.",
       "introPrefix": "Insira o código de ativação ou a chave offline que você recebeu do",
       "introLink": "portal de licenciamento",
       "introSuffix": "ou do suporte da Nine Minds.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "A sua subscrição Pro terminou — falha no pagamento.",
       "subscriptionEndedPaymentFailed": "O Pro terminou — falha no pagamento. O seu dispositivo usa o Essentials.",
       "resubscribeAt": "Subscreva novamente em {{url}}.",
-      "resubscribeToRestore": "Subscreva novamente para restaurar o Pro."
+      "resubscribeToRestore": "Subscreva novamente para restaurar o Pro.",
+      "claimCodeTenantMismatch": "Este código de ativação pertence a outro cadastro, portanto nada foi alterado neste appliance. No portal de licenças, abra o cadastro deste appliance e emita um código de ativação nele. Se o Pro foi comprado no outro cadastro, entre em contato com o suporte da Nine Minds para transferi-lo.",
+      "installCodeNotActivation": "Este é um código de instalação, não um código de ativação, portanto nada foi ativado. Depois de comprar o Pro, obtenha um código de ativação no portal de licenças e insira-o aqui.",
+      "claimCodeSuperseded": "Este código de ativação foi substituído por um mais recente. Use o código mais recente do portal de licenças.",
+      "claimCodeInvalid": "Código de ativação inválido. Verifique o código e tente novamente.",
+      "claimCodeExpired": "Este código de ativação expirou. Solicite um novo no portal de licenças.",
+      "claimCodeConsumed": "Este código de ativação já foi usado.",
+      "claimCodeLicenseUnusable": "O serviço de licenças retornou uma licença que não pode ser usada neste appliance, portanto nada foi alterado. Entre em contato com o suporte da Nine Minds.",
+      "licenseServiceUnavailable": "O serviço de licenças não está disponível no momento. Tente novamente em instantes.",
+      "claimCodeRejected": "Falha no cadastro. Verifique o código de ativação e tente novamente.",
+      "otherRegistrationEnded": "A assinatura Pro encerrada pertence a outro cadastro, não a este appliance.",
+      "trialNotAffected": "Sua avaliação Pro não é afetada e continua até {{date}}.",
+      "activateCorrectLicense": "Ative a licença correta para desbloquear os recursos pagos.",
+      "licenseServiceUnreachable": "Este appliance não conseguiu acessar o serviço de licenças. Verifique a conexão do appliance com a internet e tente novamente."
     },
     "lapse": {
       "lapsedTitle": "Está agora na edição gratuita. Subscreva novamente para restaurar o Pro.",
@@ -454,7 +466,7 @@
       "error": {
         "operationConflict": "Esta solicitação já foi enviada com detalhes diferentes. Atualize e comece novamente.",
         "trialClaimUnavailable": "Este teste já está em uso ou foi iniciado para outro cliente. Atualize e tente novamente.",
-        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de Seat. Verifique o plano e o estado de faturação da conta.",
+        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de seat. Verifique o plano e o estado de faturação da conta.",
         "invalidSeats": "Informe um número inteiro de lugares, no mínimo 1.",
         "invalidInvitation": "Escolha um contato para convidar.",
         "contactNotFound": "Este contato não está mais disponível. Escolha outro contato.",
@@ -464,7 +476,7 @@
         "contactHasSeat": "Este contato já ocupa uma vaga ou tem um convite pendente.",
         "emailInUse": "Este e-mail já pertence a uma conta de usuário. Use outro endereço.",
         "emailInvited": "Este e-mail já tem um convite pendente.",
-        "seatLimit": "Todos os lugares estão em uso. Adicione lugares ou retire um convite primeiro.",
+        "seatLimit": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre primeiro mais lugares de cogestão ou retire um convite.",
         "poolLimit": "O conjunto não tem tantos lugares disponíveis.",
         "allocationConflict": "Os lugares mudaram durante a edição. Atualize e tente novamente.",
         "board": "Um quadro selecionado já não está disponível. Atualize e escolha novamente.",
@@ -530,7 +542,10 @@
         "revoke": "Revogar lugar",
         "revokeTitle": "Revogar lugar",
         "revokeMessage": "Revogar o lugar de {{email}}? A sessão é encerrada, a conta é desativada e o lugar volta para este acordo.",
-        "revoked": "Lugar revogado."
+        "revoked": "Lugar revogado.",
+        "drawsFromPool": "Todos os {{count}} lugares deste cliente estão em uso. Ao convidar, este cliente recebe um dos {{available}} lugares livres do seu pool.",
+        "trialFull": "A avaliação cobre um técnico. Converta-a num lugar pago para convidar mais.",
+        "poolFull": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre mais lugares de cogestão para convidar outro técnico."
       },
       "panel": {
         "title": "Acordo de lugares",
@@ -659,7 +674,6 @@
       "client": "Cliente",
       "empty": "Nenhum cliente cogerido corresponde a esta pesquisa.",
       "loadError": "Não foi possível carregar os clientes cogeridos.",
-      "search": "Pesquisar clientes",
       "seats": "Lugares",
       "status": "Estado",
       "unnamed": "Cliente",
@@ -867,7 +881,15 @@
       "target": "Registro",
       "technician": "Técnico",
       "unavailable": "Não está mais disponível",
-      "userProfile": "Perfil do usuário"
+      "userProfile": "Perfil do usuário",
+      "fields": {
+        "board_name": "Nome do quadro",
+        "description": "Descrição",
+        "enable_live_ticket_timer": "Cronômetro de tickets ao vivo",
+        "first_name": "Nome",
+        "last_name": "Sobrenome",
+        "timezone": "Fuso horário"
+      }
     },
     "policy": {
       "access": "Acesso",
@@ -915,7 +937,6 @@
       "role": "Função",
       "saved": "Salvo.",
       "saveError": "Não foi possível salvar. Recarregue e tente novamente.",
-      "save": "Salvar",
       "search": "Pesquisar",
       "shareTitle": "O que você compartilha",
       "team": "equipe",
@@ -927,7 +948,21 @@
       "viewOnly": "Somente visualização",
       "visibility": "Visibilidade dos tickets",
       "whyTitle": "Por que alguém não consegue ver isto?",
-      "readOnly": "Você pode ver esta configuração, mas não alterá-la."
+      "readOnly": "Você pode ver esta configuração, mas não alterá-la.",
+      "reasons": {
+        "relationship_not_active": "A relação não está ativa.",
+        "workspace_unavailable": "Um dos espaços de trabalho não está disponível.",
+        "no_staff_assignment": "Esta pessoa não está atribuída ao cliente.",
+        "no_customer_grant": "O cliente não compartilhou este quadro.",
+        "grant_dormant_escalation_only": "O cliente compartilha apenas os tickets individuais que escala; o compartilhamento de quadros está inativo.",
+        "home_permission_denied": "Esta pessoa não tem a permissão de tickets no seu espaço de trabalho."
+      },
+      "layers": {
+        "lifecycle": "Relação",
+        "staff": "Atribuição",
+        "grant": "Acesso concedido pelo cliente",
+        "home": "Suas permissões"
+      }
     },
     "sharedTasks": {
       "link": "Tarefas compartilhadas",
@@ -953,7 +988,6 @@
       "due": "Vencimento",
       "unassigned": "Não atribuída",
       "projectHeading": "Tarefas do projeto compartilhado",
-      "back": "Voltar para Tarefas compartilhadas",
       "search": "Pesquisar projetos compartilhados",
       "searchSubmit": "Pesquisar",
       "resultCount": "{{count}} resultados",
@@ -983,7 +1017,6 @@
       "reloadLatest": "Recarregar a versão mais recente",
       "rejected": "Não foi possível salvar esta tarefa.",
       "saved": "Salvo.",
-      "save": "Salvar",
       "projectNotFound": "Este projeto não está disponível. Pode já não estar partilhado consigo."
     },
     "sla": {
@@ -1020,7 +1053,6 @@
       "note": "Nota de transferência",
       "noteAudience": "Visível para a equipe de TI autorizada de ambas as organizações. Esta nota não é enviada aos solicitantes.",
       "uncertain": "Não foi possível confirmar o resultado. Tente a mesma solicitação novamente ou recarregue o estado atual antes de outra alteração.",
-      "saving": "Salvando…",
       "retry": "Tentar novamente",
       "reload": "Recarregar estado atual",
       "cancel": "Cancelar",
@@ -1079,7 +1111,6 @@
       "direction": "Ordem",
       "asc": "Ascendente",
       "desc": "Descendente",
-      "search": "Pesquisar tickets",
       "loadError": "Não foi possível carregar os tickets. Atualize para verificar o seu acesso.",
       "counts_one": "{{count}} ticket · {{open}} aberto · {{closed}} fechado",
       "counts_other": "{{count}} tickets · {{open}} abertos · {{closed}} fechados",
@@ -1129,7 +1160,11 @@
       "searchPlaceholder": "Pesquisar por número ou título",
       "mspAlsoAssigned": "MSP também atribuído",
       "unavailableWorkspace": "Área de trabalho indisponível",
-      "reset": "Redefinir"
+      "signals": {
+        "escalatedUnassigned": "Escalados sem atribuição",
+        "awaitingReply": "Aguardando sua resposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {
@@ -1328,11 +1363,13 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerida",
     "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
-    "cancel": "Cancelar",
-    "save": "Salvar"
+    "cancel": "Cancelar"
+  },
+  "billingErrors": {
+    "customerUnverified": "Não foi possível verificar a conta de cobrança deste espaço de trabalho, então as alterações de cobrança estão pausadas. Tentar novamente não vai ajudar: nossa equipe de suporte precisa verificar e vincular a conta.",
+    "contactSupport": "Falar com o suporte da Nine Minds"
   }
 }

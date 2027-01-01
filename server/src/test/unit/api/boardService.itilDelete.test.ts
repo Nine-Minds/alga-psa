@@ -14,6 +14,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countBoardChecklistApplyRules: async () => 0,
   countCoManagedBoardScopes: async () => 0,
   countLiveCoManagedEscalationsForBoard: async () => 0,
+  describeBoardDependencies: async () => ({}),
 }));
 vi.mock('@alga-psa/tickets/actions/board-actions/boardTicketStatusActions', () => ({ saveBoardTicketStatusesForBoard: vi.fn() }));
 vi.mock('@alga-psa/tickets/services/itilStandardsService', () => ({ ItilStandardsService: { cleanupUnusedItilStandards: cleanup } }));

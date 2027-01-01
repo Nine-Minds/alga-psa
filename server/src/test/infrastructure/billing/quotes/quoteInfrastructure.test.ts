@@ -103,6 +103,16 @@ describe('Quote infrastructure', () => {
     });
   }
 
+  /** Lines are only writable in draft, so seed them there and restore the status under test. */
+  async function seedQuoteItem(item: Parameters<typeof QuoteItem.create>[2]) {
+    const quotes = () => context.db('quotes').where({ tenant: context.tenantId, quote_id: item.quote_id });
+    const { status } = await quotes().first('status');
+    await quotes().update({ status: 'draft' });
+    const created = await QuoteItem.create(context.db, context.tenantId, item);
+    await quotes().update({ status });
+    return created;
+  }
+
   async function loadQuoteRow(quoteId: string) {
     return context.db('quotes').where({ tenant: context.tenantId, quote_id: quoteId }).first();
   }
@@ -956,7 +966,7 @@ describe('Quote infrastructure', () => {
       onetime_section_title: 'Implementation',
     });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Revision source line',
       quantity: 1,
@@ -977,7 +987,7 @@ describe('Quote infrastructure', () => {
   it('T069: Versioning: revise copies all quote_items to new version with new item_ids', async () => {
     const quote = await createFinancialQuote({ status: 'sent' });
 
-    const firstItem = await QuoteItem.create(context.db, context.tenantId, {
+    const firstItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Copied line one',
       quantity: 1,
@@ -985,7 +995,7 @@ describe('Quote infrastructure', () => {
       is_taxable: false,
       created_by: context.userId,
     });
-    const secondItem = await QuoteItem.create(context.db, context.tenantId, {
+    const secondItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Copied line two',
       quantity: 2,
@@ -1004,7 +1014,7 @@ describe('Quote infrastructure', () => {
   it('T070: Versioning: old version status set to superseded after revision', async () => {
     const quote = await createFinancialQuote({ status: 'sent' });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Superseded line',
       quantity: 1,
@@ -1030,7 +1040,7 @@ describe('Quote infrastructure', () => {
   it('T072: Versioning: can revise a rejected quote (creates new version from rejected)', async () => {
     const quote = await createFinancialQuote({ status: 'rejected' });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Rejected source line',
       quantity: 1,
@@ -1061,7 +1071,7 @@ describe('Quote infrastructure', () => {
         status,
         [historyField]: historyTimestamp,
       });
-      const sourceItem = await QuoteItem.create(context.db, context.tenantId, {
+      const sourceItem = await seedQuoteItem({
         quote_id: quote.quote_id,
         description: `${status} revision source line`,
         quantity: 1,
@@ -2278,7 +2288,7 @@ describe('Quote infrastructure', () => {
     const sourceQuote = await createFinancialQuote();
     await context.db('quotes').where({ quote_id: sourceQuote.quote_id }).update({ status: 'sent' });
 
-    const baseItem = await QuoteItem.create(context.db, context.tenantId, {
+    const baseItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       service_id: svcA,
       description: 'Revision base',
@@ -2291,7 +2301,7 @@ describe('Quote infrastructure', () => {
     });
 
     // Store the discount with the OLD target before creating the revision.
-    const discountItem = await QuoteItem.create(context.db, context.tenantId, {
+    const discountItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Revision item discount',
       quantity: 1,
@@ -2461,7 +2471,7 @@ describe('Quote infrastructure', () => {
     const sourceQuote = await createFinancialQuote();
     await context.db('quotes').where({ quote_id: sourceQuote.quote_id }).update({ status: 'sent' });
 
-    const baseItem = await QuoteItem.create(context.db, context.tenantId, {
+    const baseItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Revision base',
       quantity: 1,
@@ -2475,7 +2485,7 @@ describe('Quote infrastructure', () => {
 
     // Orphan: targets a removed item that no longer exists on the quote.
     const orphanTargetId = '99999999-0000-4000-8000-00000000dead';
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Orphan item discount',
       quantity: 1,
@@ -2729,6 +2739,7 @@ describe('Quote infrastructure', () => {
       setContent: vi.fn(async (_html: string) => {
         capturedHtml.value = _html;
       }),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-quote-lines')),
       close: vi.fn().mockResolvedValue(undefined),
     };

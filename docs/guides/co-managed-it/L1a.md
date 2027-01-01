@@ -9,10 +9,11 @@ sharing and delegated administration belong to later cards.
 
 ## Deployment preflight
 
-Keep Oz's rollout off until the server and deployed worker revisions match and the
-worker is ready. A successful worker build, a healthy worker on another database,
-or fixture verification alone does not meet this condition. Workers use durable
-participation, not PostHog rollout evaluation.
+Keep Oz's entitlement row out of the wired database until the server and deployed
+worker revisions match and the worker is ready: the entitlement is what admits it.
+A successful worker build, a healthy worker on another database, or fixture
+verification alone does not meet this condition. Workers use durable participation,
+and nothing in the capability evaluates PostHog.
 
 The L1a migration sequence is `20261028130000`, `131000`, `131500`, `132000`,
 `133000`, and `134000`. These create the foundation, provisioning operations and events,
@@ -111,20 +112,19 @@ alga-dev space-new-tab --type=browser --projectId=9417604b-fea9-4345-8098-bc4907
 Use the returned pane ID to prove navigation and DOM interaction. Host `ping`
 alone does not establish a connected viewer or hub responder.
 
-Target `release-v2-0-feature` using fixture tenant UUIDs. The database has two
-tenants named Oz, so targeting by display name is unsafe.
+Identify the fixtures by tenant UUID. The database has two tenants named Oz, so
+addressing them by display name is unsafe.
 
-| Fixture | Tenant UUID | Rollout target |
+| Fixture | Tenant UUID | Expected posture |
 | --- | --- | --- |
-| Kansas | `7fdaef28-0fcd-551d-aae4-61bbfbe0424c` | Off |
-| Emerald | `42742353-79a8-5a3b-8f72-61797aeb7861` | On, with no entitlement |
-| Oz | `07bd2899-c813-5ac2-9344-4b6d949419f2` | Off until the matching deployed worker is ready; then on |
+| Kansas | `7fdaef28-0fcd-551d-aae4-61bbfbe0424c` | No entitlement: closed |
+| Emerald | `42742353-79a8-5a3b-8f72-61797aeb7861` | No entitlement: closed |
+| Oz | `07bd2899-c813-5ac2-9344-4b6d949419f2` | Entitled once the matching deployed worker is ready |
 
-A PostHog project administrator must set and verify these targets. The mitigation
-environment has no PostHog management credential. Verify the server's tenant-only
-evaluation and client bootstrap after targeting; the fixture command only prints
-expected flag values. Do not use `FORCE_CAPABILITIES=co-managed:on` or a global
-feature-flag override to stand in for the Emerald neutrality check.
+No feature-flag configuration is involved: the capability admits on the entitlement
+row alone. Verify the server decision and the client bootstrap after seeding. Do not
+use `FORCE_CAPABILITIES=co-managed:on` to stand in for the Emerald neutrality check:
+it bypasses eligibility.
 
 Server and worker configuration currently agrees on Temporal
 `127.0.0.1:7374`, namespace `default`, queue `cm-l1a-smoke-0348e2924a`.
@@ -155,8 +155,7 @@ over-capacity admission, undelivered invitations, repeated seat release and a
 kill switch that only hides UI.
 
 1. **Neutrality, chapter 0.** As Kansas, then Emerald, open tickets and a client.
-   Kansas's flag is off; Emerald's is on without entitlement. Neither should gain
-   co-managed client controls. The co-managed overview remains unavailable to
+   Neither has an entitlement row, so neither should gain co-managed client controls. The co-managed overview remains unavailable to
    unadmitted tenants. Confirm the PSA steady-state query budget remains unchanged.
 2. **One workspace per request.** As Oz's fixture administrator, open
    **Disposable Enable Co** → **Co-managed IT** → **Enable co-managed IT**.
@@ -296,14 +295,14 @@ workflow. It verifies the delivered invitation in Mailpit and that the worker's
 `OUTBOUND_EMAIL_SENT` event reached authenticated Redis. It reads the signup token from that delivered message, then runs signup,
 consent, ticket action/API, KB and attachment checks against that customer.
 The suite stops its worker, removes its schedules/running executions and drops
-its disposable database. It never starts the app server or changes Oz targeting.
+its disposable database. It never starts the app server or seeds Oz's entitlement.
 
 The isolated run at implementation commit `0570de61de` also retained receipts
 outside git under `/tmp/alga-smoke-evidence/cm-l1a-takeover-20261028`.
 This is worker and adapter validation. The managed application at port `3553`
-was unavailable during the mitigation. Actual PostHog targeting and the live
-browser chapters remain an operator handoff; keep Oz off until the deployed
-server and worker revisions match and all deployment prerequisites pass.
+was unavailable during the mitigation. The live browser chapters remain an operator
+handoff; keep Oz unentitled until the deployed server and worker revisions match and
+all deployment prerequisites pass.
 
 Redis runtime configuration previously supplied a stale password for
 `127.0.0.1:6374`. The workspace `secrets/redis_password` authenticated successfully.

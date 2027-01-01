@@ -10,6 +10,7 @@ export interface CrudOptions {
   createSchema?: any;
   updateSchema?: any;
   querySchema?: any;
+  selectResponseFields?: boolean;
   permissions?: {
     create?: string;
     read?: string;

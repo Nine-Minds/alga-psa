@@ -13,12 +13,13 @@ import {
 
 type AlertVariant = 'default' | 'destructive' | 'success' | 'warning' | 'info';
 
-interface PlatformNotification {
+/** The fields the banner renders; the shell sends only these, not the full notice. */
+export interface PlatformNoticeBannerFields {
   notification_id: string;
-  title: string;
   banner_content: string;
   variant: string;
 }
+type PlatformNotification = PlatformNoticeBannerFields;
 
 function toAlertVariant(variant: string): AlertVariant {
   const valid: AlertVariant[] = ['default', 'destructive', 'success', 'warning', 'info'];
@@ -26,21 +27,23 @@ function toAlertVariant(variant: string): AlertVariant {
   return 'info';
 }
 
-export function PlatformNotificationBanner() {
+export function PlatformNotificationBanner({ initialNotices }: {
+  initialNotices?: PromiseLike<PlatformNoticeBannerFields[]>;
+} = {}) {
   const { t } = useTranslation('msp/core');
   const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
-    getActivePlatformNotifications().then((data) => {
+    void Promise.resolve(initialNotices ?? getActivePlatformNotifications()).then((data) => {
       if (!cancelled && Array.isArray(data)) {
-        setNotifications(data);
+        setNotifications(data.map(({ notification_id, banner_content, variant }) => ({ notification_id, banner_content, variant })));
       }
     }).catch(() => {});
 
     return () => { cancelled = true; };
-  }, []);
+  }, [initialNotices]);
 
   if (notifications.length === 0) return null;
 
@@ -50,18 +53,18 @@ export function PlatformNotificationBanner() {
   };
 
   return (
-    <div className="mx-3 mt-2 flex flex-col gap-2">
+    <div className="mx-page-edge mt-page-top flex flex-col gap-head">
       {notifications.map((notification) => (
         <Alert key={notification.notification_id} variant={toAlertVariant(notification.variant)}>
           <AlertDescription>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-toolbar">
               <div
                 className="flex-1 text-sm"
                 dangerouslySetInnerHTML={{ __html: notification.banner_content }}
               />
               <Link href={`/msp/platform-updates/${notification.notification_id}`} prefetch={false}>
                 <Button id={`platform-notif-learn-more-${notification.notification_id}`} size="sm" variant="outline" className="text-xs whitespace-nowrap">
-                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn More' })}
+                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn more' })}
                 </Button>
               </Link>
               <Button

@@ -78,6 +78,8 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
         return fn({
           tenantId: runtimeState.tenantId,
           actorUserId: runtimeState.actorUserId,
+          workflowId: '00000000-0000-4000-8000-0000000000aa',
+          lineage: [],
           trx,
         });
       });
@@ -1860,7 +1862,12 @@ describe('project business operation db actions', () => {
     }
   });
 
-  async function createScopedProjectFixture(scope: 'mutations' | 'read' = 'mutations') {
+  type ProjectPolicyRule = {
+    action: 'read' | 'create' | 'update' | 'create_task';
+    clients: ('a' | 'b')[];
+  };
+
+  async function createScopedProjectFixture(scope: 'mutations' | 'read' | ProjectPolicyRule[] = 'mutations') {
     const tenant = runtimeState.tenantId;
     const actorUserId = runtimeState.actorUserId;
     const clientA = (await createClientOrCompany(db, tenant)).clientId;
@@ -1897,15 +1904,20 @@ describe('project business operation db actions', () => {
       return { projectId, phaseId, taskId, ticketId };
     }));
 
-    const { bundleId } = await createAuthorizationBundle(db, { tenant, name: `Client A ${scope}`, actorUserId });
+    const { bundleId } = await createAuthorizationBundle(db, { tenant, name: `Project scope (${typeof scope === 'string' ? scope : 'closed'})`, actorUserId });
     const { revisionId } = await ensureDraftBundleRevision(db, { tenant, bundleId, actorUserId });
-    const rules = scope === 'read' ? [['project', 'read']] : [
-      ['project', 'update'], ['project', 'delete'], ['project', 'create'], ['project', 'create_task'], ['ticket', 'update'],
-    ];
-    for (const [resourceType, action] of rules) {
+    const clients = { a: clientA, b: clientB };
+    const rules = Array.isArray(scope)
+      ? scope.map(({ action, clients: keys }) => ({
+          resourceType: 'project', action, selectedClientIds: keys.map((key) => clients[key]),
+        }))
+      : (scope === 'read' ? [['project', 'read']] : [
+          ['project', 'update'], ['project', 'delete'], ['project', 'create'], ['project', 'create_task'], ['ticket', 'update'],
+        ]).map(([resourceType, action]) => ({ resourceType, action, selectedClientIds: [clientA] }));
+    for (const { resourceType, action, selectedClientIds } of rules) {
       await upsertBundleRule(db, {
         tenant, bundleId, revisionId, actorUserId, resourceType, action,
-        templateKey: 'selected_clients', config: { selectedClientIds: [clientA] },
+        templateKey: 'selected_clients', config: { selectedClientIds },
       });
     }
     if (scope === 'mutations') {
@@ -1914,7 +1926,9 @@ describe('project business operation db actions', () => {
         templateKey: 'selected_boards', config: { selectedBoardIds: [boardIds[0]] },
       });
     }
-    await publishBundleRevision(db, { tenant, bundleId, revisionId, actorUserId, baseline: 'open' });
+    await publishBundleRevision(db, {
+      tenant, bundleId, revisionId, actorUserId, baseline: Array.isArray(scope) ? 'closed' : 'open',
+    });
     await createBundleAssignment(db, { tenant, bundleId, actorUserId, targetType: 'user', targetId: actorUserId });
     return {
       bundleId,
@@ -2029,6 +2043,8 @@ describe('project business operation db actions', () => {
     const before = await mutationSnapshot();
     for (const [action, input] of [
       ['duplicate_task', { source_task_id: a.taskId, target_phase_id: a.phaseId, copy_ticket_links: true }],
+      ['duplicate_task', { source_task_id: a.taskId, target_phase_id: a.phaseId }],
+      ['move_task', { task_id: a.taskId, target_phase_id: a.phaseId }],
       ['delete_task', { task_id: a.taskId }],
       ['delete_phase', { phase_id: a.phaseId }],
       ['delete', { project_id: a.projectId }],
@@ -2093,6 +2109,73 @@ describe('project business operation db actions', () => {
     await expect(simulate(b.projectId)).resolves.toMatchObject({
       ok: true, data: { published: { allowed: false, reasonCodes: expect.arrayContaining(['mutation:prerequisite_action_denied']) } },
     });
+  });
+
+  const closedTaskCreationCases: Array<{
+    name: string;
+    rules: ProjectPolicyRule[];
+    allowed: ('a' | 'b')[];
+  }> = [
+    {
+      name: 'inherits update scope with client-scoped parent read',
+      rules: [{ action: 'read', clients: ['a'] }, { action: 'update', clients: ['a'] }],
+      allowed: ['a'],
+    },
+    {
+      name: 'denies a readable project outside the inherited update scope',
+      rules: [{ action: 'read', clients: ['a', 'b'] }, { action: 'update', clients: ['a'] }],
+      allowed: ['a'],
+    },
+    {
+      name: 'uses explicit create-task scope ahead of a different update scope',
+      rules: [
+        { action: 'read', clients: ['a', 'b'] },
+        { action: 'update', clients: ['a'] },
+        { action: 'create_task', clients: ['b'] },
+      ],
+      allowed: ['b'],
+    },
+    {
+      name: 'denies creation under a closed read-only project policy',
+      rules: [{ action: 'read', clients: ['a', 'b'] }],
+      allowed: [],
+    },
+    {
+      name: 'keeps project creation separate from task creation',
+      rules: [{ action: 'read', clients: ['a', 'b'] }, { action: 'create', clients: ['a', 'b'] }],
+      allowed: [],
+    },
+    {
+      name: 'denies creation outside parent read scope even with an explicit create-task rule',
+      rules: [{ action: 'read', clients: ['a'] }, { action: 'create_task', clients: ['b'] }],
+      allowed: [],
+    },
+  ];
+
+  it.each(closedTaskCreationCases)('$name in the workflow and simulator', async ({ rules, allowed }) => {
+    const fixture = await createScopedProjectFixture(rules);
+    for (const client of ['a', 'b'] as const) {
+      const project = fixture[client];
+      const canCreate = allowed.includes(client);
+      await expect(runAuthorizationBundleSimulationAction({
+        principalUserId: runtimeState.actorUserId,
+        resourceType: 'project',
+        action: 'create_task',
+        resourceId: project.projectId,
+      })).resolves.toMatchObject({ ok: true, data: { published: { allowed: canCreate } } });
+
+      const input = { project_id: project.projectId, title: 'Closed scope task' };
+      if (canCreate) {
+        const { task_id } = await invokeAction('projects.create_task', input);
+        expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where({ task_id }).first())
+          .toMatchObject({ phase_id: project.phaseId });
+      } else {
+        const before = await mutationSnapshot();
+        await expect(invokeAction('projects.create_task', { ...input, link_ticket_id: project.ticketId }))
+          .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { project_id: project.projectId } });
+        expect(await mutationSnapshot()).toEqual(before);
+      }
+    }
   });
 
   it('T025: projects.create_task remains registered and can create tasks after project action expansion', async () => {

@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
 import valueParser from 'postcss-value-parser';
 import { fetchPublicBytes } from '../net/safeFetch';
+import logger from '../logger';
 
 /** These flags close Chromium's speculative connection path as well as page requests. */
 export const ISOLATED_RENDERER_BROWSER_ARGS = [
@@ -27,6 +28,14 @@ export interface IsolatedRenderingOptions {
    * Injectable so tests can assert the rewritten HTML without the network.
    */
   fetchAsset?: (url: string) => Promise<{ bytes: Buffer; contentType: string }>;
+  /**
+   * What becomes of an `<img>` whose picture cannot be embedded.
+   * 'placeholder' (default): a grey box with the alt text, for mail and stored documents where the
+   * reader should know a picture was there.
+   * 'omit': the element is left out and the reason is logged, for documents sent to a client
+   * (invoices, quotes), where a stray "Company logo" caption is worse than no logo.
+   */
+  unembeddableImages?: 'placeholder' | 'omit';
 }
 
 const PLACEHOLDER_STYLE =
@@ -39,19 +48,36 @@ const TRANSPARENT_PIXEL =
 const REMOTE_URL = /^\s*https?:\/\//i;
 const DATA_IMAGE_URL = /^data:image\//i;
 
-type AssetResolver = (url: string) => Promise<string | null>;
+/** `reason` says why there is no `dataUri`. */
+type ResolvedAsset = { dataUri: string | null; reason?: string };
+type AssetResolver = (url: string) => Promise<ResolvedAsset>;
+
+/** Names the image in a log line without its query string, which can carry a token. */
+function describeImageSource(src: string): string {
+  return src.trim().split(/[?#]/)[0].slice(0, 200);
+}
+
+function logOmittedImage(src: string, reason: string): void {
+  logger.warn('[isolatedRendering] Image left out of the document', { src: describeImageSource(src), reason });
+}
 
 function makeResolver(opts: IsolatedRenderingOptions): AssetResolver {
-  const cache = new Map<string, Promise<string | null>>();
+  const cache = new Map<string, Promise<ResolvedAsset>>();
   const fetchAsset = opts.fetchAsset ?? ((url: string) => fetchPublicBytes(url));
   return (url) => {
     let hit = cache.get(url);
     if (!hit) {
       hit = fetchAsset(url)
-        .then(({ bytes, contentType }) =>
-          /^image\//i.test(contentType) ? `data:${contentType};base64,${bytes.toString('base64')}` : null
+        .then(({ bytes, contentType }): ResolvedAsset =>
+          /^image\//i.test(contentType)
+            ? { dataUri: `data:${contentType};base64,${bytes.toString('base64')}` }
+            : { dataUri: null, reason: `not an image (${contentType})` }
         )
-        .catch(() => null); // a blocked asset must never fail the preview
+        // a blocked asset must never fail the preview
+        .catch((error): ResolvedAsset => ({
+          dataUri: null,
+          reason: error instanceof Error ? error.message : String(error),
+        }));
       cache.set(url, hit);
     }
     return hit;
@@ -77,7 +103,7 @@ async function replaceAsync(
 async function resolveCssUrls(value: string, resolve: AssetResolver, mode: 'inline' | 'block'): Promise<string> {
   return replaceAsync(value, /url\(\s*(["']?)\s*(https?:\/\/[^)"']*)\1\s*\)/gi, async (match) => {
     const url = match[2].trim();
-    const dataUri = mode === 'inline' ? await resolve(url) : null;
+    const dataUri = mode === 'inline' ? (await resolve(url)).dataUri : null;
     return `url("${dataUri ?? TRANSPARENT_PIXEL}")`;
   });
 }
@@ -117,16 +143,21 @@ export async function resolveRemoteAssets(
   opts: IsolatedRenderingOptions = {}
 ): Promise<string> {
   const mode = opts.remoteAssets ?? 'inline';
-  const resolve: AssetResolver = mode === 'inline' ? makeResolver(opts) : async () => null;
+  const resolve: AssetResolver = mode === 'inline'
+    ? makeResolver(opts)
+    : async () => ({ dataUri: null, reason: 'remote images are blocked' });
   const dom = new JSDOM(`<body>${html}</body>`);
   const document = dom.window.document;
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
     const src = image.getAttribute('src') ?? '';
     if (!REMOTE_URL.test(src)) continue;
-    const dataUri = mode === 'inline' ? await resolve(src.trim()) : null;
-    if (dataUri) {
-      image.setAttribute('src', dataUri);
+    const asset = await resolve(src.trim());
+    if (asset.dataUri) {
+      image.setAttribute('src', asset.dataUri);
+    } else if (opts.unembeddableImages === 'omit') {
+      logOmittedImage(src, asset.reason ?? 'unknown');
+      image.remove();
     } else {
       const placeholder = document.createElement('span');
       placeholder.setAttribute('style', PLACEHOLDER_STYLE);
@@ -268,9 +299,21 @@ function sanitizeInlineStyle(style: string): string {
  * Only data:image resources survive on image elements and in CSS; imports,
  * browser-fetched media, and all other resource schemes are removed.
  */
-export function applyRenderingResourcePolicy(html: string): string {
+export function applyRenderingResourcePolicy(
+  html: string,
+  opts: Pick<IsolatedRenderingOptions, 'unembeddableImages'> = {}
+): string {
   const dom = new JSDOM(html);
   const { document } = dom.window;
+
+  if (opts.unembeddableImages === 'omit') {
+    document.querySelectorAll('img').forEach((image) => {
+      const src = image.getAttribute('src') ?? '';
+      if (DATA_IMAGE_URL.test(src.trim())) return;
+      logOmittedImage(src, 'not embedded in the document');
+      image.remove();
+    });
+  }
 
   document.querySelectorAll('script, iframe, object, embed, link, base').forEach((element) => element.remove());
   document.querySelectorAll('meta[http-equiv="refresh" i]').forEach((element) => element.remove());
@@ -327,7 +370,7 @@ export async function prepareHtmlForIsolatedRendering(
     element.setAttribute('style', removeInlineCssImports(element.getAttribute('style') ?? ''));
   });
   const withInlineAssets = await resolveRemoteAssets(beforeInlining.window.document.documentElement.outerHTML, opts);
-  return applyRenderingResourcePolicy(withInlineAssets);
+  return applyRenderingResourcePolicy(withInlineAssets, opts);
 }
 
 /** Apply the shared browser request boundary before setting page content. */
@@ -344,3 +387,23 @@ export async function configureIsolatedPage(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Remove embedded images the browser could not decode (a damaged file, or a format such as HEIC),
+ * which would otherwise print their alt text. Call after the page content has loaded.
+ */
+export async function omitUndecodableImages(page: Page): Promise<void> {
+  const omitted = await page.evaluate(async () => {
+    const types: string[] = [];
+    for (const image of Array.from(document.images)) {
+      if (image.naturalWidth > 0) continue;
+      try {
+        await image.decode();
+      } catch {
+        types.push(image.src.slice(0, 40).split(/[;,]/)[0]);
+        image.remove();
+      }
+    }
+    return types;
+  });
+  for (const type of omitted) logOmittedImage(type, 'the browser could not decode the image');
+}

@@ -111,7 +111,7 @@ describe('seat administration gate', () => {
     gate.admits = false;
     domain.panel.mockResolvedValue({ arrangementId: 'a' });
     const actions = await load();
-    await expect(actions.getCoManagedSeatClientState('c')).resolves.toEqual({ panel: { arrangementId: 'a' }, enable: null, canManage: false });
+    await expect(actions.getCoManagedSeatClientState('c')).resolves.toEqual({ panel: { arrangementId: 'a' }, enable: null, canManage: false, poolAvailable: 0 });
     await expect(actions.enableCoManagedSeatArrangementAction(enableInput)).rejects.toThrow('CAPABILITY_UNAVAILABLE');
     await expect(actions.setCoManagedSeatProjectGrantsAction({ arrangementId: 'a', projectIds: [] })).rejects.toThrow('CAPABILITY_UNAVAILABLE');
     expect(domain.create).not.toHaveBeenCalled();
@@ -231,6 +231,16 @@ describe('contact choices and invitation by contact', () => {
     await expect(inviteCoManagedSeatTechnicianAction({ arrangementId: 'a', contactId: 'contact-1' }))
       .resolves.toEqual({ rejected: true, errorCode: 'CONTACT_WRONG_CLIENT' });
     expect(domain.invite).toHaveBeenCalledWith('knex', { sponsorTenant: 't', arrangementId: 'a', contactId: 'contact-1', invitedBy: 'u' });
+
+    domain.invite.mockRejectedValueOnce(new SeatError('CONTACT_AUTHORITY_ENDED'));
+    await expect(inviteCoManagedSeatTechnicianAction({ arrangementId: 'a', contactId: 'contact-1' }))
+      .resolves.toEqual({ rejected: true, errorCode: 'CONTACT_AUTHORITY_ENDED' });
+  });
+
+  it('CE contact-authority registration stub is a no-op and leaves the seat invitation guard registry empty', async () => {
+    const { listCoManagedSeatContactAuthorityGuards } = await import('@alga-psa/co-managed/seatInvitationContactAuthority');
+    await import('@enterprise/lib/integrations/entra/sync/coManagedSeatAuthorityRegistration');
+    expect(listCoManagedSeatContactAuthorityGuards()).toEqual([]);
   });
 });
 

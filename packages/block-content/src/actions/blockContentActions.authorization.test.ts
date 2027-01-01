@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(),
   authorizedDocument: vi.fn(),
   authorizeAssociation: vi.fn(),
+  assertEntityAssociationAllowed: vi.fn(),
   documentAssociationCreateAllowed: vi.fn(),
   table: vi.fn(),
   writes: [] as Array<{ table: string; operation: string; value: unknown; tenant: string }>,
@@ -29,6 +30,10 @@ vi.mock('@shared/lib/documentAuthorization', () => ({
 
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   isDocumentAssociationCreateAllowed: mocks.documentAssociationCreateAllowed,
+}));
+
+vi.mock('@alga-psa/documents/lib/entityAssociationPolicy', () => ({
+  assertEntityAssociationAllowed: mocks.assertEntityAssociationAllowed,
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -178,7 +183,7 @@ describe('block content action authorization', () => {
 
   it('denies associations the authenticated user cannot read before creating a document or content', async () => {
     mocks.hasPermission.mockImplementation(async (user: any, resource: string, action: string) =>
-      resource === 'document' && action === 'create'
+      (resource === 'document' && action === 'create') || (resource === 'ticket' && action === 'read')
     );
 
     const result = await invoke(createBlockDocument, internalUser, { tenant: 'tenant-a' }, {
@@ -194,7 +199,7 @@ describe('block content action authorization', () => {
     mocks.authorizeAssociation.mockResolvedValue(false);
 
     const result = await invoke(createBlockDocument, internalUser, { tenant: 'tenant-a' }, {
-      document_name: 'Forbidden association', block_data: {}, user_id: 'spoofed-user',
+      document_name: 'Forbidden association', block_data: {}, user_id: 'authenticated-user',
       entityId: 'ticket-other-client', entityType: 'ticket',
     });
 
@@ -222,7 +227,7 @@ describe('block content action authorization', () => {
 
   it('creates an authorized association with authenticated creator attribution', async () => {
     const result = await invoke(createBlockDocument, internalUser, { tenant: 'tenant-a' }, {
-      document_name: 'Allowed', block_data: { body: 'note' }, user_id: 'spoofed-user',
+      document_name: 'Allowed', block_data: { body: 'note' }, user_id: 'authenticated-user',
       entityId: 'ticket-a', entityType: 'ticket',
     });
 

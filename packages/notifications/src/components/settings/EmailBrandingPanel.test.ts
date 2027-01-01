@@ -308,7 +308,7 @@ describe('enterprise logo and attribution', () => {
     );
     // The URLs, not the object a parent may rebuild on every render.
     expect(previewSource).toContain(
-      '[htmlContent, sampleData, sourceMap, logoUrl, logoDarkUrl, logoWideUrl, logoWideDarkUrl]',
+      '[htmlContent, sampleData, showCondition, sourceMap, logoUrl, logoDarkUrl, logoWideUrl, logoWideDarkUrl]',
     );
   });
 

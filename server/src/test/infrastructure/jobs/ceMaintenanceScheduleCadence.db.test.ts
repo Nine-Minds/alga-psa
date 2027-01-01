@@ -6,6 +6,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-uti
 import { registerMaintenanceJob, runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { resolveCeMaintenanceSchedules } from '@alga-psa/types';
 import { convergeCeMaintenanceSchedules } from 'server/src/lib/jobs/convergeCeMaintenanceSchedules';
+import { defineScheduleReminderScanJob } from 'server/src/lib/jobs/handlers/scheduleReminderScanJob';
 
 /**
  * CE maintenance jobs must run on durable, recurring pg-boss cron schedules
@@ -15,7 +16,6 @@ import { convergeCeMaintenanceSchedules } from 'server/src/lib/jobs/convergeCeMa
 
 const PREFIX = 'maintenance-fanout:';
 const BASE = 'maintenance-fanout';
-const catalog = resolveCeMaintenanceSchedules({});
 
 let db: Knex;
 const tenantId = randomUUID();
@@ -73,6 +73,8 @@ describe('CE maintenance fan-out durable pg-boss schedules', () => {
   it('converges idempotently, delivers to the fan-out, prunes stale schedules, and survives restart', async () => {
     const { PgBossJobRunner } = await import('server/src/lib/jobs/runners/PgBossJobRunner');
     PgBossJobRunner.reset();
+    defineScheduleReminderScanJob();
+    const catalog = resolveCeMaintenanceSchedules({});
 
     const seen: Record<string, string[][]> = { 'sla-timer': [], 'auto-close-tickets': [] };
     const delivered: string[] = [];
@@ -105,6 +107,10 @@ describe('CE maintenance fan-out durable pg-boss schedules', () => {
     const byName = (n: string) => rows.find((r: any) => r.name === `${PREFIX}${n}`);
     expect(byName('auto-close-tickets')).toMatchObject({ cron: '*/15 * * * *', timezone: 'UTC' });
     expect(byName('sla-timer')).toMatchObject({ cron: '*/5 * * * *', timezone: 'UTC' });
+    expect(byName('schedule-reminder-scan')).toMatchObject({
+      cron: '* * * * *', timezone: 'UTC', data: { jobName: 'schedule-reminder-scan' },
+    });
+    expect(runner.hasHandler(`${PREFIX}schedule-reminder-scan`)).toBe(true);
 
     // 2. Queue policy and worker registration.
     const queue = await db.withSchema('pgboss').from('queue').where({ name: `${PREFIX}sla-timer` }).first();

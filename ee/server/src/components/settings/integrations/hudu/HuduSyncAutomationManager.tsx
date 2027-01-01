@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsRow, SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { DownloadCloud, RefreshCw } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,6 +18,11 @@ import {
 import type { HuduTenantSyncActionResult } from '../../../../lib/actions/integrations/huduTenantSyncActions';
 
 const SYNCING_POLL_MS = 4000;
+
+/** The run summary both the toast and the card report, and its phase counters. */
+type HuduRunSummary = NonNullable<HuduConnectionStatusData['lastSync']>;
+type HuduContactCounts = NonNullable<HuduRunSummary['contacts']>;
+type HuduKbCounts = NonNullable<HuduRunSummary['kb']>;
 
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isSyncFailure(
@@ -58,16 +62,60 @@ export default function HuduSyncAutomationManager() {
     return () => clearInterval(timer);
   }, [runInFlight, loadStatus]);
 
-  const summaryText = useCallback(
-    (data: NonNullable<HuduTenantSyncActionResult & { success: true }>['data']) =>
-      t('integrations.hudu.settings.sync.summary', {
-        defaultValue: '{{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
-        created: data.items_created,
-        updated: data.items_updated,
-        skipped: data.items_skipped,
-        failed: data.items_failed,
+  const contactLine = useCallback(
+    (contacts: HuduContactCounts) =>
+      t('integrations.hudu.settings.sync.lastRunContacts', {
+        defaultValue:
+          'Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed',
+        created: contacts.created,
+        updated: contacts.updated,
+        pushed: contacts.pushedCreated + contacts.pushedUpdated,
+        review: contacts.needsReview ?? 0,
+        failed: contacts.failed,
       }),
     [t]
+  );
+
+  const kbLine = useCallback(
+    (kb: HuduKbCounts) =>
+      t('integrations.hudu.settings.sync.lastRunKb', {
+        defaultValue:
+          'Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed',
+        created: kb.created,
+        updated: kb.updated,
+        pushed: kb.pushedCreated + kb.pushedUpdated,
+        failed: kb.failed,
+      }),
+    [t]
+  );
+
+  /**
+   * What the run did, phase by phase — the same sentences the card below
+   * prints. "Sync all" runs the contact and KB phases too, so a toast carrying
+   * only the asset counters claimed "0 created" over a run that had just
+   * created 40 contacts, and disagreed with the card it sat on top of.
+   *
+   * A phase this run did NOT cover (a caller without `system_settings` update
+   * gets an asset-scoped run) carries the previous run's counters forward for
+   * the stored card, so `phases` decides what this toast may claim.
+   */
+  const summaryText = useCallback(
+    (data: NonNullable<HuduTenantSyncActionResult & { success: true }>['data']) => {
+      const lines = [
+        t('integrations.hudu.settings.sync.summaryAssets', {
+          defaultValue:
+            'Assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
+          created: data.items_created,
+          updated: data.items_updated,
+          skipped: data.items_skipped,
+          failed: data.items_failed,
+        }),
+      ];
+      if (data.contacts && data.phases?.contacts !== false) lines.push(contactLine(data.contacts));
+      if (data.kb && data.phases?.kb !== false) lines.push(kbLine(data.kb));
+      return lines.join(' — ');
+    },
+    [t, contactLine, kbLine]
   );
 
   const handleImportAll = () => {
@@ -75,7 +123,7 @@ export default function HuduSyncAutomationManager() {
       const result = await importAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu import failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -94,7 +142,7 @@ export default function HuduSyncAutomationManager() {
       const result = await syncAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -113,7 +161,7 @@ export default function HuduSyncAutomationManager() {
       const result = await setHuduAutoSync({ enabled });
       if (!result.success) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu auto-sync update failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           // EE tsconfig doesn't narrow this discriminated union on `!success`.
           description: (result as { success: false; error: string }).error,
           variant: 'destructive',
@@ -148,14 +196,24 @@ export default function HuduSyncAutomationManager() {
     }
   };
 
-  const lastRunText = () => {
+  const lastRunText = (hasPhaseLines: boolean) => {
     const last = status?.lastSync;
     const at = status?.lastFullSyncAt;
     if (!last || !at) {
-      return t('integrations.hudu.settings.sync.neverRun', { defaultValue: 'No tenant-wide run yet.' });
+      // A contact/KB-only run leaves the asset phase (and last_full_sync_at)
+      // untouched, so there is nothing to say about assets yet — the phase
+      // lines below carry what did run. Claiming "no run yet" over them would
+      // be false.
+      return hasPhaseLines
+        ? null
+        : t('integrations.hudu.settings.sync.neverRun', { defaultValue: 'No tenant-wide run yet.' });
     }
-    return t('integrations.hudu.settings.sync.lastRun', {
-      defaultValue: 'Last run {{at}}: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
+    // These counters are the ASSET phase only. The contact and KB phases keep
+    // their own counters (see lastPhaseText) so a run that created 40 contacts
+    // is not reported as "0 created".
+    return t('integrations.hudu.settings.sync.lastRunAssets', {
+      defaultValue:
+        'Last run {{at}} — assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
       at: new Date(at).toLocaleString(),
       created: last.items_created,
       updated: last.items_updated,
@@ -164,75 +222,85 @@ export default function HuduSyncAutomationManager() {
     });
   };
 
+  /** The Phase 3 phases, each present only when it actually ran. */
+  const lastPhaseText = () => {
+    const last = status?.lastSync;
+    if (!last) return null;
+    const lines: string[] = [];
+    if (last.contacts) lines.push(contactLine(last.contacts));
+    if (last.kb) lines.push(kbLine(last.kb));
+    return lines.length > 0 ? lines : null;
+  };
+
+  const phaseLines = lastPhaseText();
+  const assetLine = lastRunText(Boolean(phaseLines));
+
   return (
-    <Card id="hudu-sync-automation">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>
-              {t('integrations.hudu.settings.sync.title', { defaultValue: 'Sync & automation' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.hudu.settings.sync.description', {
-                defaultValue:
-                  'Import assets for every mapped client at once, and keep them up to date automatically. Mapping a company or layout only configures the integration — assets appear only after an import.',
-              })}
-            </CardDescription>
-          </div>
-          {syncBadge()}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {status?.syncStatus === 'error' && status.syncError && (
-          <Alert id="hudu-sync-error" variant="destructive">
-            <AlertDescription>{status.syncError}</AlertDescription>
-          </Alert>
-        )}
+    <SettingsSection
+      id="hudu-sync-automation"
+      title={t('integrations.hudu.settings.sync.title', { defaultValue: 'Sync & automation' })}
+      badges={syncBadge()}
+      // These buttons run EVERY phase that is switched on, contacts and knowledge
+      // base included, and a phase whose direction sends to Hudu writes records
+      // there. Copy that promised an assets-only import had an admin pressing it
+      // without knowing that.
+      description={t('integrations.hudu.settings.sync.description', {
+        defaultValue:
+          'Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.',
+      })}
+    >
+      {status?.syncStatus === 'error' && status.syncError && (
+        <Alert id="hudu-sync-error" variant="destructive">
+          <AlertDescription>{status.syncError}</AlertDescription>
+        </Alert>
+      )}
 
+      {assetLine && (
         <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
-          {lastRunText()}
+          {assetLine}
         </p>
+      )}
+      {phaseLines?.map((line, index) => (
+        <p
+          key={line}
+          id={`hudu-sync-last-run-phase-${index}`}
+          className="text-sm text-muted-foreground"
+        >
+          {line}
+        </p>
+      ))}
 
-        <div className="flex flex-wrap gap-2">
-          <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
-            <DownloadCloud className="mr-2 h-4 w-4" />
-            {isImporting
-              ? t('integrations.hudu.settings.sync.importing', { defaultValue: 'Importing…' })
-              : t('integrations.hudu.settings.sync.importAll', { defaultValue: 'Import all mapped clients' })}
-          </Button>
-          <Button
-            id="hudu-sync-all-button"
-            variant="outline"
-            onClick={handleSyncAll}
-            disabled={busy || runInFlight}
-          >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            {isSyncing
-              ? t('integrations.hudu.settings.sync.syncing2', { defaultValue: 'Syncing…' })
-              : t('integrations.hudu.settings.sync.syncAll', { defaultValue: 'Sync all' })}
-          </Button>
-        </div>
+      <SettingsRow>
+        <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
+          <DownloadCloud className="mr-2 h-4 w-4" />
+          {isImporting
+            ? t('integrations.hudu.settings.sync.importing', { defaultValue: 'Importing…' })
+            : t('integrations.hudu.settings.sync.importAll', { defaultValue: 'Import all mapped clients' })}
+        </Button>
+        <Button
+          id="hudu-sync-all-button"
+          variant="outline"
+          onClick={handleSyncAll}
+          disabled={busy || runInFlight}
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          {isSyncing
+            ? t('integrations.hudu.settings.sync.syncing2', { defaultValue: 'Syncing…' })
+            : t('integrations.hudu.settings.sync.syncAll', { defaultValue: 'Sync all' })}
+        </Button>
+      </SettingsRow>
 
-        <div className="flex items-center justify-between rounded-md border p-3">
-          <div>
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.settings.sync.autoSyncLabel', { defaultValue: 'Daily auto-sync' })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.hudu.settings.sync.autoSyncHint', {
-                defaultValue:
-                  'Automatically import new assets and refresh existing ones once a day for every mapped client.',
-              })}
-            </p>
-          </div>
-          <Switch
-            id="hudu-auto-sync-toggle"
-            checked={status?.autoSync.enabled === true}
-            onCheckedChange={handleToggleAutoSync}
-            disabled={isTogglingAuto}
-          />
-        </div>
-      </CardContent>
-    </Card>
+      <SettingsSwitchField
+        id="hudu-auto-sync-toggle"
+        checked={status?.autoSync.enabled === true}
+        onCheckedChange={handleToggleAutoSync}
+        label={t('integrations.hudu.settings.sync.autoSyncLabel', { defaultValue: 'Daily auto-sync' })}
+        help={t('integrations.hudu.settings.sync.autoSyncHint', {
+          defaultValue:
+            'Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.',
+        })}
+        disabled={isTogglingAuto}
+      />
+    </SettingsSection>
   );
 }

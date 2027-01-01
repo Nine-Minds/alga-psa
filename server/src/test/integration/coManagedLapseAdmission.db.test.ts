@@ -9,8 +9,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { OPERATIONAL_WRITE_TABLES, admitOperationalWrite, registerWriteAdmissionResolver, resetWriteAdmissionResolver } from '@alga-psa/db';
 import { admits, registerCapabilityEligibility } from '@alga-psa/core/capability';
 import { clearCapabilityCache } from '@alga-psa/core/capability/testing';
-import { flagTargetingEnvName, registerFeatureFlagChecker } from '@alga-psa/core/features';
-import { FeatureFlags } from '../../../../packages/core/src/lib/featureFlagRuntime';
+import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { invalidateWriteAdmission } from '@alga-psa/db/writeAdmission';
 import { GRACE_MS, readCoManagedLifecycleLockFree } from '@alga-psa/licensing';
 import { createCoManagedWriteAdmissionResolver, installCoManagedWriteAdmission, readCoManagedLifecycleForServer } from '@alga-psa/licensing/co-managed-write-admission';
@@ -27,6 +26,7 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
   const tables = Object.keys(OPERATIONAL_WRITE_TABLES);
   const attempt = async (table: string) => { try { await admitOperationalWrite(db, f.customer, table, 'l7a-test'); return 'admitted'; } catch { return 'refused'; } };
   const outcomes = async () => { invalidateWriteAdmission(f.customer); return new Set(await Promise.all(tables.map(attempt))); };
+  const entitledSponsor = async ({ tenantId }: { tenantId: string }) => Boolean(await db('co_managed_entitlements').where({ tenant: tenantId }).first('tenant'));
   const lapse = async (startedAt: Date | null) => {
     await db('co_managed_entitlements').where({ tenant: f.msp }).update({ lapse_started_at: startedAt, read_only_after: startedAt ? new Date(startedAt.getTime() + GRACE_MS) : null });
   };
@@ -35,7 +35,7 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
     process.env.FORCE_CAPABILITIES = 'co-managed:on';
     db = await createTestDbConnection({ databaseName: 'l7a_lapse_admission_test' });
     f = await seedBoundaryFixture(db);
-    registerCapabilityEligibility('co-managed', async ({ tenantId }) => Boolean(await db('co_managed_entitlements').where({ tenant: tenantId }).first('tenant')));
+    registerCapabilityEligibility('co-managed', entitledSponsor);
     // The allocation is `active` so the relationship is in good standing until the entitlement lapses.
     registerWriteAdmissionResolver(createCoManagedWriteAdmissionResolver((conn, tenant) => readCoManagedLifecycleLockFree(conn as Knex, tenant, () => clock)));
   }, 300_000);
@@ -74,9 +74,7 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
     expect(await db('co_managed_participation_evidence').where({ tenant: f.msp }).count('* as n').first()).toMatchObject({ n: expect.any(String) });
   });
 
-  it('the installed default reader preserves flag-off and unentitled neutrality, then enforces an entitled lapse and ended state', async () => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
-    const originalFlag = process.env[flagEnv];
+  it('the installed default reader preserves kill-switch and unentitled neutrality, then enforces an entitled lapse and ended state', async () => {
     const originalForce = process.env.FORCE_CAPABILITIES;
     const entitlement = await db('co_managed_entitlements').where({ tenant: f.msp }).first();
     try {
@@ -85,19 +83,12 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
       const started = new Date(Date.now() - GRACE_MS - DAY);
       await lapse(started);
       installCoManagedWriteAdmission();
-      delete process.env.FORCE_CAPABILITIES;
 
-      process.env[flagEnv] = f.msp;
       process.env.FORCE_CAPABILITIES = 'co-managed:off';
       clearCapabilityCache();
       expect([...await outcomes()]).toEqual(['admitted']);
       delete process.env.FORCE_CAPABILITIES;
 
-      process.env[flagEnv] = '';
-      clearCapabilityCache();
-      expect([...await outcomes()]).toEqual(['admitted']);
-
-      process.env[flagEnv] = f.msp;
       await db('co_managed_entitlements').where({ tenant: f.msp }).delete();
       clearCapabilityCache();
       expect([...await outcomes()]).toEqual(['admitted']);
@@ -116,7 +107,6 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
       expect([...await outcomes()]).toEqual(['refused']);
     } finally {
       registerWriteAdmissionResolver(createCoManagedWriteAdmissionResolver((conn, tenant) => readCoManagedLifecycleLockFree(conn as Knex, tenant, () => clock)));
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
       if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
       clearCapabilityCache();
       invalidateWriteAdmission(f.customer);
@@ -124,17 +114,14 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
   });
 
   it.each(['checker absent', 'checker unavailable'])('worker default reader enforces ended and lapsed state when the feature checker is %s without calling it', async (checkerMode) => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
     const checkerKey = Symbol.for('alga.core.featureFlagChecker');
     const registry = globalThis as typeof globalThis & Record<symbol, unknown>;
     const originalChecker = registry[checkerKey];
-    const originalFlag = process.env[flagEnv];
     const originalForce = process.env.FORCE_CAPABILITIES;
     const checker = vi.fn(async () => { throw new Error('PostHog unavailable in worker'); });
     try {
       installCoManagedWriteAdmission();
       delete process.env.FORCE_CAPABILITIES;
-      process.env[flagEnv] = f.msp;
       clearCapabilityCache();
       if (checkerMode === 'checker absent') delete registry[checkerKey];
       else registerFeatureFlagChecker(checker);
@@ -159,48 +146,34 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
         .update({ state: 'active', ended_at: null });
       await lapse(null);
       if (originalChecker === undefined) delete registry[checkerKey]; else registry[checkerKey] = originalChecker;
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
       if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
       clearCapabilityCache();
       invalidateWriteAdmission(f.customer);
     }
   });
 
-  it('server admission keeps known flag-off neutrality and fails back to durable lifecycle state when flag evaluation is unavailable', async () => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
-    const checkerKey = Symbol.for('alga.core.featureFlagChecker');
-    const registry = globalThis as typeof globalThis & Record<symbol, unknown>;
-    const originalChecker = registry[checkerKey];
-    const originalFlag = process.env[flagEnv];
+  it('server admission stays neutral for an unentitled sponsor and falls back to durable lifecycle state when the entitlement read fails', async () => {
     const originalForce = process.env.FORCE_CAPABILITIES;
-    let unavailable = false;
-    const posthog = { isFeatureEnabled: vi.fn(async () => {
-      if (unavailable) throw new Error('PostHog unavailable');
-      return false;
-    }) };
-    const flags = new FeatureFlags({ clientResolver: () => posthog as any });
     try {
-      delete process.env[flagEnv];
       delete process.env.FORCE_CAPABILITIES;
-      registerFeatureFlagChecker((flag, context) => flags.evaluate(flag, context));
       installCoManagedWriteAdmission({ readState: readCoManagedLifecycleForServer });
       await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
         .update({ state: 'terminated', ended_at: new Date() });
       await lapse(new Date(Date.now() - GRACE_MS - DAY));
+
+      registerCapabilityEligibility('co-managed', async () => false);
       clearCapabilityCache();
       expect([...await outcomes()]).toEqual(['admitted']);
-      expect(posthog.isFeatureEnabled).toHaveBeenCalled();
 
-      unavailable = true;
-      flags.clearCache();
+      // An eligibility read that fails may not open writes: enforcement falls back to durable state.
+      registerCapabilityEligibility('co-managed', async () => { throw new Error('entitlement read failed'); });
       clearCapabilityCache();
       expect([...await outcomes()]).toEqual(['refused']);
     } finally {
       await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
         .update({ state: 'active', ended_at: null });
       await lapse(null);
-      if (originalChecker === undefined) delete registry[checkerKey]; else registry[checkerKey] = originalChecker;
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
+      registerCapabilityEligibility('co-managed', entitledSponsor);
       if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
       clearCapabilityCache();
       invalidateWriteAdmission(f.customer);
@@ -208,27 +181,15 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
   });
 
   it('the server lifecycle reader is neutral when admission is off, but enforces admitted lapsed and ended workspaces', async () => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
-    const checkerKey = Symbol.for('alga.core.featureFlagChecker');
-    const registry = globalThis as typeof globalThis & Record<symbol, unknown>;
-    const originalChecker = registry[checkerKey];
-    const originalFlag = process.env[flagEnv];
     const originalForce = process.env.FORCE_CAPABILITIES;
     const entitlement = await db('co_managed_entitlements').where({ tenant: f.msp }).first();
-    const flags = new FeatureFlags({ clientResolver: () => ({ isFeatureEnabled: async () => true }) as any });
     try {
       await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
         .update({ state: 'active', ended_at: null });
       await db('co_managed_allocations').where({ tenant: f.msp, relationship_id: f.relationshipId }).update({ state: 'active' });
       await lapse(new Date(Date.now() - GRACE_MS - DAY));
       delete process.env.FORCE_CAPABILITIES;
-      registerFeatureFlagChecker((flag, context) => flags.evaluate(flag, context));
 
-      process.env[flagEnv] = '';
-      clearCapabilityCache();
-      expect((await readCoManagedLifecycleForServer(db, f.customer)).canWrite).toBe(true);
-
-      process.env[flagEnv] = f.msp;
       await db('co_managed_entitlements').where({ tenant: f.msp }).delete();
       clearCapabilityCache();
       expect((await readCoManagedLifecycleForServer(db, f.customer)).canWrite).toBe(true);
@@ -254,58 +215,16 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
         await db('co_managed_entitlements').insert(entitlement);
       }
       await lapse(null);
-      if (originalChecker === undefined) delete registry[checkerKey]; else registry[checkerKey] = originalChecker;
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
       if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
       clearCapabilityCache();
       invalidateWriteAdmission(f.customer);
     }
   });
 
-  it.each(['throwing client', 'missing client', 'undefined result'])('server uses the real feature runtime and keeps an ended workspace read-only on %s', async (failure) => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
-    const checkerKey = Symbol.for('alga.core.featureFlagChecker');
-    const registry = globalThis as typeof globalThis & Record<symbol, unknown>;
-    const originalChecker = registry[checkerKey];
-    const originalFlag = process.env[flagEnv];
-    const originalForce = process.env.FORCE_CAPABILITIES;
-    const clientResolver = failure === 'missing client' ? () => null : () => ({
-      isFeatureEnabled: async () => {
-        if (failure === 'throwing client') throw new Error('PostHog unavailable');
-        return undefined;
-      },
-    } as any);
-    const flags = new FeatureFlags({ clientResolver });
-    try {
-      delete process.env[flagEnv];
-      delete process.env.FORCE_CAPABILITIES;
-      delete process.env.DISABLE_FEATURE_FLAGS;
-      delete process.env.NEXT_PUBLIC_DISABLE_FEATURE_FLAGS;
-      registerFeatureFlagChecker((flag, context) => flags.evaluate(flag, context));
-      await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
-        .update({ state: 'terminated', ended_at: new Date() });
-      installCoManagedWriteAdmission({ readState: readCoManagedLifecycleForServer });
-      clearCapabilityCache();
-      expect([...await outcomes()]).toEqual(['refused']);
-    } finally {
-      await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
-        .update({ state: 'active', ended_at: null });
-      await lapse(null);
-      if (originalChecker === undefined) delete registry[checkerKey]; else registry[checkerKey] = originalChecker;
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
-      if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
-      clearCapabilityCache();
-      invalidateWriteAdmission(f.customer);
-    }
-  });
-
-  it.each(['worker reader', 'server reader'])('forced-on overrides empty tenant targeting for the %s', async (readerKind) => {
-    const flagEnv = flagTargetingEnvName('release-v2-0-feature');
-    const originalFlag = process.env[flagEnv];
+  it.each(['worker reader', 'server reader'])('forced-on still refuses an ended relationship for the %s', async (readerKind) => {
     const originalForce = process.env.FORCE_CAPABILITIES;
     try {
       process.env.FORCE_CAPABILITIES = 'co-managed:on';
-      process.env[flagEnv] = '';
       await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
         .update({ state: 'terminated', ended_at: new Date() });
       clearCapabilityCache();
@@ -314,7 +233,6 @@ describeDb('co-managed lapse enforced through the write-admission choke point', 
     } finally {
       await db('co_management_relationships').where({ tenant: f.customer, relationship_id: f.relationshipId })
         .update({ state: 'active', ended_at: null });
-      if (originalFlag === undefined) delete process.env[flagEnv]; else process.env[flagEnv] = originalFlag;
       if (originalForce === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalForce;
       clearCapabilityCache();
       invalidateWriteAdmission(f.customer);

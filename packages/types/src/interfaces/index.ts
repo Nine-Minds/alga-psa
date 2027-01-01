@@ -4,6 +4,7 @@ export interface TenantEntity {
 
 export * from './accountingExport.interfaces';
 export * from './accountingExportAdapter.interfaces';
+export * from './adjustmentAccounting.interfaces';
 export * from './activity.interfaces';
 export * from './asset.interfaces';
 export * from './assetAudit.interfaces';
@@ -88,6 +89,7 @@ export * from './ticketResource.interfaces';
 export * from './timeEntry.interfaces';
 export * from './hourBlock.interfaces';
 export * from './prepaidBlock.interfaces';
+export * from './recordsImport.interfaces';
 export * from './usage.interfaces';
 export * from './usagePeriod.interfaces';
 export * from './validation.interfaces';

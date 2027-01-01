@@ -4,6 +4,7 @@
  */
 const ACTION_ALIASES: Record<string, readonly string[]> = {
   delete: ['update'],
+  create_task: ['update'],
 };
 
 export function matchRulesForAction<T extends { resource: string; action: string }>(

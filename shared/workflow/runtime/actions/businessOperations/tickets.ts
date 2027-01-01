@@ -1,8 +1,9 @@
+import { mainStreamCommentSql } from '../../../../lib/commentAudience';
 import { z } from 'zod';
 import type { Knex } from 'knex';
-import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
 import { TicketModel } from '../../../../models/ticketModel';
 import { ticketStatusClockPatch } from '../../../../lib/ticketStatusClock';
@@ -10,8 +11,12 @@ import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '../../../../lib/tickets/ticketLifecycleEvents';
+import { restrictTicketCallDocuments } from '../../../../lib/ticketCallArtifacts';
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
+import { TagModel } from '../../../../models/tagModel';
+import { replaceTagsOnEntity } from '../../../../services/tags/applyTagChanges';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
+import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
@@ -29,6 +34,7 @@ import {
   attachDocumentToTicket,
   type TenantTxContext,
 } from './shared';
+import { admitWorkflowTagWrite } from './shared';
 import { registerAuthorizedTicketAction, redactWorkflowTicket, workflowTicketFieldHidden } from './ticketAuthorization';
 import { getCurrentTicketAdditionalUserIds } from './userRecipients';
 import { assertHumanWorkAssignee } from '../../../../lib/humanWork/assertHumanWorkAssignee';
@@ -39,6 +45,14 @@ import {
   withWorkflowPicker,
   withWorkflowNotFoundPolicy,
 } from '@alga-psa/event-schemas';
+import {
+  TICKET_LINK_ENTITY_TYPES,
+  TICKET_LINK_DEFAULT_LIMIT,
+  TICKET_LINK_MAX_LIMIT,
+  TicketLinkError,
+  linkTicketEntity,
+  listTicketLinks,
+} from '../../../../services/tickets/ticketLinks';
 import { orderTicketCommentsNewestFirst, whereCustomerAuthoredComment } from './ticketComments';
 
 /**
@@ -407,7 +421,7 @@ const normalizeTicketTags = (tags: string[] | undefined): string[] => {
 // particular, keys under `attributes` are data and can never become SQL columns.
 const WORKFLOW_TICKET_UPDATABLE_COLUMNS = new Set([
   'title', 'status_id', 'priority_id', 'assigned_to', 'assigned_team_id',
-  'category_id', 'subcategory_id', 'location_id', 'due_date', 'attributes', 'updated_by'
+  'category_id', 'subcategory_id', 'location_id', 'contact_group_id', 'due_date', 'attributes', 'updated_by'
 ]);
 
 function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T): T {
@@ -419,7 +433,7 @@ function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T):
 
 const WORKFLOW_TICKET_PATCH_FIELDS = new Set([
   'status_id', 'priority_id', 'assignment', 'title', 'category_id', 'subcategory_id',
-  'location_id', 'due_date', 'tags', 'custom_fields', 'attributes'
+  'location_id', 'contact_group_id', 'due_date', 'tags', 'custom_fields', 'attributes'
 ]);
 
 function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput) {
@@ -433,6 +447,41 @@ function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput
   };
 }
 
+/**
+ * The rule every way of attaching an asset to a ticket shares, applied to `tickets.link_entities` for an asset:
+ * the acting user is internal, may read the asset at record level (an unreadable asset answers as not found, the
+ * same as a missing one) and the asset belongs to the ticket's client. A missing ticket or asset is left to
+ * linkTicketEntity, which reports it.
+ */
+async function assertWorkflowAssetLinkAllowed(
+  ctx: ActionContext,
+  tx: Pick<TenantTxContext, 'tenantId' | 'trx' | 'actorUserId'>,
+  ticketId: string,
+  assetId: string
+): Promise<void> {
+  const db = tenantDb(tx.trx, tx.tenantId);
+  const actor = await db.table('users').where({ user_id: tx.actorUserId }).first('user_type');
+  if (actor?.user_type !== 'internal') {
+    throwActionError(ctx, { category: 'ActionError', code: 'FORBIDDEN', message: 'Permission denied: Cannot link assets to tickets' });
+  }
+  const ticket = await db.table('tickets').where({ ticket_id: ticketId }).first('client_id');
+  const asset = await db.table('assets').where({ asset_id: assetId }).first('asset_id', 'client_id');
+  if (!ticket || !asset) return;
+
+  const readContext = await createAssetReadContext(tx.trx, tx.tenantId, {
+    user_id: tx.actorUserId,
+    user_type: 'internal',
+  });
+  const [decision] = await authorizeAssetsForAction(tx.trx, tx.tenantId, readContext, [asset], 'read');
+  if (!decision.allowed) {
+    throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Asset not found' });
+  }
+  if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+    throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'Asset does not belong to the ticket\'s client' });
+  }
+}
+
+
 export function registerTicketActions(): void {
   const registry = getActionRegistryV2();
 
@@ -445,7 +494,8 @@ export function registerTicketActions(): void {
       operation: 'create',
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
-        ...(input.contact_id ? ['contact_id'] : []),
+        ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
+        ...(input.contact_group_id || input.use_client_default_contact_group ? ['contact_group_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -480,6 +530,16 @@ export function registerTicketActions(): void {
         'contact',
         ['client_id']
       ),
+      use_client_default_contact: z.boolean().default(false)
+        .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        'Optional contact group of the client the ticket is shared with, in addition to the contact',
+        'contact-group',
+        ['client_id']
+      ),
+      use_client_default_contact_group: z.boolean().default(false)
+        .describe("Share the ticket with the client's default contact group when no group is set (skipped when the client has none or the board does not share with it)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -593,6 +653,12 @@ export function registerTicketActions(): void {
         input.assignment,
       );
 
+      // An explicit contact always wins over the client's default.
+      const contactId = input.contact_id
+        ?? (input.use_client_default_contact
+          ? await findValidClientDefaultContactId(tx.trx, tx.tenantId, input.client_id)
+          : null);
+
       let created: { ticketId: string; ticketNumber: string };
       try {
         created = await createTicketWithSideEffects(tx.trx, tx.tenantId, {
@@ -607,7 +673,10 @@ export function registerTicketActions(): void {
             title: input.title,
             description: input.description ?? '',
             client_id: input.client_id,
-            contact_id: input.contact_id ?? undefined,
+            contact_id: contactId ?? undefined,
+            // Undefined asks for the client's default, null for none: an author opts in.
+            contact_group_id: input.contact_group_id
+              ?? (input.use_client_default_contact_group ? undefined : null),
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
@@ -851,8 +920,14 @@ export function registerTicketActions(): void {
           'Location id',
           'client-location'
         ),
+        contact_group_id: withWorkflowPicker(
+          uuidSchema.nullable().optional(),
+          'Contact group the ticket is shared with; must belong to the ticket client. Null removes it',
+          'contact-group',
+          ['ticket_id']
+        ),
         due_date: isoDateTimeSchema.nullable().optional().describe('Due date'),
-        tags: z.array(z.string()).optional().describe('Tags (stored in ticket attributes)'),
+        tags: z.array(z.string()).optional().describe('Replaces the ticket\'s real tags (tag_definitions/tag_mappings). Tags not listed are removed; [] clears all tags.'),
         custom_fields: z.record(z.string(), z.unknown()).optional().describe('Custom fields (stored in ticket attributes)'),
         attributes: z.record(z.string(), z.unknown()).optional().describe('Attributes merge')
       }).describe('Patch object').refine((patch) => Object.keys(patch).length > 0, {
@@ -922,6 +997,8 @@ export function registerTicketActions(): void {
         }
       }
 
+      if (input.patch.tags !== undefined) await admitWorkflowTagWrite(ctx, tx);
+
       let currentAttributes: Record<string, any> = {};
       const parsedAttrs = parseJsonMaybe(current.attributes);
       currentAttributes = parsedAttrs && typeof parsedAttrs === 'object' && !Array.isArray(parsedAttrs) ? parsedAttrs : {};
@@ -933,7 +1010,6 @@ export function registerTicketActions(): void {
         ...currentAttributes,
         ...(input.patch.attributes ?? {})
       } as Record<string, any>;
-      if (input.patch.tags) mergedAttributes.tags = input.patch.tags;
       if (input.patch.custom_fields) mergedAttributes.custom_fields = input.patch.custom_fields;
       // The column is the due date (below). The attribute is mirrored only because workflows written
       // before the backfill read it through tickets.find include.attributes; nothing else reads it.
@@ -958,8 +1034,11 @@ export function registerTicketActions(): void {
         category_id: (current.category_id as string | null) ?? null,
         subcategory_id: (current.subcategory_id as string | null) ?? null,
         location_id: (current.location_id as string | null) ?? null,
+        contact_group_id: (current.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(current.due_date),
-        tags: (currentAttributes.tags as string[] | undefined) ?? null
+        tags: input.patch.tags !== undefined
+          ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
+          : null
       };
 
       const resolvedAssignment = input.patch.assignment !== undefined
@@ -990,6 +1069,7 @@ export function registerTicketActions(): void {
             ...(input.patch.category_id !== undefined ? { category_id: input.patch.category_id } : {}),
             ...(input.patch.subcategory_id !== undefined ? { subcategory_id: input.patch.subcategory_id } : {}),
             ...(input.patch.location_id !== undefined ? { location_id: input.patch.location_id } : {}),
+            ...(input.patch.contact_group_id !== undefined ? { contact_group_id: input.patch.contact_group_id } : {}),
             // The column, not attributes: the UI, SLA, reports and the ticket.due_date trigger read it.
             ...(input.patch.due_date !== undefined ? { due_date: input.patch.due_date } : {}),
             attributes: mergedAttributes,
@@ -997,11 +1077,20 @@ export function registerTicketActions(): void {
           }) as any,
           tx.tenantId,
           tx.trx,
-          {},
+          { activitySource: TICKET_ACTIVITY_SOURCE.WORKFLOW },
           undefined,
           undefined,
           tx.actorUserId
         );
+
+        if (input.patch.tags !== undefined) {
+          await replaceTagsOnEntity(tx.trx, tx.tenantId, {
+            entityType: 'ticket',
+            entityId: input.ticket_id,
+            tags: input.patch.tags,
+            actorUserId: tx.actorUserId,
+          });
+        }
 
         await publishTicketTransitionsAfterCommit(tx.trx, {
           tenant: tx.tenantId,
@@ -1022,10 +1111,6 @@ export function registerTicketActions(): void {
         rethrowAsStandardError(ctx, error);
       }
 
-      const updatedAttributes = parseJsonMaybe(updated.attributes);
-      const normalizedUpdatedAttributes =
-        updatedAttributes && typeof updatedAttributes === 'object' && !Array.isArray(updatedAttributes) ? updatedAttributes : {};
-
       const after = {
         title: (updated.title as string | null) ?? null,
         status_id: (updated.status_id as string | null) ?? null,
@@ -1040,8 +1125,11 @@ export function registerTicketActions(): void {
         category_id: (updated.category_id as string | null) ?? null,
         subcategory_id: (updated.subcategory_id as string | null) ?? null,
         location_id: (updated.location_id as string | null) ?? null,
+        contact_group_id: (updated.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(updated.due_date),
-        tags: (normalizedUpdatedAttributes.tags as string[] | undefined) ?? null
+        tags: input.patch.tags !== undefined
+          ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
+          : null
       };
 
       await writeRunAudit(ctx, tx, {
@@ -1348,6 +1436,14 @@ export function registerTicketActions(): void {
         correlationId: ctx.runId,
       });
 
+      // No `closes_ticket` on either note. That flag suppresses a comment's own email because the
+      // Ticket Closed email carries the comment instead — its text, its files, its inline images
+      // and its one-off Cc/Bcc — and it is the close event's `closingCommentIds` that names which
+      // comment that is. This action publishes no TICKET_CLOSED (only the transition events above)
+      // and passes no comment publisher, so there is no message to pair with: flagging these notes
+      // would only arm the suppression for whichever email path this action gains next. The notes
+      // stay resolutions, which is what the Resolution box, the bundle mirror and the board close
+      // rules read.
       if (input.public_note) {
         await TicketModel.createComment(
           {
@@ -1357,7 +1453,7 @@ export function registerTicketActions(): void {
             is_resolution: true,
             author_type: 'system',
             author_id: tx.actorUserId,
-            metadata: { closes_ticket: true, source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
+            metadata: { source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
           },
           tx.tenantId,
           tx.trx,
@@ -1376,7 +1472,7 @@ export function registerTicketActions(): void {
             is_resolution: true,
             author_type: 'system',
             author_id: tx.actorUserId,
-            metadata: { closes_ticket: true, source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
+            metadata: { source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
           },
           tx.tenantId,
           tx.trx,
@@ -1449,14 +1545,17 @@ export function registerTicketActions(): void {
       ticket_id: withWorkflowPicker(uuidSchema, 'Ticket id', 'ticket'),
       entity_type: z.enum(['project', 'project_task', 'asset', 'contract']).describe('Entity type'),
       entity_id: uuidSchema.describe('Entity id'),
-      link_type: z.string().min(1).describe('Link type'),
-      metadata: z.record(z.string(), z.unknown()).optional().describe('Optional link metadata')
+      link_type: z.string().min(1).describe(
+        "Link type. Project, project task and contract links keep this value as given. Asset links are stored in asset_associations, which keeps only 'affected' or 'related' as the relationship; any other value is stored as 'affected' and the original value is kept in the link's notes as 'link_type: <value>'."
+      ),
+      metadata: z.record(z.string(), z.unknown()).optional().describe('Optional link metadata. For asset links it is written to the link notes as JSON.')
     }),
     outputSchema: z.object({
       link_id: uuidSchema,
       entity_type: z.string(),
       entity_id: uuidSchema,
-      link_type: z.string(),
+      link_type: z.string().describe('Link type as stored. For asset links this is the stored relationship (affected or related), which for an already-linked asset is the existing link\'s relationship.'),
+      source: z.enum(['asset_associations', 'ticket_entity_links']).describe('Table that holds the link'),
       linked_entity_summary: z.object({
         type: z.string(),
         id: uuidSchema,
@@ -1466,78 +1565,26 @@ export function registerTicketActions(): void {
     }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Link Ticket Entity', category: 'Business Operations', description: 'Link a ticket to another entity' },
+    ui: { label: 'Link Ticket Entity', category: 'Business Operations', description: 'Link a ticket to a project, project task, asset or contract. Asset links only keep affected or related as link_type; see the link_type field.' },
     handler: async (input, ctx, tx) => {
-      const ticket = await tenantScopedTable(tx, 'tickets').where('ticket_id', input.ticket_id).first();
-      if (!ticket) {
-        throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Ticket not found' });
+      // Asset links are canonical in asset_associations (shared with the UI/REST/RMM paths);
+      // other types live in ticket_entity_links. See shared/services/tickets/ticketLinks.ts.
+      if (input.entity_type === 'asset') {
+        await assertWorkflowAssetLinkAllowed(ctx, tx, input.ticket_id, input.entity_id);
       }
-
-      let linkedEntitySummary: { type: string; id: string; name: string | null; url: string | null } = {
-        type: input.entity_type,
-        id: input.entity_id,
-        name: null,
-        url: null
-      };
-
-      // Entity existence checks
-      if (input.entity_type === 'project') {
-        const project = await tenantScopedTable(tx, 'projects').where('project_id', input.entity_id).first();
-        if (!project) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Project not found' });
-        linkedEntitySummary = {
-          type: 'project',
-          id: input.entity_id,
-          name: (project.project_name as string | null) ?? null,
-          url: null
-        };
-      } else if (input.entity_type === 'project_task') {
-        const task = await tenantScopedTable(tx, 'project_tasks').where('task_id', input.entity_id).first();
-        if (!task) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Project task not found' });
-        linkedEntitySummary = {
-          type: 'project_task',
-          id: input.entity_id,
-          name: (task.task_name as string | null) ?? null,
-          url: null
-        };
-      } else if (input.entity_type === 'asset') {
-        const asset = await tenantScopedTable(tx, 'assets').where('asset_id', input.entity_id).first();
-        if (!asset) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Asset not found' });
-        const assetName =
-          (asset.asset_name as string | null | undefined) ??
-          (asset.name as string | null | undefined) ??
-          (asset.asset_tag as string | null | undefined) ??
-          null;
-        linkedEntitySummary = { type: 'asset', id: input.entity_id, name: assetName, url: null };
-      } else if (input.entity_type === 'contract') {
-        const contract = await tenantScopedTable(tx, 'contracts').where('contract_id', input.entity_id).first().catch(() => null);
-        if (!contract) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Contract not found' });
-        const contractName =
-          (contract.contract_name as string | null | undefined) ??
-          (contract.name as string | null | undefined) ??
-          (contract.contract_number as string | null | undefined) ??
-          null;
-        linkedEntitySummary = { type: 'contract', id: input.entity_id, name: contractName, url: null };
-      }
-
-      const linkId = uuidv4();
-      const nowIso = new Date().toISOString();
-
-      // Generic polymorphic link table (added via migration in this plan).
+      let result;
       try {
-        await tenantScopedTable(tx, 'ticket_entity_links').insert({
-          tenant: tx.tenantId,
-          link_id: linkId,
-          ticket_id: input.ticket_id,
-          entity_type: input.entity_type,
-          entity_id: input.entity_id,
-          link_type: input.link_type,
-          metadata: input.metadata ?? null,
-          created_at: nowIso
+        result = await linkTicketEntity(tx.trx, tx.tenantId, {
+          ticketId: input.ticket_id,
+          entityType: input.entity_type,
+          entityId: input.entity_id,
+          linkType: input.link_type,
+          metadata: input.metadata,
+          actorUserId: tx.actorUserId,
         });
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        if (/duplicate|unique/i.test(msg)) {
-          throwActionError(ctx, { category: 'ActionError', code: 'CONFLICT', message: 'Link already exists' });
+        if (error instanceof TicketLinkError) {
+          throwActionError(ctx, { category: 'ActionError', code: error.code, message: error.message });
         }
         throw error;
       }
@@ -1545,16 +1592,92 @@ export function registerTicketActions(): void {
       await writeRunAudit(ctx, tx, {
         operation: 'workflow_action:tickets.link_entities',
         changedData: { ticket_id: input.ticket_id, entity_type: input.entity_type, entity_id: input.entity_id, link_type: input.link_type },
-        details: { action_id: 'tickets.link_entities', action_version: 1, link_id: linkId }
+        details: { action_id: 'tickets.link_entities', action_version: 1, link_id: result.link_id, source: result.source }
       });
 
       return {
-        link_id: linkId,
-        entity_type: input.entity_type,
-        entity_id: input.entity_id,
-        link_type: input.link_type,
-        linked_entity_summary: linkedEntitySummary
+        link_id: result.link_id,
+        entity_type: result.entity_type,
+        entity_id: result.entity_id,
+        link_type: result.link_type,
+        source: result.source,
+        linked_entity_summary: { type: result.entity_type, id: result.entity_id, name: result.name, url: null }
       };
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // tickets.find_linked_entities — read mirror of tickets.link_entities
+  // ---------------------------------------------------------------------------
+  const linkedEntitySchema = z.object({
+    entity_type: z.enum(TICKET_LINK_ENTITY_TYPES),
+    entity_id: uuidSchema,
+    name: z.string().nullable().describe('Display name of the linked entity'),
+    relationship_type: z.string(),
+    linked_at: isoDateTimeSchema.nullable(),
+    source: z.enum(['asset_associations', 'ticket_entity_links']),
+    legacy: z.boolean().optional().describe('Asset link stored in the legacy ticket_entity_links table'),
+    asset: z.object({
+      asset_id: uuidSchema,
+      asset_tag: z.string().nullable(),
+      asset_name: z.string().nullable(),
+      asset_type: z.string().nullable(),
+      client_id: uuidSchema.nullable(),
+    }).optional(),
+    external_ids: z.array(z.object({
+      integration_type: z.string().describe('RMM provider, e.g. levelio, ninjaone'),
+      external_entity_id: z.string().describe('Device id in the RMM provider'),
+      external_realm_id: z.string().nullable(),
+    })).optional().describe('RMM provider device ids mapped to the asset (assets only)'),
+  });
+
+  registerAuthorizedTicketAction(registry, {
+    id: 'tickets.find_linked_entities',
+    authority: { operation: 'read', fields: () => ['entity_links'], target: () => ({}) },
+    version: 1,
+    inputSchema: z.object({
+      ticket_id: withWorkflowPicker(uuidSchema, 'Ticket id', 'ticket'),
+      entity_type: z.enum(['all', ...TICKET_LINK_ENTITY_TYPES]).default('all').describe('Restrict to one entity type'),
+      relationship_type: z.string().min(1).optional().describe('Only links with this relationship type (assets: affected/related; others: link_type)'),
+      include_external_ids: z.boolean().default(true).describe('Include RMM provider and external device id for assets'),
+      limit: z.number().int().positive().max(TICKET_LINK_MAX_LIMIT).default(TICKET_LINK_DEFAULT_LIMIT).describe('Maximum number of links to return'),
+      on_not_found: withWorkflowNotFoundPolicy(z.enum(['return_empty', 'error']).default('return_empty'), 'What to do when the ticket has no links'),
+    }),
+    outputSchema: z.object({
+      ticket_id: uuidSchema,
+      links: z.array(linkedEntitySchema),
+    }),
+    sideEffectful: false,
+    idempotency: { mode: 'engineProvided' },
+    ui: {
+      label: 'Find Ticket Linked Entities',
+      category: 'Business Operations',
+      description: 'Return the assets, projects, project tasks and contracts linked to a ticket. Asset rows carry the RMM provider and external device id, ready for RMM device lookups.',
+    },
+    examples: {
+      minimal: { ticket_id: '00000000-0000-0000-0000-000000000000', entity_type: 'asset' },
+    },
+    handler: async (input, ctx, tx, grant) => {
+      if (!grant.ticket || workflowTicketFieldHidden(grant.redactedFields, 'entity_links')) {
+        throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Ticket not found' });
+      }
+      if (input.entity_type === 'all' || input.entity_type === 'asset') {
+        await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
+      }
+
+      const links = await listTicketLinks(tx.trx, tx.tenantId, {
+        ticketId: input.ticket_id,
+        entityType: input.entity_type,
+        relationshipType: input.relationship_type,
+        includeExternalIds: input.include_external_ids,
+        limit: input.limit,
+      });
+
+      if (links.length === 0 && input.on_not_found === 'error') {
+        throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'No linked entities found for ticket' });
+      }
+
+      return { ticket_id: input.ticket_id, links: links.map((l) => linkedEntitySchema.parse(l)) };
     }
   });
 
@@ -1651,12 +1774,14 @@ export function registerTicketActions(): void {
     subcategory_name: z.string().nullable().describe('Subcategory name'),
     assigned_to: withWorkflowPicker(uuidSchema.nullable(), 'Assigned technician', 'user'),
     assigned_to_name: z.string().nullable().describe('Assigned technician name'),
+    assigned_team_id: uuidSchema.nullable().describe('Assigned team'),
     entered_at: isoDateTimeSchema.nullable().describe('Created at'),
     updated_at: isoDateTimeSchema.nullable().describe('Last updated at'),
     closed_at: isoDateTimeSchema.nullable().describe('Closed at'),
     is_closed: z.boolean().nullable().describe('Is closed'),
     due_date: isoDateTimeSchema.nullable().describe('Due date'),
     ticket_origin: z.string().nullable().describe('Where the ticket came from (internal, client_portal, inbound_email, api, recurring)'),
+    source: z.string().nullable().describe('Ticket source (e.g. email, portal, ninjaone, tacticalrmm, workflow)'),
     recurrence: z.object({
       definition_id: z.string().describe('Recurring schedule (definition) ID'),
       occurrence_id: z.string().describe('Recurring occurrence ID'),
@@ -1862,12 +1987,14 @@ export function registerTicketActions(): void {
         category_id: ticket.category_id ?? null,
         subcategory_id: ticket.subcategory_id ?? null,
         assigned_to: ticket.assigned_to ?? null,
+        assigned_team_id: ticket.assigned_team_id ?? null,
         entered_at: ticket.entered_at ? new Date(ticket.entered_at).toISOString() : null,
         updated_at: ticket.updated_at ? new Date(ticket.updated_at).toISOString() : null,
         closed_at: ticket.closed_at ? new Date(ticket.closed_at).toISOString() : null,
         is_closed: ticket.is_closed ?? null,
         due_date: toIsoOrNull(ticket.due_date),
         ticket_origin: ticket.ticket_origin ?? null,
+        source: ticket.source ?? null,
         recurrence: provenance
           ? { definition_id: provenance.definitionId, occurrence_id: provenance.occurrenceId, occurrence_date: provenance.occurrenceDate }
           : null,
@@ -1877,6 +2004,7 @@ export function registerTicketActions(): void {
 
       const latestCommentQuery = () => orderTicketCommentsNewestFirst(
         tenantScopedTable(tx, 'comments').where('ticket_id', ticket.ticket_id)
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')])
       );
       const [latestCommentRow, latestCustomerCommentRow] = await Promise.all([
         hidden('comments', 'latest_comment') ? null : latestCommentQuery().first(),
@@ -1898,11 +2026,13 @@ export function registerTicketActions(): void {
           }
           return query;
         };
-        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .count('* as count')
           .first();
         const totalCount = readCount(totalRow);
-        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .orderBy('created_at', include.comments_order ?? 'asc')
           .limit(commentLimit);
         result.comments = rows.map(toTicketComment);
@@ -1920,6 +2050,7 @@ export function registerTicketActions(): void {
         db.tenantJoin(attachmentQuery, 'documents as d', 'da.document_id', 'd.document_id', {
           rootTenantColumn: 'da.tenant'
         });
+        await restrictTicketCallDocuments(attachmentQuery, db, ticket.ticket_id);
         const rows = await attachmentQuery
           .where({ 'da.entity_type': 'ticket', 'da.entity_id': ticket.ticket_id })
           .select('d.document_id', 'd.document_name', 'd.file_id', 'd.mime_type', 'da.created_at as associated_at');

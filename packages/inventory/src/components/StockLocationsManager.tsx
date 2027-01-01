@@ -3,16 +3,23 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -33,6 +40,9 @@ import {
 } from '../actions';
 import type { LocationStockRow } from '../actions';
 import { formatStock, formatStockSummary, isLocationOccupied } from '../lib/stockLocationDisplay';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 /** Display name for a user id, resolved from the loaded engineer list. */
 function userDisplayName(users: IUser[], userId: string | null | undefined): string | null {
@@ -42,7 +52,7 @@ function userDisplayName(users: IUser[], userId: string | null | undefined): str
   return `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.username || u.email;
 }
 
-const LOCATION_TYPES: StockLocationType[] = ['warehouse', 'van', 'office', 'other'];
+const LOCATION_TYPES: StockLocationType[] = ['warehouse', 'van', 'office', 'client_site', 'other'];
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -52,6 +62,7 @@ const isReturnedActionError = (value: unknown): value is ReturnedActionError =>
 interface FormState {
   name: string;
   location_type: StockLocationType;
+  client_id: string | null;
   is_default: boolean;
   assigned_user_id: string | null;
   address_line1: string;
@@ -65,6 +76,7 @@ interface FormState {
 const emptyForm = (): FormState => ({
   name: '',
   location_type: 'warehouse',
+  client_id: null,
   is_default: false,
   assigned_user_id: null,
   address_line1: '',
@@ -100,6 +112,7 @@ export function StockLocationsManager({
     // a person (see the Assigned to field), not a specific kind of van.
     van: t('locations.type.van', 'Vehicle'),
     office: t('locations.type.office', 'Office'),
+    client_site: t('locations.type.clientSite', 'Client site'),
     other: t('locations.type.other', 'Other'),
   };
 
@@ -114,20 +127,30 @@ export function StockLocationsManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<IStockLocation | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
+  const [clientFilter, setClientFilter] = useState<'all' | 'active' | 'inactive'>('active');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
-  const [showInactive, setShowInactive] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<IStockLocation | null>(null);
   // Per-location stock drill-in: the itemized contents (search + paginate so it survives many SKUs).
   const [stockTarget, setStockTarget] = useState<IStockLocation | null>(null);
   const [stockRows, setStockRows] = useState<LocationStockRow[]>([]);
   const [stockLoading, setStockLoading] = useState(false);
-  const [stockSearch, setStockSearch] = useState('');
+  const stock = useListController({
+    id: 'location-stock',
+    search: { placeholder: t('locations.stockSearchPlaceholder', 'Search product or SKU') },
+    filters: [],
+    rows: stockRows,
+    match: (row, { search }) => {
+      const term = search.trim().toLowerCase();
+      return !term || (row.service_name ?? '').toLowerCase().includes(term) || (row.sku ?? '').toLowerCase().includes(term);
+    },
+    address: false,
+  });
 
   useEffect(() => {
     if (!stockTarget) {
       setStockRows([]);
-      setStockSearch('');
+      stock.reset();
       return;
     }
     let cancelled = false;
@@ -183,6 +206,7 @@ export function StockLocationsManager({
     setForm({
       name: loc.name,
       location_type: loc.location_type,
+      client_id: loc.client_id ?? null,
       is_default: loc.is_default,
       assigned_user_id: loc.assigned_user_id ?? null,
       address_line1: loc.address_line1 ?? '',
@@ -200,17 +224,26 @@ export function StockLocationsManager({
       toast.error(t('locations.nameRequired', 'Location name is required'));
       return;
     }
+    if (form.location_type === 'client_site' && !form.client_id) {
+      toast.error(t('locations.clientRequired', 'Select a client for a client-site location'));
+      return;
+    }
+    const payload = {
+      ...form,
+      client_id: form.location_type === 'client_site' ? form.client_id : null,
+      is_default: form.location_type === 'client_site' ? false : form.is_default,
+    };
     setSaving(true);
     try {
       if (editing) {
-        const result = await updateStockLocation(editing.location_id, form);
+        const result = await updateStockLocation(editing.location_id, payload);
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
           return;
         }
         toast.success(t('locations.updated', 'Location updated.'));
       } else {
-        const result = await createStockLocation(form);
+        const result = await createStockLocation(payload);
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
           return;
@@ -281,6 +314,7 @@ export function StockLocationsManager({
     {
       title: t('common.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       // The row's identity — give it weight so it out-ranks the data beside it (matches siblings).
       // The single default is marked here as a badge rather than burning a near-empty column on it,
       // and the address (where to drive) sits beneath as a muted second line when present.
@@ -288,7 +322,7 @@ export function StockLocationsManager({
         const address = formatLocationAddress(rec);
         return (
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="font-medium text-gray-900">{v}</span>
               {rec.is_default && (
                 <Badge variant="primary" size="sm">
@@ -304,11 +338,22 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
-      render: (v: any) => LOCATION_TYPE_LABELS[v as StockLocationType] ?? v,
+      kind: 'text',
+      keep: 3,
+      render: (v: any, rec: IStockLocation) => (
+        <div>
+          <div>{LOCATION_TYPE_LABELS[v as StockLocationType] ?? v}</div>
+          {rec.client_name && (
+            <div className="text-xs text-[rgb(var(--color-text-500))]">{rec.client_name}</div>
+          )}
+        </div>
+      ),
     },
     {
       title: t('locations.columns.stock', 'Stock'),
       dataIndex: 'item_type_count',
+      kind: 'status',
+      keep: 1,
       render: (_: any, rec: IStockLocation) =>
         isLocationOccupied(rec) ? (
           <button
@@ -326,6 +371,8 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.assignedTo', 'Assigned to'),
       dataIndex: 'assigned_user_id',
+      kind: 'person',
+      keep: 4,
       render: (_: any, rec: IStockLocation) => {
         const name = userDisplayName(users, rec.assigned_user_id);
         return name ? <span>{name}</span> : <span className="text-gray-400">{t('common.emptyValue', '—')}</span>;
@@ -334,6 +381,8 @@ export function StockLocationsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={(v ? 'success' : 'secondary') as BadgeVariant} size="sm">
           {v ? t('common.active', 'Active') : t('common.inactive', 'Inactive')}
@@ -343,15 +392,17 @@ export function StockLocationsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
-      // Width matches the sibling managers (PO 230 / SO 260) so the action cluster aligns and labels
-      // never clip — here sized for the three-verb active row (Edit · Set default · Deactivate).
-      width: '260px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough in every language for the three-verb active
+      // row (Edit · Set default · Deactivate).
+      minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>
-          {rec.is_active && !rec.is_default && (
+          {rec.is_active && !rec.is_default && rec.location_type !== 'client_site' && (
             <Button id={`set-default-location-${rec.location_id}`} variant="ghost" size="sm" onClick={() => setDefault(rec)}>
               {t('locations.setDefault', 'Set default')}
             </Button>
@@ -379,121 +430,111 @@ export function StockLocationsManager({
   ];
 
   const inactiveCount = locations.filter((l) => !l.is_active).length;
-  const q = search.trim().toLowerCase();
-  const byStatus = showInactive ? locations : locations.filter((l) => l.is_active);
-  const visible = q ? byStatus.filter((l) => l.name.toLowerCase().includes(q)) : byStatus;
+  const list = useListController({
+    id: 'stock-locations',
+    search: { placeholder: t('locations.searchPlaceholder', 'Search locations') },
+    filters: inactiveCount > 0
+      ? [toggleFilter({ key: 'inactive', name: t('locations.showInactiveCount', 'Show inactive ({{n}})', { n: inactiveCount }) })]
+      : [],
+    rows: locations,
+    match: (location, { search, values }) => {
+      if (!values.inactive && !location.is_active) return false;
+      const needle = search.trim().toLowerCase();
+      return !needle || location.name.toLowerCase().includes(needle) || (location.client_name ?? '').toLowerCase().includes(needle);
+    },
+  });
+  const visible = list.rows;
+  const q = list.query.search.trim();
+  const shownTotal = list.query.values.inactive ? locations.length : locations.length - inactiveCount;
 
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
-    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand' },
-    { title: t('locations.columns.available', 'Available'), dataIndex: 'available' },
+    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', kind: 'name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2 },
+    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', kind: 'number', keep: 1 },
   ];
-  const sq = stockSearch.trim().toLowerCase();
-  const stockVisible = sq
-    ? stockRows.filter(
-        (r) =>
-          (r.service_name ?? '').toLowerCase().includes(sq) || (r.sku ?? '').toLowerCase().includes(sq),
-      )
-    : stockRows;
 
   return (
-    <div className="p-6 space-y-4" id="stock-locations-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('locations.title', 'Stock Locations')}</h1>
-          {!loadFailed && visible.length > 0 && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {visible.length === 1
-                ? t('locations.count', '{{n}} location', { n: visible.length })
-                : t('locations.countPlural', '{{n}} locations', { n: visible.length })}
-            </p>
-          )}
-        </div>
-        <Button id="add-stock-location-button" onClick={openCreate}>
-          {t('locations.addLocation', 'Add Location')}
-        </Button>
-      </div>
+    <ListPage edge="shell" id="stock-locations-page">
+      <ListPageHeading
+        title={t('locations.title', 'Stock locations')}
+        summary={!loadFailed && visible.length > 0 && (
+          visible.length === 1
+            ? t('locations.count', '{{n}} location', { n: visible.length })
+            : t('locations.countPlural', '{{n}} locations', { n: visible.length })
+        )}
+        actions={
+          <CreateButton id="add-stock-location-button" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
+        }
+      />
 
-      {!loadFailed && locations.length > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="w-72">
-            <SearchInput
-              id="stock-locations-search"
-              placeholder={t('locations.searchPlaceholder', 'Search locations')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
+      <ListCard>
+        {!loadFailed && locations.length > 0 && (
+          <ListToolbarSurface>
+            <ListFilterToolbar
+              controller={list}
+              end={q && (
+                <span className="text-sm text-gray-500">
+                  {t('locations.filteredCount', '{{shown}} of {{total}}', { shown: visible.length, total: shownTotal })}
+                </span>
+              )}
             />
-          </div>
-          {inactiveCount > 0 && (
-            <SwitchWithLabel
-              label={t('locations.showInactiveCount', 'Show inactive ({{n}})', { n: inactiveCount })}
-              checked={showInactive}
-              onCheckedChange={setShowInactive}
+          </ListToolbarSurface>
+        )}
+        <ListCardBody className={!loadFailed && locations.length > 0 ? undefined : 'pt-list-y'}>
+          {loadFailed ? (
+            <EmptyState
+              title={t('locations.loadErrorTitle', "Couldn't load locations")}
+              description={t('locations.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
+              action={
+                <Button id="stock-locations-retry" onClick={reload}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              }
             />
+          ) : locations.length === 0 ? (
+            <EmptyState
+              title={t('locations.emptyTitle', 'No stock locations yet')}
+              description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
+              action={
+                <CreateButton id="stock-locations-empty-add" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
+              }
+            />
+          ) : visible.length === 0 ? (
+            q ? (
+              <EmptyState
+                title={t('locations.noMatchTitle', 'No locations match')}
+                action={
+                  <Button id="stock-locations-clear-search" variant="link" onClick={() => list.search?.setDraft('')}>
+                    {t('locations.clearSearch', 'Clear search')}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                title={t('locations.noActiveTitle', 'No active locations')}
+                description={t('locations.noActiveDescription', 'Every location is deactivated.')}
+                action={
+                  <Button id="stock-locations-show-inactive" variant="link" onClick={() => list.setFilter('inactive', true)}>
+                    {t('locations.showInactive', 'Show inactive')}
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <DataTable id="stock-locations-table" data={visible} columns={columns} {...list.paging} />
           )}
-          {q && (
-            <span className="text-sm text-gray-500">
-              {t('locations.filteredCount', '{{shown}} of {{total}}', { shown: visible.length, total: byStatus.length })}
-            </span>
-          )}
-        </div>
-      )}
-
-      {loadFailed ? (
-        <EmptyState
-          title={t('locations.loadErrorTitle', "Couldn't load locations")}
-          description={t('locations.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
-          action={
-            <Button id="stock-locations-retry" onClick={reload}>
-              {t('common.retry', 'Retry')}
-            </Button>
-          }
-        />
-      ) : locations.length === 0 ? (
-        <EmptyState
-          title={t('locations.emptyTitle', 'No stock locations yet')}
-          description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
-          action={
-            <Button id="stock-locations-empty-add" onClick={openCreate}>
-              {t('locations.addLocation', 'Add Location')}
-            </Button>
-          }
-        />
-      ) : visible.length === 0 ? (
-        q ? (
-          <EmptyState
-            title={t('locations.noMatchTitle', 'No locations match')}
-            action={
-              <Button id="stock-locations-clear-search" variant="link" onClick={() => setSearch('')}>
-                {t('locations.clearSearch', 'Clear search')}
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            title={t('locations.noActiveTitle', 'No active locations')}
-            description={t('locations.noActiveDescription', 'Every location is deactivated.')}
-            action={
-              <Button id="stock-locations-show-inactive" variant="link" onClick={() => setShowInactive(true)}>
-                {t('locations.showInactive', 'Show inactive')}
-              </Button>
-            }
-          />
-        )
-      ) : (
-        <DataTable id="stock-locations-table" data={visible} columns={columns} />
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('locations.editLocation', 'Edit Location') : t('locations.addLocation', 'Add Location')}
+        title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
         id="stock-location-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="stock-location-name"
             label={t('common.name', 'Name')}
@@ -507,8 +548,40 @@ export function StockLocationsManager({
             value={form.location_type}
             placeholder={t('locations.selectType', 'Select a type…')}
             options={LOCATION_TYPE_OPTIONS}
-            onValueChange={(val: string) => setForm({ ...form, location_type: val as StockLocationType })}
+            onValueChange={(val: string) => {
+              const nextType = val as StockLocationType;
+              setForm((prev) => ({
+                ...prev,
+                location_type: nextType,
+                client_id: nextType === 'client_site' ? prev.client_id : null,
+                is_default: nextType === 'client_site' ? false : prev.is_default,
+              }));
+            }}
           />
+          {form.location_type === 'client_site' && (
+            <div className="space-y-label">
+              <label
+                htmlFor="stock-location-client"
+                className="block text-sm font-medium text-[rgb(var(--color-text-700))]"
+              >
+                {t('locations.columns.client', 'Client')}
+              </label>
+              <ClientPicker
+                id="stock-location-client"
+                selectedClientId={form.client_id}
+                onSelect={(id) => setForm((prev) => ({ ...prev, client_id: id }))}
+                knownClients={
+                  editing?.client_id && editing?.client_name
+                    ? [{ client_id: editing.client_id, client_name: editing.client_name }]
+                    : undefined
+                }
+                filterState={clientFilter}
+                onFilterStateChange={setClientFilter}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+              />
+            </div>
+          )}
           <UserPicker
             label={t('locations.columns.assignedTo', 'Assigned to')}
             value={form.assigned_user_id ?? ''}
@@ -533,7 +606,7 @@ export function StockLocationsManager({
             value={form.address_line2}
             onChange={(e) => setForm({ ...form, address_line2: e.target.value })}
           />
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <div className="flex-1">
               <Input
                 id="stock-location-city"
@@ -559,20 +632,22 @@ export function StockLocationsManager({
               />
             </div>
           </div>
-          <Checkbox
-            id="stock-location-default"
-            label={t('locations.makeDefault', 'Make this the default location')}
-            checked={form.is_default}
-            onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-          />
-          <div className="flex justify-end gap-2 pt-2">
+          {form.location_type !== 'client_site' && (
+            <Checkbox
+              id="stock-location-default"
+              label={t('locations.makeDefault', 'Make this the default location')}
+              checked={form.is_default}
+              onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
+            />
+          )}
+          <DialogFooter>
             <Button id="stock-location-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="stock-location-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : editing ? t('common.save', 'Save') : t('locations.create', 'Create')}
+              {saving ? t('common:actions.saving') : editing ? t('common:actions.saveChanges') : t('locations.create', 'Create')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -602,28 +677,20 @@ export function StockLocationsManager({
         title={stockTarget ? t('locations.stockAt', 'Stock at {{name}}', { name: stockTarget.name }) : t('locations.stockTitle', 'Stock')}
         id="location-stock-dialog"
       >
-        <div className="space-y-3 p-1" style={{ minWidth: 560 }}>
+        <div className="space-y-block" style={{ minWidth: 560 }}>
           {stockTarget && <p className="text-sm text-gray-500">{formatStockSummary(stockTarget)}</p>}
           {!stockLoading && stockRows.length > 0 && (
-            <div className="w-72">
-              <SearchInput
-                id="location-stock-search"
-                placeholder={t('locations.stockSearchPlaceholder', 'Search product or SKU')}
-                value={stockSearch}
-                onChange={(e) => setStockSearch(e.target.value)}
-                onClear={() => setStockSearch('')}
-              />
-            </div>
+            <ListFilterToolbar controller={stock} />
           )}
           {stockLoading ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
           ) : stockRows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
           ) : (
-            <DataTable id="location-stock-table" data={stockVisible} columns={stockColumns} pageSize={10} />
+            <DataTable id="location-stock-table" data={stock.rows} columns={stockColumns} {...stock.paging} />
           )}
         </div>
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

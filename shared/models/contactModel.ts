@@ -7,10 +7,19 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
-import { tenantDb } from '@alga-psa/db';
+import { auditLog, tenantDb } from '@alga-psa/db';
+// A separate import on purpose: contactModelTenantScoped.contract.test pins the line above.
+import { withSavepoint } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
+import { EmailOwnershipError, resolveContactEmailOwnership } from './contactEmailOwnership';
 import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
+import { removeAllForContact } from './contactGroupMembership';
+import {
+  captureAddressesUsedByInvoiceCopies,
+  reconcileInvoiceCopyRecipientsForContactEmails,
+  removeInvoiceCopyRecipientsForContact,
+} from '../billingClients/invoiceCopyRecipients';
 import {
   CONTACT_PHONE_CANONICAL_TYPES,
   type ContactPhoneCanonicalType,
@@ -70,20 +79,26 @@ export async function clearContactLinksBeforeDelete(
   await scoped.table('contacts')
     .where({ manager_contact_id: contactId })
     .update({ manager_contact_id: null });
-  await scoped.table('assets')
-    .where({ contact_name_id: contactId })
-    .update({ contact_name_id: null });
   // quote_decisions.contact_id is a NO ACTION composite FK on Citus; the signer name
   // and email stay on the row, so the acceptance audit trail survives the contact.
   await scoped.table('quote_decisions')
     .where({ contact_id: contactId })
     .update({ contact_id: null });
-  // FR-C5: the assignments the contact held are closed, not deleted — "who had
-  // this laptop in March" must survive the person leaving.
-  await closeOpenAssignmentsForContact(db, tenant, contactId);
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
-  // leaves its members unassigned.
+  // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // The membership key cascades only where both tables share a distribution state.
+  await removeAllForContact(db, tenant, contactId);
+  // FR-C5 / F011: the checkouts and assignments the contact held are closed
+  // through the engine (preserving asset status and clearing descendant effective
+  // contacts), not deleted — "who had this laptop in March" must survive the
+  // person leaving.
+  await closeOpenAssignmentsForContact(db, tenant, contactId);
+  // Clear any legacy drifted assets rows that still reference the deleted
+  // contact without an open checkout so the NO ACTION composite FK never blocks deletion.
+  await scoped.table('assets')
+    .where({ contact_name_id: contactId })
+    .update({ contact_name_id: null });
 }
 
 export interface DeleteContactCascadeOptions {
@@ -134,6 +149,7 @@ export async function deleteContactCascade(
   await options.deleteTags?.(trx, contactId);
 
   // Child records owned by the contact
+  await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
   await tenantScopedTable(trx, 'contact_phone_numbers', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'comments', tenant).where({ contact_id: contactId }).delete();
@@ -353,6 +369,8 @@ export type {
   UpdateContactInput,
 } from '../interfaces/contact.interfaces';
 export type { ValidationResult } from '../interfaces/validation.interfaces';
+export { EmailOwnershipError, resolveContactEmailOwnership } from './contactEmailOwnership';
+export type { ContactEmailOwner } from './contactEmailOwnership';
 
 type ContactRecord = {
   contact_name_id: string;
@@ -555,6 +573,33 @@ function contactEmailConflictMessage(error: unknown): string | null {
   return null;
 }
 
+/**
+ * Turn a unique-constraint race into the same structured error the pre-check
+ * throws. The owner is looked up now, for whichever of the candidate addresses
+ * is owned by a *different* contact, so a race cannot degrade the message.
+ * Falls back to the plain message when no owner can be found.
+ */
+async function toEmailConflictError(
+  error: unknown,
+  tenant: string,
+  candidateEmails: string[],
+  trx: Knex.Transaction,
+  excludeContactId?: string
+): Promise<Error | null> {
+  const message = contactEmailConflictMessage(error);
+  if (!message) {
+    return null;
+  }
+  for (const email of candidateEmails) {
+    if (!email) continue;
+    const owner = await resolveContactEmailOwnership(tenant, email, trx);
+    if (owner && owner.contactNameId !== excludeContactId) {
+      return new EmailOwnershipError(owner, message);
+    }
+  }
+  return new Error(message);
+}
+
 function toPreparedEmailAddressInput(row: ContactEmailRow): PreparedEmailAddressInput {
   return {
     contact_additional_email_address_id: row.contact_additional_email_address_id,
@@ -582,6 +627,50 @@ function derivePrimaryEmailType(
     return customTypeMap.get(primaryCustomTypeId) ?? null;
   }
   return primaryCanonicalType;
+}
+
+/** Who is changing a contact and through which path, for the audit trail. */
+export interface ContactUpdateOrigin {
+  actorUserId?: string;
+  source?: string;
+}
+
+/**
+ * A contact group belongs to one client, so a contact that changes client leaves all its groups. Call in
+ * the same transaction as every `contacts.client_id` write; the removal is recorded in the audit log.
+ */
+export async function clearContactGroupForClientChange(
+  trx: Knex.Transaction,
+  tenant: string,
+  change: ContactUpdateOrigin & { contactId: string; previousClientId: string | null; nextClientId: string | null }
+): Promise<Array<{ group_id: string; name: string }>> {
+  const { contactId, previousClientId, nextClientId, actorUserId, source } = change;
+  if (previousClientId === nextClientId) return [];
+
+  // Held until the client change commits, so nobody adds the contact to a group of the old client meanwhile.
+  await tenantScopedTable(trx, 'contacts', tenant)
+    .where('contact_name_id', contactId)
+    .forUpdate()
+    .first('contact_name_id');
+  const removed = await removeAllForContact(trx, tenant, contactId);
+  if (removed.length === 0) return [];
+
+  await auditLog(trx, {
+    tenant,
+    userId: actorUserId,
+    operation: 'contact_group_removed_on_client_change',
+    tableName: 'contacts',
+    recordId: contactId,
+    changedData: { contact_group_ids: { from: removed.map((group) => group.group_id), to: [] } },
+    details: {
+      group_names: removed.map((group) => group.name),
+      previous_client_id: previousClientId,
+      new_client_id: nextClientId,
+      source: source ?? null,
+    },
+  });
+
+  return removed;
 }
 
 // =============================================================================
@@ -945,12 +1034,9 @@ export class ContactModel {
         throw new Error('VALIDATION_ERROR: Please enter a valid email address');
       }
 
-      const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
-        .where('email', normalizedEmail)
-        .first();
-
-      if (existingContact) {
-        throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      const emailOwner = await resolveContactEmailOwnership(tenant, normalizedEmail, trx);
+      if (emailOwner) {
+        throw new EmailOwnershipError(emailOwner);
       }
     }
 
@@ -997,22 +1083,27 @@ export class ContactModel {
     };
 
     try {
-      await tenantScopedTable(trx, 'contacts', tenant).insert(insertData);
-      await this.replacePhoneNumbers(contactId, tenant, validatedInput.phone_numbers, trx, now);
-      await this.replaceAdditionalEmailAddresses(contactId, tenant, validatedInput.additional_email_addresses, trx, now);
+      // The insert runs in a savepoint: a unique-constraint race aborts the
+      // enclosing Postgres transaction, and the owner lookup below needs it usable.
+      const hydratedContact = await withSavepoint(trx, async (sp) => {
+        await tenantScopedTable(sp, 'contacts', tenant).insert(insertData);
+        await this.replacePhoneNumbers(contactId, tenant, validatedInput.phone_numbers, sp, now);
+        await this.replaceAdditionalEmailAddresses(contactId, tenant, validatedInput.additional_email_addresses, sp, now);
 
-      const hydratedContact = await this.getContactById(contactId, tenant, trx);
-      if (!hydratedContact) {
-        throw new Error('SYSTEM_ERROR: Failed to load contact after creation');
-      }
+        const loaded = await this.getContactById(contactId, tenant, sp);
+        if (!loaded) {
+          throw new Error('SYSTEM_ERROR: Failed to load contact after creation');
+        }
+        return loaded;
+      });
 
       return hydratedContact;
     } catch (err) {
       console.error('Error creating contact:', err);
 
-      const emailConflict = contactEmailConflictMessage(err);
+      const emailConflict = await toEmailConflictError(err, tenant, [normalizedEmail ?? '', ...((validatedInput.additional_email_addresses ?? []) as unknown as PreparedEmailAddressInput[]).map((row) => row.normalized_email_address)], trx);
       if (emailConflict) {
-        throw new Error(emailConflict);
+        throw emailConflict;
       }
 
       if (err instanceof Error) {
@@ -1054,7 +1145,8 @@ export class ContactModel {
     contactId: string,
     input: UpdateContactInput,
     tenant: string,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    origin: ContactUpdateOrigin = {}
   ): Promise<IContact> {
     const validation = this.validateUpdateContactInput(input);
     if (!validation.valid) {
@@ -1137,9 +1229,12 @@ export class ContactModel {
           }
         }
       }
-      const emailExists = await this.checkEmailExists(normalizedEmail, tenant, trx, contactId);
-      if (emailExists) {
-        throw new Error(`EMAIL_EXISTS: A contact with email ${normalizedEmail} already exists`);
+      const emailOwner = await resolveContactEmailOwnership(tenant, normalizedEmail, trx);
+      if (emailOwner && emailOwner.contactNameId !== contactId) {
+        throw new EmailOwnershipError(
+          emailOwner,
+          `EMAIL_EXISTS: A contact with email ${normalizedEmail} already exists`
+        );
       }
       updateData.email = normalizedEmail;
       if (promotedEmailRow) {
@@ -1204,6 +1299,14 @@ export class ContactModel {
       // Moving to another client drops the old manager: a manager never crosses clients.
       (updateData as { manager_contact_id?: string | null }).manager_contact_id = null;
     }
+    const removedGroups = updateData.client_id === undefined
+      ? []
+      : await clearContactGroupForClientChange(trx, tenant, {
+          ...origin,
+          contactId,
+          previousClientId: existingContact.client_id ?? null,
+          nextClientId: updateData.client_id || null,
+        });
     let removedLocationCount = 0;
     if (clientChanged) {
       // ...and detaches everyone who reported to this contact in the old client.
@@ -1217,6 +1320,9 @@ export class ContactModel {
       removedLocationCount = await tenantScopedTable(trx, 'contact_locations', tenant)
         .where('contact_name_id', contactId)
         .delete();
+
+      // A copy of one client's invoices must not follow the contact to another client.
+      await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
     }
 
     const now = new Date().toISOString();
@@ -1253,6 +1359,12 @@ export class ContactModel {
       }
     }
 
+    // Rewriting the additional addresses replaces every row, so the ones invoice copies point at
+    // are read before and matched up again after.
+    const addressesUsedByInvoiceCopies = updateData.additional_email_addresses !== undefined
+      ? await captureAddressesUsedByInvoiceCopies(trx, tenant, contactId)
+      : null;
+
     if (shouldClearAdditionalEmailAddressesBeforePrimarySwap) {
       // Whenever the primary email changes (promotion or replacement) and the rows are being
       // rewritten anyway, clear the stored additional rows before updating contacts.email so
@@ -1264,20 +1376,39 @@ export class ContactModel {
     }
 
     try {
-      await tenantScopedTable(trx, 'contacts', tenant)
-        .where('contact_name_id', contactId)
-        .update(dbData);
+      // Savepoint so a unique-constraint race leaves the transaction usable for the owner lookup.
+      await withSavepoint(trx, async (sp) => {
+        await tenantScopedTable(sp, 'contacts', tenant)
+          .where('contact_name_id', contactId)
+          .update(dbData);
 
-      if (updateData.phone_numbers !== undefined) {
-        await this.replacePhoneNumbers(contactId, tenant, updateData.phone_numbers, trx, now);
-      }
-      if (updateData.additional_email_addresses !== undefined) {
-        await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, trx, now);
-      }
+        if (updateData.phone_numbers !== undefined) {
+          await this.replacePhoneNumbers(contactId, tenant, updateData.phone_numbers, sp, now);
+        }
+        if (updateData.additional_email_addresses !== undefined) {
+          const savedAddresses = await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, sp, now);
+          if (addressesUsedByInvoiceCopies) {
+            await reconcileInvoiceCopyRecipientsForContactEmails(sp, tenant, contactId, {
+              previousRows: addressesUsedByInvoiceCopies,
+              nextRows: savedAddresses,
+              nextPrimaryEmail: updateData.email ?? existingContact.email,
+            });
+          }
+        }
+      });
     } catch (err) {
-      const emailConflict = contactEmailConflictMessage(err);
+      const emailConflict = await toEmailConflictError(
+        err,
+        tenant,
+        [
+          updateData.email ?? '',
+          ...(updateData.additional_email_addresses ?? []).map((row) => row.normalized_email_address),
+        ],
+        trx,
+        contactId
+      );
       if (emailConflict) {
-        throw new Error(emailConflict);
+        throw emailConflict;
       }
       throw err;
     }
@@ -1287,7 +1418,7 @@ export class ContactModel {
       throw new Error('SYSTEM_ERROR: Failed to load contact after update');
     }
 
-    return { ...hydratedContact, removedLocationCount };
+    return { ...hydratedContact, removedLocationCount, removedGroups } as IContact;
   }
 
   static async replacePhoneNumbers(

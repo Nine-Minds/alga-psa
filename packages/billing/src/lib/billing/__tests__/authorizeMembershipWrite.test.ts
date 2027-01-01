@@ -9,6 +9,7 @@ const calls: Call[] = [];
 let rows: Record<string, unknown> = {};
 const hasPermission = vi.fn();
 
+vi.mock('../billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_conn: unknown, tenant: string) => ({
     table: (table: string) => {
@@ -91,7 +92,7 @@ describe('authorizeMembershipWrite', () => {
   it('locks the line row FOR UPDATE and scopes every read to the tenant', async () => {
     rows = { ...live, contract_line_services: { service_id: SERVICE }, contract_line_service_configuration: { config_id: 'c1' } };
     allow('update');
-    await authorizeMembershipWrite(trx, 'tenant-9', user, LINE, SERVICE);
+    await authorizeMembershipWrite(trx, 'tenant-9', user, LINE, SERVICE, 'live');
     expect(calls.every((c) => c.tenant === 'tenant-9')).toBe(true);
     expect(calls[0]).toMatchObject({ table: 'contract_lines', forUpdate: true, where: { contract_line_id: LINE } });
     expect(calls.filter((c) => c.forUpdate)).toHaveLength(1);

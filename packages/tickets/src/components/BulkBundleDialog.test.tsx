@@ -12,10 +12,11 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(),
   closedContext: vi.fn(),
   bundle: vi.fn(),
-  translate: (key: string, fallback?: string | Record<string, unknown>) => {
-    const template = typeof fallback === 'string' ? fallback : fallback?.defaultValue;
+  translate: (key: string, fallback?: string | Record<string, unknown>, options?: Record<string, unknown>) => {
+    const template = typeof fallback === 'string' ? fallback
+      : fallback?.[fallback.count === 1 ? 'defaultValue_one' : 'defaultValue_other'] ?? fallback?.defaultValue;
     if (typeof template !== 'string') return key;
-    const values = typeof fallback === 'string' ? undefined : fallback;
+    const values = typeof fallback === 'string' ? options : fallback;
     return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(values?.[name] ?? `{{${name}}}`));
   },
 }));
@@ -66,6 +67,25 @@ vi.mock('@alga-psa/ui/components/AsyncSearchableSelect', async () => {
   return {
     default: AsyncSearchableSelectMock,
   };
+});
+
+vi.mock('@alga-psa/ui/components/CustomSelect', async () => {
+  const React = await import('react');
+  function CustomSelectMock({ id, value, options, onValueChange, disabled }: {
+    id: string;
+    value: string;
+    options: Array<{ value: string; label: string }>;
+    onValueChange: (value: string) => void;
+    disabled?: boolean;
+  }) {
+    return React.createElement('select', {
+      id,
+      value,
+      disabled,
+      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onValueChange(event.target.value),
+    }, options.map(option => React.createElement('option', { key: option.value, value: option.value, label: option.label })));
+  }
+  return { default: CustomSelectMock };
 });
 
 if (!('ResizeObserver' in globalThis)) {
@@ -175,13 +195,13 @@ describe('BulkBundleDialog', () => {
   it('reports the count of selected tickets that could not be resolved', async () => {
     mocks.loadByIds.mockResolvedValue({ tickets: [] });
     renderDialog({ initialTicketIds: ['one', 'missing'], knownRows: [[ticket('one')]] });
-    expect(await screen.findByText('Could not load 1 selected ticket(s).')).toBeTruthy();
+    expect(await screen.findByText('Could not load 1 selected ticket.')).toBeTruthy();
   });
 
   it('adds a search result and submits the selected master and children', async () => {
     const { onBundled } = renderDialog();
     mocks.fetch.mockResolvedValue({ tickets: [ticket('two')], totalCount: 1 });
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
     await openSearch();
     expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({
       searchQuery: 'TWO',
@@ -191,9 +211,9 @@ describe('BulkBundleDialog', () => {
     }), 1, 10);
     await chooseSearchResult(/TWO – Ticket two/);
     await waitFor(() => expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Bundle Tickets' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
     await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({
       masterTicketId: 'one',
       childTicketIds: ['two'],
@@ -221,7 +241,7 @@ describe('BulkBundleDialog', () => {
     expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('adds a bundle master result and locks it as the master', async () => {
+  it('adds a bundle master result and defaults the enabled master dropdown to it', async () => {
     mocks.fetch.mockResolvedValue({ tickets: [ticket('two', 'client-a', { bundle_child_count: 2 })], totalCount: 1 });
     mocks.status.mockImplementation(async ({ ticketIds }: { ticketIds: string[] }) => ({
       masterTicketIds: ticketIds.includes('two') ? ['two'] : [],
@@ -232,9 +252,118 @@ describe('BulkBundleDialog', () => {
     expect(masterOption).toHaveAttribute('aria-disabled', 'false');
     await chooseSearchResult(/TWO – Ticket two/);
     await waitFor(() => expect(mocks.status).toHaveBeenLastCalledWith({ ticketIds: ['one', 'two'] }));
-    await waitFor(() => expect(document.getElementById('bundle-test-bundle-master-select')).toBeDisabled());
-    expect(document.getElementById('bundle-test-bundle-master-select')).toBeDisabled();
+    const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('two'));
+    expect(select).not.toBeDisabled();
+    expect(Array.from(select.options).map(option => option.label)).toContain('TWO (existing master)');
     expect(screen.getByText('Master')).toBeTruthy();
+  });
+
+  describe('changing the master of an existing bundle', () => {
+    const existingMaster = (ids: string[]) => mocks.status.mockImplementation(async ({ ticketIds }: { ticketIds: string[] }) => ({
+      masterTicketIds: ticketIds.filter(ticketId => ids.includes(ticketId)),
+    }));
+
+    it('T004: enables the dropdown on the existing master, shows the change notice, and submits the chosen master', async () => {
+      existingMaster(['one']);
+      renderDialog({ initialTicketIds: ['one', 'two', 'three'], knownRows: [[ticket('one'), ticket('two'), ticket('three')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      await waitFor(() => expect(select).not.toBeDisabled());
+      expect(await screen.findByText(/Choosing another ticket as the master makes that ticket the master, moves the bundle's settings \(mode, reopen on child reply\) to it, and makes the current master a child/)).toBeTruthy();
+      expect(screen.queryByText(/will become the master of the bundle/)).toBeNull();
+
+      fireEvent.change(select, { target: { value: 'three' } });
+      expect(await screen.findByText('THREE will become the master of the bundle and ONE will become a child. The bundle\'s settings move to THREE.')).toBeTruthy();
+      expect(getElement('bundle-test-bundle-sync-updates')).toBeDisabled();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
+      await waitFor(() => expect(mocks.bundle).toHaveBeenCalledTimes(1));
+      const submitted = mocks.bundle.mock.calls[0][0];
+      expect(submitted.masterTicketId).toBe('three');
+      expect([...submitted.childTicketIds].sort()).toEqual(['one', 'two']);
+    });
+
+    it('leaving the dropdown on the existing master submits it as the master', async () => {
+      existingMaster(['one']);
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
+      await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({ masterTicketId: 'one', childTicketIds: ['two'] })));
+    });
+
+    it('asks the closed-master question about the chosen master and blocks a closed/open mismatch', async () => {
+      existingMaster(['one']);
+      mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
+        isClosed: masterTicketId === 'two',
+        allowedChoices: masterTicketId === 'two' ? ['keep_closed'] : [],
+        hasResolutionComment: false,
+        masterStatusName: masterTicketId === 'two' ? 'Closed' : 'Open',
+      }));
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      expect(screen.queryByText("This bundle's master is closed")).toBeNull();
+      fireEvent.change(select, { target: { value: 'two' } });
+      expect(await screen.findByText(/must both be open or both be closed/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
+    });
+
+    it('offers the chosen master\'s closed-master choices, not the existing master\'s', async () => {
+      // Existing master 'one' is on a board that forbids open children under a closed master. The
+      // server applies the chosen master's policy, so keep_closed (allowed for 'two') is offered.
+      existingMaster(['one']);
+      mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
+        isClosed: true,
+        allowedChoices: masterTicketId === 'one'
+          ? ['apply_resolution', 'reopen_master']
+          : ['keep_closed', 'apply_resolution', 'reopen_master'],
+        hasResolutionComment: false,
+        masterStatusName: 'Closed',
+      }));
+      mocks.bundle.mockResolvedValue({ masterTicketId: 'two', childTicketIds: ['one'] });
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      fireEvent.change(select, { target: { value: 'two' } });
+
+      // keep_closed is offered for the chosen master although the existing master's board forbids it.
+      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-keep_closed')).toBeTruthy());
+      fireEvent.click(getElement('bundle-test-bundle-closed-master-keep_closed'));
+      expect(getElement('bundle-test-bundle-closed-master-keep_closed')).toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
+      await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({
+        masterTicketId: 'two',
+        onClosedMaster: 'keep_closed',
+      })));
+    });
+
+    it('names the chosen master\'s closed status for apply_resolution, not the existing master\'s', async () => {
+      existingMaster(['one']);
+      mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
+        isClosed: true,
+        allowedChoices: ['apply_resolution', 'reopen_master'],
+        hasResolutionComment: false,
+        masterStatusName: masterTicketId === 'one' ? 'Existing Closed' : 'Chosen Closed',
+      }));
+      mocks.bundle.mockResolvedValue({ masterTicketId: 'two', childTicketIds: ['one'] });
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      fireEvent.change(select, { target: { value: 'two' } });
+
+      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-apply_resolution')).toBeChecked());
+      expect(screen.getAllByText(/Chosen Closed/).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/Existing Closed/)).toBeNull();
+    });
+
+    it('keeps the dropdown disabled with two existing masters', async () => {
+      existingMaster(['one', 'two']);
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      expect(await screen.findByText(/Multiple selected tickets are already bundle masters/)).toBeTruthy();
+      expect(getElement('bundle-test-bundle-master-select')).toBeDisabled();
+    });
   });
 
   it('shows closed status for a selectable closed result', async () => {
@@ -264,7 +393,7 @@ describe('BulkBundleDialog', () => {
     mocks.status.mockResolvedValue({ masterTicketIds: ['one', 'two'] });
     renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
     expect(await screen.findByText(/Multiple selected tickets are already bundle masters/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
   });
 
   it('clears the multiple-masters error once only one existing master remains', async () => {
@@ -274,9 +403,9 @@ describe('BulkBundleDialog', () => {
     renderDialog({ initialTicketIds: ['one', 'two', 'three'], knownRows: [[ticket('one'), ticket('two'), ticket('three')]] });
     expect(await screen.findByText(/Multiple selected tickets are already bundle masters/)).toBeTruthy();
     fireEvent.click(getElement('bundle-test-bundle-member-remove-two'));
-    expect(await screen.findByText(/It will be used as the master/)).toBeTruthy();
+    expect(await screen.findByText(/Choosing another ticket as the master/)).toBeTruthy();
     expect(screen.queryByText(/Multiple selected tickets are already bundle masters/)).toBeNull();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
   });
 
   it('removes a member and reassigns master to the first remaining member', async () => {
@@ -288,21 +417,21 @@ describe('BulkBundleDialog', () => {
     expect(within(members).getByText('TWO').closest('li')).toHaveTextContent('Master');
   });
 
-  it('clears an existing-master lock when that member is removed', async () => {
+  it('clears the existing-master notice when that member is removed', async () => {
     mocks.status.mockImplementation(async ({ ticketIds }: { ticketIds: string[] }) => ({
       masterTicketIds: ticketIds.includes('one') ? ['one'] : [],
     }));
     renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
-    await waitFor(() => expect(document.getElementById('bundle-test-bundle-master-select')).toBeDisabled());
+    expect(await screen.findByText(/Choosing another ticket as the master/)).toBeTruthy();
     fireEvent.click(getElement('bundle-test-bundle-member-remove-one'));
-    await waitFor(() => expect(document.getElementById('bundle-test-bundle-master-select')).not.toBeDisabled());
+    await waitFor(() => expect(screen.queryByText(/Choosing another ticket as the master/)).toBeNull());
     expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('requires two members before enabling confirm', async () => {
     renderDialog();
     await waitFor(() => expect(mocks.status).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
     expect(screen.getByText('Add at least one more ticket to bundle.')).toBeTruthy();
   });
 
@@ -311,8 +440,8 @@ describe('BulkBundleDialog', () => {
     renderDialog();
     await openSearch();
     await chooseSearchResult(/TWO – Ticket two/);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Bundle Tickets' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
     expect((await screen.findAllByText('This bundle includes tickets from multiple clients. Confirm that you want to proceed.')).length).toBeGreaterThan(0);
     expect(mocks.bundle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Proceed' }));
@@ -323,7 +452,7 @@ describe('BulkBundleDialog', () => {
     mocks.loadByIds.mockResolvedValue({ tickets: [ticket('off-page', 'client-b')] });
     renderDialog({ initialTicketIds: ['one', 'off-page'], knownRows: [[ticket('one')]] });
     await screen.findByText('OFF-PAGE');
-    const confirmButton = screen.getByRole('button', { name: 'Bundle Tickets' });
+    const confirmButton = screen.getByRole('button', { name: 'Bundle tickets' });
     await waitFor(() => expect(confirmButton).toBeEnabled());
     fireEvent.click(confirmButton);
     expect((await screen.findAllByText('This bundle includes tickets from multiple clients. Confirm that you want to proceed.')).length).toBeGreaterThan(0);

@@ -31,6 +31,7 @@ const UPDATE_ACTIONS = [
   'unmarkAssetAuditItem',
   'completeAssetAudit',
   'cancelAssetAudit',
+  'setAssetAuditPortalShared',
 ];
 
 describe('asset audit action contracts', () => {
@@ -87,6 +88,41 @@ describe('asset audit action contracts', () => {
   it('exposes the asset:read probe the client Audits tab gates on', () => {
     expect(source).toContain('export const hasAssetAuditReadAccess = withAuth(');
     expect(source).toContain("hasPermission(user, 'asset', 'read')");
+  });
+
+  // A client-restricted internal user may read assets, but only their own
+  // clients'. The list and the detail had no such limit before portal sharing
+  // made it urgent: sharing an audit publishes it to a client's contacts.
+  it('narrows every audit read to the caller\'s own clients', () => {
+    expect(source).toContain("from '../lib/audits/clientScope'");
+    expect(source).toContain('resolveAssetAuditClientScope(knex, tenant, user as never)');
+    // The list narrows in SQL, on both the rows and the count.
+    expect(actionBody('listAssetAudits')).toContain('scope.narrowAudits(query, clientColumn)');
+    // The detail refuses another client's run as not-found, not as a denial.
+    const detail = actionBody('getAssetAudit');
+    expect(detail).toContain('scope.permitsClient(audit.client_id)');
+    expect(detail).toContain("new AssetAuditError('not_found'");
+  });
+
+  it('gates portal sharing on asset:update AND the caller\'s client scope', () => {
+    const body = actionBody('setAssetAuditPortalShared');
+    expect(body).toContain("denyUnless(user, 'update')");
+    expect(body).toContain('setAssetAuditPortalSharedSchema.parse({ audit_id: auditId, shared })');
+    // Out-of-scope share and un-share are both refused, before the write.
+    const scopeCheck = body.indexOf('scope.permitsClient(audit.client_id)');
+    const write = body.indexOf('setPortalShared(');
+    expect(scopeCheck).toBeGreaterThan(-1);
+    expect(write).toBeGreaterThan(scopeCheck);
+  });
+
+  it('leaves "only a completed audit may be shared" to the service', () => {
+    const service = readFileSync(path.resolve(__dirname, '../lib/audits/service.ts'), 'utf8');
+    expect(service).toContain('async setPortalShared(');
+    expect(service).toContain("if (audit.status !== 'completed')");
+    expect(service).toContain("new AssetAuditError('conflict'");
+    // Share stamps both columns; un-share nulls both.
+    expect(service).toContain('portal_shared_at: shared ? nowIso : null');
+    expect(service).toContain('portal_shared_by: shared ? context.userId : null');
   });
 
   it('reaches the lifecycle through the package service, not the server adapter', () => {

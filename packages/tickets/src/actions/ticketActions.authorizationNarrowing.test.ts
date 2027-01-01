@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import knex from 'knex';
 
 // Static import keeps the (expensive) ticketActions module evaluation in the
 // collection phase instead of counting against the 5s timeout of whichever
@@ -165,21 +166,28 @@ function makeTicket(overrides: Record<string, unknown> = {}) {
 function buildTrx(params: {
   listTickets: Record<string, unknown>[];
   detailTicketsById: Record<string, Record<string, unknown>>;
+  originQuery?: any;
+  searchQueries?: any[];
 }) {
   const trx = ((table: string) => {
+    if (table === 'external_entity_links as origin') return params.originQuery;
     if (table === 'tickets as t') {
       const whereClauses: Array<Record<string, unknown>> = [];
       const queryBuilder: any = {
         select: vi.fn().mockReturnThis(),
         leftJoin: vi.fn().mockReturnThis(),
         where: vi.fn((...args: any[]) => {
-          if (args.length > 0 && args[0] && typeof args[0] === 'object') {
+          if (typeof args[0] === 'function') {
+            args[0].call(queryBuilder);
+          } else if (args.length > 0 && args[0] && typeof args[0] === 'object') {
             whereClauses.push(args[0]);
           } else if (args.length >= 2 && typeof args[0] === 'string') {
             whereClauses.push({ [args[0]]: args[1] });
           }
           return queryBuilder;
         }),
+        orWhere: vi.fn().mockReturnThis(),
+        orWhereExists: vi.fn((query: any) => { params.searchQueries?.push(query); return queryBuilder; }),
         andWhere: vi.fn().mockReturnThis(),
         whereIn: vi.fn().mockReturnThis(),
         whereNull: vi.fn().mockReturnThis(),
@@ -295,10 +303,40 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-allow'],
     });
   });
+
+  it('searches public source numbers through a correlated tenant-scoped origin subquery', async () => {
+    const sqlDb = knex({ client: 'pg' });
+    const searchQueries: any[] = [];
+    const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries,
+      originQuery: sqlDb('external_entity_links as origin').where('origin.tenant', 'tenant-1'),
+    });
+    withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+    try {
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toHaveLength(1);
+      const { sql, bindings } = searchQueries[0].toSQL();
+      expect(sql).toContain('origin.tenant = t.tenant');
+      expect(sql).toContain('origin.entity_id = t.ticket_id');
+      expect(sql).toContain('"origin"."portal_visible" = ?');
+      expect(sql).toContain('"origin"."external_id" ilike ?');
+      expect(bindings).toEqual(['tenant-1', 'ticket', 'origin', true, '%OLD-10421%']);
+    } finally { await sqlDb.destroy(); }
+  });
+
+  it.each(['external_links.external_id', 'external_entity_links', 'ticket_number'])(
+    'never searches origin IDs hidden by %s', async (field) => {
+      currentBundleRules = [{ resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: [field] }];
+      const searchQueries: any[] = [];
+      const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toEqual([]);
+    },
+  );
 
   it('preserves client board narrowing semantics on list/detail ticket reads', async () => {
     currentUser = {
@@ -514,7 +552,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
   });
   it.each([false, true])('uses the real kernel for contact narrowing on list/detail (admin=%s)', async (admin) => {
     currentUser = { user_id: 'client-user-1', user_type: 'client', tenant: 'tenant-1', clientId: 'client-1', contact_id: 'contact-1', roles: [] };
-    getClientContactVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-allow'] });
+    getClientContactVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-allow'] });
     const own = makeTicket({ ticket_id: 'own', board_id: 'board-allow', client_id: 'client-1', contact_name_id: 'contact-1' });
     const sibling = makeTicket({ ticket_id: 'sibling', board_id: 'board-allow', client_id: 'client-1', contact_name_id: 'contact-2' });
     const unassigned = makeTicket({ ticket_id: 'null', board_id: 'board-allow', client_id: 'client-1', contact_name_id: null });
@@ -532,7 +570,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'g',
+      visibilityGroupIds: ['g'],
       visibleBoardIds: ['board-allow'],
       grantedTicketProfileIds: ['profile-north'],
       defaultBillingProfileId: 'profile-default',

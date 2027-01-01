@@ -4,20 +4,34 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { ASSET_OWNERSHIPS, IProductInventorySettings, KitPricingMode, type AssetOwnership } from '@alga-psa/types';
+import {
+  ASSET_OWNERSHIPS,
+  IProductInventorySettings,
+  KitPricingMode,
+  PRODUCT_ASSET_ROLES,
+  type AssetOwnership,
+  type ProductAssetRole,
+} from '@alga-psa/types';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { resolveTenantCurrency } from '../lib';
+import { enableInventoryInTransaction } from '../lib/productInventorySettings';
 import { normalizeAssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 /** Null/undefined clears the default; anything else must be a known AssetOwnership. */
 function assertAssetOwnership(value: unknown): asserts value is AssetOwnership | null | undefined {
   if (value != null && !(ASSET_OWNERSHIPS as readonly string[]).includes(value as string)) {
     throw new Error(`Invalid default_asset_ownership: ${String(value)}`);
+  }
+}
+
+/** Undefined leaves asset_role unchanged/defaulted; anything else must be a known ProductAssetRole. */
+function assertProductAssetRole(value: unknown): asserts value is ProductAssetRole | undefined {
+  if (value !== undefined && !(PRODUCT_ASSET_ROLES as readonly string[]).includes(value as string)) {
+    throw new Error(`Invalid asset_role: ${String(value)}`);
   }
 }
 
@@ -50,6 +64,9 @@ function productInventorySettingsActionErrorFrom(error: unknown): ProductInvento
         if (error.message.startsWith('Invalid default_asset_ownership:')) {
           return actionError('Choose a valid default asset ownership.', 'features/inventory:errors.productSettings.invalidDefaultAssetOwnership');
         }
+        if (error.message.startsWith('Invalid asset_role:')) {
+          return actionError('Choose a valid asset role.', 'features/inventory:errors.productSettings.invalidAssetRole');
+        }
         if (error.message.startsWith('Invalid kit_pricing_mode:')) {
           return actionError('Choose a valid kit pricing mode.', 'features/inventory:errors.productSettings.invalidKitPricingMode');
         }
@@ -80,16 +97,6 @@ async function withProductInventorySettingsActionErrors<T>(
 }
 
 /** Assert the service row exists and is a product; return its cost_currency. */
-async function assertProduct(trx: Knex.Transaction, tenant: string, serviceId: string): Promise<{ cost_currency: string | null }> {
-  const svc = await trx('service_catalog')
-    .where({ tenant, service_id: serviceId })
-    .select('item_kind', 'cost_currency')
-    .first();
-  if (!svc) throw new Error('Service not found');
-  if (svc.item_kind !== 'product') throw new Error('Inventory can only be enabled on products (item_kind=product)');
-  return { cost_currency: svc.cost_currency ?? null };
-}
-
 export const getProductInventorySettings = withAuth(
   async (user, { tenant }, serviceId: string): Promise<IProductInventorySettings | null | ProductInventorySettingsActionError> => {
     return withProductInventorySettingsActionErrors(async () => {
@@ -178,46 +185,17 @@ export const enableInventory = withAuth(
       reorder_quantity?: number | null;
       default_location_id?: string | null;
       default_asset_ownership?: AssetOwnership | null;
+      asset_role?: ProductAssetRole;
+      requestable?: boolean;
     },
   ): Promise<IProductInventorySettings | ProductInventorySettingsActionError> => {
     return withProductInventorySettingsActionErrors(async () => {
       await requireInvPerm(user, 'create');
       assertAssetOwnership(input?.default_asset_ownership);
+      assertProductAssetRole(input?.asset_role);
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
-        const { cost_currency } = await assertProduct(trx, tenant, serviceId);
-        const defaultCurrency = await resolveTenantCurrency(trx, tenant);
-
-        // Default preferred vendor from the legacy freeform service_catalog.vendor, if it maps to a vendor.
-        const svc = await trx('service_catalog').where({ tenant, service_id: serviceId }).select('vendor').first();
-        let preferredVendorId: string | null = null;
-        if (svc?.vendor && String(svc.vendor).trim()) {
-          const vendor = await trx('vendors')
-            .where({ tenant })
-            .whereRaw('LOWER(vendor_name) = LOWER(?)', [String(svc.vendor).trim()])
-            .first();
-          preferredVendorId = vendor?.vendor_id ?? null;
-        }
-
-        const [row] = await trx('product_inventory_settings')
-          .insert({
-            tenant,
-            service_id: serviceId,
-            track_stock: true,
-            is_serialized: input?.is_serialized ?? false,
-            is_kit: input?.is_kit ?? false,
-            creates_asset_on_delivery: input?.creates_asset_on_delivery ?? false,
-            reorder_point: input?.reorder_point ?? null,
-            reorder_quantity: input?.reorder_quantity ?? null,
-            cost_currency: cost_currency ?? defaultCurrency,
-            default_location_id: input?.default_location_id ?? null,
-            default_asset_ownership: input?.default_asset_ownership ?? null,
-            preferred_vendor_id: preferredVendorId,
-          })
-          .onConflict(['tenant', 'service_id'])
-          .merge({ track_stock: true })
-          .returning('*');
-        return row as IProductInventorySettings;
+        return enableInventoryInTransaction(trx, tenant, serviceId, input);
       });
     });
   },
@@ -242,6 +220,8 @@ export const updateInventorySettings = withAuth(
         | 'default_asset_type'
         | 'default_asset_metadata'
         | 'default_asset_ownership'
+        | 'asset_role'
+        | 'requestable'
       >
     >,
   ): Promise<IProductInventorySettings | ProductInventorySettingsActionError> => {
@@ -251,6 +231,9 @@ export const updateInventorySettings = withAuth(
         throw new Error(`Invalid kit_pricing_mode: ${patch.kit_pricing_mode}`);
       }
       assertAssetOwnership(patch.default_asset_ownership);
+      if ('asset_role' in patch) {
+        assertProductAssetRole(patch.asset_role);
+      }
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
         const update: Record<string, unknown> = { updated_at: trx.fn.now() };
@@ -277,9 +260,12 @@ export const updateInventorySettings = withAuth(
           'kit_fixed_price',
           'default_asset_type',
           'default_asset_ownership',
+          'asset_role',
+          'requestable',
         ] as const) {
           if (k in patch) {
-            update[k] = patch[k];
+            // requestable is NOT NULL; anything but an explicit true stores false.
+            update[k] = k === 'requestable' ? patch[k] === true : patch[k];
           }
         }
         const [row] = await scoped.table('product_inventory_settings').where({ service_id: serviceId }).update(update).returning('*');

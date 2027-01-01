@@ -1,0 +1,121 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: matching gives every customer exactly one outcome across linked, one match, several clients, several customers for one profile, and no match, with the correct reason for each",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: set rules flag the same profile, same customer and same new name chosen twice, and clear when one row is set to Don't import",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F013",
+      "F016"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Component: changing a target and setting the only row to Don't import and back calls no server action and leaves other controls enabled",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Component: three customers matching one client are assigned to three profiles, one of them new, and submitted with those targets",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F007",
+      "F008",
+      "F009",
+      "F010"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Component: one customer read fails; its row shows Retry, the others stay editable and importable, and progress is shown",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F018",
+      "F021"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Component: a pasted file with one good and one unresolved line fills one target and leaves the other correctable with its original text",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F022"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: a new client row creates the client with its defaults and billing email, stamps Stripe, writes mapping and payment methods, and getOrCreateCustomer then returns the imported customer",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F023",
+      "F025"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: two rows share one new client on separate profiles, and a third adds a profile to an existing client",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F010",
+      "F013",
+      "F025"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration: the Stripe stamp fails after the client is created; the result names the client, and a second review and import creates no duplicates",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F027"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: one row changes between review and execute; it is reported as changed and the others import",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB integration: creating is refused without client:create, and a client or profile id from another tenant is refused with nothing written",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Manual, Stripe emulator: with several hundred customers with payment history, reproduce the current gray state, then confirm choices respond at once, statuses filter correctly and an existing client name offers linking",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F012",
+      "F014",
+      "F017",
+      "F019",
+      "F020"
+    ]
+  }
+]

@@ -9,6 +9,7 @@ import { getProjects, getProjectDetails } from '../actions/projectActions';
 import { mapTicketToTaskFields, TaskPrefillFields } from '../lib/taskTicketMapping';
 import { useDrawer } from '@alga-psa/ui';
 import TaskQuickAdd from './TaskQuickAdd';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { useTicketIntegration, TicketIntegrationProvider } from '../context/TicketIntegrationContext';
 import {
   getErrorMessage,
@@ -56,6 +57,7 @@ export default function ConvertAdHocToProjectTaskDialog({
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
   const { openDrawer, closeDrawer } = useDrawer();
   const ticketIntegration = useTicketIntegration();
+  const projectSource = useProjectDataSource();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -148,24 +150,26 @@ export default function ConvertAdHocToProjectTaskDialog({
     onClose();
     openDrawer(
       <TicketIntegrationProvider value={ticketIntegration}>
-        <TaskQuickAdd
-          inDrawer
-          phase={selectedPhase}
-          onClose={closeDrawer}
-          onTaskAdded={(task) => {
-            if (task) {
-              void onConverted();
-            }
-            closeDrawer();
-          }}
-          onTaskUpdated={async () => undefined}
-          projectStatuses={statuses}
-          defaultStatus={defaultStatus}
-          onCancel={() => undefined}
-          users={users}
-          projectTreeData={undefined}
-          prefillData={prefillData}
-        />
+        <ProjectDataSourceProvider dataSource={projectSource}>
+          <TaskQuickAdd
+            inDrawer
+            phase={selectedPhase}
+            onClose={closeDrawer}
+            onTaskAdded={(task) => {
+              if (task) {
+                void onConverted();
+              }
+              closeDrawer();
+            }}
+            onTaskUpdated={async () => undefined}
+            projectStatuses={statuses}
+            defaultStatus={defaultStatus}
+            onCancel={() => undefined}
+            users={users}
+            projectTreeData={undefined}
+            prefillData={prefillData}
+          />
+        </ProjectDataSourceProvider>
       </TicketIntegrationProvider>
     );
   };
@@ -174,10 +178,10 @@ export default function ConvertAdHocToProjectTaskDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('dialogs.convertAdHocToTask.title', 'Convert to Project Task')}
+      title={t('dialogs.convertAdHocToTask.title', 'Convert to project task')}
       className="max-w-lg"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id="convert-adhoc-task-cancel" variant="ghost" onClick={onClose}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -191,9 +195,9 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-field">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.projectLabel', 'Project')}
           </label>
           <SearchableSelect
@@ -211,7 +215,7 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')}
           </label>
           <SearchableSelect
@@ -226,7 +230,7 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.statusLabel', 'Status')}
           </label>
           <SearchableSelect

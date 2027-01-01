@@ -66,6 +66,10 @@
       "import": "./src/lib/getCurrentUser.ts",
       "types": "./src/lib/getCurrentUser.ts"
     },
+    "./lib/authRenderScope": {
+      "import": "./src/lib/authRenderScope.ts",
+      "types": "./src/lib/authRenderScope.ts"
+    },
     "./client": {
       "import": "./src/client.ts",
       "types": "./src/client.ts"
@@ -82,6 +86,10 @@
       "import": "./src/types/next-auth.ts",
       "types": "./src/types/next-auth.ts"
     },
+    "./lib/portalDomainTenant": {
+      "import": "./src/lib/portalDomainTenant.ts",
+      "types": "./src/lib/portalDomainTenant.ts"
+    },
     "./nextauth/auth": {
       "import": "./src/nextauth/auth.ts",
       "types": "./src/nextauth/auth.ts"
@@ -89,6 +97,10 @@
     "./lib/clientBillingProjection": {
       "import": "./src/lib/clientBillingProjection.ts",
       "types": "./src/lib/clientBillingProjection.ts"
+    },
+    "./lib/catalogCostPolicy": {
+      "import": "./src/lib/catalogCostPolicy.ts",
+      "types": "./src/lib/catalogCostPolicy.ts"
     },
     "./lib/commercialAccess": {
       "import": "./src/lib/commercialAccess.ts",
@@ -122,6 +134,10 @@
       "import": "./src/lib/sso/linkStateCookie.ts",
       "types": "./src/lib/sso/linkStateCookie.ts"
     },
+    "./lib/sso/microsoftOAuthLinkIdentity": {
+      "import": "./src/lib/sso/microsoftOAuthLinkIdentity.ts",
+      "types": "./src/lib/sso/microsoftOAuthLinkIdentity.ts"
+    },
     "./lib/signInUserResolution": {
       "import": "./src/lib/signInUserResolution.ts",
       "types": "./src/lib/signInUserResolution.ts"
@@ -137,6 +153,22 @@
     "./nextauth/edge-auth": {
       "import": "./src/nextauth/edge-auth.ts",
       "types": "./src/nextauth/edge-auth.ts"
+    },
+    "./lib/clientPortalRoleScope": {
+      "import": "./src/lib/clientPortalRoleScope.ts",
+      "types": "./src/lib/clientPortalRoleScope.ts"
+    },
+    "./lib/managedRoles": {
+      "import": "./src/lib/managedRoles.ts",
+      "types": "./src/lib/managedRoles.ts"
+    },
+    "./components/settings/policy/ManagedRoleNotice": {
+      "import": "./src/components/settings/policy/ManagedRoleNotice.tsx",
+      "types": "./src/components/settings/policy/ManagedRoleNotice.tsx"
+    },
+    "./lib/policy/builtInRoles": {
+      "import": "./src/lib/policy/builtInRoles.ts",
+      "types": "./src/lib/policy/builtInRoles.ts"
     },
     "./lib/permissionCapabilities": {
       "import": "./src/lib/permissionCapabilities.ts",

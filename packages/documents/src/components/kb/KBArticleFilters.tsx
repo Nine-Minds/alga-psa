@@ -5,6 +5,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { TagFilter } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -34,22 +35,22 @@ export default function KBArticleFilters({
   const { t } = useTranslation('msp/knowledge-base');
 
   const statusOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.status.all', { defaultValue: 'All Statuses' }) },
+    { value: '', label: t('filters.options.status.all', { defaultValue: 'All statuses' }) },
     ...useArticleStatusOptions(),
   ];
 
   const audienceOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All Audiences' }) },
+    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All audiences' }) },
     ...useArticleAudienceOptions(),
   ];
 
   const typeOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All Types' }) },
+    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All types' }) },
     ...useArticleTypeOptions(),
   ];
 
   const categoryOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.category.all', { defaultValue: 'All Categories' }) },
+    { value: '', label: t('filters.options.category.all', { defaultValue: 'All categories' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
 
@@ -59,11 +60,12 @@ export default function KBArticleFilters({
     filters.audience ||
     filters.articleType ||
     filters.categoryId ||
+    filters.clientId ||
     (filters.tags && filters.tags.length > 0);
 
   return (
     <Card className="sticky top-6">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium">{t('filters.title', { defaultValue: 'Filters' })}</CardTitle>
           {hasFilters && onClearFilters && (
@@ -80,10 +82,10 @@ export default function KBArticleFilters({
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {/* Search */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.search', { defaultValue: 'Search' })}
           </label>
           <div className="relative">
@@ -94,14 +96,14 @@ export default function KBArticleFilters({
                 onFiltersChange({ ...filters, search: e.target.value || undefined })
               }
               onClear={() => onFiltersChange({ ...filters, search: undefined })}
-              className="w-full h-9 text-sm"
+              className="w-full text-sm"
             />
           </div>
         </div>
 
         {/* Status */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.status', { defaultValue: 'Status' })}
           </label>
           <CustomSelect
@@ -116,7 +118,7 @@ export default function KBArticleFilters({
 
         {/* Audience */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.audience', { defaultValue: 'Audience' })}
           </label>
           <CustomSelect
@@ -131,8 +133,8 @@ export default function KBArticleFilters({
 
         {/* Article Type */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-            {t('filters.labels.articleType', { defaultValue: 'Article Type' })}
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
+            {t('filters.labels.articleType', { defaultValue: 'Article type' })}
           </label>
           <CustomSelect
             options={typeOptions}
@@ -147,7 +149,7 @@ export default function KBArticleFilters({
         {/* Category */}
         {categories.length > 0 && (
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            <label className="text-xs font-medium text-muted-foreground mb-label block">
               {t('filters.labels.category', { defaultValue: 'Category' })}
             </label>
             <CustomSelect
@@ -161,10 +163,23 @@ export default function KBArticleFilters({
           </div>
         )}
 
+        {/* Restricted to client */}
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
+            {t('filters.labels.client', { defaultValue: 'Restricted to client' })}
+          </label>
+          <AsyncClientPicker
+            id="kb-filter-client"
+            selectedClientId={filters.clientId ?? null}
+            onSelect={(clientId) => onFiltersChange({ ...filters, clientId: clientId || undefined })}
+            placeholder={t('filters.placeholders.client', { defaultValue: 'Any client' })}
+          />
+        </div>
+
         {/* Tags */}
         {availableTags.length > 0 && (
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            <label className="text-xs font-medium text-muted-foreground mb-label block">
               {t('filters.labels.tags', { defaultValue: 'Tags' })}
             </label>
             <TagFilter

@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, Box } from '@radix-ui/themes';
-import { useRouter } from 'next/navigation';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { MoreVertical, Wand2, Plus } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +16,9 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ColumnDefinition } from '@alga-psa/types';
@@ -53,14 +54,22 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 
 interface ClientContractsTabProps {
   onRefreshNeeded?: () => void;
   refreshTrigger?: number;
 }
 
-type UpcomingRenewalWindow = '30' | '60' | '90' | 'all';
 type PendingUpcomingRenewalAction = Extract<
   RenewalQueueAction,
   'mark_renewing' | 'mark_non_renewing' | 'create_renewal_draft' | 'replace_renewal_draft'
@@ -97,7 +106,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const { t } = useTranslation('msp/contracts');
   const { formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
-  const router = useRouter();
+  // A client cycle has spellings (bi-weekly, semi-annually) the line-frequency
+  // enum does not carry; same helper the contract header uses.
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
   const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);
@@ -133,9 +144,6 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const [draftToResume, setDraftToResume] = useState<DraftContractWizardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [clientSearchTerm, setClientSearchTerm] = useState('');
-  const [renewalsSearchTerm, setRenewalsSearchTerm] = useState('');
-  const [renewalsWindow, setRenewalsWindow] = useState<UpcomingRenewalWindow>('30');
   const [contractsViewTab, setContractsViewTab] = useState('contracts');
   const [pendingUpcomingRenewalActions, setPendingUpcomingRenewalActions] = useState<Record<string, PendingUpcomingRenewalAction | undefined>>({});
   const [contractToDelete, setContractToDelete] = useState<{
@@ -335,7 +343,8 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
         params.set('tab', 'contract-templates');
         params.set('contractId', contractId);
       }
-      router.push(`/msp/billing?${params.toString()}`);
+      const from = contractsViewTab === 'upcoming-renewals' ? renewalsList : contractsList;
+      from.openRecord(`/msp/billing?${params.toString()}`);
     }
   };
 
@@ -367,31 +376,27 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
-      width: '15%',
-      headerClassName: 'min-w-[11rem]',
-      cellClassName: 'min-w-[11rem] max-w-none',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
-      title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source Template' }),
+      title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
-      width: '12%',
-      headerClassName: 'min-w-[10rem]',
-      cellClassName: 'min-w-[10rem] max-w-none',
+      kind: 'text',
+      keep: 7,
       render: (value: string | null) =>
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
-      title: t('clientContracts.columns.contractName', { defaultValue: 'Contract Name' }),
+      title: t('clientContracts.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
-      width: '20%',
-      headerClassName: 'min-w-[13rem]',
-      cellClassName: 'min-w-[13rem] max-w-none',
+      kind: 'name',
+      keep: 1,
       render: (value: string | null, record) => {
         const hasName = typeof value === 'string' && value.trim().length > 0;
         const isSystemManagedDefault = record.is_system_managed_default === true;
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span>{hasName ? value : t('contractsList.empty.dash', { defaultValue: '—' })}</span>
             {isSystemManagedDefault ? (
               <>
@@ -410,37 +415,58 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       },
     },
     {
-      title: t('clientContracts.columns.startDate', { defaultValue: 'Start Date' }),
+      title: t('clientContracts.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
-      width: '8.5rem',
-      headerClassName: 'min-w-[8.5rem]',
-      cellClassName: 'min-w-[8.5rem] max-w-none whitespace-nowrap',
+      keep: 4,
+      kind: 'date',
       render: (value: unknown) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('clientContracts.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
-      width: '8.5rem',
-      headerClassName: 'min-w-[8.5rem]',
-      cellClassName: 'min-w-[8.5rem] max-w-none whitespace-nowrap',
+      keep: 3,
+      kind: 'date',
       render: (value: unknown) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
-      width: '9rem',
-      headerClassName: 'min-w-[9rem]',
-      cellClassName: 'min-w-[9rem] max-w-none whitespace-nowrap',
-      render: (value: string | null, record) => formatBillingFrequency(value ?? record.billing_frequency),
+      kind: 'text',
+      keep: 5,
+      // The cadence the engine bills this contract on, which is what the
+      // contract's own header shows: client-cadence lines follow the owning
+      // client's billing cycle, contract-cadence lines their own frequency, and
+      // the stored contract frequency is never read. Lines on more than one
+      // cadence say "Mixed" rather than naming one of them.
+      render: (value: string | null, record) => {
+        const cadence = resolveEffectiveContractCadence({
+          contractCadenceFrequencies: record.contract_cadence_billing_frequencies ?? [],
+          hasClientCadenceLines: (record.client_cadence_line_count ?? 0) > 0,
+          clientBillingCycle: record.owner_client_billing_cycle,
+        });
+        if (cadence.status === 'mixed') {
+          return t('clientContracts.values.mixedFrequency', { defaultValue: 'Mixed' });
+        }
+        if (cadence.status === 'single') {
+          return cadence.fromClientCycle
+            ? formatClientBillingCycleLabel(cadence.cadence)
+            : formatBillingFrequency(cadence.cadence);
+        }
+        // No lines yet: whatever is added follows the client's schedule by
+        // default, so the cell keeps naming that cycle.
+        if ((record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle) {
+          return formatClientBillingCycleLabel(record.owner_client_billing_cycle);
+        }
+        return formatBillingFrequency(value ?? record.billing_frequency);
+      },
     },
     {
       title: t('clientContracts.columns.poIndicator', { defaultValue: 'PO' }),
       // DataTable keys columns by dataIndex; sharing 'contract_id' with the Actions
       // column made the Actions cell render this column's text instead of its menu.
       dataIndex: 'po_required',
-      width: '8rem',
-      headerClassName: 'min-w-[8rem]',
-      cellClassName: 'min-w-[8rem] max-w-none',
+      kind: 'status',
+      keep: 6,
       render: (_: string, record: IContractWithClient & { po_required?: boolean }) => (
         record.po_required
           ? t('clientContracts.po.required', { defaultValue: 'Required' })
@@ -450,17 +476,19 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
-      width: '7rem',
-      headerClassName: 'min-w-[7rem] text-center',
-      cellClassName: 'min-w-[7rem] max-w-none text-center',
+      keep: 2,
+      kind: 'status',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: (value: string | null, record) => renderStatusBadge(value ?? record.status),
     },
     {
       title: t('clientContracts.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
-      width: '4rem',
-      headerClassName: 'min-w-[4rem] text-center',
-      cellClassName: 'min-w-[4rem] max-w-none text-center',
+      keep: 'always',
+      kind: 'actions',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: (value, record) => {
         const isSystemManagedDefault = record.is_system_managed_default === true;
         return (
@@ -470,7 +498,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 <Button
                   id="contract-actions-menu"
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">
@@ -545,7 +573,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                       void handleSetToActive(record.client_contract_id);
                     }}
                   >
-                    {t('contractsList.actions.setToActive', { defaultValue: 'Set to Active' })}
+                    {t('contractsList.actions.setToActive', { defaultValue: 'Set to active' })}
                   </DropdownMenuItem>
                 )}
                 {!isSystemManagedDefault ? (
@@ -575,16 +603,17 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     },
   ];
 
-  const filteredClientContracts = clientContracts.filter((contract) => {
-    if (!clientSearchTerm) {
-      return true;
-    }
-    const search = clientSearchTerm.toLowerCase();
-    return (
-      contract.contract_name?.toLowerCase().includes(search) ||
-      contract.template_contract_name?.toLowerCase().includes(search) ||
-      contract.client_name?.toLowerCase().includes(search)
-    );
+  const contractsList = useListController({
+    id: 'client-contracts',
+    search: { placeholder: t('clientContracts.search.placeholder', { defaultValue: 'Search by client or contract...' }) },
+    filters: [],
+    rows: clientContracts,
+    match: (contract, { search }) => {
+      const text = search.toLowerCase();
+      return !text || [contract.contract_name, contract.template_contract_name, contract.client_name]
+        .some((value) => value?.toLowerCase().includes(text));
+    },
+    address: { prefix: 'contracts.' },
   });
   const renderRenewalStatusBadge = (status: RenewalQueueRow['status']) => {
     if (status === 'renewing') {
@@ -800,17 +829,22 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('clientContracts.upcoming.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
+      keep: 1,
       render: (value: string | null, record) =>
         typeof value === 'string' && value.trim().length > 0 ? value : record.contract_id,
     },
     {
       title: t('clientContracts.upcoming.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'contract_type',
+      kind: 'status',
+      keep: 7,
       render: (value: RenewalQueueRow['contract_type']) => (
         <Badge variant={value === 'evergreen' ? 'info' : 'default'}>
           {value === 'evergreen'
@@ -822,21 +856,29 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.renewal', { defaultValue: 'Renewal' }),
       dataIndex: 'effective_renewal_mode',
+      kind: 'text',
+      keep: 5,
       render: (_value: RenewalQueueRow['effective_renewal_mode'], record) => renderRenewalModeCell(record),
     },
     {
       title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
       dataIndex: 'created_draft_contract_id',
+      kind: 'text',
+      keep: 6,
       render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
     },
     {
-      title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision Due' }),
+      title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision due' }),
       dataIndex: 'decision_due_date',
+      kind: 'date',
+      keep: 2,
       render: (value: string | undefined) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days Until Due' }),
+      title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days until due' }),
       dataIndex: 'days_until_due',
+      kind: 'status',
+      keep: 4,
       render: (value: number | undefined) => {
         if (typeof value !== 'number') {
           return t('contractsList.empty.dash', { defaultValue: '—' });
@@ -854,11 +896,15 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 3,
       render: (value: RenewalQueueRow['status']) => renderRenewalStatusBadge(value),
     },
     {
       title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'client_contract_id',
+      kind: 'actions',
+      keep: 'always',
       render: (_value: string, row: RenewalQueueRow) => {
         const hasMarkRenewing = row.available_actions.includes('mark_renewing');
         const hasMarkNonRenewing = row.available_actions.includes('mark_non_renewing');
@@ -877,7 +923,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 id={`upcoming-renewals-row-actions-${row.client_contract_id}`}
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 data-testid="upcoming-renewals-row-actions-trigger"
                 disabled={isPending}
               >
@@ -966,32 +1012,45 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('clientContracts.upcoming.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
+      keep: 1,
       render: (value: string | null, record) =>
         typeof value === 'string' && value.trim().length > 0 ? value : record.contract_id,
     },
     {
       title: t('clientContracts.lapsed.columns.endedOn', { defaultValue: 'Term ended' }),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 2,
       render: (value: string) => formatDateValue(value),
     },
     {
       title: t('clientContracts.lapsed.columns.daysSinceEnd', { defaultValue: 'Days since end' }),
       dataIndex: 'days_since_end',
+      kind: 'number',
+      keep: 3,
       render: (value: number) => String(value),
     },
     {
       title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
       dataIndex: 'created_draft_contract_id',
+      kind: 'text',
+      keep: 4,
       render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
     },
     {
       title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'client_contract_id',
+      kind: 'actions',
+      keep: 'always',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '330px',
       render: (_value: string, row: LapsedAutoRenewRow) => {
         const isPending = Boolean(pendingUpcomingRenewalActions[row.client_contract_id]);
         const hasReplaceRenewalDraft = row.available_actions.includes('replace_renewal_draft');
@@ -1027,198 +1086,151 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
 
   const totalUpcomingRenewals = renewalRows.length;
 
-  const renewalBucketOptions: SelectOption[] = [
-    { value: '30', label: t('clientContracts.upcoming.window.next30', { defaultValue: 'Next 30 days' }) },
-    { value: '60', label: t('clientContracts.upcoming.window.next60', { defaultValue: 'Next 60 days' }) },
-    { value: '90', label: t('clientContracts.upcoming.window.next90', { defaultValue: 'Next 90 days' }) },
-    { value: 'all', label: t('clientContracts.upcoming.window.all', { defaultValue: 'All' }) },
-  ];
-
-  const filteredUpcomingRenewals = renewalRows.filter((row) => {
-    const daysUntilDue = row.days_until_due ?? Number.MAX_SAFE_INTEGER;
-    // Overdue rows (negative days) stay in every window: their term has not ended yet, so
-    // an upcoming auto-renewal can still be marked non-renewing in time.
-    if (renewalsWindow !== 'all' && daysUntilDue > Number(renewalsWindow)) {
-      return false;
-    }
-
-    if (!renewalsSearchTerm.trim()) {
-      return true;
-    }
-
-    const search = renewalsSearchTerm.toLowerCase();
-    const formattedDecisionDueDate = formatDateValue(row.decision_due_date).toLowerCase();
-    return (
-      row.client_name?.toLowerCase().includes(search) ||
-      row.contract_name?.toLowerCase().includes(search) ||
-      row.client_id.toLowerCase().includes(search) ||
-      row.contract_id.toLowerCase().includes(search) ||
-      row.decision_due_date?.toLowerCase().includes(search) ||
-      formattedDecisionDueDate.includes(search)
-    );
+  const renewalsList = useListController({
+    id: 'upcoming-renewals',
+    search: { placeholder: t('clientContracts.upcoming.filterPlaceholder', { defaultValue: 'Filter upcoming renewals...' }) },
+    filters: [
+      selectFilter({
+        key: 'window',
+        name: t('clientContracts.upcoming.windowName', { defaultValue: 'Renewal window' }),
+        options: [
+          { value: '30', label: t('clientContracts.upcoming.window.next30', { defaultValue: 'Next 30 days' }) },
+          { value: '60', label: t('clientContracts.upcoming.window.next60', { defaultValue: 'Next 60 days' }) },
+          { value: '90', label: t('clientContracts.upcoming.window.next90', { defaultValue: 'Next 90 days' }) },
+          { value: 'all', label: t('clientContracts.upcoming.window.all', { defaultValue: 'All' }) },
+        ],
+        defaultValue: '30',
+      }),
+    ],
+    rows: renewalRows,
+    match: (row, { search, values }) => {
+      const daysUntilDue = row.days_until_due ?? Number.MAX_SAFE_INTEGER;
+      // Overdue rows (negative days) stay in every window: their term has not ended yet, so
+      // an upcoming auto-renewal can still be marked non-renewing in time.
+      if (values.window !== 'all' && daysUntilDue > Number(values.window)) {
+        return false;
+      }
+      const text = search.trim().toLowerCase();
+      return !text || [
+        row.client_name, row.contract_name, row.client_id, row.contract_id,
+        row.decision_due_date, formatDateValue(row.decision_due_date),
+      ].some((value) => value?.toLowerCase().includes(text));
+    },
+    address: { prefix: 'renewals.' },
   });
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-card">
           <LoadingIndicator
-            className="py-12 text-muted-foreground"
+            className="text-muted-foreground"
             layout="stacked"
             spinnerProps={{ size: 'md' }}
             text={t('clientContracts.loading', { defaultValue: 'Loading client contracts...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   if (error) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-card">
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        </Box>
+        </div>
       </Card>
     );
   }
 
   return (
-    <>
-      <Card size="2">
-        <Box p="4">
-          <Tabs
-            value={contractsViewTab}
-            onValueChange={setContractsViewTab}
-            data-testid="client-contracts-upcoming-renewals-tabs"
-          >
-            <TabsList className="mb-4">
-              <TabsTrigger value="contracts" data-testid="client-contracts-tab-trigger">
-                {t('clientContracts.tabs.contracts', { defaultValue: 'Contracts' })}
-              </TabsTrigger>
-              <TabsTrigger value="upcoming-renewals" data-testid="upcoming-renewals-tab-trigger">
-                {t('clientContracts.tabs.upcomingRenewals', {
-                  defaultValue: 'Upcoming Renewals ({{count}})',
-                  count: totalUpcomingRenewals,
-                })}
-              </TabsTrigger>
-            </TabsList>
+    <ListPage edge="shell">
+      <Tabs
+        value={contractsViewTab}
+        onValueChange={setContractsViewTab}
+        data-testid="client-contracts-upcoming-renewals-tabs"
+      >
+        <TabsList className="mb-head">
+          <TabsTrigger value="contracts" data-testid="client-contracts-tab-trigger">
+            {t('clientContracts.tabs.contracts', { defaultValue: 'Contracts' })}
+          </TabsTrigger>
+          <TabsTrigger value="upcoming-renewals" data-testid="upcoming-renewals-tab-trigger">
+            {t('clientContracts.tabs.upcomingRenewals', {
+              defaultValue: 'Upcoming renewals ({{count}})',
+              count: totalUpcomingRenewals,
+            })}
+          </TabsTrigger>
+        </TabsList>
 
-            <TabsContent value="contracts">
-              <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className="relative max-w-md w-full">
-                  <SearchInput
-                    placeholder={t('clientContracts.search.placeholder', {
-                      defaultValue: 'Search by client or contract...',
-                    })}
-                    value={clientSearchTerm}
-                    onChange={(event) => setClientSearchTerm(event.target.value)}
-                    onClear={() => setClientSearchTerm('')}
-                    className="w-full h-9 text-sm"
-                    aria-label={t('clientContracts.search.ariaLabel', { defaultValue: 'Search client contracts' })}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <ContractDialog
-                    onContractSaved={() => {
-                      void fetchClientContracts();
-                      onRefreshNeeded?.();
-                    }}
-                    triggerButton={
-                      <Button
-                        id="quick-add-contract-button"
-                        variant="outline"
-                        className="inline-flex items-center gap-2"
-                      >
-                        <Plus className="h-4 w-4" />
-                        {t('contractsList.actions.quickAdd', { defaultValue: 'Quick Add' })}
-                      </Button>
-                    }
-                  />
-                  <Button
-                    id="client-wizard-button"
-                    onClick={() => {
-                      setDraftToResume(null);
-                      setShowClientWizard(true);
-                    }}
-                    className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-                  >
-                    <Wand2 className="h-4 w-4" />
-                    {t('contractsList.actions.createContract', { defaultValue: 'Create Contract' })}
-                  </Button>
-                </div>
-              </div>
-
-              {filteredClientContracts.length === 0 ? (
-                <div className="py-8 text-center text-muted-foreground">
+        <TabsContent value="contracts">
+          <PageHeaderActions>
+            <ContractDialog
+              onContractSaved={() => {
+                void fetchClientContracts();
+                onRefreshNeeded?.();
+              }}
+              triggerButton={
+                <Button
+                  id="quick-add-contract-button"
+                  variant="outline"
+                >
+                  <Plus className="mr-toolbar h-4 w-4" />
+                  {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
+                </Button>
+              }
+            />
+            <CreateButton
+              id="client-wizard-button"
+              onClick={() => {
+                setDraftToResume(null);
+                setShowClientWizard(true);
+              }}
+              label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+            />
+          </PageHeaderActions>
+          <ListCard>
+            <ListToolbarSurface>
+              <ListFilterToolbar controller={contractsList} />
+            </ListToolbarSurface>
+            <ListCardBody>
+              {contractsList.rows.length === 0 ? (
+                <div className="p-card text-center text-muted-foreground">
                   {t('clientContracts.empty.noMatches', { defaultValue: 'No client contracts match your search.' })}
                 </div>
               ) : (
                 <DataTable id="client-account-contracts-table"
-                  data={filteredClientContracts}
+                  data={contractsList.rows}
                   columns={clientContractColumns}
                   pagination
+                  {...contractsList.paging}
                   onRowClick={(record) => navigateToContract(record.contract_id, record.client_contract_id)}
                   rowClassName={() => 'cursor-pointer'}
                 />
               )}
-            </TabsContent>
+            </ListCardBody>
+          </ListCard>
+        </TabsContent>
 
-            <TabsContent value="upcoming-renewals">
-              <section
-                data-testid="upcoming-renewals-widget"
-                className="mb-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] p-4"
-              >
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      {t('clientContracts.upcoming.title', { defaultValue: 'Upcoming Renewals' })}
-                    </h3>
-                    <p className="text-xs text-[rgb(var(--color-text-500))]">
-                      {t('clientContracts.upcoming.description', {
-                        defaultValue: 'Contracts with renewal decisions due within the selected window.',
-                      })}
-                    </p>
-                  </div>
-                  <div
-                    className="w-full md:w-[240px]"
-                    data-testid="upcoming-renewals-bucket-filter-dropdown"
-                  >
-                    <CustomSelect
-                      id="upcoming-renewals-bucket-filter-select"
-                      options={renewalBucketOptions}
-                      value={renewalsWindow}
-                      onValueChange={(value) => setRenewalsWindow(value as UpcomingRenewalWindow)}
-                      placeholder={t('clientContracts.upcoming.windowPlaceholder', {
-                        defaultValue: 'Select renewal window',
-                      })}
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <div className="mb-4 relative max-w-md w-full">
-                <SearchInput
-                  placeholder={t('clientContracts.upcoming.filterPlaceholder', {
-                    defaultValue: 'Filter upcoming renewals...',
+        <TabsContent value="upcoming-renewals">
+          <ListCard>
+            <ListToolbarSurface>
+              <div className="space-y-toolbar" data-testid="upcoming-renewals-widget">
+                <ListFilterToolbar controller={renewalsList} />
+                <p className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('clientContracts.upcoming.description', {
+                    defaultValue: 'Contracts with renewal decisions due within the selected window.',
                   })}
-                  value={renewalsSearchTerm}
-                  onChange={(event) => setRenewalsSearchTerm(event.target.value)}
-                  onClear={() => setRenewalsSearchTerm('')}
-                  className="w-full h-9 text-sm"
-                  aria-label={t('clientContracts.upcoming.filterAriaLabel', {
-                    defaultValue: 'Filter upcoming renewals',
-                  })}
-                  data-testid="upcoming-renewals-list-filter"
-                />
+                </p>
               </div>
-
-              {filteredUpcomingRenewals.length === 0 ? (
+            </ListToolbarSurface>
+            <ListCardBody>
+              {renewalsList.rows.length === 0 ? (
                 <div
-                  className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-4 text-sm text-[rgb(var(--color-text-500))]"
+                  className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-card text-sm text-[rgb(var(--color-text-500))]"
                   data-testid="upcoming-renewals-empty-state"
                 >
                   {t('clientContracts.upcoming.empty', {
@@ -1227,20 +1239,21 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 </div>
               ) : (
                 <DataTable id="client-contract-renewals-table"
-                  data={filteredUpcomingRenewals}
+                  data={renewalsList.rows}
                   columns={upcomingRenewalColumns}
                   pagination
+                  {...renewalsList.paging}
                   onRowClick={(record) => navigateToContract(record.contract_id, record.client_contract_id)}
                   rowClassName={() => 'cursor-pointer'}
                 />
               )}
 
               {lapsedAutoRenewRows.length > 0 && (
-                <section className="mt-6" data-testid="lapsed-auto-renewals-section">
+                <section className="pt-block" data-testid="lapsed-auto-renewals-section">
                   <h3 className="text-sm font-semibold">
                     {t('clientContracts.lapsed.title', { defaultValue: 'Lapsed auto-renew contracts' })}
                   </h3>
-                  <p className="mb-3 text-xs text-[rgb(var(--color-text-500))]">
+                  <p className="mb-head text-xs text-[rgb(var(--color-text-500))]">
                     {t('clientContracts.lapsed.description', {
                       defaultValue: 'Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.',
                     })}
@@ -1271,10 +1284,10 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   )}
                 </section>
               )}
-            </TabsContent>
-          </Tabs>
-        </Box>
-      </Card>
+            </ListCardBody>
+          </ListCard>
+        </TabsContent>
+      </Tabs>
       <ContractWizard
         open={showClientWizard}
         onOpenChange={(open) => {
@@ -1377,7 +1390,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           : t('contractsList.actions.terminate', { defaultValue: 'Terminate' })}
         isConfirming={isTerminatingContract}
       />
-    </>
+    </ListPage>
   );
 };
 

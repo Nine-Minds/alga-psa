@@ -21,6 +21,7 @@ const setDefaultAccountingRealmMock = vi.hoisted(() => vi.fn());
 const getQboAccountsMock = vi.hoisted(() => vi.fn());
 const getQboClassesMock = vi.hoisted(() => vi.fn());
 const getQboDepartmentsMock = vi.hoisted(() => vi.fn());
+const getErroredSyncOperationsMock = vi.hoisted(() => vi.fn());
 
 // The capability hook (imported from the integrations package settings module)
 // is controlled per-test through this mutable state holder.
@@ -78,6 +79,7 @@ vi.mock('../../actions/accountingSyncActions', () => ({
   runAccountingSyncNow: async (...args: unknown[]) => runAccountingSyncNowMock(...args),
   setDefaultQboRealm: async (...args: unknown[]) => setDefaultQboRealmMock(...args),
   setDefaultAccountingRealm: async (...args: unknown[]) => setDefaultAccountingRealmMock(...args),
+  getErroredSyncOperations: async (...args: unknown[]) => getErroredSyncOperationsMock(...args),
 }));
 
 vi.mock('@alga-psa/integrations/actions', () => ({
@@ -166,6 +168,7 @@ describe('QboSyncHealthPanel contracts', () => {
     getQboAccountsMock.mockResolvedValue([]);
     getQboClassesMock.mockResolvedValue([]);
     getQboDepartmentsMock.mockResolvedValue([]);
+    getErroredSyncOperationsMock.mockResolvedValue([]);
     capabilitiesState.current = fullCaps;
   });
 
@@ -252,7 +255,7 @@ describe('QboSyncHealthPanel contracts', () => {
     });
 
     // Find Sync Now button by text
-    const syncNowButton = await screen.findByRole('button', { name: 'Sync Now' });
+    const syncNowButton = await screen.findByRole('button', { name: 'Sync now' });
     expect(syncNowButton).toBeInTheDocument();
 
     fireEvent.click(syncNowButton);
@@ -280,7 +283,7 @@ describe('QboSyncHealthPanel contracts', () => {
       expect(document.getElementById('qbo-integration-sync-health-card')).toBeInTheDocument();
     });
 
-    const syncNowButton = await screen.findByRole('button', { name: 'Sync Now' });
+    const syncNowButton = await screen.findByRole('button', { name: 'Sync now' });
     fireEvent.click(syncNowButton);
 
     await waitFor(() => {
@@ -481,7 +484,7 @@ describe('QboSyncHealthPanel contracts', () => {
     // The non-default realm has no "Make default" button for this user.
     expect(screen.queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
     // Export execution is still available (exports_execute).
-    const syncNowButton = screen.getByRole('button', { name: 'Sync Now' }) as HTMLButtonElement;
+    const syncNowButton = screen.getByRole('button', { name: 'Sync now' }) as HTMLButtonElement;
     expect(syncNowButton).not.toBeNull();
     expect(syncNowButton.disabled).toBe(false);
   });
@@ -496,9 +499,38 @@ describe('QboSyncHealthPanel contracts', () => {
       expect(document.getElementById('qbo-integration-sync-health-card')).toBeInTheDocument();
     });
 
-    const syncNowButton = screen.getByRole('button', { name: 'Sync Now' }) as HTMLButtonElement;
+    const syncNowButton = screen.getByRole('button', { name: 'Sync now' }) as HTMLButtonElement;
     expect(syncNowButton).not.toBeNull();
     expect(syncNowButton.disabled).toBe(true);
+  });
+
+  it('shows the errored-ops count as plain text without exports_execute', async () => {
+    capabilitiesState.current = { ...fullCaps, exportsExecute: false };
+
+    const { default: QboSyncHealthPanel } = await import('./QboSyncHealthPanel');
+    render(<QboSyncHealthPanel />);
+
+    const label = await screen.findByText('Errored ops');
+    expect(label).toBeVisible();
+    expect(label.previousElementSibling).toHaveTextContent('1');
+    expect(document.getElementById('qbo-sync-errored-ops-button')).not.toBeInTheDocument();
+    expect(getErroredSyncOperationsMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the errored-ops list from the count with exports_execute', async () => {
+    const { default: QboSyncHealthPanel } = await import('./QboSyncHealthPanel');
+    render(<QboSyncHealthPanel />);
+
+    await screen.findByText('Errored ops');
+    fireEvent.click(document.getElementById('qbo-sync-errored-ops-button')!);
+
+    expect(await screen.findByText('Errored QuickBooks sync operations')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getErroredSyncOperationsMock).toHaveBeenCalledWith({
+        preferredAdapterType: 'quickbooks_online',
+        preferredTargetRealm: 'realm-1'
+      });
+    });
   });
 
   it('T085: a Xero connection is labelled as Xero and never loads QBO catalogs', async () => {
@@ -574,7 +606,7 @@ describe('QboSyncHealthPanel contracts', () => {
       expect(setDefaultAccountingRealmMock).toHaveBeenCalledWith('xero', 'conn-2');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
     await waitFor(() => {
       expect(runAccountingSyncNowMock).toHaveBeenCalledWith(
         expect.objectContaining({ preferredAdapterType: 'xero', preferredTargetRealm: 'conn-1' })
@@ -585,7 +617,7 @@ describe('QboSyncHealthPanel contracts', () => {
     runAccountingSyncNowMock.mockResolvedValue({ ran: true, status, error: 'Xero refresh token was rejected; reconnect required' });
     const { default: Panel } = await import('./QboSyncHealthPanel');
     render(<Panel adapterType="xero" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
     expect(await screen.findByText('Xero refresh token was rejected; reconnect required')).toBeInTheDocument();
     expect(screen.queryByText('Sync completed successfully.')).not.toBeInTheDocument();
   });
@@ -597,7 +629,7 @@ describe('QboSyncHealthPanel contracts', () => {
     runAccountingSyncNowMock.mockResolvedValue({ ran: true, status: 'succeeded', stats });
     const { default: Panel } = await import('./QboSyncHealthPanel');
     render(<Panel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
     expect(await screen.findByText(message as RegExp)).toBeInTheDocument();
     expect(screen.queryByText('Sync completed successfully.')).not.toBeInTheDocument();
   });
@@ -608,7 +640,7 @@ describe('QboSyncHealthPanel contracts', () => {
     const { default: Panel } = await import('./QboSyncHealthPanel');
     render(<Panel adapterType="xero" />);
     expect(await screen.findByText('Credentials revoked; reconnect Xero')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sync Now' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
     expect(getAccountingSyncHealthMock).toHaveBeenCalledWith({ preferredAdapterType: 'xero' });
   });
 

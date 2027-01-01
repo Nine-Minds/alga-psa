@@ -55,6 +55,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countLiveCoManagedEscalationsForBoard: (...args: any[]) => escalationCount(...args),
   countCoManagedBoardScopes: (...args: any[]) => sharedScopeCount(...args),
   countBoardChecklistApplyRules: async () => 0,
+  describeBoardDependencies: async () => ({}),
 }));
 
 vi.mock('../../models/board', () => ({ default: class Board {} }));

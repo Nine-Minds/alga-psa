@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createInstance } from 'i18next';
-import { I18nextProvider } from 'react-i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AssetTagScanLookup } from './AssetTagScanLookup';
@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   find: vi.fn(), complete: vi.fn(), push: vi.fn(), create: vi.fn(), save: vi.fn(), activate: vi.fn(), toast: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
 vi.mock('./AssetForm', () => ({ default: ({ createMode }: any) => <div data-testid="asset-form" data-create-mode={createMode} /> }));
 vi.mock('@alga-psa/reference-data/components/settings/NumberingSettings', () => ({ default: () => null }));
@@ -47,6 +47,18 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onSelect }: any) => <button onClick={() => onSelect('c1')}>Acme</button> }));
 vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({ LabelPrintDialog: ({ isOpen, ids }: any) => isOpen ? <output data-testid="print-asset">{ids.join(',')}</output> : null }));
 
+/** The asset list owns the button that opens the intake dialog. */
+function Intake() {
+  const { t } = useTranslation('msp/assets');
+  const [isOpen, setIsOpen] = React.useState(false);
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>{t('labelFirstIntake.start')}</button>
+      <LabelFirstAssetIntake isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </>
+  );
+}
+
 async function renderLocalized(ui: React.ReactElement, locale = 'fr') {
   const missing = vi.fn();
   const i18n = createInstance();
@@ -67,7 +79,8 @@ describe('asset intake with shipped translations', () => {
     const { missing } = await renderLocalized(<FullAddAssetForm />);
     expect(screen.getByRole('heading', { name: 'Ajouter un actif' })).toBeTruthy();
     expect(screen.getByText('Choisissez un numéro du locataire ou conservez une étiquette déjà imprimée.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Retour aux actifs' }).getAttribute('href')).toBe('/msp/assets');
+    fireEvent.click(screen.getByRole('button', { name: 'Retour aux actifs' }));
+    expect(h.push).toHaveBeenCalledWith('/msp/assets');
     expect(screen.getByTestId('asset-form').getAttribute('data-create-mode')).toBe('true');
     expect(missing).not.toHaveBeenCalled();
   });
@@ -105,7 +118,7 @@ describe('asset intake with shipped translations', () => {
 
   it('resumes from a printed label inside the label-first intake dialog', async () => {
     h.find.mockResolvedValue({ kind: 'asset', asset: { asset_id: 'a2' } });
-    const { missing } = await renderLocalized(<LabelFirstAssetIntake />);
+    const { missing } = await renderLocalized(<Intake />);
     fireEvent.click(screen.getByRole('button', { name: 'Réception par étiquette préalable' }));
     expect(screen.queryByLabelText('Scanner ou saisir une étiquette')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre depuis une étiquette' }));
@@ -117,7 +130,7 @@ describe('asset intake with shipped translations', () => {
   });
 
   it.each(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('resolves intake and numbering settings in %s without missing-key fallbacks', async locale => {
-    const { i18n, missing } = await renderLocalized(<><LabelFirstAssetIntake /><AssetNumberingSettings /></>, locale);
+    const { i18n, missing } = await renderLocalized(<><Intake /><AssetNumberingSettings /></>, locale);
     const t = i18n.getFixedT(locale, 'msp/settings');
     const ta = i18n.getFixedT(locale, 'msp/assets');
     await screen.findByText(t('assets.numbering.continuationReview', { scanned: 12, numeric: 8, maximum: '42', next: '43' }), { exact: false });

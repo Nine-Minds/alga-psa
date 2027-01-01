@@ -20,11 +20,11 @@ describe('contract line service usage tenant-scoped query contract', () => {
     const usageSection = sectionBetween('// USAGE TRACKING AND METERING', '// BULK OPERATIONS');
 
     expect(usageSection).toContain('tenantDb(');
-    expect(usageSection).toContain(".table('bucket_usage')");
-    expect(usageSection).toContain(".table('time_entries as te')");
+    expect(usageSection).toContain(".table('bucket_usage as bu')");
+    expect(usageSection).toContain(".table('time_entries')");
 
-    expect(usageSection).not.toMatch(/knex\('bucket_usage'\)\s*\./);
-    expect(usageSection).not.toMatch(/knex\('time_entries as te'\)\s*\./);
-    expect(usageSection).not.toMatch(/\.where\('(?:te\.)?tenant', context\.tenant\)/);
+    expect(usageSection).not.toMatch(/knex\('bucket_usage(?: as bu)?'\)\s*\./);
+    expect(usageSection).not.toMatch(/knex\('time_entries'\)\s*\./);
+    expect(usageSection).not.toMatch(/\.where\('(?:\w+\.)?tenant', context\.tenant\)/);
   });
 });

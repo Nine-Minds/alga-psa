@@ -37,7 +37,7 @@ vi.mock('@alga-psa/db', async original => ({
 }));
 vi.mock('@alga-psa/auth', async original => ({
   ...await original<any>(),
-  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'viewer', tenant: ref.tenant }, { tenant: ref.tenant }, ...args),
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'viewer', user_type: 'internal', tenant: ref.tenant }, { tenant: ref.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', async original => ({ ...await original<any>(), hasPermission: async () => true }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', async original => ({
@@ -61,6 +61,7 @@ vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() })
 vi.mock('@alga-psa/core/config/deletion', () => ({
   countBoardChecklistApplyRules: async () => 0, countCoManagedBoardScopes: async () => 0,
   countLiveCoManagedEscalationsForBoard: async () => 0,
+  describeBoardDependencies: async () => ({}),
 }));
 vi.mock('@alga-psa/event-bus/publishers', async original => ({ ...await original<any>(), publishEvent: vi.fn() }));
 vi.mock('../actions/board-actions/boardTicketStatusActions', () => ({ saveBoardTicketStatusesForBoard: vi.fn() }));
@@ -157,7 +158,7 @@ async function showView(options: Awaited<ReturnType<typeof loadOptions>>, filter
     window.history.replaceState(null, '', `/msp/tickets?boardId=${second}`);
   }
   render(<TicketingDashboardContainer
-    currentUser={{ user_id: 'viewer', tenant } as any}
+    currentUser={{ user_id: 'viewer', user_type: 'internal', tenant } as any}
     consolidatedData={{ tickets: [], totalCount: 0, options }}
     displaySettings={kind === 'tenant' ? { list: { filters } } as any : undefined}
   />);

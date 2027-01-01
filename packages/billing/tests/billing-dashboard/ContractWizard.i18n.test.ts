@@ -73,6 +73,8 @@ describe('ContractWizard i18n wiring contract', () => {
       'wizard.validation.renewalTermPositiveWhole',
       'wizard.validation.baseRateRequiredWhenFixedServices',
       'wizard.validation.selectProductForEachLine',
+      'wizard.validation.productPricingMissing',
+      'wizard.validation.productPricingUnknown',
       'wizard.validation.addAtLeastOneService',
       'wizard.validation.selectClientBeforeDraft',
       'wizard.validation.unsupportedRecurringAuthoringCombination',

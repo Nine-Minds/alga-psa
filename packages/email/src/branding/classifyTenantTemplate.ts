@@ -33,6 +33,14 @@ export interface ClassifyTenantTemplateInput {
    * client name. A copy of a row the branding tool wrote is still nothing the tenant typed.
    */
   copiedFromSystemRow?: ClassifiableTemplate | null;
+  /**
+   * Stock rows this template used to ship, same language. A re-upsert
+   * migration replaces the system row but never the tenant's copy of it, so
+   * without this a redesigned template turns every branded copy into a
+   * `customized` row the apply flow would skip for good. See
+   * supersededSurveyStock.ts.
+   */
+  supersededSystemRows?: readonly ClassifiableTemplate[] | null;
 }
 
 /** Client template name -> the template its tenant rows were copied from at a split. */
@@ -131,6 +139,13 @@ export function classifyTenantTemplate(input: ClassifyTenantTemplateInput): Tena
   // An untouched copy of the template this one was split from: still the tool's own row.
   if (input.copiedFromSystemRow && equalsBrandedStock(tenantRow, input.copiedFromSystemRow, appliedPalette)) {
     return { state: 'branded', differs: [], copyOfSplitSource: true };
+  }
+
+  // A copy of a stock row this template has since replaced: also the tool's
+  // own row, so the next apply rebuilds it from the current standard instead
+  // of freezing a superseded design as if the tenant had typed it.
+  if (input.supersededSystemRows?.some((row) => equalsBrandedStock(tenantRow, row, appliedPalette))) {
+    return { state: 'branded', differs: [], copyOfSupersededStock: true };
   }
 
   const carriesStock = containsEmailPaletteTokens(tenantRow.html_content, STOCK_EMAIL_PALETTE);

@@ -1,6 +1,11 @@
 'use server';
 
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+} from '@alga-psa/shared/billingClients/defaultContract';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { createBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
 import { BoardFieldRuleError, findCategoryParentBoardProblem, isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
@@ -14,9 +19,11 @@ import { isValidEmail } from '@alga-psa/core';
 import { createClient as createClientInternal } from '@alga-psa/clients/actions/clientActions';
 import { queueClientLocationCreated, queueClientLocationUpdated } from '@alga-psa/clients/lib/clientLocationEvents';
 import { createClientContact } from '@alga-psa/clients/actions/contact-actions/contactActions';
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { updateTenantOnboardingStatus, saveTenantOnboardingProgress } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
 import { persistTenantOnboardingProgress } from '@alga-psa/tenancy/server';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isLicensedUserType, type IUserWithRoles, type WizardData } from '@alga-psa/types';
 import { getLicenseUsage } from '@alga-psa/licensing/server';
 import { countPendingInvitationSeats } from '../../../../users/src/lib/internalUserLicenseGuard';
@@ -732,8 +739,13 @@ export const addClientContact = withAuth(async (
       clientId: data.clientId,
       fullName: data.contactName,
       email: data.contactEmail,
-      jobTitle: data.contactRole
+      jobTitle: data.contactRole,
+      setAsClientDefault: true
     });
+    // The email already belongs to a contact elsewhere: the action returns who, not throws.
+    if (isActionMessageError(result)) {
+      return { success: false, error: result.actionError };
+    }
 
     await saveTenantOnboardingProgress({
       contactName: data.contactName,
@@ -760,6 +772,10 @@ export const setupBilling = withAuth(async (
   if (!await canRunWorkspaceSetup(user)) return SETUP_DENIED;
   try {
     const { knex } = await createTenantKnex();
+    const clientScope = await createClientScopeContext(knex, tenant, user);
+    if ((await clientScope.narrowing('client')).narrowed) {
+      return SETUP_DENIED;
+    }
 
     let serviceId: string | undefined;
 
@@ -783,11 +799,32 @@ export const setupBilling = withAuth(async (
         throw new Error('Invalid service type selected');
       }
 
+      // Only mutate tenant/client default currency when the caller explicitly chose one.
+      // When omitted/blank (for example, adding a service from a reopened wizard without
+      // touching the currency picker), preserve existing billing settings/clients/contracts
+      // and price the new service in the tenant's saved default currency (or USD if unset).
+      const hasExplicitCurrencyChoice =
+        typeof data.currencyCode === 'string' && data.currencyCode.trim().length > 0;
+
+      // Read default_billing_settings before creating service_catalog / service_prices.
+      // When propagating an explicit currency choice, lock the row FOR UPDATE first so we
+      // know the previous effective default currency before touching clients or contracts.
+      const settingsQuery = tenantScopedTable('default_billing_settings');
+      const existingSettings = hasExplicitCurrencyChoice
+        ? await settingsQuery.forUpdate().first()
+        : await settingsQuery.first();
+      const savedCurrencyCode =
+        typeof existingSettings?.default_currency_code === 'string' &&
+        existingSettings.default_currency_code.trim().length > 0
+          ? normalizeBillingCurrencyCode(existingSettings.default_currency_code)
+          : undefined;
+      const currencyCode = hasExplicitCurrencyChoice
+        ? normalizeBillingCurrencyCode(data.currencyCode)
+        : (savedCurrencyCode ?? 'USD');
+
       // Create service catalog entry.
       // Billing behavior is contract/service configuration context, not service-type identity.
-      const currencyCode = data.currencyCode || 'USD';
       const rateInCents = Math.round((parseFloat(data.servicePrice) || 0) * 100);
-      // Billing behavior is contract/service configuration context, not service-type identity.
       serviceId = require('crypto').randomUUID();
       await tenantScopedTable('service_catalog').insert({
         service_id: serviceId,
@@ -811,23 +848,117 @@ export const setupBilling = withAuth(async (
         rate: rateInCents,
       });
 
-      // Set default currency on all tenant clients created during onboarding
-      await tenantScopedTable('clients')
-        .whereNull('default_currency_code')
-        .update({ default_currency_code: currencyCode });
+      if (hasExplicitCurrencyChoice) {
+        const previousCurrencyCode = normalizeBillingCurrencyCode(existingSettings?.default_currency_code);
 
-      // Persist the selected currency as the tenant-level billing default
-      const existingSettings = await tenantScopedTable('default_billing_settings').first();
-      if (existingSettings) {
-        await tenantScopedTable('default_billing_settings')
-          .update({ default_currency_code: currencyCode, updated_at: trx.fn.now() });
-      } else {
-        await tenantScopedTable('default_billing_settings').insert({
-          tenant,
-          zero_dollar_invoice_handling: 'normal',
-          suppress_zero_dollar_invoices: false,
-          default_currency_code: currencyCode,
+        const tenantClients = (await tenantScopedTable('clients')
+          .select('client_id', 'default_currency_code')) as Array<{
+          client_id: string;
+          default_currency_code?: string | null;
+        }>;
+
+        const candidateClients = tenantClients.filter((client) => {
+          const raw = client.default_currency_code;
+          return (
+            raw == null ||
+            String(raw).trim().length === 0 ||
+            normalizeBillingCurrencyCode(raw) === previousCurrencyCode
+          );
         });
+
+        let billingLockAcquired = false;
+        const evaluatedClientIds = new Set<string>();
+        const eligibleClientIdsToUpdate: string[] = [];
+
+        if (candidateClients.length > 0) {
+          await lockTenantBilling(trx, tenant);
+          billingLockAcquired = true;
+
+          for (const client of candidateClients) {
+            evaluatedClientIds.add(client.client_id);
+            const syncResult = await syncSystemManagedDefaultContractCurrency(trx, {
+              tenant,
+              clientId: client.client_id,
+              targetCurrencyCode: currencyCode,
+              onBlocked: 'skip',
+              billingLockHeld: true,
+            });
+            if (syncResult.status !== 'blocked') {
+              if (
+                client.default_currency_code == null ||
+                normalizeBillingCurrencyCode(client.default_currency_code) !== currencyCode
+              ) {
+                eligibleClientIdsToUpdate.push(client.client_id);
+              }
+            }
+          }
+        }
+
+        if (eligibleClientIdsToUpdate.length > 0) {
+          await tenantScopedTable('clients')
+            .whereIn('client_id', eligibleClientIdsToUpdate)
+            .update({
+              default_currency_code: currencyCode,
+              updated_at: trx.fn.now(),
+            });
+        }
+
+        // Also reconcile any client already at the target currency whose system-managed
+        // default contract still disagrees with it.
+        const defaultContracts = (await tenantScopedTable('contracts')
+          .where({ is_system_managed_default: true })
+          .select('owner_client_id', 'currency_code', 'is_template')) as Array<{
+          owner_client_id?: string | null;
+          currency_code?: string | null;
+          is_template?: boolean | null;
+        }>;
+        const mismatchedOwnerIds = new Set(
+          defaultContracts
+            .filter(
+              (row) =>
+                row.is_template !== true &&
+                typeof row.owner_client_id === 'string' &&
+                row.owner_client_id.length > 0 &&
+                !evaluatedClientIds.has(row.owner_client_id) &&
+                normalizeBillingCurrencyCode(row.currency_code) !== currencyCode
+            )
+            .map((row) => row.owner_client_id as string)
+        );
+        if (mismatchedOwnerIds.size > 0) {
+          const alreadyAtTarget = tenantClients.filter(
+            (client) =>
+              mismatchedOwnerIds.has(client.client_id) &&
+              normalizeBillingCurrencyCode(client.default_currency_code) === currencyCode
+          );
+          if (alreadyAtTarget.length > 0) {
+            if (!billingLockAcquired) {
+              await lockTenantBilling(trx, tenant);
+              billingLockAcquired = true;
+            }
+            for (const client of alreadyAtTarget) {
+              await syncSystemManagedDefaultContractCurrency(trx, {
+                tenant,
+                clientId: client.client_id,
+                targetCurrencyCode: currencyCode,
+                onBlocked: 'skip',
+                billingLockHeld: true,
+              });
+            }
+          }
+        }
+
+        // Persist the selected currency as the tenant-level billing default
+        if (existingSettings) {
+          await tenantScopedTable('default_billing_settings')
+            .update({ default_currency_code: currencyCode, updated_at: trx.fn.now() });
+        } else {
+          await tenantScopedTable('default_billing_settings').insert({
+            tenant,
+            zero_dollar_invoice_handling: 'normal',
+            suppress_zero_dollar_invoices: false,
+            default_currency_code: currencyCode,
+          });
+        }
       }
 
       // Save progress
@@ -1360,7 +1491,7 @@ export const getOnboardingInitialData = withAuth(async (
   { tenant }: AuthContext
 ): Promise<{
   success: boolean;
-  data?: Partial<ClientInfoData>;
+  data?: Partial<ClientInfoData> & { currencyCode?: string };
   error?: string;
 }> => {
   try {
@@ -1409,6 +1540,17 @@ export const getOnboardingInitialData = withAuth(async (
       savedProgress.companyAddressSavedByWizard !== true &&
       (!!hasRealCountry || addressFields.some((value) => blankPlaceholder(value) !== ''));
 
+    // Prefill the Billing step from the tenant's saved default currency when present
+    // so reopening the wizard never starts back on USD for a non-USD tenant.
+    const billingSettingsRow = await tenantDb(knex, tenant)
+      .table('default_billing_settings')
+      .first('default_currency_code');
+    const rawDefaultCurrency = billingSettingsRow?.default_currency_code;
+    const savedCurrencyCode =
+      typeof rawDefaultCurrency === 'string' && rawDefaultCurrency.trim().length > 0
+        ? normalizeBillingCurrencyCode(rawDefaultCurrency)
+        : undefined;
+
     return {
       success: true,
       data: {
@@ -1424,7 +1566,8 @@ export const getOnboardingInitialData = withAuth(async (
         companyPostalCode: blankPlaceholder(location?.postal_code),
         companyCountryCode: hasRealCountry ? location!.country_code : '',
         companyCountryName: hasRealCountry ? location!.country_name : '',
-        companyAddressPrefilled
+        companyAddressPrefilled,
+        ...(savedCurrencyCode ? { currencyCode: savedCurrencyCode } : {}),
       }
     };
   } catch (error) {

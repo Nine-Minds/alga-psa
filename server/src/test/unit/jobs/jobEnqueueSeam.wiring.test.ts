@@ -32,9 +32,34 @@ function enqueuerBody(source: string): string {
   return source.slice(start, end);
 }
 
-/** Job names passed to enqueueImmediateJob, resolving same-file const literals. */
+/** Every `export const NAME = 'literal'` under packages/, so a job name a caller
+ * imports from a sibling module still resolves. Without this the scanners only
+ * saw same-file literals and passed blind over any name kept in its own module. */
+function exportedLiterals(): Map<string, string> {
+  const literals = new Map<string, string>();
+  const stack = [path.join(repoRoot, 'packages')];
+  while (stack.length) {
+    const dir = stack.pop()!;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!['node_modules', 'dist', '.next', 'tests'].includes(entry.name)) stack.push(full);
+      } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+        for (const m of readFileSync(full, 'utf8').matchAll(
+          /export\s+const\s+([A-Z0-9_]+)\s*=\s*'([^']+)'/g,
+        )) {
+          literals.set(m[1], m[2]);
+        }
+      }
+    }
+  }
+  return literals;
+}
+
+/** Job names passed to enqueueImmediateJob, resolving const literals. */
 function enqueuedJobNames(): string[] {
   const names: string[] = [];
+  const exported = exportedLiterals();
   const stack = [path.join(repoRoot, 'packages')];
 
   while (stack.length) {
@@ -47,7 +72,7 @@ function enqueuedJobNames(): string[] {
         const text = readFileSync(full, 'utf8');
         if (!text.includes('enqueueImmediateJob(')) continue;
 
-        const literals = new Map<string, string>();
+        const literals = new Map(exported);
         for (const m of text.matchAll(/const\s+([A-Z0-9_]+)\s*=\s*'([^']+)'/g)) {
           literals.set(m[1], m[2]);
         }
@@ -65,6 +90,7 @@ function enqueuedJobNames(): string[] {
 /** Job names passed through the future-dated scheduling seam. */
 function scheduledJobNames(): string[] {
   const names: string[] = [];
+  const exported = exportedLiterals();
   const stack = [path.join(repoRoot, 'packages')];
 
   while (stack.length) {
@@ -77,7 +103,7 @@ function scheduledJobNames(): string[] {
         const text = readFileSync(full, 'utf8');
         if (!text.includes('scheduleBackgroundJobAt(')) continue;
 
-        const literals = new Map<string, string>();
+        const literals = new Map(exported);
         for (const m of text.matchAll(/const\s+([A-Z0-9_]+)\s*=\s*'([^']+)'/g)) {
           literals.set(m[1], m[2]);
         }
@@ -149,6 +175,14 @@ describe('job enqueue seam wiring', () => {
     expect(body).not.toContain('createAndScheduleJob');
   });
 
+  it('refuses a job while a full import holds the tenant, before the runner skips it and reports success', () => {
+    const body = enqueuerBody(initializeAppSource);
+    const refusal = body.indexOf('throw new TenantImportActiveError()');
+    expect(body).toContain('await isHeldForTenantImport(');
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(body.indexOf('runner.scheduleJob('));
+  });
+
   it('every enqueued job name has a Temporal worker registration', () => {
     const enqueued = enqueuedJobNames();
     const handled = workerHandledJobNames(jobActivitiesSource);
@@ -185,4 +219,15 @@ describe('job enqueue seam wiring', () => {
           'and fails with "No handler registered for job type".',
     ).toEqual([]);
   });
+});
+
+it('exports jobEnqueue at the source path used by Next and the compiled worker path', () => {
+  const manifest = JSON.parse(read('packages/core/package.json'));
+  expect(manifest.exports['./jobEnqueue']).toEqual({
+    import: './dist/lib/jobEnqueue.js', types: './src/lib/jobEnqueue.ts',
+  });
+  expect(existsSync(path.join(repoRoot, 'packages/core', manifest.exports['./jobEnqueue'].types))).toBe(true);
+  const config = read('server/next.config.mjs');
+  expect(config).toContain('...coreSourceAliases');
+  expect(config).toContain('...coreWebpackAliases');
 });

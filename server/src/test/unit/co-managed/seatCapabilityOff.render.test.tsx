@@ -15,6 +15,10 @@ const seatActions = vi.hoisted(() => ({
 }));
 const workspaceActions = vi.hoisted(() => ({ view: vi.fn(), billing: vi.fn(), overview: vi.fn() }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@/lib/actions/coManagedSeatActions', () => ({
   getCoManagedSeatClientState: seatActions.clientState,
   getCoManagedCombinedOverviewAction: seatActions.combined,
@@ -28,6 +32,7 @@ vi.mock('@/lib/actions/coManagedActions', () => ({
 }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (_k: string, o?: any) => (typeof o === 'string' ? o : o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
 }));
@@ -41,8 +46,8 @@ import Integration from '@/components/co-managed/CoManagedClientIntegration';
 import CoManagedOverview from '@/components/co-managed/CoManagedOverview';
 import CoManagedSeatArrangementEnd from '@/components/co-managed/CoManagedSeatArrangementEnd';
 
-const OFF = { 'release-v2-0-feature': false, 'capability:co-managed': false, 'capability:co-managed:admit': false, 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
-const SEAT_ON = { ...OFF, 'release-v2-0-feature': true, 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
+const OFF = { 'capability:co-managed': false, 'capability:co-managed:admit': false, 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': false };
+const SEAT_ON = { ...OFF, 'capability:co-managed-seat': true, 'capability:co-managed-seat:admit': true };
 const withBootstrap = (flags: Record<string, boolean | string>) =>
   ({ children }: { children: React.ReactNode }) => <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>{children}</FeatureFlagBootstrapProvider>;
 
@@ -60,6 +65,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('client co-managed tab', () => {
   const mount = (flags: Record<string, boolean | string>) => {
     const Wrapper = withBootstrap(flags);
@@ -67,7 +75,7 @@ describe('client co-managed tab', () => {
       children={(slots: any) => <div>{slots ? slots.tab.content : 'ordinary-client'}</div>} /></Wrapper>);
   };
 
-  it('seat capability off (release flag off): no seat tab content or chooser, and no seat read', async () => {
+  it('seat capability off (bootstrap says closed): no seat tab content or chooser, and no seat read', async () => {
     mount(OFF);
     expect(screen.getByText('ordinary-client')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 0));

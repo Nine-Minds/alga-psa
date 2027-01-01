@@ -3,6 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PilotSyncControl } from '@ee/components/settings/integrations/entra/PilotSyncControl';
+import { DEFAULT_ENTRA_FIELD_SYNC_CONFIG } from '@ee/components/settings/integrations/entra/fieldSyncModel';
 
 const {
   getEntraConfirmedMappingsMock,
@@ -26,6 +27,7 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   runEntraPreflight: runEntraPreflightMock,
   startEntraSync: startEntraSyncMock,
   updateEntraFieldSyncConfig: updateEntraFieldSyncConfigMock,
+  getEntraUserFilterDefaults: vi.fn(async () => ({ success: true })),
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -86,6 +88,86 @@ describe('PilotSyncControl', () => {
     runEntraPreflightMock.mockReset();
     startEntraSyncMock.mockReset();
     startEntraSyncMock.mockResolvedValue({ success: true, data: { accepted: true, runId: 'run-1' } });
+  });
+
+  it('keeps sync errors separate from the preview diagnostics action', async () => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping()] },
+    });
+    startEntraSyncMock.mockResolvedValue({ success: false, error: 'Sync is unavailable.' });
+
+    render(<PilotSyncControl onRunDiagnostics={vi.fn()} />);
+    await screen.findByText('Contoso');
+    fireEvent.click(document.getElementById('entra-pilot-sync')!);
+    await screen.findByText('Sync is unavailable.');
+    expect(document.getElementById('entra-pilot-preflight-run-diagnostics')).toBeNull();
+  });
+
+  it.each([
+    ['action error', 'Microsoft Graph denied access. Verify admin consent.'],
+    ['thrown exception', 'The preview could not be completed. Run diagnostics to check your Entra connection.'],
+  ])('clears the prior report after a same-client recheck with an %s', async (failure, message) => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping()] },
+    });
+    const preview = (created: number) => ({
+      success: true,
+      data: {
+        runId: `preflight-${created}`,
+        managedTenantId: 'managed-1',
+        clientId: 'client-1',
+        checkedAt: '2026-07-25T12:00:00.000Z',
+        totalIdentities: created,
+        counters: { created, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 },
+        buckets: [{ bucket: 'create', count: created, samples: [] }],
+      },
+    });
+    runEntraPreflightMock.mockResolvedValueOnce(preview(2));
+    if (failure === 'action error') {
+      runEntraPreflightMock.mockResolvedValueOnce({ success: false, error: message });
+    } else {
+      runEntraPreflightMock.mockRejectedValueOnce(new Error('Private request error'));
+    }
+    runEntraPreflightMock.mockResolvedValueOnce(preview(3));
+
+    const openDiagnostics = vi.fn();
+    function PilotWithRules() {
+      const [config, setConfig] = React.useState(DEFAULT_ENTRA_FIELD_SYNC_CONFIG);
+      return <PilotSyncControl fieldSyncConfig={config} onFieldSyncConfigChange={setConfig} onRunDiagnostics={openDiagnostics} />;
+    }
+
+    const createCount = () =>
+      document.querySelector('#entra-preflight-bucket-create [data-bucket-count]')?.textContent;
+
+    render(<PilotWithRules />);
+    await waitFor(() => expect((document.getElementById('entra-pilot-preflight') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(document.getElementById('entra-pilot-preflight')!);
+    await waitFor(() => expect(createCount()).toBe('2'));
+    expect(runEntraPreflightMock).toHaveBeenNthCalledWith(1, {
+      managedTenantId: 'managed-1',
+      fieldSyncConfig: DEFAULT_ENTRA_FIELD_SYNC_CONFIG,
+    });
+
+    fireEvent.click(document.getElementById('entra-field-sync-email')!);
+    fireEvent.click(document.getElementById('entra-preflight-recheck')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(message);
+    expect(alert.textContent).not.toContain('Private request error');
+    expect(document.getElementById('entra-preflight-report')).toBeNull();
+    fireEvent.click(document.getElementById('entra-pilot-preflight-run-diagnostics')!);
+    expect(openDiagnostics).toHaveBeenCalledOnce();
+
+    fireEvent.click(document.getElementById('entra-pilot-preflight')!);
+    await waitFor(() => expect(createCount()).toBe('3'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const attempt of [2, 3]) {
+      expect(runEntraPreflightMock).toHaveBeenNthCalledWith(attempt, {
+        managedTenantId: 'managed-1',
+        fieldSyncConfig: { ...DEFAULT_ENTRA_FIELD_SYNC_CONFIG, email: true },
+      });
+    }
   });
 
   it('keeps "sync the remaining" locked until a pilot run has completed', async () => {
@@ -219,5 +301,77 @@ describe('PilotSyncControl', () => {
     await waitFor(() => expect(document.getElementById('entra-pilot-pending-create')).not.toBeNull());
     fireEvent.click(document.getElementById('entra-pilot-create-and-sync') as HTMLButtonElement);
     await waitFor(() => expect(startEntraSyncMock).toHaveBeenCalledWith({ scope: 'all-tenants' }));
+  });
+
+  it('supports multiple sibling client mappings sharing one managed directory without select collisions', async () => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [
+          mapping({
+            mappingId: 'map-alpha',
+            managedTenantId: 'managed-shared',
+            entraTenantId: '11111111-1111-4111-8111-111111111111',
+            clientId: 'client-alpha',
+            clientName: 'Alpha Co',
+            displayName: 'Shared Holding Corp',
+            primaryDomain: 'holding.test',
+          }),
+          mapping({
+            mappingId: 'map-beta',
+            managedTenantId: 'managed-shared',
+            entraTenantId: '11111111-1111-4111-8111-111111111111',
+            clientId: 'client-beta',
+            clientName: 'Beta LLC',
+            displayName: 'Shared Holding Corp',
+            primaryDomain: 'holding.test',
+          }),
+        ],
+      },
+    });
+    runEntraPreflightMock.mockResolvedValue({
+      success: true,
+      data: {
+        runId: 'preflight-shared',
+        managedTenantId: 'managed-shared',
+        clientId: 'client-beta',
+        checkedAt: '2026-12-24T00:00:00.000Z',
+        totalIdentities: 1,
+        excludedByReason: {},
+        unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
+        warnings: [],
+        counters: { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 },
+        buckets: [{ bucket: 'create', count: 1, samples: [] }],
+      },
+    });
+
+    const { container } = render(<PilotSyncControl />);
+    await screen.findByText('Alpha Co');
+    await screen.findByText('Beta LLC');
+
+    const select = document.getElementById('entra-pilot-client') as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((option) => option.value);
+    expect(new Set(optionValues).size).toBe(2);
+
+    // Select the second sibling sharing the same managedTenantId
+    fireEvent.change(select, { target: { value: 'map-beta' } });
+    expect(document.getElementById('entra-pilot-selected-context')?.textContent).toContain('holding.test');
+    expect(container.textContent).not.toContain('11111111-1111-4111-8111-111111111111');
+
+    fireEvent.click(document.getElementById('entra-pilot-preflight') as HTMLButtonElement);
+    await waitFor(() => expect(runEntraPreflightMock).toHaveBeenCalledTimes(1));
+    expect(runEntraPreflightMock).toHaveBeenCalledWith({
+      managedTenantId: 'managed-shared',
+      clientId: 'client-beta',
+    });
+
+    fireEvent.click(document.getElementById('entra-pilot-sync') as HTMLButtonElement);
+    await waitFor(() => expect(startEntraSyncMock).toHaveBeenCalledTimes(1));
+    expect(startEntraSyncMock).toHaveBeenCalledWith({
+      scope: 'single-client',
+      clientId: 'client-beta',
+      managedTenantId: 'managed-shared',
+      mappingId: 'map-beta',
+    });
   });
 });

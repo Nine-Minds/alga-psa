@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AssetCheckoutError } from '@alga-psa/shared/models/assetCheckoutModel';
 
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   actionError: (message: string, messageKey?: string) => ({
@@ -109,6 +110,69 @@ describe('loanerActionErrorFrom', () => {
     // Unexpected failures are NOT swallowed — the caller rethrows so they surface loudly.
     expect(loanerActionErrorFrom(new Error('connection terminated unexpectedly'))).toBeNull();
     expect(loanerActionErrorFrom({ code: '42P01' })).toBeNull();
+  });
+
+  it('maps expected AssetCheckoutError codes to user-safe localized envelopes', () => {
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('shared_mailbox_contact', 'raw shared mailbox error')),
+    ).toEqual({
+      actionError: "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank.",
+      messageKey: 'features/inventory:errors.loaners.sharedMailboxContact',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('holder_not_found', 'raw holder missing')),
+    ).toEqual({
+      actionError: 'The selected client or contact could not be found. Refresh and try again.',
+      messageKey: 'features/inventory:errors.loaners.holderNotFound',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('holder_client_mismatch', 'raw client mismatch')),
+    ).toEqual({
+      actionError: "The selected contact doesn't belong to the chosen client or this unit's owner.",
+      messageKey: 'features/inventory:errors.loaners.holderClientMismatch',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('already_checked_out', 'raw already out')),
+    ).toEqual({
+      actionError: "This unit's linked asset is already checked out. Check it in before loaning it out.",
+      messageKey: 'features/inventory:errors.loaners.alreadyCheckedOut',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('checkout_not_found', 'raw missing checkout')),
+    ).toEqual({
+      actionError: 'No open loan checkout exists for this unit. Refresh and try again.',
+      messageKey: 'features/inventory:errors.loaners.noOpenCheckout',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('checkout_not_open', 'raw closed checkout')),
+    ).toEqual({
+      actionError: 'No open loan checkout exists for this unit. Refresh and try again.',
+      messageKey: 'features/inventory:errors.loaners.noOpenCheckout',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('invalid_stock_location', 'raw bad location')),
+    ).toEqual({
+      actionError: 'The selected return location is invalid or inactive. Choose another location.',
+      messageKey: 'features/inventory:errors.loaners.invalidStockLocation',
+    });
+
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('missing_default_company', 'raw no default co')),
+    ).toEqual({
+      actionError: 'Configure a default company in Settings before loaning out MSP stock.',
+      messageKey: 'features/inventory:errors.loaners.missingDefaultCompany',
+    });
+
+    // Unmapped checkout engine errors still return null so unexpected states surface loudly.
+    expect(
+      loanerActionErrorFrom(new AssetCheckoutError('unsupported_item_kind', 'unexpected')),
+    ).toBeNull();
   });
 });
 

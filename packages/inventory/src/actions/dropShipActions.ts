@@ -12,7 +12,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { createAndLinkDeliveredAsset, PendingAssetLink } from '../lib/assetLink';
+import { createAndLinkDeliveredAsset, DeliveredAssetWarning, PendingAssetLink } from '../lib/assetLink';
 import {
   IPurchaseOrder,
   IPurchaseOrderLine,
@@ -546,7 +546,7 @@ export const confirmDropShipShipment = withAuth(
           error: e,
         });
         warnings.push(
-          `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
+          e instanceof DeliveredAssetWarning ? e.message : `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
         );
       }
     }

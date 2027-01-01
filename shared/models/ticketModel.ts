@@ -1,3 +1,5 @@
+import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
+import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
@@ -14,6 +16,8 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
+import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
   nativeThreadAudience,
@@ -49,6 +53,11 @@ import {
   type BoardFieldSelection,
 } from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import {
+  prepareTicketContactGroupPatch,
+  recordTicketContactGroupChange,
+  resolveTicketContactGroupForCreate,
+} from '../lib/tickets/ticketContactGroup';
 import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
@@ -102,6 +111,8 @@ export const createTicketFromAssetSchema = z.object({
   client_id: z.string().guid('Client ID must be a valid UUID'),
   // FR-E8: the asset's assignee, or a shared workspace's single user.
   contact_name_id: z.string().guid('Contact ID must be a valid UUID').nullable().optional(),
+  // As in CreateTicketInput: omitted takes the client's default group, null means none.
+  contact_group_id: z.string().guid('Contact group ID must be a valid UUID').nullable().optional(),
   // FR-F2: an explicit pick wins; omitted means "inherit from the asset".
   billing_profile_id: z.string().guid('Billing profile ID must be a valid UUID').nullable().optional()
 });
@@ -124,6 +135,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -210,6 +222,11 @@ export interface CreateTicketInput {
   description?: string;
   client_id?: string;
   contact_id?: string; // Note: Maps to contact_name_id in database
+  /**
+   * A contact group of the ticket's client, next to the requester and never instead of one.
+   * undefined = nobody said (the client's default group applies, if the board allows it); null = explicitly none.
+   */
+  contact_group_id?: string | null;
   /** undefined = nobody said (resolved from the contact); null = explicitly none. */
   location_id?: string | null;
   /**
@@ -279,6 +296,8 @@ export interface CreateTicketFromAssetInput {
   client_id: string;
   /** FR-E8: the asset's assignee, or a shared workspace's single user. */
   contact_name_id?: string | null;
+  /** Omitted takes the client's default group; null means none. */
+  contact_group_id?: string | null;
   /** FR-F3: the profile resolved from the asset (or its location). */
   billing_profile_id?: string | null;
 }
@@ -289,6 +308,7 @@ export interface UpdateTicketInput {
   client_id?: string;
   location_id?: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   status_id?: string;
   board_id?: string;
   category_id?: string | null;
@@ -317,6 +337,8 @@ export interface ValidationOptions {
    * path funnels through `createTicket`, so this is where the rule is applied once.
    */
   boardFieldPolicy?: BoardFieldPolicy;
+  /** One of TICKET_ACTIVITY_SOURCE, for the timeline entries `updateTicket` writes itself. */
+  activitySource?: string;
 }
 
 export interface BusinessRuleResult {
@@ -380,6 +402,51 @@ export interface CreateCommentInput {
   collaboration_audience?: NativeCommentAudience;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audience_author?: ContentAudienceReader | null;
+  /**
+   * Marks the comment as an imported record, whatever stamp it ends up with:
+   * it never moves the ticket's response state, so an import can neither start
+   * nor satisfy an SLA first-response clock and never publishes
+   * TICKET_RESPONSE_STATE_CHANGED. Silence is a property of the import, not of
+   * the date: a source comment whose stamp is unusable (so `historical` is
+   * dropped) and a source that carries no dates at all are just as silent.
+   */
+  imported?: boolean;
+  /**
+   * Stores the comment with its source timestamp instead of now. An author who
+   * is neither an Alga user nor a contact keeps their source name through
+   * `retained_attribution`. Implies `imported`.
+   *
+   * Invariants (shared with the REST historical path through
+   * `historicalCommentViolation`): the stamp is a real instant, not in the
+   * future, not before the ticket's `entered_at`, and not before the parent
+   * comment's `created_at`.
+   */
+  historical?: HistoricalCommentInput;
+  /**
+   * Retained attribution for an author with no Alga identity: the owner-local
+   * `collaboration_actor_references` row plus its name snapshot, rendered as
+   * "Name (Organization)". Requires `author_type: 'internal'` with no
+   * `author_id` and no `contact_id`, as the comments collaboration-actor
+   * CHECK does.
+   */
+  retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
+}
+
+export interface HistoricalCommentInput {
+  created_at: string;
+}
+
+export interface RetainedCommentAttribution {
+  actor_reference_id: string;
+  actor_display_name: string;
+  actor_organization_name: string;
 }
 
 export interface CreateCommentOutput {
@@ -501,7 +568,7 @@ export function validateData<T>(schema: z.ZodSchema<T>, data: unknown): T {
  */
 export function cleanNullableFields(data: Record<string, any>): Record<string, any> {
   const cleaned = { ...data };
-  const nullableFields = ['contact_name_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
+  const nullableFields = ['contact_name_id', 'contact_group_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
   
   for (const field of nullableFields) {
     if (cleaned[field] === '') {
@@ -530,6 +597,7 @@ export const INPUT_DRIVEN_TICKET_COLUMNS = [
   'url',
   'client_id',
   'contact_name_id',
+  'contact_group_id',
   'location_id',
   'billing_profile_id',
   'status_id',
@@ -609,6 +677,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
     kind: 'resolve',
     build: ({ cleanedInput }) => ({ contact_name_id: cleanedInput.contact_id || null }),
   },
+  contact_group_id: { kind: 'column', column: 'contact_group_id', nullish: true },
   location_id: { kind: 'column', column: 'location_id' },
   billing_profile_id: {
     kind: 'resolve',
@@ -708,41 +777,13 @@ export function buildTicketCreateRow(
  * Message prefix for historical-input failures; the field path is embedded so
  * API callers can map the error to a 400 with a field path.
  */
-export const HISTORICAL_TICKET_ERROR_PREFIX = 'Invalid historical ticket';
+export { HISTORICAL_TICKET_ERROR_PREFIX } from '../lib/tickets/historicalTicket';
 
-function historicalTicketError(field: 'entered_at' | 'closed_at' | 'closed_by' | 'historical', message: string): Error {
-  return new Error(`${HISTORICAL_TICKET_ERROR_PREFIX} [${field}]: ${message}`);
-}
+/** Same contract for the comment side, so an importer can retry without the backdate. */
+export const HISTORICAL_COMMENT_ERROR_PREFIX = 'Invalid historical comment';
 
-/**
- * Checks the date invariants of `historical` that do not depend on the status.
- * Returns the parsed instants.
- */
-function validateHistoricalDates(
-  historical: HistoricalTicketInput,
-  now: Date,
-): { enteredAt: Date; closedAt: Date | null } {
-  const enteredAt = new Date(historical.entered_at);
-  if (Number.isNaN(enteredAt.getTime())) {
-    throw historicalTicketError('entered_at', 'entered_at must be a valid datetime');
-  }
-  if (enteredAt.getTime() > now.getTime()) {
-    throw historicalTicketError('entered_at', 'entered_at must not be in the future');
-  }
-  let closedAt: Date | null = null;
-  if (historical.closed_at) {
-    closedAt = new Date(historical.closed_at);
-    if (Number.isNaN(closedAt.getTime())) {
-      throw historicalTicketError('closed_at', 'closed_at must be a valid datetime');
-    }
-    if (closedAt.getTime() > now.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be in the future');
-    }
-    if (closedAt.getTime() < enteredAt.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be before entered_at');
-    }
-  }
-  return { enteredAt, closedAt };
+function historicalCommentError(violation: HistoricalCommentViolation): Error {
+  return new Error(`${HISTORICAL_COMMENT_ERROR_PREFIX} [${violation.field}]: ${violation.message}`);
 }
 
 // =============================================================================
@@ -1151,6 +1192,16 @@ export class TicketModel {
       }
     }
 
+    // The same two meanings of `undefined` and `null` for the contact group. An imported or
+    // backdated ticket is a record of the past, so it never takes today's default.
+    const recordsThePast = Boolean(input.historical)
+      || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
+    cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
+      clientId: cleanedInput.client_id,
+      boardId: cleanedInput.board_id,
+      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
+    });
+
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
     // whether a value that does not fit the board is refused (a person or API caller sees the
     // error) or repaired (nobody would).
@@ -1190,15 +1241,7 @@ export class TicketModel {
         .where({ status_id: cleanedInput.status_id })
         .first('is_closed');
       historicalStatusIsClosed = status?.is_closed === true;
-      if (historicalStatusIsClosed && !historical.closed_at) {
-        throw historicalTicketError('closed_at', 'closed_at is required when status_id is a closed status');
-      }
-      if (!historicalStatusIsClosed && (historical.closed_at || historical.closed_by)) {
-        throw historicalTicketError(
-          historical.closed_at ? 'closed_at' : 'closed_by',
-          'closed_at and closed_by are only allowed when status_id is a closed status'
-        );
-      }
+      validateHistoricalStatus(historical, historicalStatusIsClosed);
     }
 
     // Single numbering entry point: applies the tenant's prefix, padding and
@@ -1241,7 +1284,7 @@ export class TicketModel {
         ticket_id: ticketId,
         tenant,
         ticket_number: ticketNumber,
-        entered_at: enteredAt.toISOString(),
+        entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
         updated_at: now.toISOString(),
       },
       {
@@ -1307,6 +1350,17 @@ export class TicketModel {
           category_id: dbData.category_id ?? null,
           subcategory_id: dbData.subcategory_id ?? null,
         },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
+
+    if (dbData.contact_group_id) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: null,
+        to: dbData.contact_group_id,
         source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
         userId,
         occurredAt: enteredAt,
@@ -1420,7 +1474,7 @@ export class TicketModel {
       severity_id: cleanedInput.severity_id ?? null,
       urgency_id: cleanedInput.urgency_id ?? null,
       impact_id: cleanedInput.impact_id ?? null,
-      entered_at: enteredAt.toISOString(),
+      entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
       tenant
     };
   }
@@ -1458,6 +1512,7 @@ export class TicketModel {
       status_id: validatedData.status_id,
       board_id: validatedData.board_id,
       contact_id: validatedData.contact_name_id ?? null,
+      contact_group_id: validatedData.contact_group_id,
       billing_profile_id: billingProfileId,
       entered_by: enteredBy,
       attributes: {
@@ -1588,6 +1643,7 @@ export class TicketModel {
     );
     const [patchProblem] = patchProblems;
     if (patchProblem) throw new BoardFieldRuleError(patchProblem);
+    await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -1653,6 +1709,16 @@ export class TicketModel {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
       // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    if ('contact_group_id' in updateData) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: currentTicket.contact_group_id ?? null,
+        to: updateData.contact_group_id ?? null,
+        source: validationOptions.activitySource,
+        userId: input.updated_by ?? userId ?? null,
+      });
     }
 
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
@@ -1739,7 +1805,10 @@ export class TicketModel {
     const db = tenantDb(trx, tenant);
 
     // Verify ticket exists and belongs to tenant
-    const ticket = await db.table('tickets')
+    const ticketQuery = db.table('tickets');
+    // Read text for historical bounds: the PG Date parser discards microseconds.
+    if (input.historical) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+    const ticket = await ticketQuery
       .where({
         ticket_id: validatedData.ticket_id
       })
@@ -1768,6 +1837,24 @@ export class TicketModel {
     // Set only for a labelled (co-managed) thread; stays undefined for every native comment.
     let labelledAudience: string | undefined;
     const now = new Date();
+    // An imported comment is stored with the stamp it had in the source
+    // system. The ticket bound is checked here; the parent bound is checked
+    // once the parent row is loaded below.
+    const historical = input.historical;
+    // Imported either way: an importer that could not carry a date (or whose
+    // source has none) still gets the import's silence, not a live reply's
+    // side effects.
+    const imported = input.imported === true || Boolean(historical);
+    if (historical) {
+      const violation = historicalCommentViolation(historical.created_at, {
+        ticketEnteredAt: ticket.entered_at,
+        now,
+      });
+      if (violation) {
+        throw historicalCommentError(violation);
+      }
+    }
+    const stamp = historical ? historicalTimestamp(historical.created_at)! : now.toISOString();
 
     // Map legacy/alias author types to current enum: internal | client | unknown
     // Map to DB enum/text values that align with comment_author_type_new
@@ -1793,20 +1880,26 @@ export class TicketModel {
           ticket_id: 'parent.ticket_id',
           thread_id: 'parent.thread_id',
           deleted_at: 'parent.deleted_at',
+          parent_created_at: historical ? trx.raw('parent.created_at::text') : 'parent.created_at',
           thread_is_internal: 'thread.is_internal',
           thread_audience: 'thread.collaboration_audience',
+          thread_conversation_id: 'thread.conversation_id',
         })
         .first()) as unknown as
         | {
             ticket_id: string;
             deleted_at?: Date | string | null;
+            parent_created_at?: Date | string | null;
             thread_id: string;
             thread_is_internal?: boolean | null;
             thread_audience?: string | null;
+            thread_conversation_id?: string | null;
           }
         | undefined;
 
-      if (!parent) {
+      // A named conversation's thread is refused as if the parent did not exist. This must stay
+      // ahead of the client re-root below, which would otherwise publish the reply.
+      if (!parent || parent.thread_conversation_id) {
         throw new Error('Parent comment not found');
       }
 
@@ -1816,6 +1909,16 @@ export class TicketModel {
 
       if (parent.deleted_at) {
         throw new Error('Cannot reply to a deleted comment');
+      }
+
+      if (historical) {
+        const violation = historicalCommentViolation(historical.created_at, {
+          parentCreatedAt: parent.parent_created_at,
+          now,
+        });
+        if (violation) {
+          throw historicalCommentError(violation);
+        }
       }
 
       // D1 (alga-2026-0002798): a client/contact author can never create an
@@ -1861,6 +1964,17 @@ export class TicketModel {
       ? { ...(validatedData.metadata ?? {}), email_recipients: emailRecipients }
       : validatedData.metadata;
 
+    // A source author with no Alga identity keeps their name through the
+    // owner-local collaboration reference; the CHECK requires author_type
+    // 'internal' with no user_id and no contact_id, so a caller that names
+    // either one is refused here rather than at the constraint.
+    const attribution = input.retained_attribution;
+    if (attribution && (dbAuthorType !== 'internal' || validatedData.author_id || validatedData.contact_id)) {
+      throw new Error(
+        'TicketModel.createComment: retained_attribution requires author_type "internal" with no author_id and no contact_id'
+      );
+    }
+
     const baseCommentData: any = {
       comment_id: commentId,
       tenant,
@@ -1875,8 +1989,9 @@ export class TicketModel {
       metadata: commentMetadata ? JSON.stringify(commentMetadata) : null,
       thread_id: threadId,
       parent_comment_id: parentCommentId,
-      created_at: now,
-      updated_at: now
+      created_at: stamp,
+      updated_at: stamp,
+      ...(attribution ?? {}),
     };
 
     if (!parentCommentId) {
@@ -1889,8 +2004,8 @@ export class TicketModel {
         is_internal: commentIsInternal,
         ...threadAudience,
         reply_count: 0,
-        last_activity_at: now,
-        created_at: now,
+        last_activity_at: stamp,
+        created_at: stamp,
         created_by: validatedData.author_id || null,
       });
     }
@@ -1903,11 +2018,36 @@ export class TicketModel {
         .where({ thread_id: threadId })
         .update({
           reply_count: trx.raw('reply_count + 1'),
-          last_activity_at: now,
+          // A historical reply must not move a newer thread's activity backwards.
+          last_activity_at: historical
+            ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
+            : stamp,
         });
     }
 
-    if (validatedData.author_type === 'contact') {
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
+    if (
+      input.reopenBundleMasterOnChildReply === true &&
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
+    }
+
+    // An imported comment is not a live client reply: it never changes the
+    // response state, so it can never start or satisfy an SLA clock.
+    if (validatedData.author_type === 'contact' && !imported) {
       await applyCommentResponseState(trx, {
         tenant,
         ticketId: validatedData.ticket_id,
@@ -2002,7 +2142,7 @@ export class TicketModel {
       content: validatedData.content,
       author_type: validatedData.author_type || 'system',
       is_internal: commentIsInternal,
-      created_at: now.toISOString()
+      created_at: stamp
     };
   }
 

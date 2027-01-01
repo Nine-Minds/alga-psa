@@ -53,6 +53,10 @@ const TEMPLATES = {
       title: '{{workLabel}} em {{leadLabel}}: {{entryTitle}}',
       message: 'Começa às {{startTime}}. {{linkedRecord}}',
     },
+    af: {
+      title: '{{workLabel}} oor {{leadLabel}}: {{entryTitle}}',
+      message: 'Begin om {{startTime}}. {{linkedRecord}}',
+    },
     sv: {
       title: '{{workLabel}} om {{leadLabel}}: {{entryTitle}}',
       message: 'Börjar kl. {{startTime}}. {{linkedRecord}}',
@@ -96,6 +100,10 @@ const STARTING_NOW_TEMPLATES = {
     pt: {
       title: '{{workLabel}} começa agora: {{entryTitle}}',
       message: 'Começa às {{startTime}}. {{linkedRecord}}',
+    },
+    af: {
+      title: '{{workLabel}} begin nou: {{entryTitle}}',
+      message: 'Begin om {{startTime}}. {{linkedRecord}}',
     },
     sv: {
       title: '{{workLabel}} börjar nu: {{entryTitle}}',

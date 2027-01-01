@@ -14,8 +14,6 @@
       "import": "Importera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -46,13 +44,10 @@
     "all": "Alla livscykelfaser"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrera efter livscykel",
-    "lifecycleFilterLabel": "Livscykelfilter",
     "title": "Kundsida",
     "description": "Huvudsida för kundhantering med sökning, filter och kort- eller listvy över kunder",
     "searchPlaceholder": "Sök bland kunder, anteckningar, dokument och interaktioner",
-    "createClient": "Skapa kund",
-    "createClientShort": "+ Skapa kund",
+    "newClient": "Ny kund",
     "allClients": "Alla kunder",
     "activeClients": "Aktiva kunder",
     "inactiveClients": "Inaktiva kunder",
@@ -61,8 +56,6 @@
     "individuals": "Privatpersoner",
     "filterByStatus": "Filtrera efter status",
     "filterByType": "Filtrera efter typ",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kundtypsfilter",
     "cardsView": "Kort",
     "tableView": "Tabell",
     "loadingClients": "Läser in kunder…",
@@ -72,7 +65,6 @@
     "deleteSelectedClients": "Radera markerade kunder",
     "markAsInactive": "Markera som inaktiv",
     "markShort": "Markera",
-    "reset": "Återställ",
     "deleteResults": "Raderingsresultat",
     "associatedRecords": "Kopplade poster",
     "deleteBlockedSingle": "Det går inte att radera kunden på grund av följande kopplade poster:",
@@ -153,7 +145,23 @@
       "serviceUsageRecord": "post för tjänsteförbrukning",
       "serviceUsageRecords": "poster för tjänsteförbrukning",
       "bucketUsageRecord": "post för timpottförbrukning",
-      "bucketUsageRecords": "poster för timpottförbrukning"
+      "bucketUsageRecords": "poster för timpottförbrukning",
+      "invoiceCopyRecipient": "mottagare av fakturakopior",
+      "invoiceCopyRecipients": "mottagare av fakturakopior",
+      "surveyInvitation": "enkätinbjudan",
+      "surveyInvitations": "enkätinbjudningar",
+      "surveyResponse": "enkätsvar",
+      "surveyResponses": "enkätsvar",
+      "ticketMaterial": "ärendematerial",
+      "ticketMaterials": "ärendematerial",
+      "projectMaterial": "projektmaterial",
+      "projectMaterials": "projektmaterial",
+      "assetAssociation": "tillgångskoppling",
+      "assetAssociations": "tillgångskopplingar",
+      "coManagedWorkspace": "arbetsyta för samförvaltad IT",
+      "coManagedWorkspaces": "arbetsytor för samförvaltad IT",
+      "coManagedSeatArrangement": "platsavtal för samförvaltad IT",
+      "coManagedSeatArrangements": "platsavtal för samförvaltad IT"
     },
     "deleteSelectedPrompt_one": "Vill du verkligen radera {{count}} markerad kund? Åtgärden kan inte ångras.",
     "deleteSelectedPrompt_other": "Vill du verkligen radera {{count}} markerade kunder? Åtgärden kan inte ångras.",
@@ -193,7 +201,9 @@
         "more": "Mer",
         "clear": "Avmarkera"
       }
-    }
+    },
+    "reactivateFailed": "Det gick inte att återaktivera kunden",
+    "deactivateFailed": "Det gick inte att inaktivera kunden"
   },
   "clientDetails": {
     "opportunities": "Affärsmöjligheter",
@@ -203,11 +213,142 @@
     "clientSinceHelper": "När kundrelationen inleddes. Lämna fältet tomt för att använda datumet då kunden lades till här.",
     "clientSincePlaceholder": "Datum då kunden lades till",
     "title": "Kunduppgifter",
-    "backToClients": "Tillbaka till kunder",
     "openInNewTab": "Öppna i ny flik",
     "addTicket": "Lägg till ärende",
     "details": "Detaljer",
     "contacts": "Kontakter",
+    "contactGroupsTab": "Kontaktgrupper",
+    "contactGroups": {
+      "title": "Kontaktgrupper",
+      "description": "Namngivna grupper av den här kundens kontakter, till exempel godkännare eller ett nattskift.",
+      "empty": "Inga kontaktgrupper ännu",
+      "emptyDescription": "Skapa en grupp för att samla några av kundens kontakter under ett namn.",
+      "loading": "Läser in...",
+      "loadError": "Det gick inte att läsa in kontaktgrupperna",
+      "memberCount_one": "{{count}} medlem",
+      "memberCount_few": "{{count}} medlemmar",
+      "memberCount_many": "{{count}} medlemmar",
+      "memberCount_other": "{{count}} medlemmar",
+      "viewTickets": "Visa ärenden",
+      "portalVisibilityNotLimited": "Synlighet i portalen: inte begränsad",
+      "portalVisibilityLimited_one": "Synlighet i portalen: begränsad till {{count}} tavla",
+      "portalVisibilityLimited_few": "Synlighet i portalen: begränsad till {{count}} tavlor",
+      "portalVisibilityLimited_many": "Synlighet i portalen: begränsad till {{count}} tavlor",
+      "portalVisibilityLimited_other": "Synlighet i portalen: begränsad till {{count}} tavlor",
+      "showMembers": "Visa medlemmar",
+      "hideMembers": "Dölj medlemmar",
+      "noMembers": "Inga medlemmar ännu",
+      "inactive": "Inaktiv",
+      "addMemberLabel": "Lägg till en kontakt",
+      "addMemberPlaceholder": "Välj en kontakt",
+      "addMemberEmpty": "Inga kontakter att lägga till",
+      "addMember": "Lägg till",
+      "removeMember": "Ta bort",
+      "removeMemberLabel": "Ta bort {{name}} från gruppen",
+      "removeTitle": "Ta bort från gruppen?",
+      "removeMessage": "{{name}} lämnar den här gruppen.",
+      "removePortalNote": "Om ingen annan grupp begränsar personen ser hen alla ärenden, enheter och projekt för den här kunden i kundportalen.",
+      "removeSharedRequestsNote": "{{name}} och de andra medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
+      "removeAllRequestsNote": "{{name}} ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till personen, om ingen annan grupp delar fler.",
+      "createTitle": "Skapa kontaktgrupp",
+      "editTitle": "Redigera kontaktgrupp",
+      "portalSection": "Synlighet i portalen",
+      "limitPortalLabel": "Begränsa vad medlemmarna ser i kundportalen",
+      "limitPortalHelp": "Har bara betydelse om kunden använder kundportalen.",
+      "noBoardsWarning": "Den här gruppen visar inga ärenden för sina medlemmar i kundportalen.",
+      "noBoardsWarningMembers_one": "Det gäller {{count}} medlem.",
+      "noBoardsWarningMembers_few": "Det gäller {{count}} medlemmar.",
+      "noBoardsWarningMembers_many": "Det gäller {{count}} medlemmar.",
+      "noBoardsWarningMembers_other": "Det gäller {{count}} medlemmar.",
+      "limitOffWidensNote_one": "{{count}} medlem ser alla ärenden, enheter och projekt för den här kunden när du sparar, om ingen annan grupp begränsar medlemmen.",
+      "limitOffWidensNote_few": "{{count}} medlemmar ser alla ärenden, enheter och projekt för den här kunden när du sparar, om ingen annan grupp begränsar dem.",
+      "limitOffWidensNote_many": "{{count}} medlemmar ser alla ärenden, enheter och projekt för den här kunden när du sparar, om ingen annan grupp begränsar dem.",
+      "limitOffWidensNote_other": "{{count}} medlemmar ser alla ärenden, enheter och projekt för den här kunden när du sparar, om ingen annan grupp begränsar dem.",
+      "memberAdded": "Kontakten har lagts till i gruppen",
+      "memberRemoved": "Kontakten har tagits bort från gruppen",
+      "memberFailed": "Det gick inte att ändra gruppens medlemmar",
+      "defaultLabel": "Standardgrupp för nya ärenden: {{name}}",
+      "defaultTooltip": "Standardgrupp för nya ärenden: nya ärenden för den här kunden delas med gruppen. Medlemmarna får e-post om ärendena och kan öppna dem i portalen.",
+      "defaultSaved": "Standardkontaktgruppen har uppdaterats",
+      "defaultFailed": "Det gick inte att spara standardkontaktgruppen",
+      "deleteTitle": "Radera ”{{name}}”?",
+      "deleteUnused": "Gruppen används inte någonstans.",
+      "deleteMembers_one": "{{count}} kontakt tas bort från gruppen:",
+      "deleteMembers_few": "{{count}} kontakter tas bort från gruppen:",
+      "deleteMembers_many": "{{count}} kontakter tas bort från gruppen:",
+      "deleteMembers_other": "{{count}} kontakter tas bort från gruppen:",
+      "deleteHiddenMembers_one": "{{count}} kontakt som du inte har åtkomst till tas bort från gruppen.",
+      "deleteHiddenMembers_few": "{{count}} kontakter som du inte har åtkomst till tas bort från gruppen.",
+      "deleteHiddenMembers_many": "{{count}} kontakter som du inte har åtkomst till tas bort från gruppen.",
+      "deleteHiddenMembers_other": "{{count}} kontakter som du inte har åtkomst till tas bort från gruppen.",
+      "deleteTickets_one": "Gruppen tas bort från {{count}} ärende.",
+      "deleteTickets_few": "Gruppen tas bort från {{count}} ärenden.",
+      "deleteTickets_many": "Gruppen tas bort från {{count}} ärenden.",
+      "deleteTickets_other": "Gruppen tas bort från {{count}} ärenden.",
+      "deleteDefault": "Det här är kundens standardgrupp. Nya ärenden delas därefter inte längre automatiskt med någon grupp.",
+      "deletePortalNote": "Medlemmar som ingen annan grupp begränsar ser alla ärenden, enheter och projekt för den här kunden i kundportalen.",
+      "deleteSharedRequestsNote": "Medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
+      "deleteAllRequestsNote": "Medlemmarna ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till dem, om ingen annan grupp delar fler.",
+      "deleteForms": "Gruppen tas bort från följande formulär för tjänstebegäran:",
+      "deleteFormNobody": "{{name}} (erbjuds inte längre till någon)",
+      "create": "Skapa grupp",
+      "add": "Lägg till grupp",
+      "edit": "Redigera",
+      "delete": "Radera",
+      "save": "Spara grupp",
+      "nameLabel": "Gruppnamn",
+      "descriptionLabel": "Beskrivning",
+      "descriptionPlaceholder": "Valfri beskrivning",
+      "boardsLabel": "Tavlor",
+      "noBoards": "Inga tillgängliga tavlor",
+      "created": "Kontaktgruppen har skapats",
+      "updated": "Kontaktgruppen har uppdaterats",
+      "deleted": "Kontaktgruppen har raderats",
+      "saveFailed": "Det gick inte att spara kontaktgruppen",
+      "deleteFailed": "Det gick inte att radera kontaktgruppen",
+      "scopeLabel": "Ärendesynlighet",
+      "scopeClient": "Alla den här kundens ärenden",
+      "scopeContact": "Endast egna ärenden",
+      "scopeClientDescription": "Medlemmar ser alla ärenden för den här kunden på de valda tavlorna.",
+      "scopeContactDescription": "Medlemmar ser ärenden där de är kontakt, ärenden för personer som rapporterar till dem och ärenden de bevakar. Kundadministratörer ser alltid allt på de valda tavlorna, även ärenden utan kontakt.",
+      "assetScopeLabel": "Synlighet för enheter",
+      "assetScopeClient": "Alla den här kundens enheter",
+      "assetScopeContact": "Endast egna enheter",
+      "assetScopeClientDescription": "Medlemmar ser alla enheter för den här kunden, även icke tilldelade.",
+      "assetScopeContactDescription": "Medlemmar ser bara enheter som är tilldelade dem eller personer som rapporterar till dem. Icke tilldelade enheter är dolda. Kundadministratörer ser alltid allt.",
+      "projectScopeLabel": "Synlighet för projekt",
+      "projectScopeClient": "Alla den här kundens projekt",
+      "projectScopeContact": "Endast egna projekt",
+      "projectScopeClientDescription": "Medlemmar ser alla projekt för den här kunden.",
+      "projectScopeContactDescription": "Medlemmar ser bara projekt där kontakten är de själva eller någon som rapporterar till dem. Projekt utan kontakt är dolda. Kundadministratörer ser alltid allt.",
+      "serviceRequestScopeLabel": "Synlighet för tjänsteförfrågningar",
+      "serviceRequestScopeClient": "Hela företaget",
+      "serviceRequestScopeContact": "Egna förfrågningar och teamets",
+      "serviceRequestScopeGroup": "Kontaktgrupp och team",
+      "serviceRequestScopeClientDescription": "Medlemmar kan se alla tjänsteförfrågningar för företaget, även förfrågningar utan en kopplad kontakt.",
+      "serviceRequestScopeContactDescription": "Medlemmar kan se sina egna tjänsteförfrågningar och förfrågningar från medarbetare som rapporterar direkt eller indirekt till dem. Kundadministratörer ser alltid allt.",
+      "serviceRequestScopeGroupDescription": "Medlemmar kan se sina egna tjänsteförfrågningar, förfrågningar från medarbetare som rapporterar direkt eller indirekt till dem och förfrågningar från kontakter i den här kontaktgruppen. Kundadministratörer ser alltid allt.",
+      "serviceRequestScopeHelp": "Detta gäller även när gruppen inte begränsar portalen.",
+      "scopeSummary": "Ärenden: {{tickets}} · Enheter: {{devices}} · Projekt: {{projects}} · Tjänsteförfrågningar: {{serviceRequests}}",
+      "scopeSummaryAll": "Alla",
+      "scopeSummaryOwn": "Egna",
+      "scopeSummaryGroup": "Gruppens och teamets",
+      "serviceRequestSummary": "Tjänsteförfrågningar: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Hela företaget",
+      "serviceRequestSummaryContact": "Egna och teamets"
+    },
+    "defaultContactGroup": {
+      "label": "Standardkontaktgrupp",
+      "help": "Nya ärenden för den här kunden delas med gruppen. Medlemmarna får e-post om ärendena och kan öppna dem i portalen.",
+      "none": "Ingen",
+      "option_one": "{{name}} ({{count}} medlem)",
+      "option_few": "{{name}} ({{count}} medlemmar)",
+      "option_many": "{{name}} ({{count}} medlemmar)",
+      "option_other": "{{name}} ({{count}} medlemmar)",
+      "nobodyNotified": "Ingen kommer att meddelas",
+      "empty": "Den här kunden har inga kontaktgrupper än.",
+      "openGroups": "Öppna kontaktgrupper"
+    },
     "assets": "Tillgångar",
     "documents": "Dokument",
     "billing": "Fakturering",
@@ -275,7 +416,6 @@
     "taxSettings": "Skatteinställningar",
     "additionalInfo": "Ytterligare information",
     "tickets": "Ärenden",
-    "saveChanges": "Spara",
     "requiredFields": "Fyll i alla obligatoriska fält",
     "syncEntraNow": "Synkronisera Entra nu",
     "deactivateClient": "Inaktivera kund",
@@ -330,7 +470,28 @@
       "loadFailed": "Det gick inte att läsa in checklistmallar",
       "retry": "Försök igen"
     },
-    "audits": "Inventeringar"
+    "audits": "Inventeringar",
+    "submitServiceRequest": "Skicka in servicebegäran",
+    "editDetails": "Redigera detaljer",
+    "serviceSummary": "Serviceöversikt",
+    "marketplaceAllocations": "Prenumerationer & tilldelningar",
+    "taxId": "Skatte-ID",
+    "tags": "Taggar",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]",
+    "entraSyncStatus": {
+      "queued": "Entra-synkronisering i kö",
+      "running": "Entra-synkronisering pågår",
+      "completed": "Entra-synkronisering slutförd",
+      "failed": "Entra-synkronisering misslyckades",
+      "partial": "Entra-synkronisering slutförd med problem",
+      "other": "Entra-synkronisering: {{status}}",
+      "started": "Entra-synkronisering har startats för den här kunden."
+    },
+    "accountManagerHelp": "Välj kundansvarig för den här kunden",
+    "defaultContactMatchHelp": "Används när avsändaren av inkommande e-post inte är en känd kontakt men matchar kunden via den konfigurerade domänen för inkommande e-post.",
+    "nameAliasesHelp": "Alternativa namn på kunden så som de visas i e-post från tredje part (t.ex. ämnesrader i övervakningslarm). Används av regler för inkommande e-post. Varje alias måste vara unikt för en kund.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Välj SLA-policy för den här kunden"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,19 +609,21 @@
     "record": {
       "accountManager": "Kundansvarig",
       "additionalInfo": "Ytterligare information",
+      "clientName": "Kundnamn",
       "clientSince": "Kund sedan",
       "defaultContact": "Standardkontakt",
       "edit": "Redigera",
       "unset": "inte angivet"
     },
     "service": {
-      "newTicket": "Nytt ärende",
+      "newTicket": "Lägg till ärende",
       "none": "Inga öppna ärenden.",
       "oldest": "äldsta öppna",
       "open": "öppna ärenden",
       "overdue": "försenade",
       "overdueTag": "försenat",
-      "unassigned": "Ej tilldelat"
+      "unassigned": "Ej tilldelat",
+      "summaryLink": "Serviceöversikt"
     },
     "sla": {
       "atRisk": "Risk för SLA-brott",
@@ -556,7 +719,14 @@
     "createAndAddAnother": "Skapa + lägg till en till",
     "createAndView": "Skapa + visa kund",
     "additionalDetails": "Ytterligare uppgifter",
-    "createFailed": "Det gick inte att skapa kunden. Försök igen."
+    "createFailed": "Det gick inte att skapa kunden. Försök igen.",
+    "validation": {
+      "field": "Fält",
+      "onlySpaces": "{{field}} får inte innehålla enbart blanksteg",
+      "contactNameRequired": "Fullständigt namn krävs när du lägger till en kontakt"
+    },
+    "tagsNotCreated_one": "{{count}} tagg kunde inte skapas",
+    "tagsNotCreated_other": "{{count}} taggar kunde inte skapas"
   },
   "clientCreatedDialog": {
     "title": "Kund skapad",
@@ -569,7 +739,6 @@
     "title": "Hantera kundplatser",
     "listTitle": "Platser",
     "addLocation": "Lägg till plats",
-    "addNewLocation": "Lägg till ny plats",
     "editLocation": "Redigera plats",
     "deleteLocation": "Radera plats",
     "emptyTitle": "Inga platser ännu",
@@ -746,12 +915,20 @@
     "reviewing": "Kontrollerar påverkan…",
     "confirmSave": "Bekräfta och spara",
     "reviewChanges": "Granska ändringar",
+    "profileCycles": {
+      "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
+      "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
+      "others": "Övriga återkommande debiteringar faktureras enligt det här schemat.",
+      "contractAnniversary": "Debiteringar enligt avtalets årsdag faktureras på sina egna datum."
+    },
     "impact": {
       "title": "Granska innan du tillämpar",
       "periods": "Kommande debiteringsperioder som återskapas enligt det nya schemat: {{count}} (antal berörda avtalsrader: {{lines}}).",
       "from": "Återskapas från {{date}} och framåt.",
       "billedPreserved": "Debiteringar som redan har fakturerats bevaras och ändras inte.",
-      "confirmHint": "Välj ”Bekräfta och spara” för att tillämpa."
+      "confirmHint": "Välj ”Bekräfta och spara” för att tillämpa.",
+      "perPeriodRates": "{{count}} avtalsrad(er) faktureras per kundens faktureringsperiod. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "perPeriodExample": "Till exempel: en rad på {{amount}} debiterar {{amount}} varje {{cycle}} period."
     }
   },
   "clientContractAssignment": {
@@ -782,11 +959,12 @@
     "addError": "Det gick inte att lägga till avtalet för kunden",
     "deactivateError": "Det gick inte att inaktivera avtalet",
     "updateError": "Det gick inte att uppdatera avtalet",
-    "createContract": "Skapa avtal",
+    "createContract": "Lägg till avtal",
     "quickAdd": "Lägg till snabbt",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Inte tilldelad",
-    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats"
+    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats",
+    "billingProfileDefault": "{{name}} (standard)"
   },
   "clientContractDialog": {
     "assignTitle": "Tilldela avtal till kund",
@@ -810,10 +988,8 @@
     "endDateAfterStart": "Slutdatumet måste infalla efter startdatumet",
     "endDateRequired": "Slutdatum krävs om avtalet inte löper tills vidare",
     "noticePeriodInvalid": "Uppsägningstiden i dagar måste vara ett heltal som är noll eller större",
-    "noticePeriodPlaceholder": "T.ex. 30",
     "renewalMode": "Förnyelsemetod",
     "renewalTermInvalid": "Förnyelseperioden i månader måste vara ett positivt heltal för avtal med automatisk förnyelse",
-    "renewalTermPlaceholder": "T.ex. 12",
     "startDate": "Startdatum",
     "startDateRequired": "Startdatum krävs",
     "updateAssignment": "Uppdatera tilldelning",
@@ -843,7 +1019,12 @@
     "noUsage": "Inga förbrukningsdata för de senaste 30 dagarna.",
     "retry": "Försök igen",
     "loadError": "Det gick inte att läsa in avsnittet.",
-    "balanceDue": "Belopp att betala"
+    "balanceDue": "Belopp att betala",
+    "bucketTooltip": {
+      "used": "Använt: {{hours}} timmar",
+      "remaining": "Återstår: {{hours}} timmar",
+      "total": "Totalt: {{hours}} timmar"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guide för val mellan överlappande avtalsrader",
@@ -959,7 +1140,6 @@
     "clientSpecificEnabled": "Kundspecifika inställningar för tillgodohavandens giltighet har aktiverats.",
     "notificationsUpdatedSuccess": "Aviseringsdagarna har uppdaterats.",
     "periodUpdatedSuccess": "Tillgodohavandenas giltighetstid har uppdaterats.",
-    "save": "Spara",
     "updatedSuccess": "Inställningarna för tillgodohavandens giltighet har uppdaterats.",
     "updateError": "Det gick inte att uppdatera inställningarna",
     "useDefaultSuccess": "Kunden använder nu standardinställningarna för tillgodohavandens giltighet."
@@ -1004,7 +1184,6 @@
     "enableHelp": "För kunder vars tillgodohavande finns i QuickBooks (t.ex. förskottsbetalning med check). Visar ett meddelande på portalens faktureringssida så att öppna fakturor inte förväxlas med försenade betalningar.",
     "note": "Anteckning som visas för kunden",
     "notePlaceholder": "T.ex. Betalt till och med december 2026",
-    "save": "Spara",
     "loadError": "Det gick inte att läsa in inställningarna",
     "saveError": "Det gick inte att spara inställningarna",
     "updatedSuccess": "Inställningen för externt tillgodohavande har uppdaterats.",
@@ -1040,6 +1219,7 @@
   "clientQuickView": {
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
+    "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
     "unknownError": "Något gick fel"
   },
   "clientServiceOverlapMatrix": {
@@ -1079,7 +1259,7 @@
   "clientTaxRates": {
     "title": "Kundens standardskattesats",
     "assignDefaultRate": "Tilldela standardskattesats",
-    "createNewRate": "Skapa ny skattesats",
+    "createNewRate": "Ny skattesats",
     "selectAssign": "Välj skattesats att tilldela",
     "selectChange": "Välj ny standardskattesats",
     "description": "Beskrivning:",
@@ -1099,7 +1279,6 @@
     "na": "Ej tillämpligt",
     "noDefaultAssigned": "Ingen standardskattesats har tilldelats.",
     "noDescription": "Ingen beskrivning",
-    "saving": "Sparar…",
     "selectNewDefaultRate": "Välj ny standardskattesats",
     "selectRateToAssign": "Välj skattesats att tilldela",
     "taxRateCreatedSuccess": "Skattesatsen har skapats.",
@@ -1137,7 +1316,6 @@
     "mapFieldsTitle": "Mappa kundfält till CSV-kolumner",
     "mapFieldsDescription": "Välj vilken CSV-kolumn som innehåller data för varje kundfält. Fält markerade med * är obligatoriska.",
     "previewTitle": "Förhandsgranska import",
-    "importComplete": "Importen är klar",
     "downloadTemplate": "Ladda ner CSV-mall",
     "replaceExisting": "Ersätt data för befintliga kunder",
     "skipInvalidRecords": "Hoppa över ogiltiga poster",
@@ -1168,16 +1346,61 @@
     "exists": "Finns redan",
     "email": "E-post",
     "clientName": "Kundnamn",
-    "importCompleteMessage": "Antal importerade kunder: {{count}}",
-    "importCompleteWithErrors": "Importen slutfördes med fel",
-    "importResultSummary": "{{created}} skapade, {{updated}} uppdaterade, {{skipped}} överhoppade, {{failed}} misslyckade",
-    "skippedExistingMessage": "Kunder som hoppades över eftersom de redan finns: {{count}}. Aktivera ”Uppdatera befintliga kunder” för att skriva över dem.",
-    "error": "Fel",
     "updateExistingTitle": "Uppdatera befintliga kunder",
     "updateExistingMessage": "Kunder som redan finns: {{count}}. Vill du uppdatera dem med nya data?",
     "invalidRowsBlocked": "Rätta {{count}} ogiltiga rader eller aktivera ”Hoppa över ogiltiga poster” innan du importerar.",
     "noValidRows": "Det finns inga giltiga kundrader att importera.",
-    "serverFailures": "Det gick inte att importera {{failed}} av {{total}} kunder. Granska radproblemen nedan."
+    "rows": {
+      "nameRequired": "Kundnamn krävs",
+      "nameAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
+      "alreadyExists": "Det finns redan en kund med namnet {{name}}",
+      "created": "Kunden har skapats",
+      "updated": "Kunden har uppdaterats",
+      "phoneInvalid": "Ange ett giltigt telefonnummer",
+      "extensionInvalid": "Ange ett giltigt anknytningsnummer",
+      "unknownCountry": "Okänt land: {{value}}",
+      "clientSinceInvalid": "”Kund sedan” måste vara ett datum i formatet ÅÅÅÅ-MM-DD",
+      "clientTypeInvalid": "Kundtypen måste vara ”company” eller ”individual”",
+      "nameTaken": "Kundnamnet används redan",
+      "nameTooLong": "Kundnamnet får innehålla högst {{max}} tecken",
+      "emailTooLong": "E-postadressen får innehålla högst {{max}} tecken",
+      "websiteTooLong": "Webbplatsens URL får innehålla högst {{max}} tecken",
+      "invalidData": "Raden innehåller ett värde som inte kan sparas"
+    },
+    "warnings": {
+      "autoInvoice": "Automatisk faktura måste vara true/false",
+      "isInactive": "Är inaktiv måste vara true/false",
+      "isTaxExempt": "Är skattebefriad måste vara true/false"
+    },
+    "errors": {
+      "readFile": "Fel vid läsning av CSV-filen",
+      "requiredFieldNotMapped": "Det obligatoriska fältet ”{{field}}” är inte mappat",
+      "processData": "Fel vid bearbetning av CSV-data",
+      "importFailed": "Det gick inte att importera kunderna"
+    },
+    "note": "Obs:",
+    "isInactiveNote": "is_inactive måste vara ”true” eller ”false” (skiftlägesokänsligt)",
+    "validCount": "Giltiga:",
+    "invalidCount": "Ogiltiga:",
+    "fields": {
+      "client_name": "Kundnamn *",
+      "email": "E-post",
+      "phone_number": "Telefonnummer",
+      "phone_extension": "Anknytning",
+      "website": "Webbplats",
+      "client_type": "Kundtyp",
+      "is_inactive": "Är inaktiv",
+      "notes": "Anteckningar",
+      "client_since": "Kund sedan",
+      "tags": "Taggar",
+      "location_name": "Platsnamn",
+      "address_line1": "Adressrad 1",
+      "address_line2": "Adressrad 2",
+      "city": "Ort",
+      "state_province": "Delstat/provins",
+      "postal_code": "Postnummer",
+      "country": "Land"
+    }
   },
   "clientsList": {
     "name": "Namn",
@@ -1211,12 +1434,10 @@
     "startDate": "Startdatum",
     "endDate": "Slutdatum",
     "ongoing": "Pågående",
-    "cancel": "Avbryt",
     "title": "Välj en avtalsrad"
   },
   "contractLines": {
     "title": "Avtalsrader",
-    "addNewPlan": "Lägg till ny avtalsrad",
     "plan": "Avtalsrad",
     "category": "Kategori",
     "startDate": "Startdatum",
@@ -1234,7 +1455,7 @@
   },
   "serviceCatalog": {
     "title": "Tjänstekatalog",
-    "addNewService": "Lägg till ny tjänst",
+    "addNewService": "Ny tjänst",
     "serviceName": "Tjänstenamn",
     "category": "Kategori",
     "defaultRate": "Standardtaxa",
@@ -1265,7 +1486,6 @@
     "loadingRegions": "Läser in regioner…",
     "loadTaxRegionsError": "Det gick inte att läsa in skatteregioner.",
     "percentageLabel": "Procent (%) *",
-    "percentagePlaceholder": "T.ex. 8,25 *",
     "regionLabel": "Skatteregion *",
     "selectRegion": "Välj skatteregion *",
     "startDateLabel": "Startdatum *",
@@ -1299,7 +1519,6 @@
     "reverseChargeApplicable": "Tillämpa omvänd skattskyldighet",
     "reverseChargeHelp": "Omvänd skattskyldighet innebär att skattskyldigheten övergår till köparen (vanligt vid gränsöverskridande transaktioner mellan företag).",
     "noSettings": "Inga skatteinställningar hittades för kunden.",
-    "save": "Spara",
     "saveSuccess": "Skatteinställningarna har uppdaterats",
     "defaultCreatedSuccess": "Standardskatteinställningarna har skapats",
     "taxExemptSuccess": "Skattebefrielsestatusen har uppdaterats",
@@ -1314,8 +1533,6 @@
     "fetchError": "Ett fel uppstod när skatteinställningarna skulle hämtas",
     "reverseCharge": "Tillämpa omvänd skattskyldighet",
     "reverseChargeTooltip": "Omvänd skattskyldighet innebär att skattskyldigheten övergår till köparen (vanligt vid gränsöverskridande transaktioner mellan företag).",
-    "saveTaxSettings": "Spara",
-    "saving": "Sparar…",
     "taxCalculationDescription": "Ange hur skatt ska beräknas för kunden.",
     "taxCalculationSettings": "Skatteberäkning",
     "taxExemptDescription": "Markera kunden som skattebefriad och spara eventuellt ett intygsnummer.",
@@ -1330,7 +1547,6 @@
     "title": "Anteckningar",
     "initialNote": "Inledande anteckning",
     "lastUpdated": "Senast uppdaterad: {{value}}",
-    "save": "Spara",
     "retry": "Försök igen",
     "loadError": "Det gick inte att läsa in anteckningarna",
     "unknownError": "Okänt fel",
@@ -1338,12 +1554,17 @@
     "loadErrorDescription": "Det gick inte att läsa in anteckningarna. Försök igen."
   },
   "clientAutopay": {
+    "readDenied": "Du har inte behörighet att visa inställningarna för automatisk betalning.",
+    "loadError": "Det gick inte att läsa in inställningarna för automatisk betalning. Försök igen.",
+    "updateError": "Det gick inte att uppdatera inställningarna för automatisk betalning. Försök igen.",
     "setupLinkTitle": "Länk för kortregistrering",
     "setupLinkFallback": "Kopiera länken för att dela den med kunden.",
     "unknownUser": "Okänd användare",
     "changeCard": "Använd det här kortet för automatisk betalning",
     "title": "Automatisk betalning · {{profile}}",
     "active": "Aktiverad",
+    "notCollecting": "Automatisk betalning drar inga pengar: {{method}} behöver ett nytt medgivande. Kunden måste lägga till betalningsmetoden igen i kundportalen och välja den för automatisk betalning.",
+    "notCollectingCard": "Automatisk betalning drar inga pengar: {{method}} kan inte debiteras. Kunden måste lägga till kortet igen eller använda ett annat i kundportalen och sedan välja det för automatisk betalning.",
     "authorization": "Godkänd av {{user}} den {{date}} ({{source}})",
     "attestation": "Kunden har godkänt återkommande debiteringar",
     "enable": "Aktivera automatisk betalning",
@@ -1353,7 +1574,27 @@
     "disabled": "Automatisk betalning har inaktiverats",
     "linkCopied": "Länken för kortregistrering har kopierats",
     "recentAttempts": "Senaste försöken",
-    "noAttempts": "Inga försök än"
+    "noAttempts": "Inga försök än",
+    "setupLinkFailed": "Det gick inte att skapa registreringslänken",
+    "source": {
+      "clientPortal": "Kundportal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "returned": "Bankdebitering returnerad",
+      "scheduled": "Schemalagt",
+      "processing": "Behandlas",
+      "succeeded": "Lyckades",
+      "failed": "Misslyckades",
+      "requiresAction": "Kräver åtgärd",
+      "cancelled": "Avbrutet"
+    },
+    "cardStatus": {
+      "active": "Aktivt"
+    },
+    "noticeReview": "Kontrollera e-postleveransen i leverantörens logg innan du skickar igen",
+    "bankAccount": "Amerikanskt bankkonto",
+    "changeBankAccount": "Använd det här bankkontot för automatiska betalningar"
   },
   "actions": {
     "cancel": "Avbryt",
@@ -1385,7 +1626,8 @@
         "unnamed": "Plats utan namn",
         "contactCount_one": "1 kontakt",
         "contactCount_other": "{{count}} kontakter",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Utrustning"
       },
       "dialog": {
         "addTitle": "Lägg till ny plats",
@@ -1465,14 +1707,13 @@
   },
   "clientsGrid": {
     "itemLabel": "kunder",
-    "itemsPerPage18": "18 kort/sida",
-    "itemsPerPage27": "27 kort/sida",
+    "itemsPerPage12": "12 kort/sida",
+    "itemsPerPage24": "24 kort/sida",
     "itemsPerPage36": "36 kort/sida",
-    "itemsPerPage9": "9 kort/sida"
+    "itemsPerPage48": "48 kort/sida"
   },
   "status": {
     "error": "Fel",
-    "saving": "Sparar…",
     "success": "Lyckades"
   },
   "notes": {
@@ -1498,10 +1739,12 @@
         "cancelled": "Avbokat",
         "failed": "Inspelningen är inte tillgänglig",
         "recordingPending": "Väntar på inspelning"
-      }
+      },
+      "transcriptAccessDisabled": "Transkriptioner är avstängda i Microsoft Teams. Be din Teams-administratör att aktivera dem.",
+      "transcriptPermissionDenied": "Microsoft nekade åtkomst till transkriptionen. Be din Teams-administratör att kontrollera behörigheterna."
     },
     "quickAdd": {
-      "clientRequired": "Välj en kund för interaktionen",
+      "clientRequired": "Välj en kund.",
       "contactPlaceholder": "Välj kontakt",
       "selectClientFirst": "Välj kund först",
       "teams": {
@@ -1531,7 +1774,7 @@
         "checkingCapability": "Kontrollerar tillgänglighet för Teams-möten…",
         "createFailed": "Det gick inte att skapa Teams-mötet",
         "createToggle": "Skapa Teams-möte",
-        "endRequired": "Sluttid krävs för att skapa ett Teams-möte",
+        "endRequired": "Ange en sluttid. Ett Teams-möte behöver en.",
         "invitesDisabled": "E-postinbjudningar är avstängda i Teams-integrationens inställningar – deltagarna får inga aviseringar från Microsoft.",
         "invitesSummary": "Microsoft skickar kalenderinbjudningar via e-post till: {{recipients}}.",
         "invitesSummaryYou": "dig (skapare)",
@@ -1542,7 +1785,7 @@
           "not_configured": "Teams-integrationen har inte konfigurerats."
         },
         "scheduleSummary": "En schemapost läggs till i din AlgaPSA-kalender.",
-        "startRequired": "Starttid krävs för att skapa ett Teams-möte",
+        "startRequired": "Ange en starttid. Ett Teams-möte behöver en.",
         "unavailable": "Det går inte att skapa Teams-möten för organisationen."
       },
       "loadFailed": "Det gick inte att läsa in interaktionsalternativen. Försök igen.",
@@ -1559,22 +1802,16 @@
         "placeholder": "Välj användare"
       },
       "endBeforeStart": "Sluttiden måste vara samma som eller senare än starttiden.",
-      "endBeforeStartShort": "Sluttiden måste vara samma som eller senare än starttiden",
       "rangeTooLong": "Interaktioner får inte vara längre än 24 timmar.",
       "reflectionLabel": "Snabbregistrering av interaktion",
-      "validationIntro": "Rätta följande fel:",
+      "typeRequired": "Välj en interaktionstyp.",
+      "titleRequired": "Ange en titel.",
       "loadingEditor": "Läser in redigeraren…",
       "dialog": {
-        "createTitle": "Lägg till ny interaktion",
+        "createTitle": "Ny interaktion",
         "editTitle": "Redigera interaktion"
       },
       "actions": {
-        "cancel": "Avbryt",
-        "cancelHelper": "Avbryt skapandet eller redigeringen av interaktionen",
-        "save": "Spara interaktion",
-        "saveHelper": "Skapa den nya interaktionen",
-        "update": "Uppdatera interaktion",
-        "updateHelper": "Spara ändringar i interaktionen",
         "close": "Stäng dialogrutan",
         "closeHelper": "Stäng dialogrutan för interaktionen"
       },
@@ -1586,9 +1823,9 @@
         },
         "title": {
           "label": "Interaktionens titel",
-          "helper": "Ange en beskrivande titel för interaktionen",
-          "placeholder": "Titel"
+          "helper": "Ange en beskrivande titel för interaktionen"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interaktionsanteckningar",
           "helper": "Lägg till detaljerade anteckningar om interaktionen"
@@ -1641,12 +1878,9 @@
     },
     "feed": {
       "addInteraction": "Lägg till interaktion",
+      "newInteraction": "Ny interaktion",
       "allTypes": "Alla typer",
-      "applyFilters": "Tillämpa filter",
       "endDate": "Slutdatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Filtrera interaktioner",
-      "reset": "Återställ",
       "searchPlaceholder": "Sök interaktioner",
       "startDate": "Startdatum",
       "title": "Interaktioner",
@@ -1655,7 +1889,6 @@
       "typesLoadFailed": "Det gick inte att läsa in interaktionstyperna. Försök igen."
     },
     "overall": {
-      "allContacts": "Alla kontakter",
       "allStatuses": "Alla statusar",
       "allUsers": "Alla användare",
       "columns": {
@@ -1668,6 +1901,7 @@
         "status": "Status"
       },
       "empty": "Inga interaktioner matchar filtren.",
+      "incompleteEmpty": "Fler interaktioner återstår att söka igenom.",
       "loading": "Läser in interaktioner…",
       "openClient": "Öppna kunden {{name}}",
       "openContact": "Öppna kontakten {{name}}",
@@ -1675,25 +1909,32 @@
       "openUser": "Öppna användaren {{name}}",
       "byUser": "Av {{name}}",
       "collapse": "Fäll ihop senaste interaktioner",
-      "contactsFromClient": "Kontakter från vald kund",
-      "endTime": "Sluttid",
       "endTimeLabel": "Interaktionens sluttid",
-      "endTimePlaceholder": "Filtrera till denna sluttid",
       "expand": "Fäll ut senaste interaktioner",
-      "startTime": "Starttid",
       "startTimeLabel": "Interaktionens starttid",
-      "startTimePlaceholder": "Filtrera från denna starttid",
-      "statusPlaceholder": "Status",
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
+    "callJournal": {
+      "unknownNumber": "Okänt nummer",
+      "inbound": "Inkommande samtal från {{number}}",
+      "outbound": "Utgående samtal till {{number}}",
+      "missed": "Missat samtal från {{number}}",
+      "voicemailTitle": "Röstmeddelande från {{number}}",
+      "from": "Från",
+      "to": "Till",
+      "duration": "Längd"
+    },
     "callArtifacts": {
-      "sectionTitle": "Samtalsinspelning och transkription",
+      "sectionTitle": "Samtalsljud och transkriptioner",
       "viewTranscript": "Visa transkription",
       "downloadRecording": "Ladda ner inspelning",
       "transcriptTitle": "Samtalstranskription",
       "loading": "Läser in transkription…",
-      "loadFailed": "Det gick inte att läsa in transkriptionen."
+      "loadFailed": "Det gick inte att läsa in transkriptionen.",
+      "voicemail": "Röstmeddelande",
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",
@@ -1726,10 +1967,6 @@
           "label": "Radera interaktion",
           "helper": "Radera interaktionen permanent"
         },
-        "back": {
-          "label": "Tillbaka",
-          "helper": "Gå tillbaka till föregående vy"
-        },
         "addTicket": {
           "label": "Lägg till ärende",
           "helper": "Skapa ett nytt ärende som hör till interaktionen"
@@ -1761,7 +1998,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",
@@ -1771,7 +2009,6 @@
       },
       "drawerLoadError": "Det går inte att läsa in tillgångsuppgifterna just nu. Försök igen.",
       "expiredSuffix": "(Utgången)",
-      "filterByType": "Filtrera efter typ",
       "inventory": {
         "subtitle": "Hantera och spåra kundens alla tillgångar",
         "title": "Tillgångar"
@@ -1798,7 +2035,6 @@
         "totalAssets": "Totalt antal tillgångar",
         "upcomingMaintenance": "Kommande underhåll"
       },
-      "typePlaceholder": "Alla tillgångstyper…",
       "types": {
         "all": "Alla tillgångstyper",
         "mobileDevice": "Mobil enhet",
@@ -1815,6 +2051,7 @@
       },
       "groups": {
         "newGroup": "Ny grupp",
+        "addGroup": "Lägg till grupp",
         "drawerTitle": "Tillgångsgrupp",
         "name": "Namn",
         "kind": "Typ",
@@ -1835,12 +2072,7 @@
     "tickets": {
       "addTicket": "Lägg till ärende",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Alla kategorier",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",
@@ -1918,6 +2150,7 @@
     "emptyWarning": "Välj minst ett segment eller stäng av begränsningen för att visa alla."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Det gick inte att läsa in det sparade kortet.",
     "saved": "Faktureringsprofilens inställningar har sparats",
     "inherited": "Ärvt: {{value}}",
     "notSet": "Inte angivet",
@@ -1940,14 +2173,77 @@
     "cardOnFileLabel": "Sparat kort",
     "cardOnFileHint": "Sparade kort hanteras av kunden i kundportalen.",
     "noCardOnFile": "Inget sparat kort",
+    "cardOnFileStopped": "Kortet kan inte debiteras. Kunden måste lägga till kortet igen eller använda ett annat i kundportalen.",
     "cardType": {
       "card": "Kort",
       "bankAccount": "Bankkonto"
     },
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
+    "billingCycleHint": "Avtalsrader som faktureras på den här profilen debiterar sitt pris en gång per cykel. Gäller när profilen faktureras separat eller är standardprofilen.",
+    "legacyBillingCycle": "”{{value}}” är inte en känd faktureringscykel och har aldrig tillämpats. Den rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Hyresgästens standard: {{value}}"
+    "tenantDefaultValue": "Hyresgästens standard: {{value}}",
+    "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
+    "noInvoiceCopies": "Skicka inga kopior för den här profilen",
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista.",
+    "cadenceImpact": {
+      "lines": "Faktureringscykeln ändras för {{count}} avtalsrad(er): tidigare {{previousCycle}}, nu {{cycle}}.",
+      "perPeriodRates": "{{count}} av dem debiterar ett pris per period. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} avtalsrad(er) får en kortare första period till fullt pris. Den första är {{start}} – {{end}}."
+    }
+  },
+  "invoiceCopyRecipients": {
+    "label": "Skicka även fakturor till",
+    "help": "De här personerna får en kopia av varje fakturamejl och betalningskvitto. Fakturan är fortfarande ställd till faktureringskontakten.",
+    "remove": "Ta bort {{name}}",
+    "contact": "Kontakt",
+    "selectContact": "Välj en kontakt",
+    "primaryEmail": "Primär e-postadress: {{email}}",
+    "noPrimaryEmail": "Primär e-postadress (ingen än)",
+    "name": "Namn (valfritt)",
+    "email": "E-post",
+    "add": "Lägg till i listan",
+    "addContact": "Lägg till kontakt",
+    "addAddress": "Lägg till adress",
+    "full": "Listan är full: den rymmer {{limit}} personer.",
+    "duplicate": "{{email}} finns redan i listan.",
+    "invalidEmail": "Ange en giltig e-postadress.",
+    "chooseContact": "Välj en kontakt.",
+    "addGroup": "Lägg till grupp",
+    "group": "Kontaktgrupp",
+    "selectGroup": "Välj en kontaktgrupp",
+    "groupHelp": "Gruppens nuvarande medlemmar kopieras till listan en gång. Personer som går med i gruppen senare läggs inte till automatiskt.",
+    "chooseGroup": "Välj en grupp.",
+    "groupEmpty": "Den här gruppen har inga medlemmar.",
+    "groupOption_one": "{{name}} ({{count}} medlem)",
+    "groupOption_few": "{{name}} ({{count}} medlemmar)",
+    "groupOption_many": "{{name}} ({{count}} medlemmar)",
+    "groupOption_other": "{{name}} ({{count}} medlemmar)",
+    "groupAdded_one": "{{count}} tillagd",
+    "groupAdded_few": "{{count}} tillagda",
+    "groupAdded_many": "{{count}} tillagda",
+    "groupAdded_other": "{{count}} tillagda",
+    "groupAlreadyListed_one": "{{count}} finns redan i listan",
+    "groupAlreadyListed_few": "{{count}} finns redan i listan",
+    "groupAlreadyListed_many": "{{count}} finns redan i listan",
+    "groupAlreadyListed_other": "{{count}} finns redan i listan",
+    "groupLeftOut_one": "{{count}} utelämnad (inaktiv eller utan giltig e-postadress)",
+    "groupLeftOut_few": "{{count}} utelämnade (inaktiva eller utan giltig e-postadress)",
+    "groupLeftOut_many": "{{count}} utelämnade (inaktiva eller utan giltig e-postadress)",
+    "groupLeftOut_other": "{{count}} utelämnade (inaktiva eller utan giltig e-postadress)",
+    "groupDoesNotFit_one": "Den här gruppen skulle lägga till {{count}} person, men det finns bara plats för {{free}} till. Listan rymmer {{limit}} personer. Ingen lades till.",
+    "groupDoesNotFit_few": "Den här gruppen skulle lägga till {{count}} personer, men det finns bara plats för {{free}} till. Listan rymmer {{limit}} personer. Ingen lades till.",
+    "groupDoesNotFit_many": "Den här gruppen skulle lägga till {{count}} personer, men det finns bara plats för {{free}} till. Listan rymmer {{limit}} personer. Ingen lades till.",
+    "groupDoesNotFit_other": "Den här gruppen skulle lägga till {{count}} personer, men det finns bara plats för {{free}} till. Listan rymmer {{limit}} personer. Ingen lades till.",
+    "skipped": {
+      "inactiveContact": "Skickas inte: kontakten är inaktiv",
+      "addressRemoved": "Skickas inte: kontakten har inte längre den här adressen",
+      "contactNotOnClient": "Skickas inte: kontakten tillhör inte längre kunden",
+      "duplicate": "Skickas inte två gånger: adressen finns redan i listan",
+      "invalidEmail": "Skickas inte: ingen giltig e-postadress"
+    },
+    "noMainRecipient": "De här personerna får bara kopior. Välj en faktureringskontakt eller ange en e-postadress för fakturering, annars kan fakturor inte skickas med e-post."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Aviseringar om förbetalt saldo",
@@ -1955,14 +2251,12 @@
     "creditSwitch": "Aviseringar om förbetalda tillgodohavanden",
     "creditSwitchHelp": "Avisera när tillgängliga förbetalda tillgodohavanden understiger det angivna tröskelvärdet",
     "creditThreshold": "Tröskelvärde för tillgodohavande",
-    "creditThresholdPlaceholder": "T.ex. 500,00",
     "creditThresholdHelp": "Återstående förbetalt tillgodohavande som utlöser en avisering",
     "creditCurrency": "Valuta",
     "creditAmountError": "Ange ett positivt tröskelvärde för tillgodohavandet",
     "bucketSwitch": "Aviseringar om timpottförbrukning",
     "bucketSwitchHelp": "Avisera när förbrukningen av en förbetald timpott når den angivna nivån",
     "bucketPercent": "Förbrukningströskel (%)",
-    "bucketPercentPlaceholder": "T.ex. 80",
     "bucketPercentHelp": "Procentandel av timpottens kapacitet som utlöser en avisering",
     "percentRangeError": "Ange ett heltal från 1 till 100",
     "notifyClient": "Skicka även e-post till kundens fakturamottagare",
@@ -1978,7 +2272,6 @@
     "replenishmentMinutesError": "Ange antal minuter som ett positivt heltal",
     "replenishmentHorizon": "Hoppa över påfyllning inom så här många dagar före avtalets slut",
     "replenishmentHorizonError": "Ange ett antal dagar från 0 till 3 650",
-    "save": "Spara",
     "saveSuccess": "Inställningarna för aviseringar om förbetalt saldo har sparats",
     "saveError": "Det gick inte att spara inställningarna för aviseringar om förbetalt saldo",
     "loadError": "Det gick inte att läsa in inställningarna för aviseringar om förbetalt saldo",
@@ -2102,8 +2395,14 @@
       "otherClient": "Faktureringsprofilen tillhör en annan kund.",
       "archived": "Faktureringsprofilen är arkiverad.",
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
+      "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
-      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
+      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna.",
+      "invalidBillToLocation": "Faktureringsplatsen tillhör inte kunden.",
+      "invalidBillingContact": "Faktureringskontakten tillhör inte kunden.",
+      "invalidInvoiceTemplate": "Fakturamallen finns inte.",
+      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället.",
+      "invalidBillingCycle": "Välj en av de listade faktureringscyklerna."
     },
     "clientMerge": {
       "blocked": "Den här sammanslagningen kan inte genomföras.",
@@ -2122,6 +2421,39 @@
     "profileContacts": {
       "duplicateManager": "En faktureringsprofil kan bara ha en ansvarig.",
       "notThisClient": "En av de valda kontakterna tillhör inte den kund som faktureringsprofilen hör till."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "En lista kan innehålla högst {{limit}} personer.",
+      "invalidRecipient": "Varje mottagare behöver en kontakt eller en e-postadress.",
+      "invalidEmail": "”{{email}}” är inte en giltig e-postadress.",
+      "contactNotOnClient": "En av de valda kontakterna tillhör inte kunden. Uppdatera sidan och försök igen.",
+      "addressNotOnContact": "”{{email}}” är inte längre en av e-postadresserna för {{name}}. Uppdatera sidan och försök igen.",
+      "duplicate": "”{{email}}” finns redan i listan.",
+      "noCopiesWithRecipients": "Kopior kan inte stängas av så länge det finns personer i listan."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "readPermissionDenied": "Åtkomst nekad: du kan inte läsa AlgaPay-inställningarna för automatisk betalning",
+      "managePermissionDenied": "Åtkomst nekad: du kan inte hantera AlgaPay-inställningarna för automatisk betalning",
+      "invalidInput": "Ogiltig begäran.",
+      "invalidPolicy": "Ogiltiga AlgaPay-inställningar för automatisk betalning.",
+      "remote": "AlgaPay kunde inte slutföra begäran. Försök igen.",
+      "failed": "AlgaPay-åtgärden för faktureringsprofilen misslyckades.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "profileNotFound": "Faktureringsprofilen hittades inte.",
+      "directMandateActive": "Den här faktureringsprofilen har ett aktivt direkt medgivande för automatisk betalning.",
+      "connectionNotReady": "Anslutningen till AlgaPay är inte redo.",
+      "connectionOtherInstallation": "AlgaPay-anslutningen tillhör en annan installation. Slutför den auktoriserade installationsöverföringen innan du fortsätter.",
+      "connectionNeedsRepair": "AlgaPay-anslutningens ögonblicksbild måste repareras innan betalarsessioner kan startas.",
+      "noPaymentMethods": "Inga onlinebetalningsmetoder är aktiverade för den här AlgaPay-anslutningen.",
+      "autopayNotEnabled": "Automatisk betalning via AlgaPay är inte aktiverad för den här anslutningen.",
+      "customerWriteMissing": "AlgaPay-anslutningen saknar den behörighet som krävs för att skriva kunduppgifter.",
+      "credentialsUnavailable": "AlgaPay-anslutningens inloggningsuppgifter är inte tillgängliga.",
+      "credentialsUnreadable": "Det gick inte att läsa AlgaPay-anslutningens inloggningsuppgifter.",
+      "connectionStaleWriter": "AlgaPay-anslutningen är spärrad eftersom den här installationen inte längre får skriva till den. Slutför den auktoriserade överföringen innan du fortsätter.",
+      "connectionRevoked": "AlgaPay-anslutningen har återkallats.",
+      "invalidSessionUrl": "AlgaPay returnerade en ogiltig URL för betalarens värdbaserade session.",
+      "authorizationMissing": "Det finns ingen AlgaPay-behörighet för den här faktureringsprofilen."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {
@@ -2150,7 +2482,7 @@
     "seesTicketsColumn": "Ser profilens ärenden",
     "noContacts": "Kunden har inga kontakter.",
     "noProfile": "Ingen profil",
-    "contractsDescription": "Om ett avtal flyttas med sina ursprungliga datum ändras ingen faktureringsperiod. En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer.",
+    "contractsDescription": "En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer. Faktureringsperioderna ändras inte, om inte en avtalsrad byter faktureringscykel, vilket visas här.",
     "noContracts": "Kunden har inga avtal.",
     "unnamedContract": "Avtal",
     "openEnded": "löpande",
@@ -2160,7 +2492,8 @@
     "pinGrantsLabel": "Behåll portalanvändarna på sina egna faktureringssegment",
     "pinGrantsHelp": "En portalanvändare utan begränsning till faktureringssegment ser i dag alla profiler hos sin kund. Efter sammanslagningen skulle det bli alla profiler hos målkunden. Om du lämnar detta påslaget registreras de segment användaren har i dag.",
     "pinGrantsCount": "{{count}} portalanvändare berörs",
-    "groupRenames": "Synlighetsgrupper har bytt namn för att undvika namnkrock",
+    "groupRenames": "Kontaktgrupper har bytt namn för att undvika namnkrock",
+    "callRecords": "Samtalsloggar",
     "previewHeading": "Detta flyttas",
     "profilesHeading": "Faktureringsprofiler efter sammanslagningen",
     "confirmLabel": "Skriv ”{{name}}” för att bekräfta",
@@ -2224,5 +2557,76 @@
     "loadError": "Det gick inte att läsa in programvaruinventeringen.",
     "moreAssets": "och {{count}} till (de första {{limit}} efter namn)",
     "searchPlaceholder": "Sök programvara..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Förvarning måste vara mellan 0 och 30 dagar.",
+    "linkCopied": "Värdbaserad installationslänk för AlgaPay kopierad",
+    "policySaved": "Policy för automatisk betalning med AlgaPay sparad",
+    "revoked": "Samtycke för automatisk betalning med AlgaPay återkallat",
+    "title": "Sparade metoder och automatisk betalning med AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopiera värdbaserad installationslänk",
+      "revokeConsent": "Återkalla samtycke",
+      "savePolicy": "Spara policy"
+    },
+    "controls": {
+      "cap": "Maxbelopp för godkännande (valfritt)",
+      "noticeDays": "Förvarning (dagar)",
+      "timing": "Debiteringstidpunkt"
+    },
+    "fields": {
+      "cap": "Maxbelopp för godkännande",
+      "method": "Sparad metod",
+      "nextAttempt": "Nästa försök",
+      "noAttempt": "Inget schemalagt",
+      "noCap": "Inget maxbelopp",
+      "noMethod": "Ingen sparad",
+      "schedule": "Schema och förvarning"
+    },
+    "revokeDialog": {
+      "body": "Om samtycket för automatisk betalning för {{profile}} återkallas stoppas framtida automatiska debiteringar omedelbart.",
+      "title": "Återkalla samtycke för automatisk betalning med AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Dela den här återkallningsbara värdbaserade AlgaPay-länken så att kunden kan hantera sparade metoder och godkänna automatisk betalning.",
+      "open": "Öppna länk",
+      "title": "Värdbaserad installationslänk för AlgaPay"
+    },
+    "status": {
+      "active": "Aktiv",
+      "none": "Inte registrerad",
+      "pending": "Väntar på godkännande",
+      "revoked": "Återkallad"
+    },
+    "timing": {
+      "dueDate": "På förfallodagen",
+      "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
+      "finalization": "Vid fastställande",
+      "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Prenumerationer och tilldelningar från delade pooler",
+    "description": "Kundspecifika licenstilldelningar och direkta prenumerationer. Otilldelade poolrester stannar på poolnivå och tillskrivs aldrig en kund.",
+    "loading": "Läser in kundens prenumerationer och tilldelningar...",
+    "sharedPoolsHeading": "Tilldelningar från delade pooler",
+    "subscriptionsHeading": "Tillskrivna prenumerationer",
+    "noPoolAllocations": "Inga delade pooltilldelningar är tillskrivna den här kunden.",
+    "noSubscriptions": "Inga direkta leverantörsprenumerationer är mappade till den här kunden.",
+    "attributed": "Tillskriven",
+    "ongoing": "Löpande",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Delad pool",
+      "quantity": "Tilldelad kvantitet",
+      "window": "Giltighetsfönster",
+      "source": "Tillskrivningskälla",
+      "status": "Status",
+      "subscription": "Prenumeration",
+      "provider": "Leverantör",
+      "term": "Period"
+    },
+    "heldConflictsBadge": "{{count}} spärrad(e) konflikt(er) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} tilldelningskonflikt(er) som berör denna kund hålls kvar i väntan på identitetsutredning och undantas från automatisk tillskrivning."
   }
 }

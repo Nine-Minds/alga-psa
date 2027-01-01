@@ -18,6 +18,7 @@ interface TagInputProps {
   id?: string;
   existingTags: ITag[];
   currentTags?: ITag[];
+  onOpen?: () => void;
   onAddTag: (tagText: string) => Promise<void>;
   className?: string;
   placeholder?: string;
@@ -31,6 +32,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   existingTags,
   currentTags = [],
   onAddTag,
+  onOpen,
   className = '',
   placeholder,
   size = 'md',
@@ -163,9 +165,11 @@ export const TagInput: React.FC<TagInputProps> = ({
   useLayoutEffect(() => {
     if (isEditing && buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
+      // The button can stand at the right end of a card; the form still opens inside the window.
+      const formWidth = containerRef.current?.offsetWidth ?? 0;
       setButtonPosition({
         top: rect.top,
-        left: rect.left
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - formWidth - 8))
       });
     }
   }, [isEditing]);
@@ -177,7 +181,10 @@ export const TagInput: React.FC<TagInputProps> = ({
           ref={buttonRef}
           id="tag-add-button"
           type="button"
-          onClick={() => setIsEditing(true)}
+          onClick={() => {
+            setIsEditing(true);
+            onOpen?.();
+          }}
           className={`text-gray-500 hover:text-gray-700 ${sizeConfig.buttonClass}`}
           variant="icon"
           size="icon"
