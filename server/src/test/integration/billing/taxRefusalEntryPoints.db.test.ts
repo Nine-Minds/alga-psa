@@ -8,6 +8,20 @@ import { QuoteService } from '../../../lib/api/services/QuoteService';
 import { createManualInvoice } from '../../../../../ee/server/src/lib/extensions/invoicingHostApi';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
+import {
+  convertQuoteToDraftContractAndInvoice,
+  convertQuoteToDraftInvoice,
+} from '../../../../../packages/billing/src/services/quoteConversionService';
+import {
+  convertQuoteToDraftContractAndInvoice as workerConvertQuoteToDraftContractAndInvoice,
+  convertQuoteToDraftInvoice as workerConvertQuoteToDraftInvoice,
+} from '../../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
+
+const taxProviderFlag = vi.hoisted(() => ({ on: true }));
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  isFeatureFlagEnabled: async () => taxProviderFlag.on,
+}));
 
 // Invoice numbering is an authenticated action; the API caller's own checks are stubbed.
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
@@ -104,7 +118,8 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
   /** Every rate and default of the shared tenant, out of the way. */
   beforeEach(async () => {
     await db('tax_rates').where({ tenant }).update({ is_active: false, end_date: null });
-    await db('tenant_settings').where({ tenant }).update({ default_tax_rate_id: null });
+    await db('tenant_settings').where({ tenant }).update({ default_tax_rate_id: null, default_tax_provider: null });
+    taxProviderFlag.on = true;
   });
 
   async function addRegion(isActive = true): Promise<string> {
@@ -308,6 +323,86 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
     expect(await savedInvoices(clientId)).toEqual([]);
     expect(await db('quotes').where({ tenant, quote_id: quoteId }).first())
       .toMatchObject({ status: 'accepted', converted_invoice_id: null });
+  });
+
+  describe('quote conversion for a line with no region while the tenant default has ended', () => {
+    /** An accepted quote with one taxable one-time line, plus a recurring line for a contract. */
+    async function acceptedQuote(withRecurring: boolean) {
+      const rate = await addRate({ end_date: ENDED });
+      await setTenantDefault(rate.taxRateId);
+      const clientId = await seedClient();
+      await addSettingsRow(clientId);
+      const quoteId = uuidv4();
+      await db('quotes').insert({
+        tenant, quote_id: quoteId, quote_number: `Q-${quoteId.slice(0, 8)}`, client_id: clientId, title: 'Work',
+        quote_date: '2024-07-01', status: 'accepted', accepted_at: '2024-07-02', version: 1, currency_code: 'USD',
+        subtotal: 10000, tax: 0, total_amount: 10000, created_by: userId,
+      });
+      const item = {
+        tenant, quote_id: quoteId, quantity: 1, unit_price: 10000, total_price: 10000, net_amount: 10000, tax_amount: 0,
+      };
+      await db('quote_items').insert({
+        ...item, quote_item_id: uuidv4(), description: 'Work', is_taxable: true, display_order: 1,
+      });
+      if (withRecurring) {
+        await db('quote_items').insert({
+          ...item, quote_item_id: uuidv4(), description: 'Monitoring', service_id: serviceId, is_taxable: false,
+          is_recurring: true, billing_frequency: 'monthly', billing_method: 'fixed', display_order: 2,
+        });
+      }
+      return { clientId, quoteId, rate };
+    }
+
+    const useExternalTax = (clientId: string) => db('client_tax_settings')
+      .where({ tenant, client_id: clientId }).update({ tax_source_override: 'external' });
+    const useTaxProvider = () => db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+
+    const CONVERSIONS = [
+      ['billing, to an invoice', false, convertQuoteToDraftInvoice],
+      ['the workflow worker, to an invoice', false, workerConvertQuoteToDraftInvoice],
+      ['billing, to a contract and an invoice', true, convertQuoteToDraftContractAndInvoice],
+      ['the workflow worker, to a contract and an invoice', true, workerConvertQuoteToDraftContractAndInvoice],
+    ] as const;
+    const convertWith = (convert: (typeof CONVERSIONS)[number][2], quoteId: string) => runWithTenant(
+      tenant, () => db.transaction((trx) => convert(trx, tenant, quoteId, userId)),
+    );
+
+    describe.each([
+      ['an external-tax client', useExternalTax, { tax_source: 'pending_external', tax_provider: null }],
+      ['a tax-provider client', useTaxProvider, { tax_source: 'internal', tax_provider: 'fake' }],
+    ] as const)('for %s', (_client, arrange, invoice) => {
+      it.each(CONVERSIONS)('converts through %s with no Alga tax', async (_path, withRecurring, convert) => {
+        const { clientId, quoteId } = await acceptedQuote(withRecurring);
+        await arrange(clientId);
+
+        await convertWith(convert, quoteId);
+
+        const invoices = await savedInvoices(clientId);
+        expect(invoices).toMatchObject([invoice]);
+        expect(Number(invoices[0].tax)).toBe(0);
+        const charges = await db('invoice_charges').where({ tenant, invoice_id: invoices[0].invoice_id });
+        expect(charges.map((charge: any) => [Number(charge.net_amount), Number(charge.tax_amount)])).toEqual([[10000, 0]]);
+      });
+    });
+
+    describe.each([
+      ['a client on Alga tax', true, async () => undefined],
+      ['a client whose tax provider is behind a switched-off flag', false, useTaxProvider],
+    ] as const)('for %s', (_client, flagOn, arrange) => {
+      it.each(CONVERSIONS)('still refuses through %s and creates nothing', async (_path, withRecurring, convert) => {
+        const { clientId, quoteId, rate } = await acceptedQuote(withRecurring);
+        await arrange();
+        taxProviderFlag.on = flagOn;
+
+        await expect(convertWith(convert, quoteId)).rejects.toMatchObject({
+          code: 'INVALID_DEFAULT_TAX_RATE',
+          message: expect.stringContaining(`The default tax rate ${rate.label} ended on ${ENDED}`),
+        });
+
+        expect(await savedInvoices(clientId)).toEqual([]);
+        expect(await db('contracts').where({ tenant, owner_client_id: clientId })).toEqual([]);
+      });
+    });
   });
 
   it('still creates a client while every rate has expired', async () => {

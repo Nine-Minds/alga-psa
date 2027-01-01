@@ -6,7 +6,7 @@ import {
   type DiscountPool,
   type DiscountTaxEntity,
 } from '../discountAllocationBeforeTax';
-import { isTaxCalculatedOutsideAlga } from './isTaxCalculatedOutsideAlga';
+import { isTaxCalculatedOutsideAlga } from '@alga-psa/shared/billingClients/isTaxCalculatedOutsideAlga';
 
 /** Minimal charge shape the preview needs (a subset of IBillingCharge). */
 export interface TaxableChargeInput {

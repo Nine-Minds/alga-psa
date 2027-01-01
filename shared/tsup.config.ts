@@ -150,6 +150,7 @@ export default defineConfig({
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
+    'billingClients/isTaxCalculatedOutsideAlga': 'billingClients/isTaxCalculatedOutsideAlga.ts',
     'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
     'billingClients/taxProvider/featureFlag': 'billingClients/taxProvider/featureFlag.ts',

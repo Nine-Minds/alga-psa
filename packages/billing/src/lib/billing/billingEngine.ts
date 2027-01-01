@@ -115,7 +115,7 @@ import service from "../../models/service";
 import { InvalidDefaultTaxRateError } from "@alga-psa/shared/billingClients/defaultTaxRate";
 import { TaxService } from "../../services/taxService";
 import { isTaxConfigurationError } from "../../errors/manualInvoiceErrors";
-import { isTaxCalculatedOutsideAlga } from "./isTaxCalculatedOutsideAlga";
+import { isTaxCalculatedOutsideAlga } from "@alga-psa/shared/billingClients/isTaxCalculatedOutsideAlga";
 import {
   isFixedLineUnpriceable,
   hasUnitPricedFixedMembers,

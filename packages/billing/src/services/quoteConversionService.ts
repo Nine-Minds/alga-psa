@@ -30,6 +30,7 @@ import {
   providerQuoteLineTaxResolver,
 } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { isTaxCalculatedOutsideAlga } from '@alga-psa/shared/billingClients/isTaxCalculatedOutsideAlga';
 import { resolveQuoteConversionTax, type ResolvedRowTax } from '@alga-psa/shared/billingClients/quoteRowTax';
 import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
@@ -754,6 +755,8 @@ function toIsoString(value: string | Date): string {
 /**
  * Refuse to bill a quote whose included one-time row has no tax rate: the
  * invoice engine would refuse the same line, and the quote's 0 is not a tax.
+ * A client taxed outside Alga is not refused: their invoice takes no tax from
+ * the quote or from an Alga rate.
  */
 async function resolveConversionTaxOrRefuse(
   knexOrTrx: Knex | Knex.Transaction,
@@ -770,7 +773,7 @@ async function resolveConversionTaxOrRefuse(
     quote as Parameters<typeof resolveQuoteConversionTax>[2],
     (quote.quote_items ?? []) as unknown as Parameters<typeof resolveQuoteConversionTax>[3],
   );
-  if (blocker) {
+  if (blocker && !(quote.client_id && await isTaxCalculatedOutsideAlga(knexOrTrx, tenant, quote.client_id))) {
     if (blocker.reason === 'invalid_default_rate') {
       throw new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', blocker.message, blocker.params);
     }
