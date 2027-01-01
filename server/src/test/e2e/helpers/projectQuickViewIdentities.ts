@@ -7,6 +7,8 @@ const permissionSets = {
   readonly: ['project:read', 'client:read', 'contact:read'],
   redacted: ['project:read', 'client:read', 'client:update', 'contact:read', 'ticket:read', 'ticket:create', 'user:read'],
   noclient: ['project:read'],
+  maskedProjectClient: ['project:read', 'client:read'],
+  unrestricted: ['project:read', 'client:read', 'contact:read'],
 } as const;
 
 export type QuickViewScenario = keyof typeof permissionSets;
