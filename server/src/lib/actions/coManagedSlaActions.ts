@@ -44,5 +44,5 @@ async function setup(user: { user_id: string; user_type?: string }, tenant: stri
   if (target.side !== 'sponsor') throw new CoManagedPolicyError('FORBIDDEN');
   await admitCoManagedSponsor(tenant, knex);
   const actor = await coManagedBrowserActor(user, tenant);
-  return { knex, actor: { tenant: actor.tenant, userId: actor.userId }, target };
+  return { knex, actor, target };
 }

@@ -6317,7 +6317,6 @@ export class BillingEngine {
     }
   }
 
-  // LEVERAGE: pattern per-entry-vs-aggregated-hours — this prices each time entry as its own line; the simulator aggregates assumed hours into one synthetic entry per service per period, so rounding/min-increment rules can diverge between the two
   private async loadTimeBasedObligation(
     clientId: string,
     billingPeriod: IBillingPeriod,

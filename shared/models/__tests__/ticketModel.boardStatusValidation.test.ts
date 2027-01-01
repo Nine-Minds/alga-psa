@@ -195,10 +195,14 @@ describe('TicketModel board-scoped status helpers', () => {
         '11111111-1111-1111-1111-111111111111',
         { status_id: '55555555-5555-5555-5555-555555555555' },
         'tenant-1',
-        trx
+        trx,
+        TEST_ACTIVITY
       )
     ).rejects.toThrow('selected status does not belong to the selected board');
 
     expect(updates).toHaveLength(0);
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

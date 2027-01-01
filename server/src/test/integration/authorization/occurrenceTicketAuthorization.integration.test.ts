@@ -260,6 +260,11 @@ describeDb('maintenance occurrence ticket authorization', () => {
       await db.transaction((trx) => assignTeamToTicketCore(trx, w.tenant, w.operator, ticketId, teamId));
       expect(await assign(w, next)).toBeUndefined();
       expect(await ticketRow(w.tenant, ticketId)).toMatchObject({ assigned_to: next, assigned_team_id: teamId, updated_by: w.operator });
+      // One assignment, one timeline entry, stamped at the same instant as Last Updated, by the acting user from the UI.
+      const stamped = await ticketRow(w.tenant, ticketId);
+      const entries = await table(w.tenant, 'ticket_audit_logs').where({ ticket_id: ticketId }).whereRaw('occurred_at = ?', [stamped.updated_at]);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({ actor_type: 'user', actor_user_id: w.operator, source: 'ui' });
       expect(await table(w.tenant, 'ticket_resources').where({ ticket_id: ticketId })).toEqual([
         expect.objectContaining({ assigned_to: next, additional_user_id: member, role: 'team_member' }),
       ]);
