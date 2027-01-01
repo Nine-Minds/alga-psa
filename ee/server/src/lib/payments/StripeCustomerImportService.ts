@@ -8,6 +8,7 @@ import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoi
 import { createClientBillingProfileRecord } from '@alga-psa/shared/billingClients/billingProfiles';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import { createStripePaymentProvider } from './StripePaymentProvider';
+import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import {
   classifyImport,
   importMetadata,
@@ -342,22 +343,27 @@ export class StripeCustomerImportService {
           }
           if (bankMethods.some((method) => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
         }
-        let created = false;
-        if (row.newClient || row.newProfileName !== undefined) {
-          // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
-          const made = await this.createRecords(row, alga, createdClients, options, result);
-          row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
-          result.clientName = row.clientName;
-          result.profileName = row.profileName;
-          created = true;
-        }
-        result.clientId = row.clientId;
-        result.billingProfileId = row.billingProfileId;
-        if (row.action === 'adopt') {
-          const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
-          result.methodsImported = await this.applyRow(row, attemptId, marked);
-          result.status = 'imported';
-        }
+        const makesRecords = !!row.newClient || row.newProfileName !== undefined;
+        const link = async () => {
+          let created = false;
+          if (makesRecords) {
+            // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
+            const made = await this.createRecords(row, alga, createdClients, options, result);
+            row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
+            result.clientName = row.clientName;
+            result.profileName = row.profileName;
+            created = true;
+          }
+          result.clientId = row.clientId;
+          result.billingProfileId = row.billingProfileId;
+          if (row.action === 'adopt') {
+            const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
+            result.methodsImported = await this.applyRow(row, attemptId, marked);
+            result.status = 'imported';
+          }
+        };
+        if (makesRecords || row.action === 'adopt') await this.withCustomerLock(row.customerId, link);
+        else await link();
         if (reviewed.attested) {
           // An enrollment failure must not mask a successful import.
           try {
@@ -377,6 +383,32 @@ export class StripeCustomerImportService {
       }
     }
     return results;
+  }
+
+  /**
+   * Lets one import at a time create records for, stamp and link a Stripe customer. The unique index alone
+   * would refuse a loser only after it had already written to Stripe and committed its new records.
+   */
+  private async withCustomerLock(customerId: string, work: () => Promise<void>): Promise<void> {
+    // Transaction-level because PgBouncer pools per transaction; `try` so a loser holds no connection while it waits.
+    const claim = async (conn: Knex) => {
+      const { rows } = await conn.raw('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS locked',
+        [`stripe-customer-link:${this.tenantId}:${customerId}`]);
+      if (!rows[0]?.locked) throw new ImportStale('customer-import-in-progress');
+    };
+    // A caller's transaction already owns the lock until it ends; a second one would be nested under it.
+    if (this.knex.isTransaction) {
+      await claim(this.knex);
+      return work();
+    }
+    // Writes nothing, so rolling it back is always safe.
+    const lock = await this.knex.transaction();
+    try {
+      await claim(lock);
+      await work();
+    } finally {
+      await lock.rollback().catch((error) => logger.warn('[StripeCustomerImport] Customer lock release failed', { tenantId: this.tenantId, customerId, error }));
+    }
   }
 
   /** Creates what the row asks for, in one transaction, and records which customer it was for. */
@@ -571,6 +603,10 @@ export class StripeCustomerImportService {
             .update({ is_default: true, updated_at: trx.fn.now() });
         }
       }
+    }).catch((error) => {
+      // A payment link, which takes no lock, can link the customer first. Everything above has rolled back.
+      if (isPaymentCustomerLinkViolation(error)) throw new ImportStale('customer-claimed-by-other');
+      throw error;
     });
     return imported;
   }

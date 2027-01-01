@@ -656,7 +656,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const confirmBundlePropagation = useCallback(
         async (newStatusId: string): Promise<{ proceed: boolean; propagateToChildren?: boolean }> => {
-            if (!ticket.ticket_id) return { proceed: true };
+            if (!capabilities.bundles || !ticket.ticket_id) return { proceed: true };
             try {
                 const preview = await previewBundleStatusPropagationAction({
                     masterTicketId: ticket.ticket_id,
@@ -677,7 +677,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             return { proceed: true };
         },
-        [ticket.ticket_id],
+        [capabilities.bundles, previewBundleStatusPropagationAction, ticket.ticket_id],
     );
 
     const confirmStatusChange = useCallback(

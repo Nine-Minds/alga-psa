@@ -1,3 +1,4 @@
+import { coManagedReadWriteRedactions } from './sharedWork';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { applyCoManagedQueuePolicy } from './queuePolicy';
 import type { Knex } from 'knex';
@@ -262,7 +263,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       const homeFacts = lifecycle?.relationship ? await loadCoManagedHomeFacts(trx, actor, subject, 'ticket',
         { id: `${target.customer_tenant}:ticket:queue`, clientId: relationship.sponsor_client_id, assignedUserIds: [], teamIds: [] }) : null;
       const relationshipWritable = Boolean(lifecycle && homeFacts && !isCoManagedReadFieldHidden(
-        [...homeFacts.redactedFields, ...(lifecycle.relationship.redacted_fields ?? [])], CO_MANAGED_HANDBACK_FIELD_ALIASES) &&
+        [...coManagedReadWriteRedactions(homeFacts), ...(lifecycle.relationship.redacted_fields ?? [])], CO_MANAGED_HANDBACK_FIELD_ALIASES) &&
         coManagedRelationshipAllowsWrite({ lifecycle: lifecycle.lifecycle, staff: { roles }, home: homeFacts.facts, visibilityMode: relationship.visibility_mode }));
       await projection(target.customer_tenant, customer.client_name, relationship, effectiveRedactions, boards.map(row => row.board_id), {
         relationshipWritable, collaborateBoardIds: boards.filter(row => row.can_collaborate).map(row => row.board_id) });
