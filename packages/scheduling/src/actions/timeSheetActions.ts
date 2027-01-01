@@ -3,6 +3,7 @@
 import { delegateToTimeSource } from '../lib/timeSource';
 import { approveSubmittedTimeSheet, reverseApprovedTimeSheet, runTimeSheetTransition } from '../lib/timeSheetApprovalTransition';
 import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
+import { isSoleTimeApprover, TIME_SHEET_APPROVE_PERMISSION } from '../lib/soleTimeApprover';
 import { isSelfApprovalDeniedError, type SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
@@ -349,6 +350,19 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
     if (expected) return expected;
     throw error;
   }
+});
+
+/**
+ * Whether the signed-in user may approve their own time because no other active approver can.
+ * Advisory, for gating UI only: the lifecycle engine re-decides under row locks. Uses the same
+ * `isSoleTimeApprover` check and the same approve permission the session lifecycle actor hands the engine.
+ */
+export const fetchIsSoleApproverForOwnTime = withAuth(async (user, { tenant }): Promise<boolean> => {
+  const { knex: db } = await createTenantKnex();
+  if (!await hasPermission(user, TIME_SHEET_APPROVE_PERMISSION.resource, TIME_SHEET_APPROVE_PERMISSION.action, db)) {
+    return false;
+  }
+  return isSoleTimeApprover(db, tenant, user.user_id, TIME_SHEET_APPROVE_PERMISSION);
 });
 
 export const fetchTimeSheet = withAuth(async (user, { tenant }, timeSheetId: string): Promise<ITimeSheetView | TimeSheetActionError> => {

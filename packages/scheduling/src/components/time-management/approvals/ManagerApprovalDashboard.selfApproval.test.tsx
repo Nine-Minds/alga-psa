@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => {
     t,
     drawer,
     fetchTimeSheetsForApproval: vi.fn(),
+    fetchIsSoleApproverForOwnTime: vi.fn(),
     bulkApproveTimeSheets: vi.fn(),
     approveTimeSheet: vi.fn(),
     requestChangesForTimeSheet: vi.fn(),
@@ -56,6 +57,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../../../actions/timeSheetActions', () => ({
   fetchTimeSheetsForApproval: (...a: unknown[]) => mocks.fetchTimeSheetsForApproval(...a),
+  fetchIsSoleApproverForOwnTime: (...a: unknown[]) => mocks.fetchIsSoleApproverForOwnTime(...a),
   bulkApproveTimeSheets: (...a: unknown[]) => mocks.bulkApproveTimeSheets(...a),
   approveTimeSheet: (...a: unknown[]) => mocks.approveTimeSheet(...a),
   requestChangesForTimeSheet: (...a: unknown[]) => mocks.requestChangesForTimeSheet(...a),
@@ -154,6 +156,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     toast.remove(); // toasts are module-global; an earlier test's refusal must not leak into this one
     mocks.drawer.content = null;
     mocks.fetchTimeSheetsForApproval.mockResolvedValue([ownSheet]);
+    mocks.fetchIsSoleApproverForOwnTime.mockResolvedValue(false);
     mocks.fetchTimeEntriesForTimeSheet.mockResolvedValue([]);
     mocks.fetchTimeSheetComments.mockResolvedValue([]);
     mocks.fetchWorkItemsForTimeSheet.mockResolvedValue([]);
@@ -258,6 +261,63 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     expect(await screen.findByText(/your own time sheet was skipped/i)).toBeInTheDocument();
     await waitFor(() => expect(mocks.fetchTimeSheetsForApproval).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(/selected/)).not.toBeInTheDocument());
+  });
+
+  describe('sole approver', () => {
+    it('enables the own-sheet checkbox, bulk approves it, and shows no skip or refusal text', async () => {
+      mocks.fetchTimeSheetsForApproval.mockResolvedValue(mixedSheets);
+      mocks.fetchIsSoleApproverForOwnTime.mockResolvedValue(true);
+      mocks.bulkApproveTimeSheets.mockResolvedValue({ success: true });
+      renderDashboard();
+      await screen.findByText('Alan Analyst');
+      await waitFor(() => expect(checkboxFor('sheet-own')).toBeEnabled());
+
+      fireEvent.click(checkboxFor('sheet-own'));
+      await waitFor(() => expect(screen.getByText(/1 selected/)).toBeInTheDocument());
+      fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
+
+      await waitFor(() => expect(mocks.bulkApproveTimeSheets).toHaveBeenCalledTimes(1));
+      expect(mocks.bulkApproveTimeSheets.mock.calls[0][0]).toEqual(['sheet-own']);
+      await waitFor(() => expect(mocks.fetchTimeSheetsForApproval).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText(/was skipped/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(REFUSAL_TEXT)).not.toBeInTheDocument();
+      expect(screen.queryByText(/another approver must approve/i)).not.toBeInTheDocument();
+    });
+
+    it('a stale true value still surfaces the engine skip', async () => {
+      mocks.fetchTimeSheetsForApproval.mockResolvedValue(mixedSheets);
+      mocks.fetchIsSoleApproverForOwnTime.mockResolvedValue(true);
+      mocks.bulkApproveTimeSheets.mockResolvedValue({
+        success: true,
+        skipped: [{ time_sheet_id: 'sheet-own', reason: 'self_approval' }],
+      });
+      renderDashboard();
+      await screen.findByText('Alan Analyst');
+      await waitFor(() => expect(checkboxFor('sheet-own')).toBeEnabled());
+      fireEvent.click(checkboxFor('sheet-own'));
+      fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
+
+      expect(await screen.findByText(/another approver must approve it/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('not the sole approver', () => {
+    it('keeps the own-sheet checkbox disabled and shows the "another approver" text when the server skips it', async () => {
+      mocks.fetchTimeSheetsForApproval.mockResolvedValue(mixedSheets);
+      mocks.fetchIsSoleApproverForOwnTime.mockResolvedValue(false);
+      mocks.bulkApproveTimeSheets.mockResolvedValue({
+        success: true,
+        skipped: [{ time_sheet_id: 'sheet-own', reason: 'self_approval' }],
+      });
+      renderDashboard();
+      await screen.findByText('Alan Analyst');
+      await waitFor(() => expect(mocks.fetchIsSoleApproverForOwnTime).toHaveBeenCalled());
+      expect(checkboxFor('sheet-own')).toBeDisabled();
+
+      fireEvent.click(checkboxFor('sheet-a'));
+      fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
+      expect(await screen.findByText(/another approver must approve it/i)).toBeInTheDocument();
+    });
   });
 
   describe('a refusal that is thrown instead of returned never leaves the click silent', () => {

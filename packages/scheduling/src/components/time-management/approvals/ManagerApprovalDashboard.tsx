@@ -16,6 +16,7 @@ import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
+  fetchIsSoleApproverForOwnTime,
   bulkApproveTimeSheets,
   approveTimeSheet,
   requestChangesForTimeSheet,
@@ -46,6 +47,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
   const [pageSize, setPageSize] = useState(10);
   const [reverseConfirmOpen, setReverseConfirmOpen] = useState(false);
   const [timeSheetToReverse, setTimeSheetToReverse] = useState<ITimeSheetApprovalView | null>(null);
+  // Advisory only: the engine re-decides under locks and may still skip the sheet.
+  const [isSoleApprover, setIsSoleApprover] = useState(false);
   const { isManager } = useTeamAuth(currentUser);
   const { openDrawer, closeDrawer } = useDrawer();
   const selectedTimeSheetSet = useMemo(() => new Set(selectedTimeSheets), [selectedTimeSheets]);
@@ -53,10 +56,10 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
     () => timeSheets.filter((sheet) => (
       sheet.approval_status !== 'CHANGES_REQUESTED'
       && sheet.approval_status !== 'APPROVED'
-      // Approvers can never approve their own sheet; it is not offered for bulk selection.
-      && sheet.user_id !== currentUser.user_id
+      // Offered only when nobody else could approve it (sole approver); otherwise another approver must.
+      && (sheet.user_id !== currentUser.user_id || isSoleApprover)
     )),
-    [timeSheets, currentUser.user_id],
+    [timeSheets, currentUser.user_id, isSoleApprover],
   );
   const rangeSelect = useRangeSelection<ITimeSheetApprovalView>({
     items: selectableTimeSheets,
@@ -82,6 +85,15 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
       }));
     }
   };
+
+  useEffect(() => {
+    if (!isManager) return;
+    let cancelled = false;
+    fetchIsSoleApproverForOwnTime()
+      .then((value) => { if (!cancelled) setIsSoleApprover(value === true); })
+      .catch(() => { if (!cancelled) setIsSoleApprover(false); });
+    return () => { cancelled = true; };
+  }, [isManager]);
 
   useEffect(() => {
     if (isManager) {
@@ -139,6 +151,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
     if (showReturnedActionError(result)) {
       return;
     }
+    // Shown only when the engine actually skipped a sheet (a sole approver's own sheet is approved, not skipped).
     if (result.skipped?.length) {
       toast(t('managerDashboard.errors.ownSheetSkipped', {
         defaultValue: 'Your own time sheet was skipped; another approver must approve it.',
@@ -266,7 +279,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             render: (_, record) => {
               const isDisabled = record.approval_status === 'CHANGES_REQUESTED'
                 || record.approval_status === 'APPROVED'
-                || record.user_id === currentUser.user_id;
+                || (record.user_id === currentUser.user_id && !isSoleApprover);
               const isChecked = rangeSelect.isSelected(record.id);
               return (
                 <div onClick={(e) => e.stopPropagation()}>
