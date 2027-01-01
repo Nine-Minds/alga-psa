@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
+import { createProjectActionDecider } from '@alga-psa/authorization/projectReadAuthorization';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { tenantDb } from '@alga-psa/db';
 import { assertPsaOnlyTenantAccess } from '@alga-psa/shared/services/productAccessGuard';
@@ -11,7 +12,8 @@ import {
 } from '@alga-psa/shared/lib/recordsExport/definition';
 import { createTagTextReader } from '@alga-psa/tags/lib/tagTexts';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { readProjectRecord } from '../projectReadAuthorization';
+import { getByIdRecord } from '../../models/projectStructure';
+import { projectAuthorizedRecord } from '../projectReadProjection';
 import { extractTaskDescriptionText } from '../taskRichText';
 
 const COLUMNS = {
@@ -71,18 +73,22 @@ const hours = (minutes: number | string | null) => (minutes == null ? '' : Strin
 
 const titleCase = (key: string) => key.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 
-/** The product boundary of the tenant and the person's access to this one project. */
+/**
+ * The product boundary of the tenant and the person's access to this one project. `../projectReadAuthorization` reads
+ * the same way, but imports server actions the Temporal worker cannot load.
+ */
 async function readableProject(conn: Knex | Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string) {
   try {
     await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'project_actions');
-    return await readProjectRecord(conn, tenant, user, projectId);
   } catch (error) {
     const { message, code } = error as Error & { code?: string };
-    if (code === 'PRODUCT_ACCESS_DENIED' || message === 'Project not found' || message.startsWith('Permission denied')) {
-      throw new RecordsExportRefusedError('PERMISSION_DENIED', message);
-    }
-    throw error;
+    throw code === 'PRODUCT_ACCESS_DENIED' ? new RecordsExportRefusedError('PERMISSION_DENIED', message) : error;
   }
+  const record = await getByIdRecord(conn, tenant, projectId);
+  const decision = record && await (await createProjectActionDecider(conn, tenant, user, 'read'))(record);
+  const project = record && decision && projectAuthorizedRecord(record, decision);
+  if (!project) throw new RecordsExportRefusedError('PERMISSION_DENIED', 'This project does not exist or may not be read.');
+  return { project, decision };
 }
 
 /** Names of a record by id, for the ids that occur. */
