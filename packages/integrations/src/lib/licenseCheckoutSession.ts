@@ -21,6 +21,10 @@ export interface LicenseCheckoutOrder {
   paymentIntentId: string;
 }
 
+/** The sweep reads sessions with these expanded; the issuance id must be built from plain ids. */
+const idOf = (value: string | { id: string } | null | undefined): string | undefined =>
+  typeof value === 'string' ? value : value?.id;
+
 /** Null when the session does not carry what issuance needs. */
 export function readLicenseCheckoutOrder(session: Stripe.Checkout.Session): LicenseCheckoutOrder | null {
   const metadata = session.metadata ?? {};
@@ -36,7 +40,7 @@ export function readLicenseCheckoutOrder(session: Stripe.Checkout.Session): Lice
     tier,
     seats: metadata.seats ? parseInt(metadata.seats, 10) : undefined,
     transport,
-    stripeSubId: (session.subscription as string) || session.id,
-    paymentIntentId: (session.payment_intent as string) || session.id,
+    stripeSubId: idOf(session.subscription) || session.id,
+    paymentIntentId: idOf(session.payment_intent) || session.id,
   };
 }

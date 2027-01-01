@@ -8,11 +8,11 @@
 import type { Knex } from 'knex';
 import type Stripe from 'stripe';
 import { tenantDb } from '@alga-psa/db';
-import { isCheckoutPaymentConfirmed } from '@alga-psa/integrations/lib/licenseCheckoutSession';
 import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import type { ServiceRequestSubmissionAuditOperation } from '@alga-psa/shared/lib/serviceRequests/submissionAudit';
 import { publishServiceRequestSubmissionSearchEvent } from '@alga-psa/shared/lib/serviceRequests/submissionSearchEvents';
 import { transitionSubmission } from '@alga-psa/shared/lib/serviceRequests/transitionSubmission';
+import { retrieveLicenseCheckout, type LicenseCheckoutState } from '../src/lib/licensing/licenseCheckout';
 import { recordLicenseOrderIssued } from '../../temporal-workflows/src/db/license-order-operations';
 
 export const CORRECTION_NAME = 'reconcile-license-orders';
@@ -27,7 +27,7 @@ export interface LicenseOrderFinding {
   createdAt: string;
   currentStatus: 'succeeded' | 'failed';
   /** What Stripe says about the checkout; 'issued' rows no longer carry a session id. */
-  stripeState: 'issued' | 'open' | 'expired' | 'paid' | 'processing' | 'unreadable';
+  stripeState: LicenseCheckoutState | 'issued' | 'unreadable';
   /** Null when nothing can safely be said; the row is then left alone. */
   correctTo: ServiceRequestSubmissionExecutionStatus | null;
   applied: boolean;
@@ -53,16 +53,16 @@ async function readCheckout(
   sessionId: string
 ): Promise<{ stripeState: LicenseOrderFinding['stripeState']; correction: Correction | null; error?: string }> {
   try {
-    const session = await (await getStripe()).checkout.sessions.retrieve(sessionId);
-    if (session.status === 'expired') {
+    const { session, state } = await retrieveLicenseCheckout(await getStripe(), sessionId);
+    if (state === 'expired' || state === 'payment_failed') {
       return {
-        stripeState: 'expired',
+        stripeState: state,
         correction: { to: 'unpaid', operation: 'service_request_submission_payment_not_completed' },
       };
     }
-    if (session.status === 'complete' && isCheckoutPaymentConfirmed(session)) {
+    if (state === 'paid') {
       return {
-        stripeState: 'paid',
+        stripeState: state,
         correction: {
           to: 'failed',
           operation: 'service_request_submission_execution_failed',
@@ -71,9 +71,9 @@ async function readCheckout(
       };
     }
     // Still payable, or not yet confirmed: the sweep takes it from here.
-    const expiresAt = session.status === 'open' && session.expires_at ? session.expires_at * 1000 : 0;
+    const expiresAt = state === 'open' && session.expires_at ? session.expires_at * 1000 : 0;
     return {
-      stripeState: session.status === 'open' ? 'open' : 'processing',
+      stripeState: state,
       correction: {
         to: 'awaiting_payment',
         operation: 'service_request_submission_awaiting_payment',

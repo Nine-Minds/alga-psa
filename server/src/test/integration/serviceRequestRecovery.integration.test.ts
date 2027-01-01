@@ -315,7 +315,7 @@ describe('service request execution recovery', () => {
     engine.failWith = null;
     engine.onStart = null;
     stripe.calls.length = 0;
-  stripe.retrieved.length = 0;
+    stripe.retrieved.length = 0;
     published.submitted.length = 0;
     published.searchUpdates.length = 0;
     auditFault.failSucceededTimes = 0;
@@ -598,25 +598,22 @@ describe('service request execution recovery', () => {
       expect(published.submitted).toEqual([]);
     });
 
-    it.each([null])(
-      'an unissued order over 7 days old (stamp %s) gives both reasons',
-      async (stamp) => {
-        const { scenario, id } = await interruptedOrder(stamp);
-        await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
+    it('an unissued order over 7 days old with no stamp gives both reasons', async () => {
+      const { scenario, id } = await interruptedOrder(null);
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
 
-        await sweep(scenario);
+      await sweep(scenario);
 
-        const row = await submissionRow(scenario, id);
-        expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: stamp });
-        expect(row.execution_error_summary).toBe(
-          'This request was left unfinished for more than 7 days, so it was not run automatically. '
-            + `Check whether the work is still needed before submitting it again. ${INTERRUPTED}`
-        );
-        expect(stripe.calls).toHaveLength(0);
-        expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
-        expect(published.submitted).toEqual([]);
-      }
-    );
+      const row = await submissionRow(scenario, id);
+      expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: null });
+      expect(row.execution_error_summary).toBe(
+        'This request was left unfinished for more than 7 days, so it was not run automatically. '
+          + `Check whether the work is still needed before submitting it again. ${INTERRUPTED}`
+      );
+      expect(stripe.calls).toHaveLength(0);
+      expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
+      expect(published.submitted).toEqual([]);
+    });
 
     it('an issued order over 7 days old succeeds without announcing a submission', async () => {
       const { scenario, id } = await interruptedOrder('license-issued-ABC');

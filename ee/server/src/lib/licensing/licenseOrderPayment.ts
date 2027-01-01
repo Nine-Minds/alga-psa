@@ -5,9 +5,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { isCheckoutPaymentConfirmed, readLicenseCheckoutOrder } from '@alga-psa/integrations/lib/licenseCheckoutSession';
+import { readLicenseCheckoutOrder } from '@alga-psa/integrations/lib/licenseCheckoutSession';
 import type { ServiceRequestAwaitingPaymentOutcome } from 'server/src/lib/service-requests/providers/contracts';
 import { createApplianceStripeClient } from './applianceStripe';
+import { retrieveLicenseCheckout } from './licenseCheckout';
 
 const MINUTE = 60_000;
 /** Stripe marks a session expired a little after its deadline. */
@@ -43,14 +44,14 @@ export async function checkLicenseOrderPayment(input: {
 
   try {
     const stripe = await createApplianceStripeClient();
-    const session = await stripe.checkout.sessions.retrieve(stamp.slice('stripe_session_'.length));
+    const { session, state: checkout } = await retrieveLicenseCheckout(stripe, stamp.slice('stripe_session_'.length));
 
-    if (session.status === 'expired') return { status: 'unpaid' };
-    if (session.status !== 'complete') {
+    if (checkout === 'expired' || checkout === 'payment_failed') return { status: 'unpaid' };
+    if (checkout === 'open') {
       return { status: 'awaiting_payment', nextCheckAt: nextCheckAfterExpiry(session.expires_at) };
     }
     // Not confirmed yet: leave the order waiting and look again later.
-    if (!isCheckoutPaymentConfirmed(session)) return checkAgainIn(RETRY_PROCESSING_MS);
+    if (checkout === 'processing') return checkAgainIn(RETRY_PROCESSING_MS);
 
     const order = readLicenseCheckoutOrder(session);
     if (!order) return { status: 'failed', errorSummary: PAID_NOT_ISSUED_REASON };

@@ -82,13 +82,17 @@ worker may stop between commit and publish.
   session and never creates one:
   - issued stamp present: `succeeded`, without calling Stripe;
   - open: check again after the session expires;
-  - completed, payment not yet confirmed: no change, check again later;
+  - completed, payment not confirmed: read the PaymentIntent (the session's in `payment` mode; the invoice's, or
+    the subscription's latest invoice's, in `subscription` mode). `requires_payment_method` or `canceled`:
+    `unpaid`. Anything else, including a missing one: no change, check again later;
   - expired: `unpaid`;
   - payment confirmed but not issued: start issuance; if that run already ended (in error, or without writing
     the issued stamp), `failed` with a clear reason;
   - Stripe unreachable: no change, try again later.
 - `applianceLicenseActions.ts`: return the session's `expires_at`. Make the stamp write at `:168-170`
   conditional, so it cannot replace an existing stamp.
+- `licensing/licenseCheckout.ts`: the one reading of a retrieved checkout, used by sweep and script. The
+  field paths are those of the pinned API version, `2024-12-18.acacia`.
 - `licensing/applianceStripe.ts`: the Stripe client for sweep and script. It honours `STRIPE_API_BASE_URL`
   through the existing `stripeApiOverride`, so the emulator can be used.
 - `applianceLicenseIssuanceTemporal.ts`: set `workflowIdReusePolicy: 'REJECT_DUPLICATE'`. The default allows a
@@ -126,7 +130,7 @@ Rows with `succeeded` and a `stripe_session_` stamp were never issued. Rows with
 with their Stripe state (the default), and with `--apply` corrects them through the same transitions, with a history
 entry naming the correction. Cancelled rows are never touched. The script never starts issuance: an order with
 confirmed payment and no license becomes `failed` with that reason, an open or unconfirmed checkout becomes
-`awaiting_payment`, an expired one `unpaid`, and one Stripe cannot return is left alone. Run it from the
+`awaiting_payment`, an expired one or a failed payment `unpaid`, and one Stripe cannot return is left alone. Run it from the
 repository root:
 
 `npx tsx --tsconfig server/tsconfig.json ee/server/scripts/reconcile-license-orders.ts [--apply] [--tenant=<id>]`
@@ -183,8 +187,8 @@ to `vitest.database.config.ts`, and a Community Edition test that the new provid
 ## Known limits
 
 - If the webhook for a paid order is lost, the sweep first looks after the checkout's expiry time, so about a day later.
-- A lost failed-payment event leaves the order `awaiting_payment`: the sweep cannot tell it from a payment still
-  in progress.
+- A lost failed-payment event is covered by the sweep, within about an hour once it is looking at the order. It
+  first looks after the checkout's expiry time, so that can be about a day later.
 - A second checkout session for an already issued submission (only possible through the direct action) is not
   issued again.
 - The awaiting-payment pass announces successes only; a failure it records reaches history and search.

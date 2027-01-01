@@ -32,6 +32,7 @@ import {
 } from '../../lib/service-requests/providers/registry';
 import { getClientServiceRequestSubmissionDetail } from '../../lib/service-requests/submissionHistory';
 import { tenantDb } from '@alga-psa/db';
+import type { ServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
 import { purchaseApplianceLicense } from '../../../../ee/server/src/lib/actions/applianceLicenseActions';
 import { deliverLicenseEmail } from '../../../../ee/temporal-workflows/src/activities/appliance-license-activities';
@@ -43,6 +44,9 @@ const PLATFORM_SECRET = 'whsec_platform';
 const h = vi.hoisted(() => ({
   knex: null as any,
   sessions: new Map<string, any>(),
+  /** PaymentIntents, invoices and subscriptions, which sessions name by id. */
+  objects: new Map<string, any>(),
+  startArgs: [] as any[],
   created: 0,
   stripeDown: false,
   /** Temporal runs by workflow id. */
@@ -68,25 +72,43 @@ vi.mock('stripe', async (importOriginal) => {
         sessions: {
           create: async (params: any) => {
             const id = `cs_test_${++h.created}_${Math.random().toString(36).slice(2, 8)}`;
+            // As Stripe shapes them: a subscription checkout pays through its invoice.
+            const oneOff = params.mode === 'payment';
+            h.objects.set(`pi_${id}`, { id: `pi_${id}`, object: 'payment_intent', status: 'processing' });
+            if (!oneOff) {
+              h.objects.set(`in_${id}`, { id: `in_${id}`, object: 'invoice', payment_intent: `pi_${id}` });
+              h.objects.set(`sub_${id}`, { id: `sub_${id}`, object: 'subscription', latest_invoice: `in_${id}` });
+            }
             const session = {
               id,
+              mode: params.mode,
               url: `https://checkout.stripe.com/c/pay/${id}`,
               status: 'open',
               payment_status: 'unpaid',
               expires_at: Math.floor(Date.now() / 1000) + 86_400,
-              payment_intent: `pi_${id}`,
-              subscription: null,
+              payment_intent: oneOff ? `pi_${id}` : null,
+              invoice: oneOff ? null : `in_${id}`,
+              subscription: oneOff ? null : `sub_${id}`,
               metadata: params.metadata,
             };
             h.sessions.set(id, session);
             await h.onCheckout?.(params.metadata.service_request_submission_id);
             return session;
           },
-          retrieve: async (id: string) => {
+          retrieve: async (id: string, params?: { expand?: string[] }) => {
             if (h.stripeDown) throw new Error('Stripe is unreachable');
             const session = h.sessions.get(id);
             if (!session) throw new Error(`No such checkout session: ${id}`);
-            return session;
+            const result = structuredClone(session);
+            for (const path of params?.expand ?? []) {
+              let node: any = result;
+              for (const key of path.split('.')) {
+                if (typeof node[key] === 'string') node[key] = structuredClone(h.objects.get(node[key]));
+                node = node[key];
+                if (!node) break;
+              }
+            }
+            return result;
           },
         },
       };
@@ -106,6 +128,7 @@ vi.mock('../../../../ee/server/src/lib/temporal/client', () => ({
         }
         h.runs.set(options.workflowId, 'RUNNING');
         h.starts.push(options.workflowId);
+        h.startArgs.push(options.args[0]);
         return { workflowId: options.workflowId };
       },
       getHandle: (workflowId: string) => ({
@@ -218,7 +241,18 @@ async function record(scenario: { fixture: WorkflowFixture; definitionId: string
   return { id: recorded.submissionId, execute: () => recorded.runDeferredExecution!(db) };
 }
 
-async function placeOrder(scenario?: Awaited<ReturnType<typeof newScenario>>): Promise<Order> {
+type Transport = 'connected-monthly' | 'airgap-annual';
+
+/** A connected license is a subscription checkout; an air-gapped one is a one-off payment. */
+const MODES = [
+  ['subscription', 'connected-monthly'],
+  ['payment', 'airgap-annual'],
+] as const;
+
+async function placeOrder(
+  scenario?: Awaited<ReturnType<typeof newScenario>>,
+  transport: Transport = 'connected-monthly'
+): Promise<Order> {
   const s = scenario ?? (await newScenario());
   // The recorded payload is read back from the row by the sweep; the live call gets it from memory.
   const { fixture, definitionId } = s;
@@ -227,7 +261,7 @@ async function placeOrder(scenario?: Awaited<ReturnType<typeof newScenario>>): P
     .find((candidate) => candidate.key === 'license-order-stripe')!;
   const execute = provider.execute.bind(provider);
   const spy = vi.spyOn(provider, 'execute').mockImplementation((context) =>
-    execute({ ...context, payload: { tier: 'pro', seats: '5', transport: 'connected-monthly' } }));
+    execute({ ...context, payload: { tier: 'pro', seats: '5', transport } }));
   const result = await recorded.execute();
   spy.mockRestore();
   return {
@@ -270,6 +304,12 @@ function session(order: Order, changes: Record<string, unknown>) {
 }
 
 const PAID = { status: 'complete', payment_status: 'paid' };
+const UNCONFIRMED = { status: 'complete', payment_status: 'unpaid' };
+
+/** Sets the status of the PaymentIntent behind the order's checkout, in either mode. */
+function intent(order: Order, status: string) {
+  h.objects.get(`pi_${order.sessionId}`).status = status;
+}
 
 async function deliver(order: Order, claimCode = 'CLAIM-1') {
   await deliverLicenseEmail({
@@ -298,7 +338,46 @@ async function webhook(order: Order, type: string, eventId = `evt_${uuidv4()}`) 
   return { status: response.status, body: await response.json() };
 }
 
-const issuanceId = (order: Order) => `license-issue:pi_${order.sessionId}`;
+/** A subscription session has no payment_intent of its own, so its id keys the issuance. */
+const issuanceId = (order: Order) =>
+  h.sessions.get(order.sessionId).mode === 'payment'
+    ? `license-issue:pi_${order.sessionId}`
+    : `license-issue:${order.sessionId}`;
+
+function clientReadScope(tenant: string, clientId: string): ServiceRequestReadScope {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupIds: [],
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  } as unknown as ServiceRequestReadScope;
+}
+
+/** What the customer sees of their order. */
+async function expectClientSees(order: Order, status: string, operation: string) {
+  const detail = await getClientServiceRequestSubmissionDetail(
+    db,
+    order.fixture.tenant,
+    clientReadScope(order.fixture.tenant, order.fixture.clientId),
+    order.id
+  );
+  expect(detail).not.toBeNull();
+  expect(detail!.execution_status).toBe(status);
+  expect(detail!.audit_events?.map((event) => event.operation)).toContain(operation);
+}
 
 beforeAll(async () => {
   db = await createTestDbConnection();
@@ -314,9 +393,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
   vi.stubEnv('STRIPE_APPLIANCE_PRO_CONNECTED_MONTHLY_PRICE_ID', 'price_test');
+  vi.stubEnv('STRIPE_APPLIANCE_PRO_AIRGAP_ANNUAL_PRICE_ID', 'price_test_airgap');
   resetServiceRequestProviderRegistry();
   registerServiceRequestProviders(await getServiceRequestEnterpriseProviderRegistrations());
   h.sessions.clear();
+  h.objects.clear();
+  h.startArgs.length = 0;
   h.runs.clear();
   h.starts.length = 0;
   h.submitted.length = 0;
@@ -348,6 +430,7 @@ describe('checkout created', () => {
     expect(await history(order)).toEqual(['created', 'awaiting_payment']);
     expect(h.search.at(-1)).toEqual({ submissionId: order.id, executionStatus: 'awaiting_payment' });
     expect(h.submitted).toEqual([]);
+    await expectClientSees(order, 'awaiting_payment', 'service_request_submission_awaiting_payment');
   });
 
   it('S2: a stop after the checkout was saved leaves it waiting, not failed', async () => {
@@ -633,6 +716,72 @@ describe('payment is confirmed before a license is issued', () => {
   });
 });
 
+describe.each(MODES)('a completed %s checkout whose payment is not confirmed', (_mode, transport) => {
+  const completedOrder = async (status: string) => {
+    const order = await placeOrder(undefined, transport);
+    session(order, UNCONFIRMED);
+    intent(order, status);
+    return order;
+  };
+
+  it.each(['requires_payment_method', 'canceled'])(
+    'is not paid once the sweep finds the payment %s',
+    async (status) => {
+      const order = await completedOrder(status);
+      h.search.length = 0;
+
+      await sweep(order);
+      await sweep(order);
+
+      expect((await row(order)).execution_status).toBe('unpaid');
+      expect(await history(order)).toEqual(['created', 'awaiting_payment', 'payment_not_completed']);
+      expect(h.search).toEqual([{ submissionId: order.id, executionStatus: 'unpaid' }]);
+      expect(h.starts).toEqual([]);
+    }
+  );
+
+  it.each(['processing', 'requires_action', 'succeeded', 'something_new'])(
+    'keeps waiting while the payment is %s',
+    async (status) => {
+      const order = await completedOrder(status);
+
+      await sweep(order);
+
+      const after = await row(order);
+      expect(after.execution_status).toBe('awaiting_payment');
+      expect(new Date(after.execution_next_retry_at).getTime()).toBeGreaterThan(Date.now());
+      expect(h.starts).toEqual([]);
+    }
+  );
+
+  it('keeps waiting when the payment cannot be read', async () => {
+    const order = await completedOrder('requires_payment_method');
+    h.objects.delete(`pi_${order.sessionId}`);
+
+    await sweep(order);
+
+    expect((await row(order)).execution_status).toBe('awaiting_payment');
+  });
+
+  it('is issued under one id by the webhook and the sweep', async () => {
+    const viaWebhook = await placeOrder(undefined, transport);
+    session(viaWebhook, PAID);
+    await webhook(viaWebhook, 'checkout.session.completed');
+    await sweep(viaWebhook);
+    const viaSweep = await placeOrder(undefined, transport);
+    session(viaSweep, PAID);
+    await sweep(viaSweep);
+    await webhook(viaSweep, 'checkout.session.completed');
+
+    expect(h.starts).toEqual([issuanceId(viaWebhook), issuanceId(viaSweep)]);
+    // The sweep reads the session expanded; issuance still gets the ids the webhook would send.
+    const subscription = transport === 'connected-monthly';
+    expect(h.startArgs.map((args) => args.stripeSubId)).toEqual(
+      [viaWebhook, viaSweep].map((order) => (subscription ? `sub_${order.sessionId}` : order.sessionId))
+    );
+  });
+});
+
 describe('checkout ended unpaid', () => {
   it.each(['webhook', 'sweep'])('S7: is not paid (by %s), and the customer can order again', async (path) => {
     const order = await placeOrder();
@@ -646,17 +795,7 @@ describe('checkout ended unpaid', () => {
     expect(h.search.at(-1)).toEqual({ submissionId: order.id, executionStatus: 'unpaid' });
     expect(h.submitted).toEqual([]);
 
-    const detail = await getClientServiceRequestSubmissionDetail(
-      db,
-      order.fixture.tenant,
-      { contactVisibility: { clientId: order.fixture.clientId } } as any,
-      order.id
-    ).catch(() => null);
-    if (detail) {
-      expect(detail.audit_events?.map((event) => event.operation)).toContain(
-        'service_request_submission_payment_not_completed'
-      );
-    }
+    await expectClientSees(order, 'unpaid', 'service_request_submission_payment_not_completed');
 
     const again = await placeOrder({ fixture: order.fixture, definitionId: order.definitionId });
     expect((await row(again)).execution_status).toBe('awaiting_payment');
@@ -715,9 +854,9 @@ describe('S19: the operator script for orders left in the wrong state', () => {
   /** The two wrong states, one row for each checkout outcome, and rows it must not touch. */
   async function seed() {
     const scenario = await newScenario();
-    const order = () => placeOrder(scenario);
-    const unissued = async (checkout: Record<string, unknown>) => {
-      const placed = await order();
+    const order = (transport?: Transport) => placeOrder(scenario, transport);
+    const unissued = async (checkout: Record<string, unknown>, transport?: Transport) => {
+      const placed = await order(transport);
       session(placed, checkout);
       await patch(placed, { execution_status: 'succeeded' });
       return placed;
@@ -726,11 +865,15 @@ describe('S19: the operator script for orders left in the wrong state', () => {
       expired: await unissued({ status: 'expired' }),
       open: await unissued({ status: 'open' }),
       paid: await unissued(PAID),
-      processing: await unissued({ status: 'complete', payment_status: 'unpaid' }),
+      processing: await unissued(UNCONFIRMED),
+      declined: await unissued(UNCONFIRMED),
+      declinedOneOff: await unissued(UNCONFIRMED, 'airgap-annual'),
       unreadable: await unissued({}),
       issued: await order(),
       cancelled: await order(),
     };
+    intent(rows.declined, 'requires_payment_method');
+    intent(rows.declinedOneOff, 'canceled');
     h.sessions.delete(rows.unreadable.sessionId);
     await patch(rows.issued, {
       execution_status: 'failed',
@@ -754,7 +897,9 @@ describe('S19: the operator script for orders left in the wrong state', () => {
     const findings = await reconcileLicenseOrders({ knex: db, getStripe, apply: false, tenant });
 
     const by = new Map(findings.map((finding) => [finding.submissionId, finding]));
-    expect(findings).toHaveLength(6);
+    expect(findings).toHaveLength(8);
+    expect([rows.processing, rows.declined, rows.declinedOneOff].map((order) => by.get(order.id)?.stripeState))
+      .toEqual(['processing', 'payment_failed', 'payment_failed']);
     expect(by.has(rows.cancelled.id)).toBe(false);
     expect(
       Object.fromEntries(Object.entries(rows).map(([name, order]) => [name, by.get(order.id)?.correctTo]))
@@ -763,6 +908,8 @@ describe('S19: the operator script for orders left in the wrong state', () => {
       open: 'awaiting_payment',
       paid: 'failed',
       processing: 'awaiting_payment',
+      declined: 'unpaid',
+      declinedOneOff: 'unpaid',
       unreadable: null,
       issued: 'succeeded',
       cancelled: undefined,
@@ -782,6 +929,8 @@ describe('S19: the operator script for orders left in the wrong state', () => {
       open: 'awaiting_payment',
       paid: 'failed',
       processing: 'awaiting_payment',
+      declined: 'unpaid',
+      declinedOneOff: 'unpaid',
       unreadable: 'succeeded',
       issued: 'succeeded',
       cancelled: 'cancelled',
