@@ -262,7 +262,7 @@ async function recoverQueuedPdf(queue: DelayedEmailQueue, attempt: PdfDeliveryAt
       return;
     }
     const [failed] = await claim.update({
-      state: 'refusing', failure_reason: 'preflight', queued_entry: null, lease_until: null,
+      state: 'refusing', failure_reason: 'preflight', cleanup_only: true, queued_entry: null, lease_until: null,
     }).returning('*');
     return failed;
   }));

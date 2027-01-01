@@ -119,6 +119,7 @@ export function retainPdfOutcome(
         queued_entry: null,
         failure_reason: outcome === 'failed' ? (exhausted ? 'preflight' : 'refused') : null,
         immediate,
+        ...(outcome === 'failed' && exhausted ? { cleanup_only: true } : {}),
         lease_until: next,
         next_recovery_at: next,
       }).returning('attempt_id');

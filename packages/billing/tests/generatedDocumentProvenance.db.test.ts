@@ -38,6 +38,7 @@ import { BaseEmailService } from '../../email/src/BaseEmailService';
 import { TenantEmailService as RealTenantEmailService } from '../../email/src/TenantEmailService';
 import * as databaseAccess from '@alga-psa/db';
 import { sendDelayedEmail } from '../src/services/sendDelayedInvoiceEmail';
+import { beginPdfAttempt } from '../src/services/pdfDeliveryJournal';
 import { pdfDeliveryRecovery, reconcilePdfDelivery } from '../src/services/pdfDeliverySettlement';
 import { downloadSalesOrderPDF, emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import * as pdfGeneration from '../src/services/pdfGenerationService';
@@ -1717,8 +1718,15 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await redis.multi().zRem(queueKey, envelope.id).del(dataKey).exec();
       const overlap = fault === 'corrupt' ? await prepareInvoicePdfAttachment(TENANT, options.invoiceId,
         await createPDFGenerationService(TENANT).generateAndStore(options)) : undefined;
-      const overlapClaim = overlap && `${TENANT}:pdf-attempt:${overlap.attemptId}|${overlap.attemptId}`;
-      if (overlapClaim) await redis.set(dispatchKey, overlapClaim);
+      const overlapAttempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: overlap?.attemptId });
+      if (overlap) {
+        const newer = { ...overlap.identity, attemptId: overlap.attemptId };
+        expect(await beginPdfAttempt(newer)).toBeUndefined();
+        expect(await worker.beginImmediatePdfDelivery(newer)).toHaveProperty('finish');
+        await overlapAttempt().update({ state: 'uncertain', lease_until: null });
+      }
+      const overlapClaim = await redis.get(dispatchKey);
+      if (overlap) expect(overlapClaim).toContain(overlap.attemptId);
       if (fault === 'corrupt') await writeFile(join(root, original.storage_path), 'corrupt PDF');
       if (fault === 'missing') await rm(join(root, original.storage_path));
 
@@ -1775,7 +1783,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
 
       if (failSettlement) {
         expect(failSettlement).toHaveBeenCalledOnce();
-        expect(await attempt().first()).toMatchObject({ state: 'refusing', failure_reason: 'preflight' });
+        expect(await attempt().first()).toMatchObject({ state: 'refusing', failure_reason: 'preflight', cleanup_only: true });
         expect(await doc()).toMatchObject({ invoice_delivery_attempts: [reservation.attemptId, overlap!.attemptId] });
         await recover();
       }
@@ -1793,8 +1801,8 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       });
 
       if (overlap) {
-        await redis.del(dispatchKey);
-        await overlap.release();
+        expect(await overlapAttempt().first()).toMatchObject({ state: 'uncertain', cleanup_only: false });
+        await reconcilePdfDelivery(TENANT, overlap.attemptId, 'failed');
       }
       text = 'Corrected verified attachment';
       sendEmail.mockResolvedValueOnce({ success: true });
