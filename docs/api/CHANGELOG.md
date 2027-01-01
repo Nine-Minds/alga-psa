@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — Vendors and vendor price lists
+
+**New endpoints:** `GET`/`POST /api/v1/inventory/vendors`, `GET`/`PUT /api/v1/inventory/vendors/{vendorId}`, `POST /api/v1/inventory/vendors/{vendorId}/deactivate`, `GET /api/v1/inventory/vendors/{vendorId}/products`, `PUT`/`DELETE /api/v1/inventory/vendors/{vendorId}/products/{serviceId}`
+
+- **Permissions.** `vendor:read`, `vendor:create` and `vendor:update`. Deactivating a vendor and every price list write, `DELETE` included, need `vendor:update`.
+- **List.** Active vendors by name. `search` filters by name; `include_inactive=true` adds inactive ones.
+- **Names** are unique per tenant, ignoring case. A duplicate on create or rename returns `409` with `existing_vendor_id` and `existing_vendor_name` in the details.
+- **Deactivation.** `POST …/deactivate` and `PUT` with `is_active: false` return `409` while the vendor has a draft, open or partially received purchase order, and none of the other fields in the request are saved. `is_active: true` reactivates.
+- **Price list `PUT`** creates or updates one entry. An omitted field keeps its stored value; `null` clears `vendor_sku`, `unit_cost` (integer minor units) or `lead_time_days`. `is_preferred` and `cost_currency` do not accept `null`. A new entry without `cost_currency` takes the tenant currency. `is_preferred: true` moves the product's preferred mark to this vendor.
+- **Price list `DELETE`** returns `200` with `removed`, which is `false` when there was no entry.
+
 ## 2026-12-31 — Assets can only be linked to tickets of the same client
 
 **Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
