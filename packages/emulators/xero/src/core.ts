@@ -115,6 +115,8 @@ export class XeroEmulatorCore implements EmulatorCore {
   receivedRequests: XeroReceivedRequest[] = [];
   /** EffectiveRate overrides (percent) for tax types, as configured per organisation. */
   private taxRateOverrides = new Map<string, number>();
+  private keepDeletedAllocations = false;
+  private addedBankAccounts: Array<Record<string, unknown>> = [];
   private idempotent = new Map<string, { fingerprint: string; at: number; status: number; body: unknown }>();
   private lostResponses: Array<{ method: string; pathPrefix: string }> = [];
 
@@ -136,6 +138,8 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.receivedRequests = [];
     this.accessTokenTtlSeconds = 1800;
     this.taxRateOverrides.clear();
+    this.keepDeletedAllocations = false;
+    this.addedBankAccounts = [];
     this.idempotent.clear();
     this.lostResponses = [];
     // Seed an organisation; fixtures must explicitly grant application consent.
@@ -369,6 +373,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       { AccountID: 'acct-other-revenue', Code: '260', Name: 'Other Revenue', Type: 'REVENUE', Status: 'ACTIVE' },
       { AccountID: 'acct-old-sales', Code: '299', Name: 'Legacy Sales', Type: 'REVENUE', Status: 'ARCHIVED' },
       { AccountID: 'acct-bank', Code: '090', Name: 'Operating Bank', Type: 'BANK', Status: 'ACTIVE', CurrencyCode: 'USD' },
+      ...this.addedBankAccounts,
     ];
   }
 
@@ -781,6 +786,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       newId: prefix => this.newId(prefix),
       nextUpdatedAt: () => this.nextUpdatedAt(),
       accounts: () => this.accounts(),
+      keepsDeletedAllocations: () => this.keepDeletedAllocations,
       calculateNote: payload => {
         this.validateInvoiceLineCatalogRefs(payload);
         this.validateInvoiceLineTotals(payload);
@@ -792,6 +798,18 @@ export class XeroEmulatorCore implements EmulatorCore {
         };
       },
     };
+  }
+
+  setKeepDeletedAllocations(keep: boolean): { keep: boolean } {
+    this.keepDeletedAllocations = keep;
+    return { keep };
+  }
+
+  addBankAccount(accountId: string, code: string, currency: string): { accountId: string } {
+    this.addedBankAccounts.push({
+      AccountID: accountId, Code: code, Name: `${currency} Bank`, Type: 'BANK', Status: 'ACTIVE', CurrencyCode: currency,
+    });
+    return { accountId };
   }
 
   setTaxRate(taxType: string, effectiveRate: number): { taxType: string; effectiveRate: number } {

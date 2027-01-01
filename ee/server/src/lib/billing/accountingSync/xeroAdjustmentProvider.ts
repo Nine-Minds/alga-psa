@@ -313,7 +313,6 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
   private async creditNotePayload(request: AdjustmentAccountingStepRequest) {
     const { tenantId, targetRealm } = request.binding;
     const currency = currencyOf(request);
-    if (currencyFractionDigits(currency) > 2) refuse('xero_currency_precision_unsupported');
     const { components } = componentsOf(request);
     if (!request.prerequisiteIds.customer) refuse('xero_customer_mapping_missing');
     const { knex } = await createTenantKnex(tenantId);
@@ -408,6 +407,8 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
 
   private async assertWritable(request: AdjustmentAccountingStepRequest) {
     if (isRepayment(request.source)) refuse('xero_repayment_reversal_unsupported');
+    // Xero holds two decimals. Say so before any account or mapping reason.
+    if (currencyFractionDigits(currencyOf(request)) > 2) refuse('xero_currency_precision_unsupported');
     if (request.step === 'correction') {
       await this.requireScopes('accounting.invoices');
       // An authorised note nobody can refund looks like spendable credit.

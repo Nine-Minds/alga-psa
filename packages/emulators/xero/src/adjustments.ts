@@ -20,6 +20,8 @@ export interface XeroAccountingHost {
   newId(prefix: string): string;
   nextUpdatedAt(): string;
   accounts(): XeroRecord[];
+  /** Whether a removed allocation stays on its note, marked IsDeleted. */
+  keepsDeletedAllocations(): boolean;
   calculateNote(payload: XeroRecord): { LineAmountTypes: string; LineItems: XeroRecord[]; SubTotal: number; TotalTax: number; Total: number };
 }
 
@@ -39,12 +41,14 @@ function notFound(what: string): XeroWireError {
 
 const cents = (value: unknown) => Math.round(Number(value ?? 0) * 100);
 const money = (value: number) => value / 100;
+/** A removed allocation can stay listed with IsDeleted; it uses no credit. */
+const liveAllocations = (note: XeroRecord) => (note.Allocations as XeroRecord[]).filter(item => !item.IsDeleted);
 
 function invoiceBalance(store: XeroAccountingStore, invoice: XeroRecord) {
   const paid = [...store.payments.values()]
     .filter(payment => payment.Status === 'AUTHORISED' && payment.Invoice?.InvoiceID === invoice.InvoiceID)
     .reduce((sum, payment) => sum + cents(payment.Amount), 0);
-  const credited = [...store.creditNotes.values()].flatMap(note => note.Allocations as XeroRecord[])
+  const credited = [...store.creditNotes.values()].flatMap(liveAllocations)
     .filter(allocation => allocation.Invoice.InvoiceID === invoice.InvoiceID)
     .reduce((sum, allocation) => sum + cents(allocation.Amount), 0);
   const voided = invoice.Status === 'VOIDED' || invoice.Status === 'DELETED';
@@ -69,7 +73,7 @@ function refunds(store: XeroAccountingStore, creditNoteId: string) {
 
 export function presentCreditNote(store: XeroAccountingStore, note: XeroRecord): XeroRecord {
   const payments = refunds(store, note.CreditNoteID).filter(payment => payment.Status === 'AUTHORISED');
-  const used = [...payments, ...note.Allocations as XeroRecord[]].reduce((sum, item) => sum + cents(item.Amount), 0);
+  const used = [...payments, ...liveAllocations(note)].reduce((sum, item) => sum + cents(item.Amount), 0);
   const remaining = note.Status === 'VOIDED' ? 0 : cents(note.Total) - used;
   return {
     ...note,
@@ -184,9 +188,10 @@ export function deleteAllocation(
   store: XeroAccountingStore, host: XeroAccountingHost, creditNoteId: string, allocationId: string,
 ): XeroRecord {
   const note = store.creditNotes.get(creditNoteId);
-  const index = (note?.Allocations as XeroRecord[] | undefined)?.findIndex(item => item.AllocationID === allocationId) ?? -1;
-  if (!note || index < 0) throw notFound('Allocation');
-  const [allocation] = note.Allocations.splice(index, 1);
+  const allocation = note && liveAllocations(note).find(item => item.AllocationID === allocationId);
+  if (!note || !allocation) throw notFound('Allocation');
+  if (host.keepsDeletedAllocations()) allocation.IsDeleted = true;
+  else note.Allocations.splice(note.Allocations.indexOf(allocation), 1);
   const updatedAt = host.nextUpdatedAt();
   note.UpdatedDateUTC = updatedAt;
   const invoice = store.invoices.get(allocation.Invoice.InvoiceID);
@@ -197,7 +202,7 @@ export function deleteAllocation(
 export function voidCreditNote(store: XeroAccountingStore, host: XeroAccountingHost, creditNoteId: string): XeroRecord {
   const note = store.creditNotes.get(creditNoteId);
   if (!note) throw notFound('Credit note');
-  if (note.Allocations.length || refunds(store, creditNoteId).some(payment => payment.Status === 'AUTHORISED')) {
+  if (liveAllocations(note).length || refunds(store, creditNoteId).some(payment => payment.Status === 'AUTHORISED')) {
     throw validationError('A credit note with payments or allocations cannot be voided');
   }
   note.Status = 'VOIDED';

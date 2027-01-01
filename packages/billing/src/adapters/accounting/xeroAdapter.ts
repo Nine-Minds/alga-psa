@@ -1514,6 +1514,11 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
   const allocations: NormalizedXeroAllocation[] = [];
   const creditNoteCurrency = typeof record?.CurrencyCode === 'string' ? String(record.CurrencyCode) : 'USD';
   for (const allocation of rawAllocations) {
+    // A removed allocation can stay listed. It is not live credit, and leaving
+    // it out is what lets its removal be detected.
+    if (allocation?.IsDeleted === true) {
+      continue;
+    }
     const invoiceId = allocation?.Invoice?.InvoiceID;
     const amountCents = toMinorUnits(Number(allocation?.Amount), 'en-US', creditNoteCurrency);
     if (!invoiceId || !Number.isFinite(amountCents) || amountCents <= 0) {

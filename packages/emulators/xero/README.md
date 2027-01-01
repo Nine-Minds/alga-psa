@@ -52,8 +52,10 @@ Taken from Xero's documentation and OpenAPI file, or assumed:
 - Behaviour of two concurrent requests with one `Idempotency-Key` (here they
   serialize), whether errors are replayed, and the refusal of a reused key with
   a different body.
-- A deleted allocation disappears from the note's `Allocations`. If Xero returns
-  it with `IsDeleted`, the provider ignores it but the change poller does not.
+- Whether a deleted allocation disappears from the note's `Allocations` or stays
+  listed with `IsDeleted: true`. The emulator drops it by default and keeps it
+  after `keep-deleted-allocations`; the provider and change poller ignore it
+  either way.
 - A credit note refund payment names the note under `Invoice` on read.
 - `where` filtering on `Reference` and `CreditNoteNumber`.
 - The note's `UpdatedDateUTC` moves when it is paid, allocated or unallocated.

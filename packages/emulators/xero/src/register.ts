@@ -120,6 +120,20 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   });
 
   reg.action({
+    name: 'keep-deleted-allocations',
+    description: 'Keep removed allocations listed on their note with IsDeleted: true instead of dropping them',
+    params: z.object({ keep: z.boolean().default(true) }),
+    run: ({ keep }) => core.setKeepDeletedAllocations(keep),
+  });
+
+  reg.action({
+    name: 'add-bank-account',
+    description: 'Add an active bank account in another currency',
+    params: z.object({ accountId: z.string().min(1), code: z.string().min(1), currency: z.string().length(3) }),
+    run: ({ accountId, code, currency }) => core.addBankAccount(accountId, code, currency),
+  });
+
+  reg.action({
     name: 'record-payment',
     description: 'Out-of-band payment into a bank account against an invoice, as a Xero user would record it',
     params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), xeroTenantId: organisation }),

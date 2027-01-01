@@ -520,8 +520,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   async function adjustmentFixture(
     paid: number, amount: number, mode: 'refund' | 'repayment' | 'split', submit = false,
     accounting?: 'qbo' | 'xero', futureCreditMinor = 5000,
-    /** Adjust the finalized charge before quoting. Passing it keeps line tax on submitted adjustments. */
-    prepareCharge?: (charge: { tenant: string; invoiceId: string; itemId: string }) => Promise<void>,
+    /**
+     * Adjust the finalized charges before quoting. Passing it keeps line tax on submitted adjustments;
+     * returning lines selects those instead of the single original line.
+     */
+    prepareCharge?: (charge: { tenant: string; invoiceId: string; itemId: string }) =>
+      Promise<void | { lineId: string; gross: number }[]>,
   ) {
     const tenant = await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
@@ -583,13 +587,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     if (submit) await grantRecovery();
 
     async function submitAdjustment() {
-      await prepareCharge?.({ tenant, invoiceId, itemId });
+      const selected = await prepareCharge?.({ tenant, invoiceId, itemId }) ?? [{ lineId: itemId, gross }];
       const common = {
         source: { invoiceId, connectionId, paymentId: source.payment_id, allocationId: payment.allocation_id },
         gross, cash: amount, futureCredit: credit, reason: 'Synthetic adjustment',
       };
       const input = mode === 'repayment' ? { ...common, mode } : {
-        ...common, mode, selection: { kind: 'lines' as const, lines: [{ lineId: itemId, kind: 'gross' as const, gross }] },
+        ...common, mode,
+        selection: { kind: 'lines' as const, lines: selected.map(line => ({ ...line, kind: 'gross' as const })) },
       };
       const quote = await db.transaction(trx => quoteAlgaPayAdjustmentForInput(trx, tenant, input, 'USD'));
       expect(quote.kind, JSON.stringify(quote)).toBe('quoted');
@@ -7897,9 +7902,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     const due = async (invoiceId: string) => (await api('GET', `Invoices/${invoiceId}`)).Invoices[0].AmountDue as number;
 
-    async function xeroInvoice(contactId: string, net: number, tax: number) {
+    async function xeroInvoice(contactId: string, net: number, tax: number, currency = 'USD') {
       return (await api('PUT', 'Invoices', { Invoices: [{
-        Type: 'ACCREC', Status: 'AUTHORISED', Contact: { ContactID: contactId }, LineAmountTypes: 'Exclusive',
+        Type: 'ACCREC', Status: 'AUTHORISED', CurrencyCode: currency, Contact: { ContactID: contactId }, LineAmountTypes: 'Exclusive',
         LineItems: [{ Description: 'Service', Quantity: 1, UnitAmount: net, LineAmount: net,
           ...(tax ? { TaxType: 'OUTPUT', TaxAmount: tax } : { TaxType: 'NONE' }) }],
       }] })).Invoices[0].InvoiceID as string;
@@ -7908,6 +7913,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     type Options = {
       mode?: 'split' | 'repayment'; scope?: string; storedScope?: string | null; serviceMapped?: boolean;
       cash?: 'refunded' | 'failed';
+      /** Bill the $500 as a 10% line, a 7.25% line and an exempt line. */
+      mixedRates?: boolean;
     };
 
     async function fixture(options: Options = {}) {
@@ -7917,6 +7924,22 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         serviceId = await createTestService({ db, tenantId: tenant } as never, { seedServicePrice: false });
         await db('invoice_charges').where({ tenant, item_id: itemId })
           .update({ service_id: serviceId, tax_region: 'TEST', tax_rate: 11.11, is_taxable: true });
+        if (!options.mixedRates) return;
+        const line = (description: string, net: number, tax: number, region: string | null, rate: number) => ({
+          description, unit_price: net, net_amount: net, tax_amount: tax, total_price: net + tax,
+          service_id: serviceId, tax_region: region, tax_rate: rate, is_taxable: tax > 0,
+          tax_treatment: tax ? 'taxable' : 'non_taxable',
+        });
+        const { invoice_id } = await db('invoice_charges').where({ tenant, item_id: itemId }).first('invoice_id');
+        await db('invoice_charges').where({ tenant, item_id: itemId })
+          .update(line('Standard rated', 20000, 2000, 'TESTA', 10));
+        const added = await db('invoice_charges').insert([
+          line('Reduced rated', 18000, 1305, 'TESTB', 7.25), line('Exempt', 8695, 0, null, 0),
+        ].map(row => ({ ...row, tenant, invoice_id, quantity: 1 }))).returning('item_id');
+        await db('invoices').where({ tenant, invoice_id }).update({ subtotal: 46695, tax: 3305 });
+        // Neither leg's two-thirds or one-third share of these is a whole cent.
+        return [itemId, added[0].item_id, added[1].item_id]
+          .map((lineId, index) => ({ lineId, gross: [5000, 5003, 4997][index] }));
       };
       const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : 7500, mode, mode === 'split', 'xero', 5000,
         mode === 'split' ? prepare : undefined);
@@ -7937,7 +7960,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
       await connect(f.tenant, options.scope ?? FULL_SCOPE,
         options.storedScope === undefined ? options.scope ?? FULL_SCOPE : options.storedScope);
-      await act('set-tax-rate', { taxType: 'OUTPUT', effectiveRate: 11.11 });
+      await act('set-tax-rate', { taxType: 'OUTPUT', effectiveRate: options.mixedRates ? 10 : 11.11 });
+      await act('set-tax-rate', { taxType: 'OUTPUT2', effectiveRate: 7.25 });
       const contact = await post('seed/contact', { name: 'Client', xeroTenantId: ORGANISATION });
       const originalId = await xeroInvoice(contact.ContactID, 450, 50);
       const originalPayment = await act('record-payment', { invoiceId: originalId, amountCents: 50000 });
@@ -7952,7 +7976,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
         { sync_token: originalPayment.UpdatedDateUTC });
       if (serviceId && options.serviceMapped !== false) await map('service', serviceId, 'CONSULT', { xeroTargetKind: 'item' });
-      await map('tax_code', 'TEST', 'OUTPUT');
+      // A Xero tax type maps to one Alga region, so the fixtures never share one.
+      if (options.mixedRates) {
+        await map('tax_code', 'TESTA', 'OUTPUT');
+        await map('tax_code', 'TESTB', 'OUTPUT2');
+      } else {
+        await map('tax_code', 'TEST', 'OUTPUT');
+      }
 
       const scope = { knex: db, tenantId: f.tenant, adapterType: 'xero', targetRealm: REALM };
       const adapter = await XeroAdapter.create();
@@ -8183,6 +8213,177 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(credits.map(note => note.RemainingCredit).sort((a, b) => a - b)).toEqual([50, 100]);
       expect(await payments()).toHaveLength(1);
     }, 120_000);
+
+    it('ignores a restored allocation that Xero keeps listed as deleted', async () => {
+      const f = await fixture();
+      await f.settle(3);
+      await act('keep-deleted-allocations', {});
+      const next = await f.draw();
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(450);
+      expect(await f.poll()).toMatchObject({ status: 'succeeded' });
+      await db.transaction(trx => reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture'));
+      await f.settle();
+      const credit = await remaining((await f.creditNote()).CreditNoteID);
+      expect(credit).toMatchObject({ RemainingCredit: 50, Allocations: [expect.objectContaining({ IsDeleted: true })] });
+      expect(await due(next.remoteId)).toBe(500);
+      const written = await accountingWrites();
+      const localPayments = await f.payments();
+
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+      // Re-verification would close a review raised here, so look for one ever filed.
+      expect(await db('workflow_tasks').where({ tenant: f.tenant })).toEqual([]);
+      await f.settle(2);
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await accountingWrites()).toEqual(written);
+      expect(await f.payments()).toEqual(localPayments);
+    }, 120_000);
+
+    const minorUnits = (value: number) => Math.round(value * 100);
+
+    it('stores exact per-line net and tax for mixed rates and an exempt line split across both notes', async () => {
+      const f = await fixture({ mixedRates: true });
+      await f.settle(3);
+      const tables = algapayAdjustmentTables(db, f.tenant);
+      const match = { adjustment_id: f.adjustment.adjustment_id };
+      const components = await tables.components().findMany(match);
+      const allocations = await tables.componentAllocations().findMany(match);
+      const charges = await db('invoice_charges').where({ tenant: f.tenant })
+        .whereIn('item_id', components.map(row => row.source_item_id));
+      const description = (componentId: string) => charges.find(charge =>
+        charge.item_id === components.find(row => row.component_id === componentId)!.source_item_id)!.description;
+      expect(components).toHaveLength(3);
+
+      for (const [legId, note] of [[f.leg.leg_id, await f.cashNote()], [f.creditLeg!.leg_id, await f.creditNote()]] as const) {
+        const own = allocations.filter(row => row.leg_id === legId);
+        expect(note.LineItems.map((line: any) =>
+          [line.Description, minorUnits(line.LineAmount), minorUnits(line.TaxAmount), line.TaxType]).sort())
+          .toEqual(own.map(row => {
+            const name = description(row.component_id);
+            return [name, Number(row.discounted_base_minor), Number(row.tax_minor),
+              ({ 'Standard rated': 'OUTPUT', 'Reduced rated': 'OUTPUT2', Exempt: 'NONE' } as Record<string, string>)[name]];
+          }).sort());
+        expect(minorUnits(note.Total)).toBe(own.reduce((sum, row) => sum + Number(row.gross_minor), 0));
+        expect(minorUnits(note.TotalTax)).toBe(own.reduce((sum, row) => sum + Number(row.tax_minor), 0));
+      }
+      // The legs add back to each selected line, so no cent is lost or invented.
+      expect(components.map(component => [description(component.component_id), allocations
+        .filter(row => row.component_id === component.component_id)
+        .reduce((sum, row) => sum + Number(row.gross_minor), 0)]).sort())
+        .toEqual([['Exempt', 4997], ['Reduced rated', 5003], ['Standard rated', 5000]]);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    }, 120_000);
+
+    /** The two correction requests the engine builds, captured before anything is written. */
+    async function correctionRequests(f: Awaited<ReturnType<typeof fixture>>) {
+      const requests: AdjustmentAccountingStepRequest[] = [];
+      await f.run(Object.assign(Object.create(f.provider), {
+        writeRefusal: async (request: AdjustmentAccountingStepRequest) => {
+          requests.push(request);
+          return 'held_by_test';
+        },
+      }));
+      expect(requests.map(request => request.step)).toEqual(['correction', 'correction']);
+      return {
+        cash: requests.find(request => request.source.consumedCorrection)!,
+        spendable: requests.find(request => !request.source.consumedCorrection)!,
+      };
+    }
+
+    function restated(
+      request: AdjustmentAccountingStepRequest, currency: string, gross: number, tax: number,
+      taxComponents?: { taxId: string; amount: number }[],
+    ): AdjustmentAccountingStepRequest {
+      const [component] = request.source.components as Record<string, any>[];
+      return { ...request, source: {
+        ...request.source, currency, confirmedAmountMinor: gross,
+        components: [{
+          ...component, grossMinor: gross, discountedBaseMinor: gross - tax, taxMinor: tax,
+          taxComponents: taxComponents ?? [{ ...component.taxComponents[0], amount: tax }],
+        }],
+      } };
+    }
+
+    // The AlgaPay fixture settles in USD only, so the provider is driven directly.
+    it('writes zero-decimal amounts unscaled for the note, refund payment and allocation', async () => {
+      const f = await fixture();
+      const requests = await correctionRequests(f);
+      await act('add-bank-account', { accountId: 'acct-jpy', code: '091', currency: 'JPY' });
+      const original = await xeroInvoice(f.contact.ContactID, 45000, 5000, 'JPY');
+      const paid = await act('record-payment', { invoiceId: original, amountCents: 5_000_000, accountId: 'acct-jpy' });
+      const prerequisiteIds = { customer: f.contact.ContactID, invoice: original, payment: paid.PaymentID as string };
+      const found = async (request: AdjustmentAccountingStepRequest) => {
+        const result = await f.provider.lookup(request);
+        if (result.kind !== 'found') throw new Error(`${request.step}: ${result.kind}`);
+        return result.record;
+      };
+
+      const cash = { ...restated(requests.cash, 'JPY', 10001, 909), prerequisiteIds };
+      expect(await f.provider.writeRefusal!(cash)).toBeUndefined();
+      await f.provider.write(cash);
+      const cashRecord = await found(cash);
+      const refund: AdjustmentAccountingStepRequest = {
+        ...cash, step: 'cash_note_refund', reference: `cash-note-refund:${cash.effectId}`,
+        prerequisiteIds: { ...prerequisiteIds, cashNote: cashRecord.remoteId },
+      };
+      await f.provider.write(refund);
+      const cashNote = await remaining(cashRecord.remoteId);
+      expect(cashNote).toMatchObject({ CurrencyCode: 'JPY', Total: 10001, TotalTax: 909, RemainingCredit: 0 });
+      expect(cashNote.LineItems).toEqual([expect.objectContaining({ LineAmount: 9092, TaxAmount: 909 })]);
+      expect(cashNote.Payments).toEqual([expect.objectContaining({ Amount: 10001 })]);
+      expect(await f.provider.observe({
+        binding: cash.binding, source: cash.source, steps: [cash, refund],
+        records: [cashRecord, await found(refund)], sourceIds: prerequisiteIds, invoiceIds: [original],
+      })).toMatchObject({ economics: {
+        currency: 'JPY', sourceInvoiceMinor: 50000, sourcePaymentMinor: 50000, effectMinor: 10001,
+        taxReductionMinor: 909, revenueReductionMinor: 9092, remainingCreditMinor: 0, cashMovementMinor: -10001,
+        openReceivablesMinor: { [original]: 0 },
+      } });
+
+      const spendable = { ...restated(requests.spendable, 'JPY', 5003, 455), prerequisiteIds };
+      await f.provider.write(spendable);
+      const noteId = (await found(spendable)).remoteId;
+      const next = await xeroInvoice(f.contact.ContactID, 5000, 0, 'JPY');
+      const application: AdjustmentAccountingStepRequest = {
+        ...spendable, step: 'credit_application', amountMinor: 1234,
+        prerequisiteIds: { ...prerequisiteIds, creditNote: noteId, invoice: next },
+      };
+      const evidence = await f.provider.inspectCreditApplication!(application);
+      expect(evidence).toMatchObject({
+        currency: 'JPY', amountMinor: 1234, availableCreditMinor: 5003, invoiceOpenMinor: 5000, compatible: true,
+      });
+      await f.provider.write(application, evidence);
+      const drawn = await remaining(noteId);
+      expect(drawn).toMatchObject({ Total: 5003, TotalTax: 455, RemainingCredit: 3769 });
+      expect(drawn.Allocations).toEqual([expect.objectContaining({ Amount: 1234 })]);
+      expect(await due(next)).toBe(3766);
+      await f.provider.write({
+        ...application, step: 'credit_restoration', prerequisiteIds: {
+          ...application.prerequisiteIds, application: `creditnote:${noteId}:alloc:${drawn.Allocations[0].AllocationID}`,
+        },
+      });
+      expect(await remaining(noteId)).toMatchObject({ RemainingCredit: 5003, Allocations: [] });
+      expect(await due(next)).toBe(5000);
+    }, 120_000);
+
+    it('blocks a currency finer than two decimals and a line with two tax types, writing nothing', async () => {
+      const f = await fixture();
+      const requests = await correctionRequests(f);
+      await f.map('tax_code', 'TESTB', 'OUTPUT2');
+      const twoTaxes = [{ taxId: 'internal:TEST:11.11', amount: 500 }, { taxId: 'internal:TESTB:7.25', amount: 500 }];
+      for (const request of [requests.cash, requests.spendable]) {
+        const gross = request.source.confirmedAmountMinor as number;
+        for (const [changed, reason] of [
+          [restated(request, 'KWD', gross, 1000), 'xero_currency_precision_unsupported'],
+          [restated(request, 'USD', gross, 1000, twoTaxes), 'xero_mixed_tax_line_unsupported'],
+        ] as const) {
+          expect(await f.provider.writeRefusal!(changed)).toBe(reason);
+          await expect(f.provider.write(changed)).rejects.toThrow(reason);
+        }
+      }
+      expect(await accountingWrites()).toEqual([]);
+    }, 90_000);
 
     it('leaves a repayment blocked as unsupported with nothing written', async () => {
       const f = await fixture({ mode: 'repayment' });
