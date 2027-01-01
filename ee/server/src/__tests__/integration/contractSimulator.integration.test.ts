@@ -919,6 +919,12 @@ describe("Contract simulator – migrated-schema integration", () => {
       expect(after.second.display.find((entry) => entry.serviceId === orphan)).toMatchObject({ charged: true, rate: 8000 });
       // A member that was never repaired is charged in every period.
       expect(after.first.display.find((entry) => entry.serviceId === configured)).toMatchObject({ charged: true });
+      // The Lines tab reads the same start day, as a calendar day a browser in
+      // any timezone shows unchanged (not a Date at midnight UTC).
+      const linesRoster = await runWithTenant(tenant, () => getContractLineServicesWithConfigurations(line, "live"));
+      if (!Array.isArray(linesRoster)) throw new Error(`Could not read Lines roster: ${JSON.stringify(linesRoster)}`);
+      expect(linesRoster.find((entry) => entry.service.service_id === orphan)?.configuration.repair_effective_from).toBe(REPAIRED_ON);
+      expect(linesRoster.find((entry) => entry.service.service_id === configured)?.configuration.repair_effective_from ?? null).toBeNull();
 
       // Generation agrees with both. The skipped hour stays unbilled, not hidden.
       expect(await generate(fixture, line, "Hourly", periods[0])).toBe(5000);

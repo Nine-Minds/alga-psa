@@ -17,6 +17,7 @@ import { ContractLineServiceConfigurationService } from '../services/contractLin
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
 import { resolveUnitPricingViewDate, resolveUpcomingUnitRate } from '../lib/billing/seatRevisions';
 import { resolveRecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { repairDay } from '@alga-psa/shared/billingClients/repairCutover';
 import {
   loadCatalogUnitRates,
   type CatalogUnitRate,
@@ -683,6 +684,9 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
           ...configuration!,
           ...configDetails.baseConfig,
           ...(configuration?.bucket_membership_only ? { quantity: member.quantity ?? undefined } : {}),
+          // A calendar day. The base config reads the DATE column as a Date at
+          // midnight UTC, which a browser west of UTC would show as the day before.
+          repair_effective_from: repairDay(configDetails.baseConfig.repair_effective_from ?? configuration!.repair_effective_from),
         } : {
           // A display-only projection. There is no configuration ID to update.
           config_id: '',
