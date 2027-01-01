@@ -2856,7 +2856,9 @@ export class TimeEntryMigrationApplier implements EntityApplier {
         tenant: context.tenant, user: actor, workItemType: 'ticket', workItemId: ticket,
       });
     } catch (error) {
-      if (error instanceof HumanWorkAssigneeInvalidError || (error instanceof Error && error.message.startsWith('Permission denied:'))) {
+      // The ticket was proven to exist above, so `Ticket not found` here means the importing actor cannot see it.
+      if (error instanceof HumanWorkAssigneeInvalidError
+        || (error instanceof Error && (error.message.startsWith('Permission denied:') || error.message === 'Ticket not found'))) {
         throw new Error('TIME_ENTRY_SCOPE_DENIED', { cause: error });
       }
       throw error;

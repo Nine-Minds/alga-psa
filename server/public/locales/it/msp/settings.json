@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Nome della tua azienda",
     "brandingPreviewMode": "Modalità tema anteprima branding",
-    "brandingUpdated": "Impostazioni di branding aggiornate"
+    "brandingUpdated": "Impostazioni di branding aggiornate",
+    "notices": {
+      "severity": {
+        "info": "Informazione",
+        "warning": "Avvertenza",
+        "critical": "Critico"
+      },
+      "status": {
+        "live": "Attivo",
+        "scheduled": "Pianificato",
+        "expired": "Scaduto"
+      },
+      "audience": {
+        "all": "Tutti i clienti",
+        "clients": "Clienti specifici",
+        "tags": "Clienti con tag"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",

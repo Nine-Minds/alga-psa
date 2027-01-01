@@ -231,6 +231,33 @@ These cases stay open:
 5. Confirm the amount due is the same in Xero and Alga.
 6. Close with `manuallyReconcileAlgaPayAccountingAction`, using the **new** payment's PaymentID, not the deleted one's. Give a reason.
 
+#### Refunds made outside Alga
+
+A refund issued in AlgaPay, not from Alga, appears as an `other` item whose detail starts "Refund made outside Alga". The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. Releasing an agreed repayment is refused as `reconciliation_required`, and a release already queued but not yet sent is parked as `repayment_release_reconciliation_required`; request it again once the item is resolved. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.
+
+To classify and release:
+
+1. Confirm why the refund was issued.
+2. If the client still owes the amount, change nothing on the invoice.
+3. If the client does not owe it, correct the invoice or apply credit so the balance is right.
+4. Resolve the item with a note saying which you did. Resolving releases this refund's hold only; an invoice with two such refunds stays held until both are resolved. Replaying the same refund does not bring the hold back.
+
+After release, if AlgaPay still reports the payment request as paid, a status refresh marks the delegation `reconciliation_required` with `remote_already_settled`, and AlgaPay-hosted collection stays unavailable until that is reconciled.
+
+Resolving needs `alga-pay` enabled. Holds survive the flag being turned off.
+
+**Refunds requested in Alga.** A refund is recognised as Alga's by the IDs AlgaPay returns when it acknowledges the command. If the refund arrives before that acknowledgement, one dispatched, unacknowledged command with the same source payment, payment ID, amount and currency claims one matching refund, which is posted without a hold. The claim is settled when the command's outcome is known:
+
+- Acknowledged with that refund: nothing is held.
+- Acknowledged with a different refund: the claimed one gets a review item and is held.
+- Ended as `failed` or `cancelled` without an acknowledgement, for any reason (rejection, 404, missing grant or capability, publish gate, conflict): the claimed refund is held, in the same transaction as the status change. It may be the refund Alga asked for if AlgaPay's response was lost. If the command is later retried and acknowledged with it, that review item resolves itself.
+
+A claimed refund stays unheld while its command has no outcome and remains `pending` or `in_flight`: transient errors still being retried (there is no attempt limit), a connection that is offline, disconnected, revoked, rejecting credentials, writer-fenced or transferring, or outbound dispatch not running. A dashboard refund that looks exactly like such a command's refund is therefore collectible during that time. To find claims, check `metadata->>'legacy_refund_command_id'` in `algapay_transaction_identities` and compare the command's status in `algapay_command_outbox`.
+
+Claims are only made while `alga-pay` is on, but they are settled regardless of the flag. A refund claimed with the flag on can gain a review item and hold after the flag is turned off; it can be resolved once the flag is on again.
+
+A `reversal_mismatch` item saying that reversals, refund credit and outstanding refunds exceeded the original payment means the source is over-committed. Credit already issued or used is not changed, new refunds and adjustments on that source are refused, and requests already accepted can still execute. Review pending adjustment legs and refund commands on that payment.
+
 ## 4. Installation replacement and writer transfer
 
 Every active AlgaPay merchant mapping tracks a monotonic `writer_generation` (`algapay_merchant_mappings.writer_generation`). Every outbound write through `AlgaPayPublishGate` sends the `X-Writer-Generation` header (`ALGAPAY_HEADERS.writerGeneration`).

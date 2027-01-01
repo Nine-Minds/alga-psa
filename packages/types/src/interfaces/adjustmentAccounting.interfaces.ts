@@ -19,7 +19,7 @@ export interface AdjustmentAccountingStepIdentity {
 export interface AdjustmentAccountingRemoteRecord extends AdjustmentAccountingStepIdentity {
   binding: AdjustmentAccountingBinding;
   remoteId: string;
-  entityType: 'Invoice' | 'CreditMemo' | 'Payment' | 'RefundReceipt';
+  entityType: 'Invoice' | 'CreditMemo' | 'Payment' | 'RefundReceipt' | 'JournalEntry';
   /** Current provider revision, or a deterministic version fingerprint. */
   version: string;
 }

@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "U maatskappy se naam",
     "brandingPreviewMode": "Temamodus vir handelsmerkvoorskou",
-    "brandingUpdated": "Handelsmerkinstellings bygewerk."
+    "brandingUpdated": "Handelsmerkinstellings bygewerk.",
+    "notices": {
+      "severity": {
+        "info": "Inligting",
+        "warning": "Waarskuwing",
+        "critical": "Krities"
+      },
+      "status": {
+        "live": "Aktief",
+        "scheduled": "Geskeduleer",
+        "expired": "Verval"
+      },
+      "audience": {
+        "all": "Alle kliënte",
+        "clients": "Spesifieke kliënte",
+        "tags": "Kliënte met etikette"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",

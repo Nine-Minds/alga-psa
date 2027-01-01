@@ -284,7 +284,9 @@
           "pending": "Richiesta di servizio inviata: {{name}}",
           "succeeded": "Richiesta di servizio completata: {{name}}",
           "failed": "Richiesta di servizio fallita: {{name}}",
-          "cancelled": "Richiesta di servizio annullata: {{name}}"
+          "cancelled": "Richiesta di servizio annullata: {{name}}",
+          "awaiting_payment": "Richiesta di servizio in attesa di pagamento: {{name}}",
+          "unpaid": "Richiesta di servizio non pagata: {{name}}"
         },
         "appointment": {
           "_default": "Appuntamento: {{name}}",
@@ -495,25 +497,6 @@
         "verifyAddress": "Verifica che l’indirizzo email sia corretto",
         "contactSupport": "Contatta il team di supporto della tua organizzazione",
         "tryAnother": "Prova con un’altra email"
-      }
-    },
-    "register": {
-      "emailLabel": "Indirizzo email",
-      "checkingEmail": "Verifica dell’email in corso...",
-      "existingContactsOnly": "La registrazione è disponibile solo per i contatti esistenti. Contattare l’amministratore.",
-      "contactVerified": "Contatto verificato. Creare la password.",
-      "passwordPlaceholder": "Crea una password",
-      "passwordMustContain": "La password deve contenere:",
-      "completeRequiredFields": "Compilare i campi obbligatori:",
-      "creatingAccount": "Creazione account in corso...",
-      "createAccount": "Crea account",
-      "failed": "Registrazione non riuscita",
-      "unexpectedError": "Si è verificato un errore imprevisto durante la registrazione.",
-      "missing": {
-        "email": "Email",
-        "validEmail": "Indirizzo email valido",
-        "verifiedContact": "Email di contatto verificata",
-        "validPassword": "Password valida"
       }
     },
     "ssoNoMatchTitle": "Accesso SSO non riuscito",
@@ -1637,6 +1620,17 @@
       "completedInPeriod": "Completato nel periodo",
       "periodUsageNote": "Il consumo si riferisce al periodo selezionato. Le disponibilità si basano sulla configurazione attuale del contratto; le ore residue sono calcolate alla fine del periodo.",
       "completionHistoryNote": "I completamenti si basano sui cambiamenti di stato registrati. I progetti precedenti senza cronologia sono esclusi dal conteggio dei completamenti."
+    }
+  },
+  "notices": {
+    "dismiss": "Chiudi avviso",
+    "showMore": "+{{remaining}} altri",
+    "showFewer": "Mostra meno",
+    "defaultLinkLabel": "Scopri di più",
+    "severity": {
+      "info": "Informazione",
+      "warning": "Avvertenza",
+      "critical": "Critico"
     }
   }
 }
