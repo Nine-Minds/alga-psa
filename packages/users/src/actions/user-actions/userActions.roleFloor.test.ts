@@ -420,7 +420,7 @@ describe('deactivation ticket disposition through the resource and team cores', 
         { ticket_id: 'ticket-1', assigned_to: 'target-1', additional_user_id: 'support-1', role: 'support' },
       ],
       statuses: [{ status_id: 'closed-1', board_id: 'board-1', status_type: 'ticket', is_closed: true }],
-      project_tasks: [], project_status_mappings: [], boards: [],
+      ticket_audit_logs: [], project_tasks: [], project_status_mappings: [], boards: [],
     };
     const beforeResources = structuredClone(rows.ticket_resources);
     // Real helpers run against an immediate resource FK double: a raw principal
@@ -435,13 +435,15 @@ describe('deactivation ticket disposition through the resource and team cores', 
           return builder;
         },
         andWhere: (key: string, value: any) => builder.where(key, value),
-        whereExists: () => builder, whereRaw: () => builder, orderBy: () => builder,
+        whereExists: () => builder, whereRaw: () => builder, whereIn: () => builder, orderBy: () => builder,
         select: () => builder,
         first: async () => selected[0] ? { ...selected[0] } : undefined,
         then: (resolve: any) => Promise.resolve(selected.map(row => ({ ...row }))).then(resolve),
         delete: async () => { rows[table] = rows[table].filter(row => !selected.includes(row)); },
-        insert: async (data: any[]) => { rows[table].push(...data); },
-        update: async (data: any) => {
+        insert: async (data: any) => { rows[table].push(...(Array.isArray(data) ? data : [data])); },
+        forUpdate: () => builder,
+        update: (data: any) => {
+          const run = async () => {
           if (table === 'tickets' && 'assigned_to' in data) {
             for (const ticket of selected) {
               if (ticket.assigned_to !== data.assigned_to && rows.ticket_resources.some(resource => resource.ticket_id === ticket.ticket_id)) {
@@ -451,11 +453,18 @@ describe('deactivation ticket disposition through the resource and team cores', 
           }
           selected.forEach(row => Object.assign(row, data));
           return selected.length;
+          };
+          const written = run();
+          return {
+            then: (resolve: any, reject: any) => written.then(resolve, reject),
+            returning: async () => { await written; return selected.map(row => ({ ...row })); },
+          };
         },
       };
       return builder;
     };
     trx.raw = () => 'status-clock';
+    trx.fn = { now: () => 'db-now' };
     withTransactionMock.mockImplementation(async (_db: any, work: any) => work(trx));
     const { deactivateUserWithDisposition } = await import('./userActions');
     const result = await deactivateUserWithDisposition('target-1', {

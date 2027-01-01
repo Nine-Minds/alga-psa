@@ -77,12 +77,16 @@ export interface AdjustmentAccountingProvider {
   cashNoteRefund: boolean;
   /** A repayment is closed by hand only when its evidence shows no difference at all. */
   readonly exactRepaymentEvidence?: boolean;
-  supportsStep(step: AdjustmentAccountingStep): boolean;
+  /**
+   * One step name can cover several operations (cash, spendable credit and
+   * repayment are all corrections). Pass the request to decide per operation.
+   */
+  supportsStep(step: AdjustmentAccountingStep, request?: AdjustmentAccountingStepRequest): boolean;
   /**
    * Optional check made before a write when the record is absent. Return a
    * stable reason when this destination cannot perform this particular request
    * (capability, permission or mapping): the step is blocked and nothing is
-   * written.
+   * written. A check that throws blocks the step the same way.
    */
   writeRefusal?(request: AdjustmentAccountingStepRequest): Promise<string | undefined>;
   lookup(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingLookup>;

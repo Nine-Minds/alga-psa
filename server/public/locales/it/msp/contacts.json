@@ -407,7 +407,7 @@
       "resendCount_other": "inviato di nuovo {{count}} volte",
       "unusable": {
         "contactInactive": "Questo contatto è inattivo, quindi il link non può essere usato. Riattiva il contatto e invia poi un nuovo invito.",
-        "emailChanged": "Questo invito è stato inviato a un indirizzo che il contatto non ha più, quindi il link non funziona più. Invialo di nuovo per far arrivare un nuovo link all'indirizzo attuale del contatto."
+        "emailChanged": "Il link è scaduto perché è stato inviato a un precedente indirizzo email principale. Invia di nuovo l’invito per mandare un nuovo link all’indirizzo email principale attuale."
       }
     },
     "actions": {

@@ -272,6 +272,14 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     res.json(core.getCustomer(String(req.params.id)));
   }));
 
+  v1.post('/customers/:id', route((req, res) => {
+    const body = (req.body ?? {}) as Record<string, any>;
+    res.json(core.updateCustomer(String(req.params.id), {
+      metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : undefined,
+      invoice_settings: body.invoice_settings && typeof body.invoice_settings === 'object' ? body.invoice_settings : undefined,
+    }));
+  }));
+
   v1.post('/checkout/sessions', route((req, res) => {
     checkFault(core, 'checkout.sessions.create');
     const body = (req.body ?? {}) as Record<string, any>;

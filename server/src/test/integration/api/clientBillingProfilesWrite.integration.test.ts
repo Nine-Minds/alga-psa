@@ -204,15 +204,30 @@ describe('client billing profile writes (real DB)', () => {
       .resolves.toMatchObject({ po_number: 'PO-2' });
   });
 
-  it('needs billing:update for a billing setting, but not to rename, archive or make default', async () => {
+  it('needs billing:update for every write, with or without a billing setting, and stores nothing without it', async () => {
     const { billing_profile_id: id } = await service().createBillingProfile(clientId, { name: 'North' }, context());
+    const stored = () => rows('client_billing_profiles').where({ client_id: clientId }).orderBy('billing_profile_id');
+    const before = await stored();
     granted.delete('billing:update');
-    await expect(service().updateBillingProfile(clientId, id, { name: 'X', bills_separately: true }, context()))
-      .rejects.toMatchObject({ statusCode: 403 });
-    await expect(service().createBillingProfile(clientId, { name: 'X', po_number: null }, context()))
-      .rejects.toMatchObject({ statusCode: 403 });
-    await expect(service().updateBillingProfile(clientId, id, { name: 'Renamed', is_default: true }, context()))
-      .resolves.toMatchObject({ name: 'Renamed', is_default: true });
+    const refused = [
+      () => service().createBillingProfile(clientId, { name: 'South' }, context()),
+      () => service().createBillingProfile(clientId, { name: 'South', po_number: null }, context()),
+      () => service().updateBillingProfile(clientId, id, { name: 'Renamed' }, context()),
+      () => service().updateBillingProfile(clientId, id, { is_default: true }, context()),
+      () => service().updateBillingProfile(clientId, id, { is_active: false }, context()),
+      () => service().updateBillingProfile(clientId, id, { bills_separately: true }, context()),
+      () => service().deleteBillingProfile(clientId, id, context()),
+    ];
+    for (const write of refused) await expect(write()).rejects.toMatchObject({ statusCode: 403 });
+    expect(await stored()).toEqual(before);
+
+    granted.add('billing:update');
+    await expect(service().updateBillingProfile(clientId, id, { name: 'Renamed' }, context()))
+      .resolves.toMatchObject({ name: 'Renamed' });
+    await expect(service().updateBillingProfile(clientId, id, { is_active: false }, context()))
+      .resolves.toMatchObject({ is_active: false });
+    await service().deleteBillingProfile(clientId, id, context());
+    expect(await stored()).toHaveLength(before.length - 1);
   });
 
   it('leaves the billing settings out of every answer without billing:read', async () => {
