@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — An invoice whose tax cannot be worked out is refused
+
+**Affected endpoints:** `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`, `POST /api/v1/invoices/manual`
+
+A tax error used to be logged and the invoice saved with $0 tax. The request now returns `422` with the reason and saves nothing. The error details carry `code`:
+
+- `NO_TAX_RATE`: a taxable line is in a region with no active tax rate.
+- `INVALID_DEFAULT_TAX_RATE`: the default tax rate cannot be applied to the client.
+
+**Migration note:** A tenant with incomplete tax setup can see requests fail that used to create an invoice. Recurring billing runs refuse such invoices for the same reasons and leave the service period unbilled.
+
 ## 2027-01-01 — Moving a ticket to another client is checked
 
 **Affected endpoints:** `PUT /api/v1/tickets/{id}`
