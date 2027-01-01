@@ -252,6 +252,16 @@ export function decryptAesGcm(value: string, key: Buffer): string {
 
 // ============ Public API ============
 
+/** Revalidate before a protected save reads or writes encrypted fields. */
+export async function ensureCredentialEncryptionAvailable(): Promise<void> {
+  if (!encryptionState.writesBlocked) return;
+  try {
+    await assertCredentialEncryptionConfigured();
+  } catch {
+    throw new Error('Credential vault encryption is unavailable. Check the configured key and service connectivity, then try again.');
+  }
+}
+
 /** Encrypt a value set (password and/or TOTP seed) with the write scheme. */
 export async function encryptCredentialValues(values: CredentialValueSet): Promise<EncryptedCredentialValues> {
   const { password, otpSecret } = values;
@@ -259,13 +269,7 @@ export async function encryptCredentialValues(values: CredentialValueSet): Promi
     return { passwordCiphertext: null, otpSecretCiphertext: null, scheme: schemeForNewWrites() };
   }
 
-  if (encryptionState.writesBlocked) {
-    try {
-      await assertCredentialEncryptionConfigured();
-    } catch {
-      throw new Error('Credential vault encryption is unavailable. Check the configured key and service connectivity, then try again.');
-    }
-  }
+  await ensureCredentialEncryptionAvailable();
   const scheme = schemeForNewWrites();
   if (scheme === CREDENTIAL_SCHEME_VAULT_TRANSIT) {
     const cfg = resolveTransitConfig();
