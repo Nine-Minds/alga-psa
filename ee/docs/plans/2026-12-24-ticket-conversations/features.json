@@ -516,7 +516,7 @@
     "id": "F058",
     "area": "Email receive",
     "description": "Pro: a reply lands in the conversation it answers when token and reference evidence agree",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -525,7 +525,7 @@
     "id": "F059",
     "area": "Email receive",
     "description": "Pro: an authenticated new colleague replying on the thread is accepted",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -534,7 +534,7 @@
     "id": "F060",
     "area": "Email receive",
     "description": "Pro: redelivery of one reply produces one message and one set of effects",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -543,7 +543,7 @@
     "id": "F061",
     "area": "Email receive",
     "description": "Pro: reply files import into the conversation and not into ticket documents",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -552,7 +552,7 @@
     "id": "F062",
     "area": "Email receive",
     "description": "Pro: bounces and automatic replies are recorded as automated and raise no attention",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -561,7 +561,7 @@
     "id": "F063",
     "area": "Email receive",
     "description": "Conflicting, unknown, expired or unauthenticated conversation replies are quarantined with no comment or ticket",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -615,7 +615,7 @@
     "id": "F069",
     "area": "Board policy",
     "description": "Pro: a board option, off by default, applies the existing reopen policy to email conversations",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -624,7 +624,7 @@
     "id": "F070",
     "area": "Board policy",
     "description": "Pro: a reply inside the cutoff reopens the ticket under the same rules as a customer reply",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -633,7 +633,7 @@
     "id": "F071",
     "area": "Board policy",
     "description": "Pro: a reply past the cutoff creates one linked follow-up ticket with an equivalent conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

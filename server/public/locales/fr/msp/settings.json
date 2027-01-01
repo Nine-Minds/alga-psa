@@ -751,6 +751,8 @@
           "portalSelectable": "Les utilisateurs du portail client peuvent sélectionner ce statut"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Appliquer la politique de réouverture aux conversations par e-mail",
+          "emailConversationsHelp": "S’applique uniquement si la réouverture des tickets fermés à la réception d’une réponse est activée.",
           "enabledLabel": "Rouvrir les tickets fermés lors des réponses entrantes",
           "enabledHelp": "S'applique aux réponses groupées correspondant à des tickets déjà fermés sur ce tableau.",
           "cutoffHoursLabel": "Délai de réouverture (heures)",
@@ -2585,20 +2587,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Créer un secret",
+      "createTitle": "Nouveau secret",
       "editTitle": "Modifier le secret",
       "deleteTitle": "Supprimer le secret",
       "fields": {
         "name": {
-          "label": "Nom *",
+          "label": "Nom",
           "placeholder": "MY_API_KEY",
           "help": "Utilisez uniquement des lettres majuscules, des chiffres et des tirets bas"
         },
         "value": {
-          "label": "Valeur *",
+          "label": "Valeur",
           "placeholder": "Saisir la valeur du secret",
           "editPlaceholder": "Saisir une nouvelle valeur pour mettre à jour",
-          "editHelp": "Laissez vide pour conserver la valeur actuelle"
+          "editHelp": "Laissez vide pour conserver la valeur actuelle",
+          "show": "Afficher la valeur",
+          "hide": "Masquer la valeur"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2619,6 @@
       },
       "actions": {
         "cancel": "Annuler",
-        "create": "Créer le secret",
-        "update": "Mettre à jour le secret",
         "delete": "Supprimer le secret",
         "deleting": "Suppression..."
       }
@@ -2631,10 +2633,9 @@
         "loadFailed": "Échec du chargement des secrets",
         "deleteFailed": "Échec de la suppression du secret",
         "saveFailed": "Échec de l'enregistrement du secret",
-        "nameRequired": "Le nom du secret est obligatoire",
-        "valueRequired": "La valeur du secret est obligatoire",
-        "noChanges": "Aucune modification à enregistrer",
-        "fixValidation": "Veuillez corriger les erreurs de validation"
+        "nameRequired": "Saisissez un nom pour le secret.",
+        "valueRequired": "Saisissez une valeur pour le secret.",
+        "noChanges": "Rien n’a changé. Saisissez une nouvelle valeur ou une nouvelle description, ou annulez."
       },
       "permissionDenied": "Vous n’avez pas l’autorisation d’afficher les secrets."
     }
@@ -2957,6 +2958,7 @@
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
         "opportunity": "opportunité liée",
+        "invoice_numbering": "qui a attribué le numéro de facture (un numéro encore en attente de Xero arrive comme un numéro de facture ordinaire, avec le numéro provisoire qu’il avait)",
         "additional_fields": "champs supplémentaires",
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
@@ -2971,6 +2973,7 @@
         "catalog_information": "informations de fabricant, de fournisseur, de code-barres et de licence",
         "record_links": "certains liens vers d’autres enregistrements",
         "unmatched_prices": "montants qui ne correspondent à rien dans leur modèle",
+        "signed_content": "le contenu signé intact des devis",
         "work_link": "lien vers l’interaction, la demande de rendez-vous ou l’étape d’opportunité correspondante",
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
@@ -4550,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Les périodes de facturation récurrente et leurs factures ne concordent pas. Corrigez-les dans l’espace de travail exporté, puis exportez à nouveau.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Une période de facturation récurrente a une forme que cette version ne peut pas lire. Mettez les deux installations à la même version, puis exportez à nouveau.",
         "TRANSFER_USAGE_QUANTITY": "Un enregistrement de consommation n’a pas de quantité valide. Corrigez-le dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_SNAPSHOT_INVALID": "Un enregistrement de devis signé ne correspond pas à ce qui a été signé. Téléversez l’export exactement tel qu’il a été produit. Si l’échec persiste, l’enregistrement est endommagé dans l’espace de travail exporté.",
         "TRANSFER_CREDIT_HISTORY": "Les crédits et les factures auxquelles ils ont été appliqués ne concordent pas. Corrigez l’historique des crédits dans l’espace de travail exporté, puis exportez à nouveau.",
         "TRANSFER_PRICING_MISSING": "Des prix de services d’un contrat manquent dans le paquet ou sont endommagés. Exportez à nouveau l’espace de travail.",
         "TRANSFER_OWNER_MISSING": "{{entity}} : certains enregistrements n’ont pas de client, or chacun en a besoin ici. Attribuez-les à un client dans l’espace de travail exporté, puis exportez à nouveau.",
@@ -6028,13 +6032,19 @@
       "empty": "Aucun client connecté.",
       "meta": "{{host}} · connecté le {{date}}",
       "disconnect": "Déconnecter",
+      "serverUrl": {
+        "label": "Adresse du serveur MCP",
+        "help": "Ajoutez cette adresse dans votre application d'IA pour la connecter.",
+        "copied": "Adresse copiée",
+        "copyFailed": "L'adresse n'a pas pu être copiée."
+      },
       "errors": {
         "load": "Échec du chargement des connexions.",
         "disconnect": "Échec de la déconnexion."
       },
       "dialog": {
         "title": "Déconnecter le client",
-        "message": "Déconnecter « {{name}} » ? Il perdra immédiatement l'accès et devra être autorisé de nouveau pour se reconnecter.",
+        "message": "Déconnecter « {{name}} » ? Son accès sera immédiatement révoqué et ses abonnements aux événements seront supprimés. Vous devrez autoriser à nouveau ce client pour le reconnecter.",
         "confirm": "Déconnecter",
         "cancel": "Annuler"
       }

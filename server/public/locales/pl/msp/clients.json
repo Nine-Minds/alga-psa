@@ -973,6 +973,28 @@
     "reviewing": "Sprawdzanie skutków…",
     "confirmSave": "Potwierdź i zapisz",
     "reviewChanges": "Przejrzyj zmiany",
+    "financialImpact": {
+      "unavailable": "Niedostępne",
+      "affected": "Pozycje objęte zmianą cyklu klienta",
+      "contractCadence": "Niezmienione pozycje w cyklu umowy",
+      "clientCadenceUnchanged": "Niezmienione pozycje w cyklu klienta",
+      "basis": "Każda opłata cykliczna jest naliczana raz na okres świadczenia usług. Szacunki nie obejmują podatków ani korekt faktury.",
+      "line": "Pozycja umowy",
+      "current": "Obecnie",
+      "proposed": "Propozycja",
+      "perPeriod": "{{amount}} za pełny okres",
+      "perMonth": "{{amount}} w przeliczeniu na miesiąc",
+      "unnamedLine": "Pozycja bez nazwy",
+      "block": "{{hours}} godz. na okres świadczenia usług",
+      "rollover_one": "Niewykorzystane godziny pozostają dostępne przez jeszcze {{count}} okres świadczenia usług. Częstotliwość tego okresu zmienia się z „{{from}}” na „{{to}}”.",
+      "rollover_few": "Niewykorzystane godziny pozostają dostępne przez jeszcze {{count}} okresy świadczenia usług. Częstotliwość tych okresów zmienia się z „{{from}}” na „{{to}}”.",
+      "rollover_many": "Niewykorzystane godziny pozostają dostępne przez jeszcze {{count}} okresów świadczenia usług. Częstotliwość tych okresów zmienia się z „{{from}}” na „{{to}}”.",
+      "rollover_other": "Niewykorzystane godziny pozostają dostępne przez jeszcze {{count}} okresu świadczenia usług. Częstotliwość tych okresów zmienia się z „{{from}}” na „{{to}}”.",
+      "decrease": "O {{amount}} mniej miesięcznie",
+      "increase": "O {{amount}} więcej miesięcznie",
+      "transition": "Część okresu (od {{start}} do {{end}}, bez daty końcowej) · {{amount}}",
+      "acknowledge": "Rozumiem, że zmiana cyklu może wpłynąć na opłaty cykliczne."
+      },
     "profileCycles": {
       "default": "Domyślny profil rozliczeniowy jest rozliczany we własnym cyklu ({{cycle}}). Ten harmonogram dotyczy profili rozliczeniowych bez własnego cyklu.",
       "separate": "Opłaty na fakturze profilu rozliczeniowego „{{name}}” są zgodne z cyklem tego profilu ({{cycle}}).",
@@ -1763,7 +1785,7 @@
       "transcriptPermissionDenied": "Microsoft odmówił dostępu do transkrypcji. Poproś administratora Teams o sprawdzenie uprawnień."
     },
     "quickAdd": {
-      "clientRequired": "Wybierz klienta dla tej interakcji",
+      "clientRequired": "Wybierz klienta.",
       "contactPlaceholder": "Wybierz kontakt",
       "selectClientFirst": "Najpierw wybierz klienta",
       "teams": {
@@ -1793,7 +1815,7 @@
         "checkingCapability": "Sprawdzanie dostępności spotkań Teams...",
         "createFailed": "Nie udało się utworzyć spotkania Teams",
         "createToggle": "Utwórz spotkanie Teams",
-        "endRequired": "Godzina zakończenia jest wymagana do utworzenia spotkania Teams",
+        "endRequired": "Podaj czas zakończenia. Spotkanie Teams go wymaga.",
         "invitesDisabled": "Zaproszenia e-mail są wyłączone w ustawieniach integracji Teams — Microsoft nie powiadomi uczestników.",
         "invitesSummary": "Microsoft wyśle zaproszenia kalendarza pocztą e-mail do: {{recipients}}.",
         "invitesSummaryYou": "Ciebie (twórcy)",
@@ -1804,7 +1826,7 @@
           "not_configured": "Integracja Teams nie została skonfigurowana."
         },
         "scheduleSummary": "Wpis harmonogramu zostanie dodany do Twojego kalendarza AlgaPSA.",
-        "startRequired": "Godzina rozpoczęcia jest wymagana do utworzenia spotkania Teams",
+        "startRequired": "Podaj czas rozpoczęcia. Spotkanie Teams go wymaga.",
         "unavailable": "Tworzenie spotkań Teams nie jest dostępne dla tego tenanta."
       },
       "loadFailed": "Nie udało się wczytać opcji interakcji. Spróbuj ponownie.",
@@ -1821,24 +1843,16 @@
         "placeholder": "Wybierz użytkownika"
       },
       "endBeforeStart": "Czas zakończenia nie może być wcześniejszy niż czas rozpoczęcia.",
-      "endBeforeStartShort": "Czas zakończenia nie może być wcześniejszy niż czas rozpoczęcia",
       "rangeTooLong": "Interakcje nie mogą trwać dłużej niż 24 godziny.",
       "reflectionLabel": "Szybkie dodawanie interakcji",
-      "validationIntro": "Popraw następujące błędy:",
-      "typeRequired": "Proszę wybrać typ interakcji",
-      "titleRequired": "Tytuł jest wymagany",
+      "typeRequired": "Wybierz typ interakcji.",
+      "titleRequired": "Wpisz tytuł.",
       "loadingEditor": "Ładowanie edytora...",
       "dialog": {
-        "createTitle": "Dodaj nową interakcję",
+        "createTitle": "Nowa interakcja",
         "editTitle": "Edytuj interakcję"
       },
       "actions": {
-        "cancel": "Anuluj",
-        "cancelHelper": "Anuluj tworzenie lub edycję tej interakcji",
-        "save": "Zapisz interakcję",
-        "saveHelper": "Utwórz tę nową interakcję",
-        "update": "Zaktualizuj interakcję",
-        "updateHelper": "Zapisz zmiany w tej interakcji",
         "close": "Zamknij okno dialogowe",
         "closeHelper": "Zamknij okno dialogowe interakcji"
       },
@@ -1850,9 +1864,9 @@
         },
         "title": {
           "label": "Tytuł interakcji",
-          "helper": "Wprowadź tytuł opisujący tę interakcję",
-          "placeholder": "Tytuł"
+          "helper": "Wprowadź tytuł opisujący tę interakcję"
         },
+        "titleShort": "Tytuł",
         "notes": {
           "label": "Notatki dotyczące interakcji",
           "helper": "Dodaj szczegółowe notatki dotyczące tej interakcji"

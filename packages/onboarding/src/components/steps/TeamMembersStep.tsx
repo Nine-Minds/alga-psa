@@ -277,8 +277,8 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('teamMembersStep.header.title', {
             defaultValue: 'Invite team members'
@@ -305,7 +305,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.createdTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.created.users', {
                 defaultValue: 'Created users: {{users}}',
                 users: data.createdTeamMemberEmails.join(', ')
@@ -329,7 +329,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.invitedTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.invited.users', {
                 defaultValue: 'Invited: {{users}}. They\'ll receive an email with a link to set their own password.',
                 users: data.invitedTeamMemberEmails.join(', ')
@@ -362,7 +362,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               }
             </div>
             {licenseInfo.message && (
-              <div className="text-xs mt-1">
+              <div className="text-xs mt-fact">
                 {licenseInfo.message}
               </div>
             )}
@@ -380,11 +380,11 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
         const isFormFilled = member.firstName && member.lastName && member.email;
 
         return (
-        <div key={index} className={`p-4 border rounded-lg space-y-4 ${
+        <div key={index} className={`p-tile border rounded-lg space-y-field ${
           isAlreadyHandled ? 'bg-gray-50 border-gray-300' : hasError ? 'border-red-300' : ''
         }`}>
           <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <h3 className="font-medium">
                 {t('teamMembersStep.member.title', {
                   defaultValue: 'Team member {{index}}',
@@ -406,7 +406,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               {!isAlreadyHandled && isFormFilled && (
                 <Button
                   id={`save-member-${index}`}
@@ -440,8 +440,8 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid gap-field md:grid-cols-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.firstName.label', {
                   defaultValue: 'First name'
@@ -457,7 +457,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.lastName.label', {
                   defaultValue: 'Last name'
@@ -474,8 +474,8 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid gap-field md:grid-cols-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.email.label', {
                   defaultValue: 'Email'
@@ -493,7 +493,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.role.label', {
                   defaultValue: 'Role'
@@ -509,7 +509,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
           </div>
 
           {!isAlreadyHandled && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.setupMethod.label', {
                   defaultValue: 'How should they get access?'
@@ -557,7 +557,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
           )}
 
           {!isAlreadyHandled && inviteMode === 'password' && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.password.label', {
                   defaultValue: 'Temporary password'
@@ -629,7 +629,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'Unsaved team member'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.unsaved.description', {
                 defaultValue: 'Please save the current team member before adding a new one.'
               })}
@@ -646,7 +646,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'User limit reached'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.limitReached.description', {
                 defaultValue: 'You\'ve reached the maximum number of users for your current plan. Contact support to increase your limit.'
               })}

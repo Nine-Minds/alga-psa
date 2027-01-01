@@ -47,6 +47,8 @@ interface BillingConfigFormProps {
     /** Contact groups that list can be filled from. */
     copyGroups?: InvoiceCopyGroup[];
     onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
+    /** Without billing:update the billing fields are shown but not editable. Currency and tax region stay editable. */
+    readOnly?: boolean;
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
@@ -61,6 +63,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     copyRecipients,
     copyGroups,
     onCopyRecipientsChange,
+    readOnly = false,
 }) => {
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -140,7 +143,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     const templateOptions = templates.map(template => ({
         value: template.template_id,
         label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
                 {template.isStandard ? (
                     <div className="flex items-center gap-1">
                         <FileText className="w-4 h-4" /> 
@@ -193,14 +196,14 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
         || Boolean(copyRecipients?.hasOtherMainRecipient);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="col-span-2">
-                <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+            <div className="md:col-span-2">
+                <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing contact information' })}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <label className="block text-sm font-medium mb-1 text-[rgb(var(--color-text-700))]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+                    <div className="space-y-label">
+                        <label className="block text-sm font-medium mb-label text-[rgb(var(--color-text-700))]">
                             {t('billingConfigForm.billingContact', { defaultValue: 'Billing contact' })}
                         </label>
                         <ContactPicker
@@ -217,6 +220,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             clientId={clientId}
                             // Removed filterState, onFilterStateChange, and fitContent pp ps
                             onAddNew={() => setIsQuickAddContactOpen(true)}
+                            disabled={readOnly}
                         />
                         <QuickAddContact
                             isOpen={isQuickAddContactOpen}
@@ -238,9 +242,10 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             selectedClientId={clientId}
                         />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-field">
                         <Input
                             id="client-billing-email-input"
+                            disabled={readOnly}
                             label={t('billingConfigForm.alternativeBillingEmail', { defaultValue: 'Alternative billing email' })}
                             type="email"
                             value={billingConfig.billing_email || ''}
@@ -257,7 +262,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     </div>
                 </div>
                 {copyRecipients && onCopyRecipientsChange && (
-                    <div className="mt-4">
+                    <div className="mt-block">
                         <InvoiceCopyRecipientsField
                             id="client-invoice-copies"
                             clientId={clientId}
@@ -266,66 +271,76 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             groups={copyGroups}
                             noMainRecipient={!hasMainRecipient}
                             onChange={onCopyRecipientsChange}
+                            disabled={readOnly}
                         />
                     </div>
                 )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
                 <CustomSelect
                     id="client-invoice-template-select"
                     label={t('billingConfigForm.invoiceTemplate', { defaultValue: 'Invoice template' })}
+                    containerClassName="mb-0"
                     value={billingConfig.invoice_template_id || (defaultTemplate?.template_id || '')}
                     placeholder={!billingConfig.invoice_template_id && defaultTemplate 
                         ? t('billingConfigForm.usingDefaultTemplate', { defaultValue: 'Using default template: {{name}}', name: defaultTemplate.name })
                         : t('billingConfigForm.invoiceTemplateHelp', { defaultValue: 'Select a template or use default' })}
                     onValueChange={handleSelectChange('invoice_template_id')}
                     options={templateOptions}
-                    disabled={isLoadingTemplates} // Use renamed state
+                    disabled={isLoadingTemplates || readOnly}
                 />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
                 <CurrencyPicker
                     label={t('billingConfigForm.defaultCurrency', { defaultValue: 'Default currency' })}
+                    containerClassName="mb-0"
                     value={billingConfig.default_currency_code || 'USD'}
                     onValueChange={handleSelectChange('default_currency_code')}
                 />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
                 <CustomSelect
                     id="client-payment-terms-select"
                     label={t('billingConfigForm.paymentTermsLabel', { defaultValue: 'Payment terms' })}
+                    containerClassName="mb-0"
                     value={billingConfig.payment_terms}
                     onValueChange={handleSelectChange('payment_terms')}
+                    disabled={readOnly}
                     options={termsOptions}
                 />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
                 <CustomSelect
                     label={t('billingConfigForm.preferredPaymentMethod', { defaultValue: 'Preferred payment method' })}
+                    containerClassName="mb-0"
                     value={billingConfig.preferred_payment_method}
                     onValueChange={handleSelectChange('preferred_payment_method')}
+                    disabled={readOnly}
                     options={methodOptions}
                 />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
                 <CustomSelect
                     label={t('billingConfigForm.invoiceDeliveryMethod', { defaultValue: 'Invoice delivery method' })}
+                    containerClassName="mb-0"
                     value={billingConfig.invoice_delivery_method}
                     onValueChange={handleSelectChange('invoice_delivery_method')}
+                    disabled={readOnly}
                     options={deliveryMethodOptions}
                 />
             </div>
 
            {/* Added Tax Region Dropdown */}
-           <div className="space-y-2">
+           <div className="space-y-help">
                <CustomSelect
                    id="client-tax-region-select"
                    label={t('billingConfigForm.defaultTaxRegion', { defaultValue: 'Default tax region' })}
+                   containerClassName="mb-0"
                    value={billingConfig.region_code || ''}
                    placeholder={isLoadingTaxRegions ? t('billingConfigForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('billingConfigForm.selectTaxRegion', { defaultValue: 'Select tax region (optional)' })}
                    onValueChange={handleSelectChange('region_code')}
@@ -333,7 +348,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                    disabled={isLoadingTaxRegions}
                    allowClear={true} // Allow clearing the selection
                />
-               {errorTaxRegions && <p className="text-red-500 text-sm mt-1">{errorTaxRegions}</p>}
+               {errorTaxRegions && <p className="text-red-500 text-sm mt-help">{errorTaxRegions}</p>}
            </div>
         </div>
     );

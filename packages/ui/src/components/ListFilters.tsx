@@ -254,12 +254,12 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
             ))}
           </div>
         )}
-        {/* The placeholder of a field with a time is the shape of a date, so its name stands above it. */}
+        {/* With a time the name stands above the field, which then shows the shape of a date. */}
         {time && <Label htmlFor={`${id}-from`}>{fromLabel}</Label>}
         <Picker
           id={`${id}-from`}
           label={fromLabel}
-          placeholder={fromLabel}
+          placeholder={time ? undefined : fromLabel}
           clearable
           value={toDate(value.from)}
           maxDate={toDate(value.to)}
@@ -269,7 +269,7 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
         <Picker
           id={`${id}-to`}
           label={toLabel}
-          placeholder={toLabel}
+          placeholder={time ? undefined : toLabel}
           clearable
           value={toDate(value.to)}
           minDate={toDate(value.from)}
@@ -447,7 +447,7 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
                 id={`${id}-${option.value}`}
                 role="menuitemcheckbox"
                 aria-checked={checked}
-                className="justify-between gap-4"
+                className="justify-between gap-block"
                 // The menu stays open, so that several can be chosen in one go.
                 onSelect={(event) => {
                   event.preventDefault();

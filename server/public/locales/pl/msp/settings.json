@@ -757,6 +757,8 @@
           "portalSelectable": "Użytkownicy portalu klienta mogą wybrać ten status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Stosuj zasady ponownego otwierania do rozmów e-mail",
+          "emailConversationsHelp": "Działa tylko wtedy, gdy włączono ponowne otwieranie zamkniętych zgłoszeń po otrzymaniu odpowiedzi.",
           "enabledLabel": "Otwórz ponownie zamknięte zgłoszenia przy przychodzących odpowiedziach",
           "enabledHelp": "Dotyczy odpowiedzi w wątkach dopasowanych do już zamkniętych zgłoszeń na tej tablicy.",
           "cutoffHoursLabel": "Próg ponownego otwarcia (godziny)",
@@ -2591,20 +2593,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Utwórz sekret",
+      "createTitle": "Nowy sekret",
       "editTitle": "Edytuj sekret",
       "deleteTitle": "Usuń sekret",
       "fields": {
         "name": {
-          "label": "Nazwa *",
+          "label": "Nazwa",
           "placeholder": "MY_API_KEY",
           "help": "Używaj tylko wielkich liter, cyfr i znaków podkreślenia"
         },
         "value": {
-          "label": "Wartość *",
+          "label": "Wartość",
           "placeholder": "Wprowadź wartość sekretu",
           "editPlaceholder": "Wprowadź nową wartość, aby zaktualizować",
-          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość"
+          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość",
+          "show": "Pokaż wartość",
+          "hide": "Ukryj wartość"
         },
         "description": {
           "label": "Opis",
@@ -2621,8 +2625,6 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz sekret",
-        "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
         "deleting": "Usuwanie..."
       }
@@ -2637,10 +2639,9 @@
         "loadFailed": "Nie udało się załadować sekretów",
         "deleteFailed": "Nie udało się usunąć sekretu",
         "saveFailed": "Nie udało się zapisać sekretu",
-        "nameRequired": "Nazwa sekretu jest wymagana",
-        "valueRequired": "Wartość sekretu jest wymagana",
-        "noChanges": "Brak zmian do zapisania",
-        "fixValidation": "Popraw błędy walidacji"
+        "nameRequired": "Wpisz nazwę sekretu.",
+        "valueRequired": "Wpisz wartość sekretu.",
+        "noChanges": "Nic się nie zmieniło. Wpisz nową wartość lub opis albo anuluj."
       },
       "permissionDenied": "Nie masz uprawnień do wyświetlania sekretów."
     }
@@ -2963,6 +2964,7 @@
         "settings": "ustawienia wyświetlania i wartości domyślne",
         "conditions": "warunki",
         "opportunity": "powiązana szansa sprzedaży",
+        "invoice_numbering": "kto nadał numer faktury (numer wciąż oczekujący na Xero trafia jako zwykły numer faktury, z numerem tymczasowym, który miał)",
         "additional_fields": "dodatkowe pola",
         "billing_layout": "wybrany układ",
         "contract_template": "źródłowy szablon umowy",
@@ -2977,6 +2979,7 @@
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
         "unmatched_prices": "kwoty, które nie odpowiadają niczemu w swoim szablonie",
+        "signed_content": "nienaruszona treść podpisanych ofert",
         "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
         "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
         "asset_holder": "kto je ma",
@@ -4564,6 +4567,7 @@
         "TRANSFER_PERIOD_INVOICE": "Cykliczne okresy rozliczeniowe i powiązane z nimi faktury nie są zgodne. Popraw je w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Cykliczny okres rozliczeniowy ma postać, której ta wersja nie odczytuje. Zaktualizuj obie instalacje do tej samej wersji, a potem wyeksportuj ponownie.",
         "TRANSFER_USAGE_QUANTITY": "Rekord zużycia nie ma prawidłowej ilości. Popraw go w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_SNAPSHOT_INVALID": "Zapis podpisanej oferty nie zgadza się z tym, co podpisano. Prześlij eksport dokładnie w takiej postaci, w jakiej powstał. Jeśli błąd nadal występuje, zapis jest uszkodzony w eksportowanej przestrzeni roboczej.",
         "TRANSFER_CREDIT_HISTORY": "Środki kredytowe i faktury, do których je zastosowano, nie zgadzają się. Popraw historię środków kredytowych w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
         "TRANSFER_PRICING_MISSING": "W pakiecie brakuje cen usług z umowy albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: niektóre rekordy nie mają klienta, a tutaj każdy musi go mieć. Przypisz je do klienta w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
@@ -6058,13 +6062,19 @@
       "empty": "Brak połączonych klientów.",
       "meta": "{{host}} · połączono {{date}}",
       "disconnect": "Odłącz",
+      "serverUrl": {
+        "label": "Adres serwera MCP",
+        "help": "Dodaj ten adres w swojej aplikacji AI, aby ją połączyć.",
+        "copied": "Adres skopiowany",
+        "copyFailed": "Nie można skopiować adresu."
+      },
       "errors": {
         "load": "Nie udało się załadować połączeń.",
         "disconnect": "Nie udało się rozłączyć."
       },
       "dialog": {
         "title": "Odłącz klienta",
-        "message": "Czy chcesz odłączyć klienta „{{name}}”? Natychmiast utraci dostęp i przed ponownym połączeniem będzie wymagać ponownej autoryzacji.",
+        "message": "Odłączyć klienta „{{name}}”? Natychmiast straci dostęp, a jego subskrypcje zdarzeń zostaną usunięte. Ponowne połączenie wymaga ponownej autoryzacji.",
         "confirm": "Odłącz",
         "cancel": "Anuluj"
       }

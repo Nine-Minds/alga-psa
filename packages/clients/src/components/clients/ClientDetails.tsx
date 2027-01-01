@@ -1253,11 +1253,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   };
 
-  const handleBillingConfigSave = useCallback(async (updatedBillingConfig: Partial<IClient>) => {
+  const handleBillingConfigSave = useCallback(async (
+    updatedBillingConfig: Partial<IClient>,
+    options?: Parameters<typeof updateClient>[2],
+  ) => {
     try {
-      const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
+      const updatedClient = await updateClient(client.client_id, updatedBillingConfig, options);
       if (isClientActionError(updatedClient)) {
-        throw new Error(getErrorMessage(updatedClient));
+        throw updatedClient;
       }
 
       setEditedClient(prevClient => {
@@ -1754,7 +1757,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'service-summary',
       label: t('clientDetails.serviceSummary', { defaultValue: 'Service summary' }),
       content: (
-        <div className="bg-white p-card rounded-lg shadow-sm">
+        <div>
           {renderClientServiceSummary({ clientId: client.client_id, clientName: client.client_name })}
         </div>
       ),
@@ -1770,7 +1773,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'opportunities',
       label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           {renderClientOpportunities({ clientId: client.client_id, clientName: client.client_name, clientLifecycleStatus: client.lifecycle_status ?? null })}
         </div>
       ),
@@ -1784,7 +1787,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing',
       label: t('clientDetails.billing', { defaultValue: 'Billing' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <RequestOnMount onMount={requestContacts} />
           {contactsLoaded ? (
             <BillingConfiguration
@@ -1834,7 +1837,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'contact-groups',
       label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientContactGroupsTab
             clientId={client.client_id}
             revision={contactGroupsRevision}
@@ -1848,7 +1851,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.documents', { defaultValue: 'Documents' }),
       content: (
         shouldRenderPsaOnlyClientSurfaces ? (
-          <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+          <div>
             <RequestOnMount onMount={requestDocuments} />
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
@@ -1878,7 +1881,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tax-settings',
       label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
             <TaxSettingsForm clientId={client.client_id} />
           </Suspense>
@@ -1889,7 +1892,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'additional-info',
       label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
-        <div className="space-y-block bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div className="space-y-block">
           <div className="grid grid-cols-2 gap-field">
             <FieldContainer
               label={t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
@@ -2019,7 +2022,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'notes',
       label: t('clientDetails.notes', { defaultValue: 'Notes' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientNotesPanel
             clientId={editedClient.client_id}
             legacyNotes={editedClient.notes}
@@ -2031,7 +2034,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'interactions',
       label: t('clientDetails.interactions', { defaultValue: 'Interactions' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <InteractionsFeed
             entityId={client.client_id}
             entityType="client"
@@ -2050,7 +2053,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu',
       label: t('clientDetails.huduTab', { defaultValue: 'Hudu' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <HuduClientTab clientId={client.client_id} />
         </div>
       )
@@ -2059,7 +2062,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'credentials',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientCredentialsTab clientId={client.client_id} />
         </div>
       )
@@ -2067,7 +2070,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu-passwords',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <HuduClientPasswordsTab clientId={client.client_id} />
         </div>
       )
@@ -2232,7 +2235,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             secondary={secondary}
             primary={canUpdateClient ? (
               <Button id={`${id}-edit-details-button`} type="button" onClick={handleOpenDetails}>
-                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
                 {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
               </Button>
             ) : null}
@@ -2250,9 +2253,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     const body = (
     <>
       {commandCenterMode ? renderRecordHeading() : (
-      <div className="mb-4 pt-1 flex flex-col gap-2.5">
+      <div className="mb-block flex flex-col gap-head">
         {isInDrawer && (
-          <div className="mr-8 flex justify-end" data-print-hide>
+          <div className="flex justify-end" data-print-hide>
             <Button
               id={`${id}-open-in-new-tab-button`}
               onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
@@ -2266,9 +2269,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-block gap-y-head">
           {/* Logo Display and Edit Container */}
-          <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+          <div className="flex items-center gap-toolbar min-w-[min(100%,18rem)] flex-1">
             {!quickView && (
               <div className="shrink-0" data-print-hide>
                 <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
@@ -2283,7 +2286,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               className="h-control w-px shrink-0 bg-[rgb(var(--color-border-200))]"
             />
 
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0">
               <h2 title={editedClient.client_name} tabIndex={quickView ? 0 : undefined} autoFocus={quickView} className="text-2xl font-semibold truncate min-w-0">
                 {editedClient.client_name}
               </h2>
@@ -2304,9 +2307,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-1 max-w-full" data-print-hide>
+          <div className="flex flex-col items-start gap-fact max-w-full" data-print-hide>
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-toolbar"
               data-client-header-actions
             >
               {showEntraSyncAction && (
@@ -2531,7 +2534,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onConfirm={() => handleDeactivateClient(true)}
           title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.deactivatePrompt', {
                   defaultValue: 'This client has {{count}} active contact(s). Would you like to deactivate them as well?',
@@ -2539,11 +2542,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 })}
               </p>
               {activeContactsToDeactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}
@@ -2575,7 +2578,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onConfirm={() => handleReactivateClient(true)}
           title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.reactivatePrompt', {
                   defaultValue: 'This client has {{count}} inactive contact(s). Would you like to reactivate them as well?',
@@ -2583,11 +2586,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 })}
               </p>
               {inactiveContactsToReactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}

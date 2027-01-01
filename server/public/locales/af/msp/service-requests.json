@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "U kan nie diensversoeke indien nie",
       "description": "Om ’n versoek namens ’n kliënt se kontakpersoon in te dien, moet u toestemming hê om ondersteuningskaartjies te skep en kliënte en kontakpersone te bekyk. Vra ’n administrateur om toegang te verleen."
-    }
+    },
+    "failedTitle": "Versoek gestoor, maar verwerking het misluk",
+    "failedBody": "Die versoek is gestoor, maar die verwerking het misluk. Sien die versoek se indieningsbesonderhede vir die rede.",
+    "pendingTitle": "Versoek gestoor",
+    "pendingBody": "Die versoek is gestoor en word steeds verwerk."
   }
 }

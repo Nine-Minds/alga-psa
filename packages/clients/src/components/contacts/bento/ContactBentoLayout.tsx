@@ -55,6 +55,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 type PortalPermissions = {
   canInvite: boolean;
@@ -289,16 +290,18 @@ export function ContactBentoLayout({
     setPortalSummary(initialPortalSummary);
   }, [initialPortalSummary]);
 
-  const handleInvitationChanged = async () => {
-    onChangesSaved?.();
-    // Full server-rendered contact pages cannot supply a refresh callback.
-    // Refresh our own tile and hero as well as notifying the quick-view opener.
+  const refreshPortalSummary = async () => {
     try {
       const summary = await getContactPortalSummary(contact.contact_name_id);
       if (!isReturnedActionError(summary)) setPortalSummary(summary);
     } catch (error) {
       console.error('Failed to refresh contact portal summary:', error);
     }
+  };
+
+  const handleInvitationChanged = async () => {
+    onChangesSaved?.();
+    await refreshPortalSummary();
   };
 
   // The interactions tile owns its refresh after edits. Full-page callers can
@@ -460,6 +463,9 @@ export function ContactBentoLayout({
           closeDrawer();
           onChangesSaved?.();
           void onContactUpdated?.();
+          if (updated.email?.trim().toLowerCase() !== contact.email?.trim().toLowerCase()) {
+            void refreshPortalSummary();
+          }
         }}
         onCancel={closeDrawer}
       />,
@@ -504,11 +510,11 @@ export function ContactBentoLayout({
   // the same affordance as the hero's Edit / add-reach buttons.
   usePageCreateShortcut(openEditDrawer, { enabled: canUpdateContact });
 
+  const Heading = quickView ? DrawerHeader : RecordHeading;
   const top = (
-    // The drawer's close button stands over the right end of the first row.
-    <div className={quickView ? 'pr-8' : undefined}>
-      <RecordHeading
-        back={quickView ? null : <BackNav href="/msp/contacts" backTo="contacts" />}
+    <div>
+      <Heading
+        {...(quickView ? {} : { back: <BackNav href="/msp/contacts" backTo="contacts" /> })}
         media={(
           <ContactAvatarUpload
             contactId={contact.contact_name_id}
@@ -543,7 +549,7 @@ export function ContactBentoLayout({
             }] : []}
             primary={canUpdateContact ? (
               <Button id={`${id}-edit-contact`} type="button" onClick={openEditDrawer}>
-                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
                 {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
               </Button>
             ) : null}
@@ -761,7 +767,7 @@ export function ContactBentoLayout({
 
   if (quickView) {
     return (
-      <div id={id} className="p-card">
+      <div id={id}>
         {top}
         <div className="flex flex-col gap-block">
           {reachTile}

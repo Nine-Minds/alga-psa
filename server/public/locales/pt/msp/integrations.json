@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorado",
           "mapped": "Mapeado",
+          "connectionLost": "A ligação foi perdida ou excedeu o tempo limite antes de esta linha ser confirmada. Aguarde um minuto e guarde novamente. As linhas já guardadas aparecerão como mapeadas.",
           "noResult": "Nenhum resultado foi devolvido para esta linha.",
           "pending": "Pendente",
           "saved": "Guardado",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} identidades aguardam uma decisão.",
           "reviewQueueAtLeast": "Pelo menos {{count}} identidades aguardam uma decisão.",
           "reviewQueueDetail": "Dois ou mais contatos compartilham o mesmo email da Microsoft. Nenhum deles será alterado até você escolher.",
+          "reviewQueueDetailConflict": "O e-mail deles já pertence a um contato de outro cliente, por isso foram ignorados e nada foi associado ou criado. Revise cada um e depois dispense-o.",
+          "reviewQueueDetailMixed": "Algumas compartilham o mesmo email da Microsoft com vários contatos. Outras usam um email que já pertence a um contato de outro cliente. Nenhuma delas será alterada até você escolher.",
           "reviewQueueOne": "{{count}} identidade aguarda uma decisão.",
           "scheduleNotApplied": "A sincronização automática está ativada, mas o agendamento ainda não foi aplicado.",
           "scheduleNotAppliedDetail": "Até lá, nada será executado automaticamente. Salve o agendamento novamente para tentar de novo.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "O e-mail já pertence a um contato de outro cliente (ou sem cliente), então a sincronização não o vinculará. Estes vão para a fila de revisão.",
+            "label": "E-mail pertence a outro cliente"
+          },
+          "dismissed": {
+            "description": "O e-mail pertence a um contato de outro cliente e o item de revisão já foi dispensado. A sincronização os ignora e não coloca nada na fila.",
+            "label": "Dispensados antes"
+          },
           "create": {
             "description": "Nenhum contato deste cliente tem o mesmo email, então um novo contato seria criado.",
             "label": "Novos contatos"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} licenças cogerenciadas legadas sem vínculo marcadas para revisão manual (mantidas inalteradas)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail em outro cliente",
           "joins": {
             "label": "Entradas e retornos",
             "description": "Novos contatos criados, contatos existentes vinculados ou contatos inativos reativados neste cliente.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Sem alterações",
             "description": "Já vinculados a este cliente sem alterações sincronizadas."
+          },
+          "dismissed": {
+            "label": "Dispensados antes",
+            "description": "O e-mail pertence a um contato de outro cliente e um operador já dispensou o item de revisão. A sincronização os ignora e não coloca nada na fila."
           },
           "ambiguous": {
             "label": "Precisa de decisão",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Carregando fila…",
         "noEmailIdentity": "Sem identidade de e-mail",
+        "owner": {
+          "additionalNote": "O endereço é um e-mail adicional desse contato.",
+          "at": "Pertence a {{name}} em {{client}}",
+          "hidden": "Pertence a um contato de outro cliente que você não pode visualizar.",
+          "inactiveNote": "Esse contato está inativo.",
+          "noClient": "Pertence a {{name}} (sem cliente)"
+        },
         "queuedAt": "{{identity}} · {{time}} na fila",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail pertence a outro cliente",
+          "multipleEmailMatches": "Vários contatos correspondem"
+        },
         "scopedToMappedClient": "As opções de contato existentes estão limitadas a este cliente mapeado.",
         "success": {
           "dismissed": "{{identity}} dispensado. Não volta na próxima sincronização.",
@@ -1187,10 +1214,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflitos de titularidade ({{count}})",
           "access": "Acesso pendente ({{count}})",
+          "emailOwned": "E-mail em outro cliente ({{count}})",
           "incomplete": "Reconciliações incompletas ({{count}})",
           "matches": "Correspondências de contato ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "A sincronização ignorou estes utilizadores porque o e-mail já pertence a um contato de outro cliente ou sem cliente. Nada foi criado nem associado. Dispense cada item depois de o tratar; um item dispensado não volta.",
+            "title": "E-mail de outro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflitos de titularidade ({{count}})",
             "description": "Estes usuários corresponderam a mais de uma regra de cliente. A titularidade existente permanece inalterada até que as regras ou grupos sejam atualizados."
@@ -1647,6 +1679,8 @@
             "match": "correspondência"
           },
           "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado, {{skipped}} ignorado",
+          "summaryConflict": "Ignorados, o e-mail pertence a outro cliente: {{count}}",
+          "summaryDismissed": "Ignorados, já descartados na fila de revisão: {{count}}",
           "summaryFailed": "Contatos com falha: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
@@ -2477,13 +2511,16 @@
         "callbackUri": "URI de retorno da caixa de correio",
         "complete": {
           "consentDone": "Aprovado pelo seu administrador do Microsoft 365. Agora você pode conectar uma caixa de correio.",
+          "consentDoneCalendar": "Aprovado pelo administrador do Microsoft 365. Agora você pode conectar uma caixa de correio ou um calendário.",
           "consentPending": "Um administrador do Microsoft 365 da sua organização precisa aprovar o acesso antes que as caixas de correio possam ser conectadas.",
+          "consentPendingCalendar": "Um administrador do Microsoft 365 da sua organização deve aprovar o acesso antes que as caixas de correio e os calendários possam ser conectados.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "A Microsoft está pronta",
           "waiting": "Aguardando a aprovação do administrador"
         },
         "consent": {
           "confirmedDescription": "O aplicativo da Microsoft está pronto para autorizar a caixa de correio.",
+          "confirmedDescriptionCalendar": "O aplicativo da Microsoft está pronto para a autorização de caixas de correio e calendários.",
           "confirmedTitle": "Consentimento do administrador confirmado",
           "approvalLink": "Link de aprovação",
           "url": "URL de consentimento do administrador",
@@ -2491,6 +2528,7 @@
         },
         "copied": "{{label}} copiado",
         "description": "Escolha como o AlgaPSA se conecta à Microsoft. Você conectará as caixas de correio separadamente.",
+        "descriptionCalendar": "Escolha como o AlgaPSA se conecta ao Microsoft. Você conectará as caixas de correio e os calendários separadamente.",
         "errors": {
           "automated": "Não foi possível iniciar a criação automática do aplicativo da Microsoft.",
           "generic": "A configuração do email da Microsoft não foi concluída.",
@@ -2551,6 +2589,11 @@
           "description": "Conecte o Microsoft 365 com o aplicativo fornecido pelo AlgaPSA. Não é necessário registrar um aplicativo no Entra.",
           "readyDescription": "O aplicativo da Microsoft foi aprovado e está pronto para o login da caixa de correio.",
           "connectAction": "Conectar uma caixa de correio →",
+          "suppliedTitle": "A Microsoft está pronta para conectar",
+          "suppliedReadyDescriptionCalendar": "O aplicativo da Microsoft fornecido pela AlgaPSA foi aprovado. Você pode conectar caixas de correio e calendários do Outlook com ele.",
+          "connectCalendarAction": "Conectar um calendário →",
+          "approveCalendarAction": "Aprovar acesso ao calendário",
+          "approveCalendarHint": "Use \"Aprovar acesso ao calendário\" se o administrador da Microsoft aprovou este aplicativo antes de o calendário ser incluído.",
           "unavailableTitle": "As credenciais da Microsoft gerenciadas pela plataforma não estão disponíveis",
           "unavailableDescription": "Esta implantação requer um aplicativo mantido pela sua organização. Use a configuração avançada abaixo para adicionar um."
         },
@@ -3368,7 +3411,8 @@
           "organizations": "Organizações {{count}}",
           "devices": "Dispositivos {{count}}",
           "activeAlerts": "Alertas ativos {{count}}",
-          "lastSynced": "Última sincronização: {{time}}"
+          "lastSynced": "Última sincronização: {{time}}",
+          "webhookSetupRequired": "A configuração do webhook está incompleta, por isso as atualizações em tempo real do NinjaOne não estão sendo recebidas. Reconecte para corrigir. Suas credenciais de API salvas e os mapeamentos de organizações são mantidos."
         },
         "setup": {
           "title": "Instruções de configuração",
@@ -3412,7 +3456,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conecte-se ao NinjaOne"
+          "connect": "Conecte-se ao NinjaOne",
+          "reconnect": "Reconectar"
         },
         "disconnectModal": {
           "title": "Desconecte NinjaOne",
@@ -3436,7 +3481,10 @@
           "disconnect": "Falha ao desconectar NinjaOne.",
           "disconnectUnexpected": "Ocorreu um erro inesperado ao desconectar.",
           "orgSyncFailed": "Falha na sincronização da organização.",
-          "deviceSyncFailed": "Falha na sincronização do dispositivo."
+          "deviceSyncFailed": "Falha na sincronização do dispositivo.",
+          "reconnectUnknownRegion": "A URL da instância NinjaOne salva não corresponde a nenhuma região conhecida, por isso não é possível iniciar a reconexão. Desconecte e conecte novamente.",
+          "webhookNotSystemAdministrator": "O NinjaOne está conectado, mas a configuração do webhook falhou porque apenas um administrador de sistema do NinjaOne pode configurar webhooks. Um administrador de sistema do NinjaOne precisa reconectar.",
+          "webhookRegistration": "O NinjaOne está conectado, mas a configuração do webhook falhou. Reconecte para tentar novamente."
         },
         "compliance": {
           "actions": {
@@ -5472,6 +5520,14 @@
           "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
         "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura.",
+        "invoiceNumbering": {
+          "label": "Deixar o Xero atribuir os números das faturas",
+          "hint": "As novas faturas recebem o próximo número desta organização do Xero. Até ser exportada, a fatura mostra um número provisório e não pode ser enviada ao cliente. As faturas que já estão no Xero mantêm os seus números.",
+          "prefixHint": "Os números provisórios vêm de configurações de faturamento → Numeração. Use um prefixo que o Xero nunca use, para que um número provisório não entre em conflito com um número atribuído pelo Xero.",
+          "enabledMessage": "As faturas finalizadas a partir de agora receberão o número do Xero.",
+          "disabledMessage": "As faturas finalizadas a partir de agora manterão o número atribuído pelo Alga.",
+          "error": "Não foi possível atualizar o modo de numeração das faturas."
+        },
         "ownApp": {
           "description": "O AlgaPSA se conecta por meio de um aplicativo Xero que pertence à sua empresa. Configure-o uma vez e clique em “Conecte o Xero”.",
           "stepsTitle": "Configure seu aplicativo Xero",

@@ -30,7 +30,7 @@ export interface FormBuilderCanvasProps {
   /** The element the author asked to rename from the keyboard. */
   renamingKey: string | null;
   onRenamingKeyChange: (key: string | null) => void;
-  labels: { selectPlaceholder: string; datePlaceholder: string; unsupportedField?: string };
+  labels: { selectPlaceholder: string; unsupportedField?: string };
   /** Brings the template gallery back, for a form the author started blank. */
   onShowTemplates: () => void;
 }
@@ -143,7 +143,7 @@ export function FormBuilderCanvas({
   return (
     <div
       id="service-request-form-canvas"
-      className="min-h-full p-6"
+      className="min-h-full p-card"
       onClick={() => {
         onSelect(null);
         onInsertIndexChange(null);
@@ -162,7 +162,7 @@ export function FormBuilderCanvas({
         renderLabelText={renderLabelText}
       >
         {elements.length === 0 ? (
-          <div className="space-y-2 rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-6 text-center">
+          <div className="space-y-head rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('formBuilder.canvas.emptyHint')}
             </p>

@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { EditionGateError, getEditionGateResponse, isEditionGateError } from '@/lib/editionGating/client';
-import type { EditionGateResponseBody } from '@/lib/editionGating/types';
+import { Code } from '@alga-psa/ui/components/Code';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import McpOwnSubscriptions from './McpOwnSubscriptions';
 
 interface Connection {
@@ -24,8 +25,6 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const editionGate = getEditionGateResponse(res.status, body);
-    if (editionGate) throw new EditionGateError(editionGate);
     throw new Error(body?.error || `Something went wrong (${res.status}).`);
   }
   return body as T;
@@ -39,23 +38,13 @@ function hostOf(url: string): string {
   }
 }
 
-/**
- * Lets a user see and disconnect the MCP clients they've authorized via the
- * interactive OAuth flow (Alga as MCP Authorization Server). Self-contained:
- * manages its own fetch/revoke so it can be dropped into the MCP settings page.
- */
-export default function ConnectedClientsCard({
-  onEditionGate,
-  subscriptionsVersion = 0,
-  onSubscriptionsChanged,
-}: {
-  onEditionGate?: (response: EditionGateResponseBody) => void;
-  /** Reloads the subscriptions when it changes. */
-  subscriptionsVersion?: number;
-  onSubscriptionsChanged?: () => void;
-}) {
+// Personal OAuth grants and event subscriptions, independent of workspace admin permissions.
+export default function ConnectedClientsCard() {
+  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
   const { t } = useTranslation('msp/settings');
+  const { formatDate } = useFormatters();
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Connection | null>(null);
@@ -63,43 +52,47 @@ export default function ConnectedClientsCard({
 
   const reload = useCallback(() => {
     setLoading(true);
-    api<{ data: Connection[] }>('/api/v1/mcp/connections')
-      .then((r) => setConnections(r.data))
+    setError(null);
+    api<{ data: Connection[]; serverUrl: string }>('/api/v1/mcp/connections')
+      .then((r) => {
+        setConnections(r.data);
+        setServerUrl(r.serverUrl);
+      })
       .catch((e) => {
         console.error('Failed to load MCP connections:', e);
-        if (isEditionGateError(e)) {
-          onEditionGate?.(e.response);
-          return;
-        }
         setError(t('mcpServer.connectedClients.errors.load', { defaultValue: 'Failed to load connections.' }));
       })
       .finally(() => setLoading(false));
-  }, [onEditionGate, t]);
+  }, [t]);
 
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const copyServerUrl = async (url: string) => {
+    if (await copyTextToClipboard(url)) {
+      toast.success(t('mcpServer.connectedClients.serverUrl.copied', { defaultValue: 'Address copied' }));
+    } else {
+      toast.error(t('mcpServer.connectedClients.serverUrl.copyFailed', { defaultValue: 'The address could not be copied.' }));
+    }
+  };
 
   const disconnect = useCallback(async () => {
     if (!removeTarget) return;
     setBusy(true);
     try {
       await api(`/api/v1/mcp/connections?grantId=${encodeURIComponent(removeTarget.grantId)}`, { method: 'DELETE' });
-      setRemoveTarget(null);
       reload();
       // Disconnecting also deletes the client's subscriptions.
-      onSubscriptionsChanged?.();
+      setSubscriptionsVersion((version) => version + 1);
     } catch (e) {
       console.error('Failed to disconnect MCP client:', e);
-      if (isEditionGateError(e)) {
-        onEditionGate?.(e.response);
-        return;
-      }
       setError(t('mcpServer.connectedClients.errors.disconnect', { defaultValue: 'Failed to disconnect.' }));
     } finally {
+      setRemoveTarget(null);
       setBusy(false);
     }
-  }, [onEditionGate, onSubscriptionsChanged, removeTarget, reload, t]);
+  }, [removeTarget, reload, t]);
 
   return (
     <SettingsSection
@@ -110,15 +103,34 @@ export default function ConnectedClientsCard({
           'Apps you\'ve authorized to access AlgaPSA as you over MCP (e.g. Claude). Disconnect any you no longer use.',
       })}
     >
+      {serverUrl && (
+        <SettingsField
+          label={t('mcpServer.connectedClients.serverUrl.label', { defaultValue: 'MCP server address' })}
+          help={t('mcpServer.connectedClients.serverUrl.help', {
+            defaultValue: 'Add this address in your AI app to connect it.',
+          })}
+        >
+          <SettingsRow>
+            <Code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
+              {serverUrl}
+            </Code>
+            <Button id="mcp-server-url-copy" variant="outline" onClick={() => void copyServerUrl(serverUrl)}>
+              {t('common:actions.copy', { defaultValue: 'Copy' })}
+            </Button>
+          </SettingsRow>
+        </SettingsField>
+      )}
       {error && <p className="text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
       {loading ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('mcpServer.connectedClients.loading', { defaultValue: 'Loading…' })}
         </p>
       ) : connections.length === 0 ? (
-        <p className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('mcpServer.connectedClients.empty', { defaultValue: 'No connected clients.' })}
-        </p>
+        !error && (
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('mcpServer.connectedClients.empty', { defaultValue: 'No connected clients.' })}
+          </p>
+        )
       ) : (
         <ul className="divide-y divide-[rgb(var(--color-border-200))]">
           {connections.map((c) => (
@@ -129,7 +141,7 @@ export default function ConnectedClientsCard({
                   {t('mcpServer.connectedClients.meta', {
                     defaultValue: '{{host}} · connected {{date}}',
                     host: hostOf(c.clientId),
-                    date: new Date(c.consentedAt).toLocaleDateString(),
+                    date: formatDate(c.consentedAt),
                   })}
                 </div>
               </div>
@@ -145,7 +157,7 @@ export default function ConnectedClientsCard({
           ))}
         </ul>
       )}
-      <McpOwnSubscriptions version={subscriptionsVersion} onChanged={onSubscriptionsChanged} />
+      <McpOwnSubscriptions key={subscriptionsVersion} />
       <ConfirmationDialog
         id="mcp-disconnect-confirm"
         isOpen={removeTarget !== null}
@@ -154,7 +166,7 @@ export default function ConnectedClientsCard({
         title={t('mcpServer.connectedClients.dialog.title', { defaultValue: 'Disconnect client' })}
         message={t('mcpServer.connectedClients.dialog.message', {
           defaultValue:
-            'Disconnect "{{name}}"? It will lose access immediately and need to be re-authorized to reconnect.',
+            'Disconnect "{{name}}"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.',
           name: removeTarget?.clientName || (removeTarget ? hostOf(removeTarget.clientId) : ''),
         })}
         confirmLabel={t('mcpServer.connectedClients.dialog.confirm', { defaultValue: 'Disconnect' })}

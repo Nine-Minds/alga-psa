@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Crea contratto",
-      "saveAsDraft": "Salva come bozza",
-      "updateContract": "Aggiorna contratto"
+      "saveAsDraft": "Salva come bozza"
     },
     "documents": {
       "loading": "Caricamento documenti..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Frequenza di fatturazione *",
       "billingFrequencyPlaceholder": "Seleziona frequenza di fatturazione",
-      "clientLabel": "Cliente *",
+      "clientLabel": "Cliente",
       "clientPlaceholder": "Seleziona un cliente",
-      "contractNameLabel": "Nome del contratto *",
+      "contractNameLabel": "Nome del contratto",
       "contractNamePlaceholder": "es., Standard MSP services",
       "currencyHint": "La valuta si basa sull'impostazione della valuta predefinita del cliente.",
-      "descriptionLabel": "Descrizione (opzionale)",
+      "descriptionLabel": "Descrizione",
       "descriptionPlaceholder": "Aggiungi eventuali note aggiuntive su questo contratto...",
       "endDateHint": "Lascia vuoto per contratti in corso che non hanno una data di fine fissa.",
-      "endDateLabel": "Data di fine (opzionale)",
+      "endDateLabel": "Data di fine",
       "noticePeriodLabel": "Periodo di preavviso (giorni)",
       "renewalModePlaceholder": "Seleziona modalità di rinnovo",
       "renewalSettingsDescription": "Configura il comportamento di rinnovo per questa assegnazione di contratto cliente.",
       "renewalSettingsTitle": "Impostazioni di rinnovo",
       "renewalTermLabel": "Termine di rinnovo (mesi)",
       "selectClientFirst": "Seleziona prima un cliente",
-      "startDateLabel": "Data di inizio *",
+      "startDateLabel": "Data di inizio",
       "useTenantDefaultsDescription": "Applica le impostazioni di modalità di rinnovo e periodo di preavviso a livello organizzativo.",
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant",
       "billingProfileLabel": "Profilo di fatturazione",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Le righe selezionate sul calendario proprio del contratto ({{lineCount}}) mantengono la propria frequenza."
     },
     "po": {
-      "amountLabel": "Importo OdA (opzionale)",
-      "numberLabel": "Numero OdA *",
+      "amountLabel": "Importo OdA",
+      "numberLabel": "Numero OdA",
       "numberPlaceholder": "es., PO-2024-12345",
       "requirePurchaseOrder": "Richiedi ordine d'acquisto",
       "requirePurchaseOrderTooltip": "Quando abilitato, non è possibile generare fatture per questo contratto a meno che non venga fornito un numero OdA."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Tutti i tipi",
       "empty": "Nessuna preimpostazione della linea contrattuale disponibile. Puoi aggiungerle in seguito.",
-      "heading": "Preimpostazioni della linea contrattuale (opzionale)",
+      "heading": "Preimpostazioni della linea contrattuale",
       "headingTooltip": "Seleziona le preimpostazioni della linea contrattuale da copiare in questo contratto. Puoi aggiungerne altre in seguito.",
       "loading": "Caricamento preimpostazioni della linea contrattuale...",
       "noMatches": "Nessuna preimpostazione della linea contrattuale corrisponde alla tua ricerca.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Seleziona tipo"
     },
     "title": {
-      "create": "Crea contratto",
+      "create": "Nuovo contratto",
       "edit": "Modifica contratto"
     },
     "validation": {
-      "billingFrequency": "Frequenza di fatturazione",
-      "client": "Cliente",
-      "contractName": "Nome del contratto",
+      "client": "Seleziona un cliente.",
+      "contractName": "Inserisci un nome per il contratto.",
       "failedToSave": "Impossibile salvare il contratto",
-      "noticePeriodInvalid": "I giorni del periodo di preavviso devono essere un numero intero non negativo",
-      "poNumberRequired": "Numero OdA (obbligatorio quando l'OdA è abilitato)",
-      "renewalTermInvalid": "I mesi del termine di rinnovo devono essere un numero intero positivo per i contratti con rinnovo automatico",
-      "requiredFields": "Compila i campi obbligatori:",
-      "startDate": "Data di inizio"
+      "noticePeriodInvalid": "Inserisci il preavviso in giorni interi, 0 o più.",
+      "poNumberRequired": "Inserisci un numero OdA o disattiva \"Richiedi ordine d'acquisto\".",
+      "renewalTermInvalid": "Inserisci il termine di rinnovo in mesi interi, 1 o più.",
+      "startDate": "Inserisci una data di inizio.",
+      "endBeforeStart": "La data di fine precede la data di inizio. Modifica una delle due."
+    },
+    "sections": {
+      "contract": "Contratto",
+      "contractDescription": "Per chi è il contratto e quanto dura.",
+      "purchaseOrder": "Ordine d'acquisto",
+      "purchaseOrderDescription": "Per un cliente che paga solo con un numero OdA.",
+      "lines": "Linee contrattuali",
+      "linesDescription": "Cosa viene fatturato con questo contratto."
     }
   },
   "contractForm": {
@@ -2605,7 +2610,15 @@
       "title": "Attività prevista",
       "useRecent": "Usa la media degli ultimi 3 periodi di fatturazione",
       "varyByPeriod": "Imposta l'attività per ogni fattura",
-      "zeroActivity": "Questo servizio non contribuisce con nulla finché l'attività prevista non è maggiore di zero."
+      "zeroActivity": "Questo servizio non contribuisce con nulla finché l'attività prevista non è maggiore di zero.",
+      "advanceTiming": "Anticipata",
+      "arrearsTiming": "Posticipata",
+      "entriesPerPeriod": "Registrazioni per periodo",
+      "afterHoursPercent": "% fuori orario",
+      "historyLoaded": "Attività storica caricata",
+      "invalidEntries": "Inserisci un numero intero positivo.",
+      "invalidAfterHours": "Inserisci una percentuale da 0 a 100.",
+      "shapeHint": "La distribuzione si applica a ogni periodo. I campi vuoti usano una sola registrazione e il tasso di consumo normale del pacchetto."
     },
     "compare": {
       "added": "Aggiunto",
@@ -2642,6 +2655,7 @@
       "clientRequired": "Seleziona un cliente prima di simulare.",
       "historyRequiresClient": "Le ipotesi storiche richiedono uno scenario associato a un cliente reale. Scegli un cliente per questa simulazione, poi riprova.",
       "invalidReplayRange": "L'intervallo di riproduzione non è valido. Scegli un intervallo che termini dopo il suo inizio e non copra più di 120 periodi di fatturazione.",
+      "invalidActivityShape": "Il profilo di attività non è valido. Usa un numero intero positivo di registrazioni per periodo e una percentuale fuori orario da 0 a 100.",
       "scenarioInvalid": "Questo scenario non può essere simulato perché la sua configurazione è incompleta. Ricarica la pagina e riprova.",
       "scenarioReferenceInvalid": "Questo scenario fa riferimento a qualcosa che non è più disponibile, come una riga di contratto, un servizio, un'aliquota fiscale o una sede del cliente. Ricarica la pagina per ripartire dal contratto attuale.",
       "horizonTooLong": "Una simulazione può coprire al massimo {{maxPeriods}} periodi di fatturazione interi. Scegli un orizzonte più breve.",
@@ -2859,7 +2873,22 @@
         "timing": "Tempistica",
         "minimum": "Minimo",
         "maximum": "Massimo"
-      }
+      },
+      "editPool": "Modifica pacchetto incluso",
+      "sharedPoolHint": "Queste condizioni si applicano a tutti i servizi del pacchetto.",
+      "poolOveragePerHour": "Superamento per ora ({{currency}})",
+      "poolOveragePerUnit": "Superamento per unità ({{currency}})",
+      "poolRollover": "Riporta la quota non utilizzata",
+      "applyPoolEdit": "Applica alla simulazione",
+      "poolEditChanged": "Il pacchetto del servizio selezionato è cambiato. Riapri l'editor del pacchetto.",
+      "poolEditUnavailable": "Il pacchetto di questo servizio non può essere modificato qui. Controlla la sua configurazione.",
+      "saveScenario": "Salva scenario",
+      "reloadScenario": "Carica scenario salvato",
+      "savedInTab": "Scenario salvato in questa scheda.",
+      "saveFailed": "Questo browser non è riuscito a salvare lo scenario.",
+      "noSavedScenario": "In questa scheda non c'è uno scenario salvato per questo contratto.",
+      "reloaded": "Scenario salvato caricato.",
+      "reloadFailed": "Questo browser non è riuscito a caricare lo scenario salvato."
     },
     "timeline": {
       "deltaDown": "−{{amount}} rispetto al contratto corrente",

@@ -466,6 +466,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Het standaardbelastingtarief kan niet op deze klant worden toegepast. Controleer het standaardtarief en de belastinginstellingen van de klant en probeer het opnieuw.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
       "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
@@ -616,6 +617,7 @@
       "bulkFinalizeFailed": "Kan de geselecteerde facturen niet finaliseren. Probeer het opnieuw.",
       "pdfFailed": "Kan geen PDF genereren. Probeer het opnieuw.",
       "reverseFailed": "Kan conceptfactuur(en) niet terugboeken. Probeer het opnieuw.",
+      "reverseInvoiceFailed": "Kan conceptfactuur {{invoiceNumber}} niet terugboeken. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} factuur is overgeslagen omdat deze wacht op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel deze over naar interne belasting, en finaliseer deze daarna afzonderlijk.",
       "bulkFinalizePendingTax_other": "{{count}} facturen zijn overgeslagen omdat ze wachten op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel ze over naar interne belasting, en finaliseer ze daarna afzonderlijk.",
       "bulkFinalizeSkipped_one": "{{count}} factuur kon niet worden gefinaliseerd en is overgeslagen.",
@@ -1029,6 +1031,7 @@
         "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
         "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
         "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "invoice-number-pending": "Deze factuur wacht nog op het factuurnummer van Xero. Exporteer de factuur naar Xero voordat u een betaallink deelt.",
         "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
         "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
@@ -1134,6 +1137,20 @@
         "return": "Kosten voor terugstorting",
         "dispute": "Geschilkosten",
         "payout": "Uitbetalingskosten"
+      },
+      "repaymentWait": {
+        "queued": "Een terugbetaling van {{amount}} wacht. Alga heeft deze in de wachtrij gezet en verstuurt hem binnenkort.",
+        "closing_request": "Een terugbetaling van {{amount}} wacht. Alga sluit het oude betaalverzoek en verstuurt de terugbetaling zodra AlgaPay bevestigt dat het gesloten is.",
+        "active_payment": "Een terugbetaling van {{amount}} wacht. Er loopt nog een betaling op het oude verzoek. Alga sluit het verzoek en verstuurt de terugbetaling zodra die betaling klaar is.",
+        "request_mismatch": "Een terugbetaling van {{amount}} wacht. Het betaalverzoek in AlgaPay komt niet overeen met deze factuur, dus de terugbetaling is niet verstuurd. Controleer het verzoek in AlgaPay.",
+        "close_not_permitted": "Een terugbetaling van {{amount}} wacht. Alga mag het oude betaalverzoek niet sluiten. Autoriseer de AlgaPay-verbinding opnieuw met rechten voor betaalverzoeken.",
+        "connection_unavailable": "Een terugbetaling van {{amount}} wacht. AlgaPay is via deze verbinding niet bereikbaar. Controleer de AlgaPay-verbinding als dit aanhoudt.",
+        "refund_failed": "Een terugbetaling van {{amount}} is mislukt. Probeer de terugbetaling opnieuw of geef de inning van het ongewijzigde saldo vrij.",
+        "needs_review": "Een terugbetaling van {{amount}} is aangehouden en gaat niet vanzelf verder. Controleer de betaling voordat u verdere actie onderneemt.",
+        "actionRequired": "Actie van een medewerker is vereist.",
+        "noAction": "Er is geen actie nodig.",
+        "since": "Wacht sinds {{date}}.",
+        "nextCheck": "Volgende controle {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -1523,7 +1540,8 @@
       "viewInQuickBooks": "Bekijken in QuickBooks",
       "viewInXero": "Bekijken in Xero",
       "xeroNumberPrefix": "Xero-nr. "
-    }
+    },
+    "numberPending": "Nummer van Xero in afwachting"
   },
   "templateManager": {
     "title": "Factuursjabloonbeheerder",
@@ -3203,6 +3221,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Opgemaakte ticketbeschrijving",
         "description": "Gestructureerde ticketbeschrijving voor opgemaakte tekstelementen op klantenwerkbladen van een volledige pagina."
+      },
+      "label_ownershipNote": {
+        "label": "Eigendomsnotitie",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {
@@ -3859,6 +3881,9 @@
       "unfinalizeFailed": "De factuur kon niet ongedaan definitief worden gemaakt door een onverwachte gegevensfout. Vernieuw de pagina en probeer het opnieuw.",
       "paidOrCancelled": "Een betaalde of geannuleerde factuur kan niet worden gewijzigd",
       "syncedVoidInstead": "Deze factuur is gesynchroniseerd met een boekhoudsysteem — storneer deze in plaats van te verwijderen.",
+      "syncedCannotReopen": "Deze factuur is gesynchroniseerd met een boekhoudsysteem en kan niet worden heropend. Storneer de factuur en geef deze opnieuw uit, of maak een creditnota voor het verschil.",
+      "syncedAdjustmentsLocked": "Deze factuur is gesynchroniseerd met een boekhoudsysteem. Aanpassingen zijn geblokkeerd. Storneer de factuur en geef deze opnieuw uit, of maak een creditnota voor het verschil.",
+      "syncedTaxSourceLocked": "Deze factuur is gesynchroniseerd met een boekhoudsysteem en de belastingbron kan niet worden gewijzigd. Storneer de factuur en geef deze opnieuw uit.",
       "invalidValue": "Een van de geselecteerde factuurwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "De geselecteerde factuur, klant, het contract of de factuurregistratie bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een conflicterende factuur. Vernieuw de pagina en probeer het opnieuw.",
@@ -3866,7 +3891,8 @@
       "missingFieldNamed": "Er ontbreekt een verplicht factuurveld: {{field}}.",
       "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
       "deleteNotDraft": "Alleen conceptfacturen kunnen worden verwijderd; annuleer de factuur in plaats daarvan.",
-      "deleteHasPayments": "Facturen met geregistreerde betalingen kunnen niet worden verwijderd."
+      "deleteHasPayments": "Facturen met geregistreerde betalingen kunnen niet worden verwijderd.",
+      "linkedAdjustmentSource": "Voor deze factuur is een AlgaPay-terugbetaling of -retour geregistreerd. Deze kan niet worden heropend of verwijderd."
     },
     "billingCycle": {
       "notFoundRefresh": "Factuurcyclus niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -3879,6 +3905,7 @@
       "emailNotConfigured": "E-mail is niet geconfigureerd. Configureer de e-mailinstellingen bij Instellingen voordat u facturen verstuurt.",
       "schedulePdfFailed": "Het genereren van factuur-pdf’s kon niet worden gestart. Probeer het opnieuw.",
       "scheduleEmailFailed": "Het e-mailen van facturen kon niet worden gestart. Probeer het opnieuw.",
+      "invoiceNumberPending": "Deze factuur wacht op haar factuurnummer van Xero. Exporteer de factuur naar Xero, of wacht op de volgende synchronisatie, voordat u hem verzendt.",
       "recipientFailed": "De ontvangergegevens voor deze factuur konden niet worden geladen.",
       "sendFailed": "De factuur kon niet per e-mail worden verzonden. Probeer het opnieuw."
     },
@@ -3913,7 +3940,10 @@
       "paymentsRecordedMixed": "Draai de betalingen op deze factuur ({{sources}}) terug voordat u deze ongeldig maakt.",
       "creditNoteCreditApplied": "Op deze creditnota is krediet toegepast. Maak de kredietverwerking ongedaan voordat u deze ongeldig maakt.",
       "activeAttemptReservation": "Voor deze factuur loopt een AlgaPay-incassopoging. Wacht tot de poging is voltooid en afgestemd voordat u de factuur ongeldig maakt.",
-      "remoteAlreadySettled": "Deze factuur is al voldaan in AlgaPay. Stem de betaling af voordat u de factuur ongeldig maakt."
+      "remoteAlreadySettled": "Deze factuur is al voldaan in AlgaPay. Stem de betaling af voordat u de factuur ongeldig maakt.",
+      "linkedRefundNote": "Deze creditnota legt een AlgaPay-terugbetalingscorrectie vast. Deze kan niet worden geannuleerd, verwijderd, heropend of gewijzigd.",
+      "linkedAdjustmentSource": "Voor deze factuur is een AlgaPay-terugbetalingscorrectie geboekt of nog in behandeling. Bij annulering wordt de terugbetaling dubbel geteld.",
+      "algaPayCreditInAccounting": "Op deze factuur is AlgaPay-tegoed gebruikt dat in uw boekhoudsysteem is vastgelegd, of kan zijn vastgelegd. Daarom kan deze niet alleen in AlgaPSA ongeldig worden gemaakt. Maak de factuur in beide systemen ongeldig: gebruik de normale functie, die het tegoed in de boekhouding teruggeeft. Gebruikt u Xero, maak de factuur daarna zelf in Xero ongeldig nadat het tegoed is teruggegeven."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweigerd: voor het terugdraaien van factuurbetalingen is de machtiging voor factuurbetalingen vereist.",

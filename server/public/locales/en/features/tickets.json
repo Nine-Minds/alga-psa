@@ -1004,7 +1004,10 @@
       "childrenDescription": "Children keep their current status. Workflow fields are locked on children only in Sync updates mode. Inbound child replies are surfaced below as view-only.",
       "checkingMasters": "Checking existing bundles...",
       "existingMasterSuffix": "(existing master)",
-      "existingMasterLocked": "One selected ticket is already a bundle master. It will be used as the master; the others will be added as children.",
+      "existingMasterChangeable": "One selected ticket is already a bundle master. Choosing another ticket as the master makes that ticket the master, moves the bundle's settings (mode, reopen on child reply) to it, and makes the current master a child.",
+      "changeMasterSummary": "{{newMaster}} will become the master of the bundle and {{oldMaster}} will become a child. The bundle's settings move to {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} and {{newMaster}} must both be open or both be closed before {{newMaster}} can become the master. Reopen or close one of them first.",
+      "syncUpdatesKeptHelp": "The existing bundle's mode is kept and moves to the new master.",
       "multipleExistingMasters": "Multiple selected tickets are already bundle masters ({{count}}). Unbundle all but one before bundling.",
       "propagationSummary": "{{masters}} selected ticket(s) are sync-mode bundle masters; this change will close/reopen {{children}} child ticket(s).",
       "masterSummary": "{{children}} child ticket(s)",
@@ -1155,25 +1158,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Quick add ticket",
+    "dialogTitle": "New ticket",
     "dialogLabel": "Quick add ticket dialog",
     "formLabel": "Quick add ticket form",
-    "requiredFieldsTitle": "Please fill in the required fields:",
     "descriptionLabel": "Description",
-    "clientPlaceholder": "Select client *",
+    "clientPlaceholder": "Select client",
     "noContactsForSelectedClient": "No contacts for selected client",
     "noLocationsForSelectedClient": "No locations for selected client",
     "locationNone": "None",
     "selectLocation": "Select location",
-    "selectBoard": "Select board *",
     "assignedTo": "Assigned to",
     "assignToPlaceholder": "Assign to",
     "additionalAgents": "Additional agents",
     "additionalAgentsPlaceholder": "Additional agents...",
     "selectCategory": "Select category",
     "selectItilCategory": "Select ITIL category",
-    "selectStatus": "Select status *",
-    "selectPriority": "Select priority *",
+    "selectPriority": "Select priority",
     "dueDate": "Due date",
     "selectDate": "Select date",
     "timePlaceholder": "Time",
@@ -1182,8 +1182,7 @@
     "teamAssignmentFailed": "Ticket created but team assignment failed",
     "tagCreationFailed_one": "{{count}} tag could not be created",
     "tagCreationFailed_other": "{{count}} tags could not be created",
-    "requiredFieldsHeading": "Please fill in the required fields:",
-    "titlePlaceholder": "Ticket title *",
+    "titlePlaceholder": "Ticket title",
     "descriptionPlaceholder": "Description",
     "noContactsForClient": "No contacts for selected client",
     "selectContact": "Select contact",
@@ -1191,15 +1190,13 @@
     "defaultSuffix": "(Default)",
     "noLocationsForClient": "No locations for selected client",
     "unnamedLocation": "Unnamed location",
-    "boardPlaceholder": "Select board *",
+    "boardPlaceholder": "Select board",
     "assignTo": "Assign to",
     "addTeamMembers": "Add team members",
-    "statusPlaceholder": "Select status *",
+    "statusPlaceholder": "Select status",
     "priorityCalculated": "Priority (calculated)",
     "showPriorityMatrix": "Show ITIL priority matrix",
-    "submit": "Add ticket",
-    "submitting": "Adding...",
-    "createAndView": "Create + View ticket",
+    "saveAndOpen": "Save and open",
     "openingTicket": "Opening ticket…",
     "continueEditing": "Continue editing",
     "clipboardDraftMessage": "This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?",
@@ -1475,7 +1472,7 @@
       "copySuccess": "Copied {{created}} categories; skipped {{skipped}} already present.",
       "copyFailed": "Failed to copy categories",
       "editCategory": "Edit category",
-      "categoryName": "Category name *",
+      "categoryName": "Category name",
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
@@ -1528,11 +1525,10 @@
       "noBoard": "No board",
       "loadingBoards": "Loading boards…",
       "boardRequiredHelp": "Required for top-level categories",
-      "parentCategoryOptional": "Parent category (optional)",
+      "parentCategory": "Parent category",
       "selectParentCategory": "Select parent category",
       "parentHelpWithBoard": "Select a parent to create a subcategory, or leave empty for top-level",
       "parentHelpWithoutBoard": "Select a board first, or pick a parent category to inherit its board",
-      "creating": "Creating...",
       "copySourceLabel": "Source board",
       "copyTargetLabel": "Target board",
       "copyEmpty": "No categories on this board.",
@@ -1802,16 +1798,17 @@
     "selectBoardForImport": "Please select a board for the imported categories",
     "importParentCategoriesRequired": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Please select a client",
-      "boardRequired": "Please select a board",
-      "statusRequired": "Please select a status",
-      "priorityRequired": "Please select a priority",
-      "impactRequired": "Please select an impact",
-      "urgencyRequired": "Please select an urgency"
+      "clientRequired": "Select a client.",
+      "boardRequired": "Select a board.",
+      "statusRequired": "Select a status.",
+      "priorityRequired": "Select a priority.",
+      "impactRequired": "Select an impact.",
+      "urgencyRequired": "Select an urgency.",
+      "titleRequired": "Enter a title."
     },
     "category": {
-      "nameRequired": "Category name is required",
-      "boardRequiredForTopLevel": "Board is required for top-level categories"
+      "nameRequired": "Enter a category name.",
+      "boardRequiredForTopLevel": "Select a board, or a parent category."
     },
     "materials": {
       "productRequired": "Please select a product",
@@ -1897,7 +1894,8 @@
       "closedMasterChoiceNotAllowed": "That choice is not allowed for this master. Choose one of: {{choices}}.",
       "choiceOnOpenMaster": "That choice only applies when the bundle master is closed.",
       "closeRuleFailed": "This ticket cannot be closed yet: {{reason}}",
-      "reopenUnavailable": "The master cannot be reopened because no open ticket status is configured."
+      "reopenUnavailable": "The master cannot be reopened because no open ticket status is configured.",
+      "masterClosedStateMismatch": "The existing bundle master and the ticket chosen as the new master must both be open or both be closed. Reopen or close one of them first."
     },
     "ticket": {
       "validationDetails": "Please fix the ticket details: {{details}}",
@@ -2081,6 +2079,10 @@
       "masterBanner": "This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.",
       "childLockedNotice": "Workflow fields are locked; work from the master ticket.",
       "childLinkedNotice": "It is linked to the master and managed on its own.",
+      "makeMaster": "Make master",
+      "promoteConfirmTitle": "Change bundle master?",
+      "promoteConfirmMessage": "Make {{newMaster}} the master of this bundle? The bundle's settings (mode, reopen on child reply) move to {{newMaster}}, and the current master {{oldMaster}} becomes a child.",
+      "promoteConfirmLabel": "Make master",
       "multipleClients": "Multiple clients",
       "mode": "Mode: {{mode}}",
       "unbundle": "Unbundle",
@@ -2486,7 +2488,7 @@
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",
-      "fieldCleared": "cleared {{field}}",
+      "fieldCleared": "{{actor}} cleared {{field}}",
       "field": {
         "title": "title",
         "status": "status",
@@ -2504,7 +2506,12 @@
         "response_state": "response state",
         "closed_at": "closed date",
         "closed_by": "closed by",
-        "url": "URL"
+        "url": "URL",
+        "location": "location",
+        "itil_impact": "ITIL impact",
+        "itil_urgency": "ITIL urgency",
+        "description": "description",
+        "master_ticket": "bundle master"
       },
       "event": {
         "created": "created",
@@ -2532,7 +2539,12 @@
         "close_rules_overridden": "close rules overridden",
         "close_rules_bypassed": "close rules bypassed",
         "auto_close_warning_sent": "auto-close warning sent",
-        "bundle_child_added": "bundle child added"
+        "bundle_child_added": "bundle child added",
+        "watcher_added": "watcher added",
+        "watcher_paused": "watcher paused",
+        "watcher_resumed": "watcher resumed",
+        "watcher_removed": "watcher removed",
+        "bundle_membership_changed": "bundle membership changed"
       },
       "filterEverything": "Everything",
       "filterReplies": "Replies",
@@ -2550,7 +2562,7 @@
       "someone": "Someone",
       "ticketUpdated": "Ticket updated",
       "fieldChanged": "{{actor}} changed {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} set to {{to}}",
+      "fieldSet": "{{actor}} set {{field}} to {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} changed the bundle master status (children not updated)",
       "bundleStatusClosed": "{{actor}} closed the bundle master and {{count}} child ticket(s)",
@@ -2579,7 +2591,19 @@
       "showAllActivity": "Show all activity",
       "collapseActivity": "Collapse older activity",
       "replyingToComment": "Replying to {{name}}",
-      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\""
+      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\"",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "watcherFallback": "a watcher",
+      "descriptionEdited": "{{actor}} edited the description",
+      "fieldChangedPlain": "{{actor}} changed {{field}}",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "board": {
       "conversation": "Conversation",
@@ -3492,13 +3516,20 @@
       "subcategory": "subcategory",
       "client": "client",
       "contact": "contact",
+      "location": "location",
+      "billingProfile": "billing profile",
       "contactGroup": "contact group",
       "dueDate": "due date",
       "responseState": "response state",
       "closedAt": "closed-at",
       "closedBy": "closed-by",
       "title": "title",
-      "url": "URL"
+      "url": "URL",
+      "location": "location",
+      "itilImpact": "ITIL impact",
+      "itilUrgency": "ITIL urgency",
+      "description": "description",
+      "bundleMaster": "bundle master"
     },
     "externalSystemFallback": "an external system",
     "annotation": {
@@ -3548,6 +3579,17 @@
       "externalLinkUpdated": "{{actor}} updated the {{reference}} link",
       "externalLinkRemoved": "{{actor}} unlinked {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} edited the description",
+      "watcherFallback": "a watcher",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket",
       "contactGroupNotified_one": "Contact group {{group}} notified: {{count}} member",
       "contactGroupNotified_few": "Contact group {{group}} notified: {{count}} members",
       "contactGroupNotified_many": "Contact group {{group}} notified: {{count}} members",
@@ -3592,6 +3634,7 @@
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
         "bundleStatusPropagated": "Bundle status propagated",
+        "bundleMembershipChanged": "Bundle membership changed",
         "contactGroupNotified": "Contact group notified"
       },
       "sources": {
@@ -3613,7 +3656,8 @@
       "entries": {
         "all": "All entries",
         "activity": "Activity only",
-        "comments": "Comments only"
+        "comments": "Comments only",
+        "sla": "SLA only"
       },
       "entryType": "Type",
       "eventType": "Event",
@@ -3641,7 +3685,9 @@
     "boardFieldAdjusted": {
       "none": "none",
       "unknownValue": "a value that no longer exists"
-    }
+    },
+    "fieldCleared": "cleared {{field}}",
+    "fieldChangedPlain": "changed {{field}}"
   },
   "bundle": {
     "toggleChildren": "Toggle bundle children",
@@ -3863,6 +3909,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
+      "filesMissing": "Not saved: {{names}}. Ask the sender to send it again.",
       "reply": "Reply",
       "replyingTo": "Replying to {{name}}",
       "replyParentUnavailable": "Replying to a message that is no longer available.",
@@ -3874,6 +3921,42 @@
       "reactFailed": "Could not update the reaction.",
       "deleteTitle": "Delete this message?",
       "deleteMessage": "The message and its files will be removed."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Response SLA",
+      "resolution": "Resolution SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Outcome",
+      "at": "Completed",
+      "dueAt": "Due"
+    },
+    "value": {
+      "none": "Not set",
+      "met": "Met",
+      "breached": "Breached"
+    },
+    "actor": {
+      "engine": "SLA monitoring",
+      "unknownUser": "A user"
+    },
+    "correction": {
+      "title": "{{actor}} corrected the {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reason: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} breach alert sent",
+      "warning": "{{phase}} warning sent at {{percent}}%",
+      "generic": "{{phase}} alert sent"
+    },
+    "outcome": {
+      "met": "{{phase}} recorded as met",
+      "breached": "{{phase}} recorded as breached",
+      "recorded": "{{phase}} outcome recorded"
     }
   }
 }

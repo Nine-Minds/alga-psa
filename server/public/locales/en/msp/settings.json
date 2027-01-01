@@ -751,6 +751,8 @@
           "portalSelectable": "Client portal users can select this status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Apply the reopen policy to email conversations",
+          "emailConversationsHelp": "This setting only takes effect when the board is configured to reopen tickets on inbound replies.",
           "enabledLabel": "Reopen closed tickets on inbound replies",
           "enabledHelp": "Applies to threaded replies matched to already closed tickets on this board.",
           "cutoffHoursLabel": "Reopen cutoff (hours)",
@@ -2585,20 +2587,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Create secret",
+      "createTitle": "New secret",
       "editTitle": "Edit secret",
       "deleteTitle": "Delete secret",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Use uppercase letters, numbers, and underscores only"
         },
         "value": {
-          "label": "Value *",
+          "label": "Value",
           "placeholder": "Enter secret value",
           "editPlaceholder": "Enter new value to update",
-          "editHelp": "Leave empty to keep the current value"
+          "editHelp": "Leave empty to keep the current value",
+          "show": "Show value",
+          "hide": "Hide value"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2619,6 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create secret",
-        "update": "Update secret",
         "delete": "Delete secret",
         "deleting": "Deleting..."
       }
@@ -2631,10 +2633,9 @@
         "loadFailed": "Failed to load secrets",
         "deleteFailed": "Failed to delete secret",
         "saveFailed": "Failed to save secret",
-        "nameRequired": "Secret name is required",
-        "valueRequired": "Secret value is required",
-        "noChanges": "No changes to save",
-        "fixValidation": "Please fix the validation errors"
+        "nameRequired": "Enter a name for the secret.",
+        "valueRequired": "Enter a value for the secret.",
+        "noChanges": "Nothing has changed. Enter a new value or description, or cancel."
       },
       "permissionDenied": "You do not have permission to view secrets."
     }
@@ -2957,6 +2958,7 @@
         "settings": "display settings and defaults",
         "conditions": "conditions",
         "opportunity": "linked opportunity",
+        "invoice_numbering": "who assigned the invoice number (a number still waiting for Xero arrives as a normal invoice number, with the provisional number it had)",
         "additional_fields": "additional fields",
         "billing_layout": "chosen layout",
         "contract_template": "source contract template",
@@ -2971,6 +2973,7 @@
         "catalog_information": "manufacturer, vendor, barcode and license information",
         "record_links": "some links to other records",
         "unmatched_prices": "amounts that match nothing in their template",
+        "signed_content": "intact signed quote content",
         "work_link": "link to the interaction, appointment request or opportunity step they belong to",
         "check_out": "link to the asset check-out or custody record",
         "asset_holder": "who holds them",
@@ -4550,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.",
         "TRANSFER_PERIOD_UNSUPPORTED": "A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.",
         "TRANSFER_USAGE_QUANTITY": "A usage record has no valid quantity. Correct it in the exported workspace, then export again.",
+        "TRANSFER_SNAPSHOT_INVALID": "A signed quote record does not match what was signed. Upload the export exactly as it was produced. If it still fails, the record is damaged in the exported workspace.",
         "TRANSFER_CREDIT_HISTORY": "Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.",
         "TRANSFER_PRICING_MISSING": "Prices of services on a contract are missing or damaged in the package. Export the workspace again.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.",
@@ -6028,13 +6032,19 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

@@ -53,7 +53,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, BentoTileSkeleton, BentoCollapseEmptyTiles } from '@alga-psa/ui/components/bento/BentoTile';
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
-import { BentoTimelineTile } from './BentoTimelineTile';
+import { BentoTimelineTile, type AggregatedChildClientComment } from './BentoTimelineTile';
 import type { OnPreparedDraftPublished } from '../useAddTicketComment';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
@@ -85,7 +85,7 @@ export interface TicketBentoLayoutProps {
   agentOptions: { value: string; label: string }[];
   /** Seat technicians of the ticket's own client (MSP viewer, live arrangement): the assignee picker's Client IT group. */
   clientItUserIds?: readonly string[];
-  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
+  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<unknown> | void;
   /** Coalesced multi-field hero save; forwarded to BentoHero. */
   onBatchSelectChange?: (
     changes: Record<string, unknown>,
@@ -149,6 +149,7 @@ export interface TicketBentoLayoutProps {
   scheduleRefreshKey?: number;
   // Timeline
   conversations: IComment[];
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   timelineRefreshKey: number | string;
@@ -446,7 +447,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
         fallback={
           <div
             id={`${id}-time-summary-loading`}
-            className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md mb-3"
+            className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md mb-block"
           />
         }
       >
@@ -479,7 +480,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           fallback={
             <div
               id={`${id}-time-entries-loading-fallback`}
-              className="animate-pulse bg-[rgb(var(--color-border-100))] h-10 rounded-md"
+              className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md"
             />
           }
         >
@@ -520,7 +521,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const tasksTile = capabilities.createProjectTask && props.taskActions ? (
     <BentoTile id={`${id}-tasks-tile`} title={t('bento.tiles.projectTasks', 'Project tasks')} icon={<ClipboardList className="h-4 w-4" />}>
       <ActionSurface kind="tile">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{props.taskActions}</div>
+        <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">{props.taskActions}</div>
       </ActionSurface>
     </BentoTile>
   ) : null;
@@ -533,9 +534,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       title={t('bento.tiles.team', 'Team')}
       icon={<Users className="h-4 w-4" />}
     >
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {ticket.assigned_team_id && props.team ? (
-          <div className="flex items-center gap-2 text-sm" {...withDataAutomationId({ id: `${id}-team-assigned` })}>
+          <div className="flex items-center gap-toolbar text-sm" {...withDataAutomationId({ id: `${id}-team-assigned` })}>
             <TeamAvatar
               teamId={props.team.team_id}
               teamName={props.team.team_name || t('bento.tiles.teamFallback', 'Team')}
@@ -641,7 +642,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
         }
       >
         {contactEditOpen ? (
-          <div className="space-y-2">
+          <div className="space-y-toolbar">
             <ContactPicker
               id={`${id}-contact-picker`}
               contacts={pickerContacts}
@@ -651,7 +652,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               placeholder={t('bento.tiles.selectOrChangeContact', 'Select or change contact')}
               onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
             />
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               {props.contactInfo ? (
                 <button
                   id={`${id}-contact-clear`}
@@ -668,7 +669,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               ) : (
                 <span />
               )}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Button
                   {...withDataAutomationId({ id: `${id}-contact-cancel` })}
                   variant="outline"
@@ -696,7 +697,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
         ) : props.contactInfo || props.client ? (
           <div className="space-y-fact text-sm">
             {props.contactInfo ? (
-              <div className="flex items-center gap-2 min-w-0 font-medium">
+              <div className="flex items-center gap-toolbar min-w-0 font-medium">
                 <EntityChip
                   kind="contact"
                   id={props.contactInfo.contact_name_id || ''}
@@ -768,7 +769,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : null}
             {props.client ? (
               <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))]">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.client', 'Client')}</span>{' '}
                   <span className="flex min-w-0 font-medium">
                     <EntityChip
@@ -803,7 +804,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   ) : null}
                 </div>
                 {clientPickerOpen ? (
-                  <div className="mt-1.5 space-y-2">
+                  <div className="mt-1.5 space-y-toolbar">
                     <ClientPicker
                       id={`${id}-client-picker`}
                       searchClients={searchClientsForPicker}
@@ -815,7 +816,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                       onClientTypeFilterChange={setClientTypeFilter}
                       fitContent={false}
                     />
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-toolbar">
                       <Button
                         {...withDataAutomationId({ id: `${id}-client-cancel` })}
                         variant="outline"
@@ -849,7 +850,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 and who is charged for it, so the grid layout shows them too. */}
             {props.client ? (
               <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))] space-y-fact">
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <span className="text-xs text-[rgb(var(--color-text-400))] shrink-0">
                     {t('properties.location', 'Location')}
                   </span>
@@ -877,7 +878,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   ) : null}
                 </div>
                 {locationPickerOpen ? (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     <CustomSelect
                       id={`${id}-location-select`}
                       value={selectedLocationId ?? NO_LOCATION_VALUE}
@@ -886,7 +887,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                       placeholder={t('properties.selectLocation', 'Select location')}
                       className="w-full"
                     />
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-toolbar">
                       <Button
                         {...withDataAutomationId({ id: `${id}-location-cancel` })}
                         variant="outline"
@@ -1194,6 +1195,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
             conversations={props.conversations}
+            externalComments={props.externalComments}
             userMap={props.userMap}
             contactMap={props.contactMap}
             contactFirstName={props.contactInfo?.full_name?.split(' ')[0] ?? null}

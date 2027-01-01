@@ -47,8 +47,12 @@ export interface TaxProviderLine {
   quantity: number;
   /** The provider's tax code; null leaves it to the provider's default. */
   taxCode: string | null;
-  /** True when the line is explicitly exempt. */
+  /** True when no tax may be charged: an exempt customer or line, or reverse charge. */
   isExempt: boolean;
+  /** The customer accounts for the tax itself (reverse charge); `isExempt` is then true. */
+  isReverseCharge: boolean;
+  /** Alga's region for the line (a bundle component's own), else the client's default. */
+  taxRegion: string | null;
   description: string | null;
   /** Where the line is delivered: its own location, else the customer's address. */
   address: TaxProviderAddress | null;
@@ -114,7 +118,34 @@ export interface TaxProviderCalculation {
   lines: readonly TaxProviderLineResult[];
 }
 
+export interface TaxProviderTaxCode {
+  code: string;
+  description: string | null;
+}
+
+export interface TaxProviderTaxCodeQuery {
+  /** Matched anywhere in the description or the code. */
+  text: string;
+  by: 'description' | 'code';
+  limit: number;
+}
+
+export interface TaxProviderAddressMessage {
+  severity: string | null;
+  summary: string | null;
+  details: string | null;
+}
+
+/** An address the provider cannot resolve is a result with messages, not an error. */
+export interface TaxProviderAddressCheck {
+  suggestions: readonly TaxProviderAddress[];
+  messages: readonly TaxProviderAddressMessage[];
+}
+
 export interface TaxProvider {
+  /** Setup helpers that not every provider offers. Neither records anything. */
+  searchTaxCodes?(query: TaxProviderTaxCodeQuery): Promise<readonly TaxProviderTaxCode[]>;
+  checkAddress?(address: TaxProviderAddress): Promise<TaxProviderAddressCheck>;
   /** No side effects. */
   testConnection(): Promise<void>;
   /** For previews and quotes: records nothing at the provider. */
@@ -137,7 +168,30 @@ export interface TaxProvider {
   refund(input: TaxProviderRefundInput): Promise<TaxProviderCalculation>;
 }
 
+export interface TaxProviderConnectionStatus {
+  /** Usable credentials are stored. Says nothing about whether the service accepts them. */
+  connected: boolean;
+  /** This deployment sends every call to one address, whatever environment was chosen. */
+  endpointOverridden: boolean;
+}
+
+/**
+ * A tenant's stored credentials for a provider. Nothing here ever hands any
+ * part of them back. Methods reject with a `TaxProviderError` when the secret
+ * store cannot be read or written.
+ */
+export interface TaxProviderConnection {
+  /** A fact about the deployment, not the tenant: it needs no credential read. */
+  endpointOverridden(): boolean;
+  status(tenant: string): Promise<TaxProviderConnectionStatus>;
+  /** Saves nothing and names the fields when the input is not acceptable. */
+  save(tenant: string, credentials: unknown): Promise<{ invalidFields: string[] }>;
+  clear(tenant: string): Promise<void>;
+}
+
 export interface TaxProviderDefinition {
+  /** Absent for a provider that needs no credentials. */
+  readonly connection?: TaxProviderConnection;
   /** The value stored in the `tax_provider` settings and columns. Never `'none'`. */
   readonly id: string;
   /** The provider bound to one tenant's configuration. */

@@ -90,7 +90,7 @@ const getChatTitle = (t: TranslateFn, chat: Pick<ChatHistoryItem, 'title_text'>)
 
 const ChatLoadingSkeleton: React.FC<{ t: TranslateFn }> = ({ t }) => (
   <div
-    className="flex h-full flex-col gap-4 bg-white p-4"
+    className="flex h-full flex-col gap-block bg-white p-tile"
     data-testid="chat-loading-skeleton"
     aria-label={t('sidebar.loadingChatConversation')}
   >
@@ -98,22 +98,22 @@ const ChatLoadingSkeleton: React.FC<{ t: TranslateFn }> = ({ t }) => (
       <Skeleton className="h-4 w-32" />
       <Skeleton className="h-3 w-48" />
     </div>
-    <div className="space-y-3">
-      <div className="ml-auto max-w-[78%] space-y-2 rounded-2xl bg-blue-50 p-3">
+    <div className="space-y-block">
+      <div className="ml-auto max-w-[78%] space-y-2 rounded-2xl bg-blue-50 p-tile">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="h-3 w-24" />
       </div>
-      <div className="max-w-[82%] space-y-2 rounded-2xl border border-gray-200 p-3">
+      <div className="max-w-[82%] space-y-2 rounded-2xl border border-gray-200 p-tile">
         <Skeleton className="h-3 w-52" />
         <Skeleton className="h-3 w-44" />
         <Skeleton className="h-3 w-28" />
       </div>
-      <div className="ml-auto max-w-[72%] space-y-2 rounded-2xl bg-blue-50 p-3">
+      <div className="ml-auto max-w-[72%] space-y-2 rounded-2xl bg-blue-50 p-tile">
         <Skeleton className="h-3 w-32" />
       </div>
     </div>
-    <div className="mt-auto rounded-2xl border border-gray-200 p-3">
-      <Skeleton className="h-10 w-full" />
+    <div className="mt-auto rounded-2xl border border-gray-200 p-tile">
+      <Skeleton className="h-control w-full" />
     </div>
   </div>
 );
@@ -464,11 +464,11 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
         />
         <div className="flex flex-col h-full border-l-2 border-gray-200 pl-1">
           <div className="bg-white border-b-2 border-gray-200">
-            <div className="p-4 pb-3">
+            <div className="p-card pb-block">
               <div className="flex justify-between items-center">
                 <div>
                   <h2 className="text-xl font-bold text-gray-800">{t('sidebar.title')}</h2>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-title text-xs text-gray-500">
                     {showHistory ? t('sidebar.subtitleHistory') : t('sidebar.subtitleDefault')}
                   </p>
                 </div>
@@ -507,7 +507,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
               </div>
             </div>
             {showHistory ? (
-              <div className="px-3 pb-3">
+              <div className="px-3 pb-block">
                 <div className="rounded-xl border border-gray-200 bg-gray-50 overflow-hidden">
                   <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -525,22 +525,22 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                       value={historyQuery}
                       onChange={(event) => setHistoryQuery(event.target.value)}
                       onClear={() => setHistoryQuery('')}
-                      className="w-full h-9 text-sm"
+                      className="w-full text-sm"
                     />
                   </div>
-                  <div className="max-h-56 overflow-y-auto p-2 space-y-1">
+                  <div className="max-h-56 overflow-y-auto p-2 space-y-fact">
                     {historyError ? (
                       <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                         {historyError}
                       </div>
                     ) : null}
                     {!historyError && !isHistoryLoading && isSearchQueryTooShort ? (
-                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-3 text-xs text-gray-500">
+                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-tile-y text-xs text-gray-500">
                         {t('sidebar.history.typeAtLeastNChars', { count: MIN_HISTORY_SEARCH_CHARS })}
                       </div>
                     ) : null}
                     {!historyError && !isHistoryLoading && !isSearchMode && historyItems.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-3 text-xs text-gray-500">
+                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-tile-y text-xs text-gray-500">
                         {t('sidebar.history.emptyInitial')}
                       </div>
                     ) : null}
@@ -549,7 +549,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                     isSearchMode &&
                     !isSearchQueryTooShort &&
                     historyItems.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-3 text-xs text-gray-500">
+                      <div className="rounded-lg border border-dashed border-gray-200 bg-white px-3 py-tile-y text-xs text-gray-500">
                         {t('sidebar.history.emptySearch')}
                       </div>
                     ) : null}
@@ -560,7 +560,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                         <div
                           key={chat.id}
                           className={[
-                            'group flex items-start gap-2 rounded-lg border px-2 py-2 transition-colors',
+                            'group flex items-start gap-toolbar rounded-lg border px-2 py-2 transition-colors',
                             isActive
                               ? 'border-blue-200 bg-blue-50'
                               : 'border-transparent bg-white hover:border-gray-200 hover:bg-gray-100',
@@ -575,7 +575,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                               void loadPersistedChat(chat.id);
                             }}
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-toolbar">
                               <span className="truncate text-sm font-medium text-gray-900">
                                 {getChatTitle(t, chat)}
                               </span>
@@ -583,7 +583,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                                 {formatHistoryTimestamp(t, chat.updated_at ?? chat.created_at)}
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-xs text-gray-500 break-words">
+                            <p className="mt-fact line-clamp-2 text-xs text-gray-500 break-words">
                               {loadingHistoryChatId === chat.id ? t('sidebar.history.loadingConversation') : preview}
                             </p>
                           </button>
@@ -603,14 +603,14 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                                   setRenameValue(getChatTitle(t, chat));
                                 }}
                               >
-                                <Pencil className="mr-2 h-4 w-4" />
+                                <Pencil className="mr-toolbar h-4 w-4" />
                                 {t('sidebar.history.rename')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 className="text-red-600 focus:text-red-600"
                                 onSelect={() => setDeleteTargetChat(chat)}
                               >
-                                <Trash2 className="mr-2 h-4 w-4" />
+                                <Trash2 className="mr-toolbar h-4 w-4" />
                                 {t('sidebar.history.delete')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -624,7 +624,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
             ) : null}
           </div>
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            <div className="p-4 bg-gray-100 text-sm text-gray-500 border-b border-gray-200">
+            <div className="p-tile bg-gray-100 text-sm text-gray-500 border-b border-gray-200">
               {t('sidebar.introMessage')}
             </div>
             <div className="flex flex-1 min-h-0">

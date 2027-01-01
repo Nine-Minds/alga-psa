@@ -489,7 +489,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           </label>
           <button
             type="button"
-            className="min-h-control rounded-md bg-primary px-4 py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="min-h-control rounded-md bg-primary px-control-x py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
             onClick={() => {
               startTransition(() => {
                 void loadView(scheduleKeyInput);
@@ -611,7 +611,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               </div>
               <button
                 type="button"
-                className="min-h-control rounded-md bg-primary px-4 py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                className="min-h-control rounded-md bg-primary px-control-x py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
                 onClick={() => {
                   startTransition(() => {
                     void handleRepairMissingRows();
@@ -812,14 +812,14 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     defaultValue: 'Candidate records JSON',
                   })}
                   <textarea
-                    className="mt-label min-h-40 w-full rounded-md border px-3 py-2 font-mono text-xs"
+                    className="mt-label min-h-40 w-full rounded-md border px-3 py-2 font-code text-xs"
                     value={candidateRecordsJson}
                     onChange={(event) => setCandidateRecordsJson(event.target.value)}
                   />
                 </label>
                 <button
                   type="button"
-                  className="min-h-control rounded-md border px-4 py-1 text-sm font-medium disabled:opacity-50"
+                  className="min-h-control rounded-md border px-control-x py-1 text-sm font-medium disabled:opacity-50"
                   onClick={() => {
                     startTransition(() => {
                       void handlePreviewRegeneration();

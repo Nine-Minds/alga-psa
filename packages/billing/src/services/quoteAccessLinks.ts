@@ -24,6 +24,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Knex } from 'knex';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
+import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import type { IQuote } from '@alga-psa/types';
 
@@ -192,7 +193,7 @@ export async function mint(
       tenant,
       quote_id: input.quote.quote_id,
       contact_id: input.recipient.contactId ?? null,
-      recipient_email: input.recipient.email,
+      recipient_email: input.recipient.email.trim(),
       token_hash: hashQuoteAccessToken(token),
       expires_at: expiresAt,
       created_by: input.createdBy ?? null,
@@ -202,9 +203,37 @@ export async function mint(
   return { link, token };
 }
 
+export async function replaceLiveQuoteAccessLink(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  input: MintQuoteAccessLinkInput,
+): ReturnType<typeof mint> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      // Knex starts a savepoint when called with a transaction. Retry after it
+      // rolls back so a conflict never leaves the caller in an aborted transaction.
+      return await conn.transaction(async (trx) => {
+        const quote = await tenantDb(trx, tenant).table<IQuote>('quotes')
+          .where({ quote_id: input.quote.quote_id }).forUpdate().first();
+        if (!quote || quote.is_template || quote.status !== 'sent') {
+          throw new Error('Only sent quotes can have their review link replaced');
+        }
+        await revoke(trx, tenant, { quoteId: quote.quote_id, recipientEmail: input.recipient.email }, 'superseded');
+        return mint(trx, tenant, { ...input, quote });
+      });
+    } catch (error) {
+      const conflict = error as { code?: string; constraint?: string };
+      if (attempt >= 2 || conflict.code !== '23505'
+          || !/^quote_access_links_one_live_recipient(?:_[0-9]+)?$/.test(conflict.constraint ?? '')) {
+        throw error;
+      }
+    }
+  }
+}
+
 export async function resolve(
   token: string,
-  ctx: { ip?: string | null } = {},
+  ctx: { ip?: string | null; lockQuoteForDecision?: boolean } = {},
   knexOverride?: Knex | Knex.Transaction
 ): Promise<QuoteAccessResolveResult> {
   const hash = hashQuoteAccessToken(typeof token === 'string' ? token : '');
@@ -243,6 +272,15 @@ export async function resolve(
     return { status: 'not_found' };
   }
 
+  const quoteQuery = db.table<IQuote>('quotes').where({ quote_id: candidate.quote_id });
+  if (ctx.lockQuoteForDecision) {
+    if (!knexOverride?.isTransaction) throw new Error('Quote decision resolution requires a transaction');
+    // Lifecycle and link writers lock the quote before touching its links.
+    quoteQuery.forUpdate();
+  }
+  const visibleQuote = await quoteQuery.first();
+  if (!visibleQuote || !isQuoteExternallyViewable(visibleQuote)) return { status: 'not_found' };
+
   // 5. Claim a usage atomically before authorizing the link. The guarded UPDATE
   // takes the link row lock and rechecks revocation/expiry after any lock wait.
   // This orders resolution against resend/reminder revocation: whichever write
@@ -262,7 +300,8 @@ export async function resolve(
       .select('*', knex.raw('(expires_at <= now()) as is_expired'))
       .where({ link_id: candidate.link_id })
       .first();
-    if (!current) return { status: 'not_found' };
+    const currentQuote = await db.table<IQuote>('quotes').where({ quote_id: candidate.quote_id }).first();
+    if (!current || !currentQuote || !isQuoteExternallyViewable(currentQuote)) return { status: 'not_found' };
     if (current.is_expired) return { status: 'expired' };
     if (current.revoked_at && current.revoked_reason === 'superseded') return { status: 'superseded' };
     if (current.revoked_at) return { status: 'revoked' };
@@ -278,9 +317,7 @@ export async function resolve(
   if (link.revoked_at && link.revoked_reason === 'superseded') {
     return { status: 'superseded' };
   }
-  if (quote.status === 'superseded') {
-    return { status: 'superseded' };
-  }
+  if (!isQuoteExternallyViewable(quote)) return { status: 'not_found' };
   if (link.revoked_at) {
     return { status: 'revoked' };
   }

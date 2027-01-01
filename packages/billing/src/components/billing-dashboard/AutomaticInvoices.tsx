@@ -145,14 +145,14 @@ function isUnreportedUsageAckRequiredFailure(
 function BillingTableSkeleton({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {
   return (
     <div className="w-full" data-testid="billing-table-skeleton" aria-hidden="true">
-      <div className="flex items-center gap-4 border-b border-[rgb(var(--color-border-200))] py-3">
+      <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] py-tile-y">
         {Array.from({ length: columns }).map((_, columnIndex) => (
           <Skeleton key={`billing-skeleton-head-${columnIndex}`} className="h-4 flex-1" />
         ))}
       </div>
       <div className="divide-y divide-[rgb(var(--color-border-100))]">
         {Array.from({ length: rows }).map((_, rowIndex) => (
-          <div key={`billing-skeleton-row-${rowIndex}`} className="flex items-center gap-4 py-4">
+          <div key={`billing-skeleton-row-${rowIndex}`} className="flex items-center gap-toolbar py-list-row">
             {Array.from({ length: columns }).map((_, columnIndex) => (
               <Skeleton key={`billing-skeleton-cell-${rowIndex}-${columnIndex}`} className="h-4 flex-1" />
             ))}
@@ -1515,7 +1515,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     const groupCurrency = group.candidate.currencyCode?.trim() || undefined;
     if (summary.allKnown) {
       return (
-        <div className="flex items-center justify-end gap-1 font-semibold font-mono tabular-nums text-foreground">
+        <div className="flex items-center justify-end gap-1 font-semibold tabular-nums text-foreground">
           <Check className="h-3.5 w-3.5 text-success" />
           {money(summary.knownCents, groupCurrency)}
         </div>
@@ -1524,7 +1524,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     if (summary.hasKnown) {
       return (
         <div className="text-right">
-          <div className="font-semibold font-mono tabular-nums text-foreground">{money(summary.knownCents, groupCurrency)}</div>
+          <div className="font-semibold tabular-nums text-foreground">{money(summary.knownCents, groupCurrency)}</div>
           <div className="text-2xs text-muted-foreground">
             {t('automaticInvoices.amount.plusAtGeneration', {
               count: summary.atGenerationCount,
@@ -2579,7 +2579,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   return (
   // Removed TooltipProvider wrapper
       <>
-      <div className="space-y-8">
+      <div className="space-y-field">
         {loadError ? (
           <Alert variant="destructive" className="relative">
             <AlertDescription>
@@ -2595,7 +2595,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 id="retry-load-button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
+                className="mt-head"
                 onClick={() => {
                   setLoadError(null);
                   // Reset to page 1 to trigger a fresh load
@@ -2623,28 +2623,28 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           data-testid="automatic-invoices-due-work-region"
         >
           {needsApprovalParentGroups.length > 0 ? (
-            <div className="mb-6 rounded-md border border-warning/40 bg-warning/5 p-4" data-testid="needs-approval-section">
+            <div className="mb-block rounded-md border border-warning/40 bg-warning/5 p-tile" data-testid="needs-approval-section">
               <h2 className="text-lg font-semibold">
                 {t('automaticInvoices.ready.needsApproval.title', {
                   defaultValue: 'Needs approval',
                 })}
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-title text-sm text-muted-foreground">
                 {t('automaticInvoices.ready.needsApproval.description', {
                   defaultValue: 'These recurring windows contain billable time that is not approved yet. The entire invoice window is blocked until approvals are complete.',
                 })}
               </p>
-              <div className="mt-4 space-y-3">
+              <div className="mt-block space-y-block">
                 {needsApprovalParentGroups.map((group) => {
                   const blockedEntryCount = group.candidate.approvalBlockedEntryCount ?? 0;
                   return (
                     <div
                       key={`needs-approval-${group.parentSummary.candidateKey}`}
-                      className="rounded-md border border-warning/30 bg-background/90 p-3"
+                      className="rounded-md border border-warning/30 bg-background/90 p-tile"
                       data-testid={`needs-approval-row-${group.parentSummary.candidateKey}`}
                     >
-                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                        <div className="space-y-1 text-sm">
+                      <div className="flex flex-col gap-block md:flex-row md:items-start md:justify-between">
+                        <div className="space-y-fact text-sm">
                           <div className="font-medium">
                             {group.parentSummary.clientName ?? t('common.labels.unknownClient', {
                               defaultValue: 'Unknown client',
@@ -2673,7 +2673,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             windowStart: group.candidate.windowStart,
                             windowEnd: group.candidate.windowEnd,
                           })}
-                          className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
+                          className="inline-flex items-center rounded-md border px-tile-x py-list-row text-sm font-medium hover:bg-muted"
                         >
                           {t('automaticInvoices.ready.needsApproval.actions.reviewApprovals', {
                             defaultValue: 'Review approvals',
@@ -2688,7 +2688,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           ) : null}
 
           {/* Data-first: the saved views and one filter row, the grid sits immediately below. */}
-          <div className="mb-4 space-y-head">
+          <div className="mb-block space-y-head">
             <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
               {([
                 { key: 'all', labelKey: 'automaticInvoices.views.all', default: 'All' },
@@ -2721,7 +2721,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           </div>
 
           {Object.keys(errors).length > 0 && (
-            <Alert variant="destructive" className="relative mb-4">
+            <Alert variant="destructive" className="relative mb-block">
               <AlertDescription>
                 <button
                   onClick={() => setErrors({})}
@@ -2730,7 +2730,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <h4 className="font-semibold mb-2">
+                <h4 className="font-semibold mb-head">
                   {t(AUTOMATIC_INVOICE_ERROR_TITLE_KEYS[errorOperation], {
                     defaultValue:
                       errorOperation === 'delete'
@@ -2773,11 +2773,11 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           />
 
           {materializationGaps.length > 0 ? (
-            <Alert className="mb-4 border-warning/40 bg-warning/5" data-testid="recurring-materialization-gap-panel">
+            <Alert className="mb-block border-warning/40 bg-warning/5" data-testid="recurring-materialization-gap-panel">
               <AlertDescription>
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <div className="space-y-2">
                       <h4 className="font-semibold">
                         {t('automaticInvoices.materializationGap.title', {
@@ -2789,7 +2789,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           defaultValue: 'A billing schedule changed for these clients, so their upcoming charges are out of date and cannot be invoiced yet. Rebuilding updates the charges to match the current schedule. Charges that were already invoiced are not affected.',
                         })}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <Button
                           id="fix-all-service-periods"
                           variant="default"
@@ -2808,15 +2808,15 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         ) : null}
                       </div>
                     </div>
-                    <ul className="space-y-3">
+                    <ul className="space-y-block">
                       {materializationGaps.map((gap) => (
                         <li
                           key={gap.selectionKey}
-                          className="rounded-md border border-warning/30 bg-background/80 px-3 py-3"
+                          className="rounded-md border border-warning/30 bg-background/80 px-3 py-list-row"
                           data-testid={`recurring-materialization-gap-${gap.selectionKey}`}
                         >
-                          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                            <div className="space-y-1 text-sm">
+                          <div className="flex flex-col gap-toolbar md:flex-row md:items-start md:justify-between">
+                            <div className="space-y-fact text-sm">
                               <div className="font-medium">
                                 {gap.clientName ?? t('common.labels.unknownClient', { defaultValue: 'Unknown client' })}
                               </div>
@@ -2844,7 +2844,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             <div className="flex flex-col items-start gap-2">
                               <a
                                 href={buildServicePeriodRepairHref(gap.scheduleKey)}
-                                className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
+                                className="inline-flex items-center rounded-md border px-tile-x py-list-row text-sm font-medium hover:bg-muted"
                               >
                                 {t('automaticInvoices.materializationGap.reviewLink', {
                                   defaultValue: 'Review service periods',
@@ -2868,7 +2868,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
 
           {/* Selection / summary bar */}
           <div
-            className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 shadow-sm ${
+            className={`sticky top-0 z-10 mb-field flex flex-wrap items-center gap-x-block gap-y-head rounded-lg border px-tile-x py-tile-y shadow-sm ${
               hasSelection
                 ? 'border-transparent bg-gradient-to-r from-primary-600 to-primary-500 text-primary-foreground dark:from-primary-700 dark:to-primary-600'
                 : 'border-border bg-card text-foreground'
@@ -2916,7 +2916,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 <div className="ml-auto text-right leading-tight">
                   {selectionKnownCents > 0 ? (
                     <>
-                      <div className="font-semibold font-mono tabular-nums">{money(selectionKnownCents, selectionCurrencyCode)}</div>
+                      <div className="font-semibold tabular-nums">{money(selectionKnownCents, selectionCurrencyCode)}</div>
                       <div className="text-2xs text-primary-foreground/80">
                         {selectionAtGenerationCount > 0
                           ? t('automaticInvoices.summary.knownPlusAtGeneration', {
@@ -2940,7 +2940,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     </>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Button
                     id="preview-selected-button"
                     variant="outline"
@@ -2952,7 +2952,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     }}
                     disabled={selectedSelectionGroups.length === 0 || isPreviewLoading}
                   >
-                    <Eye className="mr-2 h-4 w-4" />
+                    <Eye className="mr-toolbar h-4 w-4" />
                     {isPreviewLoading
                       ? t('common.actions.loading', { defaultValue: 'Loading...' })
                       : t('automaticInvoices.actions.previewSelected', { defaultValue: 'Preview selected' })}
@@ -2964,7 +2964,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     onClick={handleGenerateInvoices}
                     disabled={generatableSelectedExecutionRows.length === 0 || isGenerating}
                   >
-                    <FileText className="mr-2 h-4 w-4" />
+                    <FileText className="mr-toolbar h-4 w-4" />
                     {isGenerating
                       ? t('manualInvoices.actions.processing', { defaultValue: 'Processing...' })
                       : t('automaticInvoices.actions.generateSelected', {
@@ -3083,7 +3083,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       : t('recurringServicePeriods.values.arrears', { defaultValue: 'Arrears' });
                     return (
                       <div className="min-w-0 space-y-0.5 pl-8">
-                        <div className="flex items-center gap-2 font-medium leading-snug">
+                        <div className="flex items-center gap-toolbar font-medium leading-snug">
                           <span className="min-w-0 truncate">{childTitle}</span>
                           {distinctChargeTags([member]).map(({ type }) => renderChargeTag(type, 1))}
                         </div>
@@ -3149,7 +3149,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   const poScope = group.candidate.purchaseOrderScopeKey?.trim();
                   const currencyCode = group.candidate.currencyCode?.trim();
                   return (
-                    <div className="flex min-w-0 items-start gap-2">
+                    <div className="flex min-w-0 items-start gap-toolbar">
                       <Button
                         id={`toggle-group-${group.parentSummary.parentGroupKey}`}
                         variant="ghost"
@@ -3165,7 +3165,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       >
                         {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                       </Button>
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 space-y-fact">
                         <div className="break-words font-semibold leading-snug">
                           {group.parentSummary.clientName ?? t('common.labels.unknownClient', { defaultValue: 'Unknown client' })}
                           {(() => {
@@ -3365,7 +3365,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         </span>
                       );
                     }
-                    return <span className="font-medium font-mono tabular-nums">{money(amount, record.member.currencyCode?.trim() || record.group.candidate.currencyCode?.trim() || undefined)}</span>;
+                    return <span className="font-medium tabular-nums">{money(amount, record.member.currencyCode?.trim() || record.group.candidate.currencyCode?.trim() || undefined)}</span>;
                   }
                   return renderGroupAmountCell(record.group);
                 },
@@ -3391,7 +3391,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         </div>
 
         <div>
-          <div className="mb-4 space-y-head">
+          <div className="mb-block space-y-head">
             <h2 className="text-lg font-semibold">
               {t('automaticInvoices.history.title', {
                 defaultValue: 'Recurring invoice history',
@@ -3427,7 +3427,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 kind: 'text',
                 keep: 4,
                 render: (_: unknown, record: InvoicedPeriod) => (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <div>{record.assignmentSummary}</div>
                     {record.isMultiAssignment ? (
                       <Badge variant="secondary">
@@ -3447,7 +3447,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 kind: 'status',
                 keep: 5,
                 render: (_: unknown, record: InvoicedPeriod) => (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <Badge variant={formatCadenceSourceBadge(record.cadenceSource).variant}>
                       {formatCadenceSourceText(record.cadenceSource)}
                     </Badge>
@@ -3485,7 +3485,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 kind: 'identifier',
                 keep: 1,
                 render: (_: unknown, record: InvoicedPeriod) => (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <div>{record.invoiceNumber ?? record.invoiceId}</div>
                     {record.invoiceDate ? (
                       <div className="text-xs text-muted-foreground">
@@ -3506,7 +3506,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <div className="flex justify-center">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`actions-trigger-invoiced-${record.invoiceId}`} variant="ghost" className="h-8 w-8 p-0">
+                        <Button id={`actions-trigger-invoiced-${record.invoiceId}`} variant="ghost" className="h-control w-control p-0">
                           <span className="sr-only">
                             {t('common.actions.openMenu', { defaultValue: 'Open menu' })}
                           </span>
@@ -3573,7 +3573,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Reverse recurring invoice',
         })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id='cancel-reverse-billing-cycle-button'
               variant="outline"
@@ -3597,7 +3597,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         )}
       >
         <DialogContent>
-          <div className="flex items-center gap-2 text-destructive mb-4">
+          <div className="flex items-center gap-toolbar text-destructive mb-head">
             <AlertTriangle className="h-5 w-5" />
             <span className="font-semibold">
               {t('automaticInvoices.dialogs.reverse.warningTitle', {
@@ -3626,7 +3626,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             </p>
           </div>
 
-          <Alert variant="warning" className="mt-4">
+          <Alert variant="warning" className="mt-block">
             <AlertDescription className="text-sm space-y-2">
               <p className="font-semibold">
                 {t('automaticInvoices.dialogs.reverse.impactTitle', {
@@ -3647,7 +3647,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     })}
                 </li>
               </ul>
-              <p className="text-destructive font-semibold mt-4">
+              <p className="text-destructive font-semibold mt-block">
                 {t('automaticInvoices.dialogs.reverse.cannotUndo', {
                   defaultValue: 'This action cannot be undone!',
                 })}
@@ -3680,7 +3680,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Invoice preview',
         })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="close-preview-dialog-button"
               variant="outline" // Use outline for secondary action
@@ -3730,7 +3730,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             })}
           </DialogDescription>
           {errors.preview ? (
-            <div className="text-center py-8 space-y-4" data-testid="preview-failure-state">
+            <div className="text-center py-empty space-y-block" data-testid="preview-failure-state">
               {/* Display error message if present */}
               <p className="text-destructive">{errors.preview}</p>
               {previewFailureCode === 'NO_BILLABLE_ACTIVITY' && previewFailureSkipTarget ? (
@@ -3799,7 +3799,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               })()}
             </div>
           ) : previewState.previews.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div className="rounded-md border border-border/70 bg-muted/10 px-3 py-2 text-sm" data-testid="preview-invoice-count-summary">
                 {previewState.invoiceCount === 1
                   ? t('automaticInvoices.dialogs.preview.summaryCombined', {
@@ -3811,7 +3811,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   })}
               </div>
               {previewState.previews.map((previewEntry, previewIndex) => (
-                <div key={previewEntry.previewGroupKey} className="space-y-4 rounded-md border border-border/70 p-3" data-testid={`preview-group-${previewEntry.previewGroupKey}`}>
+                <div key={previewEntry.previewGroupKey} className="space-y-field rounded-md border border-border/70 p-tile" data-testid={`preview-group-${previewEntry.previewGroupKey}`}>
                   <h3 className="font-semibold">
                     {t('automaticInvoices.dialogs.preview.invoiceTitle', {
                       index: previewIndex + 1,
@@ -3890,7 +3890,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 defaultValue: 'Usage not recorded for this period',
                               })}
                             </p>
-                            <ul className="mt-1 list-disc pl-5 space-y-1">
+                            <ul className="mt-fact list-disc pl-5 space-y-fact">
                               {additiveStatuses.map((status) => (
                                 <li key={`${status.client_contract_line_id}:${status.service_id}`}>
                                   {t('automaticInvoices.dialogs.preview.missingUsageService', {
@@ -3936,7 +3936,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 defaultValue: 'Reported period counts',
                               })}
                             </p>
-                            <ul className="mt-1 space-y-1">
+                            <ul className="mt-fact space-y-fact">
                               {reportedPeriodTotalStatuses.map((status) => (
                                 <UsagePeriodTotalQuickEntry
                                   key={`reported:${status.client_contract_line_id}:${status.service_id}:${status.service_period_start}`}
@@ -4005,7 +4005,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       </>
                     );
                   })()}
-                  <div className="border-b pb-4">
+                  <div className="border-b pb-field">
                     <h4 className="font-semibold">
                       {t('automaticInvoices.dialogs.preview.sections.clientDetails', {
                         defaultValue: 'Client details',
@@ -4014,13 +4014,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     <p>{previewEntry.data.customer?.name}</p>
                     <p>{previewEntry.data.customer?.address}</p>
                   </div>
-                  <div className="border-b pb-4">
+                  <div className="border-b pb-field">
                     <h4 className="font-semibold">
                       {t('automaticInvoices.dialogs.preview.sections.invoiceDetails', {
                         defaultValue: 'Invoice details',
                       })}
                     </h4>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-block">
                       <div>
                         <p className="text-sm text-muted-foreground">
                           {t('common.labels.invoiceNumber', { defaultValue: 'Invoice number' })}
@@ -4042,7 +4042,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     </div>
                   </div>
                   <div>
-                    <h4 className="font-semibold mb-2">
+                    <h4 className="font-semibold mb-head">
                       {t('automaticInvoices.dialogs.preview.sections.lineItems', {
                         defaultValue: 'Line items',
                       })}
@@ -4050,10 +4050,10 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     <table className="min-w-full">
                       <thead>
                         <tr className="border-b">
-                          <th className="text-left py-2">{t('automaticInvoices.dialogs.preview.columns.description', { defaultValue: 'Description' })}</th>
-                          <th className="text-right py-2">{t('automaticInvoices.dialogs.preview.columns.quantity', { defaultValue: 'Quantity' })}</th>
-                          <th className="text-right py-2">{t('automaticInvoices.dialogs.preview.columns.rate', { defaultValue: 'Rate' })}</th>
-                          <th className="text-right py-2">{t('automaticInvoices.dialogs.preview.columns.amount', { defaultValue: 'Amount' })}</th>
+                          <th className="text-left py-list-row">{t('automaticInvoices.dialogs.preview.columns.description', { defaultValue: 'Description' })}</th>
+                          <th className="text-right py-list-row">{t('automaticInvoices.dialogs.preview.columns.quantity', { defaultValue: 'Quantity' })}</th>
+                          <th className="text-right py-list-row">{t('automaticInvoices.dialogs.preview.columns.rate', { defaultValue: 'Rate' })}</th>
+                          <th className="text-right py-list-row">{t('automaticInvoices.dialogs.preview.columns.amount', { defaultValue: 'Amount' })}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4064,42 +4064,42 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           if (isContractHeader) {
                             return (
                               <tr key={item.id} className="border-b bg-muted/50 font-semibold">
-                                <td className="py-2 px-2" colSpan={4}>{item.description}</td>
+                                <td className="py-list-row px-2" colSpan={4}>{item.description}</td>
                               </tr>
                             );
                           }
                           if (isDetailLine) {
                             return (
                               <tr key={item.id} className="border-b">
-                                <td className="py-2 px-2">{item.description}</td>
-                                <td className="text-right py-2 px-2"></td>
-                                <td className="text-right py-2 px-2"></td>
-                                <td className="text-right py-2 px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
+                                <td className="py-list-row px-2">{item.description}</td>
+                                <td className="text-right py-list-row px-2"></td>
+                                <td className="text-right py-list-row px-2"></td>
+                                <td className="text-right py-list-row px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
                               </tr>
                             );
                           }
                           return (
                             <tr key={item.id} className="border-b">
-                              <td className="py-2 px-2">{item.description}</td>
-                              <td className="text-right py-2 px-2">{item.quantity}</td>
-                              <td className="text-right py-2 px-2">{money(item.unitPrice, previewEntry.data.currencyCode)}</td>
-                              <td className="text-right py-2 px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
+                              <td className="py-list-row px-2">{item.description}</td>
+                              <td className="text-right py-list-row px-2">{item.quantity}</td>
+                              <td className="text-right py-list-row px-2">{money(item.unitPrice, previewEntry.data.currencyCode)}</td>
+                              <td className="text-right py-list-row px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
                             </tr>
                           );
                         })}
                       </tbody>
                       <tfoot>
                         <tr>
-                          <td colSpan={3} className="text-right py-2 font-semibold">{t('automaticInvoices.dialogs.preview.totals.subtotal', { defaultValue: 'Subtotal' })}</td>
-                          <td className="text-right py-2">{money(previewEntry.data.subtotal, previewEntry.data.currencyCode)}</td>
+                          <td colSpan={3} className="text-right py-list-row font-semibold">{t('automaticInvoices.dialogs.preview.totals.subtotal', { defaultValue: 'Subtotal' })}</td>
+                          <td className="text-right py-list-row">{money(previewEntry.data.subtotal, previewEntry.data.currencyCode)}</td>
                         </tr>
                         <tr>
-                          <td colSpan={3} className="text-right py-2 font-semibold">{t('automaticInvoices.dialogs.preview.totals.tax', { defaultValue: 'Tax' })}</td>
-                          <td className="text-right py-2">{money(previewEntry.data.tax, previewEntry.data.currencyCode)}</td>
+                          <td colSpan={3} className="text-right py-list-row font-semibold">{t('automaticInvoices.dialogs.preview.totals.tax', { defaultValue: 'Tax' })}</td>
+                          <td className="text-right py-list-row">{money(previewEntry.data.tax, previewEntry.data.currencyCode)}</td>
                         </tr>
                         <tr>
-                          <td colSpan={3} className="text-right py-2 font-semibold">{t('automaticInvoices.dialogs.preview.totals.total', { defaultValue: 'Total' })}</td>
-                          <td className="text-right py-2">{money(previewEntry.data.total, previewEntry.data.currencyCode)}</td>
+                          <td colSpan={3} className="text-right py-list-row font-semibold">{t('automaticInvoices.dialogs.preview.totals.total', { defaultValue: 'Total' })}</td>
+                          <td className="text-right py-list-row">{money(previewEntry.data.total, previewEntry.data.currencyCode)}</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -4203,7 +4203,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Purchase order limit overages',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               {t('automaticInvoices.dialogs.poOverage.batchDescription', {
                 defaultValue: 'One or more invoices would exceed a purchase order authorized amount. What do you want to do?',
@@ -4260,7 +4260,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Purchase order limit overages',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-text">
             <p>
               {t('automaticInvoices.dialogs.poOverage.singleDescription', {
                 amount: money(poOverageSingleConfirm.overageCents, poOverageSingleConfirm.currencyCode ?? undefined),
@@ -4295,7 +4295,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Close {{servicePeriod}} at month end?',
         })}
         message={
-          <div className="space-y-2" data-testid="calendar-month-end-close-warning">
+          <div className="space-y-text" data-testid="calendar-month-end-close-warning">
             <p>
               {t('automaticInvoices.monthEndClose.warning', {
                 servicePeriod: monthEndCloseGroup?.parentSummary.servicePeriodLabel ?? '',

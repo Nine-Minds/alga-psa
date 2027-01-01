@@ -751,6 +751,8 @@
           "portalSelectable": "Los usuarios del portal de clientes pueden seleccionar este estado"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Aplicar la política de reapertura a las conversaciones por correo electrónico",
+          "emailConversationsHelp": "Solo se aplica si está activada la reapertura de tickets cerrados al recibir respuestas.",
           "enabledLabel": "Reabrir tickets cerrados con respuestas entrantes",
           "enabledHelp": "Se aplica a las respuestas en hilo coincidentes con tickets ya cerrados en este tablero.",
           "cutoffHoursLabel": "Límite de reapertura (horas)",
@@ -2585,20 +2587,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Crear secreto",
+      "createTitle": "Nuevo secreto",
       "editTitle": "Editar secreto",
       "deleteTitle": "Eliminar secreto",
       "fields": {
         "name": {
-          "label": "Nombre *",
+          "label": "Nombre",
           "placeholder": "MY_API_KEY",
           "help": "Use solo letras mayúsculas, números y guiones bajos"
         },
         "value": {
-          "label": "Valor *",
+          "label": "Valor",
           "placeholder": "Ingrese el valor del secreto",
           "editPlaceholder": "Ingrese un nuevo valor para actualizar",
-          "editHelp": "Déjelo vacío para mantener el valor actual"
+          "editHelp": "Déjelo vacío para mantener el valor actual",
+          "show": "Mostrar valor",
+          "hide": "Ocultar valor"
         },
         "description": {
           "label": "Descripción",
@@ -2615,8 +2619,6 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "create": "Crear secreto",
-        "update": "Actualizar secreto",
         "delete": "Eliminar secreto",
         "deleting": "Eliminando..."
       }
@@ -2631,10 +2633,9 @@
         "loadFailed": "Error al cargar los secretos",
         "deleteFailed": "Error al eliminar el secreto",
         "saveFailed": "Error al guardar el secreto",
-        "nameRequired": "El nombre del secreto es obligatorio",
-        "valueRequired": "El valor del secreto es obligatorio",
-        "noChanges": "No hay cambios para guardar",
-        "fixValidation": "Corrija los errores de validación"
+        "nameRequired": "Ingrese un nombre para el secreto.",
+        "valueRequired": "Ingrese un valor para el secreto.",
+        "noChanges": "No ha cambiado nada. Ingrese un valor o una descripción nuevos, o cancele."
       },
       "permissionDenied": "No tiene permiso para ver secretos."
     }
@@ -2957,6 +2958,7 @@
         "settings": "opciones de visualización y valores predeterminados",
         "conditions": "condiciones",
         "opportunity": "oportunidad vinculada",
+        "invoice_numbering": "quién asignó el número de factura (un número que aún espera a Xero llega como un número de factura normal, con el número provisional que tenía)",
         "additional_fields": "campos adicionales",
         "billing_layout": "diseño elegido",
         "contract_template": "plantilla de contrato de origen",
@@ -2971,6 +2973,7 @@
         "catalog_information": "información de fabricante, proveedor, código de barras y licencia",
         "record_links": "algunos vínculos con otros registros",
         "unmatched_prices": "importes que no corresponden a nada en su plantilla",
+        "signed_content": "el contenido firmado íntegro de las cotizaciones",
         "work_link": "vínculo con la interacción, la solicitud de cita o el paso de la oportunidad al que pertenecen",
         "check_out": "vínculo con el préstamo o la custodia del activo",
         "asset_holder": "quién los tiene",
@@ -4550,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Los períodos de facturación recurrente y sus facturas no concuerdan. Corríjalos en el espacio de trabajo exportado y exporte de nuevo.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Un período de facturación recurrente tiene un formato que esta versión no puede leer. Actualice ambas instalaciones a la misma versión y exporte de nuevo.",
         "TRANSFER_USAGE_QUANTITY": "Un registro de consumo no tiene una cantidad válida. Corríjalo en el espacio de trabajo exportado y exporte de nuevo.",
+        "TRANSFER_SNAPSHOT_INVALID": "Un registro de cotización firmada no coincide con lo que se firmó. Cargue la exportación exactamente como se generó. Si sigue fallando, el registro está dañado en el espacio de trabajo exportado.",
         "TRANSFER_CREDIT_HISTORY": "Los créditos y las facturas a las que se aplicaron no cuadran. Corrija el historial de créditos en el espacio de trabajo exportado y exporte de nuevo.",
         "TRANSFER_PRICING_MISSING": "Faltan en el paquete, o están dañados, precios de servicios de un contrato. Exporte de nuevo el espacio de trabajo.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: algunos registros no tienen cliente y aquí todos lo necesitan. Asígnelos a un cliente en el espacio de trabajo exportado y exporte de nuevo.",
@@ -6028,13 +6032,19 @@
       "empty": "No hay clientes conectados.",
       "meta": "{{host}} · conectado el {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Dirección del servidor MCP",
+        "help": "Añada esta dirección en su aplicación de IA para conectarla.",
+        "copied": "Dirección copiada",
+        "copyFailed": "No se pudo copiar la dirección."
+      },
       "errors": {
         "load": "No se pudieron cargar las conexiones.",
         "disconnect": "No se pudo desconectar."
       },
       "dialog": {
         "title": "Desconectar cliente",
-        "message": "¿Desconectar \"{{name}}\"? Perderá el acceso de inmediato y deberá volver a autorizarse para reconectarse.",
+        "message": "¿Desconectar «{{name}}»? Se revocará el acceso de inmediato y se eliminarán sus suscripciones a eventos. Para volver a conectarlo, tendrá que autorizarlo de nuevo.",
         "confirm": "Desconectar",
         "cancel": "Cancelar"
       }

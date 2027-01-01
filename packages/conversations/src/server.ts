@@ -27,7 +27,7 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export {
-  assertMentionsReadable, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
+  assertMentionsReadable, bindInboundConversationFileWriter, bindInboundConversationPublisher, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
   publishConversationMessage,
 } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
@@ -44,6 +44,13 @@ export {
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
-export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
+export type { PrepareConversationShareInput } from './sharing';
+
+/** Sharing is an editor action. Worker boot only needs the common writer. */
+export async function prepareConversationShare(...args: Parameters<typeof import('./sharing').prepareConversationShare>) {
+  const sharing = await import('./sharing');
+  return sharing.prepareConversationShare(...args);
+}
 export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
 export { listConversationShareFiles, readReadableTicketDocuments } from './shareFiles';
+export { missingInboundFileNames } from './files/inboundMessageFile';

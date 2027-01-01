@@ -305,6 +305,25 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
 
       return await runInTicketFrame(async (trx) => {
         const db = tenantDb(trx, context.tenant);
+
+        // Attempts for one submission queue on its row until the ticket (and its stamp) commits,
+        // so a retry, or a slow first attempt, finds that ticket instead of creating another.
+        const submission = await db.table('service_request_submissions')
+          .where({ submission_id: context.submissionId })
+          .forUpdate()
+          .first<{ execution_status: string; created_ticket_id: string | null } | undefined>(
+            'execution_status',
+            'created_ticket_id'
+          );
+        if (submission?.created_ticket_id) {
+          return { status: 'succeeded', createdTicketId: submission.created_ticket_id } as const;
+        }
+        if (submission && submission.execution_status !== 'pending') {
+          return {
+            status: 'failed',
+            errorSummary: 'The request is no longer pending, so no ticket was created.',
+          } as const;
+        }
         const configuredBoardId = getStringConfig(context.config, 'boardId');
         const configuredStatusId = getStringConfig(context.config, 'statusId');
         const configuredPriorityId = getStringConfig(context.config, 'priorityId');

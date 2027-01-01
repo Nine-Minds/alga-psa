@@ -49,9 +49,9 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
   }, []);
 
   return (
-    <div className={label ? 'mb-4' : ''}>
+    <div className={label ? 'mb-field' : ''}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 mb-label">
           {label}
         </label>
       )}

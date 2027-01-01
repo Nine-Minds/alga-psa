@@ -17,7 +17,9 @@ import {
   PauseCircle,
   PlayCircle,
   Paperclip,
+  PencilLine,
   RefreshCcw,
+  Timer,
   User2,
   Users,
 } from 'lucide-react';
@@ -41,9 +43,12 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { bundleMembershipWording, describeFieldChangeValue, foldFieldChangeText, watcherDisplay, type TimelineFieldChange } from './timelineFieldValue';
+import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -76,7 +81,7 @@ interface FormattedEntry {
   actor: string;
   rawActivity?: TicketActivityRow;
   // Indexable filter fields kept separately from the rendered cells.
-  entryType: 'activity' | 'comment';
+  entryType: 'activity' | 'comment' | 'sla_event';
   eventType: string;
   actorType: string;
 }
@@ -120,6 +125,10 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.client', { defaultValue: 'client' });
     case 'contact_name_id':
       return t('activityTimeline.fields.contact', { defaultValue: 'contact' });
+    case 'location_id':
+      return t('activityTimeline.fields.location', { defaultValue: 'location' });
+    case 'billing_profile_id':
+      return t('activityTimeline.fields.billingProfile', { defaultValue: 'billing profile' });
     case 'contact_group_id':
       return t('activityTimeline.fields.contactGroup', { defaultValue: 'contact group' });
     case 'due_date':
@@ -134,15 +143,30 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.title', { defaultValue: 'title' });
     case 'url':
       return t('activityTimeline.fields.url', { defaultValue: 'URL' });
+    case 'master_ticket_id':
+      return t('activityTimeline.fields.bundleMaster', { defaultValue: 'bundle master' });
+    case 'location_id':
+      return t('activityTimeline.fields.location', { defaultValue: 'location' });
+    case 'itil_impact':
+      return t('activityTimeline.fields.itilImpact', { defaultValue: 'ITIL impact' });
+    case 'itil_urgency':
+      return t('activityTimeline.fields.itilUrgency', { defaultValue: 'ITIL urgency' });
+    case 'description':
+      return t('activityTimeline.fields.description', { defaultValue: 'description' });
     default:
       return field;
   }
 }
 
-function changeLine(field: string, change: { old?: unknown; new?: unknown; oldLabel?: string | null; newLabel?: string | null }, t: TimelineT): string {
-  const oldVal = change.oldLabel ?? (change.old == null ? '∅' : String(change.old));
-  const newVal = change.newLabel ?? (change.new == null ? '∅' : String(change.new));
-  return `${fieldLabel(field, t)}: ${oldVal} → ${newVal}`;
+function changeLine(field: string, change: TimelineFieldChange, t: TimelineT): string {
+  const name = fieldLabel(field, t);
+  if (field === 'description') return name;
+  const text = describeFieldChangeValue(field, change);
+  return foldFieldChangeText(text, {
+    value: ({ from, to }) => `${name}: ${from ?? '∅'} → ${to}`,
+    cleared: () => t('activityTimeline.fieldCleared', { defaultValue: 'cleared {{field}}', field: name }),
+    plain: () => t('activityTimeline.fieldChangedPlain', { defaultValue: 'changed {{field}}', field: name }),
+  });
 }
 
 function eventIcon(eventType: string): React.ReactElement {
@@ -161,6 +185,7 @@ function eventIcon(eventType: string): React.ReactElement {
     case 'TICKET_REOPENED':
     case 'TICKET_BUNDLE_REOPENED':
     case 'TICKET_BUNDLE_STATUS_PROPAGATED':
+    case 'TICKET_BUNDLE_MEMBERSHIP_CHANGED':
       return <RefreshCcw className="h-4 w-4" />;
     case 'TICKET_STATUS_CHANGED':
       return <ArrowRightCircle className="h-4 w-4" />;
@@ -256,6 +281,22 @@ function describeActivity(
 ): { title: string; annotation?: string; subtitle?: string } {
   const actor = actorLabel(activity, t);
   const annotation = notificationSuppressionAnnotation(activity, t);
+
+  // A bundle move names the master by ticket number ("added to bundle under T-1001").
+  const bundleMove = bundleMembershipWording(activity.changes, activity.details);
+  if (bundleMove) {
+    const other = t('activityTimeline.events.bundleMasterFallback', { defaultValue: 'another ticket' });
+    switch (bundleMove.kind) {
+      case 'joined':
+        return { title: t('activityTimeline.events.bundleJoined', { defaultValue: '{{actor}} added this ticket to the bundle under {{master}}', actor, master: bundleMove.to ?? other }), annotation };
+      case 'left':
+        return { title: t('activityTimeline.events.bundleLeft', { defaultValue: '{{actor}} removed this ticket from the bundle (was under {{master}})', actor, master: bundleMove.from ?? other }), annotation };
+      case 'promoted':
+        return { title: t('activityTimeline.events.bundlePromoted', { defaultValue: '{{actor}} made this ticket the bundle master (was under {{master}})', actor, master: bundleMove.from ?? other }), annotation };
+      default:
+        return { title: t('activityTimeline.events.bundleMasterChanged', { defaultValue: '{{actor}} changed the bundle master from {{from}} to {{to}}', actor, from: bundleMove.from ?? other, to: bundleMove.to ?? other }), annotation };
+    }
+  }
 
   switch (activity.event_type) {
     case 'TICKET_CREATED':
@@ -403,12 +444,32 @@ function describeActivity(
     case 'TICKET_CONTACT_GROUP_NOTIFIED':
       return { title: contactGroupNotifiedLabel(activity, t) };
     case 'TICKET_UPDATED': {
-      const fields = Object.keys(activity.changes ?? {});
+      const changes = activity.changes ?? {};
+      const fields = Object.keys(changes);
+      if (fields.length === 1 && fields[0] === 'description') {
+        return { title: t('activityTimeline.events.descriptionEdited', { defaultValue: '{{actor}} edited the description', actor }), annotation };
+      }
       return {
         title: t('activityTimeline.events.updated', { defaultValue: '{{actor}} updated the ticket', actor }),
         annotation,
-        subtitle: fields.length > 0 ? fields.map((field) => fieldLabel(field, t)).join(', ') : undefined,
+        subtitle: fields.length > 0 ? fields.map((field) => changeLine(field, changes[field]!, t)).join(' · ') : undefined,
       };
+    }
+    case 'TICKET_WATCHER_ADDED':
+    case 'TICKET_WATCHER_PAUSED':
+    case 'TICKET_WATCHER_RESUMED':
+    case 'TICKET_WATCHER_REMOVED': {
+      const watcher = watcherDisplay(activity.details) ?? t('activityTimeline.events.watcherFallback', { defaultValue: 'a watcher' });
+      switch (activity.event_type) {
+        case 'TICKET_WATCHER_ADDED':
+          return { title: t('activityTimeline.events.watcherAdded', { defaultValue: '{{actor}} added {{watcher}} to the watch list', actor, watcher }) };
+        case 'TICKET_WATCHER_PAUSED':
+          return { title: t('activityTimeline.events.watcherPaused', { defaultValue: '{{actor}} paused {{watcher}} on the watch list', actor, watcher }) };
+        case 'TICKET_WATCHER_RESUMED':
+          return { title: t('activityTimeline.events.watcherResumed', { defaultValue: '{{actor}} resumed {{watcher}} on the watch list', actor, watcher }) };
+        default:
+          return { title: t('activityTimeline.events.watcherRemoved', { defaultValue: '{{actor}} removed {{watcher}} from the watch list', actor, watcher }) };
+      }
     }
     case 'TICKET_EXTERNAL_LINK_ADDED':
       return { title: t('activityTimeline.events.externalLinkAdded', { defaultValue: '{{actor}} linked {{reference}}', actor, reference: externalLinkReference(activity, t) }) };
@@ -432,6 +493,7 @@ export function formatEntries(
     ? fallbackT('externalLinks.visibility.shared', { defaultValue: 'Visible in client portal' })
     : fallbackT('externalLinks.visibility.internal', { defaultValue: 'Internal only' }),
   t: TimelineT = fallbackT,
+  formatInstant: (iso: string) => string = (iso) => iso,
 ): FormattedEntry[] {
   return entries.map((entry) => {
     if (entry.type === 'activity' && entry.activity) {
@@ -449,6 +511,32 @@ export function formatEntries(
         entryType: 'activity',
         eventType: entry.activity.event_type,
         actorType: entry.activity.actor_type,
+      };
+    }
+
+    if (entry.type === 'sla_event' && entry.slaEvent) {
+      // The alert, the recorded outcome and any later correction are separate rows in time order:
+      // a correction never rewrites the row of the alert it explains.
+      const sla = describeSlaTimelineEvent(
+        entry.slaEvent,
+        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        formatInstant,
+      );
+      const reason = sla.reason
+        ? t('slaHistory.correction.reason', { defaultValue: 'Reason: {{reason}}', reason: sla.reason })
+        : null;
+      const subtitle = [...sla.changes.map((change) => change.text), ...(reason ? [reason] : [])].join(' · ');
+      return {
+        key: `sla-${entry.sortId}`,
+        occurredAt: entry.occurredAt,
+        icon: sla.isCorrection ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        title: sla.title,
+        subtitle: subtitle || undefined,
+        source: sla.actorIsUser ? 'ui' : 'system',
+        actor: sla.actor,
+        entryType: 'sla_event',
+        eventType: entry.slaEvent.event_type,
+        actorType: sla.actorIsUser ? 'user' : 'system',
       };
     }
 
@@ -531,6 +619,7 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },
   { value: 'TICKET_DUPLICATED_TO', label: t('activityTimeline.filters.events.duplicatedTo', { defaultValue: 'Duplicated to' }) },
   { value: 'TICKET_BUNDLE_REOPENED', label: t('activityTimeline.filters.events.bundleReopened', { defaultValue: 'Bundle reopened' }) },
+  { value: 'TICKET_BUNDLE_MEMBERSHIP_CHANGED', label: t('activityTimeline.filters.events.bundleMembershipChanged', { defaultValue: 'Bundle membership changed' }) },
   { value: 'TICKET_BUNDLE_STATUS_PROPAGATED', label: t('activityTimeline.filters.events.bundleStatusPropagated', { defaultValue: 'Bundle status propagated' }) },
 ];
 
@@ -560,6 +649,7 @@ const entryTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.entries.all', { defaultValue: 'All entries' }) },
   { value: 'activity', label: t('activityTimeline.filters.entries.activity', { defaultValue: 'Activity only' }) },
   { value: 'comment', label: t('activityTimeline.filters.entries.comments', { defaultValue: 'Comments only' }) },
+  { value: 'sla_event', label: t('activityTimeline.filters.entries.sla', { defaultValue: 'SLA only' }) },
 ];
 
 function sourceBadge(source: string, t: TimelineT): { label: string; className: string } {
@@ -595,7 +685,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getTicketTimelineEntries(ticketId, { order: 'desc' })
+    getTicketTimelineEntries(ticketId, { order: 'desc', includeSlaEvents: true })
       .then((rows) => {
         if (cancelled) return;
         if (isActionMessageError(rows) || isActionPermissionError(rows)) {
@@ -622,7 +712,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   // above the loading/error early returns to satisfy the rules of hooks.
   const formatted = useMemo(() => formatEntries(entries ?? [], (visible) => visible
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
-    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
+    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets,
+    (iso) => formatTimestamp(iso, formatDate)), [entries, tTickets, formatDate]);
 
   const list = useListController({
     id: 'ticket-activity',
@@ -691,7 +782,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         kind: 'name',
         keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => (
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
               {record.icon}
             </span>
@@ -786,7 +877,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
 
   if (loading) {
     return (
-      <div id="ticket-activity-timeline-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+      <div id="ticket-activity-timeline-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">
         {tCommon('status.loading', { defaultValue: 'Loading...' })}
       </div>
     );
@@ -794,7 +885,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
 
   if (error) {
     return (
-      <div id="ticket-activity-timeline-error" className="p-4 text-sm text-red-600 dark:text-red-400">
+      <div id="ticket-activity-timeline-error" className="p-card text-sm text-red-600 dark:text-red-400">
         {tTickets('activityTimeline.errors.loadFailedPrefix', { defaultValue: 'Failed to load activity timeline:' })} {error}
       </div>
     );
@@ -808,7 +899,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filterBar}
         <div
           id="ticket-activity-timeline-empty"
-          className="p-4 text-sm text-[rgb(var(--color-text-500))]"
+          className="p-card text-sm text-[rgb(var(--color-text-500))]"
         >
           {tTickets('activityTimeline.empty.noActivity', { defaultValue: 'No activity yet. New events will appear here as the ticket changes.' })}
         </div>
@@ -823,7 +914,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
-            className="p-3 text-sm text-[rgb(var(--color-text-500))]"
+            className="p-tile text-sm text-[rgb(var(--color-text-500))]"
           >
             {tTickets('activityTimeline.empty.noMatches', { defaultValue: 'No entries match the current filters.' })}
           </div>
@@ -841,9 +932,9 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {selectedEntry?.rawActivity ? (
           <div
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
-            className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
           >
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                 {selectedEntry.rawActivity.event_type}
               </span>
@@ -863,12 +954,12 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             {selectedEntry.annotation ? (
               <div
                 id={`ticket-activity-entry-annotation-${selectedEntry.key}`}
-                className="mb-1 text-xs text-[rgb(var(--color-text-700))]"
+                className="mb-fact text-xs text-[rgb(var(--color-text-700))]"
               >
                 {selectedEntry.annotation}
               </div>
             ) : null}
-            <pre className="max-h-64 overflow-auto text-xs text-[rgb(var(--color-text-700))]">
+            <CodeBlock className="max-h-64">
 {JSON.stringify(
   {
     event_type: selectedEntry.rawActivity.event_type,
@@ -880,7 +971,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   null,
   2,
 )}
-            </pre>
+            </CodeBlock>
           </div>
         ) : null}
       </div>

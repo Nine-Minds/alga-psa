@@ -39,7 +39,10 @@ import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
+  userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
+
+type DraftReversalTarget = { invoiceId: string; invoiceNumber?: string };
 
 interface DraftsTabProps {
   onRefreshNeeded: () => void;
@@ -61,8 +64,10 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tableKey, setTableKey] = useState(0);
-  const [reverseDialogState, setReverseDialogState] = useState<{ isOpen: boolean; invoiceIds: string[] }>({ isOpen: false, invoiceIds: [] });
+  const [reverseTargets, setReverseTargets] = useState<DraftReversalTarget[]>([]);
   const [isReverseConfirming, setIsReverseConfirming] = useState(false);
+  const [reverseError, setReverseError] = useState<string | null>(null);
+  const [previewRefreshVersion, setPreviewRefreshVersion] = useState(0);
   // Escape hatch for invoices blocked from finalizing because they await external tax import.
   const [taxSourceFixState, setTaxSourceFixState] = useState<{ isOpen: boolean; invoiceId: string | null; invoiceNumber: string | null }>({ isOpen: false, invoiceId: null, invoiceNumber: null });
   const [isFixingTaxSource, setIsFixingTaxSource] = useState(false);
@@ -323,7 +328,60 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   };
 
   const openReverseDialog = (invoiceIds: string[]) => {
-    setReverseDialogState({ isOpen: true, invoiceIds });
+    setReverseTargets(invoiceIds.map(invoiceId => ({
+      invoiceId,
+      invoiceNumber: invoices.find(invoice => invoice.invoice_id === invoiceId)?.invoice_number,
+    })));
+  };
+
+  const handleConfirmReverse = async () => {
+    setIsReverseConfirming(true);
+    setReverseError(null);
+    setError(null);
+    const deletedInvoiceIds = new Set<string>();
+
+    try {
+      for (const { invoiceId, invoiceNumber } of reverseTargets) {
+        const result = await deleteDraftInvoice(invoiceId);
+        if (isInvoiceActionError(result)) {
+          const reason = getErrorMessage(result);
+          setReverseError(invoiceNumber
+            ? t('draftsTab.errors.reverseInvoiceFailed', {
+                defaultValue: 'Could not reverse {{invoiceNumber}}. {{reason}}',
+                invoiceNumber,
+                reason,
+              })
+            : reason);
+          // Export state may have changed since this preview was opened.
+          if (new URLSearchParams(window.location.search).get('invoiceId') === invoiceId) {
+            setPreviewRefreshVersion(version => version + 1);
+          }
+          break;
+        }
+        deletedInvoiceIds.add(invoiceId);
+      }
+    } catch (err) {
+      console.error('Failed to reverse draft invoice(s):', err);
+      setReverseError(userFacingErrorMessage(err, t('draftsTab.errors.reverseFailed', {
+        defaultValue: 'Failed to reverse draft invoice(s). Please try again.',
+      })));
+    } finally {
+      setReverseTargets([]);
+      setIsReverseConfirming(false);
+
+      if (deletedInvoiceIds.size > 0) {
+        setSelectedInvoices(prev => new Set([...prev].filter(id => !deletedInvoiceIds.has(id))));
+        setInvoices(prev => prev.filter(invoice => !deletedInvoiceIds.has(invoice.invoice_id)));
+
+        const previewInvoiceId = new URLSearchParams(window.location.search).get('invoiceId');
+        if (previewInvoiceId && deletedInvoiceIds.has(previewInvoiceId)) {
+          updateUrlParams({ invoiceId: null, templateId: null });
+        }
+
+        // The parent increments refreshTrigger to reload Drafts and the other billing tabs.
+        onRefreshNeeded();
+      }
+    }
   };
 
   const handleFinalizeFromPreview = async () => {
@@ -527,7 +585,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <Button
                 id={`draft-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -536,7 +594,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={async () => await handleFinalizeSingle(record.invoice_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`finalize-draft-${record.invoice_id}-menu-item`}
               >
                 <CheckCircle className="h-4 w-4" />
@@ -567,7 +625,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`download-draft-${record.invoice_id}-menu-item`}
               >
                 <Download className="h-4 w-4" />
@@ -575,7 +633,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => openReverseDialog([record.invoice_id])}
-                className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
                 id={`reverse-draft-${record.invoice_id}-menu-item`}
               >
                 <RotateCcw className="h-4 w-4" />
@@ -589,7 +647,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar controller={list} />
 
       <BulkActionBar
@@ -619,20 +677,26 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
+      {reverseError && (
+        <Alert variant="destructive" className="mb-block">
+          <AlertDescription>{reverseError}</AlertDescription>
+        </Alert>
+      )}
+
       {finalizeNotice && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>{finalizeNotice}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('draftsTab.loading', { defaultValue: 'Loading draft invoices...' })}
               spinnerProps={{ size: 'md' }}
@@ -643,12 +707,12 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </Card>
       ) : filteredInvoices.length === 0 ? (
         <Card>
-          <div className="p-12 text-center">
-            <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
+          <div className="p-empty text-center">
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('draftsTab.empty.title', { defaultValue: 'No draft invoices' })}
             </h3>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-block">
               {t('draftsTab.empty.description', {
                 defaultValue: 'Draft invoices will appear here once you create invoices that have not been finalized.',
               })}
@@ -656,7 +720,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <Button
               id="drafts-view-generate"
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
-              className="flex items-center gap-2"
+              className="flex items-center gap-toolbar"
             >
               {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />
@@ -697,6 +761,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <InvoicePreviewPanel
                 key={`draft-${selectedInvoiceId}`}
                 invoiceId={selectedInvoiceId}
+                invoiceDataRefreshVersion={previewRefreshVersion}
                 templates={templates}
                 selectedTemplateId={selectedTemplateId}
                 onTemplateChange={(templateId) => updateUrlParams({ templateId })}
@@ -705,6 +770,16 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 onDownload={handleDownload}
                 onDraftInvoiceUpdated={async () => {
                   await loadData({ silent: true });
+                }}
+                onInvoiceVoided={async () => {
+                  setSelectedInvoices(prev => {
+                    const next = new Set(prev);
+                    if (selectedInvoiceId) next.delete(selectedInvoiceId);
+                    return next;
+                  });
+                  updateUrlParams({ invoiceId: null, templateId: null });
+                  await loadData({ silent: true });
+                  onRefreshNeeded();
                 }}
                 isFinalized={false}
                 creditApplied={selectedInvoice?.credit_applied || 0}
@@ -717,63 +792,21 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
 
       <ConfirmationDialog
         id="reverse-draft-confirmation"
-        isOpen={reverseDialogState.isOpen}
-        onClose={() => setReverseDialogState({ isOpen: false, invoiceIds: [] })}
-        onConfirm={async () => {
-          const invoiceIds = [...reverseDialogState.invoiceIds];
-          if (invoiceIds.length === 0) {
-            setReverseDialogState({ isOpen: false, invoiceIds: [] });
-            return;
-          }
-
-          setIsReverseConfirming(true);
-          setError(null);
-
-          try {
-            for (const invoiceId of invoiceIds) {
-              const deleteResult = await deleteDraftInvoice(invoiceId);
-              if (isInvoiceActionError(deleteResult)) {
-                throw new Error(getErrorMessage(deleteResult));
-              }
-            }
-
-            setSelectedInvoices(prev => {
-              const next = new Set(prev);
-              invoiceIds.forEach(id => next.delete(id));
-              return next;
-            });
-
-            if (selectedInvoiceId && invoiceIds.includes(selectedInvoiceId)) {
-              updateUrlParams({ invoiceId: null, templateId: null });
-            }
-
-            setReverseDialogState({ isOpen: false, invoiceIds: [] });
-            void loadData();
-            onRefreshNeeded();
-          } catch (err) {
-            console.error('Failed to reverse draft invoice(s):', err);
-            setError(
-              getErrorMessage(err) ||
-                t('draftsTab.errors.reverseFailed', {
-                  defaultValue: 'Failed to reverse draft invoice(s). Please try again.',
-                }),
-            );
-          } finally {
-            setIsReverseConfirming(false);
-          }
-        }}
+        isOpen={reverseTargets.length > 0}
+        onClose={() => setReverseTargets([])}
+        onConfirm={handleConfirmReverse}
         title={t('draftsTab.reverseDialog.title', {
-          count: reverseDialogState.invoiceIds.length,
+          count: reverseTargets.length,
           defaultValue:
-            reverseDialogState.invoiceIds.length > 1
+            reverseTargets.length > 1
               ? 'Reverse draft invoices'
               : 'Reverse draft invoice',
         })}
         message={t('draftsTab.reverseDialog.message', {
-          count: reverseDialogState.invoiceIds.length,
+          count: reverseTargets.length,
           defaultValue:
-            reverseDialogState.invoiceIds.length > 1
-              ? `Reversing ${reverseDialogState.invoiceIds.length} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.`
+            reverseTargets.length > 1
+              ? `Reversing ${reverseTargets.length} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.`
               : 'Reversing this draft invoice will delete it and release any linked time entries or usage records. This action cannot be undone.',
         })}
         confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse draft' })}

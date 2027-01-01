@@ -114,8 +114,8 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -145,7 +145,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
@@ -1400,12 +1400,15 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           );
           tenantDb(trx, tenant).tenantJoin(commentsQuery, 'comments as c', 't.ticket_id', 'c.ticket_id');
           tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+          tenantLeftJoin(trx, tenant, commentsQuery, 'ticket_bundle_mirrors as tbm', 'c.comment_id', 'tbm.child_comment_id');
           if (!narrowed) {
             commentsQuery.whereIn('t.ticket_id', [...authorizedBundleChildIds]);
           }
           return commentsQuery
             .where('c.is_internal', false)
             .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
+            .whereNull('c.deleted_at')
+            .whereNull('tbm.child_comment_id')
             .andWhere('t.master_ticket_id', ticketId)
             .orderBy('c.created_at', 'desc')
             .limit(200);
@@ -1415,6 +1418,93 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       }, EMPTY_BUNDLE_CONTEXT),
     });
     const { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments } = await bundleContextRead;
+
+    // Hydrate userMap / contactMap for aggregated child comment authors who did
+    // not also comment directly on the master ticket so Grid & Entry render their
+    // real names and avatars instead of falling back to "Unknown User".
+    if (filteredAggregatedChildClientComments.length > 0) {
+      const missingChildAuthorIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ user_id?: string | null; actor_reference_id?: string | null; actor_display_name?: string | null; actor_organization_name?: string | null }>)
+            .filter((comment) => !hasCommentCollaborationAttribution(comment))
+            .map((comment) => comment.user_id)
+            .filter((userId): userId is string => Boolean(userId))
+        )
+      ).filter((userId) => !userMap[userId]);
+      const missingChildContactIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ contact_id?: string | null }>)
+            .map((comment) => comment.contact_id)
+            .filter((contactId): contactId is string => Boolean(contactId))
+        )
+      ).filter((contactId) => !contactMap[contactId]);
+
+      type HydratedChildAuthor = {
+        user_id: string;
+        first_name?: string | null;
+        last_name?: string | null;
+        email?: string;
+        user_type?: string | null;
+        contact_id?: string | null;
+      };
+      type HydratedChildContact = {
+        contact_name_id: string;
+        full_name?: string | null;
+        email?: string | null;
+      };
+
+      const [childCommentAuthors, childCommentContacts]: [HydratedChildAuthor[], HydratedChildContact[]] = await Promise.all([
+        missingChildAuthorIds.length > 0
+          ? projectResponseUsers(tenantScopedTable(trx, 'users', tenant))
+              .whereIn('user_id', missingChildAuthorIds)
+              .then((rows) => rows.map(releasedPerson) as HydratedChildAuthor[])
+          : Promise.resolve([] as HydratedChildAuthor[]),
+        missingChildContactIds.length > 0
+          ? tenantScopedTable(trx, 'contacts', tenant)
+              .select('contact_name_id', 'full_name', 'email')
+              .whereIn('contact_name_id', missingChildContactIds) as Promise<HydratedChildContact[]>
+          : Promise.resolve([] as HydratedChildContact[]),
+      ]);
+
+      if (childCommentAuthors.length > 0) {
+        const childAuthorContactIds = Array.from(
+          new Set(
+            childCommentAuthors
+              .filter((author): author is HydratedChildAuthor & { contact_id: string } =>
+                author.user_type === 'client' && Boolean(author.contact_id)
+              )
+              .map((author) => author.contact_id)
+          )
+        );
+        const [childUserAvatarUrls, childContactAvatarUrls] = await Promise.all([
+          getEntityImageUrlsBatch('user', missingChildAuthorIds, tenant).catch(() => new Map<string, string | null>()),
+          childAuthorContactIds.length > 0
+            ? getContactAvatarUrlsBatchAction(childAuthorContactIds, tenant).catch(() => new Map<string, string | null>())
+            : Promise.resolve(new Map<string, string | null>()),
+        ]);
+        for (const author of childCommentAuthors) {
+          userMap[author.user_id] = {
+            user_id: author.user_id,
+            first_name: author.first_name || '',
+            last_name: author.last_name || '',
+            email: author.email,
+            user_type: author.user_type || 'client',
+            avatarUrl: (author.user_type === 'client' && author.contact_id
+              ? childContactAvatarUrls.get(author.contact_id)
+              : childUserAvatarUrls.get(author.user_id)) ?? null,
+          };
+        }
+      }
+
+      for (const contact of childCommentContacts) {
+        contactMap[contact.contact_name_id] = {
+          contact_id: contact.contact_name_id,
+          full_name: contact.full_name || '',
+          email: contact.email || undefined,
+          avatarUrl: null,
+        };
+      }
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
@@ -2759,7 +2849,7 @@ export const loadTicketListItemsByIds = withAuth(async (
       const ordered = await loadTicketRowsByReadTargets(
         trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
       );
-      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
+      return await enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -3139,22 +3229,6 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
       await collaboration.assertWriteAuthority(trx);
-    } else if (!isSystemActor) {
-      // Coarse ticket:update permission is checked by public wrappers, but it
-      // does not establish that this principal can mutate this particular row.
-      // Keep this gate in the shared action boundary so bulk and other public
-      // callers receive the same record-level policy before the update core
-      // loads or changes the ticket.
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user,
-        ticketId: id,
-        action: 'update',
-        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
-        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
-        proposed: validatedData,
-      });
     }
 
     // Serialize the assignment snapshot with its mutation, including team drops.
@@ -3166,6 +3240,26 @@ export async function updateTicketInTransaction(
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
+    }
+
+    if (!collaboration && !isSystemActor) {
+      // Coarse ticket:update permission is checked by public wrappers, but it
+      // does not establish that this principal can mutate this particular row.
+      // Keep this gate in the shared action boundary so bulk and other public
+      // callers receive the same record-level policy before the update core
+      // changes the ticket. It judges the locked row, so the row judged is the
+      // row written.
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
+        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
+        proposed: validatedData,
+      });
     }
 
     if (collaboration) {
@@ -3231,6 +3325,13 @@ export async function updateTicketInTransaction(
     }
     if ('subcategory_id' in updateData && !updateData.subcategory_id) {
       updateData.subcategory_id = null;
+    }
+
+    // Shared edits cannot reach a placement field, and auto-close changes status only.
+    if (!collaboration && !isSystemActor) {
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
     }
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
@@ -3420,8 +3521,15 @@ export async function updateTicketInTransaction(
 
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+        updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+      }
     }
 
     // Evaluate close rules against the final assignment after team resolution and
@@ -3730,50 +3838,22 @@ export async function updateTicketInTransaction(
           },
         }
       : undefined;
-    const curated = await buildCuratedTicketDiffWithLabels(
-      trx,
+    await recordTicketUpdateActivity(trx, {
       tenant,
-      currentTicket,
-      { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
-    );
-
-    if (hasCuratedChanges(curated)) {
-      const changedKeys = Object.keys(curated);
-      let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-      if (newStatus?.is_closed && !oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.CLOSED;
-      } else if (!newStatus?.is_closed && oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.REOPENED;
-      } else if (changedKeys.length === 1) {
-        if (changedKeys[0] === 'status_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-        } else if (changedKeys[0] === 'priority_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-        } else if (changedKeys[0] === 'assigned_to') {
-          activityEventType =
-            updateData.assigned_to == null
-              ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-              : TICKET_ACTIVITY_EVENT.ASSIGNED;
-        } else if (changedKeys[0] === 'board_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-        } else if (changedKeys[0] === 'response_state') {
-          activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-      }
-
-      await writeTicketActivity(trx, {
-        tenant,
-        ticketId: id,
-        eventType: activityEventType,
-        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-        entityId: id,
-        actor: actorInfo,
-        source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
-        changes: curated,
-        details: notificationSuppressionDetails,
-      });
-    }
+      ticketId: id,
+      before: currentTicket,
+      patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
+      actor: actorInfo,
+      source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+      // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+      occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
+      details: notificationSuppressionDetails,
+      // Both statuses are already loaded above; do not look them up again.
+      statusClosure: {
+        wasClosed: oldStatus ? Boolean(oldStatus.is_closed) : null,
+        isClosed: newStatus ? Boolean(newStatus.is_closed) : null,
+      },
+    });
 
     // Publish response state changes from explicit edits and the automatic
     // open-to-closed reset.
@@ -4230,6 +4310,17 @@ export async function addTicketCommentInTransaction(
 
     await reconcileCommentAttachments(trx, tenant, newComment.comment_id!, user.user_id);
 
+  // Bundle child→master reopen: a public reply on a bundled child can
+  // reopen the closed master when reopen_on_child_reply is set. Run before
+  // applyCommentResponseState so a freshly reopened sync_updates master
+  // transitions cleanly to awaiting_internal.
+  if (!isInternal && !isScheduled) {
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
+  }
+
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
     await applyCommentResponseState(trx, {
@@ -4275,17 +4366,6 @@ export async function addTicketCommentInTransaction(
     );
   }
 
-  // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
-  if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
-  }
-
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
   if (!isInternal && !isScheduled) {
     const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
@@ -4313,6 +4393,7 @@ export async function addTicketCommentInTransaction(
           },
           childTicketId: child.ticket_id,
           isResolution,
+          closesTicket: effectiveClosesTicket,
         });
       }
     }
@@ -4752,7 +4833,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
       // bundle child renders exactly like a top-level row.
-      return enrichTicketListItems(trx, tenant, mapped);
+      return await enrichTicketListItems(trx, tenant, mapped);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

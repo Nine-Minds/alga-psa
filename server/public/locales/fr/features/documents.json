@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Impossible de déplacer le document",
     "createFailed": "Impossible de créer le document",
     "saveFailed": "Impossible d'enregistrer le document",
+    "contentNotSyncedYet": "Vos dernières modifications ne sont pas encore enregistrées. Réessayez une fois la connexion rétablie.",
     "loadContentFailed": "Impossible de charger le contenu du document",
     "downloadFailed": "Impossible de télécharger le document",
     "bulkDeleteFailed": "Impossible de supprimer certains documents",
@@ -331,7 +332,8 @@
     "edit": "Modifier",
     "upload": "Téléverser",
     "closePreview": "Fermer l’aperçu",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "close": "Fermer"
   },
   "card": {
     "noDate": "Aucune date",
@@ -350,6 +352,7 @@
     "connection": {
       "connected": "Connecté",
       "connecting": "Connexion en cours",
+      "reconnecting": "Reconnexion",
       "disconnected": "Déconnecté",
       "restoreFailed": "Impossible de rétablir l’édition collaborative. Vérifiez votre connexion et votre accès au document, puis rechargez l’éditeur."
     },
@@ -378,6 +381,11 @@
       "notAnImage": "Seuls les fichiers image peuvent être insérés dans l'éditeur",
       "noSession": "Reconnectez-vous pour téléverser des images"
     }
+  },
+  "viewer": {
+    "empty": "Ce document est vide.",
+    "degraded": "Certaines parties de ce document ne peuvent pas être affichées. Le texte lisible est affiché.",
+    "unreadable": "Ce document ne peut pas être affiché. Le texte lisible apparaît ci-dessous."
   },
   "form": {
     "errorsHeading": "Corrigez les erreurs suivantes :",

@@ -14,7 +14,7 @@ import type {
 import type { AvataxClient } from '../client';
 import { AvataxError, type AvataxTransaction } from '../contracts';
 import { classified } from './errors';
-import { toAvataxTransaction, toCalculation } from './mapping';
+import { toAddressCheck, toAvataxAddress, toAvataxTransaction, toCalculation } from './mapping';
 
 const DOCUMENT_TYPES = ['SalesInvoice', 'ReturnInvoice'] as const;
 
@@ -110,6 +110,13 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
   }
 
   return {
+    searchTaxCodes: ({ text, by, limit }) => classified(false, async () => {
+      const codes = await client.searchTaxCodes(text, limit, by === 'code' ? 'taxCode' : 'description');
+      return codes.map(({ taxCode, description }) => ({ code: taxCode, description: description ?? null }));
+    }),
+
+    checkAddress: (address) => classified(false, async () => toAddressCheck(await client.resolveAddress(toAvataxAddress(address)))),
+
     testConnection: () => classified(false, async () => {
       await client.testConnection();
       await assertCompany();
@@ -126,9 +133,9 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
     calculate: (input) => classified(true, async () => toCalculation(input, await saveDraft(input), true)),
 
     commit: ({ documentCode }) => classified(true, async () => {
-      const documents = await live(documentCode);
-      if (documents.some(({ transaction }) => transaction.status === 'Committed')) return;
-      await client.commit(companyCode, documentCode, documents[0].type);
+      // A committed return must not hide an uncommitted sales draft under the same code.
+      const draft = (await live(documentCode)).find(({ transaction }) => transaction.status !== 'Committed');
+      if (draft) await client.commit(companyCode, documentCode, draft.type);
     }),
 
     reopen: ({ documentCode }) => classified(true, async () => {

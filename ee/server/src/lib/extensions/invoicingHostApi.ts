@@ -6,8 +6,8 @@
  * on behalf of extensions and are scoped to the calling extension's install.
  */
 
-import { Temporal } from '@js-temporal/polyfill'
-import { tenantDb } from '@alga-psa/db'
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { resolveTenantToday, tenantDb } from '@alga-psa/db'
 import type { Knex } from 'knex'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -70,10 +70,6 @@ async function resolveAttributionUserId(trx: Knex.Transaction, tenantId: string)
   return user.user_id
 }
 
-function todayIsoDate(): string {
-  return Temporal.Now.plainDateISO().toString()
-}
-
 export async function createManualInvoice(
   ctx: InstallContext,
   input: CreateManualInvoiceInput
@@ -85,10 +81,8 @@ export async function createManualInvoice(
   try {
     const invoiceId = uuidv4()
 
-    const invoiceDate = input.invoiceDate ?? todayIsoDate()
-    const dueDate = input.dueDate ?? invoiceDate
-
     const invoiceNumber = await numberingService.getNextNumber('INVOICE')
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, ctx.tenantId, input.clientId)
 
     const result = await knex.transaction(async (trx) => {
       const db = tenantDb(trx, ctx.tenantId)
@@ -97,7 +91,11 @@ export async function createManualInvoice(
 
       const client = await getClientDetails(trx, ctx.tenantId, input.clientId)
 
+      const invoiceDate = input.invoiceDate ?? (await resolveTenantToday(trx, ctx.tenantId)).toString()
+      const dueDate = input.dueDate ?? invoiceDate
+
       await db.table('invoices').insert({
+        ...taxProviderStamp,
         invoice_id: invoiceId,
         tenant: ctx.tenantId,
         client_id: input.clientId,
@@ -167,6 +165,12 @@ export async function createManualInvoice(
     }
     if (/service not found/i.test(message)) {
       return { success: false, error: 'Service not found', fieldErrors: { serviceId: 'Service not found' } }
+    }
+
+    // Database errors (SQLSTATE codes) carry SQL text the extension must not see.
+    if (typeof error?.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) {
+      console.error('[invoicingHostApi] createManualInvoice failed', error)
+      return { success: false, error: 'Internal error' }
     }
 
     return { success: false, error: message }

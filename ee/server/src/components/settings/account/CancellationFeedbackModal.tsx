@@ -115,7 +115,7 @@ export default function CancellationFeedbackModal({
       draggable={false}
       hideCloseButton={loading}
     >
-      <div className="space-y-5">
+      <div className="space-y-field">
         {/* Warning */}
         <Alert variant="destructive" id="cancellation-warning-alert">
           <AlertDescription>
@@ -123,7 +123,7 @@ export default function CancellationFeedbackModal({
               {t('cancellationModal.beforeYouCancelBody', { date: formattedEndDate })}
             </DialogDescription>
             {hasScheduledLicenseChange && (
-              <p className="mt-2">{t('cancellationModal.replacesScheduledChange')}</p>
+              <p className="mt-text">{t('cancellationModal.replacesScheduledChange')}</p>
             )}
           </AlertDescription>
         </Alert>

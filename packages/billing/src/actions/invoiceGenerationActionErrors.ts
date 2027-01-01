@@ -6,6 +6,7 @@ import {
   type ActionMessageErrorShape,
   type ActionPermissionErrorShape,
 } from '@alga-psa/ui/lib/errorHandling';
+import { InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import { UnresolvedCatalogPricingError } from '../lib/billing/billingEngine';
 import {
   ManualInvoiceError,
@@ -93,6 +94,8 @@ export function manualInvoiceErrorMessageKey(
   switch (code) {
     case 'BILLING_PROFILE_MISMATCH':
     case 'BILLING_PROFILE_NOT_FOUND':
+    case 'NO_TAX_RATE':
+    case 'INVALID_DEFAULT_TAX_RATE':
       return `msp/invoicing:manualInvoices.errors.${code}`;
     case 'NO_BILLING_EMAIL':
       return NO_BILLING_EMAIL_MESSAGE_KEY;
@@ -138,7 +141,16 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
     // recurring run's generic catch owns them (full logging, generic UI string).
     // Checked before the message matching below, which would otherwise surface a
     // raw, uncoded sentence for codes whose message happens to match a prefix.
+    // Raised by paths that still provision client tax settings.
+    if (error instanceof InvalidDefaultTaxRateError) {
+      return actionError(error.message, manualInvoiceErrorMessageKey('INVALID_DEFAULT_TAX_RATE'));
+    }
+
     if (error instanceof ManualInvoiceError) {
+      // No single date to fill the translation with: keep the English sentence.
+      if (error.code === 'NO_TAX_RATE' && !error.params.date) {
+        return actionError(error.message);
+      }
       const messageKey = manualInvoiceErrorMessageKey(error.code);
       return messageKey
         ? actionError(error.message, messageKey, error.params)

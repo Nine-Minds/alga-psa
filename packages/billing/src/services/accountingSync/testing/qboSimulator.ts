@@ -95,6 +95,7 @@ const SUPPORTED_ENTITIES = [
   'Invoice',
   'CreditMemo',
   'Payment',
+  'RefundReceipt',
   'Item',
   'TaxCode',
   'TaxRate',
@@ -122,6 +123,7 @@ export class QboSimulator {
     Invoice: new Map(),
     CreditMemo: new Map(),
     Payment: new Map(),
+    RefundReceipt: new Map(),
     Item: new Map(),
     TaxCode: new Map(),
     TaxRate: new Map(),
@@ -140,7 +142,7 @@ export class QboSimulator {
 
   /** Drop-in facade matching QboClientService's public surface. */
   readonly client: {
-    create: <T = any>(entityType: string, data: any) => Promise<T>;
+    create: <T = any>(entityType: string, data: any, requestId?: string) => Promise<T>;
     read: <T = any>(entityType: string, id: string) => Promise<T | null>;
     update: <T = any>(entityType: string, data: { Id: string; SyncToken: string; [key: string]: any }) => Promise<T>;
     query: <T = any>(selectQuery: string) => Promise<T[]>;
@@ -154,13 +156,25 @@ export class QboSimulator {
     createOrUpdateCustomer: (payload: { name: string; primaryEmail?: string | null }) => Promise<{ externalId: string; name: string }>;
     voidInvoice: (id: string, syncToken: string) => Promise<any>;
     deleteCreditMemo: (id: string, syncToken: string) => Promise<any>;
+    voidPayment: (id: string, syncToken: string) => Promise<any>;
   };
+
+  /** Intuit replays the original response for a repeated requestid. */
+  private readonly requests = new Map<string, QboSimEntity>();
 
   constructor(options: QboSimulatorOptions = {}) {
     this.options = { realmId: 'realm-sim', companyName: 'Alga Emulated Co', ...options };
 
     this.client = {
-      create: async (entityType, data) => this.createEntity(entityType, data) as any,
+      create: async (entityType, data, requestId) => {
+        if (!requestId) return this.createEntity(entityType, data) as any;
+        if (requestId.length > 50) throw new QboSimError('2050', 'requestid exceeds 50 characters');
+        const previous = this.requests.get(requestId);
+        if (previous) return structuredClone(previous) as any;
+        const created = this.createEntity(entityType, data);
+        this.requests.set(requestId, structuredClone(created));
+        return created as any;
+      },
       read: async (entityType, id) => (this.getStore(entityType).get(id) as any) ?? null,
       update: async (entityType, data) => this.updateEntity(entityType, data) as any,
       query: async (selectQuery) => this.runQuery(selectQuery) as any,
@@ -191,7 +205,8 @@ export class QboSimulator {
         return { externalId: created.Id, name: created.DisplayName };
       },
       voidInvoice: async (id, syncToken) => this.voidInvoice(id, syncToken),
-      deleteCreditMemo: async (id, syncToken) => this.deleteEntity('CreditMemo', id, syncToken)
+      deleteCreditMemo: async (id, syncToken) => this.deleteEntity('CreditMemo', id, syncToken),
+      voidPayment: async (id, syncToken) => this.voidPayment(id, syncToken)
     };
   }
 
@@ -243,6 +258,12 @@ export class QboSimulator {
         return this.createTransactionDocument('Invoice', data);
       case 'CreditMemo':
         return this.createTransactionDocument('CreditMemo', data);
+      case 'RefundReceipt':
+        // A refund needs the account the money left from.
+        if (!data.DepositToAccountRef?.value) {
+          throw new QboSimError('2020', 'Required parameter DepositToAccountRef is missing');
+        }
+        return this.createTransactionDocument('RefundReceipt', data);
       case 'Payment':
         return this.createPayment(data);
       default:
@@ -397,16 +418,21 @@ export class QboSimulator {
     }
   }
 
-  private createTransactionDocument(type: 'Invoice' | 'CreditMemo', data: any): QboSimEntity {
+  private createTransactionDocument(type: 'Invoice' | 'CreditMemo' | 'RefundReceipt', data: any): QboSimEntity {
     const lines = Array.isArray(data.Line) ? data.Line : [];
     const currency = this.currencyOf(data);
     this.assertLineAmountsReconcile(lines, currency);
-    const astTax = type === 'Invoice' ? this.computeAutomatedSalesTax(lines, currency, data.ApplyTaxAfterDiscount === true) : null;
+    const astTax = this.computeAutomatedSalesTax(lines, currency, data.ApplyTaxAfterDiscount === true);
+    // Without AST, refund and credit documents book the tax total the caller
+    // supplies. Invoice totals are left as the existing export tests model them.
+    const suppliedTaxCents =
+      astTax || type === 'Invoice' ? 0 : toCents(data.TxnTaxDetail?.TotalTax ?? 0, currency);
     // QBO computes the total from lines; the caller's TotalAmt is not trusted.
     const totalCents =
       this.sumSalesLines(lines, currency) +
       (type === 'Invoice' ? (this.options.taxAdjustmentCents ?? 0) : 0) +
-      (astTax?.totalCents ?? 0);
+      (astTax?.totalCents ?? 0) +
+      suppliedTaxCents;
     const entity: QboSimEntity = {
       Id: this.allocateId(type),
       SyncToken: '0',
@@ -414,7 +440,8 @@ export class QboSimulator {
       Line: lines,
       ...(astTax ? { TxnTaxDetail: astTax.detail } : {}),
       TotalAmt: toAmount(totalCents, currency),
-      Balance: toAmount(totalCents, currency),
+      // A refund receipt is settled when written and holds no open balance.
+      Balance: toAmount(type === 'RefundReceipt' ? 0 : totalCents, currency),
       TxnDate: data.TxnDate ?? this.now().slice(0, 10)
     };
     this.getStore(type).set(entity.Id, entity);
@@ -464,7 +491,9 @@ export class QboSimulator {
         `Amount received (${toAmount(amountCents, currency)}) exceeds open balance on ${txnType} ${txnId}`
       );
     }
-    target.Balance = toAmount(remaining, currency);
+    // Releasing an allocation cannot reopen a voided invoice: it has no total left to owe.
+    const voidedInvoice = txnType === 'Invoice' && /\bVoided\b/.test(target.PrivateNote ?? '') && Number(target.TotalAmt) === 0;
+    target.Balance = toAmount(voidedInvoice ? 0 : remaining, currency);
     // Balance movement bumps the token and journals a change, like real QBO.
     target.SyncToken = String(Number(target.SyncToken) + 1);
     this.journalChange(txnType, target.Id);
@@ -540,6 +569,26 @@ export class QboSimulator {
     return entity;
   }
 
+  /** QBO keeps a voided payment: amounts zeroed, allocations released, note prefixed. */
+  private voidPayment(id: string, syncToken: string): QboSimEntity {
+    const entity = this.stores.Payment.get(id);
+    if (!entity || entity.deleted) {
+      throw new QboSimError('610', `Object Not Found: Payment ${id}`);
+    }
+    this.assertFreshToken(entity, syncToken);
+    for (const line of entity.Line ?? []) {
+      for (const txn of line?.LinkedTxn ?? []) {
+        this.applyPaymentAllocation(String(txn.TxnType), String(txn.TxnId), -toCents(line.Amount, this.currencyOf(entity)));
+      }
+    }
+    entity.Line = [];
+    entity.TotalAmt = 0;
+    entity.PrivateNote = entity.PrivateNote ? `Voided - ${entity.PrivateNote}` : 'Voided';
+    entity.SyncToken = String(Number(entity.SyncToken) + 1);
+    this.journalChange('Payment', entity.Id);
+    return entity;
+  }
+
   private deleteEntity(entityType: string, id: string, syncToken: string): { Id: string; status: string } {
     const store = this.getStore(entityType);
     const entity = store.get(id);
@@ -590,6 +639,20 @@ export class QboSimulator {
         // QBO returns ACTIVE rows only unless Active is filtered explicitly.
         .filter((item) => includeInactive || item.Active !== false);
       return rows.slice(startPosition - 1, startPosition - 1 + maxResults).map((item) => ({ ...item }));
+    }
+    // Bulk mapping existence check: one Id-only lookup for a list of items.
+    const itemById = selectQuery.match(
+      /^SELECT\s+Id\s+FROM\s+Item\s+WHERE\s+Id\s+IN\s+\(([^)]*)\)(\s+AND\s+Active\s+IN\s+\(\s*true\s*,\s*false\s*\))?\s+MAXRESULTS\s+(\d+)\s*$/i
+    );
+    if (itemById) {
+      const ids = new Set(itemById[1].split(',').map((id) => id.trim().replace(/^'|'$/g, '')));
+      const includeInactive = Boolean(itemById[2]);
+      return Array.from(this.stores.Item.values())
+        .filter((item) => !item.deleted && ids.has(String(item.Id)))
+        // QBO returns ACTIVE rows only unless Active is filtered explicitly.
+        .filter((item) => includeInactive || item.Active !== false)
+        .slice(0, Number(itemById[3]))
+        .map((item) => ({ Id: item.Id }));
     }
     // Tax-code catalog. SELECT * because the nested SalesTaxRateList is the
     // only place the rate components appear.
@@ -674,15 +737,17 @@ export class QboSimulator {
       return this.page(rows, startPosition, maxResults);
     }
 
-    const paymentByCustomer = selectQuery.match(
-      /^SELECT\s+\*\s+FROM\s+Payment\s+WHERE\s+CustomerRef\s*=\s*'((?:[^']|'')*)'\s+STARTPOSITION\s+(\d+)\s+MAXRESULTS\s+(\d+)$/i
+    const byCustomer = selectQuery.match(
+      /^SELECT\s+\*\s+FROM\s+(Payment|CreditMemo|RefundReceipt)\s+WHERE\s+CustomerRef\s*=\s*'((?:[^']|'')*)'\s+STARTPOSITION\s+(\d+)\s+MAXRESULTS\s+(\d+)$/i
     );
-    if (paymentByCustomer) {
-      const customerId = paymentByCustomer[1].replace(/''/g, "'");
-      const rows = Array.from(this.stores.Payment.values())
-        .filter((payment) => !payment.deleted)
-        .filter((payment) => String(payment.CustomerRef?.value ?? '') === customerId);
-      return this.page(rows, paymentByCustomer[2], paymentByCustomer[3]);
+    if (byCustomer) {
+      const customerId = byCustomer[2].replace(/''/g, "'");
+      const store = this.getStore(['Payment', 'CreditMemo', 'RefundReceipt']
+        .find((type) => type.toLowerCase() === byCustomer[1].toLowerCase())!);
+      const rows = Array.from(store.values())
+        .filter((row) => !row.deleted)
+        .filter((row) => String(row.CustomerRef?.value ?? '') === customerId);
+      return this.page(rows, byCustomer[3], byCustomer[4]);
     }
 
     throw new QboSimError('SIM_UNSUPPORTED', `QboSimulator does not model query: ${selectQuery}`);
@@ -827,6 +892,8 @@ export class QboSimulator {
   }
 
   seedItem(params: {
+    /** Real QBO ids are numeric strings; pass one when the caller checks that. */
+    id?: string;
     name: string;
     type: 'Service' | 'NonInventory' | 'Inventory' | 'Category';
     sku?: string;
@@ -843,7 +910,7 @@ export class QboSimulator {
   }): QboSimEntity {
     const at = this.tick();
     const entity: QboSimEntity = {
-      Id: this.allocateId('Item'),
+      Id: params.id ?? this.allocateId('Item'),
       SyncToken: '0',
       Name: params.name,
       Type: params.type,

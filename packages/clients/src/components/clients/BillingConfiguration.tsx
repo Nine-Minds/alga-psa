@@ -14,7 +14,6 @@ import {
   getClientTaxRates,
   getClientBillingSetupBundle,
   getInvoiceCopyRecipients,
-  saveInvoiceCopyRecipients,
   type InvoiceCopyRecipientsState,
   type ClientBillingSetupBundle,
   type BillingSetupBundlePart,
@@ -22,10 +21,9 @@ import {
   updateDefaultClientTaxRate,
   type ClientTaxRateDetails,
 } from '@alga-psa/clients/actions';
-import {
-  getTaxRatesAsync,
-  setClientTemplateAsync,
-} from '../../lib/billingHelpers';
+import { getTaxRatesAsync } from '../../lib/billingHelpers';
+import type { InvoiceCopyRecipientInput } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { useClientBillingUpdatePermission } from './useClientBillingUpdatePermission';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
@@ -45,6 +43,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -52,9 +51,26 @@ import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTerm
 
 interface BillingConfigurationProps {
     client: IClient;
-    onSave: (updatedClient: Partial<IClient>) => void;
+    /** Saves the client fields, and the copy recipients when given, in one transaction. */
+    onSave: (
+        updatedClient: Partial<IClient>,
+        options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
+    ) => void | Promise<void>;
     contacts?: IContact[];
 }
+
+/** The form fields that Save stores, all columns of the client record. */
+const SAVED_FIELDS = [
+    'payment_terms',
+    'preferred_payment_method',
+    'auto_invoice',
+    'invoice_delivery_method',
+    'invoice_template_id',
+    'billing_contact_id',
+    'billing_email',
+    'region_code',
+    'default_currency_code',
+] as const;
 
 const isReturnedActionError = (value: unknown) =>
     isActionMessageError(value) || isActionPermissionError(value);
@@ -64,7 +80,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     const [activeTab, setActiveTab] = useState('general');
     const [billingConfig, setBillingConfig] = useState({
         // '' = unset: follows the tenant default. Legacy free text is treated as unset,
-        // matching due-date calculation, and is replaced with '' on save.
+        // matching due-date calculation. The stored text stays until another term is chosen.
         payment_terms: paymentTermIdSchema.safeParse(client.payment_terms).data ?? '',
         credit_limit: client.credit_limit || 0,
         preferred_payment_method: client.preferred_payment_method || '',
@@ -76,6 +92,10 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         region_code: client.region_code || null,
         default_currency_code: client.default_currency_code || 'USD',
     });
+    // What the form loaded with, then what it last saved. Only fields that differ from it are sent, so a
+    // value the form merely shows differently (a legacy payment term, an unset auto_invoice) is not a change.
+    const savedConfigRef = React.useRef(billingConfig);
+    const readOnly = !useClientBillingUpdatePermission().canUpdate;
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [isSavingBillingConfig, setIsSavingBillingConfig] = useState(false);
@@ -218,52 +238,46 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         }
         setIsSavingBillingConfig(true);
         try {
-            const {
-                payment_terms,
-                preferred_payment_method,
-                auto_invoice,
-                invoice_delivery_method,
-                billing_contact_id,
-                billing_email,
-                invoice_template_id,
-                region_code,
-                default_currency_code,
-            } = billingConfig;
-
-            // First, because the server can refuse it: nothing else is saved when it does.
-            if (copyRecipients && copyRecipientsChanged) {
-                const saved = await saveInvoiceCopyRecipients({
-                    clientId: client.client_id,
-                    recipients: toCopyRecipientInputs(copyRecipients.recipients),
-                });
-                if (isReturnedActionError(saved)) {
-                    setErrorMessage(getErrorMessage(saved));
-                    return;
+            const submitted = billingConfig;
+            const saved = savedConfigRef.current;
+            const updates: Partial<IClient> = {};
+            for (const field of SAVED_FIELDS) {
+                if ((submitted[field] ?? '') !== (saved[field] ?? '')) {
+                    Object.assign(updates, { [field]: submitted[field] });
                 }
-                setCopyRecipients({ ...copyRecipients, recipients: saved });
-                setCopyRecipientsChanged(false);
+            }
+            if ('invoice_template_id' in updates) {
+                // '' clears the stored template.
+                updates.invoice_template_id = submitted.invoice_template_id?.trim() || '';
             }
 
-            await onSave({
-                payment_terms,
-                preferred_payment_method,
-                auto_invoice,
-                invoice_delivery_method,
-                billing_contact_id,
-                billing_email,
-                region_code,
-                default_currency_code
-            });
+            const invoiceCopyRecipients = copyRecipients && copyRecipientsChanged
+                ? toCopyRecipientInputs(copyRecipients.recipients)
+                : undefined;
 
-            if (invoice_template_id !== client.invoice_template_id) {
-                await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+            if (invoiceCopyRecipients) {
+                await onSave(updates, { invoiceCopyRecipients });
+            } else if (Object.keys(updates).length > 0) {
+                await onSave(updates);
+            }
+            savedConfigRef.current = submitted;
+
+            if (invoiceCopyRecipients) {
+                setCopyRecipientsChanged(false);
+                // Take over the stored rows, with their status.
+                try {
+                    const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+                    if (!isReturnedActionError(latest)) setCopyRecipients(latest);
+                } catch (error) {
+                    console.error('Failed to reload invoice copy recipients:', error);
+                }
             }
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
         } catch (error) {
-            const message = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
-            setErrorMessage(message);
-            handleError(error, message);
+            const fallbackMessage = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
+            setErrorMessage(userFacingErrorMessage(error, fallbackMessage));
+            handleError(error, isReturnedActionError(error) ? undefined : fallbackMessage);
         } finally {
             setIsSavingBillingConfig(false);
         }
@@ -347,7 +361,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     onClose={() => setErrorMessage(null)}
                     draggable={false}
                     footer={
-                        <div className="flex justify-end space-x-2">
+                        <div className="flex justify-end space-x-toolbar">
                             <Button
                                 id="close-error-dialog-btn"
                                 onClick={() => setErrorMessage(null)}
@@ -358,14 +372,14 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         </div>
                     }
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         <p className="text-sm text-red-600">{errorMessage}</p>
                     </div>
                 </Dialog>
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="mb-4">
+                <TabsList className="mb-head">
                     <TabsTrigger value="general">{t('billingConfiguration.general', { defaultValue: 'General' })}</TabsTrigger>
                     <TabsTrigger value="contracts">{t('billingConfiguration.contracts', { defaultValue: 'Contracts' })}</TabsTrigger>
                     <TabsTrigger value="taxRates">{t('billingConfiguration.taxRates', { defaultValue: 'Tax rates' })}</TabsTrigger>
@@ -376,12 +390,13 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
                     {bundleState === 'loading' ? (
-                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                        <div className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
                             {t('common.states.loading', { defaultValue: 'Loading...' })}
                         </div>
                     ) : (
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
+                            readOnly={readOnly}
                             billingConfig={billingConfig}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
@@ -399,6 +414,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         />
 
                         <ClientBillingSchedule
+                            readOnly={readOnly}
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
                             initialProfileCycles={part(bundle?.billingProfileCycles)}
@@ -406,6 +422,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         />
 
                         <ClientBillingProfiles
+                            readOnly={readOnly}
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
@@ -466,7 +483,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     )}
                 </TabsContent>
 
-                <TabsContent value="contracts" className="space-y-6">
+                <TabsContent value="contracts" className="space-y-block">
                     <ClientContractAssignment clientId={client.client_id} />
                 </TabsContent>
 

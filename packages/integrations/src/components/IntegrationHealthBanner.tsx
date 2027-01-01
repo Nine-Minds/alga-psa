@@ -41,6 +41,10 @@ const MESSAGES: Record<IntegrationHealthReason, { key: string; defaultValue: str
     key: 'banners.integrationHealth.rmm.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected — its credentials can no longer be refreshed.',
   },
+  rmm_webhook_setup_required: {
+    key: 'banners.integrationHealth.rmm.webhookSetupRequired',
+    defaultValue: '{{providerName}} webhook setup is incomplete, so real-time device and alert updates are not being received. Reconnect to repair it.',
+  },
   accounting_reconnect_required: {
     key: 'banners.integrationHealth.accounting.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected before accounting sync can run again.',
@@ -113,7 +117,7 @@ export function IntegrationHealthBanner({ initialAlerts }: {
   if (visibleAlerts.length === 0) return null;
 
   return (
-    <div className="mx-3 mt-2 flex flex-col gap-2">
+    <div className="mx-page-edge mt-page-top flex flex-col gap-head">
       {visibleAlerts.map((alert) => {
         const message = MESSAGES[alert.reason];
 
@@ -124,7 +128,7 @@ export function IntegrationHealthBanner({ initialAlerts }: {
             variant={alert.severity === 'error' ? 'destructive' : 'warning'}
           >
             <AlertDescription>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-toolbar">
                 <div className="flex-1 text-sm">
                   {t(message.key, {
                     defaultValue: message.defaultValue,

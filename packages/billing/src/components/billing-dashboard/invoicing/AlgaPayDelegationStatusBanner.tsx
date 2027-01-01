@@ -22,6 +22,7 @@ import {
   withdrawAlgaPayInvoiceDelegationAction,
   type AlgaPayInvoiceDelegationSummary,
 } from '../../../actions/algapayDelegationActions';
+import type { AlgaPayRepaymentWaitReason } from '../../../services/algapay/repaymentWait';
 
 export interface AlgaPayDelegationStatusBannerProps {
   invoiceId: string;
@@ -86,6 +87,45 @@ function formatMismatchReasonLabel(code: string, t: TFunction): string {
     default:
       return t('invoicePreview.algapay.mismatchReasons.other', {
         defaultValue: 'Local and AlgaPay balances require manual reconciliation',
+      });
+  }
+}
+
+function formatRepaymentWait(
+  reason: AlgaPayRepaymentWaitReason, amount: string, t: TFunction,
+): string {
+  switch (reason) {
+    case 'queued':
+      return t('invoicePreview.algapay.repaymentWait.queued', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. Alga has queued it and will send it shortly.',
+      });
+    case 'closing_request':
+      return t('invoicePreview.algapay.repaymentWait.closing_request', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. Alga is closing the old payment request and will send the refund once AlgaPay confirms it is closed.',
+      });
+    case 'active_payment':
+      return t('invoicePreview.algapay.repaymentWait.active_payment', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. A payment on the old request is still in progress. Alga will close the request and send the refund when that payment finishes.',
+      });
+    case 'request_mismatch':
+      return t('invoicePreview.algapay.repaymentWait.request_mismatch', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. The payment request in AlgaPay does not match this invoice, so the refund has not been sent. Check the request in AlgaPay.',
+      });
+    case 'close_not_permitted':
+      return t('invoicePreview.algapay.repaymentWait.close_not_permitted', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. Alga is not permitted to close the old payment request. Reauthorize the AlgaPay connection with payment request permissions.',
+      });
+    case 'connection_unavailable':
+      return t('invoicePreview.algapay.repaymentWait.connection_unavailable', {
+        amount, defaultValue: 'A {{amount}} refund is waiting. AlgaPay cannot be reached through this connection. Check the AlgaPay connection if this continues.',
+      });
+    case 'refund_failed':
+      return t('invoicePreview.algapay.repaymentWait.refund_failed', {
+        amount, defaultValue: 'A {{amount}} refund failed. Retry the refund, or release collection of the unchanged balance.',
+      });
+    default:
+      return t('invoicePreview.algapay.repaymentWait.needs_review', {
+        amount, defaultValue: 'A {{amount}} refund is on hold and will not continue by itself. Review the payment before taking further action.',
       });
   }
 }
@@ -164,6 +204,10 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       : summary.authorityExpired || summary.pendingAction === 'withdraw_pending'
         ? 'warning'
         : 'info';
+
+  const wait = summary.repaymentWait;
+  const formatWaitTime = (value: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
   const handleRefresh = async () => {
     setBusyAction('refresh');
@@ -327,6 +371,26 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         </div>
       </div>
 
+      {wait ? (
+        <Alert variant={wait.needsAttention ? 'warning' : 'info'} id="algapay-delegation-repayment-wait-alert">
+          <AlertDescription className="space-y-fact text-xs">
+            <p className="font-medium">{formatRepaymentWait(wait.reason, formatAmount(wait.amountMinor), t)}</p>
+            <p>
+              {wait.needsAttention
+                ? t('invoicePreview.algapay.repaymentWait.actionRequired', { defaultValue: 'Staff action is required.' })
+                : t('invoicePreview.algapay.repaymentWait.noAction', { defaultValue: 'No action is needed.' })}
+              {' '}
+              {t('invoicePreview.algapay.repaymentWait.since', {
+                date: formatWaitTime(wait.waitingSince), defaultValue: 'Waiting since {{date}}.',
+              })}
+              {wait.nextCheckAt ? ` ${t('invoicePreview.algapay.repaymentWait.nextCheck', {
+                date: formatWaitTime(wait.nextCheckAt), defaultValue: 'Next check {{date}}.',
+              })}` : null}
+            </p>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {summary.hasActiveReservation ? (
         <Alert variant="warning" id="algapay-delegation-active-reservation-alert">
           <AlertDescription className="text-xs">
@@ -439,7 +503,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             </Button>
           ) : null}
 
-          {!isTerminal && (summary.authorityExpired || normalizedState === 'expired') && summary.canRenewPermission ? (
+          {!wait && !isTerminal && (summary.authorityExpired || normalizedState === 'expired') && summary.canRenewPermission ? (
             <Button
               id="algapay-delegation-renew-button"
               type="button"
@@ -455,7 +519,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             </Button>
           ) : null}
 
-          {!isTerminal && summary.canWithdrawPermission ? (
+          {!wait && !isTerminal && summary.canWithdrawPermission ? (
             <Button
               id="algapay-delegation-withdraw-button"
               type="button"
@@ -469,7 +533,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             </Button>
           ) : null}
 
-          {!isTerminal && summary.authorityExpired && summary.renewalBlockedReason ? (
+          {!wait && !isTerminal && summary.authorityExpired && summary.renewalBlockedReason ? (
             <span
               id="algapay-delegation-renewal-blocked-hint"
               className="text-xs text-[rgb(var(--color-text-600))]"
@@ -492,7 +556,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-delegation-withdraw-cancel"
               type="button"
@@ -517,7 +581,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.withdrawDialogBody', {
                 defaultValue:
@@ -549,7 +613,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-delegation-reconcile-cancel"
               type="button"
@@ -573,7 +637,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.reconcileDialogBody', {
                 defaultValue:

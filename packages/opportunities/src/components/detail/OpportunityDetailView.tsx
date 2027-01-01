@@ -18,6 +18,8 @@ import { oneTimeCents } from '../../lib/pipelineReporting';
 import type { OpportunityStepAssignee } from '../../actions/opportunityStepActions';
 import { WhySentenceText } from '../WhySentenceText';
 import { OpportunityDocumentsTile } from './OpportunityDocumentsTile';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 const OPPORTUNITY_TYPE_DEFAULTS = {
   new_logo: 'New client',
@@ -90,7 +92,7 @@ export function OpportunityDetailView({
   }));
 
   const leftRail = (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-block">
       <BentoTile
         id="opportunity-detail-value-tile"
         title={t('opportunities.detail.value', 'Value')}
@@ -115,7 +117,7 @@ export function OpportunityDetailView({
         <p className="mb-1.5 text-[11px] uppercase tracking-wide text-[rgb(var(--color-text-400))]">
           {detail.currency_code}
         </p>
-        <dl className="space-y-1.5 text-sm">
+        <dl className="space-y-fact text-sm">
           <div className="flex justify-between">
             <dt className="text-[rgb(var(--color-text-500))]">{t('opportunities.detail.recurring', 'Recurring')}</dt>
             <dd className="font-medium tabular-nums text-[rgb(var(--color-text-900))]">
@@ -156,7 +158,7 @@ export function OpportunityDetailView({
           onValueChange={(v: string) => onConfidenceChange(detail.opportunity_id, v as OpportunityConfidence)}
           disabled={!open}
         />
-        <p className="mt-2 text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
+        <p className="mt-help text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
           {t(
             'opportunities.detail.confidenceNote',
             'Confidence is the owner\u2019s call. The stage comes from evidence. The two are shown side by side, never merged.'
@@ -167,14 +169,14 @@ export function OpportunityDetailView({
   );
 
   const rightRail = (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-block">
       <BentoTile
         id="opportunity-detail-people-tile"
         title={t('opportunities.detail.people', 'People')}
         icon={<Users className="h-4 w-4" aria-hidden="true" />}
       >
         {onAssignOwner && assignees.length > 0 ? (
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="opportunity-detail-owner">{t('opportunities.detail.owner', 'Owner')}</Label>
             <UserPicker
               data-automation-id="opportunity-detail-owner"
@@ -192,11 +194,11 @@ export function OpportunityDetailView({
             {t('opportunities.detail.owner', 'Owner')}: {detail.owner_name}
           </p>
         )}
-        <p className="mt-2 text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
+        <p className="mt-fact text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
           {t('opportunities.detail.ownerNote', 'Individual steps can be assigned to other people. The deal keeps one owner.')}
         </p>
         {detail.contact_name ? (
-          <p className="mt-2 text-[13px] text-[rgb(var(--color-text-600))]">{detail.contact_name}</p>
+          <p className="mt-fact text-[13px] text-[rgb(var(--color-text-600))]">{detail.contact_name}</p>
         ) : null}
       </BentoTile>
 
@@ -221,7 +223,7 @@ export function OpportunityDetailView({
         ) : (
           <ul className="divide-y divide-[rgb(var(--color-border-100,241_245_249))]">
             {detail.linked_quotes.map((q) => (
-              <li key={q.quote_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <li key={q.quote_id} className="flex flex-wrap items-center justify-between gap-toolbar py-2 text-sm">
                 <Button
                   id={`opportunity-detail-quote-${q.quote_id}`}
                   variant="link"
@@ -231,7 +233,7 @@ export function OpportunityDetailView({
                 >
                   {q.quote_number}
                 </Button>
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-toolbar">
                   <Badge variant={q.status === 'accepted' ? 'success' : 'default-muted'} size="sm">
                     {q.status}
                   </Badge>
@@ -268,7 +270,7 @@ export function OpportunityDetailView({
       {commitments}
 
       {open ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
           <Button
             id="opportunity-detail-delete"
             size="sm"
@@ -278,7 +280,7 @@ export function OpportunityDetailView({
           >
             {t('common.delete', 'Delete')}
           </Button>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <Button
               id="opportunity-detail-lose"
               size="sm"
@@ -303,86 +305,84 @@ export function OpportunityDetailView({
     </div>
   );
 
-  return (
-    <div id={`opportunity-detail-${detail.opportunity_id}`} className="min-w-0">
-      <header className="mb-4">
-        <div className="flex items-start gap-3">
-          {back}
-          <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{detail.title}</h1>
-            {detail.status === 'won' ? (
-              <Badge variant="success">{t('opportunities.status.won', 'Won')}</Badge>
-            ) : detail.status === 'lost' ? (
-              <Badge variant="error">{t('opportunities.status.lost', 'Lost')}</Badge>
-            ) : null}
-            <span className="font-mono text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
-            {open && onEditDetails ? (
-              <Button
-                id="opportunity-detail-edit"
-                size="xs"
-                variant="ghost"
-                onClick={() => onEditDetails(detail.opportunity_id)}
-              >
-                {t('common.edit', 'Edit')}
-              </Button>
-            ) : null}
-            {open && onDraftFollowUp ? (
-              <Button
-                id="opportunity-detail-draft"
-                size="xs"
-                variant="soft"
-                onClick={() => onDraftFollowUp(detail.opportunity_id)}
-              >
-                {t('opportunities.detail.draftFollowUp', 'Draft the follow-up')}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        <div className="mt-0.5 text-sm text-[rgb(var(--color-text-500))]">
-          {clientDrawer ? (
-            <Button
-              id="opportunity-detail-client"
-              variant="link"
-              size="xs"
-              className="h-auto px-0 py-0 align-baseline text-sm font-medium"
-              onClick={() => clientDrawer.openClientDrawer(detail.client_id)}
-            >
-              {detail.client_name}
-            </Button>
-          ) : (
-            <Link
-              href={`/msp/clients/${detail.client_id}`}
-              className="font-medium text-[rgb(var(--color-primary-600))] hover:underline"
-            >
-              {detail.client_name}
-            </Link>
-          )}
-          {detail.client_lifecycle_status === 'prospect' ? (
-            <Badge variant="default-muted" size="sm" className="ml-2">
-              {t('opportunities.prospect', 'Prospect')}
-            </Badge>
-          ) : null}
-          {detail.contact_name ? ` · ${detail.contact_name}` : ''}
-          {` · ${t('opportunities.detail.owner', 'Owner')}: ${detail.owner_name}`}
-        </div>
-        <div id="opportunity-detail-metadata" className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
-          {t(
-            `opportunities.type.${detail.opportunity_type}`,
-            OPPORTUNITY_TYPE_DEFAULTS[detail.opportunity_type]
-          )}
-          {detail.expected_close_date
-            ? ` · ${t('opportunities.detail.expectedClose', 'Expected close')}: ${new Date(
-                `${detail.expected_close_date.slice(0, 10)}T12:00:00`
-              ).toLocaleDateString()}`
-            : ''}
-        </div>
-        {detail.why.segments.length > 0 ? (
-          <p className="mt-2 text-[13px] leading-relaxed text-[rgb(var(--color-text-500))]">
-            <WhySentenceText why={detail.why} />
-          </p>
-        ) : null}
-      </header>
+  const badges = (
+    <>
+      {detail.status === 'won' ? (
+        <Badge variant="success">{t('opportunities.status.won', 'Won')}</Badge>
+      ) : detail.status === 'lost' ? (
+        <Badge variant="error">{t('opportunities.status.lost', 'Lost')}</Badge>
+      ) : null}
+      <span className="font-identifier text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
+      {detail.client_lifecycle_status === 'prospect' ? (
+        <Badge variant="default-muted" size="sm">
+          {t('opportunities.prospect', 'Prospect')}
+        </Badge>
+      ) : null}
+    </>
+  );
+  const actions = (
+    <>
+      {open && onEditDetails ? (
+        <Button
+          id="opportunity-detail-edit"
+          variant="outline"
+          onClick={() => onEditDetails(detail.opportunity_id)}
+        >
+          {t('common.edit', 'Edit')}
+        </Button>
+      ) : null}
+      {open && onDraftFollowUp ? (
+        <Button
+          id="opportunity-detail-draft"
+          variant="soft"
+          onClick={() => onDraftFollowUp(detail.opportunity_id)}
+        >
+          {t('opportunities.detail.draftFollowUp', 'Draft the follow-up')}
+        </Button>
+      ) : null}
+    </>
+  );
+  const facts = (
+    <>
+      {clientDrawer ? (
+        <Button
+          id="opportunity-detail-client"
+          variant="link"
+          size="xs"
+          className="h-auto px-0 py-0 align-baseline text-sm font-medium"
+          onClick={() => clientDrawer.openClientDrawer(detail.client_id)}
+        >
+          {detail.client_name}
+        </Button>
+      ) : (
+        <Link
+          href={`/msp/clients/${detail.client_id}`}
+          className="font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+        >
+          {detail.client_name}
+        </Link>
+      )}
+      {detail.contact_name ? ` · ${detail.contact_name}` : ''}
+      {` · ${t('opportunities.detail.owner', 'Owner')}: ${detail.owner_name}`}
+      <span id="opportunity-detail-metadata" className="mt-label block text-xs text-[rgb(var(--color-text-400))]">
+        {t(
+          `opportunities.type.${detail.opportunity_type}`,
+          OPPORTUNITY_TYPE_DEFAULTS[detail.opportunity_type]
+        )}
+        {detail.expected_close_date
+          ? ` · ${t('opportunities.detail.expectedClose', 'Expected close')}: ${new Date(
+              `${detail.expected_close_date.slice(0, 10)}T12:00:00`
+            ).toLocaleDateString()}`
+          : ''}
+      </span>
+      {detail.why.segments.length > 0 ? (
+        <span className="mt-label block"><WhySentenceText why={detail.why} /></span>
+      ) : null}
+    </>
+  );
 
+  const body = (
+    <div id={`opportunity-detail-${detail.opportunity_id}`} className="min-w-0 space-y-block">
       {detail.status === 'won' ? (
         <BentoTile
           id="opportunity-detail-what-next"
@@ -390,7 +390,7 @@ export function OpportunityDetailView({
           icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
           surfaceClassName="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20"
         >
-          <ul className="list-disc space-y-1 pl-5 text-[13px] text-[rgb(var(--color-text-700))]">
+          <ul className="list-disc space-y-fact pl-5 text-[13px] text-[rgb(var(--color-text-700))]">
             <li>
               {detail.converted_contract_id
                 ? t('opportunities.detail.whatNextAgreementDone', 'The accepted quote is now a draft agreement. Review and activate it.')
@@ -409,7 +409,7 @@ export function OpportunityDetailView({
       ) : null}
 
       {/* Mobile: the plan first, then the tiles. ≥1280px: the full 3/6/3 bento. */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-block lg:grid-cols-12">
         <div className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3">{leftRail}</div>
         <div className="order-1 min-w-0 lg:order-2 lg:col-span-8 xl:col-span-6">
           <BentoTile
@@ -424,16 +424,31 @@ export function OpportunityDetailView({
       </div>
 
       {activity ? (
-        <div className="mt-4">
-          <BentoTile
-            id="opportunity-detail-activity-tile"
-            title={t('opportunities.detail.notesAndInteractions', 'Notes & interactions')}
-            icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
-          >
-            {activity}
-          </BentoTile>
-        </div>
+        <BentoTile
+          id="opportunity-detail-activity-tile"
+          title={t('opportunities.detail.notesAndInteractions', 'Notes & interactions')}
+          icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
+        >
+          {activity}
+        </BentoTile>
       ) : null}
     </div>
+  );
+
+  // The page has a back control; the same deal in a drawer has the drawer's title bar.
+  if (!back) {
+    return (
+      <>
+        <DrawerHeader title={detail.title} badges={badges} actions={actions} />
+        <p className="mb-block text-sm text-[rgb(var(--color-text-500))]">{facts}</p>
+        {body}
+      </>
+    );
+  }
+  return (
+    <RecordPage>
+      <RecordHeading back={back} title={detail.title} badges={badges} subtitle={facts} actions={actions} />
+      {body}
+    </RecordPage>
   );
 }

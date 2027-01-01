@@ -466,6 +466,7 @@
       "INVALID_QUANTITY": "A quantidade deve ser maior que zero.",
       "priceRequired": "Este item não tem preço de catálogo. Introduza uma tarifa antes de guardar.",
       "NO_TAX_RATE": "Não foi encontrada uma taxa de imposto ativa para {{region}} em {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "A taxa de imposto padrão não pode ser aplicada a este cliente. Revise a taxa padrão e as configurações fiscais do cliente e tente novamente.",
       "DISCOUNT_TARGET_NOT_FOUND": "O serviço {{serviceId}} para este desconto não foi encontrado.",
       "INVALID_PAYMENT_TERM": "Esta condição de pagamento não está disponível. Atualize a página e escolha uma condição ativa.",
       "INVOICE_NUMBER_CONFLICT": "Este número de fatura já está em uso.",
@@ -616,6 +617,7 @@
       "bulkFinalizeFailed": "Falha ao finalizar as faturas selecionadas. Por favor, tente novamente.",
       "pdfFailed": "Falha ao gerar PDF. Por favor, tente novamente.",
       "reverseFailed": "Falha ao reverter rascunhos de fatura(s). Por favor, tente novamente.",
+      "reverseInvoiceFailed": "Não foi possível reverter o rascunho {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "A fatura {{count}} foi ignorada porque aguarda importação de imposto externo. Importe o imposto do seu sistema contábil ou mude para imposto interno e finalize-o individualmente.",
       "bulkFinalizePendingTax_other": "As faturas {{count}} foram ignoradas porque aguardam importação de impostos externos. Importe o imposto do seu sistema contábil ou mude-o para imposto interno e finalize-o individualmente.",
       "bulkFinalizeSkipped_one": "A fatura {{count}} não pôde ser finalizada e foi ignorada.",
@@ -1029,6 +1031,7 @@
         "invoice-voided": "Esta fatura foi anulada e, por isso, não tem link de pagamento.",
         "invoice-paid": "Esta fatura já está paga e, por isso, não tem link de pagamento.",
         "invoice-not-finalized": "Esta fatura ainda não foi finalizada e, por isso, não tem link de pagamento.",
+        "invoice-number-pending": "Esta fatura está aguardando o número de fatura do Xero. Exporte-a para o Xero antes de compartilhar um link de pagamento.",
         "credit-note": "Uma nota de crédito não tem nada a pagar e, por isso, não tem link de pagamento.",
         "nothing-due": "Esta fatura não tem saldo devedor e, por isso, não tem link de pagamento.",
         "offline-payment-method": "Esta fatura é cobrada por um método que não é pago online e, por isso, não tem link de pagamento.",
@@ -1134,6 +1137,20 @@
         "return": "Taxa de devolução",
         "dispute": "Taxa de contestação",
         "payout": "Taxa de repasse"
+      },
+      "repaymentWait": {
+        "queued": "Um reembolso de {{amount}} está a aguardar. A Alga colocou-o em fila e irá enviá-lo em breve.",
+        "closing_request": "Um reembolso de {{amount}} está a aguardar. A Alga está a fechar o pedido de pagamento antigo e enviará o reembolso quando o AlgaPay confirmar o fecho.",
+        "active_payment": "Um reembolso de {{amount}} está a aguardar. Um pagamento no pedido antigo ainda está em curso. A Alga fechará o pedido e enviará o reembolso quando esse pagamento terminar.",
+        "request_mismatch": "Um reembolso de {{amount}} está a aguardar. O pedido de pagamento no AlgaPay não corresponde a esta fatura, pelo que o reembolso não foi enviado. Verifique o pedido no AlgaPay.",
+        "close_not_permitted": "Um reembolso de {{amount}} está a aguardar. A Alga não tem permissão para fechar o pedido de pagamento antigo. Volte a autorizar a ligação AlgaPay com permissões de pedidos de pagamento.",
+        "connection_unavailable": "Um reembolso de {{amount}} está a aguardar. Não é possível aceder ao AlgaPay através desta ligação. Verifique a ligação AlgaPay se isto persistir.",
+        "refund_failed": "Um reembolso de {{amount}} falhou. Repita o reembolso ou liberte a cobrança do saldo inalterado.",
+        "needs_review": "Um reembolso de {{amount}} está retido e não continuará por si só. Analise o pagamento antes de tomar outras medidas.",
+        "actionRequired": "É necessária a intervenção da equipa.",
+        "noAction": "Não é necessária qualquer ação.",
+        "since": "A aguardar desde {{date}}.",
+        "nextCheck": "Próxima verificação: {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -1523,7 +1540,8 @@
       "viewInQuickBooks": "Ver em QuickBooks",
       "viewInXero": "Ver no Xero",
       "xeroNumberPrefix": "N.º Xero "
-    }
+    },
+    "numberPending": "Número pendente do Xero"
   },
   "templateManager": {
     "title": "Gerenciador de modelos de fatura",
@@ -3203,6 +3221,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Descrição formatada do ticket",
         "description": "Descrição estruturada do ticket para elementos de texto formatado em folhas de trabalho do cliente de página inteira."
+      },
+      "label_ownershipNote": {
+        "label": "Nota de propriedade",
+        "description": "Caminho dos dados: {{path}}"
       }
     },
     "canvas": {
@@ -3859,6 +3881,9 @@
       "unfinalizeFailed": "Não foi possível reverter a finalização da fatura devido a um erro inesperado nos dados. Atualize a página e tente novamente.",
       "paidOrCancelled": "Não é possível modificar uma fatura paga ou cancelada",
       "syncedVoidInstead": "Esta fatura está sincronizada com um sistema contábil — anule-a em vez de excluí-la.",
+      "syncedCannotReopen": "Esta fatura está sincronizada com um sistema contábil e não pode ser reaberta. Anule-a e emita-a novamente ou emita uma nota de crédito pela diferença.",
+      "syncedAdjustmentsLocked": "Esta fatura está sincronizada com um sistema contábil e os ajustes estão bloqueados. Anule-a e emita-a novamente ou emita uma nota de crédito pela diferença.",
+      "syncedTaxSourceLocked": "Esta fatura está sincronizada com um sistema contábil e sua fonte de cálculo de impostos não pode ser alterada. Anule-a e emita-a novamente.",
       "invalidValue": "Um dos valores de fatura selecionados é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "A fatura, cliente, contrato ou registro de faturamento selecionado não existe mais. Atualize a página e tente novamente.",
       "duplicate": "Já existe uma fatura conflitante. Atualize a página e tente novamente.",
@@ -3866,7 +3891,8 @@
       "missingFieldNamed": "Falta um campo obrigatório da fatura: {{field}}.",
       "billingProfileUnavailable": "O perfil de faturação selecionado não está disponível para este cliente.",
       "deleteNotDraft": "Só é possível excluir faturas em rascunho; anule a fatura em vez disso.",
-      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas."
+      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas.",
+      "linkedAdjustmentSource": "Esta fatura tem um reembolso ou uma devolução AlgaPay registada. Não pode ser reaberta nem eliminada."
     },
     "billingCycle": {
       "notFoundRefresh": "Ciclo de faturamento não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
@@ -3879,6 +3905,7 @@
       "emailNotConfigured": "O email não está configurado. Configure as opções de email em Configurações antes de enviar faturas.",
       "schedulePdfFailed": "Não foi possível iniciar a geração dos PDFs das faturas. Tente novamente.",
       "scheduleEmailFailed": "Não foi possível iniciar o envio das faturas por email. Tente novamente.",
+      "invoiceNumberPending": "Esta fatura está aguardando o número de fatura do Xero. Exporte-a para o Xero, ou aguarde a próxima sincronização, antes de enviá-la.",
       "recipientFailed": "Não foi possível carregar as informações do destinatário desta fatura.",
       "sendFailed": "Não foi possível enviar a fatura por email. Tente novamente."
     },
@@ -3913,7 +3940,10 @@
       "paymentsRecordedMixed": "Reverta os pagamentos desta fatura ({{sources}}) antes de anulá-la.",
       "creditNoteCreditApplied": "Esta nota de crédito tem crédito aplicado. Remova a aplicação do crédito antes de anular.",
       "activeAttemptReservation": "Esta fatura tem uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de anulá-la.",
-      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la."
+      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la.",
+      "linkedRefundNote": "Esta nota de crédito regista uma correção de reembolso AlgaPay. Não pode ser anulada, eliminada, reaberta nem alterada.",
+      "linkedAdjustmentSource": "Esta fatura tem uma correção de reembolso AlgaPay lançada ou ainda em curso. Anulá-la contaria o reembolso duas vezes.",
+      "algaPayCreditInAccounting": "Esta fatura usou crédito AlgaPay que está, ou pode estar, registrado no seu sistema contábil, portanto não pode ser anulada somente no AlgaPSA. Anule-a nos dois sistemas: use a anulação normal, que devolve o crédito na contabilidade. Se o seu sistema contábil for o Xero, depois anule você mesmo a fatura no Xero, após a devolução do crédito."
     },
     "reversePayment": {
       "permissionDenied": "Permissão negada: reverter pagamentos de faturas exige a permissão de pagamento de faturas.",

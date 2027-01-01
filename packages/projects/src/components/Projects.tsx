@@ -64,6 +64,7 @@ import {
   resolveKnownClientIds,
   type ProjectListLiveState,
 } from '../lib/projectListViewAdapter';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import {
   DEFAULT_PROJECT_VIEW_FILTERS,
   meetsDeadline,
@@ -596,6 +597,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
       setProjects(projects.filter(p => p.project_id !== projectToDelete.project_id));
       toast.success(projectListT('deletedSuccess', 'Project deleted successfully'));
       resetDeleteState();
@@ -770,7 +772,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               id={`project-actions-${record.project_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>

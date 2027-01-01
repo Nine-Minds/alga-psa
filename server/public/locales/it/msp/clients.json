@@ -915,6 +915,26 @@
     "reviewing": "Verifica dell’impatto…",
     "confirmSave": "Conferma e salva",
     "reviewChanges": "Esamina le modifiche",
+    "financialImpact": {
+      "unavailable": "Non disponibile",
+      "affected": "Righe interessate che seguono il ciclo del cliente",
+      "contractCadence": "Righe invariate che seguono il ciclo del contratto",
+      "clientCadenceUnchanged": "Righe invariate che seguono il ciclo del cliente",
+      "basis": "Ogni addebito ricorrente si applica una volta per periodo di servizio. Le stime escludono imposte e rettifiche di fattura.",
+      "line": "Riga contrattuale",
+      "current": "Attuale",
+      "proposed": "Proposto",
+      "perPeriod": "{{amount}} per periodo completo",
+      "perMonth": "{{amount}} effettivi al mese",
+      "unnamedLine": "Riga senza nome",
+      "block": "{{hours}} ore per periodo di servizio",
+      "rollover_one": "Le ore inutilizzate restano disponibili per un altro periodo di servizio ({{count}}). La frequenza di questo periodo passa da {{from}} a {{to}}.",
+      "rollover_other": "Le ore inutilizzate restano disponibili per altri {{count}} periodi di servizio. La frequenza di questi periodi passa da {{from}} a {{to}}.",
+      "decrease": "{{amount}} in meno al mese",
+      "increase": "{{amount}} in più al mese",
+      "transition": "Periodo parziale (dal {{start}} al {{end}}, data finale esclusa) · {{amount}}",
+      "acknowledge": "Comprendo che questa modifica del ciclo può incidere sugli addebiti ricorrenti."
+      },
     "profileCycles": {
       "default": "Il profilo di fatturazione predefinito viene fatturato con il proprio ciclo ({{cycle}}). Questo programma si applica ai profili di fatturazione senza un ciclo proprio.",
       "separate": "Gli addebiti sulla fattura del profilo di fatturazione «{{name}}» seguono il ciclo di quel profilo ({{cycle}}).",
@@ -1701,7 +1721,7 @@
       "transcriptPermissionDenied": "Microsoft ha negato l'accesso alla trascrizione. Chiedi all'amministratore di Teams di verificare le autorizzazioni."
     },
     "quickAdd": {
-      "clientRequired": "Seleziona un cliente per questa interazione",
+      "clientRequired": "Seleziona un cliente.",
       "contactPlaceholder": "Seleziona contatto",
       "selectClientFirst": "Seleziona prima un cliente",
       "teams": {
@@ -1731,7 +1751,7 @@
         "checkingCapability": "Verifica della disponibilità delle riunioni Teams...",
         "createFailed": "Impossibile creare la riunione Teams",
         "createToggle": "Crea riunione Teams",
-        "endRequired": "L'ora di fine è obbligatoria per creare una riunione Teams",
+        "endRequired": "Inserisci un’ora di fine. La riunione Teams la richiede.",
         "invitesDisabled": "Gli inviti via e-mail sono disattivati nelle impostazioni dell'integrazione Teams: Microsoft non invierà notifiche ai partecipanti.",
         "invitesSummary": "Microsoft invierà inviti di calendario via e-mail a: {{recipients}}.",
         "invitesSummaryYou": "tu (creatore)",
@@ -1742,7 +1762,7 @@
           "not_configured": "L'integrazione Teams non è stata configurata."
         },
         "scheduleSummary": "Una voce di pianificazione verrà aggiunta al tuo calendario AlgaPSA.",
-        "startRequired": "L'ora di inizio è obbligatoria per creare una riunione Teams",
+        "startRequired": "Inserisci un’ora di inizio. La riunione Teams la richiede.",
         "unavailable": "La creazione di riunioni Teams non è disponibile per questo tenant."
       },
       "loadFailed": "Impossibile caricare le opzioni di interazione. Riprova.",
@@ -1759,24 +1779,16 @@
         "placeholder": "Seleziona utente"
       },
       "endBeforeStart": "L'ora di fine deve essere uguale o successiva all'ora di inizio.",
-      "endBeforeStartShort": "L'ora di fine deve essere uguale o successiva all'ora di inizio",
       "rangeTooLong": "Le interazioni non possono durare più di 24 ore.",
       "reflectionLabel": "Aggiunta rapida di un'interazione",
-      "validationIntro": "Correggi i seguenti errori:",
-      "typeRequired": "Seleziona un tipo di interazione",
-      "titleRequired": "Il titolo è obbligatorio",
+      "typeRequired": "Seleziona un tipo di interazione.",
+      "titleRequired": "Inserisci un titolo.",
       "loadingEditor": "Caricamento dell'editor...",
       "dialog": {
-        "createTitle": "Aggiungi nuova interazione",
+        "createTitle": "Nuova interazione",
         "editTitle": "Modifica interazione"
       },
       "actions": {
-        "cancel": "Annulla",
-        "cancelHelper": "Annulla la creazione o la modifica di questa interazione",
-        "save": "Salva interazione",
-        "saveHelper": "Crea questa nuova interazione",
-        "update": "Aggiorna interazione",
-        "updateHelper": "Salva le modifiche a questa interazione",
         "close": "Chiudi finestra di dialogo",
         "closeHelper": "Chiudi la finestra di dialogo dell'interazione"
       },
@@ -1788,9 +1800,9 @@
         },
         "title": {
           "label": "Titolo dell'interazione",
-          "helper": "Inserisci un titolo descrittivo per questa interazione",
-          "placeholder": "Titolo"
+          "helper": "Inserisci un titolo descrittivo per questa interazione"
         },
+        "titleShort": "Titolo",
         "notes": {
           "label": "Note sull'interazione",
           "helper": "Aggiungi note dettagliate su questa interazione"

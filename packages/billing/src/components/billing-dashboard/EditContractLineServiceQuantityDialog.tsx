@@ -128,8 +128,8 @@ export function EditContractLineServiceQuantityDialog({
       })}
     >
       <DialogContent>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
+        <div className="grid gap-block">
+          <div className="grid grid-cols-4 items-center gap-block">
             <Label htmlFor="quantity-input" className="text-right">
               {t('editQuantityDialog.fields.quantity', { defaultValue: 'Quantity' })}
             </Label>
@@ -176,7 +176,7 @@ export function EditContractLineServiceQuantityDialog({
                 <LoadingIndicator
                   spinnerProps={{ size: "sm" }}
                   text={t('common:actions.saving')}
-                  className="mr-2"
+                  className="mr-toolbar"
                 />
               </>
             ) : (

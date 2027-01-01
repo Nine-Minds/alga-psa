@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
   const resolvedParams = await params;
 
   return (
-    <div className="p-6">
+    <div className="px-page-edge pt-page-top pb-page-edge">
       <UpgradePrompt
         featureName={t('page.title', { defaultValue: 'Extensions' })}
         pitch={t('settings.description', {

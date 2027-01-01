@@ -8,9 +8,9 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { ExternalLink, KeyRound } from 'lucide-react';
-import { disconnectXero, forceFinalizeXeroDisconnect, getXeroConnectionStatus, saveXeroCredentials } from '../../../actions/integrations/xeroActions';
+import { disconnectXero, forceFinalizeXeroDisconnect, getXeroConnectionStatus, getXeroInvoiceNumberingMode, saveXeroCredentials, setXeroInvoiceNumberingMode } from '../../../actions/integrations/xeroActions';
 import { XeroLiveMappingManager } from '../../xero/XeroLiveMappingManager';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
@@ -117,6 +117,8 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
   const [editingCredentials, setEditingCredentials] = React.useState(false);
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = React.useState(false);
   const [syncIssue, setSyncIssue] = React.useState<{ reconnectRequired: boolean; error: string | null } | null>(null);
+  const [xeroAssignedNumbering, setXeroAssignedNumbering] = React.useState(false);
+  const [savingXeroAssignedNumbering, setSavingXeroAssignedNumbering] = React.useState(false);
 
   const oauthStatus = searchParams?.get('xero_status');
   const oauthError = React.useMemo(() => describeCallbackError(searchParams?.get('xero_error') ?? null, t), [searchParams, t]);
@@ -127,6 +129,19 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
     try {
       const result = await getXeroConnectionStatus();
       setStatus(result);
+      const realmId = result?.defaultConnection?.xeroTenantId;
+      if (realmId) {
+        // A failed numbering read must not hide the connection panel; show the
+        // safe default (off) instead.
+        try {
+          const numbering = await getXeroInvoiceNumberingMode({ realmId });
+          setXeroAssignedNumbering('enabled' in numbering ? numbering.enabled : false);
+        } catch {
+          setXeroAssignedNumbering(false);
+        }
+      } else {
+        setXeroAssignedNumbering(false);
+      }
       return result;
     } catch (err) {
       setError(
@@ -353,6 +368,39 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
       await load();
     } finally {
       setDisconnecting(false);
+    }
+  };
+
+  const handleXeroAssignedNumberingChange = async (enabled: boolean) => {
+    const realmId = status?.defaultConnection?.xeroTenantId;
+    if (!realmId) return;
+
+    setSavingXeroAssignedNumbering(true);
+    setError(null);
+    setSuccessMessage(null);
+    // Optimistic, then reconciled by load().
+    setXeroAssignedNumbering(enabled);
+
+    try {
+      const result = await setXeroInvoiceNumberingMode({ realmId, enabled });
+      if (!result.success) {
+        setXeroAssignedNumbering(!enabled);
+        setError(result.error ?? t('integrations.xero.settings.invoiceNumbering.error', { defaultValue: 'Failed to update invoice numbering mode.' }));
+        return;
+      }
+      setSuccessMessage(
+        enabled
+          ? t('integrations.xero.settings.invoiceNumbering.enabledMessage', { defaultValue: 'Invoices finalized from now on will take their number from Xero.' })
+          : t('integrations.xero.settings.invoiceNumbering.disabledMessage', { defaultValue: 'Invoices finalized from now on will keep the number Alga assigns.' })
+      );
+      await load();
+    } catch {
+      // Which system numbers invoices is too consequential to show an
+      // unconfirmed state.
+      setXeroAssignedNumbering(!enabled);
+      setError(t('integrations.xero.settings.invoiceNumbering.error', { defaultValue: 'Failed to update invoice numbering mode.' }));
+    } finally {
+      setSavingXeroAssignedNumbering(false);
     }
   };
 
@@ -585,7 +633,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                       defaultValue: 'Redirect URI'
                     })}
                   </p>
-                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{status?.redirectUri}</p>
+                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
                 </div>
               )}
               <div>
@@ -719,7 +767,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
               <ul className="space-y-1.5 text-xs">
                 {status.disconnect.targets.map((target) => (
                   <li key={target.targetId} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono">
+                    <span className={`truncate ${target.targetId === '__xero_oauth_grant__' ? '' : 'font-identifier'}`}>
                       {target.targetId === '__xero_oauth_grant__' ? t('integrations.xero.settings.disconnect.grantTarget', { defaultValue: 'OAuth grant revocation' }) : target.targetId}
                     </span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>
@@ -775,6 +823,28 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
             </AlertDescription>
           </Alert>
         )}
+
+        {defaultConnection ? (
+          <div id="xero-invoice-numbering-section">
+            <SettingsSwitchField
+              id="xero-assigned-invoice-numbers-toggle"
+              checked={xeroAssignedNumbering}
+              disabled={savingXeroAssignedNumbering || loading || !canManageConnections || disconnectPending}
+              onCheckedChange={(checked) => void handleXeroAssignedNumberingChange(checked)}
+              label={t('integrations.xero.settings.invoiceNumbering.label', { defaultValue: 'Let Xero assign invoice numbers' })}
+              help={(
+                <>
+                  {t('integrations.xero.settings.invoiceNumbering.hint', { defaultValue: "New invoices take the next number from this Xero organisation. Until an invoice has been exported it shows a provisional number and can't be sent to the client. Invoices already in Xero keep their numbers." })}
+                  {xeroAssignedNumbering ? (
+                    <span className="mt-help block" id="xero-invoice-numbering-prefix-hint">
+                      {t('integrations.xero.settings.invoiceNumbering.prefixHint', { defaultValue: "Provisional numbers come from billing settings → Numbering. Use a prefix that Xero never uses, so a provisional number can't clash with a number Xero assigns." })}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            />
+          </div>
+        ) : null}
 
         {reconnectRequired ? (
           <Alert variant="destructive" id="xero-reconnect-required-alert">

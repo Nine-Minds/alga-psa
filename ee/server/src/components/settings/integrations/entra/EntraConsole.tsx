@@ -221,6 +221,7 @@ export function EntraConsole({
    * attention item and in the tab badge, and an operator planned around it.
    */
   const [reviewQueueAtLimit, setReviewQueueAtLimit] = React.useState(false);
+  const [reviewQueueConflictCount, setReviewQueueConflictCount] = React.useState(0);
   const [fieldSyncConfig, setFieldSyncConfig] = React.useState<EntraFieldSyncConfig>(
     normalizeEntraFieldSyncConfig(null)
   );
@@ -303,9 +304,13 @@ export function EntraConsole({
       if ('error' in queueResult) {
         failures.push(queueResult.error);
       } else {
-        const queuedItems = (queueResult.data?.items || []).length;
+        const queueItems = queueResult.data?.items || [];
+        const queuedItems = queueItems.length;
         const incompleteItems = (queueResult.data?.incompleteReconciliations || []).length;
         setReviewQueueCount(queuedItems + incompleteItems);
+        setReviewQueueConflictCount(
+          queueItems.filter((item) => item.reason === 'email_owned_by_other_client').length
+        );
         setReviewQueueAtLimit(
           queuedItems >= REVIEW_QUEUE_PAGE_SIZE || incompleteItems >= REVIEW_QUEUE_PAGE_SIZE
         );
@@ -369,6 +374,7 @@ export function EntraConsole({
     mappings,
     reviewQueueCount,
     reviewQueueAtLimit,
+    reviewQueueConflictCount,
     schedule,
   });
   const lastRun = findLastRealRun(runs);
@@ -1550,7 +1556,7 @@ export function EntraConsole({
         isConfirming={disconnectBusy}
         title={t('integrations.entra.settings.disconnectConfirm.title')}
         message={
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="space-y-text text-sm text-muted-foreground">
             <p>{t('integrations.entra.settings.disconnectConfirm.stops')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.keeps')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.reconnect')}</p>

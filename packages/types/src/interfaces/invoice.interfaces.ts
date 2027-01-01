@@ -63,6 +63,11 @@ export interface IInvoice extends TenantEntity, InvoiceTermSnapshot {
   currency_code: string;
   status: InvoiceStatus;
   invoice_number: string;
+  /**
+   * Who owns the invoice number: `alga` (default), `pending_external` (provisional,
+   * waiting for the accounting system's number) or `external` (number came back).
+   */
+  invoice_number_source?: 'alga' | 'pending_external' | 'external';
   finalized_at?: DateValue;
   credit_applied: number;
   billing_cycle_id?: string;
@@ -533,6 +538,8 @@ export type RecurringInvoiceFailureCode =
   | 'NO_ACTIVE_CONTRACT_LINES'
   | 'NO_BILLABLE_ACTIVITY'
   | 'NOTHING_TO_BILL'
+  | 'NO_TAX_RATE'
+  | 'INVALID_DEFAULT_TAX_RATE'
   | 'UNEXPECTED';
 
 /**
@@ -766,6 +773,8 @@ export interface InvoiceBundleRowsLayout {
 
 export interface InvoiceViewModel extends InvoiceTermSnapshot {
   invoice_number: string;
+  /** See IInvoice.invoice_number_source. */
+  invoice_number_source?: 'alga' | 'pending_external' | 'external';
   client_id: string;
   po_number?: string | null;
   /** Payment-method snapshot key; see IInvoice.payment_method. */
