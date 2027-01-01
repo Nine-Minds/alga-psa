@@ -139,20 +139,17 @@ export function describeContactEmailConflict(
   const name = conflict.fullName || conflict.clientName || '';
   const client = conflict.clientId ? conflict.clientName : null;
 
-  if (conflict.kind === 'additional') {
-    return client
-      ? t(`${prefix}.additionalAtClient`, { name, client })
-      : t(`${prefix}.additional`, { name });
-  }
-  if (conflict.isInactive) {
-    return client
-      ? t(`${prefix}.inactiveAtClient`, { name, client })
-      : t(`${prefix}.inactive`, { name });
-  }
-  return client
-    ? t(`${prefix}.named`, { name, client })
-    : t(`${prefix}.namedNoClient`, { name });
+  // Every fact about the holder is stated: how it holds the address (primary or additional) AND whether it
+  // is inactive, each with or without a client. One sentence per combination, so none is dropped.
+  const [atClient, noClient] = EMAIL_CONFLICT_KEYS[conflict.kind][conflict.isInactive ? 'inactive' : 'active'];
+  return client ? t(`${prefix}.${atClient}`, { name, client }) : t(`${prefix}.${noClient}`, { name });
 }
+
+/** `[with a client, without one]` locale keys under `errors.contact.emailConflict`, by holder kind and state. */
+const EMAIL_CONFLICT_KEYS: Record<ContactEmailOwner['kind'], Record<'active' | 'inactive', readonly [string, string]>> = {
+  primary: { active: ['named', 'namedNoClient'], inactive: ['inactiveAtClient', 'inactive'] },
+  additional: { active: ['additionalAtClient', 'additional'], inactive: ['additionalInactiveAtClient', 'additionalInactive'] },
+};
 
 /** Structural guard: survives a second copy of this module in a bundle, where `instanceof` would not. */
 export function isEmailOwnershipError(error: unknown): error is EmailOwnershipError {

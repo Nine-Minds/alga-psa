@@ -6,6 +6,7 @@ const findContactMatchesByEmailMock = vi.fn();
 const queueAmbiguousContactMatchMock = vi.fn();
 const linkExistingMatchedContactMock = vi.fn();
 const createContactForEntraUserMock = vi.fn();
+const previewEmailOwnershipForCreateMock = vi.fn().mockResolvedValue({ kind: 'free' });
 const evaluateClientPortalProvisioningEligibilityMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
 const handleIneligibleClientPortalLifecycleMock = vi.fn();
@@ -48,7 +49,7 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
   linkExistingMatchedContact: linkExistingMatchedContactMock,
   createContactForEntraUser: createContactForEntraUserMock,
   previewLinkedContactChange: previewLinkedContactChangeMock,
-  previewEmailOwnershipForCreate: vi.fn().mockResolvedValue({ kind: 'free' }),
+  previewEmailOwnershipForCreate: previewEmailOwnershipForCreateMock,
   reactivateExcludedEntraContact: reactivateExcludedEntraContactMock,
   reactivateDisabledSharedMailboxContact: reactivateDisabledSharedMailboxContactMock,
 }));
@@ -181,6 +182,51 @@ describe('executeEntraSync dry-run behavior', () => {
     expect(createContactForEntraUserMock).not.toHaveBeenCalled();
     expect(evaluateClientPortalProvisioningEligibilityMock).not.toHaveBeenCalled();
     expect(handleEligibleClientPortalProvisioningMock).not.toHaveBeenCalled();
+  });
+
+  it('counts an identity whose email conflict was already dismissed as dismissed, not as a conflict', async () => {
+    findContactMatchesByEmailMock.mockReset();
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    queueAmbiguousContactMatchMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    resetPortalProvisioningMocks();
+    const owner = {
+      kind: 'primary',
+      email: 'held@example.com',
+      contactNameId: 'contact-elsewhere',
+      clientId: 'client-other',
+      fullName: 'Held Elsewhere',
+      clientName: 'Other Client',
+      isInactive: false,
+    };
+    previewEmailOwnershipForCreateMock
+      .mockResolvedValueOnce({ kind: 'conflict', owner, dismissed: true })
+      .mockResolvedValueOnce({ kind: 'conflict', owner, dismissed: false });
+
+    try {
+      const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+      const result = await executeEntraSync({
+        tenantId: 'tenant-dismissed',
+        clientId: 'client-dismissed',
+        managedTenantId: 'managed-dismissed',
+        dryRun: true,
+        users: [buildUser('lena'), buildUser('open')],
+      });
+
+      expect(result.counters).toMatchObject({ conflict: 1, dismissed: 1, created: 0, linked: 0 });
+      expect(result.preview?.map((identity) => [identity.entraObjectId, identity.bucket])).toEqual([
+        [buildUser('lena').entraObjectId, 'dismissed'],
+        [buildUser('open').entraObjectId, 'conflict'],
+      ]);
+      // Only the still-open identity is in the conflict bucket.
+      expect(
+        result.preview?.filter((identity) => identity.bucket === 'conflict').map((identity) => identity.entraObjectId)
+      ).toEqual([buildUser('open').entraObjectId]);
+      expect(createContactForEntraUserMock).not.toHaveBeenCalled();
+    } finally {
+      previewEmailOwnershipForCreateMock.mockReset();
+      previewEmailOwnershipForCreateMock.mockResolvedValue({ kind: 'free' });
+    }
   });
 
   it('T112: threads portal entitlement context into each sync user when provided', async () => {

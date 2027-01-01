@@ -994,6 +994,10 @@
             "description": "L’adresse e-mail appartient déjà à un contact d’un autre client (ou sans client) ; la synchronisation ne la liera donc pas. Ces identités arrivent dans la file de révision.",
             "label": "E-mail appartenant à un autre client"
           },
+          "dismissed": {
+            "description": "L’e-mail appartient à un contact d’un autre client et l’élément de revue a déjà été écarté. La synchronisation les ignore et ne met rien en file d’attente.",
+            "label": "Écartés précédemment"
+          },
           "create": {
             "description": "Aucun contact de ce client ne correspond à l'e-mail ; un contact serait créé.",
             "label": "Nouveaux contacts"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Inchangés",
             "description": "Déjà liés à ce client sans changement synchronisé."
+          },
+          "dismissed": {
+            "label": "Écartés précédemment",
+            "description": "L’e-mail appartient à un contact d’un autre client et un opérateur a déjà écarté l’élément de revue. La synchronisation les ignore et ne met rien en file d’attente."
           },
           "ambiguous": {
             "label": "Décision requise",

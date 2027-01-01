@@ -492,6 +492,7 @@ export type EntraPreflightBucketId =
   | 'link'
   | 'needs_decision'
   | 'conflict'
+  | 'dismissed'
   | 'no_change'
   | 'mark_inactive';
 
@@ -632,6 +633,8 @@ export type EntraPreflightClientGroup = {
     deletedCount: number;
   };
   unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  /** Email held at another client, review item already dismissed: skipped, not waiting for a decision. */
+  dismissed?: EntraPreflightCategory<EntraPreflightIdentitySample>;
   ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
     localMatchCount: number;
     ownershipConflictCount: number;

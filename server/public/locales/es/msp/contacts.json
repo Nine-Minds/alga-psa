@@ -928,6 +928,8 @@
       "emailConflict": {
         "additional": "Esta dirección de correo ya es una dirección adicional de {{name}}.",
         "additionalAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}.",
+        "additionalInactive": "Esta dirección de correo ya es una dirección adicional de {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "additionalInactiveAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
         "inactive": "Esta dirección de correo ya pertenece a {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
         "inactiveAtClient": "Esta dirección de correo ya pertenece a {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
         "named": "Esta dirección de correo ya pertenece a {{name}} en {{client}}.",

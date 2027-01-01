@@ -924,6 +924,8 @@
       "emailConflict": {
         "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
         "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}.",
+        "additionalInactive": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "additionalInactiveAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
         "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
         "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
         "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",

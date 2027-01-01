@@ -928,6 +928,8 @@
       "emailConflict": {
         "additional": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}.",
         "additionalAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}.",
+        "additionalInactive": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "additionalInactiveAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
         "inactive": "Cette adresse e-mail appartient déjà à {{name}}, un contact inactif. Réactivez plutôt ce contact.",
         "inactiveAtClient": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
         "named": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}.",

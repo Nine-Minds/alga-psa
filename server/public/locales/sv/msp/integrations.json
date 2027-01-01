@@ -994,6 +994,10 @@
             "description": "E-postadressen tillhör redan en kontakt hos en annan kund (eller utan kund), så synkroniseringen länkar den inte. Dessa hamnar i granskningskön.",
             "label": "E-post tillhör en annan kund"
           },
+          "dismissed": {
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och granskningsposten har redan avfärdats. Synkroniseringen hoppar över dem och köar ingenting.",
+            "label": "Avfärdade tidigare"
+          },
           "create": {
             "description": "Ingen kontakt hos kunden matchar e-postadressen, så en ny kontakt skulle skapas.",
             "label": "Nya kontakter"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Oförändrade",
             "description": "Redan kopplade till kunden utan synkroniserade ändringar."
+          },
+          "dismissed": {
+            "label": "Avfärdade tidigare",
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och en handläggare har redan avfärdat granskningsposten. Synkroniseringen hoppar över dem och köar ingenting."
           },
           "ambiguous": {
             "label": "Kräver beslut",

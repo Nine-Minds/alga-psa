@@ -531,10 +531,91 @@ describe('ContactPreflightReport', () => {
     expect(document.getElementById('entra-preflight-shared-directory')).toBeNull();
     expect(document.getElementById(`entra-preflight-client-${clientId}-transfers`)).toBeNull();
     expect(document.getElementById(`entra-preflight-client-${clientId}-ambiguous`)).toBeNull();
+    expect(document.getElementById(`entra-preflight-client-${clientId}-dismissed`)).toBeNull();
     expect(document.getElementById('entra-preflight-ownership-conflicts')).toBeNull();
     expect(document.getElementById('entra-preflight-unassigned')).toBeNull();
     expect(document.getElementById('entra-preflight-deferred')).toBeNull();
     expect(document.getElementById('entra-preflight-access-consequences')).toBeNull();
+  });
+
+  it('lists an identity whose email conflict was already dismissed under its own row, not under Email at another client', () => {
+    const clientId = '22222222-2222-4222-8222-222222222222';
+    const empty = { count: 0, samples: [] };
+    const dismissedReport: EntraPreflightResponse = {
+      runId: 'run-dismissed',
+      managedTenantId: 'managed-dismissed',
+      clientId,
+      checkedAt: '2026-12-24T00:00:00.000Z',
+      totalIdentities: 2,
+      excludedByReason: {},
+      unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
+      warnings: [],
+      counters: { created: 0, linked: 0, updated: 0, ambiguous: 0, conflict: 1, inactivated: 0 },
+      buckets: [],
+      directoryPreview: {
+        managedTenantId: 'managed-dismissed',
+        directoryDisplayName: 'Contoso',
+        primaryDomain: 'contoso.com',
+        isSharedDirectory: false,
+        selectedClientId: clientId,
+        snapshotComplete: true,
+        snapshotIncompleteReasons: [],
+        clients: [
+          {
+            clientId,
+            clientName: 'Contoso Ltd',
+            mappingId: 'map-dismissed',
+            directoryDisplayName: 'Contoso',
+            primaryDomain: 'contoso.com',
+            deactivateExcludedContacts: true,
+            totalIdentities: 2,
+            joins: { count: 0, createdCount: 0, linkedCount: 0, returnedCount: 0, samples: [] },
+            updates: empty,
+            transfers: { count: 0, incomingCount: 0, outgoingCount: 0, samples: [] },
+            exclusions: { count: 0, deactivatedCount: 0, retainedCount: 0, samples: [] },
+            departures: { count: 0, disabledCount: 0, deletedCount: 0, samples: [] },
+            unchanged: empty,
+            dismissed: {
+              count: 1,
+              samples: [{ entraObjectId: 'obj-lena', displayName: 'Lena Fischer', email: 'lena@contoso.com', userPrincipalName: 'lena@contoso.com' }],
+            },
+            ambiguous: {
+              count: 1,
+              localMatchCount: 0,
+              ownershipConflictCount: 0,
+              emailConflictCount: 1,
+              samples: [
+                {
+                  entraObjectId: 'obj-ben',
+                  displayName: 'Ben Dixon',
+                  email: 'ben@contoso.com',
+                  userPrincipalName: 'ben@contoso.com',
+                  kind: 'email_owned_by_other_client',
+                },
+              ],
+            },
+          },
+        ],
+        transfers: empty,
+        unassigned: { count: 0, byReason: {}, samples: [] },
+        ownershipConflicts: empty,
+        deferred: empty,
+        coManagedSeatConsequences: { withdrawInvitationCount: 0, revokeSeatCount: 0, total: 0, items: [] },
+        legacyCoManagedSeatReviews: { count: 0, items: [] },
+      },
+    };
+
+    render(<ContactPreflightReport report={dismissedReport} />);
+    fireEvent.click(document.getElementById(`entra-preflight-expand-${clientId}-dismissed`) as HTMLButtonElement);
+    fireEvent.click(document.getElementById(`entra-preflight-expand-${clientId}-ambiguous`) as HTMLButtonElement);
+
+    const dismissedRow = document.getElementById(`entra-preflight-client-${clientId}-dismissed`) as HTMLElement;
+    expect(dismissedRow.textContent).toContain('Dismissed earlier');
+    expect(document.getElementById(`entra-preflight-samples-${clientId}-dismissed`)?.textContent).toContain('Lena Fischer');
+    const conflictList = document.getElementById(`entra-preflight-samples-${clientId}-ambiguous`) as HTMLElement;
+    expect(conflictList.textContent).toContain('Ben Dixon');
+    expect(conflictList.textContent).toContain('Email at another client');
+    expect(conflictList.textContent).not.toContain('Lena');
   });
 
   it('does not double-count transfers or multi-client ownership conflicts in totalChecked and localizes deferred reason badges', () => {

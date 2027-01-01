@@ -1000,6 +1000,33 @@ export async function queueAmbiguousEntraMatch(
   });
 }
 
+/** Where an identity's `email_owned_by_other_client` review stands. `null`: it has never been queued. */
+export type EntraEmailConflictStanding = { status: 'open' | 'dismissed'; queueItemId: string } | null;
+
+/**
+ * The one read both the sync and its dry run use to decide what an email conflict means for an
+ * identity: an open item (still waiting for an operator), else a dismissal (the operator decided;
+ * the sync skips it and never reopens it), else nothing. Reads only.
+ */
+export async function readEntraEmailConflictStandingWithDb(
+  knex: Knex | Knex.Transaction,
+  tenantId: string,
+  identity: { entraTenantId: string; entraObjectId: string }
+): Promise<EntraEmailConflictStanding> {
+  const reason = ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON;
+  const where = { entra_tenant_id: identity.entraTenantId, entra_object_id: identity.entraObjectId };
+  const queue = () => tenantDb(knex, tenantId).table('entra_contact_reconciliation_queue');
+
+  const open = await queue().where({ ...where, status: 'open' }).whereRaw("payload->>'reason' = ?", [reason]).first(['queue_item_id']);
+  if (open?.queue_item_id) return { status: 'open', queueItemId: String(open.queue_item_id) };
+
+  const dismissed = await queue()
+    .where({ ...where, status: 'dismissed' })
+    .whereRaw("payload->>'dismissedReason' = ?", [reason])
+    .first(['queue_item_id']);
+  return dismissed?.queue_item_id ? { status: 'dismissed', queueItemId: String(dismissed.queue_item_id) } : null;
+}
+
 /**
  * The address this identity would be created with already belongs to a contact at another
  * client (or at none). The sync never links across that boundary: it records the owner here,
@@ -1050,16 +1077,12 @@ export async function queueEntraEmailConflictWithDb(
       entra_object_id: input.user.entraObjectId,
     };
 
-    const open = await db
-      .table('entra_contact_reconciliation_queue')
-      .where({ ...identity, status: 'open' })
-      .whereRaw("payload->>'reason' = ?", [reason])
-      .first(['queue_item_id']);
+    const standing = await readEntraEmailConflictStandingWithDb(trx, input.tenantId, input.user);
 
-    if (open?.queue_item_id) {
+    if (standing?.status === 'open') {
       await db
         .table('entra_contact_reconciliation_queue')
-        .where({ queue_item_id: open.queue_item_id })
+        .where({ queue_item_id: standing.queueItemId })
         .update({
           managed_tenant_id: input.managedTenantId || null,
           client_id: scopedClientId || null,
@@ -1070,18 +1093,13 @@ export async function queueEntraEmailConflictWithDb(
           payload: trx.raw('?::jsonb', [JSON.stringify(payload)]),
           updated_at: now,
         });
-      return { queueItemId: String(open.queue_item_id), dismissed: false };
+      return { queueItemId: standing.queueItemId, dismissed: false };
     }
 
     // A dismissed identity stays dismissed (see queueAmbiguousEntraMatchWithDb): the operator
     // has already decided, and the dismissal keeps the reason it was made under.
-    const dismissed = await db
-      .table('entra_contact_reconciliation_queue')
-      .where({ ...identity, status: 'dismissed' })
-      .whereRaw("payload->>'dismissedReason' = ?", [reason])
-      .first(['queue_item_id']);
-    if (dismissed?.queue_item_id) {
-      return { queueItemId: String(dismissed.queue_item_id), dismissed: true };
+    if (standing?.status === 'dismissed') {
+      return { queueItemId: standing.queueItemId, dismissed: true };
     }
 
     const queueItemId = randomUUID();

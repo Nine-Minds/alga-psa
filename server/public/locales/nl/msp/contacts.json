@@ -924,6 +924,8 @@
       "emailConflict": {
         "additional": "Dit e-mailadres is al een extra e-mailadres van {{name}}.",
         "additionalAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}.",
+        "additionalInactive": "Dit e-mailadres is al een extra e-mailadres van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "additionalInactiveAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
         "inactive": "Dit e-mailadres is al van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
         "inactiveAtClient": "Dit e-mailadres is al van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
         "named": "Dit e-mailadres is al van {{name}} bij {{client}}.",

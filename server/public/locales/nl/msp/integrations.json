@@ -994,6 +994,10 @@
             "description": "Het e-mailadres is al van een contactpersoon bij een andere klant (of zonder klant), dus de synchronisatie koppelt het niet. Deze komen in de beoordelingswachtrij.",
             "label": "E-mailadres is van een andere klant"
           },
+          "dismissed": {
+            "description": "Het e-mailadres hoort bij een contactpersoon van een andere klant en het beoordelingsitem is al genegeerd. De synchronisatie slaat ze over en zet niets in de wachtrij.",
+            "label": "Eerder genegeerd"
+          },
           "create": {
             "description": "Geen contact bij deze klant komt overeen met het e-mailadres, dus er zou er een worden aangemaakt.",
             "label": "Nieuwe contacten"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Ongewijzigd",
             "description": "Al gekoppeld aan deze klant zonder gesynchroniseerde wijzigingen."
+          },
+          "dismissed": {
+            "label": "Eerder genegeerd",
+            "description": "Het e-mailadres hoort bij een contactpersoon van een andere klant en een medewerker heeft het beoordelingsitem al genegeerd. De synchronisatie slaat ze over en zet niets in de wachtrij."
           },
           "ambiguous": {
             "label": "Beslissing vereist",

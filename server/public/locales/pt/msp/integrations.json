@@ -994,6 +994,10 @@
             "description": "O e-mail já pertence a um contato de outro cliente (ou sem cliente), então a sincronização não o vinculará. Estes vão para a fila de revisão.",
             "label": "E-mail pertence a outro cliente"
           },
+          "dismissed": {
+            "description": "O e-mail pertence a um contato de outro cliente e o item de revisão já foi dispensado. A sincronização os ignora e não coloca nada na fila.",
+            "label": "Dispensados antes"
+          },
           "create": {
             "description": "Nenhum contato deste cliente tem o mesmo email, então um novo contato seria criado.",
             "label": "Novos contatos"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Sem alterações",
             "description": "Já vinculados a este cliente sem alterações sincronizadas."
+          },
+          "dismissed": {
+            "label": "Dispensados antes",
+            "description": "O e-mail pertence a um contato de outro cliente e um operador já dispensou o item de revisão. A sincronização os ignora e não coloca nada na fila."
           },
           "ambiguous": {
             "label": "Precisa de decisão",

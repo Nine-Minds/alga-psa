@@ -994,6 +994,10 @@
             "description": "Die E-Mail-Adresse gehört bereits einem Kontakt bei einem anderen Kunden (oder ohne Kunde), daher verknüpft die Synchronisierung sie nicht. Diese landen in der Prüfwarteschlange.",
             "label": "E-Mail gehört einem anderen Kunden"
           },
+          "dismissed": {
+            "description": "Die E-Mail gehört einem Kontakt bei einem anderen Kunden, und der Prüfeintrag wurde bereits verworfen. Die Synchronisierung überspringt sie und stellt nichts in die Warteschlange.",
+            "label": "Zuvor verworfen"
+          },
           "create": {
             "description": "Kein Kontakt dieses Clients passt zur E-Mail-Adresse, daher würde einer erstellt.",
             "label": "Neue Kontakte"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Unverändert",
             "description": "Bereits mit diesem Kunden verknüpft, ohne synchronisierte Änderungen."
+          },
+          "dismissed": {
+            "label": "Zuvor verworfen",
+            "description": "Die E-Mail gehört einem Kontakt bei einem anderen Kunden, und ein Bearbeiter hat den Prüfeintrag bereits verworfen. Die Synchronisierung überspringt sie und stellt nichts in die Warteschlange."
           },
           "ambiguous": {
             "label": "Entscheidung erforderlich",

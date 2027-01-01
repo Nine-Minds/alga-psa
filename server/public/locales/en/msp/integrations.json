@@ -994,6 +994,10 @@
             "description": "The email already belongs to a contact at another client (or at none), so the sync will not link it. These land in the review queue.",
             "label": "Email at another client"
           },
+          "dismissed": {
+            "description": "The email belongs to a contact at another client, and the review item was already dismissed. The sync skips them and queues nothing.",
+            "label": "Dismissed earlier"
+          },
           "create": {
             "description": "No contact in this client matches the email, so one would be created.",
             "label": "New contacts"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Unchanged",
             "description": "Already linked to this client with no synchronized changes."
+          },
+          "dismissed": {
+            "label": "Dismissed earlier",
+            "description": "The email belongs to a contact at another client, and an operator already dismissed the review item. The sync skips them and queues nothing."
           },
           "ambiguous": {
             "label": "Needs a decision",

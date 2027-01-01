@@ -82,6 +82,7 @@ export const ENTRA_PREVIEW_BUCKETS: readonly EntraSyncPreviewBucket[] = [
   'link',
   'needs_decision',
   'conflict',
+  'dismissed',
   'no_change',
   'mark_inactive',
 ] as const;
@@ -215,6 +216,11 @@ export interface EntraPreflightClientGroup {
     deletedCount: number;
   };
   unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  /**
+   * Email held at another client, and an operator already dismissed the review item: the sync
+   * skips them and queues nothing, so they are not waiting for a decision.
+   */
+  dismissed: EntraPreflightCategory<EntraPreflightIdentitySample>;
   ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
     localMatchCount: number;
     ownershipConflictCount: number;
@@ -860,6 +866,7 @@ function buildDirectoryPreview(params: {
 
     const updates: EntraPreflightIdentitySample[] = [];
     const unchanged: EntraPreflightIdentitySample[] = [];
+    const dismissed: EntraPreflightIdentitySample[] = [];
     const transfers: EntraPreflightTransferSample[] = [];
     let incomingCount = 0;
     let outgoingCount = 0;
@@ -889,6 +896,13 @@ function buildDirectoryPreview(params: {
             email: transition.user.email ?? null,
             userPrincipalName: transition.user.userPrincipalName ?? null,
             kind: 'multiple_email_matches',
+          });
+        } else if (previewItem?.bucket === 'dismissed') {
+          dismissed.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
           });
         } else if (previewItem?.bucket === 'conflict') {
           emailConflictCount += 1;
@@ -944,6 +958,13 @@ function buildDirectoryPreview(params: {
             email: transition.user.email ?? null,
             userPrincipalName: transition.user.userPrincipalName ?? null,
             kind: 'multiple_email_matches',
+          });
+        } else if (previewItem?.bucket === 'dismissed') {
+          dismissed.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
           });
         } else if (previewItem?.bucket === 'conflict') {
           emailConflictCount += 1;
@@ -1110,6 +1131,7 @@ function buildDirectoryPreview(params: {
     for (const item of exclusions) recordDistinctIdentity(item.entraObjectId);
     for (const item of departures) recordDistinctIdentity(item.entraObjectId);
     for (const item of unchanged) recordDistinctIdentity(item.entraObjectId);
+    for (const item of dismissed) recordDistinctIdentity(item.entraObjectId);
     for (const item of ambiguous) recordDistinctIdentity(item.entraObjectId);
 
     const totalForClient =
@@ -1119,6 +1141,7 @@ function buildDirectoryPreview(params: {
       exclusions.length +
       departures.length +
       unchanged.length +
+      dismissed.length +
       ambiguous.length;
 
     clientGroups.push({
@@ -1161,6 +1184,10 @@ function buildDirectoryPreview(params: {
       unchanged: {
         count: unchanged.length,
         samples: unchanged.slice(0, sampleLimit),
+      },
+      dismissed: {
+        count: dismissed.length,
+        samples: dismissed.slice(0, sampleLimit),
       },
       ambiguous: {
         count: ambiguous.length,

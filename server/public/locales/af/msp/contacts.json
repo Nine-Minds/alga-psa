@@ -1010,6 +1010,8 @@
       "emailConflict": {
         "additional": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}.",
         "additionalAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}.",
+        "additionalInactive": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "additionalInactiveAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
         "inactive": "Hierdie e-posadres behoort reeds aan {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
         "inactiveAtClient": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
         "named": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}.",

@@ -994,6 +994,10 @@
             "description": "El correo ya pertenece a un contacto de otro cliente (o sin cliente), por lo que la sincronización no lo vinculará. Estos pasan a la cola de revisión.",
             "label": "El correo pertenece a otro cliente"
           },
+          "dismissed": {
+            "description": "El correo pertenece a un contacto de otro cliente y el elemento de revisión ya se descartó. La sincronización los omite y no pone nada en cola.",
+            "label": "Descartados antes"
+          },
           "create": {
             "description": "Ningún contacto de este cliente coincide con el correo, así que se crearía uno.",
             "label": "Contactos nuevos"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Sin cambios",
             "description": "Ya vinculados a este cliente sin cambios sincronizados."
+          },
+          "dismissed": {
+            "label": "Descartados antes",
+            "description": "El correo pertenece a un contacto de otro cliente y un operador ya descartó el elemento de revisión. La sincronización los omite y no pone nada en cola."
           },
           "ambiguous": {
             "label": "Requiere decisión",

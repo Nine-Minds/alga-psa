@@ -994,6 +994,10 @@
             "description": "L’indirizzo e-mail appartiene già a un contatto di un altro cliente (o senza cliente), quindi la sincronizzazione non lo collegherà. Questi finiscono nella coda di revisione.",
             "label": "E-mail appartenente a un altro cliente"
           },
+          "dismissed": {
+            "description": "L’e-mail appartiene a un contatto di un altro cliente e l’elemento di revisione è già stato ignorato. La sincronizzazione li salta e non mette nulla in coda.",
+            "label": "Ignorati in precedenza"
+          },
           "create": {
             "description": "Nessun contatto di questo client corrisponde all'e-mail, quindi ne verrebbe creato uno.",
             "label": "Nuovi contatti"
@@ -1102,6 +1106,10 @@
           "unchanged": {
             "label": "Invariati",
             "description": "Già collegati a questo cliente senza modifiche sincronizzate."
+          },
+          "dismissed": {
+            "label": "Ignorati in precedenza",
+            "description": "L’e-mail appartiene a un contatto di un altro cliente e un operatore ha già ignorato l’elemento di revisione. La sincronizzazione li salta e non mette nulla in coda."
           },
           "ambiguous": {
             "label": "Decisione richiesta",

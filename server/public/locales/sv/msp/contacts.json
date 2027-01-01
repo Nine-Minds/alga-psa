@@ -928,6 +928,8 @@
       "emailConflict": {
         "additional": "Den här e-postadressen är redan en extra e-postadress för {{name}}.",
         "additionalAtClient": "Den här e-postadressen är redan en extra e-postadress för {{name}} hos {{client}}.",
+        "additionalInactive": "Den här e-postadressen är redan en extra e-postadress för {{name}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
+        "additionalInactiveAtClient": "Den här e-postadressen är redan en extra e-postadress för {{name}} hos {{client}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
         "inactive": "Den här e-postadressen tillhör redan {{name}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
         "inactiveAtClient": "Den här e-postadressen tillhör redan {{name}} hos {{client}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
         "named": "Den här e-postadressen tillhör redan {{name}} hos {{client}}.",

@@ -1000,6 +1000,10 @@
             "description": "Ten adres e-mail należy już do kontaktu u innego klienta (lub bez klienta), więc synchronizacja go nie połączy. Trafiają do kolejki przeglądu.",
             "label": "E-mail należy do innego klienta"
           },
+          "dismissed": {
+            "description": "Adres e-mail należy do kontaktu innego klienta, a element do przeglądu został już odrzucony. Synchronizacja je pomija i niczego nie dodaje do kolejki.",
+            "label": "Wcześniej odrzucone"
+          },
           "create": {
             "description": "Żaden kontakt tego klienta nie pasuje do adresu e-mail, więc zostałby utworzony nowy.",
             "label": "Nowe kontakty"
@@ -1108,6 +1112,10 @@
           "unchanged": {
             "label": "Bez zmian",
             "description": "Już powiązane z tym klientem bez zmian do synchronizacji."
+          },
+          "dismissed": {
+            "label": "Wcześniej odrzucone",
+            "description": "Adres e-mail należy do kontaktu innego klienta, a operator już odrzucił element do przeglądu. Synchronizacja je pomija i niczego nie dodaje do kolejki."
           },
           "ambiguous": {
             "label": "Wymaga decyzji",

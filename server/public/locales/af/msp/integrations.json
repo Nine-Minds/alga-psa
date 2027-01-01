@@ -1013,6 +1013,10 @@
           "conflict": {
             "description": "Die e-pos behoort reeds aan ’n kontak by ’n ander kliënt (of by geen een nie), daarom sal die sinchronisering dit nie koppel nie. Hierdie beland in die hersieningtou.",
             "label": "E-pos by ’n ander kliënt"
+          },
+          "dismissed": {
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en die hersieningsitem is reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie.",
+            "label": "Vroeër afgewys"
           }
         },
         "checkAgain": "Kontroleer weer",
@@ -1101,6 +1105,10 @@
           "unchanged": {
             "label": "Onveranderd",
             "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
+          },
+          "dismissed": {
+            "label": "Vroeër afgewys",
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en ’n operateur het die hersieningsitem reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie."
           },
           "ambiguous": {
             "label": "Besluit nodig",

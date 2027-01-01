@@ -92,6 +92,8 @@ export type EntraSyncPreviewBucket =
   | 'needs_decision'
   /** The email already belongs to a contact at another client (or at none): queued for review, not created or linked. */
   | 'conflict'
+  /** Same as `conflict`, but an operator already dismissed the review item: the sync skips it and queues nothing. */
+  | 'dismissed'
   | 'no_change'
   | 'mark_inactive';
 
@@ -577,8 +579,9 @@ async function syncOneEntraUser(
   if (dryRun) {
     const ownership = await previewEmailOwnershipForCreate(input.tenantId, input.clientId, userWithEntitlement);
     if (ownership.kind === 'conflict') {
-      counters.increment('conflict');
-      preview?.push(describeUser(user, 'conflict'));
+      // Counted and bucketed as the real run will: a dismissed identity is skipped, not re-queued.
+      counters.increment(ownership.dismissed ? 'dismissed' : 'conflict');
+      preview?.push(describeUser(user, ownership.dismissed ? 'dismissed' : 'conflict'));
     } else if (ownership.kind === 'same_client_owner') {
       counters.increment('linked');
       preview?.push(describeUser(user, 'link'));

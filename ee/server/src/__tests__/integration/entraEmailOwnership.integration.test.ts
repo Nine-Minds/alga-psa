@@ -231,6 +231,27 @@ describe('Entra sync: an email owned by another contact (PostgreSQL)', () => {
       expect(rows[0].payload).toMatchObject({ reason: 'dismissed_by_operator', dismissedReason: REASON });
     });
 
+    it('a dry run after the dismissal predicts the same: dismissed, not a conflict, and writes nothing', async () => {
+      const lena = buildUser('lena');
+      const open = buildUser('still-open');
+      for (const u of [lena, open]) {
+        await ContactModel.createContact({ full_name: `Holder ${u.entraObjectId}`, email: u.email, client_id: otherClientId }, state.tenant, state.trx);
+      }
+      await run([lena, open]);
+      const [item] = await queueRows('lena', 'open');
+      await dismissEntraQueueItemWithDb(state.trx, { tenantId: state.tenant, queueItemId: item.queue_item_id, userId: null });
+      const before = await state.trx('entra_contact_reconciliation_queue').where({ tenant: state.tenant }).orderBy('queue_item_id');
+
+      const preview = await run([lena, open], { dryRun: true });
+
+      expect(preview.counters).toMatchObject({ dismissed: 1, conflict: 1, created: 0, linked: 0, failed: 0 });
+      expect(preview.preview?.find((p) => p.entraObjectId === 'lena')?.bucket).toBe('dismissed');
+      expect(preview.preview?.filter((p) => p.bucket === 'conflict').map((p) => p.entraObjectId)).toEqual(['still-open']);
+      // The real run that follows agrees with the preview, and the preview itself changed nothing.
+      expect(await state.trx('entra_contact_reconciliation_queue').where({ tenant: state.tenant }).orderBy('queue_item_id')).toEqual(before);
+      expect((await run([lena, open])).counters).toMatchObject({ dismissed: 1, conflict: 1 });
+    });
+
     it('lists the owner only to a viewer who may read it', async () => {
       const user = buildUser('redaction');
       await ContactModel.createContact({ full_name: 'Secret Holder', email: user.email, client_id: otherClientId }, state.tenant, state.trx);

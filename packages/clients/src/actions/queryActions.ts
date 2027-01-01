@@ -772,7 +772,7 @@ export const createOrFindContactByEmail = withAuth(async (
     phone?: string;
     title?: string;
   }
-): Promise<{ contact: IContact & { client_name: string }; isNew: boolean }> => {
+): Promise<{ contact: IContact & { client_name: string }; isNew: boolean } | ActionMessageError> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCreateOrFindContactPermission(user, tenant, clientId, knex);
@@ -802,10 +802,12 @@ export const createOrFindContactByEmail = withAuth(async (
     }));
   } catch (error) {
     console.error('Error creating or finding contact:', error);
-    // A holder this caller may read is named (contact and client); anyone else gets the command's own text.
+    // A holder this caller may read is named (contact and client), as a RETURNED error: production builds
+    // redact thrown server-action messages, so a thrown sentence would never reach the screen. Anyone else
+    // gets the command's own generic refusal, unchanged.
     if (isEmailOwnershipError(error) && (await isConflictClientVisible({ tenant, user }, error.conflict))) {
       const { t } = await getServerTranslation(undefined, 'msp/contacts');
-      throw new Error(`EMAIL_EXISTS: ${describeContactEmailConflict(error.conflict, true, t)}`);
+      return actionError(describeContactEmailConflict(error.conflict, true, t));
     }
     throw error;
   }

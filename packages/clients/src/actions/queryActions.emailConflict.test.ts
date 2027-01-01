@@ -90,13 +90,13 @@ describe('createOrFindContactByEmail: email owned elsewhere', () => {
   it('names the contact and client for a caller who can read them', async () => {
     findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner(), GENERIC));
 
-    await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address already belongs to Benjamin Dixon at Muscle Corp.');
+    await expect(call()).resolves.toEqual({ actionError: 'This email address already belongs to Benjamin Dixon at Muscle Corp.' });
   });
 
   it('describes an additional-email owner as such', async () => {
     findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner({ kind: 'additional' }), GENERIC));
 
-    await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address is already an additional email address on Benjamin Dixon at Muscle Corp.');
+    await expect(call()).resolves.toEqual({ actionError: 'This email address is already an additional email address on Benjamin Dixon at Muscle Corp.' });
   });
 
   it('rethrows the command\'s own generic error, byte for byte, when the caller cannot read the owning client', async () => {

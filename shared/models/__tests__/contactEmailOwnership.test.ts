@@ -118,4 +118,42 @@ describe('EmailOwnershipError and describeContactEmailConflict', () => {
     expect(describeContactEmailConflict({ ...owner, kind: 'additional' }, false, t)).toContain('emailInUse');
     expect(describeContactEmailConflict({ ...owner, isInactive: true }, false, t)).toContain('emailInUse');
   });
+
+  it('states both facts for an inactive contact holding the address as an additional email, with and without a client', () => {
+    const inactiveAdditional = { ...owner, kind: 'additional' as const, isInactive: true };
+    expect(describeContactEmailConflict(inactiveAdditional, true, t)).toBe(
+      'errors.contact.emailConflict.additionalInactiveAtClient|{"name":"Jane Doe","client":"Acme"}',
+    );
+    expect(describeContactEmailConflict({ ...inactiveAdditional, clientId: null, clientName: null }, true, t)).toBe(
+      'errors.contact.emailConflict.additionalInactive|{"name":"Jane Doe"}',
+    );
+  });
+
+  it('renders real sentences that say "additional" and "inactive" together (en locale)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const en = JSON.parse(readFileSync(resolve(__dirname, '../../../server/public/locales/en/msp/contacts.json'), 'utf8'));
+    const keys = en.errors.contact.emailConflict as Record<string, string>;
+    const render = (key: string, params: Record<string, string> = {}) =>
+      (key.split('.').reduce((node: any, part) => node?.[part], en) as string).replace(/{{(\w+)}}/g, (_, p) => params[p]);
+    const inactiveAdditional = { ...owner, kind: 'additional' as const, isInactive: true };
+
+    expect(describeContactEmailConflict(inactiveAdditional, true, render)).toBe(
+      'This email address is already an additional email address on Jane Doe at Acme, an inactive contact. Reactivate that contact instead.',
+    );
+    expect(describeContactEmailConflict({ ...inactiveAdditional, clientId: null, clientName: null }, true, render)).toBe(
+      'This email address is already an additional email address on Jane Doe, an inactive contact. Reactivate that contact instead.',
+    );
+    expect(keys.additionalInactive).toBeDefined();
+  });
+
+  it('has every emailConflict sentence in every locale', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const root = resolve(__dirname, '../../../server/public/locales');
+    const read = (l: string) => JSON.parse(readFileSync(resolve(root, l, 'msp/contacts.json'), 'utf8')).errors.contact.emailConflict;
+    const expected = Object.keys(read('en')).sort();
+    expect(expected).toEqual(expect.arrayContaining(['additionalInactive', 'additionalInactiveAtClient']));
+    for (const locale of readdirSync(root)) expect(Object.keys(read(locale)).sort(), locale).toEqual(expected);
+  });
 });

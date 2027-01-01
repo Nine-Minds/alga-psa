@@ -9,7 +9,11 @@ import {
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import type { Knex } from 'knex';
-import { queueAmbiguousEntraMatch, queueEntraEmailConflict } from '../reconciliationQueueService';
+import {
+  queueAmbiguousEntraMatch,
+  queueEntraEmailConflict,
+  readEntraEmailConflictStandingWithDb,
+} from '../reconciliationQueueService';
 import {
   findContactMatchesByEmail,
   findExistingLinkedContactForClient,
@@ -746,7 +750,12 @@ export async function previewEmailOwnershipForCreate(
   tenantId: string,
   clientId: string,
   user: EntraSyncUser
-): Promise<{ kind: 'free' } | { kind: 'same_client_owner' } | { kind: 'conflict'; owner: ContactEmailOwner }> {
+): Promise<
+  | { kind: 'free' }
+  | { kind: 'same_client_owner' }
+  /** `dismissed`: an operator already dismissed this identity's review item, so the run skips it (as the real run does). */
+  | { kind: 'conflict'; owner: ContactEmailOwner; dismissed: boolean }
+> {
   const email = (user.email || user.userPrincipalName || '').trim().toLowerCase();
   if (!email) return { kind: 'free' };
   return runWithTenant(tenantId, async () => {
@@ -754,9 +763,9 @@ export async function previewEmailOwnershipForCreate(
     // Reads only, like previewLinkedContactChange: a preview never opens a write transaction.
     const owner = await resolveContactEmailOwnership(tenantId, email, knex as unknown as Knex.Transaction);
     if (!owner) return { kind: 'free' as const };
-    return owner.clientId === clientId
-      ? { kind: 'same_client_owner' as const }
-      : { kind: 'conflict' as const, owner };
+    if (owner.clientId === clientId) return { kind: 'same_client_owner' as const };
+    const standing = await readEntraEmailConflictStandingWithDb(knex, tenantId, user);
+    return { kind: 'conflict' as const, owner, dismissed: standing?.status === 'dismissed' };
   });
 }
 

@@ -35,6 +35,7 @@ const BUCKET_ORDER: EntraPreflightBucketId[] = [
   'link',
   'needs_decision',
   'conflict',
+  'dismissed',
   'mark_inactive',
   'no_change',
 ];
@@ -44,6 +45,7 @@ const BUCKET_LABEL_KEYS: Record<EntraPreflightBucketId, string> = {
   link: 'integrations.entra.preflight.buckets.link.label',
   needs_decision: 'integrations.entra.preflight.buckets.needsDecision.label',
   conflict: 'integrations.entra.preflight.buckets.conflict.label',
+  dismissed: 'integrations.entra.preflight.buckets.dismissed.label',
   mark_inactive: 'integrations.entra.preflight.buckets.markInactive.label',
   no_change: 'integrations.entra.preflight.buckets.noChange.label',
 };
@@ -53,6 +55,7 @@ const BUCKET_DESCRIPTION_KEYS: Record<EntraPreflightBucketId, string> = {
   link: 'integrations.entra.preflight.buckets.link.description',
   needs_decision: 'integrations.entra.preflight.buckets.needsDecision.description',
   conflict: 'integrations.entra.preflight.buckets.conflict.description',
+  dismissed: 'integrations.entra.preflight.buckets.dismissed.description',
   mark_inactive: 'integrations.entra.preflight.buckets.markInactive.description',
   no_change: 'integrations.entra.preflight.buckets.noChange.description',
 };
@@ -62,6 +65,7 @@ const BUCKET_BAR_CLASSES: Record<EntraPreflightBucketId, string> = {
   link: 'bg-primary-500',
   needs_decision: 'bg-warning',
   conflict: 'bg-warning',
+  dismissed: 'bg-muted-foreground/40',
   mark_inactive: 'bg-destructive',
   no_change: 'bg-muted-foreground/40',
 };
@@ -73,6 +77,7 @@ type ClientOutcomeKey =
   | 'exclusions'
   | 'departures'
   | 'unchanged'
+  | 'dismissed'
   | 'ambiguous';
 
 const OUTCOME_BAR_CLASSES: Record<ClientOutcomeKey, string> = {
@@ -82,6 +87,7 @@ const OUTCOME_BAR_CLASSES: Record<ClientOutcomeKey, string> = {
   exclusions: 'bg-warning',
   departures: 'bg-destructive',
   unchanged: 'bg-muted-foreground/40',
+  dismissed: 'bg-muted-foreground/40',
   ambiguous: 'bg-warning',
 };
 
@@ -515,6 +521,7 @@ export function ContactPreflightReport({
             client.exclusions.count +
             client.departures.count +
             client.unchanged.count +
+            (client.dismissed?.count ?? 0) +
             client.ambiguous.localMatchCount +
             (client.ambiguous.emailConflictCount ?? 0),
           0
@@ -828,6 +835,42 @@ export function ContactPreflightReport({
                 <li className="text-sm text-muted-foreground">
                   {t('integrations.entra.preflight.moreNames', {
                     count: client.ambiguous.count - client.ambiguous.samples.length,
+                  })}
+                </li>
+              ) : null}
+            </ul>
+          </div>
+        ),
+      },
+      {
+        // Email held at another client and the review item already dismissed: skipped, not waiting on anyone.
+        // LEVERAGE: pattern preflight-identity-name-list — unchanged, updates and dismissed each render the same name · email list with a "more" tail.
+        key: 'dismissed',
+        label: t('integrations.entra.preflight.outcomes.dismissed.label'),
+        count: client.dismissed?.count ?? 0,
+        show: (client.dismissed?.count ?? 0) > 0,
+        renderDetails: () => (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              {t('integrations.entra.preflight.outcomes.dismissed.description')}
+            </p>
+            <ul
+              className="flex flex-wrap gap-x-4 gap-y-1"
+              id={`entra-preflight-samples-${client.clientId}-dismissed`}
+            >
+              {(client.dismissed?.samples ?? []).map((sample) => {
+                const label = readableIdentityLabel(sample, personFallback);
+                return (
+                  <li key={`${client.clientId}-dis-${sample.entraObjectId}`} className="text-sm">
+                    {label}
+                    {sample.email && sample.email !== label ? ` · ${sample.email}` : ''}
+                  </li>
+                );
+              })}
+              {(client.dismissed?.count ?? 0) > (client.dismissed?.samples.length ?? 0) ? (
+                <li className="text-sm text-muted-foreground">
+                  {t('integrations.entra.preflight.moreNames', {
+                    count: (client.dismissed?.count ?? 0) - (client.dismissed?.samples.length ?? 0),
                   })}
                 </li>
               ) : null}

@@ -938,6 +938,8 @@
       "emailConflict": {
         "additional": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}}.",
         "additionalAtClient": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}} w firmie {{client}}.",
+        "additionalInactive": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
+        "additionalInactiveAtClient": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}} w firmie {{client}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
         "inactive": "Ten adres e-mail należy już do {{name}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
         "inactiveAtClient": "Ten adres e-mail należy już do {{name}} w firmie {{client}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
         "named": "Ten adres e-mail należy już do {{name}} w firmie {{client}}.",

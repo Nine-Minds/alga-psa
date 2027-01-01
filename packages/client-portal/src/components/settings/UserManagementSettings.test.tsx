@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserManagementSettings } from './UserManagementSettings';
 import ClientUserDetails from './ClientUserDetails';
+import { createOrFindContactByEmail } from '@alga-psa/clients/actions/queryActions';
 
 const openDrawerMock = vi.fn();
 const closeDrawerMock = vi.fn();
@@ -197,5 +198,49 @@ describe('UserManagementSettings actions column', () => {
     await waitFor(() => {
       expect(document.querySelector(`#user-${USER_ID}-reports-to`)).not.toBeNull();
     });
+  });
+});
+
+describe('UserManagementSettings new user with an address already in use', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getCurrentUserMock.mockResolvedValue({ user_id: USER_ID, roles: [] });
+    getUserRolesWithPermissionsMock.mockResolvedValue([
+      { permissions: [{ resource: 'user', action: 'create' }, { resource: 'user', action: 'update' }] },
+    ]);
+    getUserClientIdMock.mockResolvedValue('client-1');
+    getClientUsersForClientMock.mockResolvedValue([user]);
+    getClientPortalRolesMock.mockResolvedValue([]);
+    getClientUserRolesMock.mockResolvedValue([]);
+  });
+  afterEach(() => cleanup());
+
+  async function submitNewUser() {
+    render(<UserManagementSettings />);
+    const create = await waitFor(() => {
+      const el = document.querySelector('#create-new-user-btn');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    fireEvent.click(create);
+    fireEvent.change(document.querySelector('#firstName') as HTMLElement, { target: { value: 'Ben' } });
+    fireEvent.change(document.querySelector('#lastName') as HTMLElement, { target: { value: 'Dixon' } });
+    fireEvent.change(document.querySelector('#email') as HTMLElement, { target: { value: 'ben@example.test' } });
+    fireEvent.click(document.querySelector('#submit-new-user-btn') as HTMLElement);
+  }
+
+  it('shows the returned sentence that names who holds the address', async () => {
+    const named = 'This email address already belongs to Benjamin Dixon at Muscle Corp.';
+    vi.mocked(createOrFindContactByEmail).mockResolvedValue({ actionError: named } as any);
+    await submitNewUser();
+    expect(await screen.findByText(named)).toBeTruthy();
+  });
+
+  it('still shows the generic in-use text when the action throws the generic refusal', async () => {
+    vi.mocked(createOrFindContactByEmail).mockRejectedValue(
+      new Error('EMAIL_EXISTS: This email address is already in use'),
+    );
+    await submitNewUser();
+    expect(await screen.findByText('A contact with this email address already exists')).toBeTruthy();
   });
 });
