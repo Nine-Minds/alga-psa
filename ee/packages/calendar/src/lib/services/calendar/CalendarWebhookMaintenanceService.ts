@@ -1,3 +1,4 @@
+import { MicrosoftCalendarRefreshError } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { getAdminConnection, tenantDb } from '@alga-psa/db';
 import type { CalendarProviderConfig } from '@alga-psa/types';
 import { MicrosoftCalendarAdapter } from './providers/MicrosoftCalendarAdapter';
@@ -220,7 +221,7 @@ export class CalendarWebhookMaintenanceService {
         // Update provider status on success
         await this.updateProviderStatus(config.id, config.tenant, {
           status: 'connected',
-          errorMessage: null
+          errorMessage: adapter.getProviderStatusWarning() ?? null
         });
 
         // Emit PostHog event (EE only)
@@ -245,7 +246,7 @@ export class CalendarWebhookMaintenanceService {
         };
       } catch (error: any) {
         // Check for 404 ResourceNotFound
-        if (this.isResourceNotFoundError(error)) {
+        if (!(error instanceof MicrosoftCalendarRefreshError) && this.isResourceNotFoundError(error)) {
           logger.warn(`Subscription not found (404) for ${config.id}, attempting to recreate`);
           return await this.recreateSubscription(config);
         }
@@ -271,7 +272,9 @@ export class CalendarWebhookMaintenanceService {
       if (consecutiveFailures >= 3) {
         await this.updateProviderStatus(config.id, config.tenant, {
           status: 'error',
-          errorMessage: `Webhook renewal failed ${consecutiveFailures} times: ${error.message}`
+          errorMessage: error instanceof MicrosoftCalendarRefreshError
+            ? error.message
+            : `Webhook renewal failed ${consecutiveFailures} times: ${error.message}`
         });
       }
 
@@ -327,7 +330,8 @@ export class CalendarWebhookMaintenanceService {
       if (!fresh) {
         throw new Error('Provider no longer exists');
       }
-      await new MicrosoftCalendarAdapter(fresh).registerWebhookSubscription();
+      const adapter = new MicrosoftCalendarAdapter(fresh);
+      await adapter.registerWebhookSubscription();
       
       // Get updated expiry from adapter's config
       const updatedConfig = await this.getUpdatedProviderConfig(config.id, config.tenant);
@@ -345,7 +349,7 @@ export class CalendarWebhookMaintenanceService {
       // Update provider status on success
       await this.updateProviderStatus(config.id, config.tenant, {
         status: 'connected',
-        errorMessage: null
+        errorMessage: adapter.getProviderStatusWarning() ?? null
       });
 
       // Emit PostHog event (EE only)
