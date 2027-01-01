@@ -1,3 +1,4 @@
+import { assetScopeAttribute, assetScopeCandidates, type AssetScopeAttribute } from './scope';
 import type { Knex } from 'knex';
 import type { TenantScopedQuery } from '@alga-psa/db';
 import type {
@@ -53,6 +54,10 @@ function uniqueNonEmpty(values: Array<string | null | undefined> | undefined): s
 export interface RelationshipSqlAdapter {
   /** Column holding the record's own id. When omitted, the `selected_records` template denies all rows. */
   idColumn?: string;
+  /** SQL value with the same type and ordering as the normalized asset relationship. */
+  assetRelationshipValue?: (
+    field: Exclude<AssetScopeAttribute, 'id' | 'clientId'>,
+  ) => Knex.Raw;
   ownerColumn?: string;
   clientColumn?: string;
   boardColumn?: string;
@@ -430,6 +435,38 @@ function compileBundleRuleSql(
   rule: BundleNarrowingRule,
   ctx: RelationshipSqlContext
 ): RelationshipSqlCompileResult {
+  if (rule.resource === 'asset') {
+    for (const constraint of rule.constraints ?? []) {
+      const attribute = constraint && assetScopeAttribute(constraint.field);
+      if (!attribute) {
+        deny(builder);
+        continue;
+      }
+      const column = attribute === 'clientId' ? ctx.adapter.clientColumn
+        : attribute === 'id' ? ctx.adapter.idColumn : undefined;
+      const value = attribute === 'id' || attribute === 'clientId'
+        ? column && builder.client.raw('??::text', [column])
+        : ctx.adapter.assetRelationshipValue?.(attribute);
+      const isCollection = attribute === 'assignedUserIds' || attribute === 'teamIds';
+      const candidates = assetScopeCandidates(constraint).flatMap<string | string[]>((candidate) => {
+        if (!isCollection) return typeof candidate === 'string' ? [candidate] : [];
+        // Asset association IDs are unique per asset and entity type in storage.
+        if (!Array.isArray(candidate) || !candidate.every((id) => typeof id === 'string') ||
+            new Set(candidate).size !== candidate.length) return [];
+        return [candidate.slice().sort()];
+      });
+      if (!candidates.length) {
+        deny(builder);
+        continue;
+      }
+      if (!value) return { supported: false, reason: `asset scope attribute ${attribute} has no SQL mapping` };
+      builder.whereRaw(
+        'EXISTS (SELECT 1 FROM jsonb_array_elements(?::jsonb) AS scope(candidate) WHERE scope.candidate = to_jsonb(?))',
+        [JSON.stringify(candidates), value],
+      );
+    }
+  }
+
   if (rule.constraintKey === 'client_visible_only') {
     if (ctx.adapter.clientVisibleColumn) {
       builder.where(ctx.adapter.clientVisibleColumn, true);

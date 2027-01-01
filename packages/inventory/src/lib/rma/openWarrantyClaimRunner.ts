@@ -42,14 +42,16 @@ export async function openWarrantyClaimFlow(
     if (!parsed.success) return validationActionError(parsed.error);
     const input: OpenWarrantyClaimInput = parsed.data;
     const { knex: db } = await createTenantKnex();
-    const result = await withTransaction(db, async (trx: Knex.Transaction) =>
-      openWarrantyClaimCore(trx, tenant, user.user_id, input, { authorizeAsset: await assetGate(trx, tenant, user, 'update'), authorizeTicket })
-    );
+    const { result, row } = await withTransaction(db, async (trx: Knex.Transaction) => {
+      const result = await openWarrantyClaimCore(trx, tenant, user.user_id, input, {
+        authorizeAsset: await assetGate(trx, tenant, user, 'update'),
+        authorizeTicket,
+      });
+      const row = await rmaCaseQuery(trx, tenant).andWhere({ 'r.rma_id': result.rma.rma_id }).first() as IRmaCase | undefined;
+      return { result, row };
+    });
     await publishWarrantyClaimOpened(tenant, result.rma, result.serialNumber);
     await publishRmaUpdated(tenant, result.rma, null, ['status'], user.user_id);
-    const row = await withTransaction(db, (trx: Knex.Transaction) =>
-      rmaCaseQuery(trx, tenant).andWhere({ 'r.rma_id': result.rma.rma_id }).first()
-    );
-    return (row as IRmaCase | undefined) ?? result.rma;
+    return row ?? result.rma;
   });
 }

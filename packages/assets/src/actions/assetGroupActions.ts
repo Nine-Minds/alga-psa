@@ -13,20 +13,23 @@ import {
   getGroupWithDetails,
   isAssetGroupError,
   listContactSharedWorkspaces,
-  listGroupMemberIds,
   listGroupsForClient,
+  listGroupMemberIds,
   removeAssetFromGroupRow,
   removeGroupUser,
   setGroupOwner,
   updateGroupRow,
 } from '../lib/assetGroups';
 import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';
+import { loadReadableAssetById, type AssetAuthUser } from '../lib/assetReadAuthorization';
 import { publishAssetChanged } from '../lib/assetChangeEvents';
 import { tenantDb } from '@alga-psa/db';
 import {
   isAssetGroupOperationAllowed,
   isAssetGroupScopeDenied,
+  listAuthorizedAssetGroupIds,
   withAuthorizedAssetGroup,
+  type AssetGroupOperation,
 } from '../lib/assetGroupAuthorization';
 import {
   actionError,
@@ -83,9 +86,8 @@ function assetScopePermissionError(action: 'read' | 'update'): ActionPermissionE
  * edit form publishes ASSET_UPDATED for, so a workflow must hear about them
  * whichever surface did it.
  *
- * The affected assets are snapshotted either side of the transaction — the
- * membership of a group is not the same before and after, and a write that
- * moves five machines has to announce all five.
+ * Snapshot the authorized members before and after the change under the group lock.
+ * Publish the captured changes after commit.
  */
 type AssetSnapshot = Record<string, { client_id: string | null; contact_name_id: string | null; location_id: string | null; group_id: string | null }>;
 
@@ -128,34 +130,35 @@ const GROUP_CHANGE_PATHS = ['contact_name_id', 'location_id', 'group_id'];
 async function withMemberEvents<T>(
   knex: Knex,
   tenant: string,
-  actorUserId: string | null,
-  groupId: string,
-  extraAssetIds: readonly string[],
-  work: () => Promise<T>
-): Promise<T> {
-  const idsBefore = await listGroupMemberIds(knex, tenant, groupId).catch(() => [] as string[]);
-  const watched = Array.from(new Set([...idsBefore, ...extraAssetIds]));
-  const before = await snapshotAssets(knex, tenant, watched);
-
-  const result = await work();
+  user: AssetAuthUser,
+  scope: Omit<AssetGroupOperation, 'action'>,
+  work: (trx: Knex.Transaction) => Promise<T>,
+) {
+  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
+    withAuthorizedAssetGroup(trx, tenant, user, { ...scope, action: 'update' }, async () => {
+      const members = scope.groupId ? await listGroupMemberIds(trx, tenant, scope.groupId) : [];
+      const ids = [...new Set([...members, ...(scope.assetIds ?? [])])];
+      const before = await snapshotAssets(trx, tenant, ids);
+      const value = await work(trx);
+      const after = await snapshotAssets(trx, tenant, ids);
+      return { value, ids, before, after };
+    })
+  );
   if (isAssetGroupScopeDenied(result)) return result;
 
-  const idsAfter = await listGroupMemberIds(knex, tenant, groupId).catch(() => [] as string[]);
-  const all = Array.from(new Set([...watched, ...idsAfter]));
-  const after = await snapshotAssets(knex, tenant, all);
-
-  for (const assetId of all) {
+  const { value, ids, before, after } = result;
+  for (const assetId of ids) {
     await publishAssetChanged(tenant, [assetId], {
       before: before[assetId] ?? {},
       after: after[assetId] ?? {},
       updatedPaths: GROUP_CHANGE_PATHS,
       clientId: after[assetId]?.client_id ?? before[assetId]?.client_id ?? null,
-      actorUserId,
+      actorUserId: user.user_id,
     });
   }
-
-  return result;
+  return value;
 }
+
 
 export const listAssetGroups = withAuth(async (
   user,
@@ -166,25 +169,11 @@ export const listAssetGroups = withAuth(async (
     return permissionError('Permission denied: Cannot read assets', 'msp/assets:errors.permissions.readAssets');
   }
   const { knex } = await createTenantKnex();
-  const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const candidates = await withAuthorizedAssetGroup(
-      trx,
-      tenant,
-      user,
-      { action: 'read', clientId },
-      (authorizedTrx) => listGroupsForClient(authorizedTrx, tenant, clientId)
-    );
-    if (isAssetGroupScopeDenied(candidates)) return candidates;
-
-    const authorized: AssetGroup[] = [];
-    for (const group of candidates) {
-      if (await isAssetGroupOperationAllowed(trx, tenant, user, { action: 'read', groupId: group.group_id })) {
-        authorized.push(group);
-      }
-    }
-    return authorized;
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const ids = await listAuthorizedAssetGroupIds(trx, tenant, user, clientId);
+    if (isAssetGroupScopeDenied(ids)) return assetScopePermissionError('read');
+    return ids.length ? listGroupsForClient(trx, tenant, clientId, ids) : [];
   });
-  return isAssetGroupScopeDenied(result) ? assetScopePermissionError('read') : result;
 });
 
 export const getAssetGroup = withAuth(async (
@@ -246,28 +235,14 @@ export const createAssetGroup = withAuth(async (
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
     const assetIds = input.assetIds ?? [];
-    const before: AssetSnapshot = {};
-    const group = await withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', clientId: input.clientId, assetIds }, async (trx) => {
-        Object.assign(before, await snapshotAssets(trx, tenant, assetIds));
-        const created = await createGroup(trx, tenant, { ...input, actorUserId: user.user_id });
-        if (assetIds.length) {
-          await addAssetsToGroupRows(trx, tenant, created.group_id, assetIds, { actorUserId: user.user_id });
-        }
-        return getGroupWithDetails(trx, tenant, created.group_id);
-      })
-    );
+    const group = await withMemberEvents(knex, tenant, user, { clientId: input.clientId, assetIds }, async (trx) => {
+      const created = await createGroup(trx, tenant, { ...input, actorUserId: user.user_id });
+      if (assetIds.length) {
+        await addAssetsToGroupRows(trx, tenant, created.group_id, assetIds, { actorUserId: user.user_id });
+      }
+      return getGroupWithDetails(trx, tenant, created.group_id);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
-    const after = await snapshotAssets(knex, tenant, assetIds);
-    for (const assetId of assetIds) {
-      await publishAssetChanged(tenant, [assetId], {
-        before: before[assetId] ?? {},
-        after: after[assetId] ?? {},
-        updatedPaths: GROUP_CHANGE_PATHS,
-        clientId: after[assetId]?.client_id ?? before[assetId]?.client_id ?? input.clientId,
-        actorUserId: user.user_id,
-      });
-    }
     revalidateAssetPaths();
     return group;
   });
@@ -277,7 +252,13 @@ export const updateAssetGroup = withAuth(async (
   user,
   { tenant },
   groupId: string,
-  input: { name?: string; kind?: AssetGroupKind; locationId?: string | null; description?: string | null }
+  input: {
+    name?: string;
+    kind?: AssetGroupKind;
+    locationId?: string | null;
+    description?: string | null;
+    assetIds?: string[];
+  }
 ): Promise<AssetGroup | AssetGroupActionError> => {
   if (!await hasPermission(user, 'asset', 'update')) {
     return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
@@ -285,12 +266,13 @@ export const updateAssetGroup = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, [], () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId }, async (trx) => {
-        await updateGroupRow(trx, tenant, groupId, { ...input, actorUserId: user.user_id });
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId, assetIds: input.assetIds }, async (trx) => {
+      await updateGroupRow(trx, tenant, groupId, { ...input, actorUserId: user.user_id });
+      if (input.assetIds?.length) {
+        await addAssetsToGroupRows(trx, tenant, groupId, input.assetIds, { actorUserId: user.user_id });
+      }
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -308,12 +290,8 @@ export const deleteAssetGroup = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const result = await withMemberEvents(knex, tenant, user.user_id, groupId, [], () =>
-      withTransaction(knex, (trx: Knex.Transaction) =>
-        withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId }, (authorizedTrx) =>
-          deleteGroupRow(authorizedTrx, tenant, groupId, { actorUserId: user.user_id })
-        )
-      )
+    const result = await withMemberEvents(knex, tenant, user, { groupId }, (trx) =>
+      deleteGroupRow(trx, tenant, groupId, { actorUserId: user.user_id })
     );
     if (isAssetGroupScopeDenied(result)) return assetScopePermissionError('update');
     revalidateAssetPaths();
@@ -333,12 +311,10 @@ export const addAssetsToGroup = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, assetIds, () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId, assetIds }, async (trx) => {
-        await addAssetsToGroupRows(trx, tenant, groupId, assetIds, { actorUserId: user.user_id });
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId, assetIds }, async (trx) => {
+      await addAssetsToGroupRows(trx, tenant, groupId, assetIds, { actorUserId: user.user_id });
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -357,12 +333,10 @@ export const removeAssetFromGroup = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, [assetId], () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId, assetIds: [assetId] }, async (trx) => {
-        await removeAssetFromGroupRow(trx, tenant, groupId, assetId, { actorUserId: user.user_id });
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId, assetIds: [assetId], requireExistingMembers: true }, async (trx) => {
+      await removeAssetFromGroupRow(trx, tenant, groupId, assetId, { actorUserId: user.user_id });
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -381,12 +355,10 @@ export const setAssetGroupOwner = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, [], () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId }, async (trx) => {
-        await setGroupOwner(trx, tenant, groupId, contactId, { actorUserId: user.user_id });
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId }, async (trx) => {
+      await setGroupOwner(trx, tenant, groupId, contactId, { actorUserId: user.user_id });
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -405,12 +377,10 @@ export const addAssetGroupUser = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, [], () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId }, async (trx) => {
-        await addGroupUser(trx, tenant, groupId, contactId);
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId }, async (trx) => {
+      await addGroupUser(trx, tenant, groupId, contactId);
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -429,12 +399,10 @@ export const removeAssetGroupUser = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withGroupErrors(async () => {
-    const group = await withMemberEvents(knex, tenant, user.user_id, groupId, [], () => withTransaction(knex, (trx: Knex.Transaction) =>
-      withAuthorizedAssetGroup(trx, tenant, user, { action: 'update', groupId }, async (trx) => {
-        await removeGroupUser(trx, tenant, groupId, contactId);
-        return getGroupWithDetails(trx, tenant, groupId);
-      })
-    ));
+    const group = await withMemberEvents(knex, tenant, user, { groupId }, async (trx) => {
+      await removeGroupUser(trx, tenant, groupId, contactId);
+      return getGroupWithDetails(trx, tenant, groupId);
+    });
     if (isAssetGroupScopeDenied(group)) return assetScopePermissionError('update');
     revalidateAssetPaths();
     return group;
@@ -458,6 +426,18 @@ export const getAssetTicketContactOptions = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const options = await resolveAssetTicketContactOptions(knex, tenant, assetId);
+  const options = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (!await loadReadableAssetById(trx, tenant, user, assetId)) return [];
+    const db = tenantDb(trx, tenant);
+    const membership = db.table('asset_group_members as m').where({ 'm.asset_id': assetId, 'g.kind': 'shared_workspace' });
+    db.tenantJoin(membership, 'asset_groups as g', 'm.group_id', 'g.group_id');
+    const workspace = await membership.first('g.group_id');
+    if (!workspace) return resolveAssetTicketContactOptions(trx, tenant, assetId, { workspaceId: null });
+
+    const result = await withAuthorizedAssetGroup(trx, tenant, user, {
+      action: 'read', groupId: workspace.group_id, assetIds: [assetId], requireExistingMembers: true,
+    }, () => resolveAssetTicketContactOptions(trx, tenant, assetId, { workspaceId: workspace.group_id }));
+    return isAssetGroupScopeDenied(result) ? [] : result;
+  });
   return { options, preselect: options.length === 1 ? options[0].contact_name_id : null };
 });

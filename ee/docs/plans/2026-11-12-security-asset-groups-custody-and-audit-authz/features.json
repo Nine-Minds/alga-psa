@@ -1,0 +1,379 @@
+[
+  {
+    "id": "F001",
+    "description": "Empty-group (and contact-only) group mutations require client-level update authorization, not only client read scope, for actions and REST",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": "packages/assets/src/lib/assetGroupAuthorization.ts#assertAssetGroupAssetsUpdatable",
+    "sourceCardId": "442d790d-67cc-59da-9b9d-5b6f349cb18b",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/lib/assetGroupAuthorization.ts:45-45 (assertAssetGroupAssetsUpdatable)",
+    "suggestedFix": "Before the empty-list return, require both client read visibility and isAssetClientActionAllowed(trx, tenant, context, clientId, 'update'). Preserve per-asset update checks for non-empty groups and add behavioral coverage where read scope allows a client but update scope excludes it.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT on the REST path: assertAssetGroupAssetsUpdatable still checks client read scope only and returns early for an empty list (assetGroupAuthorization.ts:45-61); only ApiAssetGroupController still calls it and the lockAndAuthorize* helpers. Server actions now use withAuthorizedAssetGroup, which also evaluates the client-level update decision (:183)."
+  },
+  {
+    "id": "F002",
+    "description": "Ticket-contact-options lookup authorizes the requested asset (and, for a shared workspace member, the whole group) before loading contacts; missing and denied ids are indistinguishable",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Ticket contact options (F002)"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetGroupActions.ts#getAssetTicketContactOptions",
+    "sourceCardId": "ba0d6f41-a12a-5b57-a995-b01cef1d3acb",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetGroupActions.ts:448-448 (getAssetTicketContactOptions)",
+    "suggestedFix": "Create an authorized contact-options service that first authorizes the requested asset in the same transaction and, when it belongs to a shared workspace, applies the PR's whole-group read decision before loading contacts. Keep missing and denied IDs indistinguishable.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: getAssetTicketContactOptions (assetGroupActions.ts:448-460) still checks only coarse asset:read and calls resolveAssetTicketContactOptions with the raw id."
+  },
+  {
+    "id": "F003",
+    "description": "Changing an asset-group owner cannot reassign member assets the caller cannot read and update; authorization of all members happens before any write",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Asset groups (actions)"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetGroupActions.ts#setAssetGroupOwner",
+    "sourceCardId": "d69a3401-5354-50a7-a19a-696b19b9a375",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetGroupActions.ts:307-307 (setAssetGroupOwner)",
+    "suggestedFix": "Introduce a transactional asset-group mutation guard that resolves the group and all affected member assets, requires read visibility and asset:update authorization for every member before any write, and then performs the propagation atomically. Reuse it across all group mutations that alter members, assignees, or asset fields.",
+    "verifyFirst": true,
+    "mainStatus": "LIKELY FIXED in the server action (now wrapped in withAuthorizedAssetGroup update, assetGroupActions.ts:369-391). Re-confirm and cover the REST owner path (ApiAssetGroupController addContact role owner)."
+  },
+  {
+    "id": "F004",
+    "description": "Updating an asset group (kind, location, name) cannot mutate member assets the caller cannot update; all affected members are authorized before any write",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Asset groups (actions)"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetGroupActions.ts#updateAssetGroup",
+    "sourceCardId": "8d2eacbf-c3c2-532b-b5ba-c790a2b9158f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetGroupActions.ts:223-223 (updateAssetGroup)",
+    "suggestedFix": "Before any group or member write, atomically authorize asset:update for every affected current and proposed member through a reusable batch asset-action guard (the same guard the other group mutations consume), covering both the server action and the REST update path.",
+    "verifyFirst": true,
+    "mainStatus": "LIKELY FIXED in the server action (withAuthorizedAssetGroup update, assetGroupActions.ts:273-295). REST update goes through lockAndAuthorizeAssetGroupMembers without API-key narrowing; re-confirm both."
+  },
+  {
+    "id": "F005",
+    "description": "Adding assets to a group authorizes every supplied asset for read and update inside the group transaction and aborts the whole batch if any is unauthorized",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Asset groups (actions)"
+    ],
+    "fingerprint": "packages/assets/src/actions/assetGroupActions.ts#addAssetsToGroup",
+    "sourceCardId": "7fe06db5-c59a-5b62-ba1e-5ce3624dbc04",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/actions/assetGroupActions.ts:265-265 (addAssetsToGroup)",
+    "suggestedFix": "Resolve and authorize every supplied asset with both canonical read and update checks inside the group transaction before applying any membership, assignee, location, or history changes. Abort the entire batch if any asset is unauthorized.",
+    "verifyFirst": true,
+    "mainStatus": "LIKELY FIXED in the server action (supplied ids plus current members authorized, assetGroupActions.ts:321-343). REST addMembers still authorizes supplied ids only."
+  },
+  {
+    "id": "F006",
+    "description": "Every custody mutation (open, receive, move, hand off, ship, return, update) evaluates asset update, not read, inside the writing transaction",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Custody"
+    ],
+    "fingerprint": "packages/assets/src/lib/custody/service.ts#authorizeCustodyEpisode",
+    "sourceCardId": "fb8a4a0b-5245-5225-a3ac-fea6fc4401ac",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/assets/src/lib/custody/service.ts:88-88 (authorizeCustodyEpisode)",
+    "suggestedFix": "Replace the read-only assertion with a shared action-aware asset guard, and make authorizeCustodyEpisode accept the required action. Pass update for every custody mutation, including opening custody and receiving an existing asset, while retaining read for query paths. Evaluate the action decision inside the same transaction as the write and add a behavioral test where read is allowed, update is denied, and every custody table and asset status remains unchanged.",
+    "verifyFirst": true,
+    "mainStatus": "LIKELY FIXED: authorizeCustodyEpisode now takes an action and every write passes 'update' (custody/writeAuthorization.ts, custody/service.ts). Re-confirm with the read-allowed/update-denied behavioral test; REST principal still lacks apiKeyId (F010)."
+  },
+  {
+    "id": "F007",
+    "description": "deployReplacement requires coarse asset:update and the record-level update decision for the linked asset before any asset, stock-unit, ledger or RMA write",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Stock RMA (F007)"
+    ],
+    "fingerprint": "packages/inventory/src/actions/rmaActions.ts#deployReplacement",
+    "sourceCardId": "b6f3a377-5421-5073-a78c-6ac5e28ddc7a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/inventory/src/actions/rmaActions.ts:632-632 (deployReplacement)",
+    "suggestedFix": "Before any deployment write, require coarse asset:update and evaluate isAssetActionAllowed(..., 'update') for rma.asset_id within the transaction. Generalize the stock-RMA loader to accept the actor and required record action so every stock workflow that writes a linked asset uses the same authorization mechanism, then add a behavioral test proving a read-allowed/update-denied actor cannot alter the asset, units, movement ledger, or RMA.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: deployReplacement (rmaActions.ts:632-706) checks only inventory:update and writes assets/stock_units; loadRma is tenant+id only."
+  },
+  {
+    "id": "F008",
+    "description": "Opening a warranty claim cannot associate a ticket the actor cannot read, and does not return that ticket's number; cross-client asset/ticket associations are rejected",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Warranty claims (F008)"
+    ],
+    "fingerprint": "packages/inventory/src/lib/rma/warrantyTransitions.ts#openWarrantyClaimCore",
+    "sourceCardId": "564aa7b8-e06d-51fe-9e86-86c65b4f4122",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/inventory/src/lib/rma/warrantyTransitions.ts:189-189 (openWarrantyClaimCore)",
+    "suggestedFix": "Remove ticket_id from the directly exposed generic action and make ticket association available only through the ticket-aware composition command, or inject a ticket authorization resolver into the core and authorize the explicit ticket in the insertion transaction. Resolve and conceal missing or denied tickets consistently, and reject cross-client asset/ticket associations unless the product explicitly supports them.",
+    "verifyFirst": true,
+    "mainStatus": "LIKELY FIXED: openWarrantyClaimSchema has no ticket_id and the core requires authorizeTicket inside the insert transaction (warrantySchemas.ts, warrantyTransitions.ts:210-218). Cross-client asset/ticket rejection not found; re-confirm."
+  },
+  {
+    "id": "F009",
+    "description": "Asset authorization helpers apply every kernel scope constraint through one fail-closed evaluator instead of trusting decision.allowed",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 1",
+      "Per-area fix approach > Authorization helpers (F009)"
+    ],
+    "fingerprint": "packages/authorization/src/assetReadAuthorization.ts#isAssetActionAllowed",
+    "sourceCardId": "6666bd9f-c43e-5330-aa3f-7161c0cd59a9",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/assetReadAuthorization.ts:168-168 (isAssetActionAllowed)",
+    "suggestedFix": "Add one reusable, fail-closed scope evaluator that applies every kernel constraint to a normalized authorization record or compiles it into scoped SQL. Require all per-record and batch asset authorization helpers to use that evaluator rather than treating `decision.allowed` as the final result.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: isAssetActionAllowed and filterAssetsAllowedForAction return decision.allowed only (assetReadAuthorization.ts:210-271); bundleProvider reports narrowing as scope.constraints without setting denied."
+  },
+  {
+    "id": "F010",
+    "description": "Custody REST principal preserves the verified API-key identity (apiKeyId), client scope, roles and user type through a shared mapper",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 2",
+      "Per-area fix approach > Custody"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetCustodyController.ts#authUser",
+    "sourceCardId": "a8748590-f689-57dc-b8f4-c24421f78c47",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetCustodyController.ts:67-67 (authUser)",
+    "suggestedFix": "Use a shared ApiContext-to-AssetAuthUser mapper that preserves context.apiKeyId, client scope, roles, and user type, and use it for every custody service call. Exercise an API key with distinct read and update bundle scopes through both custody POST routes.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: ApiAssetCustodyController.authUser (:65-75) omits apiKeyId; AssetService has a separate inline mapper that includes it."
+  },
+  {
+    "id": "F011",
+    "description": "Custody REST write guard evaluates the asset update decision (action-aware), not the read-only decision, for the acting principal including the API key",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 3",
+      "Per-area fix approach > Custody"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetCustodyController.ts#guardedAsset",
+    "sourceCardId": "fe6a7dee-224e-55bb-a56d-d58a5fb056ba",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetCustodyController.ts:97-97 (guardedAsset)",
+    "suggestedFix": "Generalize assetReadGuard into an action-aware asset authorization guard, retaining the read wrapper for reads, and evaluate asset:update for custody writes. Use the existing isAssetActionAllowed mechanism so RBAC and bundle action semantics remain consistent across REST and server-action paths.",
+    "verifyFirst": true,
+    "mainStatus": "PRESENT in the controller guard (guardedAsset calls guardAssetRead for update, ApiAssetCustodyController.ts:97-107); the service now performs the update decision but with the key-less principal, so partly mitigated. Re-confirm."
+  },
+  {
+    "id": "F012",
+    "description": "API-key narrowing bundles apply to every asset-group REST mutation and read: the verified apiKeyId (and delegated-principal restrictions) reach the authorization subject",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 2",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetGroupController.ts#authorizeExistingAssetsForUpdate",
+    "sourceCardId": "ab362762-b431-555f-a397-b9c69a94da4f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:106-106 (authorizeExistingAssetsForUpdate)",
+    "suggestedFix": "Make the asset-group authorization helpers accept a verified API authorization subject or an explicit apiKeyId, and resolve the subject with resolveAuthorizationSubjectForUser(trx, tenant, user, context.apiKeyId). Apply the same composed subject consistently to every REST group read and mutation, including delegated-principal restrictions.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: ApiAssetGroupController.authorizeExistingAssetsForUpdate/authorizeGroupForUpdate pass context.user only; context.apiKeyId never reaches the authorization subject (ApiAssetGroupController.ts:106-127)."
+  },
+  {
+    "id": "F013",
+    "description": "REST member and contact mutations authorize the stable existing member set plus every supplied target under the group lock before any write or detailed response, and never disclose members or contacts the caller cannot read",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetGroupController.ts#addMembers",
+    "sourceCardId": "ab362762-b431-555f-a397-b9c69a94da4f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:224-224 (addMembers)",
+    "suggestedFix": "While holding the group mutation lock, authorize the stable existing member set together with every supplied addition or removal target before any write or detailed response. Apply whole-group authorization to contact mutations as well, or return a minimal response that cannot disclose member/contact details if client-only contact administration is intentionally permitted.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: addMembers authorizes supplied ids only, removeMember skips authorization for an absent member, contact mutations check the client only, and every path returns getGroupWithDetails (ApiAssetGroupController.ts:225-325; assetGroupAuthorization.ts:98-99)."
+  },
+  {
+    "id": "F014",
+    "description": "Every asset-group REST operation goes through the same authorized group boundary as the server actions, using an API-key-aware principal",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetGroupController.ts#requireContext",
+    "sourceCardId": "ffcb952f-285a-5476-b63a-451a013b3452",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:63-63 (requireContext)",
+    "suggestedFix": "Route every REST operation through withAuthorizedAssetGroup/isAssetGroupOperationAllowed using an API-key-aware principal. Authorize the complete group scope and all supplied/current member assets in the same transaction before invoking the group primitives.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: ApiAssetGroupController.requireContext is coarse RBAC only and every endpoint calls the raw group primitives."
+  },
+  {
+    "id": "F015",
+    "description": "Asset-group REST reads (list, get) and mutations are filtered/denied by record-level scope: the requested client, every current member and every affected asset",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetGroupController.ts#ApiAssetGroupController",
+    "sourceCardId": "c135bd86-21a9-5cfc-96eb-d60ec4c2a0fa",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:63-63 (ApiAssetGroupController)",
+    "suggestedFix": "Construct an AssetAuthUser from the verified API context, including apiKeyId, and route every REST operation through `withAuthorizedAssetGroup` inside the deciding transaction. Authorize the requested client and supplied assets for creation, filter list results group-by-group, and authorize all current plus affected members before every mutation.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: list and getById call listGroupsForClient/getGroupWithDetails directly; removeContact reads group kind and owner before any authorization."
+  },
+  {
+    "id": "F016",
+    "description": "Site-audit endpoints enforce asset:read and asset:update plus record-level authorization for snapshot, mark, complete, list and get without leaking denied records or counts",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Site audits (F016)"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiAssetAuditController.ts#requireAssetPermission",
+    "sourceCardId": "ad318563-ec89-5fd8-8559-5ef81269b0eb",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetAuditController.ts:44-44 (requireAssetPermission)",
+    "suggestedFix": "Make audit authorization server-side and record-aware: require both asset:read and asset:update for mutations, batch-authorize every asset entering a snapshot, authorize marked assets for both read and update, and reauthorize all affected assets before completion. Reads must reject or filter audits containing assets the caller cannot read without leaking denied records or counts.",
+    "verifyFirst": false,
+    "mainStatus": "PRESENT: ApiAssetAuditController.requireAssetPermission is coarse RBAC only and AssetAuditService never authorizes records."
+  },
+  {
+    "id": "F017",
+    "description": "Shared ApiContext-to-AssetAuthUser mapper preserving user_id, user_type (internal/client/service), clientId, roles, portfolio client ids and context.apiKeyId, used by group, custody and audit controllers and AssetService",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 2"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ (new helper beside assetReadGuard.ts); replaces ApiAssetCustodyController.authUser and the inline mapper in AssetService.ts:371-384",
+    "suggestedFix": "Add one exported mapper from the verified ApiContext to AssetAuthUser and remove the hand-written copies; remove the LEVERAGE pattern api-user-to-asset-auth-user marker when the last copy is gone. Supports F010, F012, F014, F015, F016.",
+    "verifyFirst": false,
+    "supports": [
+      "F010",
+      "F012",
+      "F014",
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "Action-aware REST asset guard (read|update) generalizing assertAssetRecordAccess/guardAssetRead, answering missing and denied with the same 404; guardAssetRead stays as the read wrapper",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 3"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/assetReadGuard.ts (assertAssetRecordAccess, guardAssetRead)",
+    "suggestedFix": "Parameterize the guard by action using isAssetActionAllowed/the kernel with the key-aware principal; coarse RBAC for the action first, tenant-scoped load, record decision for read and the action. Supports F011 and F010.",
+    "verifyFirst": false,
+    "supports": [
+      "F010",
+      "F011"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Retire the weak group helpers (assertAssetGroupAssetsUpdatable, lockAndAuthorizeAssetGroupClient, lockAndAuthorizeAssetGroupMembers, assertAssetGroupMemberUpdatableIfPresent) in favor of withAuthorizedAssetGroup/isAssetGroupOperationAllowed, and stop putting denied asset ids in error messages",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/assets/src/lib/assetGroupAuthorization.ts:19-105 (message at :79)",
+    "suggestedFix": "After REST moves to the boundary, delete the helpers or reduce them to callers of the boundary so no second, weaker authorization path remains; keep denial messages free of restricted ids. Supports F001, F012, F013, F014, F015 and F020-F022.",
+    "verifyFirst": false,
+    "supports": [
+      "F001",
+      "F012",
+      "F013",
+      "F014",
+      "F015",
+      "F020",
+      "F021",
+      "F022"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "GET /api/v1/asset-groups (list) and GET /api/v1/asset-groups/{id} (detail) authorize the requested tenant-local client and every member of each group through the shared group boundary (withAuthorizedAssetGroup / isAssetGroupOperationAllowed) in the same transaction as the read, after the coarse asset:read check: a list for an excluded client returns nothing and exposes no group names or counts, forbidden and mixed-scope groups are filtered out and not counted in total/pagination metadata, detail of a forbidden or mixed-scope group answers exactly like a nonexistent id, and no member names or contacts of a hidden group appear anywhere in the payload; tenant boundary is preserved",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "8e0df237-b087-44cb-ade5-dda4b34cafab",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:71-78 (coarse hasPermission only), :98-110 (list -> listGroupsForClient), :141-155 (getById -> getGroupWithDetails); routes server/src/app/api/v1/asset-groups/; packages/assets/src/lib/assetGroups.ts; packages/assets/src/lib/assetGroupAuthorization.ts",
+    "suggestedFix": "Reuse the shared group authorization mechanism in packages/assets/src/lib/assetGroupAuthorization.ts. Authorize the tenant-local client and every existing/proposed member before list/detail/create/update/delete/member/owner/contact operations. Deny mixed-scope groups atomically; filter forbidden list results without leaking metadata/counts. Evaluate supplied client IDs and asset IDs and preserve verified API-key identity so key-specific narrowing applies. Perform authorization and associated reads/writes in the same transaction. Preserve coarse operation permissions and consistent non-disclosing denial responses; cover preliminary owner/kind reads too.",
+    "verifyFirst": true,
+    "kind": "finding",
+    "mainStatus": "PRESENT: list and getById call listGroupsForClient/getGroupWithDetails after coarse asset:read only; list accepts any tenant-local client_id with no client-scope check. Expected RED on current main."
+  },
+  {
+    "id": "F021",
+    "description": "Every REST asset-group mutation variant (create including create-with-members, update, delete, add and remove member, owner add/remove, user contact add/remove) authorizes the tenant-local client, every existing member and every supplied client ID and asset ID (proposed members) in the same transaction that writes, denies a mixed-scope group atomically, and leaves the database (groups, members, contacts, owner, asset_history, member assignee and location) unchanged on any denial; the preliminary group kind and owner reads in removeContact (and any other pre-authorization lookup) move inside the authorized transaction and a denial is indistinguishable from not-found; coarse operation permissions (asset:update and friends) keep their explicit denial and are checked first; the work is one change with F001, F012-F015 and F019, not a second implementation",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 4",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "8e0df237-b087-44cb-ade5-dda4b34cafab",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts:70-326 (requireContext, authorizeExistingAssetsForUpdate, authorizeGroupForUpdate, run, addMembers, removeMember, addContact/removeContact with the preliminary tenantDb read at ~:300-312); routes server/src/app/api/v1/asset-groups/",
+    "suggestedFix": "Reuse the shared group authorization mechanism in packages/assets/src/lib/assetGroupAuthorization.ts. Authorize the tenant-local client and every existing/proposed member before list/detail/create/update/delete/member/owner/contact operations. Deny mixed-scope groups atomically; filter forbidden list results without leaking metadata/counts. Evaluate supplied client IDs and asset IDs and preserve verified API-key identity so key-specific narrowing applies. Perform authorization and associated reads/writes in the same transaction. Preserve coarse operation permissions and consistent non-disclosing denial responses; cover preliminary owner/kind reads too.",
+    "verifyFirst": true,
+    "kind": "finding",
+    "mainStatus": "LIKELY FIXED for most mutations (authorizeExistingAssetsForUpdate / authorizeGroupForUpdate / lockAndAuthorize* from commits 5ea7965485, 460e670090, b3a68dda45), but empty-group client update is read-only (F001), create authorizes only the requested client (F015/T017), and removeContact reads group kind and owner before authorization. Re-confirm every variant with a test; expected RED sub-cases listed in T020."
+  },
+  {
+    "id": "F022",
+    "description": "REST asset-group authorization preserves the verified API-key identity on every list, detail and mutation: the AssetAuthUser handed to the shared group boundary is built once, through the shared ApiContext-to-AssetAuthUser mapper (F017), and carries apiKeyId (ApiContext.apiKeyId) plus any delegated-principal restriction, so a key narrowed by its own bundle is held to that bundle even when its owner is broadly authorized",
+    "implemented": false,
+    "prdRefs": [
+      "Design: shared mechanism > 2",
+      "Per-area fix approach > Asset groups (REST)"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "8e0df237-b087-44cb-ade5-dda4b34cafab",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiAssetGroupController.ts (every call passes context.user! without apiKeyId; apiKeyId is set in server/src/lib/api/middleware/apiMiddleware.ts:262-270); contrast server/src/lib/api/controllers/ApiAssetController.ts:112 and server/src/lib/api/services/AssetService.ts:371-381",
+    "suggestedFix": "Reuse the shared group authorization mechanism in packages/assets/src/lib/assetGroupAuthorization.ts. Authorize the tenant-local client and every existing/proposed member before list/detail/create/update/delete/member/owner/contact operations. Deny mixed-scope groups atomically; filter forbidden list results without leaking metadata/counts. Evaluate supplied client IDs and asset IDs and preserve verified API-key identity so key-specific narrowing applies. Perform authorization and associated reads/writes in the same transaction. Preserve coarse operation permissions and consistent non-disclosing denial responses; cover preliminary owner/kind reads too.",
+    "verifyFirst": true,
+    "kind": "finding",
+    "mainStatus": "PRESENT: the group controller never forwards context.apiKeyId, and createAssetReadContext (assetReadAuthorization.ts:151-161) takes the key only from user.apiKeyId. Verify SafeApiUser carries no apiKeyId. Expected RED on current main."
+  }
+]

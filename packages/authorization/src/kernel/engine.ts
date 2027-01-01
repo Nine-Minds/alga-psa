@@ -11,7 +11,7 @@ import type {
 import { prerequisiteActionsFor } from './actionAliases';
 import { createCandidateDeniedReason, withCandidateRecord } from './candidateRecord';
 import { getRequestCache } from './requestCache';
-import { intersectAuthorizationScopes } from './scope';
+import { assetScopeAllows, intersectAuthorizationScopes } from './scope';
 
 function createRbacDeniedReasons(input: AuthorizationEvaluationInput): AuthorizationReason[] {
   return [
@@ -75,7 +75,8 @@ async function evaluateRecordRules(
   );
 
   return {
-    allowed: builtinResult.allowed && !scope.denied,
+    allowed: builtinResult.allowed && !scope.denied &&
+      (input.resource.type !== 'asset' || assetScopeAllows(scope, input.record)),
     scope,
     redactedFields: [...(bundleResult?.redactedFields ?? [])],
     reasons: [...builtinResult.reasons, ...(bundleResult?.reasons ?? [])],

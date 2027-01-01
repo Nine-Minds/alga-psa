@@ -34,6 +34,8 @@ vi.mock('@alga-psa/db', () => ({
           return query;
         },
         select: async () => rows,
+        orderBy: () => query,
+        forShare: () => query,
         forUpdate() {
           forUpdate = true;
           return query;
@@ -54,16 +56,14 @@ vi.mock('../../lib/assetReadAuthorization', () => ({
   createAssetReadContext: vi.fn(async () => h.context),
   isAssetClientActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, clientId: string) =>
     !h.deniedClients.has(clientId)),
-  isAssetReadAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string }) =>
-    !h.deniedReadAssets.has(asset.asset_id)),
-  isAssetActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string }) =>
-    !h.deniedUpdateAssets.has(asset.asset_id)),
+  filterAssetsAllowedForAction: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, assets: Array<{ asset_id: string }>, action: string) =>
+    assets.filter(({ asset_id }) => !h.deniedReadAssets.has(asset_id) && (action !== 'update' || !h.deniedUpdateAssets.has(asset_id)))),
+
 }));
 vi.mock('../../lib/assetGroups', async (importOriginal) => ({
-  // Keep the production mutation lock so authorization exercises its query and ordering.
   ...await importOriginal<typeof import('../../lib/assetGroups')>(),
   listGroupMemberIds: vi.fn(async () => ['a1', 'a2']),
-  listGroupsForClient: vi.fn(async () => h.groupListing),
+  listGroupsForClient: vi.fn(async (_trx, _tenant, _client, ids: string[]) => h.groupListing.filter((group) => ids.includes(String(group.group_id)))),
   getGroupWithDetails: vi.fn(async () => ({
     group_id: 'g1',
     members: [{ asset_id: 'a1' }, { asset_id: 'a2' }],
@@ -87,7 +87,7 @@ import { revalidatePath } from 'next/cache';
 import { publishAssetChanged } from '../../lib/assetChangeEvents';
 import {
   createAssetReadContext,
-  isAssetReadAllowed,
+  filterAssetsAllowedForAction,
 } from '../../lib/assetReadAuthorization';
 import * as groups from '../../lib/assetGroups';
 import {
@@ -157,9 +157,10 @@ describe('asset group record authorization at the action boundary', () => {
   it('authorizes every member and reads details on the same transaction', async () => {
     await expect(getAssetGroup('g1')).resolves.toMatchObject({ group_id: 'g1', members: [{ asset_id: 'a1' }, { asset_id: 'a2' }] });
     expect(createAssetReadContext).toHaveBeenCalledWith(h.trx, 't1', h.user);
-    for (const asset_id of ['a1', 'a2']) {
-      expect(isAssetReadAllowed).toHaveBeenCalledWith(h.trx, 't1', h.context, expect.objectContaining({ asset_id, client_id: 'c1' }));
-    }
+    expect(filterAssetsAllowedForAction).toHaveBeenCalledWith(h.trx, 't1', h.context, [
+      expect.objectContaining({ asset_id: 'a1', client_id: 'c1' }),
+      expect.objectContaining({ asset_id: 'a2', client_id: 'c1' }),
+    ], 'read');
     expect(groups.getGroupWithDetails).toHaveBeenCalledWith(h.trx, 't1', 'g1');
   });
 
@@ -171,7 +172,7 @@ describe('asset group record authorization at the action boundary', () => {
 
   it('preserves an in-scope client listing', async () => {
     await expect(listAssetGroups('c1')).resolves.toEqual([{ group_id: 'g1' }]);
-    expect(groups.listGroupsForClient).toHaveBeenCalledWith(h.trx, 't1', 'c1');
+    expect(groups.listGroupsForClient).toHaveBeenCalledWith(h.trx, 't1', 'c1', ['g1']);
   });
 
   it('omits out-of-scope and mixed-member groups with all their listing metadata', async () => {
@@ -207,7 +208,7 @@ describe('asset group record authorization at the action boundary', () => {
   });
 
   it('propagates unexpected authorization failures while listing groups', async () => {
-    vi.mocked(isAssetReadAllowed).mockRejectedValueOnce(new Error('authorization database unavailable'));
+    vi.mocked(filterAssetsAllowedForAction).mockRejectedValueOnce(new Error('authorization database unavailable'));
     await expect(listAssetGroups('c1')).rejects.toThrow('authorization database unavailable');
   });
 
@@ -236,6 +237,16 @@ describe('asset group record authorization at the action boundary', () => {
       else if (scope === 'member read') h.deniedReadAssets.add('a2');
       else h.deniedUpdateAssets.add('a2');
       await expect(run()).resolves.toEqual(permissionDenied('update'));
+      expectNoSideEffects();
+    });
+
+    it('T018 returns identical errors for restricted and absent groups', async () => {
+      h.deniedReadAssets.add('a2');
+      const restricted = await run();
+      h.tables.asset_groups = [];
+      const absent = await run();
+      expect(restricted).toEqual(absent);
+      expect(JSON.stringify(restricted)).not.toMatch(/a1|a2|Private contact/);
       expectNoSideEffects();
     });
 

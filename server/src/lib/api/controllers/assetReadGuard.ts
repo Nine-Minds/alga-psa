@@ -6,6 +6,7 @@
  * and a record-level denial both answer the SAME 404, so the record-level check
  * cannot be used to probe asset ids.
  */
+import { toAssetAuthUser } from '../middleware/assetAuthUser';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import type { NextResponse } from 'next/server';
 import { getCurrentUser } from '@alga-psa/auth';
@@ -46,12 +47,15 @@ export async function assertAssetRecordAccess<S extends Record<string, any> = Re
   loader: AssetAuthorizationLoader,
   extraReadResources: Array<'ticket'> = [],
   serialize?: () => Promise<S | null>,
+  action: 'read' | 'update' = 'read',
 ): Promise<AuthorizedProjection<S>> {
-  if (!context.user) {
-    throw new UnauthorizedError('User context required');
-  }
+  const user = toAssetAuthUser(context);
+  if (!user) throw new UnauthorizedError('User context required');
   const knex = await getConnection(context.tenant);
 
+  if (action === 'update' && !(await hasApiContextPermission(context, 'asset', action, knex))) {
+    throw new ForbiddenError('Permission denied: Cannot update asset');
+  }
   for (const resource of ['asset', ...extraReadResources] as const) {
     if (!(await hasApiContextPermission(context, resource, 'read', knex))) {
       throw new ForbiddenError(`Permission denied: Cannot read ${resource}`);
@@ -70,8 +74,9 @@ export async function assertAssetRecordAccess<S extends Record<string, any> = Re
   const gate = await projectApiResourceRead({
     knex,
     tenant: context.tenant,
-    user: context.user,
-    apiKeyId: (context as any).apiKeyId,
+    user,
+    apiKeyId: context.apiKeyId,
+    assetAccess: action === 'update' || user.viaPrincipalUserId ? { user, action } : undefined,
     kind: 'asset',
     record: record as Record<string, any>,
     recordContext: record as any,
@@ -113,7 +118,17 @@ export async function guardAssetRead(
   loader: AssetAuthorizationLoader,
   extraReadResources: Array<'ticket'> = [],
 ): Promise<NextResponse | null> {
-  return (await readAssetGateProjection(context, assetId, loader, extraReadResources)).denied;
+  return guardAssetAccess(context, assetId, loader, 'read', extraReadResources);
+}
+
+export async function guardAssetAccess(
+  context: ApiContext,
+  assetId: string,
+  loader: AssetAuthorizationLoader,
+  action: 'read' | 'update',
+  extraReadResources: Array<'ticket'> = [],
+): Promise<NextResponse | null> {
+  return (await readAssetGateProjection(context, assetId, loader, extraReadResources, action)).denied;
 }
 
 /** Gate-only asset read that retains its projection for responses combining related resources. */
@@ -122,13 +137,14 @@ export async function readAssetGateProjection(
   assetId: string,
   loader: AssetAuthorizationLoader,
   extraReadResources: Array<'ticket'> = [],
+  action: 'read' | 'update' = 'read',
 ): Promise<
   | { projection: AuthorizedProjection<Record<string, any>>; denied: null }
   | { projection: null; denied: NextResponse }
 > {
   try {
     return {
-      projection: await assertAssetRecordAccess(context, assetId, loader, extraReadResources),
+      projection: await assertAssetRecordAccess(context, assetId, loader, extraReadResources, undefined, action),
       denied: null,
     };
   } catch (error) {

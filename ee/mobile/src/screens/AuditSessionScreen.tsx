@@ -75,6 +75,7 @@ export function AuditSessionScreen({ navigation, route }: Props) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [unexpectedAssetId, setUnexpectedAssetId] = useState<string | null>(null);
   const [registerCode, setRegisterCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -145,11 +146,14 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         return;
       }
       const updated = response.data.data;
+      // The returned audit can include changes made by another operator.
+      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? "present";
       setAudit(updated);
-      // The server decides: a device that joined the scope after the snapshot
-      // is stored present even when the scan asked for unexpected, so the
-      // confirmation has to read the stored row, not the request.
-      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? result;
+      if (result === "unexpected") {
+        setUnexpectedAssetId(null);
+        setSegment(recorded === "unexpected" ? "unexpected" : "present");
+        setSearch("");
+      }
       // Same short buzz the Inventory scanner gives on a successful resolve.
       Vibration.vibrate(30);
       showToast({
@@ -227,7 +231,12 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         return;
       }
       const inScope = segments.remaining.some((item) => item.asset_id === assetId);
-      await mark(assetId, "scan", inScope ? "present" : "unexpected");
+      if (!inScope) {
+        setScannerOpen(false);
+        setUnexpectedAssetId(assetId);
+        return;
+      }
+      await mark(assetId, "scan");
     },
     [apiKey, client, mark, offline, segments.present, segments.remaining, segments.unexpected, showToast, t],
   );
@@ -335,7 +344,14 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         </View>
         <View style={{ flexDirection: "row", gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
           <View style={{ flex: 1 }}>
-            <PrimaryButton testID="audit-session-scan" onPress={() => setScannerOpen(true)}>
+            <PrimaryButton
+              testID="audit-session-scan"
+              onPress={() => {
+                setUnexpectedAssetId(null);
+                setScannerOpen(true);
+              }}
+              disabled={busy}
+            >
               {t("audit.scan", "Scan")}
             </PrimaryButton>
           </View>
@@ -346,6 +362,21 @@ export function AuditSessionScreen({ navigation, route }: Props) {
           </View>
         </View>
       </View>
+
+      {unexpectedAssetId && (
+        <Card style={{ margin: theme.spacing.lg, marginBottom: 0, padding: theme.spacing.md, gap: theme.spacing.sm }}>
+          <Text style={{ ...theme.typography.body, color: theme.colors.text }}>
+            {t("audit.outsideSnapshot", "This device was not on the audit’s starting list.")}
+          </Text>
+          <PrimaryButton
+            testID="audit-session-add-unexpected"
+            onPress={() => void mark(unexpectedAssetId, "scan", "unexpected")}
+            disabled={busy}
+          >
+            {t("audit.addUnexpected", "Add as unexpected")}
+          </PrimaryButton>
+        </Card>
+      )}
 
       <View style={{ flexDirection: "row", gap: theme.spacing.sm, padding: theme.spacing.lg, paddingBottom: 0 }}>
         {SEGMENTS.map((key) => {

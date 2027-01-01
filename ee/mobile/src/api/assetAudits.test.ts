@@ -51,7 +51,7 @@ describe("assetAudits api", () => {
     ]);
   });
 
-  it("sends the scope on start and the mark body with its method", async () => {
+  it("sends the start scope and forwards an explicit unexpected scan result", async () => {
     const client = mockClient();
 
     await startAssetAudit(client, {
@@ -62,13 +62,13 @@ describe("assetAudits api", () => {
       apiKey: "key-1",
       auditId: "au-1",
       assetId: "a-1",
-      method: "register",
+      method: "scan",
       result: "unexpected",
     });
 
     const [start, mark] = (client.request as unknown as ReturnType<typeof vi.fn>).mock.calls.map(([req]) => req);
     expect(start.body).toEqual({ client_id: "cl-1", location_id: "loc-1", statuses: ["active", "in_stock"] });
-    expect(mark.body).toEqual({ asset_id: "a-1", result: "unexpected", method: "register" });
+    expect(mark.body).toEqual({ asset_id: "a-1", result: "unexpected", method: "scan" });
   });
 
   it("defaults a mark to present", async () => {

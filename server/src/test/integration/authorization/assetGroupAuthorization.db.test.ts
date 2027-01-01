@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import knexLib, { type Knex } from 'knex';
 
 const holder = vi.hoisted(() => ({ knex: undefined as unknown as Knex, tenant: '', userId: '' }));
-const apiAccess = vi.hoisted(() => ({ permissions: new Set<string>(), principalUserId: '', principalPermissions: new Set<string>() }));
+const apiAccess = vi.hoisted(() => ({ permissions: new Set<string>(), principalUserId: '', principalPermissions: new Set<string>(), apiKeyId: '' }));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/auth')>();
@@ -30,6 +30,7 @@ vi.mock('../../../../../server/src/lib/api/utils/requestContext', () => ({
     userId: holder.userId,
     user: { user_id: holder.userId, tenant: holder.tenant, user_type: 'internal' },
     viaPrincipalUserId: apiAccess.principalUserId || undefined,
+    apiKeyId: apiAccess.apiKeyId || undefined,
   }),
 }));
 vi.mock('../../../../../server/src/lib/auth/rbac', () => ({
@@ -44,24 +45,34 @@ vi.mock('../../../../../server/src/lib/db/db', () => ({ getConnection: async () 
 
 import {
   addAssetsToGroup,
+  addAssetGroupUser,
+  removeAssetGroupUser,
   createAssetGroup,
   deleteAssetGroup,
+  getAssetGroup,
   removeAssetFromGroup,
   setAssetGroupOwner,
   updateAssetGroup,
+  getAssetTicketContactOptions,
 } from '../../../../../packages/assets/src/actions/assetGroupActions';
 import { createAssetReadContext, isAssetActionAllowed, resolveAssetAuthorizationRecords } from '../../../../../packages/assets/src/lib/assetReadAuthorization';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../../../packages/inventory/src/test-utils/inventoryTestDatabase';
+import { createTestApiKey } from '../../e2e/utils/apiTestHelpers';
 import { wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { tenantDb } from '@alga-psa/db';
 import { NextRequest } from 'next/server';
 import { ApiAssetGroupController } from '../../../../../server/src/lib/api/controllers/ApiAssetGroupController';
 import {
   addAssetsToGroupRows,
+  addGroupUser,
   createGroup,
+  setGroupOwner,
   updateGroupRow,
 } from '../../../../../packages/assets/src/lib/assetGroups';
-import { lockAndAuthorizeAssetGroupMembers } from '../../../../../packages/assets/src/lib/assetGroupAuthorization';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';
+import { isAssetGroupOperationAllowed, withAuthorizedAssetGroup } from '../../../../../packages/assets/src/lib/assetGroupAuthorization';
 
 const database = (tenant = holder.tenant) => tenantDb(holder.knex, tenant);
 
@@ -102,6 +113,17 @@ describe('asset group mutation authorization', () => {
       created_by: holder.userId,
     });
   }
+
+  const snapshotGroupState = () => Promise.all([
+    database().table('asset_groups').orderBy('group_id'),
+    database().table('asset_group_members').orderBy(['group_id', 'asset_id']),
+    database().table('asset_group_contacts').orderBy(['group_id', 'contact_name_id']),
+    database().table('contacts').orderBy('contact_name_id'),
+    database().table('asset_assignments').orderBy('assignment_id'),
+    database().table('assets').orderBy('asset_id'),
+    database().table('client_locations').orderBy('location_id'),
+    database().table('asset_history').orderBy('history_id'),
+  ]);
 
   async function createPolicy(): Promise<void> {
     const bundleId = randomUUID();
@@ -278,6 +300,238 @@ describe('asset group mutation authorization', () => {
     expect(await database().table('asset_group_members').where({ group_id: groupId, asset_id: assetId })).toHaveLength(1);
   });
 
+  async function narrowUser(
+    targetId: string, templateKey: 'same_team' | 'selected_clients', selectedClientIds: string[] = [], action = 'read',
+    targetType: 'user' | 'api_key' = 'user',
+  ) {
+    const bundle = await createAuthorizationBundle(holder.knex, { tenant: holder.tenant, name: randomUUID(), actorUserId: holder.userId });
+    await upsertBundleRule(holder.knex, {
+      tenant: holder.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'asset', action, templateKey, config: { selectedClientIds }, actorUserId: holder.userId,
+    });
+    await publishBundleRevision(holder.knex, {
+      tenant: holder.tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: holder.userId,
+    });
+    await createBundleAssignment(holder.knex, {
+      tenant: holder.tenant, bundleId: bundle.bundleId, targetType, targetId, actorUserId: holder.userId,
+    });
+    return async () => {
+      await database().table('authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).del();
+    };
+  }
+
+  it('T005 denies empty-group action writes when only client read scope allows access', async () => {
+    const bundle = await createAssetGroup({ clientId, name: 'Empty owner fixture', kind: 'bundle' }) as { group_id: string };
+    const workspace = await createAssetGroup({ clientId, name: 'Empty workspace fixture', kind: 'shared_workspace' }) as { group_id: string };
+    const snapshot = async () => Promise.all([
+      database().table('asset_groups').orderBy('group_id'),
+      database().table('asset_group_members').orderBy(['group_id', 'asset_id']),
+      database().table('asset_group_contacts').orderBy(['group_id', 'contact_name_id']),
+      database().table('asset_history').orderBy('history_id'),
+    ]);
+    const before = await snapshot();
+    const restore = await narrowUser(holder.userId, 'selected_clients', [excludedClientId], 'update');
+    try {
+      expect(await getAssetGroup(bundle.group_id)).toMatchObject({ group_id: bundle.group_id });
+      for (const attempt of [
+        () => createAssetGroup({ clientId, name: 'Denied empty group', kind: 'bundle' }),
+        () => updateAssetGroup(bundle.group_id, { name: 'Denied name' }),
+        () => deleteAssetGroup(bundle.group_id),
+        () => setAssetGroupOwner(bundle.group_id, oldOwnerId),
+        () => addAssetGroupUser(workspace.group_id, oldOwnerId),
+        () => removeAssetGroupUser(workspace.group_id, oldOwnerId),
+      ]) {
+        expect(await attempt()).toHaveProperty('permissionError');
+        expect(await snapshot()).toEqual(before);
+      }
+    } finally {
+      await restore();
+    }
+  });
+
+  it('T009 conceals inaccessible assets and mixed workspaces before resolving contacts', async () => {
+    const outside = await createAsset('Hidden asset', excludedClientId);
+    const allowed = await createAsset('Visible asset');
+    const denied = await createAsset('Hidden workspace member');
+    await assignAssetToTeam(allowed);
+    const workspace = await holder.knex.transaction(async (trx) => {
+      const group = await createGroup(trx, holder.tenant, { clientId, name: 'Mixed workspace', kind: 'shared_workspace' });
+      await addAssetsToGroupRows(trx, holder.tenant, group.group_id, [allowed, denied]);
+      await addGroupUser(trx, holder.tenant, group.group_id, oldOwnerId);
+      return group;
+    });
+    expect(await getAssetTicketContactOptions(allowed)).toMatchObject({ preselect: oldOwnerId });
+    const cleanup = await narrowUser(holder.userId, 'same_team');
+    try {
+      const absent = await getAssetTicketContactOptions(randomUUID());
+      expect(absent).toEqual({ options: [], preselect: null });
+      expect(await getAssetTicketContactOptions(outside)).toEqual(absent);
+      expect(await getAssetTicketContactOptions(denied)).toEqual(absent);
+      expect(await getAssetTicketContactOptions(allowed)).toEqual(absent);
+      expect(await resolveAssetTicketContactOptions(holder.knex, holder.tenant, allowed))
+        .toMatchObject([{ contact_name_id: oldOwnerId }]);
+      await database().table('asset_group_members').where({ group_id: workspace.group_id, asset_id: denied }).delete();
+      expect(await getAssetTicketContactOptions(allowed)).toMatchObject({ preselect: oldOwnerId });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('T007 applies the delegating principal’s record restrictions before every REST group operation', async () => {
+    const controller = new ApiAssetGroupController();
+    const root = 'http://localhost/api/v1/asset-groups';
+    const request = (method: string, path = '', body?: object) => new NextRequest(`${root}${path}`, {
+      method,
+      ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+    const group = await holder.knex.transaction((trx) => createGroup(trx, holder.tenant, {
+      clientId, name: 'Delegated visibility fixture', kind: 'shared_workspace',
+    }));
+    const asset = await createAsset('Delegation fixture member');
+    await assignAssetToTeam(asset);
+    const existingMember = await createAsset('Delegated workspace member');
+    await assignAssetToTeam(existingMember);
+    const workspace = await holder.knex.transaction(async (trx) => {
+      const created = await createGroup(trx, holder.tenant, {
+        clientId, name: 'Delegated member removal fixture', kind: 'shared_workspace',
+      });
+      await addAssetsToGroupRows(trx, holder.tenant, created.group_id, [existingMember]);
+      return created;
+    });
+    const workspaceId = workspace.group_id;
+    const workspaceMembership = () => database().table('asset_group_members')
+      .where({ group_id: workspaceId, asset_id: existingMember }).first();
+    const removeMember = (id: string) => controller.removeMember(
+      request('DELETE', `/${id}/members?asset_id=${existingMember}`), { id },
+    );
+    const bundleAssets = [await createAsset('Delegated bundle device'), await createAsset('Delegated bundle accessory')];
+    for (const assetId of bundleAssets) await assignAssetToTeam(assetId);
+    const bundle = await holder.knex.transaction(async (trx) => {
+      const created = await createGroup(trx, holder.tenant, { clientId, name: 'Delegated owner fixture', kind: 'bundle', locationId });
+      await addAssetsToGroupRows(trx, holder.tenant, created.group_id, bundleAssets);
+      await setGroupOwner(trx, holder.tenant, created.group_id, oldOwnerId);
+      return created;
+    });
+    const bundleId = bundle.group_id;
+    const replaceOwner = (id: string) => controller.addContact(
+      request('POST', `/${id}/contacts`, { role: 'owner', contact_name_id: newOwnerId }), { id },
+    );
+    const removeOwner = (id: string) => controller.removeContact(
+      request('DELETE', `/${id}/contacts?contact_name_id=${oldOwnerId}`), { id },
+    );
+    const expectOwner = async (ownerId: string | null) => {
+      const contacts = await database().table('asset_group_contacts').where({ group_id: bundleId });
+      expect(contacts).toEqual(ownerId ? [expect.objectContaining({ role: 'owner', contact_name_id: ownerId })] : []);
+      expect(await database().table('assets').whereIn('asset_id', bundleAssets).pluck('contact_name_id'))
+        .toEqual(bundleAssets.map(() => ownerId));
+      const active = await database().table('asset_assignments').whereIn('asset_id', bundleAssets)
+        .whereNull('unassigned_at').select('asset_id', 'contact_name_id').orderBy('asset_id');
+      expect(active).toEqual(ownerId
+        ? [...bundleAssets].sort().map((asset_id) => ({ asset_id, contact_name_id: ownerId }))
+        : []);
+    };
+    await expectOwner(oldOwnerId);
+    // The effective user's published client and team rules independently allow both mutations.
+    const effectiveUser = { user_id: holder.userId, user_type: 'internal' } as const;
+    expect(await isAssetGroupOperationAllowed(holder.knex, holder.tenant, effectiveUser,
+      { action: 'update', groupId: bundleId })).toBe(true);
+    expect(await workspaceMembership()).toBeDefined();
+    expect(await isAssetGroupOperationAllowed(holder.knex, holder.tenant, effectiveUser, {
+      action: 'update', groupId: workspaceId, assetIds: [existingMember], requireExistingMembers: true,
+    })).toBe(true);
+    const id = group.group_id;
+    apiAccess.principalUserId = randomUUID();
+    const principalId = apiAccess.principalUserId;
+    apiAccess.permissions = new Set(['asset:read', 'asset:create', 'asset:update', 'asset:delete']);
+    apiAccess.principalPermissions = new Set(apiAccess.permissions);
+    let clearPolicy: (() => Promise<void>) | undefined;
+    try {
+      await database().table('users').insert({
+        tenant: holder.tenant, user_id: principalId, user_type: 'internal', is_inactive: false,
+        username: principalId, email: `${principalId}@example.invalid`, hashed_password: 'unused',
+      });
+      clearPolicy = await narrowUser(principalId, 'selected_clients', [excludedClientId]);
+      const missing = await controller.getById(request('GET'), { id: randomUUID() });
+      const missingBody = await missing.text();
+      const before = await snapshotGroupState();
+      const list = await controller.list(request('GET', `?client_id=${clientId}`));
+      expect((await list.json()).data).toEqual([]);
+      for (const invoke of [
+        () => controller.getById(request('GET'), { id }),
+        () => controller.create(request('POST', '', { client_id: clientId, name: 'Denied group', kind: 'bundle' })),
+        () => controller.update(request('PUT', `/${id}`, { name: 'Denied group' }), { id }),
+        () => controller.delete(request('DELETE', `/${id}`), { id }),
+        () => controller.addMembers(request('POST', `/${id}/members`, { asset_ids: [asset] }), { id }),
+        () => controller.addContact(request('POST', `/${id}/contacts`, { role: 'user', contact_name_id: oldOwnerId }), { id }),
+        () => controller.removeContact(request('DELETE', `/${id}/contacts?contact_name_id=${oldOwnerId}`), { id }),
+      ]) {
+        const response = await invoke();
+        expect(response.status).toBe(404);
+        expect(await response.text()).toBe(missingBody);
+      }
+      expect(await snapshotGroupState()).toEqual(before);
+
+      const missingMemberRemoval = await removeMember(randomUUID());
+      expect(missingMemberRemoval.status).toBe(404);
+      const missingMemberRemovalBody = await missingMemberRemoval.text();
+      expect(JSON.parse(missingMemberRemovalBody)).toEqual({
+        success: false, error: { message: 'Asset group not found', code: 'NOT_FOUND' },
+      });
+      const beforeMemberRemoval = await snapshotGroupState();
+      const deniedMemberRemoval = await removeMember(workspaceId);
+      const afterMemberRemoval = await snapshotGroupState();
+      expect(deniedMemberRemoval.status).toBe(404);
+      expect(await deniedMemberRemoval.text()).toBe(missingMemberRemovalBody);
+      expect(afterMemberRemoval).toEqual(beforeMemberRemoval);
+      expect(await workspaceMembership()).toBeDefined();
+
+      for (const [operation, mutate] of [['replace owner', replaceOwner], ['remove owner', removeOwner]] as const) {
+        const beforeAbsent = await snapshotGroupState();
+        const absent = await mutate(randomUUID());
+        expect(absent.status, operation).toBe(404);
+        const absentBody = await absent.text();
+        expect(JSON.parse(absentBody), operation).toEqual({
+          success: false, error: { message: 'Asset group not found', code: 'NOT_FOUND' },
+        });
+        const beforeDenied = await snapshotGroupState();
+        expect(beforeDenied, operation).toEqual(beforeAbsent);
+        const denied = await mutate(bundleId);
+        const afterDenied = await snapshotGroupState();
+        expect(denied.status, operation).toBe(404);
+        expect(await denied.text(), operation).toBe(absentBody);
+        expect(afterDenied, operation).toEqual(beforeDenied);
+      }
+
+      await clearPolicy();
+      expect((await removeMember(workspaceId)).status).toBe(200);
+      expect(await workspaceMembership()).toBeUndefined();
+      expect((await replaceOwner(bundleId)).status).toBe(200);
+      await expectOwner(newOwnerId);
+      await holder.knex.transaction((trx) => setGroupOwner(trx, holder.tenant, bundleId, oldOwnerId));
+      await expectOwner(oldOwnerId);
+      expect((await removeOwner(bundleId)).status).toBe(200);
+      await expectOwner(null);
+
+      apiAccess.principalUserId = '';
+      expect((await controller.getById(request('GET'), { id })).status).toBe(200);
+      expect((await controller.addMembers(request('POST', `/${id}/members`, { asset_ids: [asset] }), { id })).status).toBe(200);
+      const key = await createTestApiKey(holder.knex, principalId, holder.tenant);
+      apiAccess.apiKeyId = key.api_key_id;
+      apiAccess.principalUserId = principalId;
+      clearPolicy = await narrowUser(key.api_key_id, 'same_team', [], 'read', 'api_key');
+      // The effective user's team contains the asset. The key owner's team does not.
+      const keyDenied = await controller.getById(request('GET'), { id });
+      expect(keyDenied.status).toBe(404);
+      expect(await keyDenied.text()).toBe(missingBody);
+    } finally {
+      apiAccess.apiKeyId = '';
+      await clearPolicy?.();
+      apiAccess.principalUserId = '';
+      apiAccess.permissions.clear();
+      apiAccess.principalPermissions.clear();
+    }
+  });
+
   it('requires update permission and client scope for empty API groups', async () => {
     const controller = new ApiAssetGroupController();
     const create = (groupClientId: string) => controller.create(new NextRequest('http://localhost/api/v1/asset-groups', {
@@ -289,7 +543,7 @@ describe('asset group mutation authorization', () => {
       apiAccess.permissions = new Set(['asset:create']);
       expect((await create(clientId)).status).toBe(403);
       apiAccess.permissions = new Set(['asset:create', 'asset:update']);
-      expect((await create(excludedClientId)).status).toBe(403);
+      expect((await create(excludedClientId)).status).toBe(404);
       expect(await database().table('asset_groups').count('* as count').first()).toEqual(before);
       const allowed = await create(clientId);
       expect(allowed.status).toBe(200);
@@ -318,6 +572,10 @@ describe('asset group mutation authorization', () => {
     const routePermissions = ['asset:create', 'asset:delete'];
     try {
       apiAccess.principalUserId = randomUUID();
+      await database().table('users').insert({
+        tenant: holder.tenant, user_id: apiAccess.principalUserId, user_type: 'internal',
+        username: apiAccess.principalUserId, email: `${apiAccess.principalUserId}@example.test`, hashed_password: 'unused',
+      });
       apiAccess.permissions = new Set([...routePermissions, 'asset:update']);
       apiAccess.principalPermissions = new Set(routePermissions);
       expect((await create()).status).toBe(403);
@@ -350,7 +608,7 @@ describe('asset group mutation authorization', () => {
     }
   });
 
-  it('authorizes same-team membership and propagation as one transaction', async () => {
+  it('T006 authorizes same-team membership and propagation as one transaction', async () => {
     const inTeam = await createAsset('In-team asset');
     const outOfTeam = await createAsset('Readable out-of-team asset');
     await assignAssetToTeam(inTeam);
@@ -391,7 +649,20 @@ describe('asset group mutation authorization', () => {
     expect(await assetState([secondInTeam, outOfTeam])).toEqual(addAssetsBefore);
     expect(await assignmentState([secondInTeam, outOfTeam])).toEqual(addAssignmentsBefore);
 
-    const allowedAdd = await addAssetsToGroup(groupId, [secondInTeam]);
+    const groupBeforePatch = await database().table('asset_groups').where({ group_id: groupId }).first();
+    const historyBeforePatch = await database().table('asset_history').orderBy('history_id');
+    const eventsBeforePatch = vi.mocked(publishWorkflowEvent).mock.calls.length;
+    expect(await updateAssetGroup(groupId, {
+      kind: 'shared_workspace', locationId, assetIds: [secondInTeam, outOfTeam],
+    })).toHaveProperty('permissionError');
+    expect(await database().table('asset_groups').where({ group_id: groupId }).first()).toEqual(groupBeforePatch);
+    expect(await database().table('asset_group_members').whereIn('asset_id', [secondInTeam, outOfTeam])).toHaveLength(0);
+    expect(await assetState([secondInTeam, outOfTeam])).toEqual(addAssetsBefore);
+    expect(await assignmentState([secondInTeam, outOfTeam])).toEqual(addAssignmentsBefore);
+    expect(await database().table('asset_history').orderBy('history_id')).toEqual(historyBeforePatch);
+    expect(publishWorkflowEvent).toHaveBeenCalledTimes(eventsBeforePatch);
+
+    const allowedAdd = await updateAssetGroup(groupId, { assetIds: [secondInTeam] });
     expect(allowedAdd).toMatchObject({ group_id: groupId });
     expect(await database().table('asset_group_members').where({ asset_id: secondInTeam, group_id: groupId })).toHaveLength(1);
 
@@ -419,6 +690,31 @@ describe('asset group mutation authorization', () => {
     expect(await database().table('asset_group_contacts').where({ group_id: groupId, role: 'owner' }).first('contact_name_id')).toEqual(beforeOwner);
     expect(await database().table('assets').whereIn('asset_id', [inTeam, secondInTeam, outOfTeam]).select('asset_id', 'location_id', 'location', 'contact_name_id')).toEqual(beforeLocation);
     expect(await assignmentState([inTeam, secondInTeam, outOfTeam])).toEqual(beforeAssignments);
+
+    const proposed = await createAsset('Eligible ungrouped asset');
+    await assignAssetToTeam(proposed);
+    const currentContext = await createAssetReadContext(holder.knex, holder.tenant, { user_id: holder.userId, user_type: 'internal' });
+    expect(await getAssetGroup(groupId)).toMatchObject({ group_id: groupId, kind: 'bundle' });
+    expect(await database().table('asset_group_members').where({ asset_id: proposed })).toHaveLength(0);
+    expect(await isAssetActionAllowed(holder.knex, holder.tenant, currentContext, { asset_id: proposed, client_id: clientId }, 'update')).toBe(true);
+    const addEligible = () => addAssetsToGroup(groupId, [proposed]);
+    const changeKind = () => updateAssetGroup(groupId, { kind: 'shared_workspace' });
+    for (const [operation, attempt] of [['add eligible asset', addEligible], ['change kind', changeKind]] as const) {
+      const before = await snapshotGroupState();
+      const eventsBefore = vi.mocked(publishWorkflowEvent).mock.calls.length;
+      expect(await attempt(), operation).toEqual({
+        permissionError: 'Permission denied: Cannot update assets',
+        messageKey: 'msp/assets:errors.permissions.updateAssets',
+      });
+      expect(await snapshotGroupState(), operation).toEqual(before);
+      expect(publishWorkflowEvent, operation).toHaveBeenCalledTimes(eventsBefore);
+    }
+
+    await assignAssetToTeam(outOfTeam);
+    expect(await addEligible()).toMatchObject({ group_id: groupId });
+    expect(await database().table('asset_group_members').where({ asset_id: proposed }).pluck('group_id')).toEqual([groupId]);
+    expect(await changeKind()).toMatchObject({ group_id: groupId, kind: 'shared_workspace' });
+    expect(await database().table('asset_groups').where({ group_id: groupId }).first('kind')).toEqual({ kind: 'shared_workspace' });
   });
 
   it('allows in-scope removal but denies every removal target once the group has a restricted member', async () => {
@@ -467,10 +763,12 @@ describe('asset group mutation authorization', () => {
     const authorizationReached = new Promise<void>((resolve) => { authorized = resolve; });
     const propagationGate = new Promise<void>((resolve) => { continuePropagation = resolve; });
     const updateTransaction = holder.knex.transaction(async (trx) => {
-      await lockAndAuthorizeAssetGroupMembers(trx, holder.tenant, { user_id: holder.userId, user_type: 'internal' }, group.group_id);
-      authorized();
-      await propagationGate;
-      await updateGroupRow(trx, holder.tenant, group.group_id, { locationId });
+      await withAuthorizedAssetGroup(trx, holder.tenant, { user_id: holder.userId, user_type: 'internal' },
+        { action: 'update', groupId: group.group_id }, async () => {
+          authorized();
+          await propagationGate;
+          await updateGroupRow(trx, holder.tenant, group.group_id, { locationId });
+        });
     });
 
     await authorizationReached;

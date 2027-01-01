@@ -1,0 +1,193 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit (real kernel): a bundle rule whose scope.constraints exclude a record (for example client_id = A, asset in client B) makes isAssetActionAllowed, filterAssetsAllowedForAction, filterReadableAssets, isAssetClientReadAllowed and isAssetClientActionAllowed all return not-allowed; an unknown constraint field/operator or a missing record attribute denies; an unrestricted caller (no constraints) still allowed. Fails on main where decision.allowed is returned.",
+    "implemented": false,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed integration: a user with asset:read and a client-constrained bundle calling the asset list/by-id paths receives only constrained-in assets (no other-client asset ids, names or counts); extend assetApiAuthorization.integration.test.ts with a constraints bundle.",
+    "implemented": false,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: the shared ApiContext-to-AssetAuthUser mapper preserves user_id, user_type (internal, client, service), clientId, roles, portfolio client ids and context.apiKeyId; custody, group and audit controllers and AssetService obtain their principal only through it (no second mapper remains).",
+    "implemented": false,
+    "featureIds": [
+      "F017",
+      "F010"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit/contract: the action-aware REST guard returns 404 for a missing asset and for a read-allowed/update-denied asset on update, 403 when coarse RBAC for the action is missing, passes for an unrestricted caller, and guardAssetRead keeps its previous read behavior.",
+    "implemented": false,
+    "featureIds": [
+      "F018",
+      "F011"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Real-kernel + DB integration (asset groups, extend server/src/test/integration/assetGroups.integration.test.ts): a caller whose client read scope includes client C but whose asset:update selected_clients rule excludes C cannot create, update, delete, or change contacts of an EMPTY group for C through actions or REST; no group, member, contact or history row changes; error message is generic (asset-id leakage on non-empty groups is covered by T018). An unrestricted caller still succeeds. Fails on main for REST.",
+    "implemented": false,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Server-action integration: with a group containing a member the caller can read but whose update is denied (same_team), updateAssetGroup (kind and location change), setAssetGroupOwner and addAssetsToGroup (supplied denied asset, and supplied allowed asset into a group with a denied member) leave the group row, memberships, every member's assignee and location, asset history and published events unchanged, and the whole batch aborts; allowed groups still work.",
+    "implemented": false,
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005",
+      "F001"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "REST integration with an API key narrowed by its own bundle (owner broadly authorized, key bundle same_team/selected_clients): create, update, delete, add/remove member, owner and user contact mutations, list and get on asset groups are denied or filtered by the KEY's bundle; DB unchanged after each denied call; the same calls without the key narrowing succeed. Also with a delegated principal whose own restriction narrows access (for example selected_clients excluding the group's client): every group REST read is filtered and every mutation (create, update, delete, member, owner, contact) is denied with the DB unchanged, proving the delegated-principal restrictions reach the composed authorization subject. Create-with-supplied-assets is covered by T017; error-message content by T018.",
+    "implemented": false,
+    "featureIds": [
+      "F012",
+      "F014",
+      "F015",
+      "F017"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "REST integration, mixed-scope group (some members unreadable or update-denied): addMembers with an allowed asset, with a random absent asset id, removeMember with an absent target, and shared-workspace contact add/remove all deny and return no member metadata or contact emails; list returns only fully authorized groups; get of a mixed-scope group is not-found; removeContact does not reveal group kind or owner before authorization. Error messages and bodies are asserted free of denied ids in T018.",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Authorization contract on getAssetTicketContactOptions: an asset outside the caller's read scope, a shared-workspace asset whose group has an unreadable member, and a nonexistent id all return the same empty/not-found result with no contact ids or names (assignee or workspace users); an authorized asset returns its options and preselect; trusted server callers of resolveAssetTicketContactOptions (ticket creation, RMM alert resolver) are unchanged.",
+    "implemented": false,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Custody service DB-backed integration (extend equipmentCustody.integration.test.ts, real kernel): read allowed / update denied for the asset: openAssetCustody, receive equipment, move, hand off, ship, receive, return and update all refuse as not-found and every custody table (asset_custody, asset_custody_events, document associations) and the asset status are byte-identical; read-only queries still work; update-allowed caller succeeds.",
+    "implemented": false,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Custody REST integration with an API key whose own asset:update bundle restricts to a team while its asset:read bundle and owner are broad: POST /assets/{id}/custody and POST /assets/{id}/custody/events are denied (404) for an out-of-team asset, DB unchanged; in-team asset succeeds; GET still follows the read bundle.",
+    "implemented": false,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Stock-RMA integration (inventory DB test, real authorization): an actor with inventory:update but without asset:update, and an actor with asset:update coarse but record update denied, cannot deployReplacement: assets row (serial, stock_unit_id, mac), both stock_units, the stock-movement ledger and rma_cases are unchanged; other stock-RMA writers touching rma.asset_id use the same actor-aware loader; an authorized actor completes the flow.",
+    "implemented": false,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Warranty claim integration: the browser-facing openWarrantyClaim ignores a caller-supplied ticket_id; openWarrantyClaimFromTicket with a ticket the actor cannot read creates no rma_cases row and returns the same Ticket-not-found as a missing id (no ticket_number); a ticket of a different client than the asset is rejected; the open custody episode's ticket is authorized in the insert transaction.",
+    "implemented": false,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Site-audit REST integration (new test beside the asset-audit controller tests): a role with asset:update but not asset:read cannot POST an audit or read items; with a record-narrowed bundle, start snapshots only authorized assets (expected_count excludes denied ones), markItem for a denied or out-of-snapshot asset is refused, complete re-authorizes and writes no history or last_audited_at for denied assets (all-or-nothing), and list/get/items never return denied assets or their counts; an unrestricted caller completes an audit end to end; API-key narrowing is honored. Dual-permission cases: a role with asset:read but without asset:update cannot start, mark or complete an audit (all refused, no rows written) while GET list/get/items still work; a role with update but not read is refused everywhere. Marked assets must be authorized for BOTH read and update: a marked asset the caller can read but whose update is denied is refused, and one it can update but not read is refused; only an asset passing both is marked.",
+    "implemented": false,
+    "featureIds": [
+      "F016",
+      "F017"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Server-action + DB integration, proposed members: updateAssetGroup with a patch that changes the membership or target set (adds or retargets assets) authorizes asset:update on every current AND proposed member in one atomic batch via the reusable batch asset-action guard; if any proposed member is update-denied (same_team) the whole update aborts and the group row, memberships, assignees, locations, history and events are unchanged; REST PUT of the same patch is denied identically; all-allowed proposed members succeed.",
+    "implemented": false,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "REST residual-path integration for verifyFirst findings: (a) POST group contacts with role owner (addContact) as a caller who can read but not update every member asset is denied before any write, and no member assignee, owner row or history changes (F003); (b) REST addMembers supplying only allowed asset ids into a group that has a read-allowed/update-denied existing member is denied and nothing changes, and supplying a denied id aborts the whole batch (F005); a fully authorized caller succeeds in both.",
+    "implemented": false,
+    "featureIds": [
+      "F003",
+      "F005"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "REST integration, create-with-supplied-assets (extend assetGroups integration tests): POST an asset group for a client the caller may update, supplying asset_ids that include one asset the caller can read but whose update is denied (and a second case with one asset the caller cannot read at all, and a third with a random absent asset id). Each call is denied with the same not-found/permission response, the whole batch aborts, and no asset_groups, asset_group_members, contact or asset_history row exists afterwards and every supplied asset's assignee/location is unchanged. Also run once with an API key whose own bundle denies the supplied asset while the owner is broadly authorized. The same create with only authorized assets still succeeds. Fails on main where create authorizes only the requested client.",
+    "implemented": false,
+    "featureIds": [
+      "F015",
+      "F012",
+      "F001"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Error-message leakage regression (REST and server action): for a NON-EMPTY group that contains a member asset the caller cannot read or update, each of update, delete, add member, remove member, owner change and contact add/remove (REST and action) returns an error whose message, code detail and serialized response body do NOT contain the denied asset's id (or any other member's id, name, tag or serial), and the message is the same generic not-found/denied text returned for a group that does not exist; assert by string search for the denied asset UUID over the full response JSON and over thrown Error.message. Specifically covers the formerly leaking message in assetGroupAuthorization.ts (the denied-member assertion near line 79) and any replacement helper. Fails on main for REST non-empty groups.",
+    "implemented": false,
+    "featureIds": [
+      "F019",
+      "F013",
+      "F001"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Controller/DB integration against the real REST routes with the real authorization kernel and a narrowing bundle (source card 8e0df237 reads). (a) GET /api/v1/asset-groups?client_id=X for a client the caller's bundle excludes returns an empty list or the same 404 as a nonexistent client (decide one and assert it) with no group names, member names, contacts or counts [expected RED on main: list accepts any tenant-local client_id]; (b) list for an allowed client holding one fully in-scope group and one mixed-scope group (one member out of scope) returns only the in-scope group and total/count/pagination metadata equals the number of visible groups, with no hidden-group member names or contacts anywhere in the payload [expected RED]; (c) GET /asset-groups/{id} for a mixed-scope or excluded-client group returns byte-identical 404 to a nonexistent id [expected RED]; (d) a fully in-scope group lists and details normally; (e) a caller without coarse asset:read gets the explicit permission denial on list and detail even for in-scope groups [expected green: preserved behavior]; (f) tenant boundary: another tenant's group is never listed and detail returns the same 404 [expected green]; (g) an API key narrowed away from the group's client is denied or filtered on list and detail while its broadly authorized owner is not [expected RED: apiKeyId not forwarded]. Covers F020 and the read half of F022.",
+    "featureIds": [
+      "F020",
+      "F022"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T020",
+    "description": "Controller/DB integration for the REST mutation variants of card 8e0df237 (create, create-with-members, update, delete, add member, remove member including an absent target, owner add/remove, user contact add/remove) with a narrowed caller: each forbidden attempt is denied with the same 404 as a nonexistent group id (byte-identical body; 403 only when coarse asset:update is missing) and a DB snapshot (asset_groups, asset_group_members, contacts, owner rows, asset_history, member assignee and location) is byte-identical afterwards, and an allowed full-scope caller succeeds. Sub-cases expected GREEN on current main (verify, do not assume; close with the test as evidence): create/update/delete/member mutations that already call authorizeExistingAssetsForUpdate / authorizeGroupForUpdate / lockAndAuthorize*, coarse asset:update denial before any write, tenant-boundary mutation denied as not-found. Sub-cases expected RED on current main: (1) apiKeyId forwarding: an API key narrowed by its own bundle is denied on every mutation where its owner alone would be allowed; (2) preliminary kind/owner reads: removeContact against a restricted group returns a denial identical to not-found and the pre-authorization tenantDb read of group kind and owner is no longer reachable (a query spy sees no group or owner read before the authorization decision, and the owner-mismatch 400 is not returned for a restricted group); (3) empty-group create/update/delete/contact for a client whose update (not read) is denied, and create with a supplied forbidden client ID or forbidden/absent asset ID aborting the whole batch (overlaps F001, T005, T017; share fixtures, do not duplicate assertions); (4) mixed-scope groups denied atomically for every mutation, with no partial writes. Covers F021 and F022.",
+    "featureIds": [
+      "F021",
+      "F022"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T021",
+    "description": "Live REST smoke (not mocked controller calls) for card 8e0df237, run against a running dev server with isolated, run-marked fixtures created for the run (dedicated tenant-local clients, assets, groups, a narrowed role/bundle and a narrowed API key): exercise real REST authentication and routes for /api/v1/asset-groups (list, detail, create, update, delete, members, owner, user contacts) as (1) a full-scope API key, (2) a key narrowed away from one client, and (3) an unauthenticated or invalid key. Asserts real 401 for bad credentials, the same 404 as a nonexistent id (never 403 for an ID-addressed denial) for excluded and mixed-scope groups, success for full-scope calls, no leakage of hidden group metadata or counts, and that the narrowed key is denied where the same user without the key narrowing is allowed (apiKeyId honored end to end). Teardown deletes every fixture (groups, members, assets, clients, key, role) in a finally block and a final verification step queries the DB and asserts zero residual rows carrying the run's fixture marker even when an assertion failed mid-run. Expected RED against a server built from current main for the list/detail and narrowed-key assertions; needs a running dev stack (see the alga-local-wirein / alga-env-manager skills).",
+    "featureIds": [
+      "F020",
+      "F021",
+      "F022"
+    ],
+    "implemented": false
+  }
+]

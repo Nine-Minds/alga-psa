@@ -380,7 +380,7 @@ describe('ApiAssetAuditController', () => {
       const ctx = serviceState.calls[0].args.find(
         (arg) => arg && typeof arg === 'object' && 'viaPrincipalUserId' in (arg as object),
       );
-      expect(ctx).toMatchObject({ tenant: TENANT, userId: 'user-1', viaPrincipalUserId: 'principal-1', apiKeyId: 'key-1' });
+      expect(ctx).toMatchObject({ tenant: TENANT, userId: 'user-1', viaPrincipalUserId: 'principal-1', user: { apiKeyId: 'key-1', viaPrincipalUserId: 'principal-1' } });
     });
   });
 });

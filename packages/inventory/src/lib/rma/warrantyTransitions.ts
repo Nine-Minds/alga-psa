@@ -234,15 +234,19 @@ export async function openWarrantyClaimCore(
   await vendorName(trx, tenant, input.vendor_id);
 
   const open = await db.table('asset_custody').where({ asset_id: input.asset_id }).whereNull('closed_at').select('custody_id', 'ticket_id').first();
-  const ticketId: string | null = open?.ticket_id ?? input.ticket_id ?? null;
-  if (ticketId) {
-    // A denied ticket must be indistinguishable from a missing one (same error, same key, no ticket data).
+  const suppliedTickets = new Set([open?.ticket_id, input.ticket_id].filter((id): id is string => Boolean(id)));
+  for (const ticketId of [...suppliedTickets].sort()) {
+    const ticket = await db.table('tickets').where({ ticket_id: ticketId }).forShare().first('client_id');
+    if (!ticket || !asset.client_id || ticket.client_id !== asset.client_id) {
+      throw new WarrantyError('ticket_not_found', 'Ticket not found.');
+    }
     try {
       await options.authorizeTicket(trx, ticketId, 'read');
     } catch {
       throw new WarrantyError('ticket_not_found', 'Ticket not found.');
     }
   }
+  const ticketId = open?.ticket_id ?? input.ticket_id ?? null;
   const rmaNumber = await SharedNumberingService.getNextNumber('RMA', { knex: trx, tenant });
 
   const [row] = await db

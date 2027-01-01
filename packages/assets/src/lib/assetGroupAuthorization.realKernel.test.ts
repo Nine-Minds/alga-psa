@@ -63,6 +63,10 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
     h.rules.filter((rule) => !rule.apiKeyId || rule.apiKeyId === input.subject.apiKeyId)),
 }));
 
+import {
+  createAssetReadContext, filterAssetsAllowedForAction, filterReadableAssets, isAssetActionAllowed,
+  isAssetClientActionAllowed, isAssetClientReadAllowed, isAssetMutationAllowed, isAssetReadAllowed,
+} from './assetReadAuthorization';
 import { isAssetGroupOperationAllowed } from './assetGroupAuthorization';
 import { getAuthorizedAssetGroupSummariesForAssets, getAuthorizedAssetGroupSummary } from './assetGroups';
 import { assetMatchesVisibility } from '@alga-psa/authorization/portal/visibility';
@@ -82,6 +86,40 @@ describe('asset group authorization with the production asset resolver and kerne
       team_members: [],
       users: [],
     };
+  });
+
+  it.each([
+    { field: 'client_id', operator: 'eq', value: 'other-client' },
+    { field: 'clientId', operator: 'in', value: ['other-client'] },
+    { field: 'unrecognized', operator: 'eq', value: CLIENT },
+    { field: 'client_id', operator: 'unsupported', value: CLIENT },
+    { field: 'owner_user_id', operator: 'eq', value: 'u1' },
+  ])('T001 enforces scope constraints in asset and client decisions (%j)', async (constraint) => {
+    h.rules = [{ id: 'scoped-read', resource: 'asset', action: 'read', constraints: [constraint] }];
+    const trx = {} as any;
+    const context = await createAssetReadContext(trx, TENANT, { user_id: 'u1', user_type: 'internal', roles: ['r1'] });
+    const asset = { asset_id: ASSET, client_id: CLIENT };
+    expect(await isAssetActionAllowed(trx, TENANT, context, asset, 'read')).toBe(false);
+    expect(await isAssetReadAllowed(trx, TENANT, context, asset)).toBe(false);
+    expect(await isAssetMutationAllowed(trx, TENANT, context, asset, 'update')).toBe(false);
+    expect(await filterAssetsAllowedForAction(trx, TENANT, context, [asset], 'update')).toEqual([]);
+    expect(await filterReadableAssets(trx, TENANT, context, [asset])).toEqual([]);
+    expect(await isAssetClientReadAllowed(trx, context, CLIENT)).toBe(false);
+    expect(await isAssetClientActionAllowed(trx, TENANT, context, CLIENT, 'update')).toBe(false);
+  });
+
+  it('T001 accepts matching constraints and enforces update-only scope independently', async () => {
+    h.rules = [
+      { id: 'read', resource: 'asset', action: 'read', constraints: [{ field: 'client_id', operator: 'eq', value: CLIENT }] },
+      { id: 'update', resource: 'asset', action: 'update', constraints: [{ field: 'client_id', operator: 'eq', value: 'other' }] },
+    ];
+    const trx = {} as any;
+    const context = await createAssetReadContext(trx, TENANT, { user_id: 'u1', user_type: 'internal', roles: ['r1'] });
+    const asset = { asset_id: ASSET, client_id: CLIENT };
+    expect(await filterReadableAssets(trx, TENANT, context, [asset])).toEqual([asset]);
+    expect(await isAssetMutationAllowed(trx, TENANT, context, asset, 'update')).toBe(false);
+    expect(await isAssetClientReadAllowed(trx, context, CLIENT)).toBe(true);
+    expect(await isAssetClientActionAllowed(trx, TENANT, context, CLIENT, 'update')).toBe(false);
   });
 
   it('allows unrestricted member access without resolving a fabricated client asset id', async () => {
@@ -218,6 +256,6 @@ describe('asset group authorization with the production asset resolver and kerne
     h.rules = [{ id: 'same-team-update', resource: 'asset', action: 'update', templateKey: 'same_team' }];
 
     await expect(isAssetGroupOperationAllowed({} as any, TENANT, { user_id: 'u1', user_type: 'internal', roles: ['r1'] }, { action: 'update', groupId: GROUP })).resolves.toBe(true);
-    expect(h.associationIds).toEqual([[ASSET], [ASSET]]);
+    expect(h.associationIds).toEqual([[ASSET]]);
   });
 });

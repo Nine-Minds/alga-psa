@@ -1,7 +1,7 @@
 /**
  * Site audit service (mobile 2.0 FR16): the expected set is snapshotted at
- * start, marks are idempotent, an out-of-scope asset is always recorded as
- * unexpected, and completing turns the remainder into `missing` while writing
+ * start, marks are idempotent, explicit additions may extend the snapshot,
+ * and completing turns the remainder into `missing` while writing
  * one asset_history row per touched asset.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,8 @@ type Row = Record<string, any>;
 const h = vi.hoisted(() => {
   const state: Record<string, Row[]> = {
     assets: [],
+    clients: [],
+    client_locations: [],
     asset_audits: [],
     asset_audit_items: [],
     asset_history: [],
@@ -45,6 +47,8 @@ const h = vi.hoisted(() => {
       }
       return this;
     }
+    forShare() { return this; }
+    forUpdate() { return this; }
     whereIn(col: string, values: any[]) {
       this.inWheres.push({ col: col.split('.').pop()!, values });
       return this;
@@ -187,6 +191,14 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+vi.mock('@alga-psa/assets/lib/assetReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  createAssetReadContext: async () => ({}),
+  isAssetClientActionAllowed: async () => true,
+  isAssetMutationAllowed: async () => true,
+  filterAssetsAllowedForAction: async (_trx: unknown, _tenant: string, _auth: unknown, assets: unknown[]) => assets,
+}));
+
 // The lifecycle lives in @alga-psa/assets (the v1 controller reaches it through
 // a thin error-mapping adapter), so the behaviour is asserted where it lives.
 import { AssetAuditService } from '@alga-psa/assets/lib/audits/service';
@@ -196,7 +208,7 @@ const OTHER_TENANT = 'tenant-2';
 const CLIENT = 'client-1';
 const LOCATION = 'loc-1';
 
-const context = { tenant: TENANT, userId: 'user-1', db: h.knex } as any;
+const context = { tenant: TENANT, userId: 'user-1', user: { user_id: 'user-1', user_type: 'internal' }, db: h.knex } as any;
 
 function asset(asset_id: string, overrides: Row = {}): Row {
   return {
@@ -222,6 +234,11 @@ beforeEach(() => {
     asset('a-4', { location_id: null }),
     asset('a-5', { client_id: 'client-9' }),
     asset('a-6', { tenant: OTHER_TENANT }),
+  ];
+  h.state.clients = [CLIENT, 'client-9', 'client-none'].map((client_id) => ({ tenant: TENANT, client_id }));
+  h.state.client_locations = [
+    { tenant: TENANT, client_id: CLIENT, location_id: LOCATION },
+    { tenant: TENANT, client_id: 'client-9', location_id: 'loc-2' },
   ];
   h.state.asset_audits = [];
   h.state.asset_audit_items = [];
@@ -275,17 +292,32 @@ describe('AssetAuditService.markItem', () => {
   it('T049 stores an asset outside the snapshot as unexpected even when present was asked for', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
 
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
     const row = items(audit.audit_id).find((item) => item.asset_id === 'a-5');
     expect(row?.result).toBe('unexpected');
   });
 
+  it('requires explicit unexpected confirmation before adding an existing out-of-snapshot asset', async () => {
+    const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
+
+    await expect(service.markItem(audit.audit_id, { asset_id: 'a-5', method: 'scan' }, context))
+      .rejects.toThrow('Audit item not found');
+    expect(items(audit.audit_id).map(({ asset_id }) => asset_id)).not.toContain('a-5');
+
+    const marked = await service.markItem(
+      audit.audit_id, { asset_id: 'a-5', method: 'scan', result: 'unexpected' }, context,
+    );
+    expect(marked).toMatchObject({ expected_count: audit.expected_count, unexpected_count: 1 });
+    expect(items(audit.audit_id).find(({ asset_id }) => asset_id === 'a-5'))
+      .toMatchObject({ result: 'unexpected', method: 'scan' });
+  });
+
   it('T116 keeps an unexpected asset unexpected when it is scanned again', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'manual' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'manual' }, context, { allowNewItem: true });
 
     const rows = items(audit.audit_id).filter((item) => item.asset_id === 'a-5');
     expect(rows).toHaveLength(1);
@@ -307,7 +339,8 @@ describe('AssetAuditService.markItem', () => {
   it('T126 marks an asset that joined the scope after the snapshot as present', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     // The device a technician registers mid-walk: same client, same location.
-    h.state.assets.push(asset('a-new'));
+    h.state.asset_audits[0].started_at = '2026-01-01T00:00:00Z';
+    h.state.assets.push(asset('a-new', { created_at: '2026-01-01T00:01:00Z' }));
 
     const marked = await service.markItem(
       audit.audit_id,
@@ -325,7 +358,7 @@ describe('AssetAuditService.markItem', () => {
     // pg hands jsonb back parsed; the fake stores what the insert was given.
     h.state.asset_audits[0].statuses = ['active'];
 
-    await service.markItem(audit.audit_id, { asset_id: 'a-3', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-3', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
     expect(items(audit.audit_id).find((item) => item.asset_id === 'a-3')?.result).toBe('unexpected');
   });
@@ -334,8 +367,8 @@ describe('AssetAuditService.markItem', () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
 
     await expect(
-      service.markItem(audit.audit_id, { asset_id: 'a-6', result: 'present', method: 'scan' }, context),
-    ).rejects.toThrow('Asset not found');
+      service.markItem(audit.audit_id, { asset_id: 'a-6', result: 'present', method: 'scan' }, context, { allowNewItem: true }),
+    ).rejects.toThrow('Audit item not found');
   });
 
   it('T056 refuses to mark on an audit that is no longer in progress', async () => {
@@ -352,7 +385,7 @@ describe('AssetAuditService.unmarkItem', () => {
   it('returns an expected asset to the remaining list and drops an unexpected one', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     await service.markItem(audit.audit_id, { asset_id: 'a-1', result: 'present', method: 'scan' }, context);
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
     await service.unmarkItem(audit.audit_id, 'a-1', context);
     await service.unmarkItem(audit.audit_id, 'a-5', context);
@@ -384,6 +417,7 @@ describe('AssetAuditService result counts', () => {
       audit.audit_id,
       { asset_id: 'a-5', result: 'present', method: 'manual' },
       context,
+      { allowNewItem: true },
     );
     expect(withStray.present_count).toBe(1);
     expect(withStray.unexpected_count).toBe(1);
@@ -396,7 +430,7 @@ describe('AssetAuditService result counts', () => {
   it('keeps what a cancelled run saw on its row, so the list agrees with the detail', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     await service.markItem(audit.audit_id, { asset_id: 'a-1', result: 'present', method: 'manual' }, context);
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'manual' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'manual' }, context, { allowNewItem: true });
 
     const cancelled = await service.cancel(audit.audit_id, context);
 
@@ -417,7 +451,7 @@ describe('AssetAuditService.complete', () => {
   it('T051 fills missing from expected minus present and writes the counts', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     await service.markItem(audit.audit_id, { asset_id: 'a-1', result: 'present', method: 'scan' }, context);
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
     const completed = await service.complete(audit.audit_id, context);
 
@@ -431,7 +465,7 @@ describe('AssetAuditService.complete', () => {
   it('T052 writes an asset_history row per present and missing asset and sets last_audited_at', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     await service.markItem(audit.audit_id, { asset_id: 'a-1', result: 'present', method: 'scan' }, context);
-    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context);
+    await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });
 
     await service.complete(audit.audit_id, context);
 

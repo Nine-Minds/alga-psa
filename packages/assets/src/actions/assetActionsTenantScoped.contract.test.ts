@@ -56,7 +56,8 @@ describe('asset action helper tenant-scoped query contract', () => {
         expect(readAuthSource).toContain("import { tenantDb } from '@alga-psa/db'");
         // The subject lookups live in the shared resolver (packages/authorization/src/subject), not here.
         expect(readAuthSource).toContain('resolveAuthorizationSubject(trx, { tenant, user, apiKeyId, requestCache })');
-        expect(readAuthSource).not.toContain('portfolioClientIds');
+        // The asset helper can carry resolved portfolio IDs, but the shared resolver owns the lookup.
+        expect(readAuthSource).not.toMatch(/\breadUserClientPortfolio\b|user_client_portfolios|['"][^'"]*portfolios\/service['"]/);
         expect(readAuthSource).toContain("tenantDb(trx, tenant)\n    .table('asset_associations')");
         // No raw knex(table) root and no hand-written tenant predicates.
         expect(readAuthSource).not.toMatch(/\b(trx|knex)\(\s*['"`a-z_]/);

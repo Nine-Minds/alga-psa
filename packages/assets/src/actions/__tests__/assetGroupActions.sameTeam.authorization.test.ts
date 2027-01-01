@@ -41,6 +41,7 @@ vi.mock('@alga-psa/db', () => ({
           ordering.push({ key, direction });
           return query;
         },
+        forShare() { return query; },
         select() { return Promise.resolve(orderedRows()); },
         first() { return Promise.resolve(orderedRows()[0]); },
         pluck(key: string) { return Promise.resolve(orderedRows().map((row) => row[key])); },
@@ -55,11 +56,11 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../lib/assetGroups', () => ({
   isAssetGroupError: () => false,
-  listGroupsForClient: vi.fn(async () => [
+  listGroupsForClient: vi.fn(async (_trx, _tenant, _client, ids: string[]) => [
     { group_id: 'in-team', name: 'Visible group', description: 'Visible description', member_count: 1 },
     { group_id: 'out-team', name: 'Restricted group', description: 'Restricted description', member_count: 1 },
     { group_id: 'mixed', name: 'Mixed group', description: 'Mixed description', member_count: 2 },
-  ]),
+  ].filter((group) => ids.includes(group.group_id))),
 }));
 vi.mock('@alga-psa/shared/models/assetTicketContactModel', () => ({ resolveAssetTicketContactOptions: vi.fn() }));
 vi.mock('../../lib/assetChangeEvents', () => ({ publishAssetChanged: vi.fn() }));

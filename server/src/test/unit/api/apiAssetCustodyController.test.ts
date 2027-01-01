@@ -21,9 +21,12 @@ vi.mock('@/lib/auth/rbac', () => ({
 }));
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
 vi.mock('@/lib/api/controllers/assetReadGuard', () => ({
-  readAssetGateProjection: vi.fn(async () => state.guard
-    ? { projection: null, denied: new Response(JSON.stringify({ error: { message: 'Asset not found' } }), { status: state.guard.status }) }
-    : { projection: {} as any, denied: null }),
+  readAssetGateProjection: vi.fn(async (_context, _id, _loader, _extra, action = 'read') => {
+    if (!state.rbac.read || !state.rbac[action]) return { projection: null, denied: new Response(null, { status: 403 }) };
+    return state.guard
+      ? { projection: null, denied: new Response(JSON.stringify({ error: { message: 'Asset not found' } }), { status: state.guard.status }) }
+      : { projection: {} as any, denied: null };
+  }),
 }));
 vi.mock('server/src/lib/api/controllers/authorizationKernel', () => ({
   reprojectUnderDecision: vi.fn((_projection: unknown, record: unknown) => record),

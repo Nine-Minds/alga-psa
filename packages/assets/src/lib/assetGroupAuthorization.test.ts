@@ -25,18 +25,16 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('./assetReadAuthorization', () => ({
-  isAssetReadAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string; client_id?: string | null }) => {
-    h.seen.push({ asset_id: asset.asset_id, client_id: asset.client_id ?? null, action: 'read' });
-    return h.allowedClients.has(asset.client_id ?? '') && !h.deniedAssets.has(asset.asset_id);
-  }),
   createAssetReadContext: vi.fn(async () => ({})),
   isAssetClientActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, clientId: string) => h.allowedClients.has(clientId)),
-  isAssetActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, asset: { asset_id: string; client_id?: string | null }, action: string) => {
-    h.seen.push({ asset_id: asset.asset_id, client_id: asset.client_id ?? null, action });
-    return h.allowedClients.has(asset.client_id ?? '')
-      && !h.deniedAssets.has(asset.asset_id)
-      && !(action === 'update' && h.deniedUpdateAssets.has(asset.asset_id));
-  }),
+  filterAssetsAllowedForAction: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, assets: Array<{ asset_id: string; client_id: string | null }>, action: string) =>
+    assets.filter((asset) => {
+      h.seen.push({ ...asset, action });
+      return h.allowedClients.has(asset.client_id ?? '')
+        && !h.deniedAssets.has(asset.asset_id)
+        && !(action === 'update' && h.deniedUpdateAssets.has(asset.asset_id));
+    }),
+  ),
 }));
 
 import { isAssetGroupOperationAllowed } from './assetGroupAuthorization';
@@ -83,7 +81,7 @@ describe('asset group authorization boundary', () => {
   it('requires update scope on each affected member as well as read scope', async () => {
     h.deniedUpdateAssets.add('a1');
     await expect(isAssetGroupOperationAllowed({} as any, 't1', { user_id: 'u1' } as any, { action: 'update', groupId: 'g1' })).resolves.toBe(false);
-    expect(h.seen.map((item) => item.action)).toEqual(['read', 'update']);
+    expect(h.seen.map((item) => item.action)).toEqual(['update']);
   });
 
   it('rejects foreign-tenant group and client identifiers', async () => {

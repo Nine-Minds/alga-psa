@@ -41,7 +41,7 @@ import { assetClosedFields, assetColumnsOpenTo, resolveAuthorizationSubjectForUs
 import { isAssetAssigneeError, setAssetAssignee } from '@alga-psa/assets/lib/assetAssignment';
 import { getAuthorizedAssetGroupSummary, removeAssetFromAnyGroup } from '@alga-psa/assets/lib/assetGroups';
 import { hydrateAssetIdentityDetails } from '@alga-psa/assets/lib/assetIdentityDerivation';
-import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
+import { toAssetAuthUser } from '../middleware/assetAuthUser';
 import { authorizeApiResource, createPredicateGuard } from '../controllers/authorizationKernel';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
@@ -302,7 +302,7 @@ export class AssetService extends BaseService<any> {
     ]);
 
     const identityByAsset = await hydrateAssetIdentityDetails(knex, context.tenant, data, {
-      authUser: this.toAssetAuthUser(context),
+      authUser: toAssetAuthUser(context),
       closedFields,
     });
     const hydratedData = data.map((row: any) => ({
@@ -313,18 +313,6 @@ export class AssetService extends BaseService<any> {
     return {
       data: hydratedData,
       total: parseInt(count as string)
-    };
-  }
-
-  private toAssetAuthUser(context: ServiceContext): AssetAuthUser | null {
-    const requestUser = context.user as (AssetAuthUser & { clientId?: string | null }) | undefined;
-    if (!requestUser?.user_id) return null;
-    return {
-      user_id: requestUser.user_id,
-      user_type: requestUser.user_type === 'client' ? 'client' : requestUser.user_type === 'service' ? 'service' : 'internal',
-      clientId: requestUser.clientId,
-      apiKeyId: context.apiKeyId ?? null,
-      roles: requestUser.roles,
     };
   }
 
@@ -357,7 +345,7 @@ export class AssetService extends BaseService<any> {
 
       if (!asset) return null;
 
-      const groupUser = this.toAssetAuthUser(context);
+      const groupUser = toAssetAuthUser(context);
       asset.group = groupUser
         ? await getAuthorizedAssetGroupSummary(trx, context.tenant, groupUser, id)
         : null;
@@ -1960,23 +1948,8 @@ export class AssetService extends BaseService<any> {
   }
 
   private async resolveReadSubject(knex: Knex, context: ServiceContext) {
-    if (!context.user) return null;
-    const apiKeyId = (context as ServiceContext & { apiKeyId?: string }).apiKeyId;
-    return resolveAuthorizationSubjectForUser(
-      knex,
-      context.tenant,
-      {
-        ...context.user,
-        user_id: context.user.user_id,
-        user_type: context.user.user_type === 'client' ? 'client' : context.user.user_type === 'service' ? 'service' : 'internal',
-        clientId: context.user.client_id ?? context.user.clientId,
-        role_ids: [
-          ...(Array.isArray(context.user.role_ids) ? context.user.role_ids : []),
-          ...(Array.isArray(context.user.roles) ? context.user.roles.map((role: any) => typeof role === 'string' ? role : role?.role_id).filter(Boolean) : []),
-        ],
-      },
-      apiKeyId,
-    );
+    const user = toAssetAuthUser(context);
+    return user ? resolveAuthorizationSubjectForUser(knex, context.tenant, user) : null;
   }
 
   /**
@@ -2009,7 +1982,14 @@ export class AssetService extends BaseService<any> {
       resource: { type: 'asset', action: 'read' },
     });
     const adapter: RelationshipSqlAdapter = {
+      idColumn: 'assets.asset_id',
       clientColumn: 'assets.client_id',
+      assetRelationshipValue: (field) => field === 'ownerUserId'
+        ? knex.raw('(?)::text', [this.assetOwnerQuery(knex)])
+        : knex.raw('ARRAY(?)', [
+          this.assetAssociationQuery(knex, field === 'teamIds' ? 'team' : 'user')
+            .select(knex.raw('auth_aa.entity_id::text')).orderBy('auth_aa.entity_id'),
+        ]),
       applyAssignedUsers: (query, ids) => this.applyAssetAssociationScope(query, ids, 'user'),
       applyOwnerUsers: (query, ids) => this.applyAssetOwnerScope(query, ids),
       applyTeams: (query, ids) => this.applyAssetAssociationScope(query, ids, 'team'),
@@ -2046,32 +2026,29 @@ export class AssetService extends BaseService<any> {
       query.whereRaw('1 = 0');
       return;
     }
-    query.whereExists(function assetAssociationScope(this: Knex.QueryBuilder) {
-      this.select('auth_aa.asset_id')
-        .from('asset_associations as auth_aa')
-        .whereRaw('auth_aa.tenant = assets.tenant AND auth_aa.asset_id = assets.asset_id')
-        .where('auth_aa.entity_type', entityType)
-        .whereIn('auth_aa.entity_id', normalized);
-    });
+    query.whereExists(this.assetAssociationQuery(query.client, entityType)
+      .select('auth_aa.asset_id').whereIn('auth_aa.entity_id', normalized));
+  }
+
+  private assetAssociationQuery(connection: Pick<Knex, 'queryBuilder'>, entityType: 'user' | 'team') {
+    return connection.queryBuilder().from('asset_associations as auth_aa')
+      .whereRaw('auth_aa.tenant = assets.tenant AND auth_aa.asset_id = assets.asset_id')
+      .where('auth_aa.entity_type', entityType);
+  }
+
+  private assetOwnerQuery(connection: Pick<Knex, 'queryBuilder'>) {
+    return this.assetAssociationQuery(connection, 'user').select('auth_aa.entity_id')
+      .orderByRaw('auth_aa.created_at ASC NULLS LAST, auth_aa.entity_id ASC').limit(1);
   }
 
   private applyAssetOwnerScope(query: Knex.QueryBuilder, ids: string[]): void {
     const normalized = [...new Set(ids.filter(Boolean))];
-    if (normalized.length === 0) {
+    if (!normalized.length) {
       query.whereRaw('1 = 0');
       return;
     }
     const placeholders = normalized.map(() => '?').join(', ');
-    query.whereRaw(
-      `(SELECT owner_aa.entity_id
-          FROM asset_associations AS owner_aa
-         WHERE owner_aa.tenant = assets.tenant
-           AND owner_aa.asset_id = assets.asset_id
-           AND owner_aa.entity_type = 'user'
-         ORDER BY owner_aa.created_at ASC NULLS LAST, owner_aa.entity_id ASC
-         LIMIT 1) IN (${placeholders})`,
-      normalized,
-    );
+    query.whereRaw(`(?) IN (${placeholders})`, [this.assetOwnerQuery(query.client), ...normalized]);
   }
 
   private applyAssetScopeFromContext(query: Knex.QueryBuilder, context: ServiceContext): void {
