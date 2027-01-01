@@ -415,14 +415,14 @@ describe('T024: testHuduConnection', () => {
 });
 
 describe('T025: getHuduConnectionStatus', () => {
-  it('never includes the api key, even when secrets exist', async () => {
+  it('returns the normalized instance URL and keeps the API key private', async () => {
     getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
       name === 'hudu_credential' ? BOUND_ENVELOPE : undefined
     );
     getHuduIntegrationMock.mockResolvedValue({
       tenant: TENANT,
       integration_id: 'integration-1',
-      base_url: BASE_URL,
+      base_url: BASE_URL + '/api/v1/',
       is_active: true,
       connected_at: '2026-06-09T00:00:00.000Z',
       last_synced_at: null,

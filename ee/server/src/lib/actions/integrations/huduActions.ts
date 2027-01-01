@@ -347,14 +347,14 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
         };
       }
 
-      if (row.is_active) await resolveHuduCredentials(tenant, knex, row);
+      const credentials = row.is_active ? await resolveHuduCredentials(tenant, knex, row) : null;
 
       return {
         success: true,
         data: {
           connected: row.is_active,
           isActive: row.is_active,
-          baseUrl: row.base_url,
+          baseUrl: row.base_url ? credentials?.baseUrl ?? row.base_url : null,
           connectedAt: toIso(row.connected_at),
           lastSyncedAt: toIso(row.last_synced_at),
           passwordAccess: settingsPasswordAccess(row.settings),
