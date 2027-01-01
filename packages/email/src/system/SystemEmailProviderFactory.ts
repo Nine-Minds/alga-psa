@@ -4,6 +4,7 @@ import { IEmailProvider, EmailProviderConfig } from '@alga-psa/types';
 import { SMTPEmailProvider } from '../providers/SMTPEmailProvider';
 import { ResendEmailProvider } from '../providers/ResendEmailProvider';
 import { resolveSystemEmailState } from './systemEmailState';
+import { warnOnceIfSystemEmailIntendedButMissing } from './systemEmailIntentWarning';
 
 export interface SystemEmailProviderConfig {
   providerType: 'smtp' | 'resend';
@@ -53,6 +54,7 @@ export class SystemEmailProviderFactory {
     }
 
     if (resolved.state === 'unconfigured') {
+      warnOnceIfSystemEmailIntendedButMissing();
       logger.info('[SystemEmailProviderFactory] System email is not configured (no provider credentials in the environment)');
       return null;
     }

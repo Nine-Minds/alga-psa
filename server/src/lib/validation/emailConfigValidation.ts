@@ -1,5 +1,5 @@
 import logger from '@alga-psa/core/logger';
-import { resolveSystemEmailState } from '@alga-psa/email';
+import { resolveSystemEmailState, getSystemEmailIntentWarning } from '@alga-psa/email';
 
 /**
  * Validates email provider configuration
@@ -8,12 +8,14 @@ import { resolveSystemEmailState } from '@alga-psa/email';
 export function validateEmailConfiguration(): { valid: boolean; warnings: string[] } {
   const warnings: string[] = [];
   
-  // Only validate when system email is configured. 'disabled' (EMAIL_ENABLE=false)
-  // and 'unconfigured' (no credentials) are both quiet: nothing to warn about.
+  // Only validate provider settings when system email is configured. 'disabled'
+  // (EMAIL_ENABLE=false) is quiet. 'unconfigured' is quiet too unless mail was
+  // clearly intended (see resolveSystemEmailIntent); then it warns. Never blocks boot.
   const resolved = resolveSystemEmailState();
 
   if (resolved.state !== 'configured') {
-    return { valid: true, warnings: [] };
+    const intentWarning = getSystemEmailIntentWarning();
+    return { valid: true, warnings: intentWarning ? [intentWarning] : [] };
   }
 
   const providerType = process.env.EMAIL_PROVIDER_TYPE;

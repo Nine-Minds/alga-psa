@@ -34,15 +34,18 @@ vi.mock('../../../../../packages/email/src/providers/ResendEmailProvider', () =>
 }));
 
 import { SystemEmailProviderFactory } from '../../../../../packages/email/src/system/SystemEmailProviderFactory';
+import { resetSystemEmailIntentWarningLatch } from '../../../../../packages/email/src/system/systemEmailIntentWarning';
 
 const KEYS = [
   'EMAIL_ENABLE', 'EMAIL_PROVIDER_TYPE', 'EMAIL_HOST', 'EMAIL_PORT', 'EMAIL_FROM', 'RESEND_API_KEY',
+  'EMAIL_USERNAME', 'EMAIL_PASSWORD', 'SMTP_HOST',
 ] as const;
 const SAVED_ENV: Record<string, string | undefined> = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 
 beforeEach(() => {
   for (const key of KEYS) delete process.env[key];
   vi.clearAllMocks();
+  resetSystemEmailIntentWarningLatch();
 });
 
 afterEach(() => {
@@ -108,5 +111,57 @@ describe('SystemEmailProviderFactory: on when configured, EMAIL_ENABLE=false dis
     expect(SystemEmailProviderFactory.getProviderConfigSummary()).toMatchObject({ enabled: true, providerType: 'smtp' });
     process.env.EMAIL_ENABLE = 'false';
     expect(SystemEmailProviderFactory.getProviderConfigSummary()).toMatchObject({ enabled: false, state: 'disabled' });
+  });
+
+  describe('warn when mail is intended but the credential is missing', () => {
+    const warned = () => loggerMock.warn.mock.calls.map((c) => String(c[0]));
+
+    it('warns once for resend requested without RESEND_API_KEY, naming the variable', async () => {
+      process.env.EMAIL_PROVIDER_TYPE = 'resend';
+      await expect(SystemEmailProviderFactory.createProvider()).resolves.toBeNull();
+      expect(warned()).toHaveLength(1);
+      expect(warned()[0]).toContain('RESEND_API_KEY');
+      expect(warned()[0]).toContain('will not be sent');
+    });
+
+    it('warns for SMTP settings without EMAIL_HOST, and never logs env values', async () => {
+      process.env.EMAIL_PASSWORD = 'hunter2-secret';
+      process.env.EMAIL_FROM = 'ops@corp.example';
+      await expect(SystemEmailProviderFactory.createProvider()).resolves.toBeNull();
+      expect(warned()).toHaveLength(1);
+      expect(warned()[0]).toContain('EMAIL_HOST');
+      const everything = JSON.stringify(Object.values(loggerMock).flatMap((m) => m.mock.calls));
+      expect(everything).not.toContain('hunter2-secret');
+      expect(everything).not.toContain('ops@corp.example');
+    });
+
+    it('does not warn a second time in the same process', async () => {
+      process.env.EMAIL_PROVIDER_TYPE = 'resend';
+      await SystemEmailProviderFactory.createProvider();
+      await SystemEmailProviderFactory.createProvider();
+      expect(warned()).toHaveLength(1);
+    });
+
+    it('stays quiet with no mail settings at all', async () => {
+      await SystemEmailProviderFactory.createProvider();
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when EMAIL_ENABLE=false, even if resend is requested without a key', async () => {
+      process.env.EMAIL_ENABLE = ' False ';
+      process.env.EMAIL_PROVIDER_TYPE = 'resend';
+      await SystemEmailProviderFactory.createProvider();
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when only compose/chart defaults are present', async () => {
+      process.env.EMAIL_PROVIDER_TYPE = 'smtp'; // docker-compose.ee.yaml default
+      process.env.EMAIL_FROM = 'noreply@example.com';
+      process.env.EMAIL_PORT = '587';
+      process.env.EMAIL_USERNAME = 'noreply@example.com';
+      process.env.RESEND_API_KEY = ''; // `${RESEND_API_KEY:-}`
+      await SystemEmailProviderFactory.createProvider();
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+    });
   });
 });

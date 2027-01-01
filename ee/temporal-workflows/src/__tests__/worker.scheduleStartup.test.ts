@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
-const { run, configure } = vi.hoisted(() => ({
+const { run, configure, warnEmail } = vi.hoisted(() => ({
+  warnEmail: vi.fn(),
   run: vi.fn<() => Promise<void>>(),
   configure: vi.fn<(signal: AbortSignal) => Promise<void>>(),
 }));
@@ -16,6 +17,7 @@ vi.mock('../activities/non-authored-index.js', () => ({}));
 vi.mock('../activities/job-activities.js', () => ({ initializeJobHandlersForWorker: vi.fn() }));
 vi.mock('../config/startupValidation.js', () => ({ validateStartup: vi.fn(), logConfiguration: vi.fn() }));
 vi.mock('../workerHealth.js', () => ({ startWorkerFailureWatchdog: vi.fn() }));
+vi.mock('@alga-psa/email', () => ({ warnOnceIfSystemEmailIntendedButMissing: warnEmail }));
 vi.mock('@alga-psa/licensing/co-managed-write-admission', () => ({ installCoManagedWriteAdmission: vi.fn() }));
 vi.mock('@ee/lib/stripe/offerCatalog/workerRegistration', () => ({}));
 vi.mock('@ee/lib/integrations/marketplace/spreadsheetImportWorkerRegistration', () => ({}));
@@ -32,6 +34,7 @@ it('runs pollers while Temporal schedule setup is still pending and aborts it wh
 
   try {
     await vi.waitFor(() => expect(configure).toHaveBeenCalledOnce());
+    expect(warnEmail).toHaveBeenCalledOnce(); // temporal-worker boot reaches the system-email intent warning
     expect(run.mock.calls.length).toBeGreaterThan(0);
     expect(run.mock.invocationCallOrder.at(-1)!).toBeLessThan(configure.mock.invocationCallOrder[0]);
     polling.resolve();

@@ -10,7 +10,8 @@
 // System email exports
 export { SystemEmailService, getSystemEmailService } from './system/SystemEmailService';
 export * from './system/types';
-export { resolveSystemEmailState, isSystemEmailConfigured } from './system/systemEmailState';
+export { resolveSystemEmailState, isSystemEmailConfigured, resolveSystemEmailIntent, getSystemEmailIntentWarning } from './system/systemEmailState';
+export { warnOnceIfSystemEmailIntendedButMissing, markSystemEmailIntentWarned } from './system/systemEmailIntentWarning';
 export type { SystemEmailState, SystemEmailProviderType } from './system/systemEmailState';
 
 // Tenant email exports

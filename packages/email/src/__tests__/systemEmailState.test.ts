@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSystemEmailState, isSystemEmailConfigured } from '../system/systemEmailState';
+import { resolveSystemEmailState, isSystemEmailConfigured, resolveSystemEmailIntent, getSystemEmailIntentWarning } from '../system/systemEmailState';
 
 type Env = Record<string, string | undefined>;
 
@@ -42,5 +42,27 @@ describe('resolveSystemEmailState', () => {
     } finally {
       process.env = saved;
     }
+  });
+});
+
+describe('resolveSystemEmailIntent', () => {
+  const cases: Array<[string, NodeJS.ProcessEnv, unknown]> = [
+    ['resend requested, no key', { EMAIL_PROVIDER_TYPE: 'resend' }, { intended: true, providerType: 'resend', missing: 'RESEND_API_KEY' }],
+    ['SMTP password, no host', { EMAIL_PASSWORD: 'x' }, { intended: true, providerType: 'smtp', missing: 'EMAIL_HOST' }],
+    ['legacy SMTP_USER, no host', { SMTP_USER: 'u' }, { intended: true, providerType: 'smtp', missing: 'EMAIL_HOST' }],
+    ['nothing set', {}, { intended: false }],
+    ['EMAIL_ENABLE=false', { EMAIL_ENABLE: 'false', EMAIL_PROVIDER_TYPE: 'resend' }, { intended: false }],
+    ['compose defaults only', { EMAIL_PROVIDER_TYPE: 'smtp', EMAIL_FROM: 'noreply@example.com', EMAIL_PORT: '587', EMAIL_USERNAME: 'noreply@example.com', RESEND_API_KEY: '' }, { intended: false }],
+    ['configured', { EMAIL_HOST: 'h', EMAIL_PASSWORD: 'x' }, { intended: false }],
+  ];
+  it.each(cases)('%s', (_name, env, expected) => {
+    expect(resolveSystemEmailIntent(env)).toMatchObject(expected as object);
+  });
+
+  it('warning text names the variable and never a value', () => {
+    const msg = getSystemEmailIntentWarning({ EMAIL_PASSWORD: 'hunter2-secret' });
+    expect(msg).toContain('EMAIL_HOST');
+    expect(msg).not.toContain('hunter2-secret');
+    expect(getSystemEmailIntentWarning({})).toBeNull();
   });
 });

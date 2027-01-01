@@ -30,9 +30,36 @@ describe('validateEmailConfiguration', () => {
     expect(validateEmailConfiguration()).toEqual({ valid: true, warnings: [] });
   });
 
-  it('raises no warnings when the requested provider has no credential', () => {
+  it('warns (valid stays true) when resend is requested but RESEND_API_KEY is missing', () => {
     process.env.EMAIL_PROVIDER_TYPE = 'resend';
-    expect(validateEmailConfiguration().warnings).toEqual([]);
+    const result = validateEmailConfiguration();
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('RESEND_API_KEY');
+    expect(result.warnings[0]).toContain('will not be sent');
+  });
+
+  it('warns when SMTP settings were supplied but EMAIL_HOST is missing, without echoing values', () => {
+    process.env.EMAIL_PASSWORD = 'super-secret-value';
+    const result = validateEmailConfiguration();
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('EMAIL_HOST');
+    expect(result.warnings[0]).not.toContain('super-secret-value');
+  });
+
+  it('stays quiet when only compose defaults are present', () => {
+    process.env.EMAIL_PROVIDER_TYPE = 'smtp';
+    process.env.EMAIL_FROM = 'noreply@example.com';
+    process.env.EMAIL_PORT = '587';
+    process.env.EMAIL_USERNAME = 'noreply@example.com';
+    expect(validateEmailConfiguration()).toEqual({ valid: true, warnings: [] });
+  });
+
+  it('stays quiet when EMAIL_ENABLE=false even if resend is requested without a key', () => {
+    process.env.EMAIL_ENABLE = 'false';
+    process.env.EMAIL_PROVIDER_TYPE = 'resend';
+    expect(validateEmailConfiguration()).toEqual({ valid: true, warnings: [] });
   });
 
   it('validates provider settings when configured with the flag unset', () => {
