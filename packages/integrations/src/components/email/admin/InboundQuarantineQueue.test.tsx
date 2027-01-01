@@ -180,6 +180,7 @@ describe('InboundQuarantineQueue', () => {
         'conversation_reply_evidence_invalid',
         'conversation_reply_sender_unauthenticated',
         'conversation_reply_identity_conflict',
+        'conversation_reply_follow_up_unavailable',
       ]) {
         expect(reasons[reason], reason).toEqual(expect.any(String));
         expect(reasons[reason], reason).not.toBe(reason);

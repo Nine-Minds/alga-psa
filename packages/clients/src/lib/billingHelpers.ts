@@ -8,6 +8,7 @@ import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -372,10 +373,12 @@ export const getServicesAsync = withAuth(async (
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
   await assertCommercialReadPermission(user);
+  const costPolicy = await catalogCostPolicyForUser(user);
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getServices(trx, tenant, page, pageSize, options);
+    const result = await getServices(trx, tenant, page, pageSize, options);
+    return { ...result, services: result.services.map(costPolicy.project) };
   });
 });
 

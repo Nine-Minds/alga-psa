@@ -550,6 +550,7 @@
       "invalidEmail": "Ange en giltig e-postadress"
     },
     "errors": {
+      "emailExistsPrefix": "E-postadressen finns redan:",
       "validationPrefix": "Åtgärda följande:",
       "emailExists": "E-postadressen finns redan: En kontakt med den här e-postadressen finns redan i systemet",
       "invalidReferencePrefix": "Ogiltig referens:",
@@ -924,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Den här e-postadressen är redan en extra e-postadress för {{name}}.",
+        "additionalAtClient": "Den här e-postadressen är redan en extra e-postadress för {{name}} hos {{client}}.",
+        "additionalInactive": "Den här e-postadressen är redan en extra e-postadress för {{name}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
+        "additionalInactiveAtClient": "Den här e-postadressen är redan en extra e-postadress för {{name}} hos {{client}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
+        "inactive": "Den här e-postadressen tillhör redan {{name}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
+        "inactiveAtClient": "Den här e-postadressen tillhör redan {{name}} hos {{client}}, en inaktiv kontakt. Återaktivera den kontakten i stället.",
+        "named": "Den här e-postadressen tillhör redan {{name}} hos {{client}}.",
+        "namedNoClient": "Den här e-postadressen tillhör redan {{name}}, en kontakt utan kund."
+      },
       "notFound": "Kontakten hittades inte",
       "otherClient": "Åtkomst nekad: Det går inte att hantera kontakter för en annan kund",
       "notAssociatedWithClient": "Kontakten är inte kopplad till en kund",

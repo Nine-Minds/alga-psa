@@ -2866,26 +2866,21 @@ export async function calculateAndDistributeTax(
     let taxRate = 0;
 
     if (regionalTaxableBase > 0) {
-      try {
-        const regionalTaxResult = await taxService.calculateTax(
-          client.client_id,
-          regionalTaxableBase,
-          Temporal.Now.plainDateISO().toString(), // Consider using invoice date if available
-          region,
-          true, // is_taxable
-          currencyCode
-        );
-        regionalTotalTax = regionalTaxResult.taxAmount;
-        taxRate = regionalTaxResult.taxRate;
-        computedTotalInvoiceTax += regionalTotalTax;
-        console.log(`[calculateAndDistributeTax] Region: ${region}, Calculated Tax: ${regionalTotalTax}, Rate: ${taxRate}`);
-      } catch (error) {
-        console.error(`Error calculating tax for region ${region}:`, error);
-        // Decide how to handle tax calculation errors (e.g., skip region, throw error?)
-        // For now, we'll skip tax calculation for this region if an error occurs.
-        regionalTotalTax = 0;
-        taxRate = 0;
-      }
+      // Errors propagate so the caller's transaction rolls back: an invoice
+      // must never be saved with zero tax because the calculation failed.
+      const regionalTaxResult = await taxService.calculateTax(
+        client.client_id,
+        regionalTaxableBase,
+        Temporal.Now.plainDateISO().toString(), // Consider using invoice date if available
+        region,
+        true, // is_taxable
+        currencyCode,
+        { conn: tx, tenant },
+      );
+      regionalTotalTax = regionalTaxResult.taxAmount;
+      taxRate = regionalTaxResult.taxRate;
+      computedTotalInvoiceTax += regionalTotalTax;
+      console.log(`[calculateAndDistributeTax] Region: ${region}, Calculated Tax: ${regionalTotalTax}, Rate: ${taxRate}`);
     } else {
       console.log(`[calculateAndDistributeTax] Region: ${region}, Taxable Base is 0 or less, skipping tax calculation.`);
     }

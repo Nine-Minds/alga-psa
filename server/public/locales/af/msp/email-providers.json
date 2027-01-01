@@ -1224,6 +1224,7 @@
       "conversation_reply_evidence_invalid": "Die gespreksantwoord kon nie veilig gepas word nie",
       "conversation_reply_sender_unauthenticated": "Die afsender van die gespreksantwoord is nie geverifieer nie",
       "conversation_reply_identity_conflict": "Die gespreksantwoord bots met 'n boodskap wat reeds aanvaar is",
+      "conversation_reply_follow_up_unavailable": "Opvolgkaartjie nie beskikbaar nie",
       "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
       "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
       "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"
