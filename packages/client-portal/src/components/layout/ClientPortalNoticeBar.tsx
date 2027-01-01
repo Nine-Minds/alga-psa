@@ -140,7 +140,7 @@ export function ClientPortalNoticeBar({ notices }: ClientPortalNoticeBarProps) {
     setDismissed(noticeId, true);
     try {
       const result = await dismissClientPortalNotice(noticeId);
-      if (!result.success && result.code !== 'not_found') setDismissed(noticeId, false);
+      if (result.success === false && result.code !== 'not_found') setDismissed(noticeId, false);
     } catch {
       setDismissed(noticeId, false);
     }

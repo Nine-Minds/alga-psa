@@ -80,7 +80,7 @@ export function ClientPortalNoticesSettings() {
         toast.error(t('clientPortalNotices.errors.permissionDenied', {
           defaultValue: 'You do not have permission to manage client portal notices.',
         }));
-      } else if (result.success || result.code === 'not_found') {
+      } else if (result.success === true || result.code === 'not_found') {
         // A notice that is already gone is the outcome the author wanted.
         toast.success(t('clientPortalNotices.delete.success', { defaultValue: 'Notice deleted.' }));
         setDeleteTarget(null);

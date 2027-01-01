@@ -144,7 +144,7 @@ export function ClientPortalNoticeDialog({ isOpen, noticeId, onClose, onSaved }:
       const result = isEdit ? await updateClientPortalNotice(noticeId as string, input) : await createClientPortalNotice(input);
       if (isActionPermissionError(result)) {
         setBanner(permissionText());
-      } else if (result.success) {
+      } else if (result.success === true) {
         onSaved();
         onClose();
       } else if (result.code === 'validation') {
