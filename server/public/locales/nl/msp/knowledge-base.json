@@ -67,6 +67,7 @@
       "notHelpful": "Niet nuttig"
     },
     "actions": {
+      "open": "Openen",
       "edit": "Bewerken",
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
@@ -139,16 +140,14 @@
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
       "archive": "Archiveren",
-      "saveMetadata": "Metagegevens opslaan",
       "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",
       "notFound": "Artikel niet gevonden",
       "loadError": "Kan artikel niet laden",
-      "noChanges": "Geen wijzigingen om op te slaan",
       "saveError": "Kan artikel niet opslaan",
-      "saveSuccess": "Metagegevens van artikel opgeslagen",
+      "saveSuccess": "Artikel opgeslagen",
       "publishError": "Kan artikel niet publiceren",
       "publishSuccess": "Artikel gepubliceerd",
       "statusChangeError": "Kan de artikelstatus niet wijzigen",
@@ -158,7 +157,9 @@
       "deleteSuccess": "Artikel permanent verwijderd",
       "snapshotSyncFailed": "Synchronisatie van momentopname mislukt",
       "contentSaveSuccess": "Inhoud van artikel opgeslagen",
-      "contentSaveError": "Kan inhoud van artikel niet opslaan"
+      "contentSaveError": "Kan inhoud van artikel niet opslaan",
+      "contentConflict": "Iemand anders heeft een nieuwere versie van dit artikel opgeslagen. Uw tekst blijft in de editor staan en is niet opgeslagen.",
+      "contentNotSyncedYet": "Uw laatste wijzigingen zijn nog niet opgeslagen. Probeer het opnieuw zodra de verbinding is hersteld."
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"
@@ -202,6 +203,11 @@
         "title": "Artikel archiveren"
       }
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} dagen",
+    "noTags": "Geen labels"
   },
   "filters": {
     "title": "Filters",

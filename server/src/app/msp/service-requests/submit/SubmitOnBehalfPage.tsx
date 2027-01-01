@@ -277,7 +277,6 @@ function SubmitOnBehalfFlow({
                     equipmentItems={formView.form.equipmentItems}
                     labels={{
                       selectPlaceholder: t('submit.selectOption', { defaultValue: 'Select an option' }),
-                      datePlaceholder: t('submit.datePlaceholder', { defaultValue: 'Select a date' }),
                       submit: t('submit.submit', { defaultValue: 'Submit request' }),
                       requiredField: t('submit.requiredField', { defaultValue: 'This field is required' }),
                       validation: {
