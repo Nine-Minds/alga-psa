@@ -7,13 +7,19 @@ import type {
   RmmActiveAlertSnapshot,
 } from '@alga-psa/shared/rmm/alerts';
 import { reconcileConditionObservations } from '@alga-psa/shared/rmm/alerts';
+import {
+  observeMappedRmmDevice,
+  recordMissingRmmDevicePoll,
+  withRmmDeviceIntegrationLock,
+} from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { randomUUID } from 'node:crypto';
 import {
-  classifyUniFiState,
   deriveDeviceKind,
   mapDeviceKindToNetworkType,
+  observeUniFiDeviceState,
+  UNIFI_CONNECTIVITY_CONDITION_KEY,
   resolveExternalDeviceId,
   severityForKind,
 } from '../mappers/deviceMapper';
@@ -66,7 +72,7 @@ export async function initializeUniFiConditionState(knex: any, tenantId: string,
     const db = tenantDb(trx, tenantId);
     const integration = await db
       .table('rmm_integrations')
-      .where({ integration_id: integrationId })
+      .where({ integration_id: integrationId, provider: 'unifi' })
       .forUpdate()
       .first('settings');
     if (!integration) return;
@@ -118,7 +124,7 @@ export async function initializeUniFiConditionState(knex: any, tenantId: string,
           integration_id: integrationId,
           scope_key: String(realmByDevice.get(deviceId) || `legacy-unknown:${deviceId}`),
           subject_key: deviceId,
-          condition_key: 'device_offline',
+          condition_key: UNIFI_CONNECTIVITY_CONDITION_KEY,
           state: 'pending',
           last_observation_at: firstSeen,
           last_observation_kind: 'failing',
@@ -141,7 +147,7 @@ export async function initializeUniFiConditionState(knex: any, tenantId: string,
           integration_id: integrationId,
           scope_key: scopeOf(deviceId, row.metadata),
           subject_key: deviceId,
-          condition_key: 'device_offline',
+          condition_key: UNIFI_CONNECTIVITY_CONDITION_KEY,
           state: 'firing',
           last_observation_at: toIso(row.triggered_at) ?? new Date().toISOString(),
           last_observation_kind: 'failing',
@@ -278,17 +284,19 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
   }): Promise<RmmActiveAlertSnapshot> => {
     await assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS);
     const knex = await deps.getKnex();
-    await initializeUniFiConditionState(knex, tenantId, integrationId);
     const db = tenantDb(knex, tenantId);
-    const integration = await db.table('rmm_integrations').where({ integration_id: integrationId }).first('settings');
-    const settings = parseSettings(integration?.settings);
+    const integration = await db.table('rmm_integrations')
+      .where({ integration_id: integrationId, provider: 'unifi' }).first('settings');
+    if (!integration) throw new Error('UniFi alert reconciliation does not match a configured integration');
+    const settings = parseSettings(integration.settings);
+    await initializeUniFiConditionState(knex, tenantId, integrationId);
     const mode: UniFiConnectionMode = settings.connectionMode === 'local' ? 'local' : 'site_manager';
     const managementObservedAt = deps.now().toISOString();
     const sites = await loadAlertSites(knex, tenantId, integrationId);
     const successfulScopes: string[] = [];
     const failedScopes: string[] = [];
     const scopeObservationTimes: Record<string, string> = {};
-    const observations: Parameters<typeof reconcileConditionObservations>[0]['observations'] = [];
+    const listings: { site: MappedSite; requestedAt: Date; devices: Awaited<ReturnType<UniFiClientSurface['listDevices']>> }[] = [];
     let client: Pick<UniFiClientSurface, 'listDevices'> | null = null;
     if (sites.length > 0) {
       try {
@@ -308,30 +316,57 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
       scopeObservationTimes[site.scopeKey] = requestedAt.toISOString();
       try {
         const devices = await client.listDevices(site);
+        listings.push({ site, requestedAt, devices });
         successfulScopes.push(site.scopeKey);
+      } catch {
+        // A failed site contributes no evidence. Other scopes remain processable.
+        failedScopes.push(site.scopeKey);
+      }
+    }
+
+    const integrationKey = { provider: 'unifi' as const, integrationId };
+    const lifecycle = await withRmmDeviceIntegrationLock(knex, tenantId, integrationKey, async (trx) => {
+      const scoped = tenantDb(trx, tenantId);
+      const observations: Parameters<typeof reconcileConditionObservations>[0]['observations'] = [];
+      for (const { site, requestedAt, devices } of listings) {
+        const seenIds = new Set<string>();
         for (const device of devices) {
           const kind = deriveDeviceKind(device);
           const deviceId = resolveExternalDeviceId(device);
           if (!kind || !deviceId) continue;
-          const state = classifyUniFiState(device.state);
-          const evidence = state === 'offline' ? 'failing' : state === 'online' ? 'healthy' : 'uncertain';
-          const observedAt = requestedAt.toISOString();
-          const failingSince = evidence === 'failing' ? toIso(device.stateChangedAt) : null;
+          seenIds.add(deviceId);
+          const { agentStatus, connectivityObservedAt, connectivityRequestedAt, lastSeenAt, stateChangedAt } =
+            observeUniFiDeviceState(device, requestedAt);
+          const persisted = await observeMappedRmmDevice(trx, tenantId, {
+            ...integrationKey,
+            externalScopeId: site.scopeKey,
+            externalDeviceId: deviceId,
+            agentStatus,
+            connectivityObservedAt,
+            connectivityRequestedAt,
+            connectivityConditionKey: UNIFI_CONNECTIVITY_CONDITION_KEY,
+            lastSeenAt,
+          });
+          // Keep the condition grace clock on poll time. A device reading that
+          // contradicts newer asset evidence is uncertain for the alert too.
+          const observationIsCurrent = connectivityObservedAt && !persisted.staleForCondition && !persisted.conflictsWithCurrentStatus;
+          const evidence = !observationIsCurrent ? 'uncertain' : agentStatus === 'offline' ? 'failing' : 'healthy';
+          const failingSince = evidence === 'failing' ? stateChangedAt : null;
           const label = device.name || device.model || deviceId;
           const alertClass = kind === 'gateway' ? mapDeviceKindToNetworkType(kind, device.model) : kind;
           observations.push({
             scopeKey: site.scopeKey,
             subjectKey: deviceId,
-            conditionKey: 'device_offline',
+            conditionKey: UNIFI_CONNECTIVITY_CONDITION_KEY,
             evidence,
-            observedAt,
+            observedAt: connectivityRequestedAt,
             failingSince,
             event: {
               tenantId,
               integrationId,
               provider: 'unifi',
               externalDeviceId: deviceId,
-              conditionIdentity: 'device_offline',
+              conditionIdentity: UNIFI_CONNECTIVITY_CONDITION_KEY,
               activityType: UNIFI_OFFLINE_ACTIVITY_TYPE,
               alertClass,
               sourceType: 'unifi_device_state',
@@ -348,45 +383,53 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
             },
           });
         }
-      } catch {
-        // A failed site contributes no evidence. Other scopes remain processable.
-        failedScopes.push(site.scopeKey);
+        await recordMissingRmmDevicePoll(trx, tenantId, { ...integrationKey, externalScopeId: site.scopeKey },
+          scopeObservationTimes[site.scopeKey], seenIds);
       }
-    }
+      for (const scopeKey of failedScopes) {
+        await recordMissingRmmDevicePoll(trx, tenantId, { ...integrationKey, externalScopeId: scopeKey },
+          scopeObservationTimes[scopeKey], new Set());
+      }
 
-    const stateScopes = await db
-      .table('rmm_condition_states')
-      .where({ integration_id: integrationId })
-      .distinct('scope_key');
-    const currentScopes = new Set(sites.map((site) => site.scopeKey));
-    const unmanagedScopes = stateScopes
-      .map((row: { scope_key: string }) => String(row.scope_key))
-      .filter((scope: string) => !currentScopes.has(scope) && !scope.startsWith('legacy-unknown:'));
-    const heldLegacyIds = await attachLegacyUnknownScopes(knex, tenantId, integrationId, observations);
-    const lifecycle = await reconcileConditionObservations({
-      knex,
-      tenantId,
-      integrationId,
-      observations,
-      successfulScopes,
-      failedScopes,
-      scopeObservationTimes,
-      unmanagedScopes,
-      unmanagedObservedAt: managementObservedAt,
-      graceMs: resolveOfflineGraceMinutes(settings) * 60_000,
-      maxEvidenceGapMs: Math.max(
-        5 * 60_000,
-        resolveOfflineGraceMinutes(settings) * 120_000,
-        resolveAlertPollingIntervalMinutes(settings) * 120_000,
-      ),
-      now: deps.now(),
+      const stateScopes = await scoped
+        .table('rmm_condition_states')
+        .where({ integration_id: integrationId })
+        .distinct('scope_key');
+      const currentScopes = new Set(sites.map((site) => site.scopeKey));
+      const unmanagedScopes = stateScopes
+        .map((row: { scope_key: string }) => String(row.scope_key))
+        .filter((scope: string) => !currentScopes.has(scope) && !scope.startsWith('legacy-unknown:'));
+      const heldLegacyIds = await attachLegacyUnknownScopes(trx, tenantId, integrationId, observations);
+      const transitions = await reconcileConditionObservations({
+        knex: trx,
+        tenantId,
+        integrationId,
+        observations,
+        successfulScopes,
+        failedScopes,
+        scopeObservationTimes,
+        unmanagedScopes,
+        unmanagedObservedAt: managementObservedAt,
+        graceMs: resolveOfflineGraceMinutes(settings) * 60_000,
+        maxEvidenceGapMs: Math.max(
+          5 * 60_000,
+          resolveOfflineGraceMinutes(settings) * 120_000,
+          resolveAlertPollingIntervalMinutes(settings) * 120_000,
+        ),
+        now: deps.now(),
+      });
+      return { ...transitions, heldLegacyIds };
     });
     // Durable delivery occurs after the condition transaction commits.
     // runRmmAlertReconciliation also feeds these explicit events to the same pipeline;
     // its retry-safe event identity remains the delivery boundary.
     return {
-      events: lifecycle.events,
-      heldExternalAlertIds: [...lifecycle.heldExternalAlertIds, ...heldLegacyIds],
+      // Supply scope for new and previously queued transitions alike.
+      events: lifecycle.events.map((event) => ({
+        ...event,
+        assetMappingRealmId: event.externalOrganizationId ?? undefined,
+      })),
+      heldExternalAlertIds: [...lifecycle.heldExternalAlertIds, ...lifecycle.heldLegacyIds],
     };
   };
 

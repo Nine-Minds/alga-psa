@@ -1641,8 +1641,8 @@ export class ClientService extends BaseService<IClient> {
 
   /**
    * Scope, existence and permission checks, one transaction, and the shared rules' refusals as API
-   * errors. A body that carries a billing setting needs `billing:update` on top of the client
-   * permission the controller checks: `update()` refuses the same fields on the client itself.
+   * errors. Profiles are billing settings: every write needs `billing:update` on top of the client
+   * permission the controller checks.
    */
   private async withBillingProfileWrite<T>(
     clientId: string,
@@ -1658,8 +1658,8 @@ export class ClientService extends BaseService<IClient> {
           .where({ client_id: clientId })
           .first('client_id');
         if (!client) throw new NotFoundError('Client not found');
-        if (Object.keys(settings).length > 0 && !(await this.clientBillingWritable(context, trx))) {
-          throw new ForbiddenError('Permission denied: Cannot change billing profile settings without billing:update');
+        if (!(await this.clientBillingWritable(context, trx))) {
+          throw new ForbiddenError('Permission denied: Cannot manage billing profiles without billing:update');
         }
         return write(trx, settings);
       });

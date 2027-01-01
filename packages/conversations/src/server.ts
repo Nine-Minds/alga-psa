@@ -27,7 +27,7 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export {
-  assertMentionsReadable, bindInboundConversationPublisher, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
+  assertMentionsReadable, bindInboundConversationFileWriter, bindInboundConversationPublisher, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
   publishConversationMessage,
 } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
@@ -53,3 +53,4 @@ export async function prepareConversationShare(...args: Parameters<typeof import
 }
 export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
 export { listConversationShareFiles, readReadableTicketDocuments } from './shareFiles';
+export { missingInboundFileNames } from './files/inboundMessageFile';

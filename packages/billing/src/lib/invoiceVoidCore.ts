@@ -217,8 +217,8 @@ export interface VoidInvoiceLocallyParams {
 }
 
 /**
- * Void body. The caller holds the invoice row lock and has already refused
- * drafts and cancelled invoices. Statement order matters for the lock-order
+ * Void body. The caller holds the invoice row lock and has checked lifecycle
+ * and export eligibility. Statement order matters for the lock-order
  * contract with credit application (invoice row first, credit rows after).
  */
 export async function voidInvoiceLocally(
