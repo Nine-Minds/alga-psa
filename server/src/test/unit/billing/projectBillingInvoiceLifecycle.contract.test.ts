@@ -22,9 +22,9 @@ const invoiceModification = readFileSync(
   ),
   "utf8",
 );
-const creditActions = readFileSync(
+const creditApplicationService = readFileSync(
   new URL(
-    "../../../../../packages/billing/src/actions/creditActions.ts",
+    "../../../../../packages/billing/src/services/creditApplicationService.ts",
     import.meta.url,
   ),
   "utf8",
@@ -139,17 +139,17 @@ describe("project invoice lifecycle contracts", () => {
     );
     expect(finalize).toContain("issueProjectDepositCreditsForInvoice(");
 
-    expect(creditActions).toContain("const projectDepositKind = 'project_deposit';");
-    expect(creditActions).toContain(
+    expect(creditApplicationService).toContain("const projectDepositKind = 'project_deposit';");
+    expect(creditApplicationService).toContain(
       "parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null",
     );
-    expect(creditActions).toContain(
+    expect(creditApplicationService).toContain(
       "getDepositProjectId(transaction.metadata)",
     );
-    expect(creditActions).toContain(
+    expect(creditApplicationService).toContain(
       ".filter(({ projectId }) => !projectId || projectId === invoiceProjectId)",
     );
-    expect(creditActions).toContain(
+    expect(creditApplicationService).toContain(
       "left.projectId === invoiceProjectId ? 0 : 1",
     );
   });
