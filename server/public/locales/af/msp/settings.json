@@ -1768,9 +1768,7 @@
         "saveDomain": "Stoor domein",
         "updateDomain": "Werk domein by",
         "submitting": "Dien tans in…",
-        "cancelEdit": "Kanselleer wysiging",
-        "confirmUris": "Ek het dit geregistreer — bevestig",
-        "confirmingUris": "Bevestig tans…"
+        "cancelEdit": "Kanselleer wysiging"
       },
       "form": {
         "label": "Pasgemaakte domein",
@@ -1808,8 +1806,7 @@
         "deploying": "Ontplooi tans",
         "active": "Aktief",
         "disabled": "Gedeaktiveer",
-        "unknown": "Onbekend",
-        "pending_redirect_uri": "Wag op herleidings-URI’s"
+        "unknown": "Onbekend"
       },
       "messages": {
         "requestSubmitted": "Versoek vir pasgemaakte domein ingedien.",
@@ -1821,9 +1818,7 @@
         "registerFailed": "Pasgemaakte domein kon nie geregistreer word nie.",
         "refreshFailed": "Domeinstatus kon nie verfris word nie.",
         "retryFailed": "Die nuwe poging het misluk.",
-        "disableFailed": "Pasgemaakte domein kon nie gedeaktiveer word nie.",
-        "confirmUrisFailed": "Herleidings-URI’s kon nie bevestig word nie.",
-        "urisConfirmed": "Herleidings-URI’s bevestig."
+        "disableFailed": "Pasgemaakte domein kon nie gedeaktiveer word nie."
       },
       "hostedTlsNote": "Ons sal outomaties TLS-sertifikate voorsien sodra DNS geverifieer is.",
       "surface": {
@@ -1837,15 +1832,9 @@
         },
         "descriptions": {
           "client_portal": "Die domein maak u kliënteportaal oop. Dit is die verstek.",
-          "msp": "Die domein maak die MSP-toepassing vir tegnici oop. Registreer eers die herleidings-URI’s vir enkelaanmelding.",
+          "msp": "Die domein maak die MSP-toepassing vir tegnici oop.",
           "both": "Een domein bedien albei toepassings. Paaie onder /msp maak die MSP-toepassing oop en paaie onder /client-portal maak die kliënteportaal oop."
         }
-      },
-      "redirectUris": {
-        "title": "SSO-herleidings-URI’s moet geregistreer word",
-        "description": "Hierdie domein bedien die MSP-toepassing. Enkelaanmelding sal dus eers werk wanneer die herleidings-URI’s hier onder by u SSO-verskaffer geregistreer is. Die domein bly hangende totdat dit bevestig is.",
-        "listLabel": "Registreer hierdie herleidings-URI’s:",
-        "contactSupport": "Vra u administrateur of kontak ondersteuning om hierdie herleidings-URI’s te registreer en te bevestig."
       }
     },
     "yourCompanyName": "U maatskappy se naam",
@@ -6294,9 +6283,7 @@
       "retryOnlyAfterFailure": "U kan slegs ná ’n mislukte registrasie weer probeer.",
       "alreadyInUse": "Hierdie domein is reeds in gebruik. Kies ’n ander domein.",
       "usedByOtherSurface": "Een van u ander pasgemaakte domeine gebruik reeds hierdie domein. Kies “Albei” om die kliënteportaal en die MSP-toepassing vanaf een domein te bedien.",
-      "invalidSurface": "Kies wat die pasgemaakte domein bedien: die kliënteportaal, die MSP-toepassing of albei.",
-      "redirectUrisHosted": "Die platform se ondersteuningspan registreer herleidings-URI’s vir domeine wat op die platform gehuisves word.",
-      "nothingToConfirm": "Geen bevestiging van SSO-herleidings-URI’s is vir hierdie domein hangende nie."
+      "invalidSurface": "Kies wat die pasgemaakte domein bedien: die kliënteportaal, die MSP-toepassing of albei."
     }
   },
   "common": {

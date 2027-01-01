@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, 'nextAuthOptions.ts'), 'utf8');
+// The jwt claim list lives in the shared minting module that nextAuthOptions calls.
+const mintingSource = fs.readFileSync(path.join(here, 'sessionTokenMinting.ts'), 'utf8');
 
 describe('NextAuth client portal SSO contract', () => {
   it('T006: OAuth client sign-in can derive callback_url from state and compute vanity handoff redirect', () => {
@@ -34,7 +36,8 @@ describe('NextAuth client portal SSO contract', () => {
     expect(source).toContain("if (normalizedProvider === 'microsoft' && user.user_type === 'client')");
     expect(source).toContain('clientId: user.clientId,');
     expect(source).toContain('contactId: user.contactId,');
-    expect(source).toContain('token.clientId = extendedUser.clientId;');
-    expect(source).toContain('token.contactId = extendedUser.contactId;');
+    expect(source).toContain('await mintSessionToken({ token, user: extendedUser })');
+    expect(mintingSource).toContain('token.clientId = user.clientId;');
+    expect(mintingSource).toContain('token.contactId = user.contactId;');
   });
 });

@@ -4843,7 +4843,6 @@
     "ui-page-spacing": 2
   },
   "server/src/components/settings/general/ClientPortalDomainSettings.tsx": {
-    "ui-page-spacing": 3,
     "ui-settings-group": 1,
     "ui-settings-spacing": 8
   },
