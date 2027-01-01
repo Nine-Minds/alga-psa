@@ -271,6 +271,25 @@ describe('/client-portal/request-services catalog', () => {
       }
     );
 
+    it.each([
+      ['awaiting_payment', 'awaitingPayment', 'Waiting for payment'],
+      ['unpaid', 'unpaid', 'Not paid'],
+      // A status this page has never heard of is not a success either.
+      ['something_new', 'pending', null],
+    ])('says %s plainly and never as a success', async (status, key, listLabel) => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({
+        recentSubmissions: [{ ...summary, execution_status: status }],
+        successMessage: 'IT will reach out within one business day.',
+      });
+
+      render(await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: 'submission-guid-1' }) }));
+
+      expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+      expect(screen.queryByText('IT will reach out within one business day.')).not.toBeInTheDocument();
+      expect(screen.getByText(t(`submittedBanner.${key}Body`))).toBeInTheDocument();
+      if (listLabel) expect(screen.getAllByText(listLabel).length).toBeGreaterThan(0);
+    });
+
     it('confirms a submit from a form with no success message, and asks for nothing else', async () => {
       readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
 

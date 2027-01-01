@@ -101,7 +101,7 @@ export class UserInvitationService {
       const expiresAt = trx.raw('now() + make_interval(days => ?)', [validityDays]);
 
       // Reuse an existing active invitation for the same email to allow
-      // resending without erroring.
+      // resending without erroring. Lock the row because revocation does not take the seat lock.
       const grant = { granted_by: user.user_id, role_id: params.roleId };
       const existingInvitation = params.pendingInvitationId ? await tenantDb(trx, tenant).table('user_invitations')
         .where({ invitation_id: params.pendingInvitationId, email_normalized: normalizedEmail, used_at: null })
@@ -110,9 +110,7 @@ export class UserInvitationService {
         .select('*', trx.raw('expires_at::text as previous_expiry, metadata::text as previous_metadata, now()::text as retired_at'))
         .forUpdate().first() : undefined;
 
-      if (params.pendingInvitationId && !existingInvitation) {
-        return { success: false, error: 'This invitation changed. Please try again.' };
-      }
+      // If revocation won the row lock, issue a new reservation and leave the revoked row intact.
       if (existingInvitation) {
         if (existingInvitation.metadata?.co_managed_initial_admin || seatAssignmentOfInvitation(existingInvitation.metadata)) {
           return { success: false, error: 'This invitation must be managed through co-management.' };
@@ -122,7 +120,7 @@ export class UserInvitationService {
         // account created at acceptance, and restart the full validity window
         // the email promises.
         await tenantDb(trx, tenant).table('user_invitations')
-          .where({ invitation_id: existingInvitation.invitation_id })
+          .where({ invitation_id: existingInvitation.invitation_id, used_at: null })
           .update({
             email: normalizedEmail,
             email_normalized: normalizedEmail,
@@ -198,6 +196,24 @@ export class UserInvitationService {
       console.error('Error creating team invitation:', error);
       return { success: false, error: 'Failed to create invitation' };
     }
+  }
+
+  /**
+   * The unused, unexpired invitation for `token`, row-locked until `trx` ends.
+   * Acceptance creates the account from this row, never from an earlier read.
+   * `clock_timestamp()`, not `now()`: `now()` is fixed at transaction start, so
+   * an invitation that expired during a lock wait would still pass.
+   */
+  static async lockUsableInvitation(
+    trx: Knex.Transaction,
+    tenant: string,
+    token: string
+  ): Promise<(UserInvitation & { email_normalized: string }) | undefined> {
+    return await tenantDb(trx, tenant).table('user_invitations')
+      .where({ token, used_at: null })
+      .where('expires_at', '>', trx.raw('clock_timestamp()'))
+      .forUpdate()
+      .first('*') as (UserInvitation & { email_normalized: string }) | undefined;
   }
 
   /**
