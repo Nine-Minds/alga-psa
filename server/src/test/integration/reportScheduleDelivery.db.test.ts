@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import puppeteer from 'puppeteer';
 import { ISOLATED_RENDERER_BROWSER_ARGS } from '@alga-psa/core/rendering/isolatedRendering';
 import { createWorkspaceTestDbConnection } from '../../../../packages/db/test-utils/workspaceConnection';
@@ -81,6 +81,12 @@ vi.mock('@alga-psa/billing/services/browserPoolService', () => ({ browserPoolSer
 import { reportScheduleSendHandler } from '../../lib/jobs/handlers/reportScheduleSendHandler';
 import { insertScheduleRow } from '../../../../packages/reporting/src/lib/schedulable/store';
 
+// Test order is shuffled: each test starts with no sent mail and the stubbed access rule.
+beforeEach(() => {
+  state.send.mockClear();
+  state.realAccess = false;
+});
+
 it('emails seeded ledger amounts as CSV and a real PDF and persists its run outcome', async () => {
   const db = createWorkspaceTestDbConnection();
   const trx = await db.transaction();
@@ -119,7 +125,7 @@ it('emails seeded ledger amounts as CSV and a real PDF and persists its run outc
 it('sends a profitability file only to recipients allowed to see what is in it', async () => {
   const db = createWorkspaceTestDbConnection();
   const trx = await db.transaction();
-  state.tenant = randomUUID(); state.db = trx; state.realAccess = true; state.send.mockClear();
+  state.tenant = randomUUID(); state.db = trx; state.realAccess = true;
   try {
     await seedDeferredRevenueFixtures(trx, state.tenant);
     const addUser = async (email: string) => {
@@ -153,7 +159,6 @@ it('sends a profitability file only to recipients allowed to see what is in it',
     expect(JSON.stringify(state.send.mock.calls[0][0])).toContain('open@example.test');
     expect(JSON.stringify(state.send.mock.calls[0][0])).not.toContain('restricted@example.test');
   } finally {
-    state.realAccess = false;
     await trx.rollback();
     await db.destroy();
   }
