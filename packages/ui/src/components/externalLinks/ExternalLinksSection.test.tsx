@@ -119,6 +119,46 @@ describe('ExternalLinksSection', () => {
     expect(await screen.findByText('No external links')).toBeInTheDocument();
   });
 
+  it('names what is missing under its field, and asks for an address only once the record is named', async () => {
+    source.listSystems.mockResolvedValueOnce(toExternalSystemOptions([
+      { tenant: 't', key: 'custom:acme', label: 'Acme', url_template: null } as never,
+    ]));
+    const user = show('project_task');
+    const errors = () => Array.from(document.querySelectorAll('[data-field-error]')).map((error) => error.textContent);
+    await user.click(element('links-add-button'));
+    expect(errors()).toEqual([]);
+    expect(element('links-dialog-save')).toHaveTextContent('Add link');
+    await user.click(element('links-dialog-save'));
+    expect(errors()).toEqual(['Choose an external system.', 'External ID is required']);
+
+    await choose(user, 'links-system', 'Acme');
+    await user.type(element('links-external-id'), '7');
+    await user.click(element('links-dialog-save'));
+    expect(errors()).toEqual(['A URL is required for systems without a URL template.']);
+    expect(source.add).not.toHaveBeenCalled();
+
+    await user.type(element('links-url'), 'https://acme.example/7');
+    await user.click(element('links-dialog-save'));
+    await waitFor(() => expect(source.add).toHaveBeenCalledWith(expect.objectContaining({ external_id: '7', url: 'https://acme.example/7' })));
+  });
+
+  it('keeps the dialog and its values when the save is refused, and says why', async () => {
+    source.list.mockResolvedValue([link()]);
+    source.update.mockResolvedValueOnce({ actionError: 'That external record is already linked' });
+    const user = show('project_task');
+    await user.click(await found('links-actions-l1'));
+    await user.click(await found('links-edit-l1'));
+    await user.type(await found('links-title'), '!');
+    await user.click(element('links-dialog-save'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That external record is already linked');
+    expect(element('links-title')).toHaveValue('Paint the roses!');
+    expect(source.list).toHaveBeenCalledTimes(1);
+
+    await user.click(element('links-dialog-save'));
+    await waitFor(() => expect(element('links-form')).toBeNull());
+    expect(source.update).toHaveBeenCalledTimes(2);
+  });
+
   it('only shows the links when disabled', async () => {
     source.list.mockResolvedValue([link()]);
     show('project_task', { disabled: true });

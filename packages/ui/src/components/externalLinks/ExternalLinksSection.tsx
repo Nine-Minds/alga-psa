@@ -9,6 +9,7 @@ import {
   type ExternalSystemActor,
   type ExternalSystemOption,
 } from '@alga-psa/types';
+import { Alert, AlertDescription } from '../Alert';
 import { Button } from '../Button';
 import { CreateButton } from '../CreateButton';
 import { Input } from '../Input';
@@ -18,6 +19,8 @@ import { ContentCard } from '../ContentCard';
 import CustomSelect from '../CustomSelect';
 import { Dialog, DialogContent } from '../Dialog';
 import { ConfirmationDialog } from '../ConfirmationDialog';
+import { Form } from '../Form';
+import { FormActions } from '../FormActions';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -237,6 +240,20 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
     [ownLinks, editingLink?.link_id],
   );
 
+  const identityMissing = !editingLink && !form.externalId.trim();
+  const fieldErrors = {
+    system: !editingLink && !form.system
+      ? t('externalLinks.errors.systemRequired', 'Choose an external system.')
+      : null,
+    externalId: identityMissing
+      ? t('externalLinks.errors.externalIdRequired', 'External ID is required')
+      : null,
+    // Match the server destination contract, including retained text identities.
+    url: !identityMissing && selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())
+      ? t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.')
+      : null,
+  };
+
   const openAdd = useCallback(() => {
     setEditingLink(null);
     setForm({ ...EMPTY_FORM });
@@ -268,26 +285,6 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
 
   const handleSave = useCallback(async () => {
     setDialogError(null);
-    if (!editingLink) {
-      if (!form.system) {
-        setDialogError(t('externalLinks.errors.systemRequired', 'Choose an external system.'));
-        return;
-      }
-      if (!form.externalId.trim()) {
-        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
-        return;
-      }
-    }
-    // Match the server destination contract, including retained text identities.
-    if (selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())) {
-      setDialogError(
-        t(
-          'externalLinks.errors.urlRequired',
-          'A URL is required for systems without a URL template.',
-        ),
-      );
-      return;
-    }
     setSaving(true);
     try {
       const patch = {
@@ -317,7 +314,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
     } finally {
       setSaving(false);
     }
-  }, [allowPortalVisibility, dataSource, editingLink, form, previewHref, reloadLinks, selectedSystem, t]);
+  }, [allowPortalVisibility, dataSource, editingLink, form, reloadLinks]);
 
   const handleRemove = useCallback(async () => {
     if (!pendingRemove) return;
@@ -354,28 +351,14 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
   );
 
   const dialogFooter = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id={`${id}-dialog-cancel`}
-        type="button"
-        variant="ghost"
-        onClick={() => setIsDialogOpen(false)}
-        disabled={saving}
-      >
-        {t('externalLinks.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id={`${id}-dialog-save`}
-        type="button"
-        onClick={() => void handleSave()}
-        disabled={saving}
-      >
-        {saving ? <Loader2 className="mr-toolbar h-4 w-4 animate-spin" /> : null}
-        {editingLink
-          ? t('common:actions.saveChanges')
-          : t('externalLinks.actions.add', 'Add link')}
-      </Button>
-    </div>
+    <FormActions
+      id={`${id}-dialog`}
+      form={`${id}-form`}
+      mode={editingLink ? 'edit' : 'create'}
+      saveLabel={editingLink ? undefined : t('externalLinks.actions.add', 'Add link')}
+      isSaving={saving}
+      onCancel={() => setIsDialogOpen(false)}
+    />
   );
 
   return (
@@ -398,9 +381,9 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
     >
       <div className="space-y-2">
         {error ? (
-          <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400">
-            {error}
-          </p>
+          <Alert id={`${id}-error`} variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
 
         {isLoading ? (
@@ -535,22 +518,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
         footer={dialogFooter}
       >
         <DialogContent>
-          <form
-            id={`${id}-form`}
-            className="space-y-field"
-            onSubmit={(event) => {
-              event.preventDefault();
-              // React bubbles this out of the dialog, and the section may sit inside another form.
-              event.stopPropagation();
-              void handleSave();
-            }}
-          >
-            {dialogError ? (
-              <p id={`${id}-dialog-error`} className="text-sm text-red-600 dark:text-red-400">
-                {dialogError}
-              </p>
-            ) : null}
-
+          <Form id={`${id}-form`} onSubmit={() => void handleSave()} error={dialogError}>
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('externalLinks.dialog.intro', 'Adding a link does not sync data between systems.')}
             </p>
@@ -562,6 +530,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
               entityType={entityType}
               value={form}
               onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+              errors={fieldErrors}
               lockIdentity={editingLink !== null}
             />
 
@@ -638,7 +607,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
                 </div>
               </div>
             </details>
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
 

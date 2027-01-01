@@ -8,6 +8,7 @@ import {
   type ExternalEntityLinkEntityType,
   type ExternalSystemOption,
 } from '@alga-psa/types';
+import { FormField } from '../FormField';
 import { Input } from '../Input';
 import { Label } from '../Label';
 import CustomSelect from '../CustomSelect';
@@ -62,6 +63,8 @@ interface ExternalLinkFieldsProps {
   entityType?: ExternalEntityLinkEntityType;
   value: ExternalLinkFieldsValue;
   onChange: (patch: Partial<ExternalLinkFieldsValue>) => void;
+  /** What is wrong with a value now. The surrounding `Form` decides when it shows. */
+  errors?: Partial<Record<'system' | 'externalId' | 'url', string | null>>;
   /** System, external id and realm are immutable once a link exists. */
   lockIdentity?: boolean;
   /** Show the optional title input (the ticket dialog and the template editor both do). */
@@ -76,6 +79,7 @@ export function ExternalLinkFields({
   entityType,
   value,
   onChange,
+  errors,
   lockIdentity = false,
   showTitle = true,
   disabled = false,
@@ -151,8 +155,7 @@ export function ExternalLinkFields({
 
   return (
     <>
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-system`}>{t('externalLinks.fields.system', 'System')}</Label>
+      <FormField label={t('externalLinks.fields.system', 'System')} error={errors?.system}>
         <CustomSelect
           id={`${id}-system`}
           options={systemOptions}
@@ -166,10 +169,9 @@ export function ExternalLinkFields({
           disabled={disabled || lockIdentity || systemsLoading}
           required
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-external-id`}>{t('externalLinks.fields.externalId', 'External ID')}</Label>
+      <FormField label={t('externalLinks.fields.externalId', 'External ID')} error={errors?.externalId}>
         <Input
           id={`${id}-external-id`}
           value={value.externalId}
@@ -177,7 +179,7 @@ export function ExternalLinkFields({
           disabled={disabled || lockIdentity}
           placeholder={t('externalLinks.fields.externalIdPlaceholder', 'e.g. 42 or 1234567890')}
         />
-      </div>
+      </FormField>
 
       {realmField ? (
         <div className="space-y-label">
@@ -194,31 +196,32 @@ export function ExternalLinkFields({
         </div>
       ) : null}
 
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-url`}>{t('externalLinks.fields.url', 'URL')}</Label>
-        <Input
-          id={`${id}-url`}
-          type="url"
-          value={value.url}
-          onChange={(event) => changeIdentity({ url: event.target.value })}
-          disabled={disabled}
-          placeholder={
-            (urlTemplate || selectedSystem?.allowTextIdentity)
-              ? t('externalLinks.fields.urlOptional', 'Optional override')
-              : t('externalLinks.fields.urlRequired', 'https://...')
-          }
-        />
-        {previewHref ? (
-          <p className="break-all text-xs text-[rgb(var(--color-text-500))]">
-            {t('externalLinks.fields.urlPreview', 'Opens:')}{' '}
-            <span className="text-[rgb(var(--color-text-600))]">{previewHref}</span>
-          </p>
-        ) : urlTemplate ? (
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('externalLinks.fields.urlPreviewIncomplete', 'Fill in the fields above to preview the link.')}
-          </p>
-        ) : null}
-      </div>
+      <FormField label={t('externalLinks.fields.url', 'URL')} error={errors?.url}>
+        <div className="space-y-label">
+          <Input
+            id={`${id}-url`}
+            type="url"
+            value={value.url}
+            onChange={(event) => changeIdentity({ url: event.target.value })}
+            disabled={disabled}
+            placeholder={
+              (urlTemplate || selectedSystem?.allowTextIdentity)
+                ? t('externalLinks.fields.urlOptional', 'Optional override')
+                : t('externalLinks.fields.urlRequired', 'https://...')
+            }
+          />
+          {previewHref ? (
+            <p className="break-all text-xs text-[rgb(var(--color-text-500))]">
+              {t('externalLinks.fields.urlPreview', 'Opens:')}{' '}
+              <span className="text-[rgb(var(--color-text-600))]">{previewHref}</span>
+            </p>
+          ) : urlTemplate ? (
+            <p className="text-xs text-[rgb(var(--color-text-500))]">
+              {t('externalLinks.fields.urlPreviewIncomplete', 'Fill in the fields above to preview the link.')}
+            </p>
+          ) : null}
+        </div>
+      </FormField>
 
       {showTitle ? (
         <div className="space-y-label">
