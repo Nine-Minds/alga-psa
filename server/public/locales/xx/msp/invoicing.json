@@ -954,7 +954,7 @@
         "invoice_unfinalized": "⟦Ŭƞƒīƞȧŀīẑḗḓ⟧",
         "invoice_deleted": "⟦Ḓḗŀḗŧḗḓ⟧",
         "invoice_tax_refreshed_external": "⟦Ŧȧẋ ŭƥḓȧŧḗḓ⟧",
-        "invoice_auto_finalize_refused": "⟦Ƞǿŧ ƒīƞȧŀīzḗḓ ȧŭŧǿḿȧŧīƈȧŀŀẏ⟧"
+        "invoice_auto_finalize_refused": "⟦Ƞȯŧ ƒīƞȧŀīẑḗḓ ȧŭŧȯḿȧŧīƈȧŀŀẏ⟧"
       },
       "change": "⟦{{from}} → {{to}}⟧",
       "none": "⟦ƞȯƞḗ⟧",
