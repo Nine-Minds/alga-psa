@@ -129,7 +129,7 @@ describe('T010 client tax controls', () => {
       onAssignDefault: vi.fn(), onChangeDefault: vi.fn(), onTaxRateCreated: vi.fn(),
     };
     const view = render(<ClientTaxRates {...props} />);
-    const create = await screen.findByRole('button', { name: 'Create new tax rate' });
+    const create = await screen.findByRole('button', { name: 'New tax rate' });
     expect(create).toBeDisabled();
     state.canCreateTaxRate = true;
     state.createRate.mockResolvedValue({ permissionError: 'Tax creation permission was revoked.' });
@@ -162,7 +162,7 @@ describe('T010 client tax controls', () => {
     render(<ClientTaxRates {...props} />);
 
     expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Create new tax rate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New tax rate' }));
     await waitFor(() => expect(screen.getByLabelText('Tax region *')).toHaveTextContent('Test'));
     fireEvent.change(screen.getByLabelText('Tax region *'), { target: { value: 'TEST' } });
     fireEvent.change(screen.getByLabelText('Percentage (%) *'), { target: { value: '7' } });
@@ -183,7 +183,7 @@ describe('T010 client tax controls', () => {
     state.canUpdateClient = true;
     const props = { ...defaultRateProps(), clientTaxRate: null };
     render(<ClientTaxRates {...props} />);
-    expect(await screen.findByRole('button', { name: 'Create new tax rate' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'New tax rate' })).toBeDisabled();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: existingRate.tax_rate_id } });
     fireEvent.click(screen.getByRole('button', { name: 'Assign default rate' }));
     await waitFor(() => expect(props.onAssignDefault).toHaveBeenCalledExactlyOnceWith(existingRate.tax_rate_id));
