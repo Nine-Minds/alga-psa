@@ -24,7 +24,7 @@ import { mainStreamCommentCondition as stubCommentCondition } from '../../../../
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOTS = ['packages', 'shared', 'server', 'ee', 'services'];
 /** Skipped wherever they are: installed, built or test-only by convention. */
-const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*)$/;
+const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*|\.ee-combined-migrations-.*)$/;
 /**
  * Skipped by path only. A name such as `migrations` or `test` also names production code (the
  * migration jobs, the `/test` API routes), so nothing is skipped by those names.
@@ -170,10 +170,80 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
 }
 
 /**
- * Readers that show named conversations on purpose, having applied the conversation's own access
- * rule.
+ * Readers that intentionally include named conversations and enforce conversation-specific
+ * boundaries before exposing content.
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
+  {
+    file: 'packages/tickets/src/lib/conversations/ticketConversationActivity.ts',
+    scope: 'readTicketConversationActivity',
+    reads: 3,
+    guards: 2,
+    reason: 'Resolves ticket access before reading. Tenant and ticket joins pin the thread and root; named rows require an authorized conversation audience and matching thread audience, and every message uses the shared comment visibility predicate.',
+  },
+  {
+    file: 'packages/conversations/src/shareMessageAccess.ts',
+    scope: 'readShareMessage',
+    reads: 3,
+    guards: 0,
+    reason: 'Pins a published message to its ticket and thread and enforces present ticket, thread audience and named conversation access.',
+  },
+  {
+    file: 'packages/conversations/src/attention.ts',
+    scope: 'recordConversationMessageAttention',
+    reads: 2,
+    guards: 0,
+    reason: 'Writer side: checks that a message just written is published and in the named conversation. Returns no content.',
+  },
+  {
+    file: 'server/src/lib/notifications/conversationNotificationDelivery.ts',
+    scope: 'loadPublishedMessage',
+    reads: 2,
+    guards: 0,
+    reason: 'Loads only committed named attention candidates. The dispatcher checks canonical conversation access before each channel.',
+  },
+  {
+    file: 'packages/conversations/src/viewerAttention.ts',
+    scope: 'unreadCounts',
+    reads: 1,
+    guards: 0,
+    reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'readConversationAiSources',
+    reads: 3,
+    guards: 0,
+    reason: 'Reads published ticket-local candidates and admits text through asker and destination audience checks.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'loadConversationAiContext',
+    reads: 2,
+    guards: 0,
+    reason: 'Enumerates published membership by tenant, ticket, and selected conversation. Whole-conversation synthesis requires every member to pass source admission.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'lockWholeConversationSnapshot',
+    reads: 2,
+    guards: 0,
+    reason: 'Locks only thread and comment IDs scoped to the tenant, ticket, and selected source during completion revalidation. The locks fence membership changes without exposing message content.',
+  },
+  {
+    file: 'packages/conversations/src/drafts.ts',
+    scope: 'consumePreparedConversationDraft',
+    reads: 2,
+    guards: 1,
+    reason: 'One tenant-qualified comment and thread join, guarded by the main-stream predicate on the thread.',
+  },
+  {
+    file: 'packages/tickets/src/lib/conversations/namedCommentMutationTarget.ts',
+    scope: 'resolveNamedCommentMutationTarget',
+    reads: 2,
+    guards: 0,
+    reason: 'Resolves the stored thread and returns a named mutation target only after the engine authorizes conversation read access.',
+  },
   {
     file: 'packages/conversations/src/messages.ts',
     scope: 'resolveReplyThread',
@@ -182,8 +252,8 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Validates a published parent against the authorized named conversation, ticket and thread audience.',
   },
   {
-    file: 'packages/tickets/src/actions/ticketConversationActions.ts',
-    scope: 'getTicketConversation',
+    file: 'packages/tickets/src/lib/conversations/ticketConversations.ts',
+    scope: 'readTicketConversation',
     reads: 3,
     guards: 0,
     reason: 'Loads messages and their parents only after conversation access is resolved, under the authorized ticket and thread.',
@@ -294,22 +364,18 @@ const EXEMPT_READERS: Allowance[] = [
     HIDES_ONLY),
   allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'addClientTicketComment', 4, 0,
     `${WRITE_PATH} Here the reply-parent read takes conversation_id to refuse a named thread.`),
-  allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'deleteClientTicketComment', 1, 0,
-    WRITE_PATH),
-  allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'updateClientTicketComment', 1, 0,
-    WRITE_PATH),
   allow('packages/co-managed/src/conversationDrafts.ts', 'destination', 4, 0,
     WRITE_PATH),
   allow('packages/co-managed/src/conversationDrafts.ts', 'rejectExistingMessage', 1, 0,
     WRITE_PATH),
   allow('packages/co-managed/src/sharedTicketCommentWriter.ts', 'createSharedTicketComment', 1, 0,
     WRITE_PATH),
-  allow('packages/co-managed/src/threadDisclosure.ts', 'lockedThread', 2, 0,
-    WRITE_PATH),
+  allow('packages/co-managed/src/threadDisclosure.ts', 'lockedThread', 2, 1,
+    'Loads comments under the locked main-stream thread.'),
   allow('packages/co-managed/src/ticketCommentCreation.ts', 'createCoManagedTicketComment', 4, 0,
     WRITE_PATH),
-  allow('packages/co-managed/src/ticketCommentMutation.ts', 'mutateCoManagedTicketComment', 4, 0,
-    WRITE_PATH),
+  allow('packages/co-managed/src/ticketCommentMutation.ts', 'mutateCoManagedTicketComment', 4, 1,
+    'Locks and authorizes the mutation on a main-stream thread before resolving the target comment.'),
   allow('packages/co-managed/src/ticketSla.ts', 'recordCoManagedTicketFirstResponse', 3, 0,
     WRITE_PATH),
   allow('packages/tickets/src/actions/comment-actions/commentActions.ts', 'assertCanCreateComment', 2, 0,
@@ -322,20 +388,16 @@ const EXEMPT_READERS: Allowance[] = [
     WRITE_PATH),
   allow('packages/tickets/src/models/comment.ts', 'insertRecord', 2, 0,
     WRITE_PATH),
-  allow('packages/tickets/src/models/comment.ts', 'update', 1, 0,
-    WRITE_PATH),
   allow('server/src/lib/api/services/TicketService.ts', 'addComment', 2, 0,
     WRITE_PATH),
   allow('server/src/lib/api/services/TicketService.ts', 'cancelScheduledComment', 1, 0,
     WRITE_PATH),
   allow('server/src/lib/api/services/TicketService.ts', 'update', 1, 0,
     'Write validation: entered_at may not be after the earliest comment. Returns no comment.'),
-  allow('server/src/lib/api/services/TicketService.ts', 'updateComment', 1, 0,
-    WRITE_PATH),
   allow('server/src/lib/co-managed/mutateTicketComment.ts', 'mutateSharedTicketComment', 4, 0,
     WRITE_PATH),
-  allow('shared/lib/commentAudience.ts', 'changeThreadAudience', 2, 0,
-    WRITE_PATH),
+  allow('shared/lib/commentAudience.ts', 'changeThreadAudience', 2, 1,
+    'Locks a main-stream thread before updating its comments.'),
   allow('shared/lib/commentAudience.ts', 'lockLabelledThreadAudience', 1, 0,
     WRITE_PATH),
   allow('shared/lib/ticketCommentAttachments.ts', 'persistCommentPublication', 1, 0,

@@ -89,6 +89,21 @@ describe('MicrosoftGraphAdapter.sendMail', () => {
     expect(sends).toEqual(['Bearer access-token', 'Bearer refreshed-token']);
   });
 
+  it('leaves a single-attempt MIME POST rejected without redirection or bearer replay', async () => {
+    const adapter = makeAdapter();
+    const post = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      expect(config.maxRedirects).toBe(0);
+      throw unauthorized(config);
+    });
+    (adapter as any).httpClient.defaults.adapter = post;
+    const refresh = vi.spyOn(adapter as any, 'refreshAccessToken').mockResolvedValue(undefined);
+
+    await expect(adapter.sendMail({ kind: 'mime', content: 'test' }, { singleAttempt: true }))
+      .rejects.toMatchObject({ status: 401 });
+    expect(post).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('surfaces a 401 that survives the refreshed replay without refreshing again', async () => {
     const adapter = makeAdapter();
     let sends = 0;

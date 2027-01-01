@@ -108,7 +108,7 @@ const RichTextEditorSkeleton = ({
       
       {/* Footer/Status Bar */}
       <div className="border-t bg-[rgb(var(--color-border-50))] px-4 py-2 flex items-center justify-between text-xs text-gray-500 dark:text-[rgb(var(--color-text-600))]">
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-toolbar">
           <div className="h-3 skeleton-fill rounded w-16"></div>
           <div className="h-3 skeleton-fill rounded w-12"></div>
         </div>

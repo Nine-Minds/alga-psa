@@ -44,13 +44,10 @@
     "all": "Alle lewensiklusfases"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtreer volgens lewensiklus",
-    "lifecycleFilterLabel": "Lewensiklusfilter",
     "title": "Kliëntebladsy",
     "description": "Hoofbladsy vir kliëntebestuur met ’n soekfunksie, filters en ’n rooster- of lysaansig van kliënte",
     "searchPlaceholder": "Deursoek kliënte, notas, dokumente en interaksies",
-    "createClient": "Skep kliënt",
-    "createClientShort": "+ Skep kliënt",
+    "newClient": "Nuwe kliënt",
     "allClients": "Alle kliënte",
     "activeClients": "Aktiewe kliënte",
     "inactiveClients": "Onaktiewe kliënte",
@@ -59,8 +56,6 @@
     "individuals": "Individue",
     "filterByStatus": "Filtreer volgens status",
     "filterByType": "Filtreer volgens tipe",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kliënttipefilter",
     "cardsView": "Kaarte",
     "tableView": "Tabel",
     "loadingClients": "Laai tans kliënte...",
@@ -70,7 +65,6 @@
     "deleteSelectedClients": "Skrap geselekteerde kliënte",
     "markAsInactive": "Merk as onaktief",
     "markShort": "Merk",
-    "reset": "Stel terug",
     "deleteResults": "Resultate van skrapping",
     "associatedRecords": "Gekoppelde rekords",
     "deleteBlockedSingle": "Die volgende gekoppelde rekords verhinder dat hierdie kliënt geskrap word:",
@@ -273,6 +267,10 @@
       "memberAdded": "Die kontakpersoon is by die groep gevoeg.",
       "memberRemoved": "Die kontakpersoon is uit die groep verwyder.",
       "memberFailed": "Die groep se lede kon nie verander word nie.",
+      "defaultLabel": "Verstekgroep vir nuwe ondersteuningskaartjies: {{name}}",
+      "defaultTooltip": "Verstekgroep vir nuwe ondersteuningskaartjies: nuwe ondersteuningskaartjies van hierdie kliënt word met hierdie groep gedeel. Die groep se lede ontvang die e-posse oor die kaartjies en kan die kaartjies op die portaal oopmaak.",
+      "defaultSaved": "Verstekkontakgroep bygewerk",
+      "defaultFailed": "Die verstekkontakgroep kon nie gestoor word nie.",
       "deleteTitle": "Skrap “{{name}}”?",
       "deleteUnused": "Hierdie groep word nêrens gebruik nie.",
       "deleteMembers_one": "{{count}} kontakpersoon word uit die groep verwyder:",
@@ -287,12 +285,14 @@
       "deleteTickets_few": "Die groep word uit {{count}} kaartjies verwyder.",
       "deleteTickets_many": "Die groep word uit {{count}} kaartjies verwyder.",
       "deleteTickets_other": "Die groep word uit {{count}} kaartjies verwyder.",
+      "deleteDefault": "Dit is die kliënt se verstekgroep. Nuwe ondersteuningskaartjies word daarna nie meer outomaties met ’n groep gedeel nie.",
       "deletePortalNote": "Lede wat deur geen ander groep beperk word nie, sien al hierdie kliënt se ondersteuningskaartjies, toestelle en projekte op die kliënteportaal.",
       "deleteSharedRequestsNote": "Lede sien nie meer mekaar se diensversoeke nie, tensy ’n ander groep dit deel.",
       "deleteAllRequestsNote": "Lede sien dan slegs hul eie diensversoeke en dié van hul ondergeskiktes, tensy ’n ander groep meer deel.",
       "deleteForms": "Die groep word uit hierdie diensversoekvorms verwyder:",
       "deleteFormNobody": "{{name}} (word aan niemand meer aangebied nie)",
       "create": "Skep groep",
+      "add": "Voeg groep by",
       "edit": "Wysig",
       "delete": "Skrap",
       "save": "Stoor groep",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Diensversoeke: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Hele maatskappy",
       "serviceRequestSummaryContact": "Eie en span"
+    },
+    "defaultContactGroup": {
+      "label": "Verstekkontakgroep",
+      "help": "Nuwe ondersteuningskaartjies van hierdie kliënt word met hierdie groep gedeel. Die groep se lede ontvang die e-posse oor die kaartjies en kan die kaartjies op die portaal oopmaak.",
+      "none": "Geen",
+      "option_one": "{{name}} ({{count}} lid)",
+      "option_few": "{{name}} ({{count}} lede)",
+      "option_many": "{{name}} ({{count}} lede)",
+      "option_other": "{{name}} ({{count}} lede)",
+      "nobodyNotified": "Niemand sal in kennis gestel word nie",
+      "empty": "Hierdie kliënt het nog geen kontakgroepe nie.",
+      "openGroups": "Maak kontakgroepe oop"
     },
     "assets": "Bates",
     "documents": "Dokumente",
@@ -604,7 +616,7 @@
       "unset": "nie ingestel nie"
     },
     "service": {
-      "newTicket": "Nuwe ondersteuningskaartjie",
+      "newTicket": "Voeg ondersteuningskaartjie by",
       "none": "Geen oop ondersteuningskaartjies nie.",
       "oldest": "langste oop",
       "open": "oop ondersteuningskaartjies",
@@ -727,7 +739,6 @@
     "title": "Bestuur kliëntliggings",
     "listTitle": "Liggings",
     "addLocation": "Voeg ligging by",
-    "addNewLocation": "Voeg nuwe ligging by",
     "editLocation": "Wysig ligging",
     "deleteLocation": "Skrap ligging",
     "emptyTitle": "Nog geen liggings nie",
@@ -912,6 +923,12 @@
       "confirmHint": "Kies “Bevestig en stoor” om die wysigings toe te pas.",
       "perPeriodRates": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
       "perPeriodExample": "Vir ’n kontrakreël van {{amount}} word {{amount}} byvoorbeeld {{cycle}} gehef."
+    },
+    "profileCycles": {
+      "default": "Die verstekfaktureringsprofiel word volgens sy eie siklus gefaktureer ({{cycle}}). Hierdie skedule geld vir faktureringsprofiele sonder hul eie siklus.",
+      "separate": "Heffings op die faktuur van faktureringsprofiel “{{name}}” volg daardie profiel se siklus ({{cycle}}).",
+      "others": "Ander herhalende heffings word volgens hierdie skedule gefaktureer.",
+      "contractAnniversary": "Heffings wat die kontrak se begindatum volg, word op hul eie datums gefaktureer."
     }
   },
   "clientContractAssignment": {
@@ -942,7 +959,7 @@
     "addError": "Die kontrak kon nie by die kliënt gevoeg word nie.",
     "deactivateError": "Die kontrak kon nie gedeaktiveer word nie.",
     "updateError": "Die kontrak kon nie bygewerk word nie.",
-    "createContract": "Skep kontrak",
+    "createContract": "Voeg kontrak by",
     "quickAdd": "Voeg vinnig by",
     "billingProfile": "Faktureringsprofiel",
     "billingProfileUnassigned": "Nie toegewys nie",
@@ -971,10 +988,8 @@
     "endDateAfterStart": "Die einddatum moet ná die begindatum wees.",
     "endDateRequired": "’n Einddatum word vereis as die toewysing nie deurlopend is nie.",
     "noticePeriodInvalid": "Die aantal dae in die kennisgewingstydperk moet ’n heelgetal van nul of meer wees.",
-    "noticePeriodPlaceholder": "bv. 30",
     "renewalMode": "Hernuwingsmetode",
     "renewalTermInvalid": "Vir kontrakte wat outomaties hernu word, moet die aantal maande in die hernuwingstermyn ’n positiewe heelgetal wees.",
-    "renewalTermPlaceholder": "bv. 12",
     "startDate": "Begindatum",
     "startDateRequired": "’n Begindatum word vereis.",
     "updateAssignment": "Werk toewysing by",
@@ -1244,7 +1259,7 @@
   "clientTaxRates": {
     "title": "Kliënt se verstekbelastingtarief",
     "assignDefaultRate": "Wys verstektarief toe",
-    "createNewRate": "Skep nuwe belastingtarief",
+    "createNewRate": "Nuwe belastingtarief",
     "selectAssign": "Kies belastingtarief om toe te wys",
     "selectChange": "Kies nuwe verstektarief",
     "description": "Beskrywing:",
@@ -1432,7 +1447,6 @@
   },
   "contractLines": {
     "title": "Kontrakreëls",
-    "addNewPlan": "Voeg nuwe plan by",
     "plan": "Plan",
     "category": "Kategorie",
     "startDate": "Begindatum",
@@ -1450,7 +1464,7 @@
   },
   "serviceCatalog": {
     "title": "Dienskatalogus",
-    "addNewService": "Voeg nuwe diens by",
+    "addNewService": "Nuwe diens",
     "serviceName": "Diensnaam",
     "category": "Kategorie",
     "defaultRate": "Verstektarief",
@@ -1481,7 +1495,6 @@
     "loadingRegions": "Laai tans streke...",
     "loadTaxRegionsError": "Die belastingstreke kon nie gelaai word nie.",
     "percentageLabel": "Persentasie (%) *",
-    "percentagePlaceholder": "bv. 8,25 *",
     "regionLabel": "Belastingstreek *",
     "selectRegion": "Kies belastingstreek *",
     "startDateLabel": "Begindatum *",
@@ -1550,12 +1563,17 @@
     "loadErrorDescription": "Die notas kon nie gelaai word nie. Probeer weer."
   },
   "clientAutopay": {
+    "readDenied": "U het nie toestemming om outomatiese betaalinstellings te lees nie.",
+    "loadError": "Kon nie outomatiese betaalinstellings laai nie. Probeer weer.",
+    "updateError": "Kon nie outomatiese betaalinstellings opdateer nie. Probeer weer.",
     "setupLinkTitle": "Skakel vir kaartopstelling",
     "setupLinkFallback": "Kopieer hierdie skakel om dit met u kliënt te deel.",
     "unknownUser": "Onbekende gebruiker",
     "changeCard": "Gebruik hierdie kaart vir outomatiese betaling",
     "title": "Outomatiese betaling · {{profile}}",
     "active": "Geaktiveer",
+    "notCollecting": "Outomatiese betaling vorder tans niks in nie: {{method}} benodig nuwe magtiging. Die kliënt moet hierdie betaalmetode weer in die kliënteportaal byvoeg en dit vir outomatiese betaling kies.",
+    "notCollectingCard": "Outomatiese betaling vorder tans niks in nie: betalings kan nie met {{method}} gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik, en dit dan vir outomatiese betaling kies.",
     "authorization": "Gemagtig deur {{user}} op {{date}} ({{source}})",
     "attestation": "Die kliënt het herhalende heffings gemagtig.",
     "enable": "Aktiveer outomatiese betaling",
@@ -1572,6 +1590,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebiet teruggestuur",
       "scheduled": "Geskeduleer",
       "processing": "Verwerk tans",
       "succeeded": "Geslaag",
@@ -1581,7 +1600,10 @@
     },
     "cardStatus": {
       "active": "Aktief"
-    }
+    },
+    "noticeReview": "Kontroleer die e-posaflewering in u verskaffer se logboek voordat u weer stuur",
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betalings"
   },
   "actions": {
     "cancel": "Kanselleer",
@@ -1726,10 +1748,12 @@
         "cancelled": "Gekanselleer",
         "failed": "Opname nie beskikbaar nie",
         "recordingPending": "Opname hangende"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripsies is in Microsoft Teams afgeskakel. Vra u Teams-administrateur om dit aan te skakel.",
+      "transcriptPermissionDenied": "Microsoft het toegang tot die transkripsie geweier. Vra u Teams-administrateur om die toestemmings na te gaan."
     },
     "quickAdd": {
-      "clientRequired": "Kies ’n kliënt vir hierdie interaksie",
+      "clientRequired": "Kies ’n kliënt.",
       "contactPlaceholder": "Kies kontakpersoon",
       "selectClientFirst": "Kies eers ’n kliënt",
       "teams": {
@@ -1759,7 +1783,7 @@
         "checkingCapability": "Gaan tans na of Teams-vergaderings beskikbaar is...",
         "createFailed": "Die Teams-vergadering kon nie geskep word nie.",
         "createToggle": "Skep Teams-vergadering",
-        "endRequired": "’n Eindtyd word vereis om ’n Teams-vergadering te skep.",
+        "endRequired": "Voer ’n eindtyd in. ’n Teams-vergadering het een nodig.",
         "invitesDisabled": "E-posuitnodigings is in die instellings vir Teams-integrasie afgeskakel. Microsoft sal deelnemers nie in kennis stel nie.",
         "invitesSummary": "Microsoft sal kalenderuitnodigings per e-pos aan die volgende ontvangers stuur: {{recipients}}.",
         "invitesSummaryYou": "u (skepper)",
@@ -1770,7 +1794,7 @@
           "not_configured": "Die Teams-integrasie is nie opgestel nie."
         },
         "scheduleSummary": "’n Skedule-inskrywing sal by u AlgaPSA-kalender gevoeg word.",
-        "startRequired": "’n Begintyd word vereis om ’n Teams-vergadering te skep.",
+        "startRequired": "Voer ’n begintyd in. ’n Teams-vergadering het een nodig.",
         "unavailable": "Hierdie huurder kan nie Teams-vergaderings skep nie."
       },
       "loadFailed": "Die interaksieopsies kon nie gelaai word nie. Probeer weer.",
@@ -1787,24 +1811,16 @@
         "placeholder": "Kies gebruiker"
       },
       "endBeforeStart": "Die eindtyd moet dieselfde as die begintyd of later wees.",
-      "endBeforeStartShort": "Die eindtyd moet dieselfde as die begintyd of later wees.",
       "rangeTooLong": "Interaksies mag nie langer as 24 uur duur nie.",
       "reflectionLabel": "Voeg interaksie vinnig by",
-      "validationIntro": "Stel die volgende foute reg:",
       "typeRequired": "Kies ’n interaksietipe.",
-      "titleRequired": "’n Titel word vereis.",
+      "titleRequired": "Voer ’n titel in.",
       "loadingEditor": "Laai tans die redigeerder...",
       "dialog": {
-        "createTitle": "Voeg nuwe interaksie by",
+        "createTitle": "Nuwe interaksie",
         "editTitle": "Wysig interaksie"
       },
       "actions": {
-        "cancel": "Kanselleer",
-        "cancelHelper": "Kanselleer die skep of wysiging van hierdie interaksie",
-        "save": "Stoor interaksie",
-        "saveHelper": "Skep hierdie nuwe interaksie",
-        "update": "Werk interaksie by",
-        "updateHelper": "Stoor wysigings aan hierdie interaksie",
         "close": "Sluit dialoogvenster",
         "closeHelper": "Sluit die interaksiedialoogvenster"
       },
@@ -1816,9 +1832,9 @@
         },
         "title": {
           "label": "Interaksietitel",
-          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in.",
-          "placeholder": "Titel"
+          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in."
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interaksienotas",
           "helper": "Voeg uitvoerige notas oor hierdie interaksie by."
@@ -1871,12 +1887,9 @@
     },
     "feed": {
       "addInteraction": "Voeg interaksie by",
+      "newInteraction": "Nuwe interaksie",
       "allTypes": "Alle tipes",
-      "applyFilters": "Pas filters toe",
       "endDate": "Einddatum",
-      "filter": "Filters",
-      "filterDialogTitle": "Filtreer interaksies",
-      "reset": "Stel terug",
       "searchPlaceholder": "Soek interaksies",
       "startDate": "Begindatum",
       "title": "Interaksies",
@@ -1885,7 +1898,6 @@
       "typesLoadFailed": "Die interaksietipes kon nie gelaai word nie. Probeer weer."
     },
     "overall": {
-      "allContacts": "Alle kontakpersone",
       "allStatuses": "Alle statusse",
       "allUsers": "Alle gebruikers",
       "columns": {
@@ -1906,15 +1918,9 @@
       "openUser": "Maak gebruiker {{name}} oop",
       "byUser": "Deur {{name}}",
       "collapse": "Vou onlangse interaksies in",
-      "contactsFromClient": "Kontakpersone van die gekose kliënt",
-      "endTime": "Eindtyd",
       "endTimeLabel": "Eindtyd van interaksie",
-      "endTimePlaceholder": "Filtreer tot hierdie eindtyd",
       "expand": "Vou onlangse interaksies uit",
-      "startTime": "Begintyd",
       "startTimeLabel": "Begintyd van interaksie",
-      "startTimePlaceholder": "Filtreer vanaf hierdie begintyd",
-      "statusPlaceholder": "Status",
       "title": "Onlangse interaksies",
       "statusesLoadFailed": "Die interaksiestatusse kon nie gelaai word nie. Probeer weer."
     },
@@ -2012,7 +2018,6 @@
       },
       "drawerLoadError": "Die batebesonderhede kan nie nou gelaai word nie. Probeer weer.",
       "expiredSuffix": "(Verval)",
-      "filterByType": "Filtreer volgens tipe",
       "inventory": {
         "subtitle": "Bestuur en volg alle kliëntbates",
         "title": "Bates"
@@ -2039,7 +2044,6 @@
         "totalAssets": "Totale aantal bates",
         "upcomingMaintenance": "Komende onderhoud"
       },
-      "typePlaceholder": "Alle batetipes...",
       "types": {
         "all": "Alle batetipes",
         "mobileDevice": "Mobiele toestel",
@@ -2056,6 +2060,7 @@
       },
       "groups": {
         "newGroup": "Nuwe groep",
+        "addGroup": "Voeg groep by",
         "drawerTitle": "Bategroep",
         "name": "Naam",
         "kind": "Soort",
@@ -2076,12 +2081,7 @@
     "tickets": {
       "addTicket": "Voeg ondersteuningskaartjie by",
       "filters": {
-        "allAssignees": "Alle toegewysde persone",
-        "allPriorities": "Alle prioriteite",
-        "categoryPlaceholder": "Alle kategorieë",
-        "reset": "Stel terug",
-        "searchPlaceholder": "Soek ondersteuningskaartjies...",
-        "statusPlaceholder": "Kies status"
+        "searchPlaceholder": "Soek ondersteuningskaartjies..."
       },
       "loadMore": {
         "label": "Laai meer ondersteuningskaartjies",
@@ -2159,6 +2159,7 @@
     "emptyWarning": "Kies minstens een segment of skakel die beperking af om almal te wys."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Kon nie die gestoorde kaart laai nie.",
     "saved": "Instellings vir die faktureringsprofiel gestoor",
     "inherited": "Oorgeërf: {{value}}",
     "notSet": "Nie ingestel nie",
@@ -2181,17 +2182,25 @@
     "cardOnFileLabel": "Gestoorde kaart",
     "cardOnFileHint": "Die kliënt bestuur gestoorde kaarte in die kliënteportaal.",
     "noCardOnFile": "Geen kaart op rekord nie",
+    "cardOnFileStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"
     },
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
+    "billingCycleHint": "Kontraklyne wat op hierdie profiel gefaktureer word, hef hul tarief een keer per siklus. Dit geld wanneer die profiel afsonderlik faktureer of die verstek is.",
+    "legacyBillingCycle": "“{{value}}” is nie ’n erkende faktureringsiklus nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
     "tenantDefaultValue": "Huurderverstek: {{value}}",
     "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
     "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
-    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak.",
+    "cadenceImpact": {
+      "lines": "Aantal kontrakreëls waarvan die faktureringsiklus verander: {{count}}. Die siklus was {{previousCycle}} en word nou {{cycle}}.",
+      "perPeriodRates": "Aantal van hierdie reëls met ’n tarief per tydperk: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
+      "shortFirstPeriod": "Aantal kontrakreëls met ’n korter eerste tydperk teen die volle tarief: {{count}}. Die eerste tydperk is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Stuur fakture ook aan",
@@ -2251,14 +2260,12 @@
     "creditSwitch": "Waarskuwings oor vooruitbetaalde krediet",
     "creditSwitchHelp": "Waarsku wanneer beskikbare vooruitbetaalde krediet tot onder die ingestelde drempel daal",
     "creditThreshold": "Kredietdrempel",
-    "creditThresholdPlaceholder": "bv. 500,00",
     "creditThresholdHelp": "Oorblywende vooruitbetaalde krediet wat ’n waarskuwing aktiveer",
     "creditCurrency": "Geldeenheid",
     "creditAmountError": "Voer ’n positiewe kredietdrempel in.",
     "bucketSwitch": "Waarskuwings oor urepoelverbruik",
     "bucketSwitchHelp": "Waarsku wanneer die verbruik van ’n vooruitbetaalde urepoel die ingestelde vlak bereik",
     "bucketPercent": "Verbruiksdrempel (%)",
-    "bucketPercentPlaceholder": "bv. 80",
     "bucketPercentHelp": "Persentasie van die urepoel se kapasiteit wat ’n waarskuwing aktiveer",
     "percentRangeError": "Voer ’n heelgetal van 1 tot 100 in.",
     "notifyClient": "Stuur ook ’n e-posboodskap aan die kliënt se faktuurontvanger",
@@ -2399,7 +2406,12 @@
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
       "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
-      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
+      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes.",
+      "invalidBillToLocation": "Die faktureringsligging behoort nie aan hierdie kliënt nie.",
+      "invalidBillingContact": "Die faktureringskontak behoort nie aan hierdie kliënt nie.",
+      "invalidInvoiceTemplate": "Daardie faktuursjabloon bestaan nie.",
+      "defaultCannotBeUnset": "’n Kliënt moet altyd ’n verstekfaktureringsprofiel hê. Stel eerder ’n ander profiel as die verstek.",
+      "invalidBillingCycle": "Kies een van die gelyste faktureringsiklusse."
     },
     "clientMerge": {
       "blocked": "Hierdie samevoeging kan nie voltooi word nie.",
@@ -2470,7 +2482,7 @@
     "seesTicketsColumn": "Kan die profiel se ondersteuningskaartjies sien",
     "noContacts": "Hierdie kliënt het geen kontakpersone nie.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "As u ’n kontrak met sy oorspronklike datums skuif, bly alle faktureringstydperke onveranderd. By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies.",
+    "contractsDescription": "By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies. Die faktureringstydperke bly onveranderd, tensy ’n kontrakreël se faktureringsiklus verander. Dit word hier gewys.",
     "noContracts": "Hierdie kliënt het geen kontrakte nie.",
     "unnamedContract": "Kontrak",
     "openEnded": "sonder einddatum",

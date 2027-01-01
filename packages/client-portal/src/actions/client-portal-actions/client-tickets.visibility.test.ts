@@ -1099,6 +1099,7 @@ describe('client portal own-comment deletion authorization', () => {
       else if (column && typeof column === 'object') predicates.push((row) => Object.entries(column).every(([key, expected]) => row[key.split('.').pop()!] === expected));
       return q;
     });
+    q.whereRaw = vi.fn(() => q);
     q.whereNull = vi.fn((column: string) => {
       predicates.push((row) => row[column.split('.').pop()!] == null);
       return q;

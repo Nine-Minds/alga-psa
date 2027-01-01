@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Riunione di Microsoft Teams creata"
     },
     "filters": {
-      "statusLabel": "Filtra per stato",
       "statusOptions": {
         "all": "Tutto",
         "pending": "In attesa di",
         "approved": "Approvato",
         "declined": "Rifiutato",
         "cancelled": "Annullato"
-      }
+      },
+      "status": "Stato"
     },
     "fallbacks": {
       "invalidDateTime": "Data/ora non valida"
@@ -372,8 +372,7 @@
           "placeholder": "Lascia vuoto per utilizzare l'impostazione predefinita del servizio"
         },
         "bufferAfter": {
-          "label": "Tempo buffer tra gli appuntamenti (minuti)",
-          "placeholder": "15"
+          "label": "Tempo buffer tra gli appuntamenti (minuti)"
         },
         "defaultApprover": {
           "label": "Approvatori",

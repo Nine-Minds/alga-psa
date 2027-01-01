@@ -99,7 +99,7 @@ describe('FixedLineEditor arrears first-invoice hint', () => {
     expect(el.textContent).toContain('the 2026-11-01 invoice covers 2026-10-20 – 2026-10-31');
     expect(el.textContent).toContain('period starting 2026-10-01');
     expect(mocks.getClientBillingCycleAnchor).toHaveBeenCalledTimes(1);
-    expect(mocks.getClientBillingCycleAnchor).toHaveBeenCalledWith('client-1');
+    expect(mocks.getClientBillingCycleAnchor).toHaveBeenCalledWith('client-1', { contractProfileId: null });
   });
 
   it('fetches the schedule once for several lines, not once per line', async () => {

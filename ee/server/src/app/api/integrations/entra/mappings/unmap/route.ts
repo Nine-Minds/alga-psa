@@ -93,7 +93,10 @@ export async function POST(request: Request): Promise<Response> {
         return badRequest(error.message);
       }
       return badRequest(
-        entraRouteErrorMessage(error, 'Failed to unmap Entra tenant mapping.')
+        entraRouteErrorMessage(error, 'Failed to unmap Entra tenant mapping.', {
+          tenantId: accessGate.tenantId,
+          route: '/api/integrations/entra/mappings/unmap',
+        })
       );
     }
   }

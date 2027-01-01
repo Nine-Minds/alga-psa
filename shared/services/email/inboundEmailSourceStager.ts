@@ -197,6 +197,7 @@ export async function parseStagedMimeIntoEmailDetails(params: {
     body: {
       text: parsed?.text || '',
       html: parsed?.html ? String(parsed.html) : undefined,
+      ...(parsed?.headers?.get('content-type')?.value === 'text/html' ? { textDerivedFromHtml: true } : {}),
     },
     attachments: Array.isArray(parsed?.attachments)
       ? parsed.attachments.map((attachment: any, index: number) => {

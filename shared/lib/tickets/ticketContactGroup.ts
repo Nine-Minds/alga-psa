@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { findClientDefaultContactGroup } from '../../models/clientDefaultContactGroup';
 import {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_ENTITY,
@@ -11,7 +12,8 @@ import {
 
 /**
  * The one rule for `tickets.contact_group_id`: a ticket may only carry a contact group of its own
- * client, and moving the ticket to another client drops the group. Every writer calls this.
+ * client, a new ticket nobody chose a group for starts with the client's default, and moving the
+ * ticket to another client drops the group. Every writer calls this.
  */
 
 const TICKET_CONTACT_GROUP_ERROR_CODE = 'TICKET_CONTACT_GROUP_UNAVAILABLE';
@@ -39,20 +41,28 @@ export function isTicketContactGroupError(
     && (error as { code?: unknown }).code === TICKET_CONTACT_GROUP_ERROR_CODE;
 }
 
+/** The share lock keeps a concurrent group delete from clearing its tickets before this one is linked. */
+async function lockGroupOfClient(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  groupId: string,
+  clientId: string | null | undefined
+): Promise<boolean> {
+  if (!clientId) return false;
+  const group = await tenantDb(conn, tenant).table('client_portal_visibility_groups')
+    .where({ group_id: groupId, client_id: clientId })
+    .forShare()
+    .first('group_id');
+  return Boolean(group);
+}
+
 async function assertGroupOfClient(
   conn: Knex | Knex.Transaction,
   tenant: string,
   groupId: string,
   clientId: string | null | undefined
 ): Promise<void> {
-  // The share lock keeps a concurrent group delete from clearing its tickets before this one is linked.
-  const group = clientId
-    ? await tenantDb(conn, tenant).table('client_portal_visibility_groups')
-      .where({ group_id: groupId, client_id: clientId })
-      .forShare()
-      .first('group_id')
-    : undefined;
-  if (!group) throw new TicketContactGroupError();
+  if (!(await lockGroupOfClient(conn, tenant, groupId, clientId))) throw new TicketContactGroupError();
 }
 
 /**
@@ -64,11 +74,35 @@ export function isContactGroupOnlyChange(changedFields: string[]): boolean {
   return changedFields.length === 1 && changedFields[0] === 'contact_group_id';
 }
 
+/** The client's default group, unless the board keeps its tickets out. Never a reason to refuse a ticket. */
+async function resolveDefaultGroup(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string | null | undefined,
+  boardId: string | null | undefined
+): Promise<string | null> {
+  if (!clientId) return null;
+  const group = await findClientDefaultContactGroup(conn, tenant, clientId);
+  if (!group) return null;
+  if (boardId) {
+    const board = await tenantDb(conn, tenant).table('boards')
+      .where({ board_id: boardId })
+      .first('use_client_default_contact_group');
+    if (board?.use_client_default_contact_group === false) return null;
+  }
+  return (await lockGroupOfClient(conn, tenant, group.group_id, clientId)) ? group.group_id : null;
+}
+
+/**
+ * `undefined` means nobody said, so the client's default group applies; `null` (or an empty value)
+ * means somebody chose none, and is kept. A group chosen by hand wins on every board.
+ */
 export async function resolveTicketContactGroupForCreate(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  input: { clientId?: string | null; contactGroupId?: string | null }
+  input: { clientId?: string | null; boardId?: string | null; contactGroupId?: string | null }
 ): Promise<string | null> {
+  if (input.contactGroupId === undefined) return resolveDefaultGroup(conn, tenant, input.clientId, input.boardId);
   if (!input.contactGroupId) return null;
   await assertGroupOfClient(conn, tenant, input.contactGroupId, input.clientId);
   return input.contactGroupId;

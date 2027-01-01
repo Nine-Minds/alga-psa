@@ -3,6 +3,8 @@ import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
+import { assertTicketAssetLinksAllowed } from '@alga-psa/tickets/lib/ticketAssetLinkAuthorization';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
@@ -112,7 +114,7 @@ import {
   publishExternalLinkEvent,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
 import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError, throwServerActionError } from '../middleware/apiMiddleware';
-import { locationAddressSql } from './locationAddressSql';
+import { formatRestLocationAddress, selectLocationAddressParts } from './locationAddress';
 import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
@@ -668,6 +670,7 @@ export class TicketService extends BaseService<ITicket> {
 
     await authorizeDelete(knex, context.tenant);
 
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation(
       'ticket',
       id,
@@ -676,15 +679,17 @@ export class TicketService extends BaseService<ITicket> {
       async (trx, tenant) => {
         await authorizeDelete(trx, tenant);
 
+        // Serialize child cleanup with creation of conversations that lock this ticket.
         const ticket = await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
+          .forUpdate()
           .first();
 
         if (!ticket) {
           throw new NotFoundError('Ticket not found');
         }
 
-        await deleteTicketChildRecords(trx, id, tenant, ticket);
+        removeStoredFiles = await deleteTicketChildRecords(trx, id, tenant, ticket);
 
         await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
@@ -702,6 +707,8 @@ export class TicketService extends BaseService<ITicket> {
         }
       );
     }
+
+    await removeStoredFiles?.(knex);
 
     // Mirror the MSP server-action delete path: notify downstream consumers
     // (e.g. the search indexer removes the ticket from the index) once the
@@ -1076,7 +1083,7 @@ export class TicketService extends BaseService<ITicket> {
         'comp.client_name',
         'cl.location_name as location_name',
         // One-line postal address for map links; the name alone is a poor geocoding query.
-        knex.raw(`${locationAddressSql('cl')} as location_address`),
+        selectLocationAddressParts(knex),
         'cl.email as client_email',
         'cl.phone as client_phone',
         'cont.full_name as contact_name',
@@ -1109,8 +1116,10 @@ export class TicketService extends BaseService<ITicket> {
       this.attachPartyDisplayTags(knex, context, [ticket], { contact: true, client: true }),
     ]);
 
+    const { location_address_parts, ...ticketFields } = ticket;
     return {
-      ...this.withDescriptionHtml(ticket as ITicketWithDetails),
+      ...this.withDescriptionHtml(ticketFields as ITicketWithDetails),
+      location_address: formatRestLocationAddress(location_address_parts),
       documents,
       contact_avatar_url: contactAvatarUrl,
       client_logo_url: clientLogoUrl,
@@ -1201,12 +1210,8 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Ticket not found');
     }
 
-    const asset = await tenantScopedTable(knex, 'assets', context.tenant)
-      .where({ asset_id: data.asset_id })
-      .first();
-    if (!asset) {
-      throw new NotFoundError('Asset not found');
-    }
+    // The asset must exist, be readable by the caller (otherwise it answers as missing) and belong to the ticket's client.
+    await this.assertAssetLinksAllowed(knex, ticket.client_id, [data.asset_id], context, () => new NotFoundError('Asset not found'));
 
     const existing = await tenantScopedTable(knex, 'asset_associations', context.tenant)
       .where({
@@ -1934,6 +1939,37 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   /**
+   * The rule every way of attaching assets to a ticket shares: the caller is an internal user, may read each
+   * asset at record level (an unreadable asset answers as not found), and each asset belongs to the ticket's client.
+   * `notFound` shapes the not-found answer for the calling endpoint.
+   */
+  private async assertAssetLinksAllowed(
+    trx: Knex | Knex.Transaction,
+    ticketClientId: string | null | undefined,
+    assetIds: string[],
+    context: ServiceContext,
+    notFound: (assetId: string) => Error,
+  ): Promise<void> {
+    if (assetIds.length === 0) return;
+    const subject = subjectFromServiceContext(context);
+    if (subject.user_type !== 'internal') {
+      throw new ForbiddenError('Permission denied: operation not available in client portal');
+    }
+    try {
+      await assertTicketAssetLinksAllowed(trx, context.tenant, subject as unknown as AssetAuthUser, { ticketClientId, assetIds });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      const notFoundMatch = /^Invalid asset: (\S+) was not found$/.exec(message);
+      if (notFoundMatch) throw notFound(notFoundMatch[1]);
+      const mismatch = /^Invalid asset: (\S+) does not belong to the selected client$/.exec(message);
+      if (mismatch) {
+        throw new ValidationError('Validation failed', [{ path: ['asset_id'], message: `asset_id ${mismatch[1]} does not belong to the ticket's client` }]);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Links the ticket being created to `project_task.task_id`. The task's own
    * phase and project are resolved here; the link itself (and all of its
    * authorization) is written by the Projects package core the UI link path
@@ -2079,6 +2115,8 @@ export class TicketService extends BaseService<ITicket> {
         // bad asset id rolls back with no ticket written at all.
         const assetIds = dedupeTicketAssetIds(data.asset_ids);
         await this.assertAssetsBelongToTenant(assetIds, context, trx);
+        await this.assertAssetLinksAllowed(trx, data.client_id, assetIds, context, (assetId) =>
+          new ValidationError('Validation failed', [{ path: ['asset_ids'], message: `asset_id ${assetId} was not found` }]));
 
         // The first named device lends its billing profile, exactly like the
         // from-asset dialog and the web create (one shared rule, so the phone
@@ -2097,7 +2135,9 @@ export class TicketService extends BaseService<ITicket> {
           location_id: data.location_id,
           billing_profile_id: inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
-          contact_group_id: data.contact_group_id,
+          // Omitted takes the client's default group. A client's own user is not told about it, so
+          // for them omitted means none.
+          contact_group_id: isClientUserType(context.user?.user_type) ? data.contact_group_id ?? null : data.contact_group_id,
           status_id: data.status_id,
           category_id: data.category_id,
           subcategory_id: data.subcategory_id,
@@ -2894,14 +2934,8 @@ export class TicketService extends BaseService<ITicket> {
           entered_by: context.userId,
         });
       }
-      // Verify asset exists
-      const asset = await tenantScopedTable(trx, 'assets', context.tenant)
-        .where({ asset_id: data.asset_id })
-        .first();
-
-      if (!asset) {
-        throw new NotFoundError('Asset not found');
-      }
+      // The asset must exist, be readable by the caller (otherwise it answers as missing) and belong to the ticket's client.
+      await this.assertAssetLinksAllowed(trx, data.client_id, [data.asset_id], context, () => new NotFoundError('Asset not found'));
 
       // Validate status belongs to the specified board
       const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2946,6 +2980,7 @@ export class TicketService extends BaseService<ITicket> {
           asset_id: data.asset_id,
           client_id: data.client_id,
           contact_name_id: contactNameId,
+          contact_group_id: isClientUserType(context.user?.user_type) ? null : undefined,
           // FR-F2: omitted lets the model inherit the asset's profile.
           billing_profile_id: data.billing_profile_id ?? null
         },
@@ -3416,6 +3451,12 @@ export class TicketService extends BaseService<ITicket> {
           });
       }
 
+      if (isHistoricalComment) {
+        // historical import: no bundle reopen
+      } else if (!comment.is_internal && !scheduledPublication) {
+        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
+      }
+
       // A scheduled public comment is not a client reply until publication
       // (the scheduled-publish worker applies the state then).
       if (!scheduledPublication && !isHistoricalComment) {
@@ -3426,12 +3467,6 @@ export class TicketService extends BaseService<ITicket> {
           isInternal: Boolean(comment.is_internal),
           userId: context.userId ?? null,
         });
-      }
-
-      if (isHistoricalComment) {
-        // historical import: no bundle reopen
-      } else if (!comment.is_internal && !scheduledPublication) {
-        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
       }
 
       // Update ticket updated_at
@@ -3587,6 +3622,7 @@ export class TicketService extends BaseService<ITicket> {
     return withTransaction(knex, async (trx) => {
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {
@@ -3867,12 +3903,18 @@ export class TicketService extends BaseService<ITicket> {
   private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard, publicOnly = false): Knex.QueryBuilder {
     const scopedDb = tenantDb(knex, tenant);
 
-    // external_system + external_id must match the SAME external-link row when
-    // both are supplied; separate EXISTS clauses would let a ticket with
+    // external_system, external_id and external_realm must match the SAME external-link
+    // row when supplied together; separate EXISTS clauses would let a ticket with
     // github/42 and jira/99 match github + 99.
     const externalSystem = filters.external_system;
     const externalId = filters.external_id;
-    if (externalSystem || externalId) {
+    const externalRealm = filters.external_realm;
+    const filtersByLink = Boolean(externalSystem || externalId || externalRealm);
+    // Same rule as the by-external-link lookup (canSearchTicketOrigins): once any link field is
+    // hidden from the caller, links cannot be probed at all.
+    if (filtersByLink && !guard.readable('source_ticket_number')) {
+      query.whereRaw('1 = 0');
+    } else if (filtersByLink) {
       const externalLinkSubquery = scopedDb.subquery('external_entity_links as eel')
         .select('*')
         .whereRaw('eel.tenant = t.tenant')
@@ -3884,9 +3926,12 @@ export class TicketService extends BaseService<ITicket> {
       if (externalId) {
         externalLinkSubquery.andWhere('eel.external_id', externalId);
       }
+      if (externalRealm) {
+        externalLinkSubquery.andWhere('eel.realm', externalRealm);
+      }
       query.whereExists(externalLinkSubquery);
     }
-    const handledExternalFilters = new Set(['external_system', 'external_id']);
+    const handledExternalFilters = new Set(['external_system', 'external_id', 'external_realm']);
 
     Object.entries(filters).forEach(([key, value]) => {
       if (value === undefined || value === null) return;
@@ -4229,6 +4274,10 @@ export class TicketService extends BaseService<ITicket> {
       case 'reopen_unavailable':
         throw new ConflictError(
           'The master cannot be reopened because no open ticket status is configured.',
+        );
+      case 'master_closed_state_mismatch':
+        throw new ConflictError(
+          'The existing bundle master and the ticket chosen as the new master must both be open or both be closed.',
         );
     }
   }

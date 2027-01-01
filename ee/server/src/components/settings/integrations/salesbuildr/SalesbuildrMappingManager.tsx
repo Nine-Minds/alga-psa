@@ -1,19 +1,21 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
 import type { RecordDecision, RecordFilter, SalesbuildrRecordRow } from '@alga-psa/ee-salesbuildr/lib/admin';
 import type { SalesbuildrEntity } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
+import { SettingsList, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -24,7 +26,7 @@ import {
 } from '../../../../lib/actions/integrations/salesbuildrActions';
 import { SalesbuildrOpportunityConflictDialog } from './SalesbuildrOpportunityConflictDialog';
 
-const ENTITIES: SalesbuildrEntity[] = ['client', 'contact', 'service', 'opportunity'];
+const ENTITIES = ['client', 'contact', 'service'] as const satisfies readonly SalesbuildrEntity[];
 const FILTERS: RecordFilter[] = ['all', 'review', 'pending', 'linked', 'attention', 'excluded'];
 const PAGE_SIZE = 25;
 
@@ -46,8 +48,9 @@ interface Props {
 
 export function SalesbuildrMappingManager({ counts, showOpportunities, ...props }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
-  const [entity, setEntity] = useState<SalesbuildrEntity>('client');
-  const tabs = ENTITIES.filter((id) => id !== 'opportunity' || showOpportunities).map((id) => ({
+  const entities: readonly ['client', ...SalesbuildrEntity[]] = showOpportunities ? [...ENTITIES, 'opportunity'] : ENTITIES;
+  const [entity, setEntity] = useAddressView<SalesbuildrEntity>('salesbuildr.view', entities);
+  const tabs = entities.map((id) => ({
     id,
     label: (
       <span className="flex items-center gap-2">
@@ -59,15 +62,14 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
     content: id === entity ? <RecordsTable key={id} entity={id} counts={counts?.[id] ?? null} {...props} /> : null,
   }));
   return (
-    <Card id="salesbuildr-mapping-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.salesbuildr.records.title')}</CardTitle>
-        <CardDescription>{t('integrations.salesbuildr.records.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="salesbuildr-mapping-card"
+      wide
+      title={t('integrations.salesbuildr.records.title')}
+      description={t('integrations.salesbuildr.records.description')}
+    >
+      <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
+    </SettingsSection>
   );
 }
 
@@ -77,33 +79,59 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const { t: tOpportunity } = useTranslation('msp/opportunities');
-  const [filter, setFilter] = useState<RecordFilter>('all');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ rows: SalesbuildrRecordRow[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Apart from `error`, which belongs to a decision: a list that loads again must not hide that one.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loaded = useRef<ListRows<SalesbuildrRecordRow>>({ rows: [], total: 0 });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [relink, setRelink] = useState<SalesbuildrRecordRow | null>(null);
-  const [reload, setReload] = useState(0);
   const [review, setReview] = useState<SalesbuildrRecordRow | null>(null);
 
-  useEffect(() => {
-    let current = true;
-    listSalesbuildrRecords({ entity, filter, search, page, pageSize: PAGE_SIZE })
-      .then((result) => {
-        if (!current) return;
-        if (result.success === false) setError(describeError(result));
-        else setData(result.data);
-      })
-      .catch(() => { if (current) setError(t('integrations.salesbuildr.errors.internal')); });
-    return () => { current = false; };
-  }, [entity, filter, search, page, reload, refreshKey, describeError, t]);
+  const list = useListController({
+    id: `salesbuildr-${entity}`,
+    search: { placeholder: t('integrations.salesbuildr.records.search') },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('integrations.salesbuildr.records.columns.status'),
+        options: FILTERS.map((value) => ({ value, label: t(`integrations.salesbuildr.records.filters.${value}`) })),
+        all: 'all',
+      }),
+    ],
+    pageSize: PAGE_SIZE,
+    address: { prefix: `salesbuildr.${entity}.` },
+    fetch: async ({ search, values, page, pageSize }, { signal }) => {
+      try {
+        const result = await listSalesbuildrRecords({ entity, filter: values.status, search, page, pageSize });
+        if (result.success !== false) {
+          if (!signal.aborted) {
+            loaded.current = result.data;
+            setLoadError(null);
+          }
+          return result.data;
+        }
+        if (!signal.aborted) setLoadError(describeError(result));
+      } catch {
+        if (!signal.aborted) setLoadError(t('integrations.salesbuildr.errors.internal'));
+      }
+      // A failed load leaves the rows on the screen.
+      return loaded.current;
+    },
+  });
 
-  const refresh = useCallback(async () => {
-    setReload((value) => value + 1);
+  const { refresh: reload } = list;
+  const shownKey = useRef(refreshKey);
+  useEffect(() => {
+    if (shownKey.current === refreshKey) return;
+    shownKey.current = refreshKey;
+    reload();
+  }, [refreshKey, reload]);
+
+  const refresh = async () => {
+    reload();
     await onChanged();
-  }, [onChanged]);
+  };
 
   async function decide(row: SalesbuildrRecordRow, decision: RecordDecision) {
     setBusy(true);
@@ -164,7 +192,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
@@ -173,7 +201,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', kind: 'longText', keep: 1, sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -202,7 +230,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', kind: 'status', keep: 2, sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -221,7 +249,9 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', kind: 'actions', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '430px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (
@@ -262,48 +292,35 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   return (
     <div className="space-y-4 pt-4">
-      {error && <Alert variant="destructive" id="salesbuildr-records-error"><AlertDescription>{error}</AlertDescription></Alert>}
+      {(error ?? loadError) && <Alert variant="destructive" id="salesbuildr-records-error"><AlertDescription>{error ?? loadError}</AlertDescription></Alert>}
       {message && <Alert variant="success" id="salesbuildr-records-message"><AlertDescription>{message}</AlertDescription></Alert>}
       {counts && (
         <p id={`salesbuildr-counts-${entity}`} className="text-sm text-muted-foreground">
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchInput
-          id={`salesbuildr-search-${entity}`}
-          value={search}
-          debounceMs={300}
-          placeholder={t('integrations.salesbuildr.records.search')}
-          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+      <SettingsList>
+        <ListFilterToolbar
+          controller={list}
+          end={(counts?.review ?? 0) > 0 && (
+            <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
+              {t('integrations.salesbuildr.records.confirmAll')}
+            </Button>
+          )}
         />
-        <CustomSelect
-          id={`salesbuildr-filter-${entity}`}
-          value={filter}
-          onValueChange={(value) => { setFilter(value as RecordFilter); setPage(1); }}
-          options={FILTERS.map((value) => ({ value, label: t(`integrations.salesbuildr.records.filters.${value}`) }))}
-        />
-        {(counts?.review ?? 0) > 0 && (
-          <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
-            {t('integrations.salesbuildr.records.confirmAll')}
-          </Button>
+        {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
+        {!list.loading && !loadError && list.rows.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
         )}
-      </div>
-      {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {data && data.rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
-      ) : data && (
-        <DataTable
-          id={`salesbuildr-records-${entity}`}
-          data={data.rows}
-          columns={columns}
-          pagination
-          currentPage={page}
-          pageSize={PAGE_SIZE}
-          totalItems={data.total}
-          onPageChange={setPage}
-        />
-      )}
+        {list.rows.length > 0 && (
+          <DataTable
+            id={`salesbuildr-records-${entity}`}
+            columns={columns}
+            pagination
+            {...list.table}
+          />
+        )}
+      </SettingsList>
       {review && (
         <SalesbuildrOpportunityConflictDialog
           linkId={review.linkId}
@@ -315,7 +332,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
             setReview(null);
             setError(null);
             setMessage(t('integrations.salesbuildr.conflict.saved'));
-            setReload((value) => value + 1);
+            reload();
             await onRunRequested();
           }}
         />
@@ -371,10 +388,10 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
       footer={<Button id="salesbuildr-relink-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.help')}</p>
           {error && <Alert variant="destructive" id="salesbuildr-relink-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <form className="flex gap-toolbar" onSubmit={(event) => { event.preventDefault(); void search(); }}>
             <Input
               id="salesbuildr-relink-query"
               containerClassName="flex-1"
@@ -387,9 +404,9 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
             </Button>
           </form>
           {results?.length === 0 && <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.noResults')}</p>}
-          <ul className="space-y-2">
+          <ul className="space-y-toolbar">
             {results?.map((result) => (
-              <li key={result.id} className="flex items-center justify-between gap-3">
+              <li key={result.id} className="flex items-center justify-between gap-toolbar">
                 <span>
                   {result.name}
                   {result.detail && <span className="ml-2 text-xs text-muted-foreground">{result.detail}</span>}

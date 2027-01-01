@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -11,7 +12,7 @@ export const BillingDashboard: React.FC = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.billingFeatures', {
             defaultValue: 'Advanced billing features require Pro. Please upgrade to access this feature.',
@@ -27,7 +28,7 @@ export const InvoiceTemplates = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.invoiceTemplates', {
             defaultValue: 'Custom invoice templates require Pro. Please upgrade to access this feature.',
@@ -43,7 +44,7 @@ export const PaymentProcessing = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.paymentProcessing', {
             defaultValue: 'Advanced payment processing requires Pro. Please upgrade to access this feature.',
@@ -59,7 +60,7 @@ export const BillingReports = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.billingReports', {
             defaultValue: 'Advanced billing reports require Pro. Please upgrade to access this feature.',
@@ -73,28 +74,24 @@ export const BillingReports = () => {
 export const PaymentSettings = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.paymentProviders', {
-          defaultValue: 'Payment provider integration (Stripe) is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.paymentProviders', {
+        defaultValue: 'Payment provider integration (Stripe) is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 
 export const StripeConnectionSettings: React.FC = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.stripe', {
-          defaultValue: 'Stripe payment integration is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.stripe', {
+        defaultValue: 'Stripe payment integration is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 
@@ -121,14 +118,12 @@ export const ContractDraftSimulator = () => {
 export const PaymentSettingsConfig = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.paymentSettings', {
-          defaultValue: 'Payment settings configuration is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.paymentSettings', {
+        defaultValue: 'Payment settings configuration is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 

@@ -84,9 +84,9 @@ export function OpportunityCommitmentsSection({ detail }: { detail: IOpportunity
   return (
     <section
       id="opportunity-commitments"
-      className="rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-4"
+      className="rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-tile"
     >
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-head flex items-center justify-between">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
           {t('opportunities.commitments.title', 'Commitments')}
         </h2>
@@ -98,7 +98,7 @@ export function OpportunityCommitmentsSection({ detail }: { detail: IOpportunity
           </Badge>
         ) : null}
       </div>
-      <p className="mb-3 text-[12px] text-[rgb(var(--color-text-400))]">
+      <p className="mb-block text-[12px] text-[rgb(var(--color-text-400))]">
         {t(
           'opportunities.commitments.help',
           'Record every promise you make to the client. Each one becomes a quote line or is declined before the deal closes.'
@@ -106,9 +106,9 @@ export function OpportunityCommitmentsSection({ detail }: { detail: IOpportunity
       </p>
 
       {commitments.length > 0 ? (
-        <ul className="mb-3 space-y-2">
+        <ul className="mb-block space-y-toolbar">
           {commitments.map((c) => (
-            <li key={c.commitment_id} className="flex items-center gap-3 text-[13px]">
+            <li key={c.commitment_id} className="flex items-center gap-block text-[13px]">
               <span
                 className={`min-w-0 flex-1 ${
                   c.resolution_status === 'declined'
@@ -139,7 +139,7 @@ export function OpportunityCommitmentsSection({ detail }: { detail: IOpportunity
       ) : null}
 
       {open ? (
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-toolbar">
           <div className="flex-1">
             <Input
               id="opportunity-commitment-new"

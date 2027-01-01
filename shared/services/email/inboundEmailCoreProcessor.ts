@@ -44,6 +44,7 @@ import {
   readStagedSourceMime,
 } from './inboundEmailSourceStager';
 import { processInboundEmailInApp } from './processInboundEmailInApp';
+import { QUARANTINE_REASONS } from './inboundQuarantineConstants';
 import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { resolveInboundAuthTrust } from './inboundAuthTrust';
 import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
@@ -322,8 +323,8 @@ export async function processInboundInbox(
           : commitResult.kind,
     reason: commitResult.kind === 'retryable' ? 'error' : commitResult.reason,
   });
-  if (commitResult.kind === 'skipped') {
-    return { disposition: 'ack', outcome: 'skipped', reason: commitResult.reason };
+  if (commitResult.kind === 'skipped' || commitResult.kind === 'quarantined' || commitResult.kind === 'conversation_accepted') {
+    return { disposition: 'ack', outcome: commitResult.kind, reason: commitResult.reason };
   }
   if (commitResult.kind === 'retryable') {
     return { disposition: 'retry', error: commitResult.error ?? 'retryable_failure' };
@@ -337,7 +338,7 @@ export async function processInboundInbox(
 }
 
 interface CommitResult {
-  kind: 'created' | 'replied' | 'reconciled' | 'skipped' | 'retryable';
+  kind: 'created' | 'replied' | 'reconciled' | 'skipped' | 'quarantined' | 'conversation_accepted' | 'retryable';
   ticketId?: string;
   commentId?: string;
   reason?: string;
@@ -464,10 +465,12 @@ async function runCommitPhase(params: {
       if (!written) throw new Error('inbox_terminal_write_fence_lost');
       return { kind: 'replied', ticketId: result.ticketId, commentId: result.commentId };
     }
+    case 'quarantined':
+    case 'conversation_accepted':
     case 'skipped': {
       // Every claim counts as an attempt, so earlier attempts use up the waits. A row at the cap
       // could never be claimed again: it ends as a skip instead of being dead-lettered.
-      const waitMs = result.ticketMayFollow && inbox.attempt_count < getDurableMaxAttempts()
+      const waitMs = result.outcome === 'skipped' && result.ticketMayFollow && inbox.attempt_count < getDurableMaxAttempts()
         ? nextTicketWaitMs(inbox.attempt_count - 1)
         : null;
       if (waitMs !== null) {
@@ -485,18 +488,20 @@ async function runCommitPhase(params: {
         if (!waiting) throw new Error('inbox_terminal_write_fence_lost');
         return { kind: 'waiting', untilIso: until.toISOString() };
       }
+      // The inbox schema reserves success for outcomes with native ticket and comment effects.
+      const reason = result.outcome === 'conversation_accepted' ? result.outcome : result.reason;
       const written = await transitionInbox(trx, {
         tenant: tenantId,
         inbox_id: params.inboxId,
         token: String(inbox.lease_token),
         version: Number(inbox.lease_version),
-      owner: params.owner,
+        owner: params.owner,
         status: 'skipped',
         outcome_kind: 'skipped',
-        outcome_reason: result.reason,
+        outcome_reason: reason,
       });
       if (!written) throw new Error('inbox_terminal_write_fence_lost');
-      return { kind: 'skipped', reason: result.reason };
+      return { kind: result.outcome, reason };
     }
     case 'deduped': {
       // Reconciliation-only: link exactly one unambiguous existing entity.
@@ -650,7 +655,13 @@ function storedOutcomeDisposition(inbox: InboundEmailInboxRecord): InboundInboxD
     };
   }
   if (inbox.status === 'skipped') {
-    return { disposition: 'ack', outcome: 'skipped', reason: inbox.outcome_reason ?? undefined };
+    const reason = inbox.outcome_reason ?? undefined;
+    const outcome = reason === 'conversation_accepted'
+      ? reason
+      : QUARANTINE_REASONS.some((quarantineReason) => quarantineReason === reason)
+        ? 'quarantined'
+        : 'skipped';
+    return { disposition: 'ack', outcome, reason };
   }
   return {
     disposition: 'ack',

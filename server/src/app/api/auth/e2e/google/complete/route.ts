@@ -13,6 +13,7 @@ import {
   getSessionMaxAge,
 } from '@alga-psa/auth/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
+import { isFakeGoogleOauthEnabled } from '../oauthHarness';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -31,7 +32,7 @@ function isAllowedCallbackUrl(value: string | null): boolean {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  if (process.env.PLAYWRIGHT_FAKE_GOOGLE_OAUTH !== 'true') {
+  if (!isFakeGoogleOauthEnabled()) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
 

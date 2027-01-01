@@ -12,7 +12,7 @@ const MarketplaceBillingIssueQueueTab = dynamic(
   () => import('@enterprise/components/billing/MarketplaceBillingIssueQueueTab'),
   {
     loading: () => (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <Spinner size="md" />
       </div>
     ),

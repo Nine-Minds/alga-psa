@@ -26,9 +26,9 @@ export default function CoManagedSeatClientView({ state, clientName, idPrefix, o
 }) {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div id={`${idPrefix}-view`} className="space-y-4">
+    <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+        <CardContent className="flex flex-wrap items-center justify-between gap-toolbar pt-card-y">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">{state.panel

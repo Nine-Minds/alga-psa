@@ -16,6 +16,7 @@ import { normalizeEmailAddress } from '../../lib/email/addressUtils';
 import { audienceIsInternal, type CommentAudience } from '../../lib/commentAudience';
 import { type ContentAudienceReader } from '../../lib/contentAudience';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
+import { findInternalUserByEmail } from '../../lib/email/internalUserByEmail';
 import { ContactModel } from '../../models/contactModel';
 import { createClientWithDefaults } from '../../models/clientCreation';
 import { buildContactCreatedPayload } from '../streams/domainEventBuilders/contactEventBuilders';
@@ -225,18 +226,7 @@ export async function findContactByEmail(
 
   const contact = await withAdminTransaction(async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
-      const internalUser = await db.table('users')
-        .select(
-          'user_id',
-          'first_name',
-          'last_name',
-          'email',
-          'is_inactive'
-        )
-        .where({ user_type: 'internal' })
-        .andWhereRaw('lower(email) = ?', [normalizedEmail])
-        .orderBy('created_at', 'asc')
-        .first();
+      const internalUser = await findInternalUserByEmail(db, normalizedEmail);
 
       if (internalUser) {
         const displayName = `${internalUser.first_name || ''} ${internalUser.last_name || ''}`.trim();
@@ -1347,15 +1337,26 @@ export async function findEmailProviderMailboxAddress(
   providerId: string,
   tenant: string
 ): Promise<string | null> {
+  return (await findInboundEmailProviderMailbox(providerId, tenant)).address;
+}
+
+export async function findInboundEmailProviderMailbox(
+  providerId: string,
+  tenant: string
+): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null; hasConversationRoutes: boolean }> {
   const { withAdminTransaction } = await import('@alga-psa/db');
 
   return withAdminTransaction(async (trx: Knex.Transaction) => {
     const provider = await tenantDb(trx, tenant).table('email_providers')
-      .select('mailbox')
+      .select('mailbox', 'conversation_reply_accepted_at', 'conversation_routes_issued_at')
       .where({ id: providerId })
-      .first<{ mailbox?: string | null }>();
+      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null; conversation_routes_issued_at: Date | null }>();
 
-    return normalizeEmailAddress(provider?.mailbox ?? undefined);
+    return {
+      address: normalizeEmailAddress(provider?.mailbox ?? undefined),
+      conversationReplyAcceptedAt: provider?.conversation_reply_accepted_at ?? null,
+      hasConversationRoutes: provider?.conversation_routes_issued_at != null,
+    };
   });
 }
 
@@ -1570,6 +1571,7 @@ export async function createCommentFromEmail(
         author_type: ticketModelAuthorType,
         author_id: commentData.author_id,
         contact_id: commentData.contact_id,
+        reopenBundleMasterOnChildReply: !commentData.opensTicket,
         metadata: {
           ...buildInboundEmailCommentMetadata(
             commentData.metadata,
@@ -1585,6 +1587,8 @@ export async function createCommentFromEmail(
       }, tenant, trx, eventPublisher, analyticsTracker, userId);
 
       // Apply the shared response-state rules to the comment's final visibility.
+      // Bundle child→master reopen already ran inside TicketModel.createComment
+      // before response-state evaluation when ticket.master_ticket_id is set.
       // The announcer writes to the durable outbox on inbound-email paths.
       if (normalizedAuthorType === 'client' || normalizedAuthorType === 'internal') {
         const { applyCommentResponseState, announcerFor } = await import('../../lib/tickets/responseState');

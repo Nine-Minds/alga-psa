@@ -53,6 +53,7 @@ vi.mock('@alga-psa/db', () => ({
     return callback(trx);
   }),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -83,8 +84,10 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
     mocks.createContactForInboundSender(...args),
   findValidClientPrimaryContactId: (...args: unknown[]) =>
     mocks.findValidClientPrimaryContactId(...args),
-  findEmailProviderMailboxAddress: (...args: unknown[]) =>
-    mocks.findEmailProviderMailboxAddress(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await mocks.findEmailProviderMailboxAddress(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: unknown[]) =>
     mocks.upsertTicketWatchListRecipients(...args),
   createTicketFromEmail: (...args: unknown[]) => mocks.createTicketFromEmail(...args),

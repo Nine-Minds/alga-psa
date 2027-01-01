@@ -5,7 +5,7 @@ import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { loadPortalTicketExternalLinks } from '../../lib/portalTicketExternalLinks';
-import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceVisibleSql, mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
@@ -912,6 +912,11 @@ export const addClientTicketComment = withAuth(async (
 
       let responseStateChanged = false;
       if (!isInternal) {
+        // Independent of the response-state tracking setting. Run before
+        // applyCommentResponseState so a freshly reopened master receives
+        // awaiting_internal in sync_updates mode.
+        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
+
         const { previousState, newState } = await applyCommentResponseState(trx, {
           tenant,
           ticketId,
@@ -920,9 +925,6 @@ export const addClientTicketComment = withAuth(async (
           userId,
         });
         responseStateChanged = newState !== previousState;
-
-        // Independent of the response-state tracking setting.
-        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
       }
 
       // Publish comment added event
@@ -1017,6 +1019,7 @@ export const updateClientTicketComment = withAuth(async (
         })
         .whereNull('deleted_at')
         .whereNull('actor_display_name')
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {
@@ -1445,6 +1448,7 @@ export const deleteClientTicketComment = withAuth(async (user, { tenant }, comme
         })
         .whereNull('deleted_at')
         .whereNull('actor_display_name')
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {
@@ -1699,6 +1703,9 @@ export const createClientTicket = withAuth(async (user, { tenant }, data: FormDa
         priority_id: validatedData.priority_id,
         client_id: visibility.clientId,
         contact_id: visibility.contactId, // Maps to contact_name_id in database
+        // Nothing here tells the person that colleagues would see the ticket, so the client's
+        // default contact group does not apply.
+        contact_group_id: null,
         // The portal never asks where the ticket is, so leave it unsaid: the model fills it from
         // the portal user's own contact (or the client default), and a remote worker gets none.
         location_id: undefined,

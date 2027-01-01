@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -10,6 +11,7 @@ import { createStatus, isStatusActionError, statusActionErrorMessage, updateStat
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface StatusDialogProps {
   open: boolean;
@@ -31,7 +33,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   existingStatuses
 }) => {
   const [statusName, setStatusName] = useState('');
-  const [statusOrder, setStatusOrder] = useState(0);
+  const [statusOrder, setStatusOrder] = useState<number | undefined>();
   const [isClosed, setIsClosed] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const { t } = useTranslation('common');
@@ -46,7 +48,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   useEffect(() => {
     if (editingStatus) {
       setStatusName(editingStatus.name);
-      setStatusOrder(editingStatus.order_number || 0);
+      setStatusOrder(editingStatus.order_number || undefined);
       setIsClosed(editingStatus.is_closed || false);
       setIsDefault(editingStatus.is_default || false);
     } else {
@@ -117,10 +119,12 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         toast.success(t('statusDialog.created', 'Status created successfully'));
       }
       
+      // Status names feed the activities ticket-status filter and the project status trees.
+      invalidateReferenceList(['ticketStatuses', 'projectsWithPhases']);
       onSuccess();
       onOpenChange(false);
       setStatusName('');
-      setStatusOrder(0);
+      setStatusOrder(undefined);
       setIsClosed(false);
       setIsDefault(false);
     } catch (error) {
@@ -138,7 +142,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-status-button"
         type="button"
@@ -146,7 +150,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         onClick={() => {
           onOpenChange(false);
           setStatusName('');
-          setStatusOrder(0);
+          setStatusOrder(undefined);
           setIsClosed(false);
           setIsDefault(false);
         }}
@@ -177,9 +181,9 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
     >
       <DialogContent>
         <form id="status-dialog-form" onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('statusDialog.nameLabel', 'Status name')}
               </label>
               <Input
@@ -192,25 +196,25 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
               </label>
-              <Input
+              <NumericInput
                 id="status-order"
-                type="number"
-                min="1"
-                max="100"
-                value={statusOrder}
-                onChange={(e) => setStatusOrder(parseInt(e.target.value) || 0)}
                 required
+                maxDecimals={0}
+                min={1}
+                max={100}
+                value={statusOrder}
+                onChange={setStatusOrder}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t(
                   'statusDialog.orderHelp',
                   'Controls the order in which statuses appear in dropdown menus throughout the platform.',
                 )}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-fact">
                 {(() => {
                   const statusesOfType = existingStatuses.filter(s => s.status_type === selectedStatusType);
                   const usedOrders = statusesOfType
@@ -228,7 +232,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
               </p>
             </div>
             
-            <div className="space-y-3">
+            <div className="space-y-field">
               <Checkbox
                 id="status-is-closed"
                 label={t('statusDialog.markClosed', 'Mark as closed status')}
@@ -252,7 +256,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                     onChange={(e) => setIsDefault((e.target as HTMLInputElement).checked)}
                   />
                   {isClosed && (
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 mt-help">
                       {t('statusDialog.defaultClosedHelp', 'A closed status cannot be the default for new items.')}
                     </p>
                   )}

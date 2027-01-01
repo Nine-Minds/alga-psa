@@ -430,6 +430,7 @@ describe('addClientTicketComment response source metadata', () => {
                     // Ownership lookup: comment_id + user_id + visibility guards
                     const ownershipBuilder: any = {
                       whereNull: vi.fn(() => ownershipBuilder),
+                      whereRaw: vi.fn(() => ownershipBuilder),
                       first: vi.fn().mockResolvedValue({
                         comment_id: 'comment-1',
                         ticket_id: TICKET_1,

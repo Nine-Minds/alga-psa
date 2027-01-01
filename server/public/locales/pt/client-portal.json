@@ -76,7 +76,6 @@
       "allTypes": "Todos os tipos",
       "allStatuses": "Todos os status"
     },
-    "clearFilters": "Limpar filtros",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -87,7 +86,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Detalhes do recurso",
-    "createTicket": "Criar ticket",
+    "createTicket": "Adicionar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha",
     "loadFailed": "Falha ao carregar os dispositivos"
@@ -295,7 +294,7 @@
     },
     "quickActions": {
       "title": "Ações rápidas",
-      "createTicket": "Criar ticket",
+      "createTicket": "Novo ticket",
       "requestAppointment": "Solicitar agendamento",
       "viewLatestInvoice": "Ver última fatura",
       "newServiceRequest": "Nova solicitação de serviço",
@@ -596,6 +595,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Conta bancária dos EUA",
+      "bankVerification": {
+        "pending": "Verificação pendente",
+        "expired": "Verificação expirada",
+        "update": "Atualizar ou renovar a autorização",
+        "usdOnly": "O pagamento automático exige faturamento em USD"
+      },
+      "cardStopped": "Não é possível cobrar. Adicione este cartão novamente ou use outro.",
       "loadError": "Falha ao carregar dados de faturamento",
       "addPaymentError": "Falha ao adicionar forma de pagamento",
       "removePaymentError": "Falha ao remover a forma de pagamento",
@@ -613,6 +620,7 @@
         "paysFor": "Paga por {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Adicionar conta bancária dos EUA",
         "setDefault": "Definir padrão",
         "remove": "Remover",
         "addPaymentMethod": "Adicionar forma de pagamento",
@@ -646,11 +654,16 @@
         "error": "Não foi possível salvar o cartão. Tente novamente."
       },
       "autopay": {
+        "bankConsent": "Autorizo débitos bancários recorrentes para faturas finalizadas.",
+        "changeBankAccount": "Usar esta conta bancária para o pagamento automático",
+        "noPaymentMethods": "Adicione uma forma de pagamento qualificada para ativar o pagamento automático.",
         "title": "Métodos de pagamento e pagamento automático",
         "loading": "Carregando métodos de pagamento…",
         "profileUnavailable": "Os métodos de pagamento e as configurações de pagamento automático não estão disponíveis para este perfil de faturamento.",
         "cardFallback": "Cartão",
         "enrolled": "O pagamento automático está ativado.",
+        "notCollecting": "O pagamento automático não está cobrando: {{method}} precisa de uma nova autorização. Adicione essa forma de pagamento novamente e depois escolha-a para o pagamento automático.",
+        "notCollectingCard": "O pagamento automático não está cobrando: não é possível cobrar em {{method}}. Adicione este cartão novamente ou use outro e depois escolha-o para o pagamento automático.",
         "disable": "Desativar o pagamento automático",
         "consent": "Autorizo cobranças recorrentes neste cartão para faturas finalizadas.",
         "enable": "Ativar o pagamento automático",
@@ -671,7 +684,8 @@
         "notPayable": "Esta fatura já não pode ser paga com este link. Pode já estar paga ou já não aceitar pagamento online.",
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
-        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link.",
+        "paymentPending": "Já está a ser processado um pagamento bancário para esta fatura."
       },
       "algapay": {
         "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
@@ -730,6 +744,11 @@
           "finalizationSummary": "Na finalização (aviso de {{days}} d)"
         },
         "loadError": "Não foi possível carregar as configurações de pagamento do AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Consulte o e-mail da Stripe para concluir a verificação da sua conta bancária.",
+        "verified": "Conta bancária verificada e guardada.",
+        "unavailable": "A sua conta bancária não está disponível para pagamento automático. Verifique-a ou adicione novamente uma conta bancária."
       }
     }
   },
@@ -937,6 +956,7 @@
       "title": "Gerenciamento de usuários",
       "searchUsers": "Pesquisar usuários",
       "addNewUser": "Adicionar novo usuário",
+      "newUser": "Novo usuário",
       "addUser": "Adicionar usuário",
       "editUser": "Editar usuário",
       "removeUser": "Remover usuário",
@@ -1093,6 +1113,7 @@
       "deleteSharedRequestsNote": "Os membros deixam de ver as solicitações de serviço uns dos outros, a menos que outro grupo as compartilhe.",
       "deleteAllRequestsNote": "Os membros passam a ver somente as próprias solicitações de serviço e as de seus subordinados, a menos que outro grupo compartilhe mais.",
       "deleteForms": "Formulários de solicitação de serviço oferecidos a este grupo: {{count}}. O grupo é removido deles.",
+      "deleteDefault": "Este é o grupo padrão para novos tickets. Depois disso, eles deixarão de ser compartilhados automaticamente com um grupo.",
       "deleteTickets": "Tickets compartilhados com este grupo: {{count}}. O grupo é removido deles.",
       "showMembers": "Mostrar membros",
       "hideMembers": "Ocultar membros",
@@ -1173,21 +1194,11 @@
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "filters": {
-      "title": "Filtrar notificações",
-      "description": "Selecione critérios para filtrar as atividades de notificação.",
-      "statusLabel": "Status",
-      "unreadOnly": "Somente não lidas",
-      "showRead": "Mostrar lidas",
       "categoryLabel": "Categoria",
       "allCategories": "Todas as categorias",
-      "categoryPlaceholder": "Selecione uma categoria...",
       "dateRangeLabel": "Intervalo de datas",
       "priorityLabel": "Prioridade",
-      "allPriorities": "Todas as prioridades",
-      "priorityPlaceholder": "Selecione uma prioridade...",
-      "reset": "Redefinir",
-      "cancel": "Cancelar",
-      "apply": "Aplicar filtros"
+      "allPriorities": "Todas as prioridades"
     },
     "card": {
       "unread": "Não lida",
@@ -1391,6 +1402,9 @@
     "account": {
       "userNotLinkedToContact": "Seu usuário do portal não está vinculado a nenhum contato. Entre em contato com o suporte se isso continuar.",
       "userNotLinkedToClient": "Seu usuário do portal não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
+      "billingProfileAccessDenied": "Você não tem acesso a esse perfil de faturamento.",
+      "autopayProfileLoadFailed": "Não foi possível carregar as configurações de pagamento automático de um perfil de faturamento. Tente novamente.",
+      "savedPaymentMethodsLoadFailed": "Não foi possível carregar os métodos de pagamento salvos. Tente novamente.",
       "contactNotLinkedToClient": "Seu contato não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
       "clientNotFound": "Conta de cliente não encontrada. Ela pode ter sido excluída ou você pode não ter mais acesso.",
       "serviceNotFound": "Serviço não encontrado ou não está mais ativo. Atualize a página e tente novamente.",
@@ -1407,6 +1421,8 @@
       "invoiceData": "Sem autorização para acessar os dados da fatura",
       "billingData": "Sem autorização para acessar os dados de faturamento",
       "settingsUpdate": "Você não tem permissão para alterar estas configurações.",
+      "settingsRead": "Você não tem permissão para visualizar estas configurações.",
+      "mspOnly": "Os avisos do portal do cliente só podem ser gerenciados por usuários do MSP.",
       "billingSegment": "Sem autorização para acessar esse segmento de faturamento",
       "warrantyReport": "Permissão negada: o relatório de vencimento da garantia não está habilitado para sua conta",
       "auditReport": "Permissão negada: o relatório de auditorias no local não está habilitado para sua conta",
@@ -1482,6 +1498,7 @@
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
+    "bankPaymentPending": "Pagamento bancário em processamento",
     "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
     "algapayApproved": "Pagamento automático aprovado para esta fatura.",
     "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",
@@ -1537,7 +1554,6 @@
       "description": "O que uma vistoria do seu local encontrou, o que não encontrou e o que não era previsto ali.",
       "detailTitle": "Auditoria no local",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Cada auditoria lista os dispositivos encontrados em um local e os que não foram.",
       "empty": "Seu provedor ainda não compartilhou nenhuma auditoria no local com você.",
       "emptyRestricted": "Uma auditoria no local abrange todos os dispositivos de um local, por isso é exibida apenas para quem pode ver todos os seus dispositivos. Seu acesso está limitado a alguns deles.",
       "truncated": "Exibindo {{count}} dispositivos, primeiro os ausentes e os inesperados; as contagens acima abrangem toda a auditoria.",

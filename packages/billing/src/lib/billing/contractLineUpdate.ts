@@ -11,9 +11,13 @@ import {
 import type { IContractLine } from '@alga-psa/types';
 import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
     describeContractLineDeactivationRefusal,
     getContractLineDeactivationRefusal,
@@ -88,7 +92,7 @@ export class ProtectedContractLineCadenceError extends Error {
     constructor() {
         super(
             'This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. '
-            + "Its billing frequency can still be confirmed as the client's billing period.",
+            + 'Its billing frequency can still be confirmed as the billing cycle it bills on.',
         );
         this.name = 'ProtectedContractLineCadenceError';
     }
@@ -359,7 +363,7 @@ export async function updateContractLineInTransaction(
     // and its frequency is left byte-identical.
     const clientBillingCycle =
         'cadence_owner' in safeUpdateData || 'billing_frequency' in safeUpdateData
-            ? await getOwnerClientBillingCycleForContract(trx, tenant, existingPlan.contract_id)
+            ? await getContractLineBillingCycle(trx, tenant, existingPlan.contract_id, { contractLineId: planId })
             : null;
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         // Post-update type: a type change to Hourly/Usage resets inherited advance.
@@ -399,6 +403,10 @@ export async function updateContractLineInTransaction(
 export type ContractLineActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineActionErrorFrom(error: unknown): ContractLineActionError | null {
+    if (isBundledServiceRateNotAllowedError(error)) {
+      return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+    }
+
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
         return permissionError(error.message, getActionErrorMessageKey(error));
     }

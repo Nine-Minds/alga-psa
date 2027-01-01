@@ -8,7 +8,7 @@ import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementCl
 export {
   assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError, countLiveCoManagedSeatArrangementsForClient,
 } from './seatArrangementClientGuard';
-export { readContactGroupUsage, removeContactGroup, type ContactGroupRemoval, type ContactGroupUsage } from './contactGroupCleanup';
+export { isContactGroupInUse, readContactGroupUsage, removeContactGroup, type ContactGroupRemoval, type ContactGroupUsage } from './contactGroupCleanup';
 
 // Raw tenant scoping (not @alga-psa/db's tenantDb) so @alga-psa/core does not
 // depend on @alga-psa/db — that import direction creates a core<->db build cycle.

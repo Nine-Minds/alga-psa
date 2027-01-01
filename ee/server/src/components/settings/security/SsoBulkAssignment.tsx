@@ -261,7 +261,7 @@ export default function SsoBulkAssignment() {
         />
       </SettingsSection>
 
-      <SettingsSection title={t("ssoBulk.bulk.title")} description={t("ssoBulk.bulk.description")}>
+      <SettingsSection wide title={t("ssoBulk.bulk.title")} description={t("ssoBulk.bulk.description")}>
         {shouldShowFallback ? (
           <Alert variant="info">
             <AlertDescription>

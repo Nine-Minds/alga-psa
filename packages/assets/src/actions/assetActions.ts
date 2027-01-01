@@ -86,7 +86,7 @@ import { orderEntityAssetIds, type EntityAssociationRow } from '../lib/entityAss
 import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, selectedAssetTypes } from '../lib/assetListFilters';
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { assignTicketToUser, authorizeTicketUpdate } from '@alga-psa/shared/services/tickets/ticketAssigneeCore';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -2489,10 +2489,12 @@ export const getMaintenanceAggregates = withAuth(async (user, { tenant }): Promi
 /** Stamp the ticket created through the composition-layer QuickAddTicket. The row lock makes retries idempotent. */
 export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurrence_id: string, ticket_id: string): Promise<AssetMaintenanceOccurrence | AssetActionError> => {
     const { knex } = await createTenantKnex();
-    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
+    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex) || !await hasPermission(user, 'ticket', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
     try {
         const occurrence = await withTransaction(knex, async (trx) => {
             const current = await getOccurrenceForMutation(trx, tenant, user as AssetAuthUser, occurrence_id);
+            // The link operation is session-free: authorizing the supplied ticket is this caller's job.
+            await authorizeTicketUpdate(trx, { tenant, user: user as any, ticketId: ticket_id });
             return linkMaintenanceOccurrenceTicket(trx, tenant, user.user_id, current.occurrence_id, ticket_id);
         });
         return asOccurrence(occurrence);
@@ -2559,13 +2561,9 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
             if (!occurrence) throw new Error('Maintenance occurrence not found');
             await createAuthorizedAssetUpdateContextForUser(trx, tenant, user as AssetAuthUser, occurrence.asset_id);
             if (!occurrence.ticket_id) throw new Error('Occurrence has no linked ticket to assign');
-            // Preserve the row lock previously acquired by prepareTicketAssigneeChange.
-            await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: occurrence.ticket_id }).forUpdate().first('ticket_id');
-            // Re-key additional agents with the principal and retain the team/lead invariant.
-            await TicketModel.updateTicket(occurrence.ticket_id, {
-                assigned_to: assignee_user_id,
-                updated_by: user.user_id,
-            }, tenant, trx);
+            await assignTicketToUser(trx, {
+                tenant, user: user as any, ticketId: occurrence.ticket_id, assigneeUserId: assignee_user_id,
+            });
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3434,7 +3432,24 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            const { context, asset } = await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            if (validatedData.entity_type === 'ticket') {
+                // The same rule as every other ticket asset link: an internal user, record-level read of the asset
+                // (unreadable answers 'Asset not found') and the asset's client equal to the ticket's client.
+                if (user.user_type !== 'internal') {
+                    throw new Error('Permission denied: Cannot create asset associations');
+                }
+                await assertAssetReadAllowedById(trx, tenant, context, validatedData.asset_id);
+                const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+                    .where({ ticket_id: validatedData.entity_id })
+                    .first('client_id');
+                if (!ticket) {
+                    throw new Error('Ticket not found');
+                }
+                if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+                    throw new Error('Asset does not belong to the ticket\'s client');
+                }
+            }
         });
     } catch (error) {
         console.error('Error creating asset association:', error);

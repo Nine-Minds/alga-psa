@@ -53,7 +53,8 @@ export function isReadFieldHidden(
  *
  * - `resource`   aliases naming the whole resource (also the `table.` prefixes of its columns). Hidden => row suppressed.
  * - `identifier` aliases naming the identifier(s) that locate the row. Hidden => row suppressed.
- * - `fields`     EXTRA aliases for a field beyond the implicit `[name, values.name, <table>.name]`. Hidden => field omitted.
+ * - `fields`     EXTRA aliases or source/field references beyond the implicit `[name, values.name, <table>.name]`.
+ *                Hidden source (or hidden field) => field omitted.
  * - `derived`    display values built from another source: field => source aliases or explicit source/field references.
  *                Dependencies follow other fields and child paths transitively; references retain the named source's scope.
  *                Hidden source (or hidden field) => field set to null, never dropped.
@@ -63,7 +64,7 @@ export function isReadFieldHidden(
 export interface RedactableRecordSource {
   readonly resource: readonly string[];
   readonly identifier: readonly string[];
-  readonly fields: Readonly<Record<string, readonly string[]>>;
+  readonly fields: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly derived: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly children?: Readonly<Record<string, RedactableRecordSource | RedactableRecordVariants>>;
   /** Schema fields that accept both snake_case and camelCase policy paths. */
@@ -502,6 +503,10 @@ export function projectRecordByRedactions<T extends Record<string, any>>(
 const ids = (...names: string[]) => names;
 
 /** Canonical project resource names shared by action projections and REST source descriptors. */
+export const PROJECT_CLIENT_IDENTITY_FIELDS = [
+  'client_id', 'client_name', 'clientName', 'clientId', 'client', 'clients',
+  'clients.client_id', 'clients.client_name', 'p.client_id', 'c.client_id', 'c.client_name',
+] as const;
 export const PROJECT_RESOURCE_ALIASES = ['project', 'projects'] as const;
 /** Canonical identities shared by action projections and REST source descriptors. */
 export const PROJECT_IDENTITY_ALIASES = ids(
@@ -991,6 +996,9 @@ const taskNameFieldAliases = [
   'tasks.task_name',
 ];
 
+// A task description can be rendered or indexed from either stored representation.
+const taskDescriptionFields = ['description', 'description_rich_text'] as const;
+
 type ResourceDefinition = {
   aliases: readonly string[];
   identifiers: readonly string[];
@@ -1118,7 +1126,8 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       phaseName: [...PHASE_NAME_ALIASES, 'project_phases.phase_name'],
       project_name: [...PROJECT_NAME_ALIASES, 'projects.project_name'],
       projectName: [...PROJECT_NAME_ALIASES, 'projects.project_name'],
-      description: ['description', 'project_tasks.description'],
+      description: taskDescriptionFields,
+      description_rich_text: taskDescriptionFields,
       status_name: [...commonStatusName, 'project_status_mappings.custom_name'],
       assigned_user_name: commonAssignedName,
       client_name: commonClientName,

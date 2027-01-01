@@ -15,6 +15,7 @@ import { withAuth } from '@alga-psa/auth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
+import { isMissingPaymentRelation } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import Stripe from 'stripe';
 import { STRIPE_WEBHOOK_EVENTS, reconcileStripeWebhookEvents, stripeWebhookUrls, getStripeBaseUrl } from '../payments/stripeWebhookEvents';
 import {
@@ -130,6 +131,7 @@ export const getPaymentConfigAction = withAuth(async (user, { tenant }): Promise
 
     return { success: true, data: displayConfig };
   } catch (error) {
+    if (isMissingPaymentRelation(error, 'payment_provider_configs')) return { success: true, data: null };
     logger.error('[PaymentActions] Failed to get payment config', { error });
     return { success: false, error: 'Failed to get payment configuration' };
   }

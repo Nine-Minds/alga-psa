@@ -414,6 +414,7 @@ export async function changeThreadAudience(
   if (await isCoManagedWorkspace(trx, tenant)) throw new CommentAudienceError();
   const db = tenantDb(trx, tenant);
   const thread = await db.table('comment_threads').where('thread_id', input.threadId).whereNotNull('ticket_id')
+    .whereRaw('?', [mainStreamThreadSql(trx, 'comment_threads')])
     .forUpdate().first('thread_id', 'ticket_id', 'collaboration_audience', 'is_internal');
   if (!thread) throw new CommentAudienceError();
   const previous = resolveCommentAudience(thread);

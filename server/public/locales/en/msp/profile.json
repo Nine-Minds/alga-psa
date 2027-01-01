@@ -6,6 +6,7 @@
       "security": "Security",
       "sso": "Single sign-on",
       "apiKeys": "API keys",
+      "apiAndMcp": "API & MCP",
       "notifications": "Notifications",
       "calendar": "Calendar",
       "keyboardShortcuts": "Keyboard shortcuts",
@@ -100,6 +101,7 @@
       "userRoles": "User roles",
       "policies": "Policies",
       "apiKeys": "API keys",
+      "apiAndMcp": "API & MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "User provisioning",
       "servicePrincipals": "Service principals"
@@ -246,7 +248,6 @@
       "title": "All user sessions",
       "description": "Everyone who is signed in now, your own users and client portal users. Revoking a session signs that person out on that device.",
       "filters": {
-        "search": "Search",
         "searchPlaceholder": "Search by name, email, device, or IP...",
         "user": "User",
         "allUsers": "All users",
@@ -255,9 +256,7 @@
         "userType": "User type",
         "allTypes": "All types",
         "from": "From",
-        "to": "To",
-        "selectDate": "Select date",
-        "reset": "Reset"
+        "to": "To"
       },
       "loginMethods": {
         "password": "Password",
@@ -865,8 +864,7 @@
           "active": "Active",
           "inactive": "Inactive",
           "lastUsedAfter": "Last used after",
-          "expiresBefore": "Expires before",
-          "reset": "Reset"
+          "expiresBefore": "Expires before"
         },
         "columns": {
           "description": "Description",
@@ -904,6 +902,33 @@
           "loadFailed": "Failed to load API keys. Please ensure you have admin privileges.",
           "deactivateFailed": "Failed to deactivate API key. Please ensure you have admin privileges."
         }
+      }
+    },
+    "mcpConnections": {
+      "title": "Connected MCP clients",
+      "description": "The AI apps people connected to AlgaPSA over MCP. Each app works with its owner's permissions. The last active date is approximate: it shows when the app last renewed its access.",
+      "searchPlaceholder": "Search by owner or app",
+      "columns": {
+        "owner": "Owner",
+        "app": "App",
+        "host": "Host",
+        "connected": "Connected",
+        "lastActive": "Last active (approx.)",
+        "actions": "Actions"
+      },
+      "inactiveOwner": "Inactive",
+      "unknownOwner": "Unknown owner",
+      "neverActive": "Never",
+      "empty": "No connected clients.",
+      "disconnect": "Disconnect",
+      "subscriptionsLink": "View MCP subscriptions",
+      "dialog": {
+        "title": "Disconnect client",
+        "message": "Disconnect \"{{app}}\"? This connection belongs to {{owner}}. Access ends immediately and the client's event subscriptions are deleted too. To reconnect, the owner has to authorize the app again."
+      },
+      "errors": {
+        "loadFailed": "Failed to load connections.",
+        "disconnectFailed": "Failed to disconnect."
       }
     }
   },
@@ -985,6 +1010,10 @@
       "invalidExpiration": "Choose a valid expiration date for this API key.",
       "notFound": "API key not found.",
       "rateLimitsPositive": "API rate limits must be positive whole numbers."
+    },
+    "mcpConnections": {
+      "internalOnly": "Permission denied: MCP connection management is restricted to internal users",
+      "notFound": "Connection not found."
     },
     "webhooks": {
       "invalidInput": "Check the webhook settings and try again.",

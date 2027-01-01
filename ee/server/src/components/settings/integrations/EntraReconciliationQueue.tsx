@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Clock, ShieldAlert, Users } from 'lucide-rea
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EntraSection } from './entra/EntraSection';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   dismissEntraQueueItem,
@@ -20,7 +21,7 @@ import { QuickAddContact } from '@alga-psa/clients/components';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import type { IContact } from '@alga-psa/types';
 
-type QueueCategoryFilter = 'all' | 'conflicts' | 'access' | 'incomplete' | 'matches';
+type QueueCategoryFilter = 'all' | 'conflicts' | 'access' | 'incomplete' | 'emailOwned' | 'matches';
 type TFunction = (key: string, options?: Record<string, unknown>) => string;
 
 const LEGACY_SEAT_REVIEW_EFFECT_TYPE = 'legacy_co_managed_seat_manual_review';
@@ -257,12 +258,20 @@ export default function EntraReconciliationQueue() {
     [items]
   );
 
+  // A different reason from `ownership_conflict`: the email belongs to a contact at another client
+  // (or at none). Its own section and count, and Dismiss is the only action.
+  const emailOwnedItems = React.useMemo(
+    () => items.filter((item) => resolveItemReason(item) === 'email_owned_by_other_client'),
+    [items]
+  );
+
   const ambiguousMatches = React.useMemo(
     () =>
       items.filter((item) => {
         const reason = resolveItemReason(item);
         return (
           reason !== 'ownership_conflict' &&
+          reason !== 'email_owned_by_other_client' &&
           reason !== 'portal_identity_conflict' &&
           reason !== 'excluded_contact_retained'
         );
@@ -292,12 +301,14 @@ export default function EntraReconciliationQueue() {
     ownershipConflicts.length +
     unresolvedAccessCount +
     incompleteEffects.length +
+    emailOwnedItems.length +
     ambiguousMatches.length;
 
   const activeCategoryCount = [
     ownershipConflicts.length > 0,
     unresolvedAccessCount > 0,
     incompleteEffects.length > 0,
+    emailOwnedItems.length > 0,
     ambiguousMatches.length > 0,
   ].filter(Boolean).length;
 
@@ -392,6 +403,7 @@ export default function EntraReconciliationQueue() {
     conflicts: ownershipConflicts.length,
     access: unresolvedAccessCount,
     incomplete: incompleteEffects.length,
+    emailOwned: emailOwnedItems.length,
     matches: ambiguousMatches.length,
   };
   const effectiveCategoryFilter: QueueCategoryFilter =
@@ -415,6 +427,9 @@ export default function EntraReconciliationQueue() {
   const showIncomplete =
     incompleteEffects.length > 0 &&
     (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'incomplete');
+  const showEmailOwned =
+    emailOwnedItems.length > 0 &&
+    (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'emailOwned');
   const showMatches =
     ambiguousMatches.length > 0 &&
     (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'matches');
@@ -424,6 +439,8 @@ export default function EntraReconciliationQueue() {
       id="entra-reconciliation-queue"
       icon={Users}
       title={t('integrations.entra.reconciliation.title')}
+      description={t('integrations.entra.reconciliation.description')}
+      wide
       tone={totalOpenCount > 0 ? 'warning' : 'default'}
       action={
         <Button
@@ -452,10 +469,7 @@ export default function EntraReconciliationQueue() {
       {successMessage ? <p className="text-sm text-success">{successMessage}</p> : null}
 
       {activeCategoryCount > 1 ? (
-        <div
-          className="mb-3 flex flex-wrap gap-1.5"
-          id="entra-reconciliation-queue-filters"
-        >
+        <div className="flex flex-wrap gap-1.5" id="entra-reconciliation-queue-filters">
           <Button
             id="entra-queue-filter-all"
             type="button"
@@ -501,6 +515,19 @@ export default function EntraReconciliationQueue() {
             >
               {t('integrations.entra.reconciliation.filters.incomplete', {
                 count: incompleteEffects.length,
+              })}
+            </Button>
+          ) : null}
+          {emailOwnedItems.length > 0 ? (
+            <Button
+              id="entra-queue-filter-email-owned"
+              type="button"
+              size="xs"
+              variant={effectiveCategoryFilter === 'emailOwned' ? 'default' : 'outline'}
+              onClick={() => setCategoryFilter('emailOwned')}
+            >
+              {t('integrations.entra.reconciliation.filters.emailOwned', {
+                count: emailOwnedItems.length,
               })}
             </Button>
           ) : null}
@@ -902,6 +929,82 @@ export default function EntraReconciliationQueue() {
           </div>
         ) : null}
 
+        {showEmailOwned ? (
+          <div id="entra-queue-section-email-owned">
+            <SettingsPart
+              title={t('integrations.entra.reconciliation.sections.emailOwned.title', {
+                count: emailOwnedItems.length,
+              })}
+              help={t('integrations.entra.reconciliation.sections.emailOwned.description')}
+            >
+            <div className="space-y-block">
+              {emailOwnedItems.map((item) => (
+                <div
+                  key={item.queueItemId}
+                  className="rounded-md border border-border/60 p-tile text-sm"
+                  id={`entra-queue-item-${item.queueItemId}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                    <p className="font-medium">{readablePersonName(item, personFallback)}</p>
+                    <Badge variant="warning" size="sm" id={`entra-queue-reason-${item.queueItemId}`}>
+                      {t('integrations.entra.reconciliation.reason.emailOwnedByOtherClient')}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('integrations.entra.reconciliation.queuedAt', {
+                      identity:
+                        item.email ||
+                        item.userPrincipalName ||
+                        t('integrations.entra.reconciliation.noEmailIdentity'),
+                      time: formatDateTime(item.createdAt),
+                    })}
+                  </p>
+                  <div
+                    className="mt-fact text-xs text-muted-foreground"
+                    id={`entra-queue-owner-${item.queueItemId}`}
+                  >
+                    {item.owner?.visible ? (
+                      <>
+                        <p>
+                          {item.owner.clientName
+                            ? t('integrations.entra.reconciliation.owner.at', {
+                                name: item.owner.fullName,
+                                client: item.owner.clientName,
+                              })
+                            : t('integrations.entra.reconciliation.owner.noClient', {
+                                name: item.owner.fullName,
+                              })}
+                        </p>
+                        {item.owner.kind === 'additional' ? (
+                          <p>{t('integrations.entra.reconciliation.owner.additionalNote')}</p>
+                        ) : null}
+                        {item.owner.isInactive ? (
+                          <p>{t('integrations.entra.reconciliation.owner.inactiveNote')}</p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p>{t('integrations.entra.reconciliation.owner.hidden')}</p>
+                    )}
+                  </div>
+                  <div className="mt-block flex flex-wrap gap-toolbar">
+                    <Button
+                      id={`entra-queue-dismiss-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleDismiss(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.dismiss')}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            </SettingsPart>
+          </div>
+        ) : null}
+
         {showMatches ? (
           <div className="space-y-2" id="entra-queue-section-ambiguous-matches">
             {activeCategoryCount > 1 ? (
@@ -952,9 +1055,9 @@ export default function EntraReconciliationQueue() {
                     ))}
                   </ul>
                 ) : null}
-                <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
+                <div className="mt-3 space-y-2">
                   {item.clientId ? (
-                    <p className="text-xs text-muted-foreground sm:col-span-3">
+                    <p className="text-xs text-muted-foreground">
                       {item.clientName
                         ? t('integrations.entra.reconciliation.scopedToNamedClient', {
                             client: item.clientName,
@@ -962,53 +1065,55 @@ export default function EntraReconciliationQueue() {
                         : t('integrations.entra.reconciliation.scopedToMappedClient')}
                     </p>
                   ) : null}
-                  <ContactPicker
-                    id={`entra-queue-existing-contact-${item.queueItemId}`}
-                    contacts={
-                      item.clientId ? contactsByClient.get(item.clientId) || [] : allContacts
-                    }
-                    value={existingContactIdByItem[item.queueItemId] || ''}
-                    onValueChange={(val) => {
-                      setExistingContactIdByItem((current) => ({
-                        ...current,
-                        [item.queueItemId]: val,
-                      }));
-                    }}
-                    placeholder={t('integrations.entra.reconciliation.contactPicker.placeholder')}
-                    label={t('integrations.entra.reconciliation.contactPicker.label')}
-                    buttonWidth="full"
-                    onAddNew={() => setQuickAddItem(item)}
-                  />
-                  <Button
-                    id={`entra-queue-resolve-existing-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleResolveExisting(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.resolveExisting')}
-                  </Button>
-                  <Button
-                    id={`entra-queue-resolve-new-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleResolveNew(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.resolveNew')}
-                  </Button>
-                  <Button
-                    id={`entra-queue-dismiss-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleDismiss(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.dismiss')}
-                  </Button>
+                  <SettingsRow>
+                    <ContactPicker
+                      id={`entra-queue-existing-contact-${item.queueItemId}`}
+                      contacts={
+                        item.clientId ? contactsByClient.get(item.clientId) || [] : allContacts
+                      }
+                      value={existingContactIdByItem[item.queueItemId] || ''}
+                      onValueChange={(val) => {
+                        setExistingContactIdByItem((current) => ({
+                          ...current,
+                          [item.queueItemId]: val,
+                        }));
+                      }}
+                      placeholder={t('integrations.entra.reconciliation.contactPicker.placeholder')}
+                      label={t('integrations.entra.reconciliation.contactPicker.label')}
+                      buttonWidth="full"
+                      onAddNew={() => setQuickAddItem(item)}
+                    />
+                    <Button
+                      id={`entra-queue-resolve-existing-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleResolveExisting(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.resolveExisting')}
+                    </Button>
+                    <Button
+                      id={`entra-queue-resolve-new-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleResolveNew(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.resolveNew')}
+                    </Button>
+                    <Button
+                      id={`entra-queue-dismiss-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleDismiss(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.dismiss')}
+                    </Button>
+                  </SettingsRow>
                 </div>
               </div>
             ))}

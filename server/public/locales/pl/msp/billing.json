@@ -30,7 +30,6 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
-    "quoteTemplatesHeading": "Szablony ofert",
     "tabs": {
       "quotes": "Oferty",
       "quoteLayouts": "Układy ofert",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Przegląd pakietu godzin",
     "bucketLoadError": "Nie udało się wczytać sald pakietów godzin. Spróbuj ponownie, aby zobaczyć aktualne salda.",
     "retryBucketBalances": "Wczytaj ponownie salda pakietów godzin",
-    "usageRecords": "Zapisy użytkowania",
     "actions": {
       "addUsage": "Dodaj użycie",
+      "newUsage": "Nowy zapis użycia",
       "updateUsage": "Aktualizuj użycie",
       "edit": "Edytuj",
-      "delete": "Usuń",
-      "resetFilters": "Resetuj"
+      "delete": "Usuń"
     },
     "filters": {
       "client": "Klient",
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
-      "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Raport użycia za okres",
     "periodAlreadyInvoiced": "Ten okres jest już zafakturowany. Popraw go w procesie korekty faktury.",
     "periodFilter": {
-      "notice": "Wyświetlane jest użycie dla okresu usługi od {{start}} do {{end}}",
-      "clear": "Wyczyść"
+      "notice": "Wyświetlane jest użycie dla okresu usługi od {{start}} do {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Eksport księgowy",
     "description": "Twórz partie eksportu, sprawdzaj mapowania i dostarczaj pliki do ręcznego importu do swojego systemu księgowego.",
     "table": {
       "batch": "Seria",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} za okres {{cycle}}; wartość miesięczna {{billedMonthly}} (zapisana częstotliwość: {{authoredMonthly}}/miesiąc).",
-    "amountDormant": "Dziś nie rozlicza: pozycja umowy, jej umowa lub jej przypisanie do klienta jest nieaktywne albo jej daty nie obejmują dzisiejszego dnia. Gdy będzie aktywna, stawka zostanie naliczona raz na okres rozliczeniowy klienta.",
+    "amountDormant": "Dziś nie rozlicza: pozycja umowy, jej umowa lub jej przypisanie do klienta jest nieaktywne albo jej daty nie obejmują dzisiejszego dnia. Gdy będzie aktywna, stawka zostanie naliczona raz na okres rozliczeniowy.",
     "amountUnavailable": "Kwota za okres jest niedostępna; otwórz pozycję umowy, aby zobaczyć szczegóły stawek.",
     "loadError": "Nie udało się wczytać kolejnych pozycji umowy. Spróbuj ponownie.",
     "initialLoadError": "Nie udało się wczytać przeglądu częstotliwości rozliczeń pozycji umowy. Spróbuj ponownie.",
     "title": "Pozycje umowy rozliczane z inną częstotliwością niż zapisana",
-    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta, dopóki jest aktywna. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
+    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy, dopóki jest aktywna. Jest to okres klienta albo profilu rozliczeniowego, jeśli ma on własny cykl. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres rozliczeniowy.",
     "row": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozlicza w każdym okresie {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozliczałaby w każdym okresie {{cycle}}",
     "more": "oraz {{count}} więcej"
   },
   "payments": {
-    "header": {
-      "title": "Płatności AlgaPay",
-      "description": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty do weryfikacji oraz zarządzaj połączeniem sprzedawcy AlgaPay.",
-      "staffDescription": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty uzgodnienia AlgaPay."
-    },
     "tabs": {
       "collections": "Pobrania",
       "payouts": "Wypłaty",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Na tej fakturze nie znaleziono rozliczonej płatności AlgaPay o tym numerze referencyjnym.",
       "currencyMismatch": "Waluta płatności nie zgadza się z walutą faktury i wymaga ręcznej weryfikacji.",
       "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
+      "refundRefreshRequired": "Odśwież fakturę i ponownie wybierz rozliczoną płatność. Jeśli zwrot nadal jest niedostępny, sprawdź historię AlgaPay przed ponowną próbą.",
       "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
     "adjustments": {
@@ -1097,14 +1087,160 @@
       "sourceUnavailable": "Ta rozliczona płatność AlgaPay jest niedostępna lub wymaga weryfikacji.",
       "invalidInput": "Sprawdź dane korekty i podaj prawidłowy powód przy żądaniu podglądu.",
       "disabled": "Korekty AlgaPay są wyłączone dla tego konta.",
-      "noCapacity": "W tej płatności nie ma kwoty dostępnej dla wybranej opcji.",
+      "noCapacity": "Nie pozostała żadna kwota dostępna do korekty. Sprawdź oczekujące i zakończone korekty tej płatności.",
+      "splitMinimum": "Podział wymaga dwóch dodatnich kwot.",
+      "splitUseRefund": "Wybierz zwrot na pierwotną metodę płatności.",
+      "splitUseCredit": "Wybierz uznanie konta.",
       "mappingRequired": "Sprawdź pozycję korekty oraz przypisania przychodów i podatków przed wyświetleniem podglądu.",
       "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty.",
-      "cashUnavailable": "Nie można teraz zwrócić tej płatności AlgaPay.",
+      "pendingAch": "Poczekaj na rozliczenie płatności ACH, zanim sprawdzisz opcje korekty.",
+      "achServiceConfirmation": "AlgaPay musi potwierdzić obsługę zwrotów płatności ACH.",
+      "unsupportedCashMethod": "Sprawdź pierwotną metodę płatności. Zwrot środków wymaga rozliczonej płatności kartą.",
+      "refundConnectionUnavailable": "Przywróć połączenie sprzedawcy z AlgaPay przed zleceniem zwrotu.",
+      "refundsDisabled": "Włącz zwroty w połączeniu sprzedawcy z AlgaPay przed zleceniem zwrotu.",
+      "missingRefundGrant": "Ponownie autoryzuj połączenie AlgaPay z uprawnieniem do zwrotów przed zleceniem zwrotu.",
+      "refundWriterUnavailable": "Uzgodnij połączenie AlgaPay i delegację faktury z aktywną instancją zapisującą przed zleceniem zwrotu.",
+      "invalidRefundPayload": "Sprawdź identyfikator pierwotnej płatności i dane zwrotu przed ponowną próbą.",
+      "openDispute": "Rozwiąż otwarty spór w AlgaPay przed wprowadzeniem korekty.",
       "invalidSubmission": "Sprawdź dane korekty i podaj prawidłowy powód.",
-      "staleQuote": "Podgląd korekty uległ zmianie. Odśwież go i sprawdź nowe kwoty.",
+      "staleQuote": "Podgląd korekty uległ zmianie.",
       "submissionConflict": "Tego klucza zgłoszenia użyto już w innej korekcie.",
-      "submissionFailed": "Nie udało się zarezerwować korekty. Spróbuj ponownie z tym samym kluczem zgłoszenia."
+      "submissionFailed": "Nie udało się zarezerwować korekty. Spróbuj ponownie z tym samym kluczem zgłoszenia.",
+      "title": "Zwróć płatność lub przyznaj środki na koncie",
+      "invoice": "Faktura",
+      "sourceDescription": "{{invoice}} · {{client}}",
+      "allocation": "Płatność przypisana do faktury",
+      "allocationOption": "Płatność {{number}} · {{date}} · przypisano {{amount}}",
+      "profile": "Profil rozliczeniowy",
+      "currency": "Waluta",
+      "paymentDate": "Data płatności",
+      "paymentMethod": "Metoda płatności",
+      "paymentStatus": "Stan płatności",
+      "settled": "Rozliczona",
+      "card": "Karta",
+      "ach_debit": "Obciążenie rachunku (ACH)",
+      "maskedMethodUnavailable": "Zamaskowane dane płatności są niedostępne",
+      "methodUnavailable": "Metoda płatności niedostępna",
+      "compensation": "Forma rekompensaty",
+      "mode": {
+        "refund": "Zwróć środki na pierwotną metodę płatności",
+        "credit": "Przyznaj środki na koncie",
+        "split": "Podziel korektę na zwrot i środki na koncie",
+        "repayment": "Zwróć środki i poproś o ponowną płatność"
+      },
+      "repaymentSection": "Ponowna płatność",
+      "repaymentWarning": "Zwrot przywraca kwotę do zapłaty. Pierwotna należność pozostaje bez zmian, a na koncie nie zostaną przyznane środki.",
+      "repaymentDue": "Po zakończeniu zwrotu klient będzie miał do zapłaty {{due}} ({{currency}}).",
+      "resultingBalance": "Po zakończeniu tej korekty kwota do zapłaty wyniesie {{due}}.",
+      "requestPermission": "Poproś administratora rozliczeń o uprawnienia wymagane dla tej opcji.",
+      "eligibleAmount": "Dla tej opcji dostępna jest kwota do {{amount}}.",
+      "amountInvalid": "Wpisz dodatnią kwotę mieszczącą się w dostępnym saldzie. Zastosuj liczbę miejsc po przecinku właściwą dla waluty.",
+      "lineSelectionInvalid": "Sprawdź pozostałe ilości i kwoty brutto pozycji. Jeśli brakuje pierwotnych danych podatkowych, poproś dział finansowy o sprawdzenie faktury.",
+      "splitAmountsInvalid": "Wpisz dodatnią kwotę zwrotu mniejszą niż całkowita kwota korekty.",
+      "splitEquality": "Wpisz dwie dodatnie kwoty, które sumują się do całkowitej kwoty korekty.",
+      "splitLineRemainder": "Pozostała kwota za wybrane pozycje zostanie przyznana jako środki na koncie.",
+      "selection": "Podstawa korekty",
+      "originalLines": "Pozycje pierwotnej faktury",
+      "customGross": "Niestandardowa kwota brutto",
+      "lineNumber": "Pozycja faktury {{number}}",
+      "remainingLine": "Pozostało {{amount}} · Ilość {{quantity}}",
+      "lineSelection": "Korekta pozycji {{line}}",
+      "lineKind": {
+        "none": "Pomiń pozycję",
+        "whole": "Cała pozostała pozycja",
+        "quantity": "Część ilości",
+        "gross": "Część kwoty brutto"
+      },
+      "selectLines": "Wybierz co najmniej jedną pozycję pierwotnej faktury.",
+      "quantity": "Ilość do skorygowania",
+      "lineGross": "Kwota brutto pozycji",
+      "gross": "Kwota brutto korekty",
+      "cash": "Zwrot środków",
+      "credit": "Środki na koncie",
+      "noPaymentDetails": "Nie wpisuj numerów kart ani danych bankowych w tych polach.",
+      "reason": "Powód korekty",
+      "staffNotes": "Prywatne notatki pracowników",
+      "clientSafeText": "Tekst dla klienta",
+      "preview": "Wyświetl podgląd korekty",
+      "loadingPreview": "Przygotowywanie podglądu…",
+      "previewUnavailable": "Podgląd jest niedostępny. Sprawdź dane płatności i spróbuj ponownie.",
+      "projected": "Przewidywany wynik po zakończeniu",
+      "originalGross": "Pierwotna kwota brutto faktury",
+      "sourcePayment": "Pierwotna płatność",
+      "priorAdjustments": "Wcześniejsze korekty tej przypisanej płatności",
+      "pendingReservations": "Oczekujące rezerwacje dla tej przypisanej płatności",
+      "remainingEligibility": "Dostępna kwota przed korektą",
+      "currentDue": "Bieżąca kwota do zapłaty",
+      "cashReturned": "Kwota zwrócona na pierwotną metodę płatności",
+      "immediateOffset": "Natychmiastowa korekta ceny na tej fakturze",
+      "futureCredit": "Nowe środki na koncie bez terminu ważności",
+      "availableCredit": "Dostępne środki z tej faktury",
+      "netPaid": "Wynikowa płatność netto",
+      "amountDue": "Wynikowa kwota do zapłaty",
+      "quotedLines": "Szczegóły wybranych pozycji",
+      "quotedQuantity": "Ilość {{quantity}}",
+      "quotedRevenue": "Kwota netto przed podatkiem {{amount}}",
+      "quotedTax": "Składnik podatkowy {{number}} · {{amount}}",
+      "autoCredit": "Środki na koncie są automatycznie rozliczane z przyszłymi fakturami spełniającymi warunki tego profilu rozliczeniowego.",
+      "manualCredit": "Upoważnieni pracownicy ręcznie rozliczają środki na koncie z fakturami spełniającymi warunki tego profilu rozliczeniowego.",
+      "confirmation": "Potwierdź w walucie {{currency}}: zwrot {{cash}}, rozliczenie {{offset}} na tej fakturze i przyznanie {{credit}} na koncie.",
+      "confirm": "Potwierdź korektę",
+      "confirmRepayment": "Potwierdź zwrot i prośbę o ponowną płatność",
+      "receipt": "Potwierdzenie korekty",
+      "earlierSubmissionAccepted": "Wcześniejsze zgłoszenie zostało już przyjęte. Jego potwierdzenie znajduje się poniżej.",
+      "checkingSubmission": "Sprawdzanie zgłoszenia…",
+      "awaitingReceipt": "Wynik jest nieznany. Odśwież potwierdzenie przed podjęciem dalszych działań.",
+      "uncertain": "Nie otrzymano potwierdzenia. Sprawdź potwierdzenie korekty. Ponowna próba użyje tego samego zgłoszenia.",
+      "reserved": "Korekta została zarezerwowana. Realizacja jest w toku.",
+      "refreshReceipt": "Odśwież potwierdzenie",
+      "discoveryFailed": "Nie udało się sprawdzić, czy płatność kwalifikuje się do korekty.",
+      "checkingEligibility": "Sprawdzanie, czy płatność kwalifikuje się do korekty…",
+      "retryDiscovery": "Sprawdź ponownie, czy płatność kwalifikuje się do korekty",
+      "retryRequest": "Pierwotny wniosek o korektę",
+      "retryRepayment": "Potwierdź ponowne wysłanie zwrotu z żądaniem ponownej płatności",
+      "retrySubmission": "Ponów to samo zgłoszenie",
+      "storageUnavailable": "Zezwól na zapisywanie danych w przeglądarce i ponownie otwórz podgląd, aby umożliwić odzyskanie zgłoszenia.",
+      "recoverDraft": "Wprowadź ponownie dane korekty",
+      "recoveryUsesOriginalKey": "Sprawdź dane korekty przed potwierdzeniem. Przy odzyskiwaniu używany jest pierwotny klucz zgłoszenia. Można przyjąć tylko jedno zgłoszenie z tym kluczem.",
+      "eligibilityRefreshFailed": "Nie udało się potwierdzić dostępnej kwoty. Potwierdzenie jest nadal dostępne. Spróbuj ponownie przed rozpoczęciem następnej korekty.",
+      "newAdjustment": "Rozpocznij kolejną korektę",
+      "outcome": {
+        "pending": "Oczekuje na realizację",
+        "partially_complete": "Częściowo zrealizowana",
+        "complete": "Zrealizowana",
+        "failed_action_required": "Niepowodzenie · Wymagane działanie"
+      },
+      "state": {
+        "reserved": "Zarezerwowano",
+        "processing": "W trakcie przetwarzania",
+        "unknown": "Oczekuje na potwierdzenie",
+        "succeeded": "Powodzenie",
+        "failed": "Niepowodzenie",
+        "replaced": "Zastąpiono"
+      },
+      "failure": {
+        "refund_failed": "AlgaPay potwierdził, że zwrot środków się nie powiódł.",
+        "credit_issuance_failed": "Nie udało się przyznać środków na koncie."
+      },
+      "returned": "Zwrócone środki",
+      "issued": "Środki przyznane na koncie",
+      "accounting": "Przekazanie do księgowości",
+      "accountingUnavailable": "Stan przekazania niedostępny",
+      "viewInvoice": "Wyświetl fakturę",
+      "viewCreditApplication": "Wyświetl fakturę rozliczoną tymi środkami",
+      "viewCreditNote": "Wyświetl notę kredytową",
+      "viewPaymentActivity": "Wyświetl historię płatności",
+      "viewPayments": "Wyświetl płatności AlgaPay",
+      "paymentReferenceLabel": "Numer referencyjny płatności",
+      "paymentReference": "Numer referencyjny płatności {{reference}}",
+      "savedReceipt": "Potwierdzenie korekty · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "Nie udało się odświeżyć potwierdzenia. Spróbuj ponownie.",
+      "paymentRefreshFailed": "Nie udało się odświeżyć aktywności płatniczej. Wyświetlana jest ostatnia dostępna aktywność.",
+      "retryPaymentRefresh": "Ponów odświeżanie płatności",
+      "lastKnownOutcome": "Ostatni znany wynik: {{outcome}}.",
+      "savedReceiptsFailed": "Nie udało się wczytać niektórych zapisanych potwierdzeń.",
+      "retrySavedReceipts": "Ponów odczyt zapisanych potwierdzeń",
+      "repaymentConfirmation": "Potwierdź w walucie {{currency}}: zwróć {{cash}} na pierwotną metodę płatności i poproś o uregulowanie nowego salda {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",
@@ -1165,15 +1301,7 @@
       "withdrawing": "Wycofywanie...",
       "confirmWithdraw": "Potwierdź wycofanie",
       "filters": {
-        "all": "Wszystkie",
-        "upcoming": "Nadchodzące",
-        "processing": "Przetwarzane",
-        "settled": "Rozliczone",
-        "failed": "Nieudane",
-        "returned": "Odrzucone",
-        "disputed": "Sporne",
-        "refunded": "Zwrócone",
-        "ariaLabel": "Filtry statusu inkasa"
+        "all": "Wszystkie"
       },
       "status": {
         "upcoming": "Nadchodzące",
@@ -1261,7 +1389,7 @@
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte",
         "all": "Wszystkie",
-        "ariaLabel": "Filtry statusu kolejki weryfikacji"
+        "kind": "Typ konfliktu"
       },
       "status": {
         "open": "Otwarte",
@@ -1340,8 +1468,6 @@
     },
     "filters": {
       "searchPlaceholder": "Szukaj według klienta, umowy, produktu lub pozycji...",
-      "statusLabel": "Filtr statusu problemu",
-      "severityLabel": "Filtr ważności problemu",
       "openAndAcknowledged": "Otwarte i potwierdzone",
       "openOnly": "Tylko otwarte",
       "acknowledgedOnly": "Tylko potwierdzone",
@@ -1349,7 +1475,9 @@
       "allStatuses": "Wszystkie statusy",
       "allSeverities": "Wszystkie poziomy ważności",
       "blockingHolds": "Blokady",
-      "warnings": "Ostrzeżenia"
+      "warnings": "Ostrzeżenia",
+      "status": "Status",
+      "severity": "Ważność"
     },
     "history": {
       "title": "Historia problemu",
@@ -1515,7 +1643,6 @@
       "unmappedSubjects": "Niezmapowane / niejednoznaczne pozycje",
       "expectedUnusedCapacity": "Oczekiwana niewykorzystana pojemność"
     },
-    "title": "Kolejka problemów rozliczeniowych marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Oczekiwana pozostałość w puli",
       "expected_contracted_commitment": "Oczekiwane zobowiązanie umowne",

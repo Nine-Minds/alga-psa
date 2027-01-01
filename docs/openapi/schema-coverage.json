@@ -8586,6 +8586,7 @@
     "edition": "CE",
     "methods": [
       "DELETE",
+      "GET",
       "POST"
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTeamController.ts",

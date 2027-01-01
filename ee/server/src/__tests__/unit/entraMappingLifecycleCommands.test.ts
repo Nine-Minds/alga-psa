@@ -137,10 +137,10 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
     hoisted.createTenantKnexMock.mockResolvedValue({ knex: makeLegacyUnmapKnex() });
   });
 
-  describe('Exports, dark posture, and error contracts', () => {
-    it('keeps shared directory writes closed (false) and re-exports all S14 lifecycle commands and error guards', () => {
-      expect(ENTRA_SHARED_DIRECTORY_WRITES_ENABLED).toBe(false);
-      expect(isEntraSharedDirectoryWritesEnabled()).toBe(false);
+  describe('Exports, live capability gate, and error contracts', () => {
+    it('opens shared directory writes (true) and re-exports all S14 lifecycle commands and error guards', () => {
+      expect(ENTRA_SHARED_DIRECTORY_WRITES_ENABLED).toBe(true);
+      expect(isEntraSharedDirectoryWritesEnabled()).toBe(true);
       expect(typeof inspectEntraMappingAffectedLinks).toBe('function');
       expect(typeof inspectEntraMappingAffectedLinksWithDb).toBe('function');
       expect(typeof unmapEntraMapping).toBe('function');

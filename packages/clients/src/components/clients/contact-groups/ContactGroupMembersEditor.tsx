@@ -76,11 +76,11 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
   });
 
   return (
-    <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3">
+    <div className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
       {group.members.length > 0 ? (
-        <ul className="space-y-1">
+        <ul className="space-y-fact">
           {group.members.map((member) => (
-            <li key={member.contact_name_id} className="flex items-center justify-between gap-3 text-sm">
+            <li key={member.contact_name_id} className="flex items-center justify-between gap-toolbar text-sm">
               <span className="min-w-0 truncate">
                 {member.full_name}
                 {member.email && <span className="text-muted-foreground"> · {member.email}</span>}
@@ -110,7 +110,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
       )}
 
       {canManage && (
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-toolbar">
           <div className="flex-1 min-w-0">
             <SearchableSelect
               id={`client-contact-groups-add-member-select-${group.group_id}`}

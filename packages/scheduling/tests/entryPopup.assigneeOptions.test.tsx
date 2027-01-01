@@ -84,6 +84,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 // Render the Dialog title so a read-only entry's "View Entry" heading is
 // observable; the real Dialog portals it.
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children, title }: any) => (
     <div>
       {title ? <h2 data-testid="dialog-title">{title}</h2> : null}

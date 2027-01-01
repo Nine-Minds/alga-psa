@@ -113,6 +113,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alga-psa/conversations": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/event-bus": "*",

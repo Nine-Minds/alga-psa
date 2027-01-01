@@ -11,6 +11,7 @@ const inventoryMocks = vi.hoisted(() => ({
   queryStockLevelsForProduct: vi.fn(),
   adjustStockCore: vi.fn(),
   createPurchaseOrderDraftCore: vi.fn(),
+  resolveTenantCurrency: vi.fn(),
   findStockUnits: vi.fn(),
   publishInventoryEvent: vi.fn(),
   timestampPayload: vi.fn((payload: Record<string, unknown>) => ({
@@ -158,6 +159,7 @@ describe('inventory workflow action behavior', () => {
   });
 
   it('creates a numbered draft PO through the shared core', async () => {
+    inventoryMocks.resolveTenantCurrency.mockResolvedValueOnce('CAD');
     inventoryMocks.createPurchaseOrderDraftCore.mockResolvedValueOnce({
       purchase_order: { po_id: ids.po, po_number: 'PO-1042' },
       purchase_order_created_event: {
@@ -172,12 +174,14 @@ describe('inventory workflow action behavior', () => {
       ship_to_location_id: ids.location,
       lines: [{ service_id: ids.service, quantity: 4, unit_cost: 1250 }],
     })).resolves.toEqual({ po_id: ids.po, po_number: 'PO-1042' });
+    expect(inventoryMocks.resolveTenantCurrency).toHaveBeenCalledWith({ transaction: true }, state.tenantId);
     expect(inventoryMocks.createPurchaseOrderDraftCore).toHaveBeenCalledWith(
       { transaction: true },
       state.tenantId,
       state.actorUserId,
       {
         vendor_id: ids.vendor,
+        currency_code: 'CAD',
         ship_to_location_id: ids.location,
         lines: [{ service_id: ids.service, quantity_ordered: 4, unit_cost: 1250 }],
       },
