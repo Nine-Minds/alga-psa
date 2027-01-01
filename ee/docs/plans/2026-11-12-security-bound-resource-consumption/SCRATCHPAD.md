@@ -592,6 +592,7 @@ Repair of `e89a60da48`, which refused valid images because of the format we conv
 | `workflow-worker/.../registerEmailAttachmentActions.ts` | exempt | Restores main. See the gap below. |
 | `co-managed/src/archiveFiles.ts` | exempt | Hash-verified archive copy of a file already accepted. |
 | `jobs/.../apply/workspaceAppliers.ts` | exempt | Migration attachment with a verified digest. |
+| `conversations/src/files/inboundMessageFile.ts` | exempt | From main. The inbound importer has already checked the content against the list for its origin, which is wider for body images. |
 | `conversations/src/files/storage.ts` | keep the check | User upload. |
 | `server/src/lib/co-managed/conversationAttachments.ts` | keep the check | User upload. Also carries thread-disclosure copies (`discloseTicketThread.ts`). |
 
