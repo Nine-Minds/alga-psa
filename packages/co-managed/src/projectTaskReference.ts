@@ -2,7 +2,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { maskCoManagedSnapshot, coManagedTaskFieldAliases } from './sharedWorkProjection';
+import { isCoManagedTaskResourceHidden, maskCoManagedSnapshot, coManagedTaskFieldAliases, projectCoManagedRow } from './sharedWorkProjection';
 
 /** Only projected display fields leave this reader. Raw reference snapshots stay inside the admitted callback. */
 export interface CoManagedProjectTaskReference {
@@ -16,6 +16,64 @@ export interface CoManagedProjectTaskReference {
   hasAssignment: boolean;
   assigneeKind: 'user' | 'team' | null;
   assignedToMe: boolean | null;
+}
+
+export interface CoManagedProjectTaskReferenceSummary {
+  revision: number | null;
+  isAssigned: boolean | null;
+  assigneeName: string | null;
+  assignedToMe: boolean | null;
+}
+
+const REFERENCE_RESOURCE = 'co_managed_project_task_references';
+export const CO_MANAGED_TASK_REFERENCE_FIELDS = {
+  referenceId: { field: 'reference_id', sources: [`${REFERENCE_RESOURCE}.reference_id`], required: true },
+  revision: { field: 'revision', sources: [`${REFERENCE_RESOURCE}.revision`] },
+  isAssigned: { field: 'has_assignment', sources: ['hasAssignment', `${REFERENCE_RESOURCE}.has_assignment`] },
+  assigneeName: { field: 'assignee_name', sources: coManagedTaskFieldAliases('assignee_name') },
+  assignedToMe: { field: 'assigned_to_me', sources: ['assigned_to', 'assigned_team_id', ...coManagedTaskFieldAliases('assignee_name')] },
+};
+
+export function projectCoManagedProjectTaskReference(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined) {
+  if (!row) return null;
+  return projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+    referenceId: row.referenceId,
+    revision: row.revision, isAssigned: row.hasAssignment, assigneeName: row.assigneeName, assignedToMe: row.assignedToMe,
+  }, [REFERENCE_RESOURCE]);
+}
+
+export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined,
+  { includeUnassigned = false }: { includeUnassigned?: boolean } = {}): CoManagedProjectTaskReferenceSummary | null {
+  const projected = !row && includeUnassigned
+    ? projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+      referenceId: null, revision: null, isAssigned: false, assigneeName: null, assignedToMe: null,
+    }, [REFERENCE_RESOURCE])
+    : projectCoManagedProjectTaskReference(redactions, row);
+  if (!projected) return null;
+  const { referenceId: _referenceId, ...summary } = projected;
+  return summary;
+}
+
+/** The assignment receipt under a policy; null when its reference id or revision may not be disclosed. */
+export function projectCoManagedTaskAssignmentReceipt(redactions: readonly string[],
+  receipt: { referenceId: string; revision: number; assigneeName: string | null }) {
+  const projected = projectCoManagedRow(redactions, {
+    referenceId: CO_MANAGED_TASK_REFERENCE_FIELDS.referenceId,
+    revision: { ...CO_MANAGED_TASK_REFERENCE_FIELDS.revision, required: true },
+    assigneeName: CO_MANAGED_TASK_REFERENCE_FIELDS.assigneeName,
+  }, receipt, [REFERENCE_RESOURCE]);
+  if (!projected?.referenceId || projected.revision == null) return null;
+  return { referenceId: projected.referenceId, revision: projected.revision, assigneeName: projected.assigneeName };
+}
+
+export function isCoManagedTaskAssignmentTargetHidden(redactions: readonly string[]): boolean {
+  return isCoManagedTaskResourceHidden(redactions) || isCoManagedReadFieldHidden(redactions, coManagedTaskFieldAliases('task_id'));
+}
+
+/** Whether the redaction policy lets an assignment complete. Pass the merged read and update redactions, as the command does. */
+export function isCoManagedTaskAssignmentAvailable(redactions: readonly string[]): boolean {
+  return !isCoManagedTaskAssignmentTargetHidden(redactions)
+    && projectCoManagedTaskAssignmentReceipt(redactions, { referenceId: 'probe', revision: 1, assigneeName: null }) !== null;
 }
 
 type CoManagedProjectTaskReferenceRow = {

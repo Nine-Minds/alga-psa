@@ -152,9 +152,22 @@ export async function reverseCreditApplicationsForInvoice(
 
   // Idempotency boundary: an application already reversed by a completed
   // credit_adjustment (metadata.reversal_of) must not be restored again, or
-  // repeated unfinalize/re-finalize cycles would over-credit the client.
+  // repeated unfinalize/re-finalize cycles would over-credit the client. A draw
+  // on refund credit stays restored whatever later happens to that row's status.
+  const linkedApplicationIds = new Set(effects
+    .filter(({ effect_kind }) => effect_kind === 'credit_application')
+    .map(({ transaction_id }) => transaction_id));
   const alreadyReversedIds = new Set<string>();
   const partiallyRestored = new Map<string, Map<string, number>>();
+  const addRestored = (applicationId: string, adjustmentId: string, restoredCredits: unknown) => {
+    const restored = partiallyRestored.get(applicationId) ?? new Map<string, number>();
+    for (const credit of extractAppliedCredits({
+      transaction_id: adjustmentId, metadata: { applied_credits: restoredCredits },
+    })) {
+      restored.set(credit.creditId, (restored.get(credit.creditId) ?? 0) + credit.amount);
+    }
+    partiallyRestored.set(applicationId, restored);
+  };
   if (creditAppTxns.length > 0) {
     const adjustments = await db
       .table('transactions')
@@ -164,13 +177,22 @@ export async function reverseCreditApplicationsForInvoice(
       const metadata = parseTransactionMetadata(adjustment.metadata, adjustment.transaction_id);
       if (typeof metadata?.reversal_of === 'string') alreadyReversedIds.add(metadata.reversal_of);
       if (typeof metadata?.partial_reversal_of !== 'string') continue;
-      const restored = partiallyRestored.get(metadata.partial_reversal_of) ?? new Map<string, number>();
-      for (const credit of extractAppliedCredits({
-        transaction_id: adjustment.transaction_id, metadata: { applied_credits: metadata.restored_credits },
-      })) {
-        restored.set(credit.creditId, (restored.get(credit.creditId) ?? 0) + credit.amount);
+      addRestored(metadata.partial_reversal_of, adjustment.transaction_id, metadata.restored_credits);
+    }
+    if (linkedApplicationIds.size > 0) {
+      const otherStatuses = await db
+        .table('transactions')
+        .where({ invoice_id: invoiceId, type: 'credit_adjustment' })
+        .whereNot({ status: 'completed' })
+        .select('transaction_id', 'metadata');
+      for (const adjustment of otherStatuses) {
+        const metadata = parseTransactionMetadata(adjustment.metadata, adjustment.transaction_id);
+        const fully = metadata?.reversal_of;
+        if (typeof fully === 'string' && linkedApplicationIds.has(fully)) alreadyReversedIds.add(fully);
+        const partly = metadata?.partial_reversal_of;
+        if (typeof partly !== 'string' || !linkedApplicationIds.has(partly)) continue;
+        addRestored(partly, adjustment.transaction_id, metadata?.restored_credits);
       }
-      partiallyRestored.set(metadata.partial_reversal_of, restored);
     }
   }
 
