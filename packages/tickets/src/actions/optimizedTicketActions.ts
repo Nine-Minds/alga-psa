@@ -113,8 +113,8 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -2707,7 +2707,7 @@ export const loadTicketListItemsByIds = withAuth(async (
       const ordered = await loadTicketRowsByReadTargets(
         trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
       );
-      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
+      return await enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -3132,7 +3132,7 @@ export async function updateTicketInTransaction(
     }
 
     if (options?.clearTeamOnAssignment) {
-      await removeTeamFromTicketCore(trx, tenant, user.user_id, id, { mode: 'remove_all' }, currentTicket);
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, id, { mode: 'remove_all', stamp: false }, { lockedTicket: currentTicket });
     }
 
     // A bundled child's workflow fields are locked only while its master is in
@@ -3151,7 +3151,11 @@ export async function updateTicketInTransaction(
     }
 
     // Clean up the data before update
-    const updateData: typeof validatedData & Pick<Partial<ITicket>, 'assigned_team_id'> = { ...validatedData, ...clearedPlacement };
+    const updateData: typeof validatedData & Pick<Partial<ITicket>, 'assigned_team_id'> = {
+      ...validatedData,
+      ...clearedPlacement,
+      ...(options?.clearTeamOnAssignment ? { assigned_team_id: null } : {}),
+    };
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3314,7 +3318,7 @@ export async function updateTicketInTransaction(
       .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
       .returning('*');
 
-    // Retain detached resources until a temporarily null principal is resolved.
+    // Reattach agents to the written assignee before settling seat placement.
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
     }
@@ -3343,7 +3347,7 @@ export async function updateTicketInTransaction(
     // propagation. A team-only edit must not reassign children unless it fills
     // a missing principal on the master.
     const propagationData = { ...updateData };
-    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to);
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, false, undefined, false);
     if (teamDropped || placementRelease.assigneeCleared) {
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
@@ -3353,7 +3357,6 @@ export async function updateTicketInTransaction(
       }
       updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
     }
-
 
 
     // Evaluate close rules against the final assignment after team resolution and
@@ -3662,50 +3665,22 @@ export async function updateTicketInTransaction(
           },
         }
       : undefined;
-    const curated = await buildCuratedTicketDiffWithLabels(
-      trx,
+    await recordTicketUpdateActivity(trx, {
       tenant,
-      currentTicket,
-      { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
-    );
-
-    if (hasCuratedChanges(curated)) {
-      const changedKeys = Object.keys(curated);
-      let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-      if (newStatus?.is_closed && !oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.CLOSED;
-      } else if (!newStatus?.is_closed && oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.REOPENED;
-      } else if (changedKeys.length === 1) {
-        if (changedKeys[0] === 'status_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-        } else if (changedKeys[0] === 'priority_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-        } else if (changedKeys[0] === 'assigned_to') {
-          activityEventType =
-            updateData.assigned_to == null
-              ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-              : TICKET_ACTIVITY_EVENT.ASSIGNED;
-        } else if (changedKeys[0] === 'board_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-        } else if (changedKeys[0] === 'response_state') {
-          activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-      }
-
-      await writeTicketActivity(trx, {
-        tenant,
-        ticketId: id,
-        eventType: activityEventType,
-        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-        entityId: id,
-        actor: actorInfo,
-        source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
-        changes: curated,
-        details: notificationSuppressionDetails,
-      });
-    }
+      ticketId: id,
+      before: currentTicket,
+      patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
+      actor: actorInfo,
+      source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+      // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+      occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
+      details: notificationSuppressionDetails,
+      // Both statuses are already loaded above; do not look them up again.
+      statusClosure: {
+        wasClosed: oldStatus ? Boolean(oldStatus.is_closed) : null,
+        isClosed: newStatus ? Boolean(newStatus.is_closed) : null,
+      },
+    });
 
     // Publish response state changes from explicit edits and the automatic
     // open-to-closed reset.
@@ -4685,7 +4660,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
       // bundle child renders exactly like a top-level row.
-      return enrichTicketListItems(trx, tenant, mapped);
+      return await enrichTicketListItems(trx, tenant, mapped);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

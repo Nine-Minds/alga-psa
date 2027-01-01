@@ -11,6 +11,7 @@ import { isAlgaPayCollectibleInvoice } from './publishPolicy';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 import { isAlgaPayConnectionUsable } from './types';
 import { ALGAPAY_REPAYMENT_RELEASE, repaymentReleaseKey } from './repaymentReleaseHandler';
+import { hasConfirmedRefundFailure, hasUnresolvedRepaymentRefund } from './repaymentRefundState';
 
 const releaseInput = z.object({
   adjustmentId: z.string().uuid(),
@@ -99,8 +100,14 @@ export async function releaseAlgaPayRepayment(
 
     const cash = await ledger.effects().findOne({ adjustment_id: adjustmentId, effect_kind: 'cash_reversal' });
     const amountMinor = invoice.balance_due;
-    if (!cash || Number(cash.amount_minor) !== Number(adjustment.cash_minor) ||
-        !Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    if (await hasUnresolvedRepaymentRefund(trx, tenant, invoice.invoice_id)) {
+      return { status: 'reconciliation_required' };
+    }
+
+    // Either the refund posted in full, or AlgaPay confirmed that it failed.
+    const resolved = cash ? Number(cash.amount_minor) === Number(adjustment.cash_minor)
+      : await hasConfirmedRefundFailure(trx, tenant, adjustmentId);
+    if (!resolved || !Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
       return { status: 'unavailable' };
     }
 

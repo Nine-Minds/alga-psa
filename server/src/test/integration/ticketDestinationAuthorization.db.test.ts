@@ -335,10 +335,12 @@ describe.each(Object.entries(writers))('ticket destination authorization through
     expect(events.published.length).toBeGreaterThan(0);
   }, HOOK_TIMEOUT);
 
-  it('adds no timeline entry for location and billing profile on an edit that keeps the client', async () => {
+  it('keeps billing profile out of the timeline on an edit that keeps the client; location is a curated field itself', async () => {
     const ticketId = await ticketOfA();
     await expectSaved(mspUser, ticketId, { location_id: null, title: 'Location dropped' });
-    for (const row of await auditRows(ticketId)) expect(row.changes).not.toHaveProperty('location_id');
+    // The placement a client MOVE clears is recorded by that move only. A location edit on its own is a curated field
+    // (ticket timeline Last Updated coverage), so it may appear; the billing profile never does without a client change.
+    for (const row of await auditRows(ticketId)) expect(row.changes).not.toHaveProperty('billing_profile_id');
   }, HOOK_TIMEOUT);
 
   it('keeps a supplied contact and location that belong to the destination', async () => {

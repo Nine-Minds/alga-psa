@@ -8,6 +8,7 @@ import {
   type LockedTicketRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { TicketModel } from '../../models/ticketModel';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE, type TicketActivitySource } from '../../lib/ticketActivity/types';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { TicketBundleAssignmentLockedError } from '../../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 
@@ -54,9 +55,16 @@ export async function authorizeTicketUpdate(
  */
 export async function assignTicketToUser(
   trx: Knex.Transaction,
-  input: { tenant: string; user: IUserWithRoles; ticketId: string; assigneeUserId: string | null },
+  input: {
+    tenant: string;
+    user: IUserWithRoles;
+    ticketId: string;
+    assigneeUserId: string | null;
+    /** Where the change came from, for the ticket timeline. Defaults to the UI (the only caller today is a UI action). */
+    source?: TicketActivitySource;
+  },
 ): Promise<{ previousAssigneeId: string | null; assigneeId: string | null }> {
-  const { tenant, user, ticketId, assigneeUserId } = input;
+  const { tenant, user, ticketId, assigneeUserId, source = TICKET_ACTIVITY_SOURCE.UI } = input;
   const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId });
 
   // A bundled child's assignee is locked while its master is in sync_updates
@@ -82,7 +90,7 @@ export async function assignTicketToUser(
   await TicketModel.updateTicket(ticketId, {
     assigned_to: assigneeUserId,
     updated_by: user.user_id,
-  }, tenant, trx, {}, undefined, undefined, user.user_id, ticket);
+  }, tenant, trx, { actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id }, source }, {}, undefined, undefined, user.user_id, ticket);
 
   return { previousAssigneeId: ticket.assigned_to ?? null, assigneeId: assigneeUserId };
 }

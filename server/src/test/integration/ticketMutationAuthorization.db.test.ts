@@ -1087,9 +1087,20 @@ it('T003/T023 assign and remove teams through the locked row on both surfaces', 
     db.on('query', record);
     try {
       await runWithTenant(dbRef.tenant, () => assign(ticketId));
-      expect(await ticketRow(ticketId), surface).toMatchObject({ assigned_team_id: teamId, assigned_to: admin.user_id });
+      const assigned = await ticketRow(ticketId);
+      expect(assigned, surface).toMatchObject({ assigned_team_id: teamId, assigned_to: admin.user_id });
+      const activity = () => table('ticket_audit_logs').where({ ticket_id: ticketId });
+      const [assignment] = await activity();
+      expect(assignment.changes.assigned_team_id).toMatchObject({ old: null, new: teamId });
+      expect(new Date(assignment.occurred_at).getTime()).toBe(new Date(assigned.updated_at).getTime());
       await runWithTenant(dbRef.tenant, () => remove(ticketId));
-      expect(await ticketRow(ticketId), surface).toMatchObject({ assigned_team_id: null, assigned_to: admin.user_id });
+      const removed = await ticketRow(ticketId);
+      expect(removed, surface).toMatchObject({ assigned_team_id: null, assigned_to: admin.user_id });
+      const entries = await activity();
+      expect(entries).toHaveLength(2);
+      const removal = entries.find((entry) => entry.changes.assigned_team_id?.new === null);
+      expect(removal?.changes.assigned_team_id).toMatchObject({ old: teamId, new: null });
+      expect(new Date(removal.occurred_at).getTime()).toBe(new Date(removed.updated_at).getTime());
     } finally {
       db.removeListener('query', record);
     }
@@ -1135,6 +1146,7 @@ it.each(['native', 'REST'] as const)('T003/T023 %s checks the resulting team and
     await expectDenied(remove(id));
     expect(await ticketRow(id)).toEqual(before);
     expect(await table('ticket_resources').where({ ticket_id: id })).toEqual([]);
+    expect(await table('ticket_audit_logs').where({ ticket_id: id })).toEqual([]);
     expect(publishEvent).not.toHaveBeenCalled();
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
 

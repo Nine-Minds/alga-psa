@@ -96,6 +96,7 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
   buildClientChangeDiff,
@@ -1651,7 +1652,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketUpdateStamp(trx, user.user_id) })
         .returning('*');
 
-      // Retain detached resources until a temporarily null principal is resolved.
+      // Reattach agents to the written assignee before settling seat placement.
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
       }
@@ -1676,7 +1677,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       updatedTicket.assigned_to = null;
     }
 
-    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to);
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, false, undefined, false);
     if (teamDropped || placementRelease.assigneeCleared) {
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
@@ -1824,30 +1825,28 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
+      // The published event's `changes` carry the group change (main); the timeline entry below is the only audit row.
       if (updateData.contact_group_id !== undefined) {
         Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
           trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
         ));
       }
 
-      const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
-        value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
-      );
-      // A client change also records what it did to the linked placement. Activity row only: the event payloads
-      // keep their fields.
+      // contact_group_id is a curated field and `updateData` carries it, so this one entry covers a
+      // group change too (no separate contact-group entry here).
+      // A client change also records what it did to the linked placement, folded into the same entry.
       const placementChanges = await buildClientChangeDiff(trx, tenant, currentTicket, updateData);
-      if (hasChangedTicketFields) {
-        await writeTicketActivity(trx, {
-          tenant,
-          ticketId: id,
-          eventType: TICKET_ACTIVITY_EVENT.UPDATED,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
-          source: TICKET_ACTIVITY_SOURCE.UI,
-          occurredAt: occurredAt,
-          changes: { ...structuredChanges, ...placementChanges },
-        });
-      }
+      await recordTicketUpdateActivity(trx, {
+        tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: updateData as Record<string, unknown>,
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: updatedTicket.updated_at ?? occurredAt,
+        extraChanges: placementChanges,
+      });
 
       // Keep the ticket row's denormalized close flag aligned with the selected status.
       if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {

@@ -4,6 +4,12 @@ import { itilSqliteKnex } from '../../test-utils/itilSqliteKnex';
 import { TicketModel, ticketSchema } from '../ticketModel';
 import { silentTicketCreation } from '../../lib/tickets/ticketLifecycleEvents';
 
+vi.mock('../../lib/ticketActivity', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  recordTicketUpdateActivity: vi.fn(async () => null),
+}));
+
+
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<any>(),
   recordSeatTicketCreated: vi.fn(), recordTicketAssigneeChange: vi.fn(),
@@ -56,6 +62,9 @@ it('refuse still rejects an incompatible category pair', async () => {
 });
 it('update translates a supplied child against the retained destination parent', async () => {
   const created = await create({ category_id: parent }, 'refuse');
-  await TicketModel.updateTicket(created.ticket_id, { subcategory_id: sourceChild }, tenant, fixture.db as any);
+  await TicketModel.updateTicket(created.ticket_id, { subcategory_id: sourceChild }, tenant, fixture.db as any, TEST_ACTIVITY);
   expect(await fixture.db('tickets').where({ tenant, ticket_id: created.ticket_id }).first()).toMatchObject({ category_id: parent, subcategory_id: child });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

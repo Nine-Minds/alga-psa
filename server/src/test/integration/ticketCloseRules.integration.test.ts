@@ -1157,12 +1157,7 @@ describe('ticket close rules', () => {
     expect(persisted.closed_by).toBeNull();
   });
 
-  // Pre-fix precedence: the derived close fields only win when the status
-  // crosses the closed boundary. On a status change that stays open, a
-  // caller-supplied closed_at/closed_by passed through updateTicketStatusSchema
-  // must still reach the row (the follow-up writes only ever touched the
-  // boundary cases). This is the silent-regression seam called out in the
-  // review: folding must not start clobbering caller metadata.
+  // Open-to-open changes reject caller-supplied closure metadata and leave the ticket unchanged.
   it('T056 rejects supplied closure metadata on a non-boundary status change', async () => {
     const ticketId = await insertTicket(db, fixture);
     const service = new TicketService();
