@@ -284,7 +284,7 @@ export default function FolderTreeView({
         `}
         onClick={() => onFolderSelect(null)}
       >
-        <span className="text-sm font-mono text-gray-700">&lt;root&gt;</span>
+        <span className="text-sm font-identifier text-gray-700">&lt;root&gt;</span>
       </div>
 
       {folderTree.map(node => renderFolderNode(node, 0))}

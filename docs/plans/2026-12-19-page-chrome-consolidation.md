@@ -3598,3 +3598,78 @@ Steps of a wizard and the switch between reading and editing are not in the list
 | `tickets: ticket/TicketMaterialsCard` | **Product**: Price, Serial / MAC (serialized product) | 4 |
 | `tickets: ticket/TicketProperties` | **Remove all team members**: `team-member`. **Client**: Contact group (only when the client has groups) | 3 |
 | `tickets: TicketImportDialog` | **Resolution**: Client type, Client, Priority, Status, Category, `UserPicker`, Team, Contact | 3 |
+
+## Tick boxes and typeface
+
+Decided by the operator on 2026-12-31. The rules are in
+[Tick boxes, radios and switches](../ui/design_guidelines.md#tick-boxes-radios-and-switches) and
+[Typeface](../ui/design_guidelines.md#typeface).
+
+Counted in the `.tsx` files that the lint rules cover, outside `packages/ui`, `packages/ui-kit`,
+tests and stories.
+
+| | Before | After |
+|---|---|---|
+| Raw checkboxes | 38 in 22 files | 0 |
+| Raw radios | 38 in 17 files | 0 |
+| `font-mono` | 339 lines in 161 files | 0 |
+| `fontFamily` set by a screen | 4 in 3 files | 0 |
+| Raw `<code>`, `<pre>` and `<kbd>` | 146 | 0 |
+
+- Three controls that act at once became a `Switch`: ticket creation in the Huntress mapping table,
+  asset sync in the NinjaOne mapping table, and the workflow toggle. The five inventory ticks in
+  `QuickAddProduct` stay tick boxes, because they wait for Save when a product is new.
+- Amounts, quantities, dates, durations, sentences and labels lost monospace. Numbers have
+  `tabular-nums` instead.
+- Code blocks have one look, from `CodeBlock`. The dark blocks of the workflow run page are light now.
+- Both rules have no ceilings: `ui-raw-choice` is an error everywhere, `ui-typeface` starts with an empty list.
+
+**Left as it is**
+
+| What | Why |
+|---|---|
+| The appliance setup console (`ee/appliance`), the extensions (`ee/extensions`), the SDK samples and the internal automation tool | They are separate apps that do not load `@alga-psa/ui`, and no interface check covers them |
+| The code editors (Monaco) | Monaco measures the width of its font, so it keeps its own |
+| Labels and slips printed from `.ts` templates | They are documents, not screens, and set the font of identifiers on purpose |
+
+## Date and time fields
+
+Decided by the operator on 2026-12-31. The rules are in
+[Date and time fields](../ui/design_guidelines.md#date-and-time-fields).
+
+Counted in the `.tsx` files that the lint rules cover, outside `packages/ui`, tests and stories.
+
+| | Before | After |
+|---|---|---|
+| Browser-native date and time fields | 26 in 15 files | 0 |
+| `ui-native-date` | 25 allowed by the baseline | No baseline: every occurrence is an error |
+| `DatePicker` and `DateTimePicker` with words as placeholder | 84 | 7 |
+
+The seven that keep words are places where empty means something (no due date, no time, ongoing) and
+list filters without a label.
+
+**Differences that are gone**
+
+| What | Before | Now |
+|---|---|---|
+| Empty field | "Select date", "Pick a date", the label again, or the shape | The shape, in the reader's language |
+| Empty time | An example, "9:00 AM", that looked like a value | "h:mm am" or "hh:mm" |
+| Clear cross | Not in `TimePicker`, not in the range pickers | Available in all of them, on both ends of a period |
+| Format, clock and typing set per screen | `displayFormat`, `timeFormat`, `collapsible`, `allowManualInput`, class overrides of the range picker | Removed |
+| Panel on a phone | Could be taller and wider than the screen | Stays inside; the times scroll |
+
+**Left as it is**
+
+| What | Why |
+|---|---|
+| Two native dates in the SoftwareOne extension (`StatementsList.tsx`) | A separate app that does not load `@alga-psa/ui`; no interface check covers it |
+| Widths set by screens (`w-40`, `w-32`, `max-w-[12rem]`) and red borders set through `className` in the contract and tax rate dialogs | Layout and validation of those screens, not the look of the field |
+| Screens that turn a picked day into text through `toISOString()`, for example `QuoteForm` and `CustomTypeFieldsPanel` | It can store the day before for people east of UTC. Moving them to `dateToString` changes what is stored, so it is a fix of its own |
+
+**Open**
+
+- Whether start and end pairs become one period control. 43 pairs in 41 files use two fields. The
+  proposal is the period control for the 12 filters and reports, and two fields for contracts and
+  forms, where each end has its own rules.
+- Which of the 58 date fields without a clear cross get one. The list is with the change that
+  introduced this section.

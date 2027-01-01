@@ -168,7 +168,7 @@ describe('KitManager pricing policy UI', () => {
     expect(document.querySelector('#kit-fixed-price')).toBeNull();
     expect(screen.getByText('Component selling prices × quantity')).toBeTruthy();
     expect(screen.getByText(/\$250\.00 each/)).toBeTruthy();
-    expect(screen.getByText(/\$500\.00 extended/)).toBeTruthy();
+    expect(screen.getByText(/\$500\.00 extended/).className).toContain('tabular-nums');
     expect(document.querySelector('#kit-create-sales-order-link')?.getAttribute('href'))
       .toBe('/msp/inventory/sales-orders?create=1&service_id=kit-1');
     expect(document.querySelector('#kit-view-sales-orders-link')?.getAttribute('href'))

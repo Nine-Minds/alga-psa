@@ -19,6 +19,7 @@ import {
 } from '../../../actions/integrations/mspSsoDomainActions';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 type ClaimStatus = 'advisory' | 'pending' | 'verified' | 'verified_legacy' | 'rejected' | 'revoked';
 type ClaimRow = {
@@ -335,10 +336,10 @@ export function MspSsoLoginDomainsSettings() {
                         <div className="rounded border border-dashed p-2 text-xs text-muted-foreground space-y-1">
                           <div>{t('integrations.sso.msp.dnsInstructions', { defaultValue: 'Add DNS TXT record, then click Verify:' })}</div>
                           <div>
-                            {t('integrations.sso.msp.dnsHost', { defaultValue: 'Host:' })} <code>{claim.active_challenge_label}</code>
+                            {t('integrations.sso.msp.dnsHost', { defaultValue: 'Host:' })} <Code>{claim.active_challenge_label}</Code>
                           </div>
                           <div>
-                            {t('integrations.sso.msp.dnsValue', { defaultValue: 'Value:' })} <code>{claim.active_challenge_value}</code>
+                            {t('integrations.sso.msp.dnsValue', { defaultValue: 'Value:' })} <Code>{claim.active_challenge_value}</Code>
                           </div>
                         </div>
                       )}

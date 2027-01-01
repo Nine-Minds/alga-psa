@@ -166,10 +166,6 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
           id="client-portal-report-custom-range"
           value={customRange}
           onChange={setCustomRange}
-          containerClassName=""
-          datePickerClassName="min-w-[150px]"
-          fromPlaceholder={t('reports.range.from', { defaultValue: 'From date' })}
-          toPlaceholder={t('reports.range.to', { defaultValue: 'To date' })}
           constrainOrder
           maxDate={today}
         />

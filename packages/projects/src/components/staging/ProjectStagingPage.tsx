@@ -418,8 +418,8 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                 <div className="text-xs text-muted-foreground space-x-toolbar">
                                   <span>{kindLabel(line)}</span>
                                   {line.sku && <span>{line.sku}</span>}
-                                  {line.serial_number && <span className="font-mono">S/N {line.serial_number}</span>}
-                                  {line.asset_tag && <span className="font-mono">{line.asset_tag}</span>}
+                                  {line.serial_number && <span>S/N <span className="font-identifier">{line.serial_number}</span></span>}
+                                  {line.asset_tag && <span className="font-identifier">{line.asset_tag}</span>}
                                 </div>
                                 {canReadAssets && line.custody_visible && line.kind === 'client_asset' && line.asset_id && (line.custody_state || isActiveLine(line)) && (
                                   <div className="text-xs mt-fact" id={`staging-custody-${line.staging_line_id}`}>
@@ -506,7 +506,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                     >
                       <div className="flex items-start justify-between gap-toolbar">
                         <div>
-                          <div className="font-mono font-semibold">{box.identifier}</div>
+                          <div className="font-identifier font-semibold">{box.identifier}</div>
                           <div className="text-xs text-muted-foreground">
                             {st('boxPosition', 'Box {{n}} of {{total}}', { n: box.position.n, total: box.position.total })}
                             {box.name ? ` · ${box.name}` : ''}
@@ -532,8 +532,8 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                               <span className="min-w-0 truncate">
                                 <span className="font-medium">{member.quantity} ×</span>{' '}
                                 {member.service_name ?? member.asset_name ?? member.description}
-                                {member.serial_number && <span className="font-mono text-xs text-muted-foreground"> {member.serial_number}</span>}
-                                {member.asset_tag && <span className="font-mono text-xs text-muted-foreground"> {member.asset_tag}</span>}
+                                {member.serial_number && <span className="font-identifier text-xs text-muted-foreground"> {member.serial_number}</span>}
+                                {member.asset_tag && <span className="font-identifier text-xs text-muted-foreground"> {member.asset_tag}</span>}
                               </span>
                               {canUpdate && !sealed && member.line_status !== 'installed' && (
                                 <Button

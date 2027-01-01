@@ -36,6 +36,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from "@alga-psa/ui/lib/errorHandling";
+import { RadioGroup } from "@alga-psa/ui/components/RadioGroup";
 import {
   listRmmAlertRules,
   createRmmAlertRule,
@@ -957,28 +958,21 @@ function WindowEditorDialog({
         {/* Schedule type */}
         <div className="space-y-label">
           <Label>{t("integrations.rmm.alertAutomation.schedule.type")}</Label>
-          <div className="flex gap-toolbar">
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "onetime"}
-                onChange={() =>
-                  setF((p) => ({ ...p, scheduleType: "onetime" }))
-                }
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.oneOff")}
-            </label>
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "weekly"}
-                onChange={() => setF((p) => ({ ...p, scheduleType: "weekly" }))}
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.weeklyRecurring")}
-            </label>
-          </div>
+          <RadioGroup
+            id="win-schedule-type"
+            name="win-schedule-type"
+            label={t("integrations.rmm.alertAutomation.schedule.type")}
+            orientation="horizontal"
+            value={f.scheduleType}
+            onChange={(type) =>
+              setF((p) => ({ ...p, scheduleType: type as typeof p.scheduleType }))
+            }
+            disabled={saving}
+            options={[
+              { value: "onetime", label: t("integrations.rmm.alertAutomation.schedule.oneOff") },
+              { value: "weekly", label: t("integrations.rmm.alertAutomation.schedule.weeklyRecurring") },
+            ]}
+          />
         </div>
 
         {f.scheduleType === "onetime" && (
@@ -990,9 +984,6 @@ function WindowEditorDialog({
               <DateTimePicker
                 id="win-starts-at"
                 label={t("integrations.rmm.alertAutomation.schedule.startsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.startsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.startsAt)}
@@ -1009,9 +1000,6 @@ function WindowEditorDialog({
               <DateTimePicker
                 id="win-ends-at"
                 label={t("integrations.rmm.alertAutomation.schedule.endsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.endsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.endsAt)}

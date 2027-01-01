@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { AlgaPayMerchantMappingView } from '../../../services/algapay/connectionService';
 
 interface AlgaPayMerchantSelectorCardProps {
@@ -141,14 +142,13 @@ export function AlgaPayMerchantSelectorCard({
                     }`}
                   >
                     <div className="flex items-start gap-toolbar min-w-0">
-                      <input
+                      <Radio
                         id={optionId}
-                        type="radio"
                         name="algapay-default-merchant"
                         checked={isSelected}
                         disabled={disabled}
                         onChange={() => setSelectedMappingId(mapping.mappingId)}
-                        className="mt-1 h-4 w-4 accent-[rgb(var(--color-primary-500))]"
+                        className="mt-1"
                       />
                       <div className="min-w-0 space-y-fact">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">

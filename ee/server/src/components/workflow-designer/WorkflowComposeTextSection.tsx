@@ -310,7 +310,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                     <div className="truncate text-sm font-medium text-gray-800">
                       {output.label.trim() || t('composeText.untitled', { defaultValue: 'Untitled output' })}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-gray-500">
+                    <div className="truncate font-identifier text-[11px] text-gray-500">
                       {output.stableKey || 'stable_key'}
                     </div>
                   </div>
@@ -452,7 +452,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   <div className="text-xs font-semibold text-gray-700">
                     {t('composeText.downstreamPathLabel', { defaultValue: 'Downstream reference path' })}
                   </div>
-                  <div className="font-mono text-xs text-gray-600">
+                  <div className={`text-xs text-gray-600 ${buildComposeTextReferencePath(saveAs, selectedOutput.stableKey) ? 'font-code' : ''}`}>
                     {buildComposeTextReferencePath(saveAs, selectedOutput.stableKey) ?? t('composeText.pathFallback', {
                       defaultValue: 'Save output to see a reference path.',
                     })}
