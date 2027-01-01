@@ -162,51 +162,146 @@ it.each(['resend', 'direct acceptance'])('canonicalizes a historical padded invi
   });
 });
 
-it.each(['refreshed', 'completed'])('preserves a %s invitation when earlier delivery failure arrives', async (outcome) => {
-  await seedUser(false);
-  await setSeatLimit(2);
-  const roleId = randomUUID();
-  await db('roles').insert({ tenant: context.tenant, role_id: roleId, role_name: 'Technician', msp: true });
-  const params = { email: 'member@example.test', firstName: 'Team', lastName: 'Member', roleId };
-  const send = () => runWithTenant(context.tenant, () => sendUserInvitation(params));
-  const rows = () => db('user_invitations').where({ tenant: context.tenant, email_normalized: params.email });
-  const initial = await send();
-  expect(initial).toMatchObject({ success: true, invitationId: expect.any(String) });
+const invitationPassword = 'Zq7!quartzFern';
 
-  // Let a newer operation commit while delivery of the refreshed token is in flight.
+async function seedResendInvitations() {
+  await seedUser(false);
+  const resender = await seedOtherActiveInternalUser();
+  await setSeatLimit(3);
+  const originalRole = randomUUID();
+  const replacementRole = randomUUID();
+  await db('roles').insert([
+    { tenant: context.tenant, role_id: originalRole, role_name: 'Original', msp: true },
+    { tenant: context.tenant, role_id: replacementRole, role_name: 'Replacement', msp: true },
+  ]);
+  const email = `resend-${randomUUID()}@example.test`;
+  const originalParams = { email, firstName: 'Original', lastName: 'Member', roleId: originalRole };
+  const replacementParams = { email, firstName: 'Replacement', lastName: 'Name', roleId: replacementRole };
+  const send = (params: typeof originalParams) => runWithTenant(context.tenant, () => sendUserInvitation(params));
+  const issued = await send(originalParams);
+  expect(issued).toMatchObject({ success: true, invitationId: expect.any(String) });
+
+  const rows = () => db('user_invitations').where({ tenant: context.tenant, email_normalized: email });
+  await rows().update({
+    email: `  ${email.toUpperCase()}  `,
+    // Preserve PostgreSQL's sub-millisecond precision through the rollback.
+    expires_at: db.raw("date_trunc('second', now()) + interval '2 hours 0.123456 seconds'"),
+  });
+  const snapshot = () => rows()
+    .select('*', db.raw('expires_at::text as expires_at'), db.raw('used_at::text as used_at'))
+    .orderBy('invitation_id');
+  const [original] = await snapshot();
+  for (const firstName of ['Legacy One', 'Legacy Two']) {
+    await db('user_invitations').insert({
+      ...original, invitation_id: randomUUID(), token: randomUUID(), first_name: firstName,
+    });
+  }
+  context.userId = resender;
+  return { snapshot, original, originalParams, replacementParams, resender, send };
+}
+
+async function expectInvitationRole(token: string, email: string, roleId: string) {
+  const accepted = await completeUserInvitationSetup(token, invitationPassword);
+  expect(accepted).toMatchObject({ success: true, username: email });
+  expect(await db('user_roles').where({ tenant: context.tenant, user_id: accepted.userId }).pluck('role_id'))
+    .toEqual([roleId]);
+}
+
+it('restores the original invitation and all pending duplicates after failed resend delivery', async () => {
+  const { snapshot, original, originalParams, replacementParams, resender, send } = await seedResendInvitations();
+  const before = await snapshot();
+  let failedToken = '';
+  let reserved: Awaited<ReturnType<typeof snapshot>> = [];
+  vi.mocked(sendTeamInvitationEmail).mockImplementationOnce(async ({ inviteLink }) => {
+    failedToken = new URL(inviteLink).searchParams.get('token') ?? '';
+    reserved = await snapshot();
+    throw new Error('test transport unavailable');
+  });
+  await expect(send(replacementParams)).resolves.toMatchObject({ success: false, errorCode: 'INVITATION_FAILED' });
+  expect(failedToken).toBeTruthy();
+  const replacement = reserved.find(row => row.token === failedToken);
+  expect(replacement).toMatchObject({
+    role_id: replacementParams.roleId, first_name: replacementParams.firstName,
+    last_name: replacementParams.lastName, email: replacementParams.email, used_at: null,
+    metadata: { role_grant: { granted_by: resender, role_id: replacementParams.roleId } },
+  });
+  expect(replacement?.expires_at).not.toBe(original.expires_at);
+  expect(reserved.filter(row => row.used_at !== null)).toHaveLength(2);
+  expect(await snapshot()).toEqual(before);
+  await expect(completeUserInvitationSetup(failedToken, invitationPassword))
+    .resolves.toMatchObject({ success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN' });
+  await expectInvitationRole(original.token, originalParams.email, originalParams.roleId);
+});
+
+it.each(['refreshed', 'completed'])('preserves a %s invitation when earlier delivery failure arrives', async (outcome) => {
+  const { snapshot, original, replacementParams, resender, send } = await seedResendInvitations();
+  const newerParams = { ...replacementParams, firstName: 'Newer', roleId: randomUUID() };
+  let startDelivery!: (token: string) => void;
+  const deliveryStarted = new Promise<string>(resolve => { startDelivery = resolve; });
   let settleDelivery!: () => void;
   const deliveryPending = new Promise<void>(resolve => { settleDelivery = resolve; });
-  vi.mocked(sendTeamInvitationEmail).mockImplementationOnce(async () => {
+  vi.mocked(sendTeamInvitationEmail).mockImplementationOnce(async ({ inviteLink }) => {
+    startDelivery(new URL(inviteLink).searchParams.get('token') ?? '');
     await deliveryPending;
     throw new Error('test transport unavailable');
   });
-  const failure = send();
+  const failure = send(replacementParams);
   try {
-    await vi.waitFor(() => expect(sendTeamInvitationEmail).toHaveBeenCalledTimes(2));
-    const inFlight = await rows().first();
+    const inFlightToken = await Promise.race([
+      deliveryStarted,
+      failure.then(() => { throw new Error('Resend ended before delivery started'); }),
+    ]);
+    expect(inFlightToken).toBeTruthy();
+    const reserved = await snapshot();
+    const inFlight = reserved.find(row => row.token === inFlightToken);
+    expect(inFlight).toBeDefined();
+    const duplicates = reserved.filter(row => row.invitation_id !== inFlight.invitation_id);
+    expect(duplicates).toHaveLength(2);
+    expect(duplicates.every(row => row.used_at !== null)).toBe(true);
+
     if (outcome === 'refreshed') {
-      await expect(send()).resolves.toMatchObject({ success: true, invitationId: initial.invitationId });
-      expect(Boolean((await rows().first()).token !== inFlight.token)).toBe(true);
+      await db('roles').insert({ tenant: context.tenant, role_id: newerParams.roleId, role_name: 'Newer', msp: true });
+      await db('tenant_settings').insert({
+        tenant: context.tenant, settings: { userInvitations: { invitationValidityDays: 2 } },
+      });
+      await expect(send(newerParams)).resolves.toMatchObject({ success: true, invitationId: inFlight.invitation_id });
     } else {
-      await expect(completeUserInvitationSetup(inFlight.token, 'Zq7!quartzFern')).resolves.toMatchObject({ success: true });
-      expect((await rows().first()).used_at).toBeInstanceOf(Date);
+      await expectInvitationRole(inFlightToken, replacementParams.email, replacementParams.roleId);
     }
-    const committed = await rows().first('invitation_id', 'token', 'used_at', 'invited_user_id');
+    const committed = await snapshot();
+    const current = committed.find(row => row.invitation_id === inFlight.invitation_id);
+    expect(committed.filter(row => row.invitation_id !== inFlight.invitation_id)).toEqual(duplicates);
     settleDelivery();
     await expect(failure).resolves.toMatchObject({ success: false, errorCode: 'INVITATION_FAILED' });
-    expect(await rows().first('invitation_id', 'token', 'used_at', 'invited_user_id')).toEqual(committed);
+    expect(await snapshot()).toEqual(committed);
+    if (outcome === 'refreshed') {
+      expect(current).toMatchObject({
+        role_id: newerParams.roleId, used_at: null,
+        metadata: { role_grant: { granted_by: resender, role_id: newerParams.roleId } },
+      });
+      expect(current.token).not.toBe(inFlightToken);
+      expect(current.expires_at).not.toBe(inFlight.expires_at);
+      await expect(completeUserInvitationSetup(original.token, invitationPassword))
+        .resolves.toMatchObject({ success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN' });
+      await expect(completeUserInvitationSetup(inFlightToken, invitationPassword))
+        .resolves.toMatchObject({ success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN' });
+      await expectInvitationRole(current.token, newerParams.email, newerParams.roleId);
+    } else {
+      expect(current.used_at).not.toBeNull();
+    }
   } finally {
     settleDelivery();
     await failure;
   }
 });
 
-async function seedOtherActiveInternalUser(): Promise<void> {
+async function seedOtherActiveInternalUser(): Promise<string> {
   const otherId = randomUUID();
   await db('users').insert({
     tenant: context.tenant, user_id: otherId, username: otherId, email: `${otherId}@example.test`,
     first_name: 'Other', last_name: 'User', user_type: 'internal', hashed_password: 'unused', is_inactive: false,
   });
+  return otherId;
 }
 
 const setSeatLimit = (limit: number | null) =>

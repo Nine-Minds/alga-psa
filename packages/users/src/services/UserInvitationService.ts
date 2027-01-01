@@ -24,6 +24,21 @@ interface UserInvitationVerificationRow extends UserInvitation {
   role_name?: string | null;
 }
 
+export interface PreviousUserInvitationReservation {
+  invitation: {
+    email: string;
+    email_normalized: string;
+    first_name: string;
+    last_name: string;
+    role_id: string | null;
+    token: string;
+    metadata: string;
+    expires_at: string;
+  };
+  retiredInvitationIds: string[];
+  retiredAt: string;
+}
+
 export interface UserTokenVerificationResult {
   valid: boolean;
   tenant?: string;
@@ -69,6 +84,7 @@ export class UserInvitationService {
     success: boolean;
     invitationId?: string;
     token?: string;
+    previousReservation?: PreviousUserInvitationReservation;
     error?: string;
   }> {
     try {
@@ -90,6 +106,8 @@ export class UserInvitationService {
       const existingInvitation = params.pendingInvitationId ? await tenantDb(trx, tenant).table('user_invitations')
         .where({ invitation_id: params.pendingInvitationId, email_normalized: normalizedEmail, used_at: null })
         .where('expires_at', '>', trx.fn.now())
+        // Preserve database precision for the rollback, including fractional timestamps.
+        .select('*', trx.raw('expires_at::text as previous_expiry, metadata::text as previous_metadata, now()::text as retired_at'))
         .forUpdate().first() : undefined;
 
       if (params.pendingInvitationId && !existingInvitation) {
@@ -118,17 +136,32 @@ export class UserInvitationService {
 
         // A legacy address can have several pending rows. Keep the refreshed
         // reservation and invalidate older ordinary invitations for that identity.
-        await tenantDb(trx, tenant).table('user_invitations')
+        const retiredInvitations = await tenantDb(trx, tenant).table('user_invitations')
           .where({ email_normalized: normalizedEmail, used_at: null })
           .whereNot('invitation_id', existingInvitation.invitation_id)
           .where('expires_at', '>', trx.fn.now())
           .whereRaw("metadata->>'co_managed_seat_assignment_id' IS NULL AND metadata->>'co_managed_initial_admin' IS NULL")
-          .update({ used_at: trx.fn.now() });
+          .update({ used_at: existingInvitation.retired_at })
+          .returning('invitation_id');
 
         return {
           success: true,
           invitationId: existingInvitation.invitation_id,
-          token
+          token,
+          previousReservation: {
+            invitation: {
+              email: existingInvitation.email,
+              email_normalized: existingInvitation.email_normalized,
+              first_name: existingInvitation.first_name,
+              last_name: existingInvitation.last_name,
+              role_id: existingInvitation.role_id,
+              token: existingInvitation.token,
+              metadata: existingInvitation.previous_metadata,
+              expires_at: existingInvitation.previous_expiry,
+            },
+            retiredInvitationIds: retiredInvitations.map(row => row.invitation_id),
+            retiredAt: existingInvitation.retired_at,
+          },
         };
       }
 

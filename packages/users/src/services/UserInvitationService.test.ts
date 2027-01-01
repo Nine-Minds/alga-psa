@@ -16,9 +16,13 @@ vi.mock('@alga-psa/db', () => ({
         where: () => query,
         whereRaw: () => query,
         whereNot: () => query,
+        select: () => query,
         forUpdate: () => query,
         first: async () => name === 'users' ? fixture.existingUser : fixture.pending,
-        update: fixture.update,
+        update: (row: Record<string, unknown>) => {
+          fixture.update(row);
+          return { returning: async () => [] };
+        },
         insert: (row: Record<string, unknown>) => ({
           returning: async () => fixture.insert(row),
         }),
@@ -45,7 +49,6 @@ describe('UserInvitationService persistence', () => {
     fixture.pending = undefined;
     fixture.existingUser = undefined;
     fixture.insert.mockImplementation(async (row: Record<string, unknown>) => [{ invitation_id: 'invite-1', token: row.token }]);
-    fixture.update.mockResolvedValue(1);
   });
 
   it('writes the normalized identity, matching user snapshot, and tenant validity', async () => {

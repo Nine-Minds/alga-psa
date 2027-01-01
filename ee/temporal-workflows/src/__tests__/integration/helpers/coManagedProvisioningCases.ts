@@ -363,21 +363,16 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       const failedToken = new URL(delivery.send.mock.calls[0][0].inviteLink).searchParams.get('token')!;
       expect(Boolean(failedToken && failedToken !== pending.token)).toBe(true);
 
-      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(1);
-      expect(await customer.table('user_invitations').where('invitation_id', next.invitationId)).toHaveLength(0);
-      for (const token of [pending.token, failedToken]) {
-        expect(await completeUserInvitationSetup(token, 'ValidPassword!2026')).toMatchObject({
-          success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN',
-        });
-      }
-
-      const replacementAddress = `replacement-${randomUUID()}@example.test`;
-      const replacement = await invite(replacementAddress);
-      expect(replacement).toMatchObject({ success: true, invitationId: expect.any(String) });
       expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(2);
-      const issued = await customer.table('user_invitations').where('invitation_id', replacement.invitationId).first();
-      const accepted = await completeUserInvitationSetup(issued.token, 'ValidPassword!2026');
-      expect(accepted).toMatchObject({ success: true, username: replacementAddress });
+      expect(await customer.table('user_invitations').where('invitation_id', next.invitationId).first()).toEqual(pending);
+      expect(await completeUserInvitationSetup(failedToken, 'ValidPassword!2026')).toMatchObject({
+        success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN',
+      });
+
+      const replacement = await invite(`replacement-${randomUUID()}@example.test`);
+      expect(replacement).toMatchObject({ success: false, errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+      const accepted = await completeUserInvitationSetup(pending.token, 'ValidPassword!2026');
+      expect(accepted).toMatchObject({ success: true, username: pending.email });
       expect(await customer.table('user_roles').where('user_id', accepted.userId).pluck('role_id'))
         .toEqual([invitation.role_id]);
       expect(await customer.table('users').where({ user_type: 'internal', is_inactive: false })).toHaveLength(2);

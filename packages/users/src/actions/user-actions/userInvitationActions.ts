@@ -1,7 +1,7 @@
 'use server'
 
 import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext } from '@alga-psa/db';
-import { UserInvitationService } from '../../services/UserInvitationService';
+import { UserInvitationService, type PreviousUserInvitationReservation } from '../../services/UserInvitationService';
 import { getSystemEmailService, TenantEmailService, sendTeamInvitationEmail } from '@alga-psa/email';
 import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
 import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
@@ -190,10 +190,14 @@ export const sendUserInvitation = withAuth(async (
     // The reservation (pending-invitation count, seat check, invitation row) is
     // ONE transaction under the per-tenant seat lock, so concurrent sends cannot
     // each see a free seat. It commits BEFORE the outbound email: the lock must
-    // never be held across a network call. If the send then fails, the
-    // reservation is released for the exact token this send issued.
+    // never be held across a network call. A delivery failure rolls back the
+    // reservation only while the exact token this send issued is still unused.
     type SendRejection = { success: false; error?: string; errorCode: UserInvitationErrorCode };
-    type Reservation = { rejected: SendRejection } | { invitationId: string; token: string };
+    type Reservation = { rejected: SendRejection } | {
+      invitationId: string;
+      token: string;
+      previousReservation?: PreviousUserInvitationReservation;
+    };
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
@@ -232,6 +236,7 @@ export const sendUserInvitation = withAuth(async (
       return {
         invitationId: invitationResult.invitationId,
         token: invitationResult.token,
+        previousReservation: invitationResult.previousReservation,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -270,13 +275,28 @@ export const sendUserInvitation = withAuth(async (
     } catch (error) {
       console.error('Team invitation delivery failed:', error);
       try {
-        // A resend already invalidated the old token. Release this reservation
-        // only if its token is still current and has not been used.
-        await tenantDb(knex, tenant).table('user_invitations')
-          .where({ invitation_id: reservation.invitationId, token: reservation.token, used_at: null })
-          .delete();
+        const currentAttempt = { invitation_id: reservation.invitationId, token: reservation.token, used_at: null };
+        const previous = reservation.previousReservation;
+        if (previous) {
+          await knex.transaction(async trx => {
+            await lockInternalUserSeats(trx, tenant);
+            const invitations = tenantDb(trx, tenant);
+            const restored = await invitations.table('user_invitations')
+              .where(currentAttempt)
+              .update(previous.invitation);
+            if (restored === 1 && previous.retiredInvitationIds.length > 0) {
+              // Only undo retirements written by this reservation.
+              await invitations.table('user_invitations')
+                .whereIn('invitation_id', previous.retiredInvitationIds)
+                .where('used_at', previous.retiredAt)
+                .update({ used_at: null });
+            }
+          });
+        } else {
+          await tenantDb(knex, tenant).table('user_invitations').where(currentAttempt).delete();
+        }
       } catch (cleanupError) {
-        console.error('Failed to release team invitation reservation:', cleanupError);
+        console.error('Failed to roll back team invitation reservation:', cleanupError);
       }
       const normalized = normalizeSendUserInvitationError(error);
       return { success: false, error: normalized.message, errorCode: normalized.errorCode };
