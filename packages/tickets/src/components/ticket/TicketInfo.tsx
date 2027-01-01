@@ -125,7 +125,6 @@ interface TicketInfoProps {
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
   onOpenEmailNotificationLogs?: () => void;
   onOpenActivityLog?: () => void;
-  titleRef?: React.Ref<HTMLHeadingElement>;
   hideSlaStatus?: boolean;
   onLiveDirtyFieldsChange?: (fields: string[]) => void;
   liveHighlightedFields?: string[];
@@ -178,7 +177,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   resolveTicketAttachmentViewUrl,
   onOpenEmailNotificationLogs,
   onOpenActivityLog,
-  titleRef,
   hideSlaStatus = false,
   onLiveDirtyFieldsChange,
   liveHighlightedFields = [],
@@ -1273,16 +1271,16 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   return (
     <ReflectionContainer id={id} label={`Info for ticket ${ticket.ticket_number}`}>
       <div className={`${styles['card']}`}>
-        <div className="p-6">
+        <div className="p-card">
           <div
-            className={`mb-4 min-w-0 ${getFieldContainerClassName('title')}`}
+            className={`mb-block min-w-0 ${getFieldContainerClassName('title')}`}
             data-live-field="title"
             data-live-highlighted={isFieldHighlighted('title') ? 'true' : undefined}
             data-live-conflict={liveFieldConflicts.title ? 'true' : undefined}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0">
               {isEditingTitle ? (
-                <div className="flex items-center gap-2 flex-1 min-w-0">
+                <div className="flex items-center gap-toolbar flex-1 min-w-0">
                   <Input
                     id={`${id}-title-input`}
                     type="text"
@@ -1325,7 +1323,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               ) : (
                 <>
                   <h1
-                    ref={titleRef}
                     className="text-2xl font-bold break-words max-w-full min-w-0 flex-1"
                     style={{ overflowWrap: 'break-word', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}
                   >
@@ -1376,7 +1373,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
 
           {/* Unsaved changes alert banner */}
           {hasUnsavedChanges && (
-            <Alert variant="warning" className="mb-4">
+            <Alert variant="warning" className="mb-block">
               <AlertDescription>
                 {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
               </AlertDescription>
@@ -1385,14 +1382,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
 
           {/* Success alert after saving */}
           {saveSuccess && (
-            <Alert variant="success" className="mb-4">
+            <Alert variant="success" className="mb-block">
               <AlertDescription>
                 {t('info.saveSuccess', 'Changes saved successfully!')}
               </AlertDescription>
             </Alert>
           )}
 
-          <div className="grid grid-cols-2 gap-4 mb-4">
+          <div className="grid grid-cols-2 gap-block mb-block">
             {/* Row 1: Status + Assigned To */}
             <div
               className={getFieldContainerClassName('status_id')}
@@ -1402,7 +1399,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               data-live-editing={isFieldRemotelyEdited('status_id') ? 'true' : undefined}
               {...createEditingFieldHandlers('status_id')}
             >
-              <h5 className="font-bold mb-2">{t('fields.status', 'Status')}</h5>
+              <h5 className="font-bold mb-head">{t('fields.status', 'Status')}</h5>
               <div className={`transition-opacity ${isFieldRemotelyEdited('status_id') ? 'opacity-60' : ''}`}>
                 <CustomSelect
                   value={pendingStatusValue}
@@ -1419,7 +1416,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </p>
               ) : null}
               {requiresDestinationStatusSelection && (
-                <p className="mt-2 text-sm text-amber-700">
+                <p className="mt-fact text-sm text-amber-700">
                   {t('info.selectStatusForNewBoard', 'Select a status for the new board before saving.')}
                 </p>
               )}
@@ -1441,7 +1438,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               data-live-editing={isFieldRemotelyEdited('assigned_to') ? 'true' : undefined}
               {...createEditingFieldHandlers('assigned_to')}
             >
-              <h5 className="font-bold mb-2">{t('fields.assignedTo', 'Assigned to')}</h5>
+              <h5 className="font-bold mb-head">{t('fields.assignedTo', 'Assigned to')}</h5>
               <div className={`flex items-center gap-1.5 transition-opacity ${isFieldRemotelyEdited('assigned_to') ? 'opacity-60' : ''}`}>
                 <UserAndTeamPicker
                   value={pendingAssigneeValue ?? ''}
@@ -1505,10 +1502,10 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 })()}
                 {(additionalAgents?.length ?? 0) > 0 && (
                   <Tooltip content={
-                    <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
+                    <div className="text-xs space-y-fact">
+                      <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents!.map((agent, i) => (
-                        <div key={i} className="flex items-center gap-2">
+                        <div key={i} className="flex items-center gap-toolbar">
                           <UserAvatar
                             userId={agent.user_id}
                             userName={agent.name}
@@ -1527,7 +1524,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 )}
               </div>
               {getEditingCaption('assigned_to') ? (
-                <p className="mt-2 text-xs text-slate-500">{getEditingCaption('assigned_to')}</p>
+                <p className="mt-help text-xs text-slate-500">{getEditingCaption('assigned_to')}</p>
               ) : null}
               {liveFieldConflicts.assigned_to ? (
                 <FieldConflictBanner
@@ -1549,7 +1546,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               data-live-editing={isFieldRemotelyEdited('board_id') ? 'true' : undefined}
               {...createEditingFieldHandlers('board_id')}
             >
-              <h5 className="font-bold mb-2">{t('info.board', 'Board')}</h5>
+              <h5 className="font-bold mb-head">{t('info.board', 'Board')}</h5>
               <div className={`transition-opacity ${isFieldRemotelyEdited('board_id') ? 'opacity-60' : ''}`}>
                 <CustomSelect
                   value={effectiveBoardId || ''}
@@ -1591,14 +1588,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 data-live-editing={isFieldRemotelyEdited('category_id') ? 'true' : undefined}
                 {...createEditingFieldHandlers('category_id')}
               >
-                <h5 className="font-bold mb-2">
+                <h5 className="font-bold mb-head">
                   {effectiveBoardConfig.category_type === 'custom'
                     ? t('fields.category', 'Category')
                     : t('info.itilCategory', 'ITIL category')}
                 </h5>
                 <div className={`w-fit transition-opacity ${isFieldRemotelyEdited('category_id') ? 'opacity-60' : ''}`}>
                   {isLoadingBoardConfig ? (
-                    <div className="h-10 w-48 skeleton-fill animate-pulse rounded-md flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                    <div className="h-control w-48 skeleton-fill animate-pulse rounded-md flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
                       {t('info.loadingBoardConfig', 'Loading...')}
                     </div>
                   ) : (
@@ -1668,7 +1665,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             {/* Row 3: Priority area (animated based on board type) */}
             <div className="col-span-2 transition-all duration-200 ease-in-out">
               {effectiveBoardConfig.priority_type === 'itil' ? (
-                <div className="grid grid-cols-2 gap-4 transition-opacity duration-200 ease-in-out">
+                <div className="grid grid-cols-2 gap-block transition-opacity duration-200 ease-in-out">
                   <div
                     className={getFieldContainerClassName('itil_impact')}
                     data-live-field="itil_impact"
@@ -1677,15 +1674,15 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     data-live-editing={isFieldRemotelyEdited('itil_impact') ? 'true' : undefined}
                     {...createEditingFieldHandlers('itil_impact')}
                   >
-                    <h5 className="font-bold mb-2">{t('itil.impact', 'Impact')}</h5>
+                    <h5 className="font-bold mb-head">{t('itil.impact', 'Impact')}</h5>
                     <div className={`w-fit transition-opacity ${isFieldRemotelyEdited('itil_impact') ? 'opacity-60' : ''}`}>
                       <CustomSelect
                         options={[
-                          { value: '1', label: '1 - High (critical business function affected)' },
-                          { value: '2', label: '2 - Medium-high (important function affected)' },
-                          { value: '3', label: '3 - Medium (minor function affected)' },
-                          { value: '4', label: '4 - Medium-low (minimal impact)' },
-                          { value: '5', label: '5 - Low (no business impact)' }
+                          { value: '1', label: t('itil.impactLevels.1', '1 - High (critical business function affected)') },
+                          { value: '2', label: t('itil.impactLevels.2', '2 - Medium-high (important function affected)') },
+                          { value: '3', label: t('itil.impactLevels.3', '3 - Medium (minor function affected)') },
+                          { value: '4', label: t('itil.impactLevels.4', '4 - Medium-low (minimal impact)') },
+                          { value: '5', label: t('itil.impactLevels.5', '5 - Low (no business impact)') }
                         ]}
                         value={effectiveItilImpact?.toString() || null}
                         onValueChange={(value) => handleLocalItilFieldChange('itil_impact', Number(value))}
@@ -1714,15 +1711,15 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     data-live-editing={isFieldRemotelyEdited('itil_urgency') ? 'true' : undefined}
                     {...createEditingFieldHandlers('itil_urgency')}
                   >
-                    <h5 className="font-bold mb-2">{t('itil.urgency', 'Urgency')}</h5>
+                    <h5 className="font-bold mb-head">{t('itil.urgency', 'Urgency')}</h5>
                     <div className={`w-fit transition-opacity ${isFieldRemotelyEdited('itil_urgency') ? 'opacity-60' : ''}`}>
                       <CustomSelect
                         options={[
-                          { value: '1', label: '1 - High (work cannot continue)' },
-                          { value: '2', label: '2 - Medium-high (work severely impaired)' },
-                          { value: '3', label: '3 - Medium (work continues with limitations)' },
-                          { value: '4', label: '4 - Medium-low (minor inconvenience)' },
-                          { value: '5', label: '5 - Low (work continues normally)' }
+                          { value: '1', label: t('itil.urgencyLevels.1', '1 - High (work cannot continue)') },
+                          { value: '2', label: t('itil.urgencyLevels.2', '2 - Medium-high (work severely impaired)') },
+                          { value: '3', label: t('itil.urgencyLevels.3', '3 - Medium (work continues with limitations)') },
+                          { value: '4', label: t('itil.urgencyLevels.4', '4 - Medium-low (minor inconvenience)') },
+                          { value: '5', label: t('itil.urgencyLevels.5', '5 - Low (work continues normally)') }
                         ]}
                         value={effectiveItilUrgency?.toString() || null}
                         onValueChange={(value) => handleLocalItilFieldChange('itil_urgency', Number(value))}
@@ -1747,7 +1744,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       change clears Impact and Urgency — so the stored priority is shown with
                       "Not assessed" rather than nothing at all. */}
                   {!calculatedItilPriority && (
-                    <div className="col-span-2 flex items-center gap-2 mt-1" id="ticket-itil-not-assessed">
+                    <div className="col-span-2 flex items-center gap-toolbar mt-1" id="ticket-itil-not-assessed">
                       <span className="text-sm text-muted-foreground">{t('itil.priorityLabel', 'Priority:')}</span>
                       <span className="text-sm font-medium">{storedPriorityOption?.label ?? t('properties.notAvailable', 'N/A')}</span>
                       <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
@@ -1755,7 +1752,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   )}
                   {/* Calculated ITIL Priority Badge */}
                   {calculatedItilPriority && (
-                    <div className="col-span-2 flex items-center gap-2 mt-1">
+                    <div className="col-span-2 flex items-center gap-toolbar mt-1">
                       <span className="text-sm text-gray-500">{t('info.calculatedPriority', 'Calculated priority:')}</span>
                       <div
                         className="w-3 h-3 rounded-full border border-gray-300"
@@ -1782,8 +1779,8 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   )}
                   {/* ITIL Priority Matrix - Show when help icon is clicked */}
                   {showPriorityMatrix && (
-                    <div className="col-span-2 mt-3 p-4 bg-gray-50 border rounded-lg">
-                      <h4 className="text-sm font-medium text-gray-800 mb-3">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
+                    <div className="col-span-2 mt-block p-tile bg-gray-50 border rounded-lg">
+                      <h4 className="text-sm font-medium text-gray-800 mb-head">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
                       <div className="overflow-x-auto">
                         <table className="min-w-full text-xs">
                           <thead>
@@ -1856,7 +1853,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   data-live-editing={isFieldRemotelyEdited('priority_id') ? 'true' : undefined}
                   {...createEditingFieldHandlers('priority_id')}
                 >
-                  <h5 className="font-bold mb-2">{t('fields.priority', 'Priority')}</h5>
+                  <h5 className="font-bold mb-head">{t('fields.priority', 'Priority')}</h5>
                   <div className={`transition-opacity ${isFieldRemotelyEdited('priority_id') ? 'opacity-60' : ''}`}>
                     <PrioritySelect
                       value={pendingPriorityValue}
@@ -1915,7 +1912,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               data-live-highlighted={isFieldHighlighted('due_date') ? 'true' : undefined}
               data-live-conflict={liveFieldConflicts.due_date ? 'true' : undefined}
             >
-              <h5 className="font-bold mb-2">{t('fields.dueDate', 'Due date')}</h5>
+              <h5 className="font-bold mb-head">{t('fields.dueDate', 'Due date')}</h5>
               {(() => {
                 const effectiveDueDate = pendingChanges.due_date !== undefined
                   ? (pendingChanges.due_date ? new Date(pendingChanges.due_date as string) : undefined)
@@ -1943,14 +1940,13 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 };
 
                 return (
-                  <div className={`flex items-center gap-2 ${containerClass}`}>
+                  <div className={`flex items-center gap-toolbar ${containerClass}`}>
                     <div className="w-72">
                       <DateTimePicker
                         id={`${id}-due-date-picker`}
                         value={effectiveDueDate}
                         onChange={handleDueDateChange}
                         clearable
-                        placeholder={t('quickAdd.selectDate', 'Select date')}
                         label={t('fields.dueDate', 'Due date')}
                         disabled={isFieldFrozen('due_date')}
                       />
@@ -1978,8 +1974,8 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             {/* Row 5: SLA Status */}
             {slaStatus && (
               <div className="col-span-2">
-                <h5 className="font-bold mb-2">{t('info.slaStatus', 'SLA status')}</h5>
-                <div className="flex items-center gap-3">
+                <h5 className="font-bold mb-head">{t('info.slaStatus', 'SLA status')}</h5>
+                <div className="flex items-center gap-block">
                   <SlaStatusBadge
                     status={slaStatus.status}
                     responseRemainingMinutes={slaStatus.responseRemainingMinutes}
@@ -2005,7 +2001,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             {/* Row 6: Tags */}
             {dataSource.capabilities.tags && (
             <div className="col-span-2">
-              <h5 className="font-bold mb-2">{t('settings.display.columns.tags', 'Tags')}</h5>
+              <h5 className="font-bold mb-head">{t('settings.display.columns.tags', 'Tags')}</h5>
               {onTagsChange && ticket.ticket_id ? (
                 <TagManager
                   entityId={ticket.ticket_id}
@@ -2023,7 +2019,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-toolbar mb-head">
               <h2 className="text-lg font-semibold">{t('fields.description', 'Description')}</h2>
               {!isEditingDescription && !isFieldFrozen('description') && (
                 <button
@@ -2061,7 +2057,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     }}
                   />
                 </div>
-                <div className="flex justify-end space-x-2 mt-2">
+                <div className="flex justify-end space-x-toolbar mt-2">
                   <Button
                     id={`${id}-cancel-description-btn`}
                     disabled={isSubmitting}
@@ -2108,7 +2104,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           </div>
 
           {/* Save Changes Button - matching contracts behavior */}
-          <div className="flex flex-wrap items-center gap-3 mt-6 pt-4 border-t border-gray-200">
+          <div className="flex flex-wrap items-center gap-toolbar mt-block pt-block border-t border-gray-200">
             {renderProjectTaskActions?.({ ticket, additionalAgents })}
             {renderQuickInvoiceActions?.({ ticket })}
             {renderReceiveEquipmentActions?.({ ticket })}
@@ -2134,7 +2130,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenEmailNotificationLogs}
                   aria-label={t('info.openEmailNotificationLogs', 'View email notification logs')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <Mail className="w-4 h-4" />
                 </Button>
@@ -2149,7 +2145,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenActivityLog}
                   aria-label={t('info.openActivityLog', 'View activity log')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <History className="w-4 h-4" />
                 </Button>
@@ -2188,7 +2184,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
             </>)}
           </div>

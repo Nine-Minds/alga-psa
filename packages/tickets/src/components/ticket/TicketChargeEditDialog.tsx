@@ -5,6 +5,7 @@ import { Minus, Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -46,7 +47,7 @@ export default function TicketChargeEditDialog({
   // Normalize the persisted snapshot once so display and change detection use
   // the same numeric representation, including PostgreSQL bigint strings.
   const [originalPricing] = useState(() => pricing ? { ...pricing, rate: Number(pricing.rate) } : undefined);
-  const [value, setValue] = useState(String(quantity));
+  const [value, setValue] = useState<number | undefined>(quantity);
   const [text, setText] = useState(description ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export default function TicketChargeEditDialog({
     originalPricing ? fromMinorUnits(originalPricing.billingMode === 'billable' ? originalPricing.rate : 0, undefined, originalPricing.currency) : undefined);
   const zeroRate = isZeroRateMaterialMode(billingMode);
   const rateValid = !pricing || zeroRate || (billableRate !== undefined && Number.isFinite(billableRate) && billableRate >= 0);
-  const valid = rateValid && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 2147483647;
+  const valid = rateValid && value !== undefined && value >= 1 && value <= 2147483647;
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!valid || !contractSelection.canSubmit || saving) return;
@@ -84,7 +85,7 @@ export default function TicketChargeEditDialog({
         }
       }
       const result = await onSave({
-        quantity: Number(value),
+        quantity: value,
         description: text,
         ...billing,
       });
@@ -119,20 +120,20 @@ export default function TicketChargeEditDialog({
         <form id={`${id}-form`} onSubmit={(event) => void save(event)}
           onKeyDown={(event) => {
             if (!pricing && event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
-          }} className="mt-2 space-y-3">
+          }} className="space-y-field">
           {/* Materials support Enter; fixed-fee editing keeps its button-only submission. */}
           {pricing && (
             <Button id={`${id}-submit-button`} type="submit" hidden className="hidden"
               disabled={saving || !valid || !contractSelection.canSubmit} />
           )}
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
-          <div className="flex items-center gap-2">
-            <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || Number(value) <= 1}
-              aria-label={t('fixedFeeServices.decreaseQuantity')} onClick={() => setValue(String(Number(value) - 1))}><Minus className="h-4 w-4" /></Button>
-            <Input id={`${id}-quantity-input`} type="number" min={1} max={2147483647} step={1} required value={value}
-              disabled={saving || quantityLocked} onChange={(event) => setValue(event.target.value)} />
-            <Button id={`${id}-increase-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || Number(value) >= 2147483647}
-              aria-label={t('fixedFeeServices.increaseQuantity')} onClick={() => setValue(String(Number(value) + 1))}><Plus className="h-4 w-4" /></Button>
+          <div className="flex items-center gap-toolbar">
+            <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value <= 1}
+              aria-label={t('fixedFeeServices.decreaseQuantity')} onClick={() => setValue((value ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
+            <NumericInput id={`${id}-quantity-input`} maxDecimals={0} min={1} max={2147483647} required value={value}
+              disabled={saving || quantityLocked} onChange={setValue} />
+            <Button id={`${id}-increase-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value >= 2147483647}
+              aria-label={t('fixedFeeServices.increaseQuantity')} onClick={() => setValue((value ?? 0) + 1)}><Plus className="h-4 w-4" /></Button>
           </div>
           {quantityLocked && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('chargeEdit.errors.serialized')}</p>}
           <Label htmlFor={`${id}-description-input`}>{t('fixedFeeServices.description')}</Label>
@@ -142,7 +143,7 @@ export default function TicketChargeEditDialog({
               contractSelection={contractSelection} disabled={saving} />
             <Label htmlFor={`${id}-rate-input`}>{t('materials.rate', 'Rate')}</Label>
             <CurrencyInput id={`${id}-rate-input`} currencyCode={pricing.currency} disabled={saving || zeroRate}
-              allowNegative={false}
+              min={0}
               value={zeroRate ? 0 : billableRate} onChange={setBillableRate} />
           </>}
           {error && <p role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}

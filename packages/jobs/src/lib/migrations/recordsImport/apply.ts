@@ -66,12 +66,12 @@ async function authorize(
   knex: Knex,
   tenant: string,
   { userId, profile }: RecordsImportApplyRequest,
-  { resource }: RecordsImportDefinition,
+  { resource, importAction = 'create' }: RecordsImportDefinition,
 ): Promise<{ user: IUserWithRoles } | { refused: RecordsImportFailureCode }> {
   const user = await getUserWithRoles(userId, tenant) as IUserWithRoles | null;
   if (!user || user.is_inactive || user.user_type !== 'internal') return { refused: 'requester_unavailable' };
   const subject = { ...user, tenant };
-  for (const action of profile.existing === 'update' ? ['create', 'update'] : ['create']) {
+  for (const action of new Set([importAction, ...(profile.existing === 'update' ? ['update'] : [])])) {
     if (!await hasPermission(subject, resource, action, knex)) return { refused: 'permission_denied' };
   }
   return { user: subject };

@@ -59,10 +59,10 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
     try {
       const result = unwrapAssetActionResult(await listMaintenanceOccurrences({ asset_id: assetId, status: ['open'], limit: 100 }));
       const occurrence = result.occurrences.find((item) => item.schedule_id === schedule.schedule_id);
-      if (!occurrence) throw new Error('No open maintenance occurrence found for this schedule');
+      if (!occurrence) throw new Error(t('maintenanceSchedulesTab.errors.noOpenOccurrence', { defaultValue: 'No open maintenance occurrence found for this schedule' }));
       setCompletionTarget({ schedule, occurrence });
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Failed to complete maintenance');
+      alert(error instanceof Error ? error.message : t('maintenanceSchedulesTab.errors.completeFailed', { defaultValue: 'Failed to complete maintenance' }));
     }
   };
 
@@ -80,10 +80,10 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
   
   return (
     <>
-      <div className="flex flex-col gap-6">
-         <div className="flex flex-col sm:flex-row gap-4">
-            <Card className="p-6 flex-1">
-              <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-block">
+         <div className="flex flex-col sm:flex-row gap-block">
+            <Card className="p-card flex-1">
+              <div className="flex flex-col gap-fact">
                 <span className="text-xs text-[rgb(var(--color-text-400))] uppercase font-bold tracking-wider">
                   {t('maintenanceSchedulesTab.summary.complianceRate', { defaultValue: 'Compliance rate' })}
                 </span>
@@ -95,8 +95,8 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                 </span>
               </div>
             </Card>
-            <Card className="p-6 flex-1">
-              <div className="flex flex-col gap-1">
+            <Card className="p-card flex-1">
+              <div className="flex flex-col gap-fact">
                 <span className="text-xs text-[rgb(var(--color-text-400))] uppercase font-bold tracking-wider">
                   {t('maintenanceSchedulesTab.summary.nextMaintenance', { defaultValue: 'Next maintenance' })}
                 </span>
@@ -110,14 +110,14 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
          </div>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base font-semibold">
               {t('maintenanceSchedulesTab.title', { defaultValue: 'Maintenance schedules' })}
             </CardTitle>
             <Button 
               id="schedule-maintenance-btn" 
               size="xs" 
-              className="flex items-center gap-2"
+              className="flex items-center gap-toolbar"
               onClick={() => setShowDialog(true)}
             >
               <CalendarPlus size={16} />
@@ -173,15 +173,15 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={() => handleComplete(schedule)} className="h-8 w-8 p-0" title="Complete maintenance"><CheckCircle2 size={16} /></Button>}
-                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} className="h-8 w-8 p-0" title={schedule.is_active ? 'Pause maintenance plan' : 'Reactivate maintenance plan'}><Pause size={16} /></Button>
+                          <div className="flex items-center gap-toolbar">
+                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={() => handleComplete(schedule)} className="h-control w-control p-0" title={t('maintenanceCommandCenter.actions.complete', { defaultValue: 'Complete maintenance' })}><CheckCircle2 size={16} /></Button>}
+                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} className="h-control w-control p-0" title={schedule.is_active ? t('maintenanceSchedulesTab.actions.pause', { defaultValue: 'Pause maintenance plan' }) : t('maintenanceSchedulesTab.actions.reactivate', { defaultValue: 'Reactivate maintenance plan' })}><Pause size={16} /></Button>
                             <Button
                               id={`edit-maintenance-schedule-${schedule.schedule_id}`}
                               variant="ghost"
                               size="xs"
                               onClick={() => setEditingSchedule(schedule)}
-                              className="h-8 w-8 p-0"
+                              className="h-control w-control p-0"
                             >
                               <Pencil size={16} />
                             </Button>
@@ -190,7 +190,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                               variant="ghost"
                               size="xs"
                               onClick={() => setDeletingSchedule(schedule)}
-                              className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              className="h-control w-control p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
                             >
                               <Trash2 size={16} />
                             </Button>
@@ -214,7 +214,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base font-semibold">
               {t('maintenanceSchedulesTab.history.title', { defaultValue: 'Maintenance history' })}
             </CardTitle>

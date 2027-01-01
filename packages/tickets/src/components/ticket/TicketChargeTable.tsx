@@ -78,7 +78,7 @@ export default function TicketChargeTable({
         </tbody>
       </Table>
       {Object.keys(totals).length > 0 && (
-        <div className="space-y-1 border-t border-[rgb(var(--color-border-200))] pt-2 text-right text-sm">
+        <div className="space-y-fact border-t border-[rgb(var(--color-border-200))] pt-2 text-right text-sm">
           {Object.entries(totals).map(([currency, total]) => (
             <div key={currency}>
               <span className="text-[rgb(var(--color-text-500))]">{t('materials.unbilled', 'Unbilled ({{currency}}):', { currency })}{' '}</span>

@@ -2207,6 +2207,9 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "mm",
+      "hh",
+      "AlgaPay",
       "Teams app ID URI",
       "Entry point",
       "{{name}} (standard)",
@@ -2235,6 +2238,7 @@
       "Alt",
       "America",
       "Android",
+      "App",
       "App Store (iOS)",
       "Asia",
       "Asset",
@@ -2410,7 +2414,19 @@
       "SHA-256",
       "mx.example.net",
       "{{value}} / 5",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Pool",
+      "Provider",
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "Polling",
+      "Database",
+      "Afrikaans",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "account",

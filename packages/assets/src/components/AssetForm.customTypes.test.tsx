@@ -77,6 +77,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -110,7 +111,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -581,6 +582,22 @@ describe('AssetForm numeric extension fields (alga0002283)', () => {
     const [, payload] = mockUpdateAsset.mock.calls[0];
     expect(payload.network_device.port_count).toBeNull();
     expect(payload.network_device.power_draw_watts).toBe(12.5);
+  });
+
+  it('emptied CPU cores stay empty while typing and are saved as no value', async () => {
+    mockGetAsset.mockResolvedValue(workstationAsset);
+    await renderForm();
+
+    const cores = numberInputFor('CPU cores');
+    expect(cores.value).not.toBe('');
+    fireEvent.change(cores, { target: { value: '' } });
+    expect(cores.value).toBe('');
+    fireEvent.blur(cores);
+    expect(cores.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
+
+    await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
+    expect(mockUpdateAsset.mock.calls[0][1].workstation.cpu_cores).toBeNull();
   });
 
   it('a form opened on a blank-numeric workstation submits nulls, never NaN or 0', async () => {

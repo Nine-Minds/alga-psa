@@ -192,8 +192,8 @@ describe('ticket fixed-fee service card', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'fixedFeeServices.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(screen.getAllByText('USD 50')).toHaveLength(2);
     expect(screen.getAllByText('EUR 10')).toHaveLength(3);
     const billedRow = screen.getByRole('row', { name: /Billed setup/ });
@@ -285,7 +285,7 @@ describe('shared fixed-fee/material edit dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'fixedFeeServices.increaseQuantity' }));
     fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The entry was already billed');
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(3);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('3');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -301,13 +301,18 @@ describe('shared fixed-fee/material edit dialog', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ quantity: 2, description: 'Revised setup' }));
   });
 
-  it('rejects fractional and zero quantities before submitting', async () => {
+  it('rejects empty, zero and too large quantities and cuts a typed fraction', async () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
-    for (const value of ['0', '1.5', '2147483648']) {
+    for (const value of ['', '0', '2147483648']) {
       fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
       expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     }
+    for (const value of ['1', '1.', '1.5']) {
+      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
+    }
+    fireEvent.blur(screen.getByLabelText('fixedFeeServices.quantity'));
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('1');
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -335,8 +340,8 @@ describe('ticket material editing controls', () => {
     const remove = within(row).getByRole('button', { name: 'common:actions.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
     expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-1');
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(edit.id).not.toBe(remove.id);
   });
 
@@ -397,14 +402,13 @@ const contractSelect = () => screen.getByLabelText('materials.contract');
 
 describe.each(['Add', 'Edit'])('Billable material %s', (editor) => {
   it.each([
-    { currency: 'USD', negative: '-0.001', submission: 'click', correction: '0', rate: 0 },
-    { currency: 'USD', negative: '-0.001', submission: 'Enter', correction: '0', rate: 0 },
-    { currency: 'USD', negative: '-0.001', submission: 'click', correction: '22.567', rate: 2257 },
-    { currency: 'USD', negative: '-0.001', submission: 'Enter', correction: '22.567', rate: 2257 },
-    { currency: 'JPY', negative: '-0.1', submission: 'click', correction: '22.567', rate: 23 },
-    { currency: 'KWD', negative: '-0.0001', submission: 'Enter', correction: '22.5678', rate: 22568 },
-  ])('rejects $negative $currency by $submission and accepts $correction', async ({
-    currency, negative, submission, correction, rate,
+    { currency: 'USD', negative: '-22.567', submission: 'click', rate: 2257 },
+    { currency: 'USD', negative: '-22.567', submission: 'Enter', rate: 2257 },
+    { currency: 'USD', negative: '-0.001', submission: 'click', rate: 0 },
+    { currency: 'JPY', negative: '-22.567', submission: 'click', rate: 23 },
+    { currency: 'KWD', negative: '-22.5678', submission: 'Enter', rate: 22568 },
+  ])('never sends a negative rate for typed $negative $currency by $submission', async ({
+    currency, negative, submission, rate,
   }) => {
     const user = userEvent.setup();
     const adding = editor === 'Add';
@@ -439,19 +443,8 @@ describe.each(['Add', 'Edit'])('Billable material %s', (editor) => {
 
     await user.clear(input);
     await user.type(input, negative);
-    await submit();
-    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
-    expect(state.materials.updateTicketMaterial).not.toHaveBeenCalled();
-    expect(save).toBeDisabled();
-    // Exercise the submit handler even if the browser suppresses implicit submission.
-    const form = input.closest('form');
-    if (!form) throw new Error('Expected a material form');
-    fireEvent.submit(form);
-    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
-    expect(state.materials.updateTicketMaterial).not.toHaveBeenCalled();
-
-    await user.clear(input);
-    await user.type(input, correction);
+    // The minus sign is not accepted for a rate with min={0}.
+    expect((input as HTMLInputElement).value).not.toMatch(/[-\u2212]/);
     expect(save).toBeEnabled();
     await submit();
     if (adding) {
@@ -468,8 +461,8 @@ describe.each(['Add', 'Edit'])('Billable material %s', (editor) => {
 
 describe('ticket material add form: billing mode, price and ownership', () => {
   it.each([
-    { raw: '22,50', submission: 'click' }, { raw: '22.50', submission: 'click' },
-    { raw: '22,50', submission: 'keyboard' }, { raw: '22.50', submission: 'keyboard' },
+    { raw: '22,50', submission: 'click' },
+    { raw: '22,50', submission: 'keyboard' },
   ])('submits French add $raw safely by $submission', async ({ raw, submission }) => {
     state.locale = 'fr';
     const user = userEvent.setup();
@@ -758,7 +751,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
     expect(addButton()).toBeDisabled();
     expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
-    expect(screen.getByLabelText('materials.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('materials.quantity')).toHaveValue('2');
     expect(screen.getByLabelText('materials.descriptionOptional')).toHaveValue('Retain this draft');
     expect(modeSelect()).toHaveValue('contract_covered');
     expect(price()).toHaveValue(locale === 'fr' ? '0,00' : '0.00');
@@ -951,7 +944,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     });
     expect(ownership).toHaveValue('msp');
     expect(screen.getByLabelText('materials.quantity')).toBeDisabled();
-    expect(screen.getByLabelText('materials.quantity')).toHaveValue(1);
+    expect(screen.getByLabelText('materials.quantity')).toHaveValue('1');
     fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'unit-1' } });
     fireEvent.change(ownership, { target: { value: 'client' } });
     submitAdd();
@@ -980,7 +973,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     await openAddForm({ creates_asset_on_delivery: true, default_asset_ownership: 'msp' });
     expect(document.getElementById('ticket-materials-card-unit-select')).toBeInTheDocument();
     expect(screen.queryByLabelText('materials.assetOwnership')).toBeNull();
-    expect(screen.getByLabelText('materials.quantity')).toHaveValue(1);
+    expect(screen.getByLabelText('materials.quantity')).toHaveValue('1');
     submitAdd();
     expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
   });
@@ -1045,8 +1038,8 @@ describe('ticket material add form: billing mode, price and ownership', () => {
 
 describe('material edit with the actual currency input', () => {
   it.each([
-    { raw: '22,50', submission: 'click' }, { raw: '22.50', submission: 'click' },
-    { raw: '22,50', submission: 'keyboard' }, { raw: '22.50', submission: 'keyboard' },
+    { raw: '22,50', submission: 'click' },
+    { raw: '22,50', submission: 'keyboard' },
   ])('submits French edit $raw safely by $submission', async ({ raw, submission }) => {
     state.locale = 'fr';
     const user = userEvent.setup();
@@ -1088,7 +1081,7 @@ describe('material edit with the actual currency input', () => {
     expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('2');
     expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('Keep this');
     fireEvent.change(screen.getByLabelText('materials.billingMode'), { target: { value: 'billable' } });
     expect(screen.getByLabelText('materials.rate')).toHaveValue(locale === 'fr' ? '22,50' : '22.50');

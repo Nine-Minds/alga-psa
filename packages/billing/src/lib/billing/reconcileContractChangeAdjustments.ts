@@ -1,3 +1,4 @@
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -129,6 +130,7 @@ function orderDrafts(a: DraftWindow, b: DraftWindow): number {
 
 interface EditableInvoice extends DraftWindow {
   client_id: string;
+  taxProviderInvoice: boolean;
 }
 
 async function loadEditableInvoice(
@@ -147,6 +149,7 @@ async function loadEditableInvoice(
     end: dateOnly(invoice.billing_period_end),
     invoice_date: dateOnly(invoice.invoice_date),
     created_at: timestamp(invoice.created_at),
+    taxProviderInvoice: isTaxProviderInvoice(invoice),
   };
 }
 
@@ -307,6 +310,19 @@ export async function resolveContractChangeAdjustmentTargets(params: {
   }
   for (const row of assignmentRows) draftAssignments.get(row.invoice_id)?.add(row.client_contract_id);
 
+  // Previews run without releaseOrphanedContractAdjustments, so a settlement
+  // whose draft was deleted must resolve as pending here, as generation does.
+  const deletedInvoiceIds = new Set(adjustments
+    .filter((row) => row.status === 'settled' && row.settled_invoice_id)
+    .map((row) => row.settled_invoice_id as string));
+  if (deletedInvoiceIds.size > 0) {
+    const existingInvoices = (await table(conn, tenant, 'invoices')
+      .where({ tenant })
+      .whereIn('invoice_id', [...deletedInvoiceIds])
+      .select('invoice_id')) as Array<{ invoice_id: string }>;
+    for (const row of existingInvoices) deletedInvoiceIds.delete(row.invoice_id);
+  }
+
   const targetInvoiceIdByAdjustment = new Map<string, string | null>();
   const targetWindowStartByAdjustment = new Map<string, string>();
   const included: ContractChangeLedgerRow[] = [];
@@ -324,7 +340,8 @@ export async function resolveContractChangeAdjustmentTargets(params: {
       draft.end > dateOnly(adjustment.adjustment_period_start) &&
       (!adjustment.client_contract_id || draftAssignments.get(draft.invoice_id!)?.has(adjustment.client_contract_id)) &&
       includedLines.get(draft.invoice_id!)?.has(adjustment.contract_line_id);
-    if (adjustment.status === 'settled' && adjustment.settled_invoice_id) {
+    if (adjustment.status === 'settled' && adjustment.settled_invoice_id &&
+        !deletedInvoiceIds.has(adjustment.settled_invoice_id)) {
       const settledDraft = drafts.find((draft) => draft.invoice_id === adjustment.settled_invoice_id);
       if (settledDraft) {
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, settledDraft.invoice_id);
@@ -335,7 +352,7 @@ export async function resolveContractChangeAdjustmentTargets(params: {
           included.push(adjustment);
         }
       } else {
-        // Settled on a finalized or now-missing invoice: not this window.
+        // Settled on a finalized or otherwise locked invoice: not this window.
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, null);
         targetWindowStartByAdjustment.set(adjustment.adjustment_id, '');
       }
@@ -472,6 +489,7 @@ function buildChargeValues(
   serviceName: string,
   metadata: {
     is_taxable: boolean;
+    tax_treatment?: 'taxable';
     tax_region: string | null;
     billing_profile_id: string | null;
     billing_profile_source: string | null;
@@ -494,6 +512,7 @@ function buildChargeValues(
     tax_rate: 0,
     tax_region: metadata.tax_region,
     is_taxable: metadata.is_taxable,
+    ...(metadata.tax_treatment ? { tax_treatment: metadata.tax_treatment } : {}),
     is_manual: false,
     is_discount: false,
     billing_profile_id: metadata.billing_profile_id,
@@ -657,7 +676,8 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       invoiceId,
       row,
       serviceNameById.get(row.service_id) ?? 'recurring item',
-      metadata,
+      // On a provider invoice a service without an Alga rate is still taxable.
+      invoice.taxProviderInvoice ? { ...metadata, is_taxable: true, tax_treatment: 'taxable' } : metadata,
       now,
     );
 

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -15,6 +16,8 @@ import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListCardBody, ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { cancelAccountingExportBatch, createAccountingExportBatch, downloadAccountingExportArtifact, executeAccountingExportBatch, getAccountingExportBatch, getAccountingExportConnections, listAccountingExportBatches } from '@alga-psa/billing/actions/accountingExportActions';
 import type { AccountingExportActionError } from '@alga-psa/billing/actions/accountingExportActions';
 import { getUnmappedQuickBooksEntities, saveQuickBooksExportMappings } from '../../../actions/quickBooksExportMappingActions';
@@ -84,6 +87,12 @@ type BatchDetail = {
   artifacts?: Array<{ artifact_id: string; filename: string; content_type: string; storage_fallback: boolean }>;
 };
 
+/** Invoice copy recipients the QuickBooks Online adapter could not fit, once each. */
+function omittedCopyEmails(metadata: Record<string, unknown> | undefined): string[] {
+  const omissions = (metadata?.billEmailCcOmitted ?? []) as Array<{ emails: string[] }>;
+  return [...new Set(omissions.flatMap((omission) => omission.emails))];
+}
+
 function isAccountingExportActionError(value: unknown): value is AccountingExportActionError {
   const candidate = value as Partial<AccountingExportActionError> | null;
   return Boolean(
@@ -108,6 +117,9 @@ const DEFAULT_ADAPTERS = [
   { id: 'quickbooks_online', label: 'QuickBooks Online' },
   { id: 'quickbooks_desktop', label: 'QuickBooks Desktop' }
 ] as const;
+
+const adapterLabel = (adapterType: string): string =>
+  DEFAULT_ADAPTERS.find((adapter) => adapter.id === adapterType)?.label ?? adapterType;
 
 type LiveAccountingProvider = 'quickbooks_online' | 'xero';
 
@@ -448,6 +460,13 @@ export default function AccountingExportsTab(): React.JSX.Element {
       toast.success(t('accountingExports.toast.executing', {
         defaultValue: 'Batch execution started',
       }));
+      const omitted = omittedCopyEmails(result.metadata);
+      if (omitted.length > 0) {
+        toast(t('accountingExports.toast.copiesOmitted', {
+          emails: omitted.join(', '),
+          defaultValue: 'The copy field on QuickBooks invoices is full. Not added: {{emails}}',
+        }), { icon: '⚠️', duration: 10000 });
+      }
       await loadBatches();
       await loadBatchDetail(batchId);
     } catch (e) {
@@ -544,32 +563,32 @@ export default function AccountingExportsTab(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-6" id="billing-accounting-exports">
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div>
-            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting exports' })}</CardTitle>
-            <CardDescription>
-              {t('accountingExports.description', {
-                defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
-              })}
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="accounting-exports-refresh"
-              variant="outline"
-              onClick={() => void loadBatches()}
-              disabled={loading}
-            >
-              {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-            <Button onClick={() => setCreateOpen(true)} id="accounting-exports-new-batch">
-              {t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
+    <ListPage edge="shell" id="billing-accounting-exports">
+      <PageHeaderActions>
+        <ListPageActions
+          id="accounting-exports"
+          secondary={[{
+            id: 'accounting-exports-refresh',
+            label: t('accountingExports.actions.refresh', { defaultValue: 'Refresh' }),
+            onSelect: () => void loadBatches(),
+            disabled: loading,
+          }]}
+          primary={
+            <CreateButton
+              onClick={() => setCreateOpen(true)}
+              id="accounting-exports-new-batch"
+              label={t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
+            />
+          }
+        />
+      </PageHeaderActions>
+      <p className="mb-head text-sm text-muted-foreground">
+        {t('accountingExports.description', {
+          defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
+        })}
+      </p>
+      <ListCard>
+        <ListCardBody className="pt-list-y">
           {loading ? (
             <div className="text-sm text-muted-foreground">
               {t('accountingExports.states.loadingBatches', { defaultValue: 'Loading batches...' })}
@@ -595,13 +614,13 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <TableBody>
                 {batches.map((batch) => (
                   <TableRow key={batch.batch_id}>
-                    <TableCell className="font-mono text-xs">{batch.batch_id}</TableCell>
-                    <TableCell>{batch.adapter_type}</TableCell>
+                    <TableCell className="font-identifier text-xs">{batch.batch_id}</TableCell>
+                    <TableCell>{adapterLabel(batch.adapter_type)}</TableCell>
                     <TableCell>{getStatusLabel(batch.status)}</TableCell>
                     <TableCell>{formatIso(batch.created_at)}</TableCell>
                     <TableCell>{formatIso(batch.updated_at)}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-toolbar">
                         <Button
                           variant="outline"
                           size="sm"
@@ -625,8 +644,8 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={createOpen}
@@ -637,7 +656,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
         title={t('accountingExports.createDialog.title', { defaultValue: 'New accounting export' })}
         id="accounting-exports-create"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="accounting-export-create-cancel"
               variant="outline"
@@ -655,8 +674,8 @@ export default function AccountingExportsTab(): React.JSX.Element {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="accounting-export-adapter">
                 {t('accountingExports.createDialog.fields.adapter', { defaultValue: 'Adapter' })}
               </Label>
@@ -683,7 +702,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <div
                 id="accounting-export-connections-error"
                 role="alert"
-                className="flex items-start justify-between gap-3 rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-3 text-sm text-[rgb(var(--badge-error-text))]"
+                className="flex items-start justify-between gap-toolbar rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-tile text-sm text-[rgb(var(--badge-error-text))]"
               >
                 <span>{connectionError}</span>
                 <Button
@@ -701,7 +720,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <div
                 id="accounting-export-realm-guidance"
                 role="status"
-                className="rounded-md border border-[rgb(var(--color-border-200))] p-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
               >
                 {t('accountingExports.createDialog.ambiguousRealm', {
                   defaultValue:
@@ -714,7 +733,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <div
                 id="accounting-export-realm-guidance"
                 role="status"
-                className="rounded-md border border-[rgb(var(--color-border-200))] p-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
               >
                 {liveProvider === 'xero'
                   ? t('accountingExports.createDialog.noXeroConnection', {
@@ -729,7 +748,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
             )}
 
             {showRealmPicker && !connectionError && (
-              <div className="space-y-2" id="accounting-export-realm-picker">
+              <div className="space-y-label" id="accounting-export-realm-picker">
                 <Label htmlFor="accounting-export-realm">
                   {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target company (realm)' })}
                 </Label>
@@ -750,29 +769,27 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </div>
             )}
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
+            <div className="grid gap-field md:grid-cols-2">
+              <div className="space-y-label">
                 <Label htmlFor="accounting-export-start-date">
                   {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-start-date"
                   label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(startDate)}
                   onChange={(date) => setStartDate(dateToString(date))}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="accounting-export-end-date">
                   {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-end-date"
                   label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(endDate)}
@@ -781,7 +798,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="accounting-export-client-search">
                 {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })}
               </Label>
@@ -793,11 +810,11 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 value={clientSearch}
                 onChange={(e) => setClientSearch(e.target.value)}
                 onClear={() => setClientSearch('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="accounting-export-statuses">
                 {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}
               </Label>
@@ -811,7 +828,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="accounting-export-notes">
                 {t('accountingExports.createDialog.fields.notes', { defaultValue: 'Notes' })}
               </Label>
@@ -848,19 +865,19 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {t('accountingExports.states.batchNotFound', { defaultValue: 'Batch not found.' })}
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-block">
+              <div className="grid gap-block md:grid-cols-2">
                 <div>
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.batchId', { defaultValue: 'Batch ID' })}
                   </div>
-                  <div className="font-mono text-xs">{selectedBatch.batch_id}</div>
+                  <div className="font-identifier text-xs">{selectedBatch.batch_id}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.adapter', { defaultValue: 'Adapter' })}
                   </div>
-                  <div className="text-sm">{selectedBatch.adapter_type}</div>
+                  <div className="text-sm">{adapterLabel(selectedBatch.adapter_type)}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
@@ -876,7 +893,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 </div>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-block md:grid-cols-3">
                 <div>
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.lines', { defaultValue: 'Lines' })}
@@ -908,10 +925,10 @@ export default function AccountingExportsTab(): React.JSX.Element {
 
               {(selectedDetail?.artifacts?.length ?? 0) > 0 ? (
                 <section aria-label={t('accountingExports.artifacts.title', { defaultValue: 'Delivered files' })}>
-                  <div className="mb-2 text-xs text-muted-foreground">{t('accountingExports.artifacts.title', { defaultValue: 'Delivered files' })}</div>
-                  <ul className="space-y-2">
+                  <div className="mb-head text-xs text-muted-foreground">{t('accountingExports.artifacts.title', { defaultValue: 'Delivered files' })}</div>
+                  <ul className="space-y-toolbar">
                     {selectedDetail!.artifacts!.map((artifact, index) => (
-                      <li key={artifact.artifact_id} className="flex items-center justify-between gap-3 text-sm">
+                      <li key={artifact.artifact_id} className="flex items-center justify-between gap-toolbar text-sm">
                         <span className="truncate">
                           {artifact.filename}
                           {artifact.storage_fallback ? <span className="ml-2 text-amber-700 dark:text-amber-300">{t('accountingExports.artifacts.storageFallback', { defaultValue: 'Stored in database backup' })}</span> : null}
@@ -932,11 +949,11 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })}
                   </div>
-                  <div className="mt-1 max-h-48 space-y-2 overflow-y-auto rounded-md border p-2">
+                  <div className="mt-1 max-h-48 space-y-fact overflow-y-auto rounded-md border p-2">
                     {(selectedDetail?.errors ?? []).map((error) => (
                       <div key={error.error_id} className="text-sm">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground">{error.code}</span>
+                        <div className="flex items-center gap-toolbar">
+                          <span className="font-identifier text-xs text-muted-foreground">{error.code}</span>
                           <span className="text-xs text-muted-foreground">{formatIso(error.created_at)}</span>
                         </div>
                         <div className="whitespace-pre-wrap">{error.message}</div>
@@ -946,7 +963,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-end gap-2">
+              <DialogFooter>
                 <Button
                   id="accounting-exports-detail-refresh"
                   variant="outline"
@@ -982,7 +999,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 >
                   {t('accountingExports.actions.execute', { defaultValue: 'Execute' })}
                 </Button>
-              </div>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>
@@ -1001,6 +1018,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
         }}
         onSubmit={(decisions) => void onSubmitUnmapped(decisions)}
       />
-    </div>
+    </ListPage>
   );
 }

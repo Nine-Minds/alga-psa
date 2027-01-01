@@ -184,8 +184,47 @@ describe('QboItemImportStep contracts', () => {
 
     expect(screen.getByText('Consulting')).toBeInTheDocument();
     expect(screen.getByText('Inactive in QuickBooks')).toBeInTheDocument();
-    expect(screen.getByText(/default_rate: 15\.00 → 19\.99/)).toBeInTheDocument();
+    expect(screen.getByText(/^Rate: 15\.00 → 19\.99$/)).toBeInTheDocument();
     expect(screen.getByText(/categories are not imported/i)).toBeInTheDocument();
+  });
+
+  it('names every imported field and QuickBooks item type, and formats amounts and yes/no values', async () => {
+    const preview = await previewQboItemImportMock();
+    const updateRow = preview.rows.find((row: { action: string }) => row.action === 'update');
+    previewQboItemImportMock.mockResolvedValue({
+      ...preview,
+      rows: [
+        {
+          ...updateRow,
+          qboType: 'NonInventory',
+          flags: ['shared_item_mapping'],
+          fieldChanges: [
+            { field: 'service_name', from: 'Old', to: 'New' },
+            { field: 'default_rate', from: 150000, to: 199900 },
+            { field: 'sku', from: null, to: 'W-1' },
+            { field: 'description', from: '', to: 'Text' },
+            { field: 'cost', from: null, to: 750 },
+            { field: 'is_active', from: true, to: false },
+            { field: 'brand_new', from: 'a', to: 'b' },
+          ],
+        },
+      ],
+    });
+
+    render(<QboItemImportStep />);
+    await screen.findByRole('button', { name: /preview import/i });
+    await selectServiceType();
+    fireEvent.click(screen.getByRole('button', { name: /preview import/i }));
+
+    expect(await screen.findByText('Name: Old → New')).toBeInTheDocument();
+    expect(screen.getByText('Rate: 1,500.00 → 1,999.00')).toBeInTheDocument();
+    expect(screen.getByText('SKU: — → W-1')).toBeInTheDocument();
+    expect(screen.getByText('Description: — → Text')).toBeInTheDocument();
+    expect(screen.getByText('Cost: — → 7.50')).toBeInTheDocument();
+    expect(screen.getByText('Active: Yes → No')).toBeInTheDocument();
+    expect(screen.getByText('brand_new: a → b')).toBeInTheDocument();
+    expect(screen.getByText('Non-inventory')).toBeInTheDocument();
+    expect(screen.getByText('Shared by several services')).toBeInTheDocument();
   });
 
   it('execute runs only from an explicit click and reports the result summary', async () => {

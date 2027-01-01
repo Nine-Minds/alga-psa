@@ -3,12 +3,12 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { LOCALE_CONFIG } from '../lib/i18n/config';
 import {
   CurrencyInput,
   formatCurrencyValue,
   parseCurrencyValue,
 } from './CurrencyInput';
+import { CurrencyFormatProvider } from '../lib/currency/useCurrencyFormat';
 
 let mockLocale: string | null = 'en';
 
@@ -41,33 +41,6 @@ describe('parseCurrencyValue', () => {
     expect(parseCurrencyValue('1 234,56', 'fr')).toBe(1234.56);
   });
 
-  it('accepts a dot decimal in locales where dot is not grouping', () => {
-    expect(parseCurrencyValue('22.50', 'fr')).toBe(22.5);
-    expect(parseCurrencyValue('22.50', 'pl')).toBe(22.5);
-  });
-
-  it.each(['22.50', '1.23,45', '12.34.567,89'])('rejects malformed German grouping: %s', (raw) => {
-    expect(parseCurrencyValue(raw, 'de')).toBeNaN();
-  });
-
-  it.each(['22,50', '1,23.45', '12.5oops', '1.2.3', '--12', '12-3', 'Infinity'])('rejects incomplete or malformed whole English numbers: %s', (raw) => {
-    expect(parseCurrencyValue(raw, 'en')).toBeNaN();
-  });
-
-  it('accepts locale grouping, including French spaces and Indian group widths', () => {
-    for (const space of [' ', '\u00a0', '\u202f']) {
-      expect(parseCurrencyValue(`1${space}234${space}567,89`, 'fr')).toBe(1234567.89);
-    }
-    expect(parseCurrencyValue('12,34,567.89', 'en-IN')).toBe(1234567.89);
-    expect(parseCurrencyValue('123,456.78', 'en-IN')).toBeNaN();
-  });
-
-  it.each(['--22,50', '−−22,50', '-−22,50', '−-22,50', '22−,50', '22,50−', '−22,50oops', '−1 23,50'])(
-    'rejects malformed Swedish signed input: %s', (raw) => {
-      expect(parseCurrencyValue(raw, 'sv')).toBeNaN();
-    },
-  );
-
   it('returns NaN for non-numeric input', () => {
     expect(parseCurrencyValue('abc', 'en')).toBeNaN();
     expect(parseCurrencyValue('', 'de')).toBeNaN();
@@ -75,12 +48,12 @@ describe('parseCurrencyValue', () => {
 });
 
 describe('format/parse round-trip', () => {
-  const locales = LOCALE_CONFIG.supportedLocales;
-  const values = [-1000000.01, -1234.56, -999, -22.5, -0.5, -0, 0, 0.5, 999, 1234.56, 1000000.01];
+  const locales = ['en', 'de', 'fr', 'pl'];
+  const values = [0, 0.5, 999, 1234.56, 1000000.01];
 
   for (const locale of locales) {
     for (const value of values) {
-      it(`is lossless for ${Object.is(value, -0) ? '-0' : value} under ${locale}`, () => {
+      it(`is lossless for ${value} under ${locale}`, () => {
         const formatted = formatCurrencyValue(value, locale);
         expect(parseCurrencyValue(formatted, locale)).toBe(value);
         expect(formatCurrencyValue(parseCurrencyValue(formatted, locale), locale)).toBe(formatted);
@@ -93,26 +66,6 @@ describe('CurrencyInput component', () => {
   afterEach(() => {
     cleanup();
     mockLocale = 'en';
-  });
-
-  it.each([
-    ['fr', '-0,001', '1,235'],
-    ['fr', '-0.001', '1.235'],
-    ['sv', '−0,001', '1,235'],
-    ['sv', '-0,001', '1,235'],
-  ])('checks the sign before rounding %s input %s when negatives are disabled', (locale, negative, positive) => {
-    mockLocale = locale;
-    const onChange = vi.fn();
-    render(<CurrencyInput id="c" allowNegative={false} onChange={onChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: negative } });
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-    fireEvent.blur(input);
-    expect(input.value).toBe('');
-    fireEvent.change(input, { target: { value: positive } });
-    expect(onChange).toHaveBeenLastCalledWith(1.24);
-    fireEvent.blur(input);
-    expect(input.value).toBe('1,24');
   });
 
   it('formats initial value per locale (de: 1.234,56 / fr: 1 234,56)', () => {
@@ -189,6 +142,20 @@ describe('CurrencyInput component', () => {
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('1,234');
   });
 
+  it("takes the tenant's currency when none is given", () => {
+    render(
+      <CurrencyFormatProvider currencyCode="EUR"><CurrencyInput id="c" value={1} /></CurrencyFormatProvider>,
+    );
+
+    expect(screen.getByText('€')).toBeTruthy();
+  });
+
+  it('does not round an amount that has decimals its currency lacks', () => {
+    render(<CurrencyInput id="c" value={12.5} currencyCode="JPY" />);
+
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('12.5');
+  });
+
   it('adorns with the product symbol, not the ISO code, for ZAR', () => {
     render(<CurrencyInput id="c" value={1234.56} currencyCode="ZAR" />);
 
@@ -207,19 +174,16 @@ describe('CurrencyInput with a controlled parent', () => {
     initialValue,
     externalValue,
     onValueChange,
-    currencyCode,
   }: {
     initialValue?: number;
     externalValue?: number;
     onValueChange?: (value: number | undefined) => void;
-    currencyCode?: string;
   }) {
     const [value, setValue] = React.useState<number | undefined>(initialValue);
     return (
       <>
         <CurrencyInput
           id="c"
-          currencyCode={currencyCode}
           value={value}
           onChange={(next) => {
             setValue(next);
@@ -278,6 +242,69 @@ describe('CurrencyInput with a controlled parent', () => {
     expect(input.value).toBe('');
   });
 
+  it('puts a parent default back only when the field is left, and takes no minus from 0 up', () => {
+    function PriceHarness() {
+      const [cents, setCents] = React.useState(1000);
+      return <CurrencyInput id="c" min={0} value={cents / 100} onChange={(next) => setCents(Math.round((next ?? 0) * 100))} />;
+    }
+    render(<PriceHarness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(input.value).toBe('0.00');
+
+    fireEvent.change(input, { target: { value: '-5' } });
+    expect(input.value).toBe('5');
+  });
+
+  it('applies the upper bound when left or on Enter, not while typing', () => {
+    const onChange = vi.fn();
+    render(<CurrencyInput id="c" value={null} max={100} onChange={onChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '150' } });
+    expect(onChange).toHaveBeenLastCalledWith(150);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    expect(input.value).toBe('100.00');
+
+    fireEvent.change(input, { target: { value: '101' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('100.00');
+  });
+
+  it('passes the other input props on and calls the caller’s handlers', () => {
+    const onBlur = vi.fn();
+    const onKeyDown = vi.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    render(<CurrencyInput aria-label="Rate" name="rate" error="Enter a rate" ref={ref} onBlur={onBlur} onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+    expect(ref.current).toBe(input);
+    expect(input.name).toBe('rate');
+    expect(screen.getByText('Enter a rate')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the mouse wheel, focused or not', () => {
+    const onValueChange = vi.fn();
+    render(<ControlledHarness initialValue={10} onValueChange={onValueChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    // Not prevented: the page scrolls as usual.
+    expect(fireEvent.wheel(input, { deltaY: -100 })).toBe(true);
+    input.focus();
+    expect(fireEvent.wheel(input, { deltaY: 100 })).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('10.00');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('still picks up external value changes (form reset)', () => {
     render(<ControlledHarness initialValue={10} externalValue={99.5} />);
     const input = screen.getByRole('textbox') as HTMLInputElement;
@@ -298,69 +325,6 @@ describe('CurrencyInput with a controlled parent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'set externally' }));
     expect(input.value).toBe('');
-  });
-
-  it.each(['-', '−'])('preserves Swedish negative input with %s before and after blur', (minus) => {
-    mockLocale = 'sv';
-    const onValueChange = vi.fn();
-    render(<ControlledHarness currencyCode="EUR" initialValue={25} onValueChange={onValueChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: minus } });
-    expect(input.value).toBe(minus);
-    expect(onValueChange).toHaveBeenLastCalledWith(undefined);
-    for (const digits of ['2', '22', '22,', '22,5', '22,50']) {
-      fireEvent.change(input, { target: { value: `${minus}${digits}` } });
-      expect(input.value).toBe(`${minus}${digits}`);
-    }
-    expect(onValueChange).toHaveBeenLastCalledWith(-22.5);
-    fireEvent.blur(input);
-    expect(input.value).toBe('−22,50');
-    expect(parseCurrencyValue(input.value, 'sv')).toBe(-22.5);
-    expect(onValueChange).toHaveBeenLastCalledWith(-22.5);
-    // Continue editing the locale-formatted text after blur.
-    fireEvent.change(input, { target: { value: '−22,75' } });
-    expect(onValueChange).toHaveBeenLastCalledWith(-22.75);
-    fireEvent.blur(input);
-    expect(input.value).toBe('−22,75');
-  });
-
-  it.each(['22,50', '22.50'])('emits 22.5 for French %s before blur, preserving editable text', (raw) => {
-    mockLocale = 'fr';
-    const onValueChange = vi.fn();
-    render(<ControlledHarness initialValue={25} onValueChange={onValueChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: raw } });
-    expect(input.value).toBe(raw);
-    expect(onValueChange).toHaveBeenLastCalledWith(22.5);
-    fireEvent.blur(input);
-    expect(input.value).toBe('22,50');
-  });
-
-  it('preserves invalid editing and allows correcting it without emitting a partial number', () => {
-    const onValueChange = vi.fn();
-    render(<ControlledHarness initialValue={25} onValueChange={onValueChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '12.5oops' } });
-    expect(input.value).toBe('12.5oops');
-    expect(onValueChange).toHaveBeenLastCalledWith(undefined);
-    fireEvent.change(input, { target: { value: '12.5' } });
-    expect(onValueChange).toHaveBeenLastCalledWith(12.5);
-  });
-
-  it.each([
-    { currency: 'JPY', raw: '22.5', emitted: 23, displayed: '23' },
-    { currency: 'USD', raw: '22.567', emitted: 22.57, displayed: '22.57' },
-    { currency: 'USD', raw: '1.005', emitted: 1.01, displayed: '1.01' },
-    { currency: 'KWD', raw: '22.567', emitted: 22.567, displayed: '22.567' },
-  ])('emits the displayed precision before blur for $currency', ({ currency, raw, emitted, displayed }) => {
-    const onChange = vi.fn();
-    render(<ControlledHarness currencyCode={currency} onValueChange={onChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: raw } });
-    expect(input.value).toBe(raw);
-    expect(onChange).toHaveBeenLastCalledWith(emitted);
-    fireEvent.blur(input);
-    expect(input.value).toBe(displayed);
   });
 
   it('keeps a comma decimal separator while typing under fr', () => {

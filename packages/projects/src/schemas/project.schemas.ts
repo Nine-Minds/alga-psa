@@ -207,8 +207,12 @@ export const createChecklistItemSchema = taskChecklistItemSchema.omit({
   tenant: true
 });
 
+/** An item of a saved task form: its id when it is stored already, a temporary one or none when it is new. */
+export const saveChecklistItemSchema = createChecklistItemSchema.extend({ checklist_item_id: z.string().optional() });
+
 export const updateChecklistItemSchema = taskChecklistItemSchema.partial().omit({
   checklist_item_id: true,
+  task_id: true,
   created_at: true,
   updated_at: true,
   tenant: true

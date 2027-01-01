@@ -104,16 +104,16 @@ export const COVERED_TABLES: ReadonlyMap<string, string> = new Map(
  * checks: they decide which client, never whether the caller may do the thing, so a portal action that
  * only calls them is still pinned by the permission-coverage contract.
  * Verified by grep: each name is defined once, in `packages/billing/src/lib/clientPortalAccess.ts`,
- * `packages/client-portal/src/lib/clientAuth.ts` and `packages/authorization/src/portal/visibility.server.ts`.
+ * `packages/client-portal/src/lib/clientAuth.ts` (getAuthenticatedClientId and getClientIdFromPortalSession) and `packages/authorization/src/portal/visibility.server.ts`.
  */
 // LEVERAGE: pattern portal-own-client-helper — five local copies of session-contact -> client derivation (getClientIdFromUser in client-portal/account.ts, getClientPortalUserClientId in billing/invoiceQueries.ts and clients/authHelpers.ts, ...) cannot be recognised by name; one shared helper would let this set name it
 export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
-  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext',
+  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext', 'getClientIdFromPortalSession',
 ]);
 
 /**
  * Every name below was checked against the tree: each is defined only in the authorization package, the
- * slice's own read-authorization module, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
+ * slice's own read-authorization module, the conversation engine, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
  * unrelated function. The method names `authorizeResource` and `authorizeMutation` are defined only on the
  * kernel (`packages/authorization/src/kernel/{contracts,engine,providers/builtinProvider}.ts`).
  */
@@ -122,6 +122,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
   'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
+  // The conversation engine delegates record authorization to the owner provider, then applies audience visibility.
+  'resolveConversationAccess',
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
   // assets
@@ -173,6 +175,10 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // Checks service:update before permitting catalog cost fields in the response.
+  'catalogCostPolicyForUser',
+  // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.
+  'canAccessClientPortal',
 ]);
 
 export function isPermissionCheck(name: string): boolean {

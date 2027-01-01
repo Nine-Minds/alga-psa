@@ -33,6 +33,7 @@ import {
   resolveRecurringUnitKind,
   type RecurringUnitKind,
 } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 type UnitPricingActionError = ActionMessageError | ActionPermissionError;
 type AuthUser = IUserWithRoles;
@@ -58,8 +59,8 @@ class DraftRecalculationError extends Error {
  *    fallback to one);
  *  - the target must be a catalog product or an explicitly unit-priced service
  *    on a Fixed line;
- *  - the effective boundary must not fall inside a period that is already
- *    billed or locked (finalizing);
+ *  - the effective boundary must not fall inside a period that is already on
+ *    an invoice;
  *  - replacing an existing pending boundary with an expected version performs a
  *    compare-and-set; a stale version is rejected and the superseded edit is
  *    preserved in append-only history.
@@ -183,14 +184,16 @@ async function scheduleRecurringUnitPricingRevisionImpl(
       if (scheduled.ok === false) {
         return actionError(scheduled.error);
       }
-      if (scheduled.settledInvoiceId) {
+      for (const invoiceId of scheduled.settledInvoiceIds ?? []) {
         try {
           // Keep the revision, ledger, draft charge, discounts, tax and totals
           // in one transaction. A failure rolls them all back.
           const { BillingEngine } = await import('../lib/billing/billingEngine');
-          await new BillingEngine().recalculateInvoice(scheduled.settledInvoiceId, trx, tenant);
+          await new BillingEngine().recalculateInvoice(invoiceId, trx, tenant);
         } catch (error) {
-          console.error(`Failed to recalculate draft ${scheduled.settledInvoiceId} after a mid-period adjustment change:`, error);
+          console.error(`Failed to recalculate draft ${invoiceId} after a mid-period adjustment change:`, error);
+          // Tax configuration errors already say what to fix.
+          if (isTaxConfigurationError(error)) throw error;
           throw new DraftRecalculationError();
         }
       }
@@ -201,6 +204,10 @@ async function scheduleRecurringUnitPricingRevisionImpl(
     return result;
   } catch (error) {
     if (error instanceof DraftRecalculationError) return actionError(error.message);
+    if (isTaxConfigurationError(error)) {
+      const key = taxConfigurationMessageKey(error);
+      return actionError(error.message, key, key ? error.params : undefined);
+    }
     return toActionError(error);
   }
 }
@@ -351,6 +358,8 @@ export interface EffectiveRecurringUnitPricingReadResult {
   coveredStart?: string;
   coveredEnd?: string | null;
   protectedLifecycle?: string | null;
+  /** Whether the covering period refuses quantity and price changes. */
+  periodProtected?: boolean;
   currencyCode?: string;
   baselineQuantity?: number;
   baselineUnitRateCents?: number | null;

@@ -6,7 +6,6 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { Suspense } from 'react';
 import { TicketDetailsSkeleton } from '@alga-psa/tickets/components/ticket/TicketDetailsSkeleton';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
-import AssociatedAssets from '@/components/tickets/TicketAssociatedAssets';
 import { TicketQuarantineBanner } from '@alga-psa/integrations/components/email/admin/TicketQuarantineBanner';
 import MspTicketDetailsContainerClient from '@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient';
 
@@ -26,7 +25,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTicketUpdateAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -218,6 +217,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canUpdateTickets: permissions ? hasTicketUpdateAccess(permissions) : null,
       canCreateTimeEntries: permissions ? hasTimeEntryCreateAccess(permissions) : null,
       canCreateContact,
       canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
@@ -230,6 +230,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           order: 'asc',
           includeTimeEntries: true,
           includeAlerts: true,
+          includeSlaEvents: true,
         })
           .then((entries) => isReturnedActionError(entries) ? [] : entries.filter((entry) => entry.type !== 'comment'))
           .catch(() => []),
@@ -253,20 +254,6 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     // Streams consumed OUTSIDE the TicketDetails tree (page-level slots).
     const associatedAssetsStream = listEntityAssets(id, 'ticket').then(unwrapAssetActionResult).catch(() => []);
     const linkedTasksStream = isAlgaDesk ? undefined : getLinkedTasksForTicketAction(id).catch(() => []);
-
-    const associatedAssets =
-      !isAlgaDesk && ticketData.ticket?.client_id && ticketData.ticket?.ticket_id ? (
-        <Suspense fallback={<div id="associated-assets-skeleton" className="animate-pulse skeleton-fill h-32 rounded-lg"></div>}>
-          <AssociatedAssets
-            id="ticket-details-associated-assets"
-            entityId={ticketData.ticket.ticket_id}
-            entityType="ticket"
-            clientId={ticketData.ticket.client_id}
-            defaultBoardId={ticketData.ticket.board_id}
-            initialAssets={associatedAssetsStream}
-          />
-        </Suspense>
-      ) : null;
     
     // A co_managed workspace's own tickets get the audience-aware conversation; the check is
     // one cheap lookup that is false for every other tenant, which renders exactly as before.
@@ -282,7 +269,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       <MspTicketDetailsContainerClient
         ticketData={ticketData as any}
         surveySummary={surveySummary ?? null}
-        associatedAssets={associatedAssets}
+        associatedAssetsStream={isAlgaDesk ? undefined : associatedAssetsStream}
         isAlgaDeskMode={isAlgaDesk}
         bootstrap={bootstrap}
         linkedTasksStream={linkedTasksStream}
@@ -320,9 +307,13 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     );
   } catch (error) {
     console.error(`Error fetching ticket with id ${id}:`, error);
+    const { t } = await getServerTranslation(undefined, 'common');
     return (
       <div id="ticket-error-message">
-        Error: {error instanceof Error ? error.message : String(error)}
+        {t('pages.errors.withMessage', {
+          defaultValue: 'Error: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        })}
       </div>
     );
   }

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Kennisbank",
-    "subtitle": "Kennisbankartikelen maken en beheren",
     "actions": {
       "import": "Importeren",
       "newArticle": "Nieuw artikel"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Kan artikelen niet laden",
       "createError": "Kan artikel niet maken",
-      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar."
+      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar.",
+      "categoryLoadError": "Categorieën laden mislukt"
     },
     "newArticleTitle": "Nieuw artikel"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
-    "createFirst": "Maak uw eerste artikel",
     "table": {
       "title": "Titel",
       "type": "Type",
@@ -69,6 +67,7 @@
       "notHelpful": "Niet nuttig"
     },
     "actions": {
+      "open": "Openen",
       "edit": "Bewerken",
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
@@ -141,23 +140,26 @@
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
       "archive": "Archiveren",
-      "saveMetadata": "Metagegevens opslaan",
       "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",
       "notFound": "Artikel niet gevonden",
       "loadError": "Kan artikel niet laden",
-      "noChanges": "Geen wijzigingen om op te slaan",
       "saveError": "Kan artikel niet opslaan",
-      "saveSuccess": "Metagegevens van artikel opgeslagen",
+      "saveSuccess": "Artikel opgeslagen",
       "publishError": "Kan artikel niet publiceren",
       "publishSuccess": "Artikel gepubliceerd",
       "statusChangeError": "Kan de artikelstatus niet wijzigen",
       "submitForReviewSuccess": "Artikel ter beoordeling ingediend",
       "archiveSuccess": "Artikel gearchiveerd",
       "deleteError": "Kan artikel niet verwijderen",
-      "deleteSuccess": "Artikel permanent verwijderd"
+      "deleteSuccess": "Artikel permanent verwijderd",
+      "snapshotSyncFailed": "Synchronisatie van momentopname mislukt",
+      "contentSaveSuccess": "Inhoud van artikel opgeslagen",
+      "contentSaveError": "Kan inhoud van artikel niet opslaan",
+      "contentConflict": "Iemand anders heeft een nieuwere versie van dit artikel opgeslagen. Uw tekst blijft in de editor staan en is niet opgeslagen.",
+      "contentNotSyncedYet": "Uw laatste wijzigingen zijn nog niet opgeslagen. Probeer het opnieuw zodra de verbinding is hersteld."
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"
@@ -201,6 +203,11 @@
         "title": "Artikel archiveren"
       }
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} dagen",
+    "noTags": "Geen labels"
   },
   "filters": {
     "title": "Filters",

@@ -9,6 +9,7 @@ import fr from '../../../../public/locales/fr/features/tickets.json';
 
 const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'fr' }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, _fallback?: unknown, values?: { contract: string }) => key === 'materials.selectedContractUnavailable'
       ? { en, fr }[state.locale].materials.selectedContractUnavailable.replace('{{contract}}', values?.contract ?? '')
@@ -62,7 +63,7 @@ describe('serialized charge editing', () => {
       onSave={vi.fn()} onClose={vi.fn()} />);
     expect(document.getElementById('edit-service-increase-button')).not.toBeDisabled();
     fireEvent.click(document.getElementById('edit-service-increase-button')!);
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('2');
   });
 });
 
@@ -174,7 +175,7 @@ describe('material pricing controls', () => {
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
     expect(screen.getByText('actions.saveChanges')).toBeDisabled();
     expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('2');
     expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('New description');
     expect(rateInput()).toHaveValue('0');
     fireEvent.change(contract, { target: { value: contractId ?? '__none__' } });

@@ -56,7 +56,7 @@ export const CALLBACK_ERROR_TEXT: Record<string, { key: string; defaultValue: st
   },
   consent_not_granted: {
     key: 'integrations.microsoft.emailSetup.errors.consentNotGranted',
-    defaultValue: 'Microsoft did not confirm tenant administrator consent.',
+    defaultValue: 'Microsoft did not confirm administrator consent.',
   },
   consent_persist_failed: {
     key: 'integrations.microsoft.emailSetup.errors.consentPersistFailed',

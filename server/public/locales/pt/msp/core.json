@@ -488,7 +488,9 @@
     "collapseSection": "Recolher {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo do {{appName}}",
-    "poweredBy": "Com tecnologia de"
+    "poweredBy": "Com tecnologia de",
+    "version": "Versão {{version}}",
+    "poweredByVersion": "Desenvolvido com AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -520,6 +522,7 @@
       "importExport": "Importar/exportar",
       "email": "E-mail",
       "integrations": "Integrações",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensões",
       "experimentalFeatures": "Recursos experimentais",
       "profile": "Perfil",
@@ -539,7 +542,7 @@
     "quickAsk": {
       "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
       "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick ask para obter orientação sobre o fluxo de trabalho"
+      "shortcutHint": "Abra a \"Pergunta rápida\" para obter orientação sobre o fluxo de trabalho"
     },
     "quickCreate": {
       "ariaLabel": "Abra a criação rápida",
@@ -632,8 +635,10 @@
       "dashboard": "Painel",
       "home": "Início"
     },
-    "tenantBadge": {
-      "ariaLabel": "Inquilino ativo {{tenant}}"
+    "tenantId": {
+      "label": "ID do locatário",
+      "copyAriaLabel": "Copiar ID do locatário",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Alternar tema",
@@ -731,7 +736,8 @@
       "opportunity": "Nova oportunidade",
       "project": "Adicionar novo projeto",
       "service": "Adicionar novo serviço"
-    }
+    },
+    "contactFallbackName": "Contato"
   },
   "rightSidebar": {
     "title": "Bater papo",
@@ -760,6 +766,7 @@
     "emptyBroadenQuery": "Tente uma consulta mais ampla.",
     "emptyRemoveFilter": "Tente remover o filtro de tipo.",
     "error": "A pesquisa falhou. Tente novamente.",
+    "unnamedRequest": "Solicitação sem nome",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -907,7 +914,7 @@
       "openContact": "Abrir contato",
       "openClient": "Abrir cliente",
       "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
+      "createContact": "Novo contato",
       "dismiss": "Dispensar",
       "answer": "Atender",
       "answerFailed": "O PBX não conseguiu atender a chamada",

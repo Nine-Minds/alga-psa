@@ -25,6 +25,8 @@ export interface RecordsImportProgressProps {
   run: RecordsImportRun;
   name: ResultColumn;
   detail?: ResultColumn;
+  /** What to do about skipped rows. Set it for a record type that has no "update existing". */
+  skippedHint?: string;
   /** Shown between the summary and the rows of an ended import, for example a download button. */
   actions?: React.ReactNode;
 }
@@ -59,7 +61,7 @@ function ActiveImport({ idPrefix, run }: { idPrefix: string; run: RecordsImportR
           ? t('recordsImport.queued', { defaultValue: 'Waiting to start: {{total}} rows', total })
           : t('recordsImport.running', { defaultValue: 'Importing: {{done}} of {{total}} rows', done, total });
   return (
-    <div id={`${idPrefix}-import-progress`} className="space-y-4 py-4">
+    <div id={`${idPrefix}-import-progress`} className="space-y-block">
       <div className="flex justify-between text-sm">
         <span aria-live="polite">{label}</span>
         {measured && <span>{percent}%</span>}
@@ -118,13 +120,15 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: t('recordsImport.table.row', { defaultValue: 'Row' }),
       dataIndex: 'rowNumber',
-      width: '8%',
+      kind: 'number',
+      keep: 4,
       sortable: false,
     },
     {
       title: t('recordsImport.table.status', { defaultValue: 'Status' }),
       dataIndex: 'outcome',
-      width: '10%',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (outcome: RecordsImportRowView['outcome']) => {
         const saved = outcome === 'created' || outcome === 'updated';
@@ -143,19 +147,24 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: name.label,
       dataIndex: 'name',
+      kind: 'name',
+      keep: 'always',
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, name.field),
     },
     ...(detail ? [{
       title: detail.label,
       dataIndex: 'detail',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, detail.field),
     } as ColumnDefinition<RecordsImportRowView>] : []),
     {
       title: t('recordsImport.table.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
-      width: '45%',
+      kind: 'longText',
+      keep: 2,
       sortable: false,
       render: (value: string, row: RecordsImportRowView) => (
         <div className="whitespace-normal break-words text-sm min-w-0">
@@ -198,7 +207,7 @@ function Results({ idPrefix, status, name, detail }: {
  * The shared view of a records import: its upload and progress and, once it has ended, its summary and the result
  * of every row. It knows no record type.
  */
-export function RecordsImportProgress({ idPrefix, run, name, detail, actions }: RecordsImportProgressProps): React.JSX.Element | null {
+export function RecordsImportProgress({ idPrefix, run, name, detail, skippedHint, actions }: RecordsImportProgressProps): React.JSX.Element | null {
   const { t } = useTranslation('common');
   const { status, upload } = run;
   if (upload || (status && isRecordsImportActive(status.state))) return <ActiveImport idPrefix={idPrefix} run={run} />;
@@ -225,7 +234,7 @@ export function RecordsImportProgress({ idPrefix, run, name, detail, actions }: 
   }[status.failureCode];
 
   return (
-    <div id={`${idPrefix}-import-summary`} className="space-y-4">
+    <div id={`${idPrefix}-import-summary`} className="space-y-block">
       <div className="text-center space-y-2">
         {clean
           ? <Check className="h-12 w-12 text-success mx-auto" />
@@ -241,9 +250,9 @@ export function RecordsImportProgress({ idPrefix, run, name, detail, actions }: 
         )}
       </div>
       {status.skipped > 0 && status.existing === 'skip' && (
-        <Alert variant="info">
+        <Alert variant="info" id={`${idPrefix}-import-skipped-hint`}>
           <AlertDescription>
-            {t('recordsImport.skippedHint', {
+            {skippedHint ?? t('recordsImport.skippedHint', {
               defaultValue: 'Records that already exist were left unchanged. To change them, import the file again with "update existing" turned on.',
             })}
           </AlertDescription>

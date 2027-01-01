@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -22,7 +23,8 @@ import { runAuthoritativeQuoteTemplatePreview } from '../../../actions/quoteTemp
 import { getTenantBrandingForDocumentPreview } from '../../../actions/tenantBrandingPreview';
 import { getStandardQuoteTemplateAstByCode } from '../../../lib/quote-template-ast/standardTemplates';
 import { DesignerShell } from '../../invoice-designer/DesignerShell';
-import { DESIGNER_AREA_MIN_HEIGHT, useFitToAvailableHeight } from '../../invoice-designer/useFitToAvailableHeight';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
+import { DESIGNER_AREA_MIN_HEIGHT } from '../../invoice-designer/designerArea';
 import TransformsWorkspace from '../../invoice-designer/transforms/TransformsWorkspace';
 import { useInvoiceDesignerStore } from '../../invoice-designer/state/designerStore';
 import {
@@ -41,11 +43,13 @@ import {
   hasRenderablePreviewOutput,
   hasValidPreviewSelectionForSource,
 } from '../../invoice-designer/preview/previewStatus';
+import type { PreviewPipelinePhaseStatus } from '../../invoice-designer/preview/previewSessionState';
 import {
   DEFAULT_QUOTE_PREVIEW_SAMPLE_ID,
   getQuotePreviewSampleScenarioById,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../../invoice-designer/preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../../invoice-designer/preview/sampleScenarioText';
 import { overlayQuoteSampleTenant } from '../../invoice-designer/preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../../lib/adapters/tenantPartyAdapter';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -53,6 +57,7 @@ import { LOCALE_CONFIG, normalizeLocale, type SupportedLocale } from '@alga-psa/
 import { PreviewLocaleSelect } from '../../invoice-designer/preview/PreviewLocaleSelect';
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
 import type { PreviewZoomMode } from '../../invoice-designer/preview/previewSheetScale';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 
 interface QuoteDocumentTemplateEditorProps {
   templateId: string | null;
@@ -86,6 +91,7 @@ const buildPreviewSourceOptions = (
 
 const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = ({ templateId, standardCode, onBack }) => {
   const { t, i18n } = useTranslation('msp/quotes');
+  const { t: tInvoicing } = useTranslation('msp/invoicing');
   const { formatDate } = useFormatters();
   const focus = useDesignerFocusPreference('quote_layout');
   // In focus mode every level between the card and the designer shell passes the
@@ -238,6 +244,12 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
     previewData,
   });
 
+  const statusLabels: Record<PreviewPipelinePhaseStatus, string> = {
+    idle: t('templateEditor.pipeline.statuses.idle', { defaultValue: 'Waiting' }),
+    running: t('templateEditor.pipeline.statuses.running', { defaultValue: 'Running' }),
+    success: t('templateEditor.pipeline.statuses.success', { defaultValue: 'Success' }),
+    error: t('templateEditor.pipeline.statuses.error', { defaultValue: 'Error' }),
+  };
   const displayStatuses = derivePreviewPipelineDisplayStatuses({
     statuses: {
       shapeStatus: previewState.shapeStatus,
@@ -544,7 +556,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
     }
   };
 
-  // One compact header row (back, title, name, version, saved status, actions) leaves the rest
+  // The heading row and one row of fields leave the rest
   // of the window to the designer, exactly as the invoice layout editor does, so the page never
   // scrolls while editing and nothing the job needs sits below the fold.
   return (
@@ -552,23 +564,60 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
       id="quote-template-editor-surface"
       focused={focus.isFocused}
       onFocusedChange={focus.setFocused}
+      focusedClassName="p-card"
     >
-    <Card
-      className={fillHeight ? `${fillHeight} rounded-none border-0` : undefined}
-      style={focus.isFocused ? { boxShadow: 'none' } : undefined}
-    >
-      <CardHeader className="pb-3 shrink-0">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <BackNav id="quote-template-editor-back" onBack={() => handleBack()} backTo="quoteLayouts" />
-          <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
-            {isNewTemplate
-              ? t('templateEditor.headings.newLayout', { defaultValue: 'New quote layout' })
-              : t('templateEditor.titles.edit', {
-                defaultValue: 'Edit layout: {{name}}',
-                name: template?.name || templateId,
-              })}
-          </h2>
-          <div className="flex min-w-[260px] flex-1 items-center gap-2">
+    <RecordHeading
+      back={<BackNav id="quote-template-editor-back" onBack={() => handleBack()} backTo="quoteLayouts" />}
+      title={isNewTemplate
+        ? t('templateEditor.headings.newLayout', { defaultValue: 'New quote layout' })
+        : t('templateEditor.titles.edit', {
+          defaultValue: 'Edit layout: {{name}}',
+          name: template?.name || templateId,
+        })}
+      crumb={template?.name || null}
+      badges={(
+        <span
+          id="quote-template-save-status"
+          className="text-xs text-muted-foreground"
+          aria-live="polite"
+          title={template?.created_at
+            ? t('templateEditor.fields.created', {
+              defaultValue: 'Created {{time}}',
+              time: formatDate(template.created_at, { dateStyle: 'medium', timeStyle: 'short' }),
+            })
+            : undefined}
+        >
+          {template?.updated_at
+            ? t('templateEditor.fields.savedAt', {
+              defaultValue: 'Saved {{time}}',
+              time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
+            })
+            : t('templateEditor.fields.notSaved', { defaultValue: 'Not saved yet' })}
+        </span>
+      )}
+      actions={(
+        <>
+          <DesignerFocusToggle id="quote-template-editor-focus-toggle" />
+          <Button
+            id="quote-template-editor-close"
+            variant="outline"
+            onClick={() => handleBack()}
+            disabled={isLoading}
+          >
+            {t('common.actions.close', { defaultValue: 'Close' })}
+          </Button>
+          <Button id="quote-template-editor-save" onClick={() => void handleSave()} disabled={isSaving || isLoading}>
+            {isSaving
+              ? t('common:actions.saving')
+              : t('templateEditor.actions.saveLayout', { defaultValue: 'Save layout' })}
+          </Button>
+        </>
+      )}
+    />
+    <Card className={fillHeight || undefined}>
+      <CardHeader className="shrink-0">
+        <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">
+          <div className="flex min-w-[260px] flex-1 items-center gap-toolbar">
             <label
               htmlFor="quote-template-name-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
@@ -584,57 +633,22 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
               containerClassName="flex-1"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <label
               htmlFor="quote-template-version-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
             >
               {t('templateEditor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="quote-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template?.version || 1)}
-              onChange={(event) => setTemplate((current) => ({ ...(current ?? {}), version: Math.max(1, Number(event.target.value) || 1) }))}
               disabled={isLoading}
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template?.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...(current ?? {}), version: version || 1 }))}
             />
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              id="quote-template-save-status"
-              className="text-xs text-muted-foreground"
-              aria-live="polite"
-              title={template?.created_at
-                ? t('templateEditor.fields.created', {
-                  defaultValue: 'Created {{time}}',
-                  time: formatDate(template.created_at, { dateStyle: 'medium', timeStyle: 'short' }),
-                })
-                : undefined}
-            >
-              {template?.updated_at
-                ? t('templateEditor.fields.savedAt', {
-                  defaultValue: 'Saved {{time}}',
-                  time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
-                })
-                : t('templateEditor.fields.notSaved', { defaultValue: 'Not saved yet' })}
-            </span>
-            <DesignerFocusToggle id="quote-template-editor-focus-toggle" />
-            <Button
-              id="quote-template-editor-close"
-              variant="outline"
-              onClick={() => handleBack()}
-              disabled={isLoading}
-            >
-              {t('common.actions.close', { defaultValue: 'Close' })}
-            </Button>
-            <Button id="quote-template-editor-save" onClick={() => void handleSave()} disabled={isSaving || isLoading}>
-              {isSaving
-                ? t('common:actions.saving')
-                : t('templateEditor.actions.saveLayout', { defaultValue: 'Save layout' })}
-            </Button>
           </div>
         </div>
         {error ? (
@@ -647,14 +661,14 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}
-        className={`space-y-4 ${fillHeight}`.trim()}
+        className={`space-y-block ${fillHeight}`.trim()}
       >
         <TabsList>
           <TabsTrigger value="visual" data-automation-id="quote-template-editor-visual-tab">{t('templateEditor.tabs.visual', { defaultValue: 'Visual' })}</TabsTrigger>
           <TabsTrigger value="code" data-automation-id="quote-template-editor-code-tab">{t('templateEditor.tabs.code', { defaultValue: 'Code' })}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="visual" className={`pt-4 space-y-3 ${fillHeight}`.trim()}>
+        <TabsContent value="visual" className={`pt-block space-y-block ${fillHeight}`.trim()}>
           <div
             ref={designerAreaRef}
             className={`border rounded overflow-hidden bg-card ${designerFill}`.trim()}
@@ -673,13 +687,13 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                 <TabsTrigger value="preview" data-automation-id="quote-designer-preview-tab">{t('templateEditor.tabs.preview', { defaultValue: 'Preview' })}</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="design" className={`pt-3 ${designerFill}`.trim()}>
+              <TabsContent value="design" className={`pt-block ${designerFill}`.trim()}>
                 <DesignerShell fillParent={designerAreaHeight !== null} />
               </TabsContent>
 
               <TabsContent
                 value="transforms"
-                className={`pt-3 ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+                className={`pt-block ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
               >
                 <TransformsWorkspace
                   previewState={previewState}
@@ -695,10 +709,10 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
               <TabsContent
                 value="preview"
-                className={`pt-3 space-y-3 ${focus.isFocused ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
+                className={`pt-block space-y-field ${focus.isFocused ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
               >
-                <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-field">
+                  <div className="flex flex-wrap items-center gap-toolbar">
                     <ViewSwitcher
                       currentView={previewState.sourceKind}
                       onChange={(source: PreviewSourceKind) => dispatch({ type: 'set-source', source })}
@@ -707,7 +721,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   </div>
 
                   {previewState.sourceKind === 'sample' ? (
-                    <div className="space-y-1">
+                    <div className="space-y-label">
                       <label htmlFor="quote-preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                         {t('templateEditor.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
                       </label>
@@ -716,7 +730,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                           id="quote-designer-preview-sample-select"
                           options={QUOTE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                             value: scenario.id,
-                            label: scenario.label,
+                            label: translateSampleScenario(tInvoicing, scenario).label,
                           }))}
                           value={activeSample?.id ?? ''}
                           onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -725,7 +739,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                       </div>
                       {activeSample && (
                         <p className="text-xs text-slate-500" data-automation-id="quote-designer-preview-sample-description">
-                          {activeSample.description}
+                          {translateSampleScenario(tInvoicing, activeSample).description}
                         </p>
                       )}
                     </div>
@@ -783,18 +797,18 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
                   data-automation-id="quote-designer-preview-pipeline-status"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                    <div className="flex flex-wrap items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
                       <span className="font-semibold">{t('templateEditor.pipeline.shape', { defaultValue: 'Shape' })}</span>
                       <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
-                        {displayStatuses.shapeStatus}
+                        {statusLabels[displayStatuses.shapeStatus]}
                       </span>
                       <span className="font-semibold">{t('templateEditor.pipeline.render', { defaultValue: 'Render' })}</span>
                       <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
-                        {displayStatuses.renderStatus}
+                        {statusLabels[displayStatuses.renderStatus]}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <ViewSwitcher
                         aria-label={t('templateEditor.preview.zoom.label', { defaultValue: 'Preview zoom' })}
                         currentView={previewZoomMode}
@@ -836,7 +850,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   </div>
 
                   {authoritativePreview?.compile.status === 'error' && (
-                    <div className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-1">
+                    <div className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-fact">
                       <p>{authoritativePreview.compile.error ?? t('templateEditor.pipeline.shapingFailed', { defaultValue: 'Shaping failed.' })}</p>
                       {authoritativePreview.compile.details && (
                         <p className="text-[11px] text-destructive">{authoritativePreview.compile.details}</p>
@@ -845,13 +859,13 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   )}
 
                   {shapeDiagnostics.length > 0 && (
-                    <ul className="space-y-1 text-xs">
+                    <ul className="space-y-fact text-xs">
                       {shapeDiagnostics.map((diagnostic, index) => (
                         <li
                           key={`${diagnostic.raw}-${index}`}
                           className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
                         >
-                          <span className="font-semibold uppercase">{diagnostic.severity}</span>{' '}
+                          <span className="font-semibold uppercase">{t(`templateEditor.pipeline.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                           <span>{diagnostic.message}</span>
                         </li>
                       ))}
@@ -861,7 +875,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
                 <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[320px]">
                   {!previewData && (
-                    <div className="p-4 text-sm text-slate-500">
+                    <div className="p-card text-sm text-slate-500">
                       {previewState.sourceKind === 'existing'
                         ? t('templateEditor.preview.selectQuoteHint', {
                           defaultValue: 'Select a quote to preview data-bound output.',
@@ -873,7 +887,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   )}
 
                   {previewData && isPreviewRunning && (
-                    <div className="p-4 text-sm text-slate-500">
+                    <div className="p-card text-sm text-slate-500">
                       {t('templateEditor.preview.rendering', { defaultValue: 'Shaping and rendering preview...' })}
                     </div>
                   )}
@@ -915,9 +929,9 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
 
         <TabsContent
           value="code"
-          className={`pt-4 ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+          className={`pt-block ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
         >
-          <Alert variant="info" className="mb-3">
+          <Alert variant="info" className="mb-block">
             <AlertDescription>
               {t('templateEditor.codeReadonly', {
                 defaultValue: 'Code view is generated from the Visual workspace and is read-only.',

@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "moreActions": "Fler åtgärder",
       "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "convertToSalesOrder": "Konvertera till försäljningsorder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Redigera offert",
-      "editTemplate": "Redigera offertmall",
       "newQuote": "Ny offert",
       "newTemplate": "Ny offertmall",
       "quote": "Offert",
@@ -248,7 +246,8 @@
       "save": "Det gick inte att spara offerten",
       "saveFailed": "Det gick inte att spara offerten",
       "workflowAction": "Det gick inte att {{action}}",
-      "removeItem": "Det gick inte att ta bort offertraden"
+      "removeItem": "Det gick inte att ta bort offertraden",
+      "loadSenders": "Det gick inte att läsa in avsändaradresserna."
     },
     "loading": "Läser in offertformulär…",
     "notices": {
@@ -269,22 +268,21 @@
     "validation": {
       "clientRequired": "Kund krävs",
       "titleRequired": "Titel krävs om offerten inte skapas från en mall",
-      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "unnamedItem": "den här posten"
     },
     "header": {
       "editTemplate": "Redigera offertmall",
       "newTemplate": "Ny offertmall",
       "editQuote": "Redigera offert",
       "newQuote": "Ny offert",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertens totalsumma"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Ny offert",
       "newQuoteTemplate": "Ny offertmall"
     },
     "subtitle": {
-      "template": "Mall · {{description}}",
       "forClient": "För {{clientName}}",
       "expires": "Går ut {{date}}"
     },
@@ -330,7 +328,7 @@
       "mixBoth": "återkommande och engångsbelopp",
       "mixRecurring": "återkommande belopp",
       "mixOneTime": "engångsbelopp",
-      "addLocation": "+ Lägg till plats",
+      "addLocation": "Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
     "locations": {
@@ -362,7 +360,12 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "unsaved": "Osparade ändringar"
+      "unsaved": "Osparade ändringar",
+      "justNow": "nyss",
+      "minutesAgo_one": "för {{count}} min sedan",
+      "minutesAgo_other": "för {{count}} min sedan",
+      "hoursAgo_one": "för {{count}} h sedan",
+      "hoursAgo_other": "för {{count}} h sedan"
     },
     "sidebar": {
       "quoteTotal": "Offertens totalsumma",
@@ -386,7 +389,8 @@
       "standardLayout": "Standard",
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
-      "changeLayout": "Ändra"
+      "changeLayout": "Ändra",
+      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan."
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",
@@ -395,6 +399,14 @@
       "oneTimeLabel": "Rubrik för engångsavsnitt",
       "monthlyPlaceholder": "Månadsvis",
       "oneTimePlaceholder": "Engångsdebitering"
+    },
+    "taxAreas": {
+      "changed_one": "Skatteområdet ändrades på {{count}} rad för att matcha {{clientName}}.",
+      "changed_other": "Skatteområdet ändrades på {{count}} rader för att matcha {{clientName}}.",
+      "kept_one": "{{count}} rad behåller sitt eget skatteområde ({{areas}}). Kontrollera att det stämmer för {{clientName}}.",
+      "kept_other": "{{count}} rader behåller sina egna skatteområden ({{areas}}). Kontrollera att de stämmer för {{clientName}}.",
+      "useClientArea": "Använd skatteområdet för {{clientName}}",
+      "newClient": "den nya kunden"
     }
   },
   "quoteDetail": {
@@ -513,11 +525,41 @@
         "description": "Offert visad via e-postlänk",
         "descriptionWithRecipient": "Offert visad av {{email}} via e-postlänk",
         "type": "Visad via e-postlänk"
+      },
+      "types": {
+        "created": "Skapad",
+        "updated": "Uppdaterad",
+        "createdRevision": "Version skapad",
+        "createdFromQuote": "Skapad från en offert",
+        "duplicated": "Duplicerad",
+        "statusChanged": "Status ändrad",
+        "superseded": "Ersatt",
+        "sent": "Skickad",
+        "resent": "Skickad igen",
+        "reminderSent": "Påminnelse skickad",
+        "approvalSubmitted": "Inskickad för godkännande",
+        "approved": "Godkänd",
+        "changesRequested": "Ändringar begärda",
+        "accepted": "Accepterad",
+        "rejected": "Avvisad",
+        "cancelled": "Avbruten",
+        "expired": "Utgången",
+        "converted": "Konverterad",
+        "convertedToContract": "Konverterad till avtal",
+        "convertedToInvoice": "Konverterad till faktura",
+        "convertedToSalesOrder": "Konverterad till försäljningsorder",
+        "convertedInvoiceDeleted": "Konverterad faktura borttagen",
+        "addedAsMaterials": "Tillagd som material",
+        "signerConfirmationClaimed": "Bekräftelse till undertecknaren pågår",
+        "signerConfirmationSent": "Bekräftelse skickad till undertecknaren",
+        "signerConfirmationFailed": "Bekräftelsen till undertecknaren misslyckades",
+        "imagesLeftOut": "Bilder utelämnade",
+        "viewed": "Visad",
+        "contractDeleted": "Konverterat avtal borttaget"
       }
     }
   },
   "quoteLineItems": {
-    "title": "Rader",
     "actions": {
       "addDiscount": "Lägg till rabatt",
       "collapse": "Fäll ihop",
@@ -553,7 +595,9 @@
       "service": "tjänst",
       "setPrice": "Ange pris",
       "taxable": "Skattepliktig",
-      "ungroupedItems": "Ogrupperade rader"
+      "ungroupedItems": "Ogrupperade rader",
+      "itemCount_one": "{{count}} rad",
+      "itemCount_other": "{{count}} rader"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",
@@ -600,10 +644,22 @@
       "quoteWideHint": "Rabatter gäller hela offerten och är därför inte kopplade till någon plats.",
       "removeGroup": "Ta bort plats",
       "subtotal": "Delsumma för platsen",
-      "addLocationButton": "+ Lägg till plats",
+      "addLocationButton": "Lägg till plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "allLocationsInUse": "Varje aktiv plats för den här kunden har redan en grupp i den här offerten.",
       "emptyGroup": "Inga rader för den här platsen ännu."
+    },
+    "productDescription": {
+      "edited": "Redigerad för denna offert",
+      "label": "Produktbeskrivning",
+      "matchesProduct": "Matchar produkten",
+      "productGone": "Produkten finns inte längre i katalogen",
+      "useCurrent": "Använd aktuell produktbeskrivning"
+    },
+    "taxUnresolved": {
+      "badge": "Ingen skattesats för {{region}}",
+      "badgeNoRegion": "Standardskattesats är inte tillgänglig",
+      "totalsNote": "Skatten kunde inte beräknas för vissa rader. Dessa rader visar 0 i skatt."
     },
     "image": {
       "afterSave": "Den aktuella produktbilden används efter att du har sparat.",
@@ -715,7 +771,6 @@
   },
   "quoteApproval": {
     "title": "Offertgodkännanden",
-    "description": "Granska offerter som väntar på chefens godkännande innan de kan skickas till kunder.",
     "settings": {
       "label": "Godkännande krävs innan offerten skickas",
       "enabled": "Offertutkast måste godkännas innan de skickas.",
@@ -759,7 +814,7 @@
       "description": "Välj ”Spara som mall” i en offert för att skapa din första återanvändbara mall."
     },
     "actions": {
-      "createQuoteFromTemplate": "Skapa offert från mall",
+      "createQuoteFromTemplate": "Ny offert från mall",
       "delete": "Radera",
       "editTemplate": "Redigera mall",
       "templateActions": "Mallåtgärder"
@@ -858,7 +913,16 @@
       "shape": "Forma data",
       "renderFailed": "Renderingen misslyckades.",
       "shapeFailed": "Dataformningen misslyckades.",
-      "shapingFailed": "Dataformningen misslyckades."
+      "shapingFailed": "Dataformningen misslyckades.",
+      "severities": {
+        "error": "Fel"
+      },
+      "statuses": {
+        "idle": "Väntar",
+        "running": "Pågår",
+        "success": "Lyckades",
+        "error": "Fel"
+      }
     },
     "tabs": {
       "code": "Kod",
@@ -873,12 +937,8 @@
   },
   "templatesPage": {
     "title": "Offertlayouter",
-    "description": "Utforma layouterna som används för att rendera offerternas PDF-filer och förhandsgranskningar.",
     "actions": {
       "openMenu": "Öppna meny"
-    },
-    "cards": {
-      "availableLayouts": "Tillgängliga layouter"
     },
     "dialogs": {
       "deleteConfirm": "Är du säker på att du vill radera ”{{name}}”?"

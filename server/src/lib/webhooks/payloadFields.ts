@@ -95,6 +95,11 @@ export const WEBHOOK_PROJECT_PAYLOAD_FIELDS = [
   'changes',
   'phases',
   'task_counts',
+  'comment',
+  'comment_id',
+  'checklist',
+  'checklist_items',
+  'previous_assigned_to',
   'task_id',
   'phase_id',
   'phase_name',
@@ -397,6 +402,10 @@ export function applyPayloadAllowlist<T extends Record<string, unknown>>(
   }
   for (const key of extraAlwaysIncluded) {
     allowed.add(key);
+  }
+  // Kept here rather than with the always-included keys, which also become filterable fields.
+  if (entity === 'ticket' || entity === 'project') {
+    allowed.add('origin');
   }
 
   const projected: Record<string, unknown> = {};

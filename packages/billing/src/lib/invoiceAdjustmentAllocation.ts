@@ -331,6 +331,28 @@ interface LineShare {
   gross: bigint;
 }
 
+/** Read the same residuals that the allocator enforces for a new selection. */
+export function getInvoiceAdjustmentLineLimits(
+  lines: readonly AdjustmentSourceLine[], priorCorrections: readonly PriorAdjustmentLine[], currency: string,
+) {
+  try {
+    return {
+      kind: 'limits' as const,
+      lines: [...readRemainingLines(lines, priorCorrections, currency)].map(([lineId, line]) => ({
+        lineId,
+        quantity: quantityText(line.quantity),
+        gross: Number(line.gross),
+        discount: Number(line.discount),
+        revenue: Number(line.components[0]),
+        taxes: line.source.taxes.map(({ taxId }, index) => ({ taxId, amount: Number(line.components[index + 1]) })),
+      })),
+    };
+  } catch (error) {
+    if (!(error instanceof InvalidAdjustment)) throw error;
+    return { kind: 'invalid' as const, code: error.code, field: error.field, message: error.message, lineId: error.lineId };
+  }
+}
+
 function selectLines(
   selections: readonly AdjustmentLineSelection[], remaining: Map<string, RemainingLine>, gross: bigint,
 ): LineShare[] {

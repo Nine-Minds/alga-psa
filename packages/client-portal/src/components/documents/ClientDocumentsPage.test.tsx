@@ -6,9 +6,16 @@ import { act, cleanup, render, screen, waitFor, fireEvent, within } from '@testi
 import ClientDocumentsPage from './ClientDocumentsPage';
 import type { IDocument, IFolderNode } from '@alga-psa/types';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? _key,
   }),
 }));
 
@@ -163,6 +170,9 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
   DropdownMenuItem: ({ children, onSelect, ...props }: any) => <button {...props} onClick={onSelect}>{children}</button>,
 }));
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientDocumentsPage', () => {
   beforeEach(() => {
@@ -330,8 +340,9 @@ describe('ClientDocumentsPage', () => {
     fireEvent.click(document.getElementById('client-docs-view-document-doc-3')!);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/client-portal/documents/doc-3/file?disposition=inline', { credentials: 'include' }));
     const body = await screen.findByText(/server rebooted at 02:00/);
-    expect(body.tagName).toBe('PRE');
-    expect(body).toHaveTextContent('all clear');
+    expect(body).toHaveClass('whitespace-pre-wrap', 'break-words');
+    expect(body.closest('pre, .font-code')).toBeNull();
+    expect(body.textContent).toBe('server rebooted at 02:00\nall clear');
     expect(screen.queryByText('Preview is not available for this file type.')).not.toBeInTheDocument();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });

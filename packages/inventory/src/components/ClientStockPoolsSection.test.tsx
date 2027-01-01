@@ -52,6 +52,7 @@ const stableT = (
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: stableT }),
 }));
 

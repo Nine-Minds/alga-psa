@@ -112,7 +112,7 @@ Over 52 UI components now implement the `useAutomationIdAndRegister` pattern, in
 - TextArea, SearchInput, TagInput
 - ClientPicker, UserPicker, ContactPicker, CountryPicker
 - DateTimePicker, DatePicker, TimePicker
-- GenericDialog, CategoryPicker, BoardPicker
+- CategoryPicker, BoardPicker
 
 When creating new components that use the UI reflection system, follow these examples to maintain consistency.
 

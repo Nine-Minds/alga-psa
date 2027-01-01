@@ -133,16 +133,6 @@ export interface IGroupedTaskData {
 }
 
 /**
- * Result of the import operation
- */
-export interface IPhaseTaskImportResult {
-  success: boolean;
-  phasesCreated: number;
-  tasksCreated: number;
-  errors: string[];
-}
-
-/**
  * Validation response including lookup maps for name resolution
  */
 export interface IPhaseTaskValidationResponse {

@@ -466,10 +466,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Get OAuth client credentials - prefer server-side NEXTAUTH_URL for hosted detection
     const secretProvider = await getSecretProviderInstance();
-    const nextauthUrl = process.env.NEXTAUTH_URL || (await secretProvider.getAppSecret('NEXTAUTH_URL')) || '';
-    const isHostedFlow = nextauthUrl.startsWith('https://algapsa.com');
     let clientId: string | null = null;
     let clientSecret: string | null = null;
 
@@ -507,18 +504,11 @@ export async function GET(request: NextRequest) {
     clientId = clientId?.trim() || null;
     clientSecret = clientSecret?.trim() || null;
 
-    // Resolve redirect URI with priority:
-    // CRITICAL: The redirect URI MUST match exactly what was used in the authorization URL
-    const hostedRedirect = await secretProvider.getAppSecret('MICROSOFT_REDIRECT_URI');
-    const tenantRedirect = await secretProvider.getTenantSecret(stateContext.tenant, 'microsoft_redirect_uri');
+    // The redirect URI must match the one in the authorization URL exactly. The
+    // initiate routes always record it in the signed state; the default is what
+    // they use when nothing is configured.
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) || 'http://localhost:3000';
-
-    // Use state-provided redirectUri first (this is what was used in authorization URL)
-    const redirectUri = stateContext.redirectUri || (
-      isHostedFlow
-        ? hostedRedirect
-        : (process.env.MICROSOFT_REDIRECT_URI || tenantRedirect)
-    ) || buildMicrosoftEmailRedirectUri(baseUrl);
+    const redirectUri = stateContext.redirectUri || buildMicrosoftEmailRedirectUri(baseUrl);
 
     // Log non-sensitive debug information to help diagnose invalid_client
     const maskedClientId = clientId ? `${clientId.substring(0, 4)}...${clientId.substring(clientId.length - 4)}` : 'null';
@@ -527,7 +517,7 @@ export async function GET(request: NextRequest) {
       clientId: maskedClientId,
       redirectUri,
       stateRedirectUri: stateContext.redirectUri,
-      redirectUriSource: stateContext.redirectUri ? 'state' : 'env_or_tenant'
+      redirectUriSource: stateContext.redirectUri ? 'state' : 'default'
     });
 
     if (!clientId || !clientSecret) {
@@ -609,7 +599,7 @@ export async function GET(request: NextRequest) {
                 const { provider, config: msConfig } = ctx;
                 if (!provider || !msConfig) return;
 
-                const baseUrl = getWebhookBaseUrl(undefined, 'https://algapsa.com');
+                const baseUrl = getWebhookBaseUrl();
                 const webhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
 
                 // Determine folder to monitor from saved config (first folder if multiple)

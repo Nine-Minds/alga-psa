@@ -40,13 +40,13 @@ export function DraftFrequencyChoice({ divergence, clientName, onResolve }: Draf
 
   return (
     <div
-      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
+      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
       data-automation-id="contract-basics-draft-frequency-choice"
     >
       <p className="text-xs text-[rgb(var(--color-text-500))]">
         {t('clientCadenceFrequency.draftFrequencyPrompt', {
           defaultValue:
-            'This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.',
+            'This draft was saved with {{frequency}} lines, but for {{client}} these lines now bill {{cycle}}. Choose what these lines bill before finishing.',
           frequency: frequencies,
           client:
             clientName

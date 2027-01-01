@@ -29,6 +29,12 @@ describe('webhook event metadata is registry-derived', () => {
       'project.task.status_changed',
       'project.task.assigned',
       'project.task.completed',
+      'project.task.unassigned',
+      'project.task.deleted',
+      'project.task.checklist.updated',
+      'project.task.comment.added',
+      'project.task.comment.updated',
+      'project.task.comment.deleted',
     ]) {
       expect(registrySource).toContain(`'${eventType}'`);
     }

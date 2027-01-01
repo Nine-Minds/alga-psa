@@ -58,6 +58,12 @@ vi.mock('@alga-psa/db', () => ({
     },
   }),
 }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  reorderProjectTask: async (_trx: unknown, _tenant: string, _taskId: string, order_key: string) => { state.taskUpdates.push({ order_key }); },
+  reorderProjectTasksByWbs: async (_trx: unknown, _tenant: string, tasks: Array<{ newWbsCode: string }>) => {
+    state.taskUpdates.push(...tasks.map((task) => ({ wbs_code: task.newWbsCode })));
+  },
+}));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
 } }));
@@ -125,8 +131,8 @@ describe('task ordering, cleanup, and bulk tags authorize persisted changes', ()
 
   it.each(Object.keys(orderActions) as Array<keyof typeof orderActions>)('%s performs its persistence when unrestricted', async (action) => {
     await orderActions[action]();
-    if (action === 'reorder') expect(state.taskUpdates).toEqual([{ order_key: 'a1', updated_at: expect.any(Date) }]);
-    if (action === 'reorderLegacyBatch') expect(state.taskUpdates).toEqual([{ wbs_code: '1.2', updated_at: expect.any(Date) }]);
+    if (action === 'reorder') expect(state.taskUpdates).toEqual([{ order_key: 'a1' }]);
+    if (action === 'reorderLegacyBatch') expect(state.taskUpdates).toEqual([{ wbs_code: '1.2' }]);
     if (action === 'cleanup') expect(state.cleanupCalls).toHaveLength(1);
   });
 

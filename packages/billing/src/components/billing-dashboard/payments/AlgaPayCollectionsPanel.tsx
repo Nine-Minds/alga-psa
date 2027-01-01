@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -24,6 +25,9 @@ import {
   resolveAlgaPayActionError,
 } from './algaPayFormatting';
 import { AlgaPayRefundDialog } from './AlgaPayRefundDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export interface AlgaPayCollectionsPanelProps {
   collections: AlgaPayCollectionItem[];
@@ -34,8 +38,6 @@ export interface AlgaPayCollectionsPanelProps {
   locale?: string;
   onActionCompleted?: () => void;
 }
-
-type FilterStatus = 'all' | AlgaPayCollectionStatus;
 
 function statusBadgeVariant(status: AlgaPayCollectionStatus): BadgeVariant {
   switch (status) {
@@ -54,10 +56,10 @@ function statusBadgeVariant(status: AlgaPayCollectionStatus): BadgeVariant {
   }
 }
 
-function formatMethodLabel(method: string | null): string {
+function formatMethodLabel(method: string | null, t: TFunction): string {
   if (!method) return '—';
-  if (method === 'ach_debit') return 'ACH debit';
-  if (method === 'card') return 'Card';
+  if (method === 'ach_debit') return t('payments.collections.methods.achDebit', { defaultValue: 'ACH debit' });
+  if (method === 'card') return t('payments.collections.methods.card', { defaultValue: 'Card' });
   return method;
 }
 
@@ -71,32 +73,12 @@ export function AlgaPayCollectionsPanel({
   onActionCompleted,
 }: AlgaPayCollectionsPanelProps): React.JSX.Element {
   const { t } = useTranslation('msp/billing');
-  const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
     null,
-  );
-
-  const filterButtons: Array<{ key: FilterStatus; label: string; count: number }> = [
-    { key: 'all', label: t('payments.collections.filters.all', { defaultValue: 'All' }), count: collections.length },
-    { key: 'upcoming', label: t('payments.collections.filters.upcoming', { defaultValue: 'Upcoming' }), count: summaryCounts.upcoming },
-    { key: 'processing', label: t('payments.collections.filters.processing', { defaultValue: 'Processing' }), count: summaryCounts.processing },
-    { key: 'settled', label: t('payments.collections.filters.settled', { defaultValue: 'Settled' }), count: summaryCounts.settled },
-    { key: 'failed', label: t('payments.collections.filters.failed', { defaultValue: 'Failed' }), count: summaryCounts.failed },
-    { key: 'returned', label: t('payments.collections.filters.returned', { defaultValue: 'Returned' }), count: summaryCounts.returned },
-    { key: 'disputed', label: t('payments.collections.filters.disputed', { defaultValue: 'Disputed' }), count: summaryCounts.disputed },
-    { key: 'refunded', label: t('payments.collections.filters.refunded', { defaultValue: 'Refunded' }), count: summaryCounts.refunded },
-  ];
-
-  const filteredRows = useMemo(
-    () =>
-      statusFilter === 'all'
-        ? collections
-        : collections.filter((item) => item.status === statusFilter),
-    [collections, statusFilter],
   );
 
   const translateStatus = (status: AlgaPayCollectionStatus): string => {
@@ -117,6 +99,31 @@ export function AlgaPayCollectionsPanel({
         return t('payments.collections.status.refunded', { defaultValue: 'Refunded' });
     }
   };
+
+  const statusOption = (value: AlgaPayCollectionStatus) => ({ value, label: `${translateStatus(value)} (${summaryCounts[value]})` });
+  const list = useListController({
+    id: 'algapay-collections',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('payments.collections.columns.status', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: `${t('payments.collections.filters.all', { defaultValue: 'All' })} (${collections.length})` },
+          statusOption('upcoming'),
+          statusOption('processing'),
+          statusOption('settled'),
+          statusOption('failed'),
+          statusOption('returned'),
+          statusOption('disputed'),
+          statusOption('refunded'),
+        ],
+      }),
+    ],
+    rows: collections,
+    match: (item, { values }) => values.status === 'all' || item.status === values.status,
+    address: { prefix: 'collections.' },
+  });
 
   const handleConfirmWithdraw = async () => {
     if (!withdrawTarget || !withdrawReason.trim()) return;
@@ -187,7 +194,7 @@ export function AlgaPayCollectionsPanel({
   }, [refundTarget]);
 
   return (
-    <div id="algapay-collections-panel" className="space-y-4">
+    <div id="algapay-collections-panel" className="space-y-block">
       {feedback ? (
         <Alert
           id="algapay-collections-feedback-alert"
@@ -199,7 +206,7 @@ export function AlgaPayCollectionsPanel({
 
       {feeSummary.length > 0 ? (
         <Card id="algapay-fee-ledger-summary-card">
-          <CardHeader className="p-4 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('payments.feeLedger.title', { defaultValue: 'Separate AlgaPay fee totals' })}
             </CardTitle>
@@ -210,19 +217,19 @@ export function AlgaPayCollectionsPanel({
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-4 pt-2">
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="pt-2">
+            <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
               {feeSummary.map((summary) => (
                 <div
                   key={summary.currencyCode}
                   id={`algapay-fee-summary-${summary.currencyCode}`}
-                  className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-xs"
+                  className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs"
                 >
                   <div className="flex items-center justify-between font-semibold text-[rgb(var(--color-text-900))]">
                     <span>{summary.currencyCode}</span>
                     <span>{formatMinorAmount(summary.totalMinor, summary.currencyCode, locale)}</span>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="mt-title grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
                     <span>
                       {t('payments.feeLedger.processing', { defaultValue: 'Processing:' })}{' '}
                       {formatMinorAmount(summary.processingMinor, summary.currencyCode, locale)}
@@ -248,8 +255,8 @@ export function AlgaPayCollectionsPanel({
       ) : null}
 
       <Card id="algapay-collections-card">
-        <CardHeader className="p-4 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('payments.collections.title', { defaultValue: 'Collections & payment states' })}
@@ -262,29 +269,13 @@ export function AlgaPayCollectionsPanel({
               </CardDescription>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Collection status filters">
-            {filterButtons.map((btn) => {
-              const active = statusFilter === btn.key;
-              return (
-                <Button
-                  key={btn.key}
-                  id={`algapay-collections-filter-${btn.key}`}
-                  type="button"
-                  size="sm"
-                  variant={active ? 'default' : 'outline'}
-                  onClick={() => setStatusFilter(btn.key)}
-                >
-                  {btn.label} ({btn.count})
-                </Button>
-              );
-            })}
-          </div>
+          <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
-        <CardContent className="p-4 pt-0">
-          {filteredRows.length === 0 ? (
+        <CardContent className="pt-0">
+          {list.rows.length === 0 ? (
             <div
               id="algapay-collections-empty"
-              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-6 text-center text-xs text-[rgb(var(--color-text-500))]"
+              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-empty text-center text-xs text-[rgb(var(--color-text-500))]"
             >
               {t('payments.collections.empty', {
                 defaultValue: 'No AlgaPay collection activity matches this filter.',
@@ -305,7 +296,7 @@ export function AlgaPayCollectionsPanel({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRows.map((item, idx) => (
+                  {list.rows.map((item, idx) => (
                     <TableRow key={item.itemKey}>
                       <TableCell>
                         <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -316,7 +307,7 @@ export function AlgaPayCollectionsPanel({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="space-y-1">
+                        <div className="space-y-fact">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={statusBadgeVariant(item.status)} size="sm">
                               {translateStatus(item.status)}
@@ -375,7 +366,7 @@ export function AlgaPayCollectionsPanel({
                       </TableCell>
                       <TableCell>
                         <div className="text-xs text-[rgb(var(--color-text-800))]">
-                          {formatMethodLabel(item.method)}
+                          {formatMethodLabel(item.method, t)}
                         </div>
                         {item.paymentReference ? (
                           <div className="text-[11px] text-[rgb(var(--color-text-500))]">
@@ -479,7 +470,7 @@ export function AlgaPayCollectionsPanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-collections-withdraw-cancel"
               type="button"
@@ -504,7 +495,7 @@ export function AlgaPayCollectionsPanel({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             {withdrawTarget ? (
               <p className="text-xs font-medium text-[rgb(var(--color-text-800))]">
                 {withdrawTarget.invoiceNumber} · {withdrawTarget.clientName}

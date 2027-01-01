@@ -19,10 +19,12 @@ import type {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { exportWorkspaceToTemplateAst } from '../ast/workspaceAst';
 import {
   DEFAULT_PREVIEW_SAMPLE_ID,
@@ -32,6 +34,7 @@ import {
   DEFAULT_QUOTE_PREVIEW_SAMPLE_ID,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../preview/sampleScenarioText';
 import type { PreviewSessionState, PreviewSourceKind } from '../preview/previewSessionState';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../state/designerStore';
 import { evaluateTemplateAst, TemplateEvaluationError } from '../../../lib/invoice-template-ast/evaluator';
@@ -42,6 +45,7 @@ import {
   cloneDesignerTransformWorkspace,
   suggestTransformOutputBindingId,
   validateDesignerTransformWorkspace,
+  type DesignerTransformValidationIssue,
 } from './transformWorkspace';
 
 type CollectionOption = {
@@ -132,10 +136,16 @@ const getPathValue = (target: unknown, path: string): unknown => {
   }, target);
 };
 
-const formatValuePreview = (value: unknown): string => {
+const formatValuePreview = (value: unknown, t: TFunction): string => {
   if (value === null) return 'null';
   if (typeof value === 'undefined') return 'undefined';
-  if (Array.isArray(value)) return `[${value.length} items]`;
+  if (Array.isArray(value)) {
+    return t('invoiceDesigner.transforms.valuePreview.items', {
+      count: value.length,
+      defaultValue_one: '[{{count}} item]',
+      defaultValue_other: '[{{count}} items]',
+    });
+  }
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };
@@ -157,22 +167,75 @@ const parsePredicateValue = (rawValue: string, operator: ComparisonPredicate['op
   return rawValue;
 };
 
+const operationTypeLabel = (type: TemplateTransformOperation['type'], t: TFunction): string => {
+  switch (type) {
+    case 'filter':
+      return t('invoiceDesigner.transforms.operationTypes.filter', { defaultValue: 'Filter' });
+    case 'sort':
+      return t('invoiceDesigner.transforms.operationTypes.sort', { defaultValue: 'Sort' });
+    case 'group':
+      return t('invoiceDesigner.transforms.operationTypes.group', { defaultValue: 'Group' });
+    case 'aggregate':
+      return t('invoiceDesigner.transforms.operationTypes.aggregate', { defaultValue: 'Aggregate' });
+    case 'computed-field':
+      return t('invoiceDesigner.transforms.operationTypes.computedField', { defaultValue: 'Computed field' });
+    case 'totals-compose':
+      return t('invoiceDesigner.transforms.operationTypes.totalsCompose', { defaultValue: 'Totals' });
+    default:
+      return type;
+  }
+};
+
+const describeValidationIssue = (
+  issue: DesignerTransformValidationIssue,
+  operations: TemplateTransformOperation[],
+  t: TFunction
+): string => {
+  switch (issue.code) {
+    case 'MISSING_SOURCE':
+      return t('invoiceDesigner.transforms.issues.missingSource', { defaultValue: 'Choose a source collection before authoring transforms.' });
+    case 'MISSING_OUTPUT':
+      return t('invoiceDesigner.transforms.issues.missingOutput', { defaultValue: 'Set an output binding ID before previewing or saving transforms.' });
+    case 'MISSING_OPERATIONS':
+      return t('invoiceDesigner.transforms.issues.missingOperations', { defaultValue: 'Add at least one transform operation before saving the pipeline.' });
+    case 'INVALID_SEQUENCE': {
+      const operation = operations.find((candidate) => candidate.id === issue.operationId);
+      return t('invoiceDesigner.transforms.issues.invalidSequence', {
+        defaultValue: 'Operation "{{id}}" ({{type}}) cannot run after grouped output.',
+        id: issue.operationId,
+        type: operation ? operationTypeLabel(operation.type, t) : '',
+      });
+    }
+    default:
+      return issue.message;
+  }
+};
+
+const optionLabel = (options: { value: string; label: string }[], value: string): string =>
+  options.find((option) => option.value === value)?.label ?? value;
+
 const describeOperation = (operation: TemplateTransformOperation, t: TFunction): string => {
+  const unnamedField = t('invoiceDesigner.transforms.operations.unnamedField', { defaultValue: 'field' });
   switch (operation.type) {
     case 'filter':
       if (operation.predicate.type !== 'comparison') {
         return t('invoiceDesigner.transforms.operations.advancedPredicate', { defaultValue: 'Advanced predicate' });
       }
-      return `${operation.predicate.path || 'field'} ${operation.predicate.op} ${formatValuePreview(operation.predicate.value)}`;
+      return `${operation.predicate.path || unnamedField} ${optionLabel(buildFilterOperatorOptions(t), operation.predicate.op)} ${formatValuePreview(operation.predicate.value, t)}`;
     case 'sort':
-      return operation.keys.map((key) => `${key.path || 'field'} ${key.direction ?? 'asc'}`).join(', ');
+      return operation.keys.map((key) => `${key.path || unnamedField} ${optionLabel(buildSortDirectionOptions(t), key.direction ?? 'asc')}`).join(', ');
     case 'group':
       return t('invoiceDesigner.transforms.operations.groupBy', {
         defaultValue: 'Group by {{field}}',
-        field: operation.key || 'field',
+        field: operation.key || unnamedField,
       });
     case 'aggregate':
-      return operation.aggregations.map((entry) => `${entry.op} ${entry.path ?? 'rows'} -> ${entry.id}`).join(', ');
+      return operation.aggregations
+        .map((entry) => {
+          const source = entry.path ?? t('invoiceDesigner.transforms.operations.allRows', { defaultValue: 'rows' });
+          return `${optionLabel(buildAggregationOptions(t), entry.op)} ${source} -> ${entry.id}`;
+        })
+        .join(', ');
     default:
       return t('invoiceDesigner.transforms.operations.readOnly', { defaultValue: 'Preserved read-only in V1' });
   }
@@ -392,7 +455,7 @@ const TransformsWorkspace: React.FC<Props> = ({
       const value = getPathValue(previewData, path);
       options.push({
         value: path,
-        label: `${path} (preview data)`,
+        label: t('invoiceDesigner.transforms.source.previewDataOption', { path, defaultValue: '{{path}} (preview data)' }),
         path,
         rowCount: Array.isArray(value) ? value.length : null,
         source: 'preview-data',
@@ -405,7 +468,7 @@ const TransformsWorkspace: React.FC<Props> = ({
     ) {
       options.unshift({
         value: transforms.sourceBindingId,
-        label: `${transforms.sourceBindingId} (current)`,
+        label: t('invoiceDesigner.transforms.source.currentOption', { path: transforms.sourceBindingId, defaultValue: '{{path}} (current)' }),
         path: collectionPathById.get(transforms.sourceBindingId) ?? transforms.sourceBindingId,
         rowCount: sourceCollection.length,
         source: 'current',
@@ -507,12 +570,14 @@ const TransformsWorkspace: React.FC<Props> = ({
         };
       }
       if (error instanceof Error) {
+        // The export refuses with the first validation issue, in English.
+        const refusedBy = transformValidationIssues.find((issue) => issue.message === error.message);
         return {
           issues: [
             {
               key: 'export-error',
               tone: 'destructive' as const,
-              text: error.message,
+              text: refusedBy ? describeValidationIssue(refusedBy, transforms.operations, t) : error.message,
             },
           ],
           rowPaths: [],
@@ -533,18 +598,18 @@ const TransformsWorkspace: React.FC<Props> = ({
         rows: [],
       };
     }
-  }, [nodes, previewData, t, workspaceSnapshot]);
+  }, [nodes, previewData, t, transforms.operations, transformValidationIssues, workspaceSnapshot]);
 
   const combinedIssues = useMemo(
     () => [
       ...transformValidationIssues.map((issue, index) => ({
         key: `${issue.code}-${issue.operationId ?? 'global'}-${index}`,
         tone: issue.code === 'INVALID_SEQUENCE' ? ('destructive' as const) : ('warning' as const),
-        text: issue.message,
+        text: describeValidationIssue(issue, transforms.operations, t),
       })),
       ...outputPreview.issues,
     ],
-    [outputPreview.issues, transformValidationIssues]
+    [outputPreview.issues, t, transforms.operations, transformValidationIssues]
   );
 
   const updateTransforms = (updater: (current: typeof transforms) => typeof transforms, commit = true) => {
@@ -674,7 +739,7 @@ const TransformsWorkspace: React.FC<Props> = ({
   const renderInspector = () => {
     if (!selectedOperation) {
       return (
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-6 text-sm text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.transforms.inspector.empty', {
             defaultValue: 'Select a transform card to edit its settings.',
           })}
@@ -685,7 +750,7 @@ const TransformsWorkspace: React.FC<Props> = ({
     if (selectedOperation.type === 'filter') {
       const predicate = coerceComparisonPredicate(selectedOperation.predicate, sourceFieldPaths);
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {selectedOperation.predicate.type !== 'comparison' && (
             <Alert variant="info">
               <AlertDescription>
@@ -697,7 +762,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             </Alert>
           )}
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.inspector.field', { defaultValue: 'Field' })}
             </label>
             <CustomSelect
@@ -721,7 +786,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.inspector.operator', { defaultValue: 'Operator' })}
             </label>
             <CustomSelect
@@ -752,7 +817,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
               {predicate.op === 'in'
                 ? t('invoiceDesigner.transforms.inspector.valueList', { defaultValue: 'Values (comma separated)' })
                 : t('invoiceDesigner.transforms.inspector.value', { defaultValue: 'Value' })}
@@ -797,9 +862,9 @@ const TransformsWorkspace: React.FC<Props> = ({
     if (selectedOperation.type === 'sort') {
       const keys = selectedOperation.keys;
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {keys.map((key, index) => (
-            <div key={`${selectedOperation.id}-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-3 space-y-2">
+            <div key={`${selectedOperation.id}-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-tile space-y-field">
 	              <div className="flex items-center justify-between">
 	                <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('invoiceDesigner.transforms.inspector.sortKey', { defaultValue: 'Sort key {{index}}', index: index + 1 })}</p>
 	                <Button
@@ -820,7 +885,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                 </Button>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
                   {t('invoiceDesigner.transforms.inspector.field', { defaultValue: 'Field' })}
                 </label>
                 <CustomSelect
@@ -842,7 +907,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
                   {t('invoiceDesigner.transforms.inspector.direction', { defaultValue: 'Direction' })}
                 </label>
                 <CustomSelect
@@ -865,7 +930,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-sort-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -877,18 +942,17 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : keys,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: '+ Sort key' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: 'Add sort key' })}
+	          />
         </div>
       );
     }
 
     if (selectedOperation.type === 'group') {
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.inspector.groupField', { defaultValue: 'Group field' })}
             </label>
             <CustomSelect
@@ -906,7 +970,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.inspector.groupLabel', { defaultValue: 'Label (optional)' })}
             </label>
             <Input
@@ -937,9 +1001,9 @@ const TransformsWorkspace: React.FC<Props> = ({
     if (selectedOperation.type === 'aggregate') {
       const aggregations = selectedOperation.aggregations;
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {aggregations.map((aggregation, index) => (
-            <div key={`${selectedOperation.id}-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-3 space-y-2">
+            <div key={`${selectedOperation.id}-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-tile space-y-field">
 	              <div className="flex items-center justify-between">
 	                <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('invoiceDesigner.transforms.inspector.aggregation', { defaultValue: 'Aggregation {{index}}', index: index + 1 })}</p>
 	                <Button
@@ -960,7 +1024,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                 </Button>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
                   {t('invoiceDesigner.transforms.inspector.outputId', { defaultValue: 'Output ID' })}
                 </label>
                 <Input
@@ -993,7 +1057,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
                   {t('invoiceDesigner.transforms.inspector.operation', { defaultValue: 'Operation' })}
                 </label>
                 <CustomSelect
@@ -1022,7 +1086,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
               {aggregation.op !== 'count' && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <label className="mb-label block text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t('invoiceDesigner.transforms.inspector.field', { defaultValue: 'Field' })}
                   </label>
                   <CustomSelect
@@ -1046,7 +1110,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               )}
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-aggregate-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -1065,9 +1129,8 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : aggregations,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: '+ Aggregation' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: 'Add aggregation' })}
+	          />
         </div>
       );
     }
@@ -1085,9 +1148,9 @@ const TransformsWorkspace: React.FC<Props> = ({
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[280px_minmax(300px,1fr)_minmax(320px,1fr)]">
-      <div className="space-y-4">
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
+    <div className="grid gap-field xl:grid-cols-[280px_minmax(300px,1fr)_minmax(320px,1fr)]">
+      <div className="space-y-block">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-field">
           <div>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('invoiceDesigner.transforms.source.title', { defaultValue: 'Source data' })}
@@ -1105,7 +1168,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           />
 
           {previewState.sourceKind === 'sample' ? (
-            <div className="space-y-1">
+            <div className="space-y-label">
               {sampleScenarios.length > 0 && (
                 <>
                   <label htmlFor="invoice-designer-transforms-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1116,7 +1179,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     id="invoice-designer-transforms-sample-select"
                     options={sampleScenarios.map((scenario) => ({
                       value: scenario.id,
-                      label: scenario.label,
+                      label: translateSampleScenario(t, scenario).label,
                     }))}
                     value={activeSample?.id ?? defaultSampleId ?? ''}
                     onValueChange={onSampleChange}
@@ -1124,7 +1187,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                   />
                 </>
               )}
-              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{activeSample.description}</p>}
+              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{translateSampleScenario(t, activeSample).description}</p>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -1160,7 +1223,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             </div>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label htmlFor="invoice-designer-transforms-source-binding" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('invoiceDesigner.transforms.source.collection', { defaultValue: 'Source collection' })}
             </label>
@@ -1183,7 +1246,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label htmlFor="invoice-designer-transforms-output-binding" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('invoiceDesigner.transforms.source.outputBindingId', { defaultValue: 'Output binding ID' })}
             </label>
@@ -1202,7 +1265,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           </div>
         </section>
 
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-2">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-2">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('invoiceDesigner.transforms.metadata.title', { defaultValue: 'Source metadata' })}
@@ -1211,7 +1274,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               {t('invoiceDesigner.transforms.rowCount', { defaultValue: '{{count}} rows', count: sourceCollection.length })}
             </span>
           </div>
-          <div className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+          <div className="space-y-fact text-xs text-slate-600 dark:text-slate-400">
             <p>
               <span className="font-semibold text-slate-700 dark:text-slate-300">{t('invoiceDesigner.transforms.metadata.binding', { defaultValue: 'Binding:' })}</span>{' '}
               {transforms.sourceBindingId || t('invoiceDesigner.transforms.metadata.bindingNone', { defaultValue: 'None' })}
@@ -1224,9 +1287,9 @@ const TransformsWorkspace: React.FC<Props> = ({
           {sourceFieldPaths.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {sourceFieldPaths.map((path) => (
-                <code key={path} className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+                <Code boxed key={path} className="text-[11px]">
                   {path}
-                </code>
+                </Code>
               ))}
             </div>
           ) : (
@@ -1239,9 +1302,9 @@ const TransformsWorkspace: React.FC<Props> = ({
         </section>
       </div>
 
-      <div className="space-y-4">
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+      <div className="space-y-block">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-field">
+          <div className="flex items-center justify-between gap-toolbar">
             <div>
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 {t('invoiceDesigner.transforms.pipeline.title', { defaultValue: 'Transform pipeline' })}
@@ -1251,29 +1314,45 @@ const TransformsWorkspace: React.FC<Props> = ({
               </p>
             </div>
           </div>
-	          <div className="flex flex-wrap gap-2">
-	            <Button id="transform-add-filter" size="sm" variant="outline" onClick={() => addOperation('filter')}>
-	              {t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: '+ Filter' })}
-	            </Button>
-	            <Button id="transform-add-sort" size="sm" variant="outline" onClick={() => addOperation('sort')}>
-	              {t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: '+ Sort' })}
-	            </Button>
-	            <Button id="transform-add-group" size="sm" variant="outline" onClick={() => addOperation('group')}>
-	              {t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: '+ Group' })}
-	            </Button>
-	            <Button id="transform-add-aggregate" size="sm" variant="outline" onClick={() => addOperation('aggregate')}>
-	              {t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: '+ Aggregate' })}
-	            </Button>
+	          <div className="flex flex-wrap gap-toolbar">
+	            <CreateButton
+	              id="transform-add-filter"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('filter')}
+	              label={t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: 'Add filter' })}
+	            />
+	            <CreateButton
+	              id="transform-add-sort"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('sort')}
+	              label={t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: 'Add sort' })}
+	            />
+	            <CreateButton
+	              id="transform-add-group"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('group')}
+	              label={t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: 'Add group' })}
+	            />
+	            <CreateButton
+	              id="transform-add-aggregate"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('aggregate')}
+	              label={t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: 'Add aggregate' })}
+	            />
 	          </div>
 
           {transforms.operations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-6 text-sm text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.pipeline.empty', {
                 defaultValue: 'Add operations to build the transform pipeline.',
               })}
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {transforms.operations.map((operation, index) => {
                 const isSelected = operation.id === selectedOperationId;
                 return (
@@ -1281,7 +1360,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     key={operation.id}
                     role="button"
                     tabIndex={0}
-                    className={`w-full rounded-lg border px-3 py-3 text-left transition ${
+                    className={`w-full rounded-lg border px-3 py-list-row text-left transition ${
                       isSelected
                         ? 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/30 shadow-sm'
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] hover:border-slate-300 dark:hover:border-slate-500'
@@ -1294,13 +1373,13 @@ const TransformsWorkspace: React.FC<Props> = ({
                       }
                     }}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-toolbar">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                             {index + 1}
                           </span>
-                          <span className="text-sm font-semibold capitalize text-slate-800 dark:text-slate-200">{operation.type}</span>
+                          <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{operationTypeLabel(operation.type, t)}</span>
                         </div>
                         <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{describeOperation(operation, t)}</p>
                       </div>
@@ -1380,7 +1459,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           )}
         </section>
 
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-block">
           <div>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('designer.inspector.title', { defaultValue: 'Inspector' })}
@@ -1395,8 +1474,8 @@ const TransformsWorkspace: React.FC<Props> = ({
         </section>
       </div>
 
-      <div className="space-y-4">
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
+      <div className="space-y-block">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-block">
           <div>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('invoiceDesigner.transforms.output.title', { defaultValue: 'Output preview' })}
@@ -1409,7 +1488,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           </div>
 
           {combinedIssues.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {combinedIssues.map((issue) => (
                 <Alert key={issue.key} variant={issue.tone === 'destructive' ? 'destructive' : 'warning'}>
                   <AlertDescription>{issue.text}</AlertDescription>
@@ -1419,22 +1498,22 @@ const TransformsWorkspace: React.FC<Props> = ({
           )}
 
           {outputPreview.rowPaths.length > 0 && (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('invoiceDesigner.transforms.output.rowPaths', { defaultValue: 'Available row paths' })}
               </p>
               <div className="flex flex-wrap gap-1">
                 {outputPreview.rowPaths.map((path) => (
-                  <code key={path} className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+                  <Code boxed key={path} className="text-[11px]">
                     {path}
-                  </code>
+                  </Code>
                 ))}
               </div>
             </div>
           )}
 
           {outputPreview.groups ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span>
                   {t('invoiceDesigner.transforms.output.groupedRows', {
@@ -1452,12 +1531,12 @@ const TransformsWorkspace: React.FC<Props> = ({
                 </span>
               </div>
               {outputPreview.groups.slice(0, 5).map((group, index) => (
-                <div key={`group-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-3 space-y-1 text-xs">
+                <div key={`group-${index}`} className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] p-tile space-y-fact text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {t('invoiceDesigner.transforms.output.groupKey', {
                         defaultValue: 'key: {{value}}',
-                        value: formatValuePreview(group.key),
+                        value: formatValuePreview(group.key, t),
                       })}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">
@@ -1467,14 +1546,14 @@ const TransformsWorkspace: React.FC<Props> = ({
                       })}
                     </span>
                   </div>
-                  <pre className="overflow-x-auto rounded bg-white dark:bg-[rgb(var(--color-card))] p-2 text-[11px] text-slate-700 dark:text-slate-300">
+                  <CodeBlock className="text-[11px]">
                     {JSON.stringify(group.aggregates ?? {}, null, 2)}
-                  </pre>
+                  </CodeBlock>
                 </div>
               ))}
             </div>
           ) : outputPreview.hasOutput ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span>
                   {t('invoiceDesigner.transforms.rowCount', {
@@ -1491,16 +1570,16 @@ const TransformsWorkspace: React.FC<Props> = ({
                   })}
                 </span>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-board-card">
                 {outputPreview.rows.slice(0, 5).map((row, index) => (
-                  <pre key={`row-${index}`} className="overflow-x-auto rounded bg-slate-50 dark:bg-[rgb(var(--color-background))] p-2 text-[11px] text-slate-700 dark:text-slate-300">
+                  <CodeBlock key={`row-${index}`} className="text-[11px]">
                     {JSON.stringify(row, null, 2)}
-                  </pre>
+                  </CodeBlock>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-6 text-sm text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
               {previewData
                 ? t('invoiceDesigner.transforms.output.emptyConfigure', {
                     defaultValue: 'Configure the source, output binding, and operations to preview transformed rows.',

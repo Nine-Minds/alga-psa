@@ -77,6 +77,7 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     Element.prototype.hasPointerCapture = () => false;
     Element.prototype.scrollIntoView = () => undefined;
     nav.query = '';
+    window.history.replaceState(null, '', '/');
     actions.listWebhooks.mockImplementation(async ({ scope }) => (scope === 'mcp' ? [subscription] : [ownWebhook]));
     actions.listWebhookEvents.mockResolvedValue(['ticket.created']);
     actions.getWebhookStatsSnapshot.mockResolvedValue({ total: 1, active: 1, autoDisabled: 0 });
@@ -102,6 +103,22 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     expect(byId('admin-webhooks-new')).not.toBeInTheDocument();
   });
 
+  it('says that the subscriptions are loading, also while the table is still empty', async () => {
+    let answer: (rows: unknown[]) => void = () => undefined;
+    actions.listWebhooks.mockImplementation(({ scope }) => (
+      scope === 'mcp' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve([ownWebhook])
+    ));
+    const user = userEvent.setup();
+    render(<AdminWebhooksSetup />);
+    await screen.findByText('Ticket feed');
+
+    await user.click(byId('webhooks-owner-scope-mcp')!);
+    expect(await screen.findByText(en.security.webhooks.list.loading)).toBeInTheDocument();
+    answer([subscription]);
+    await screen.findByText('https://client.example.org/callback');
+    expect(screen.queryByText(en.security.webhooks.list.loading)).not.toBeInTheDocument();
+  });
+
   it('opens on the subscriptions from the settings link and filters them by owner', async () => {
     nav.query = 'tab=webhooks&owner=mcp';
     const user = userEvent.setup();
@@ -109,10 +126,33 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     await screen.findByText('https://client.example.org/callback');
     expect(actions.listWebhooks.mock.calls.every(([filters]) => filters.scope === 'mcp')).toBe(true);
 
-    await user.click(byId('webhooks-owner-filter')!);
+    await user.click(byId('webhooks-filter-owner-user')!);
     await user.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
     await waitFor(() => expect(actions.listWebhooks).toHaveBeenLastCalledWith({ scope: 'mcp', ownerUserId: 'ada' }));
     expect(actions.getWebhookStatsSnapshot).toHaveBeenLastCalledWith('mcp', 'ada');
+  });
+
+  it('opens on the subscriptions of the same owner after a reload', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<AdminWebhooksSetup />);
+    await screen.findByText('Ticket feed');
+    await user.click(byId('webhooks-owner-scope-mcp')!);
+    await screen.findByText('https://client.example.org/callback');
+    await user.click(byId('webhooks-filter-owner-user')!);
+    await user.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
+    await waitFor(() => expect(window.location.search).toBe('?owner=mcp&hooks.ownerUser=ada'));
+    unmount();
+
+    actions.listWebhooks.mockClear();
+    nav.query = window.location.search;
+    render(<AdminWebhooksSetup />);
+    await waitFor(() => expect(byId('webhooks-filter-owner-user')).toHaveTextContent('Ada Lovelace'));
+    expect(actions.listWebhooks.mock.calls).toEqual([[{ scope: 'mcp', ownerUserId: 'ada' }]]);
+
+    nav.query = '';
+    await user.click(byId('webhooks-owner-scope-tenant')!);
+    await screen.findByText('Ticket feed');
+    expect(window.location.search).toBe('');
   });
 
   it('offers only pause and delete on a subscription and says why a delivery was skipped', async () => {

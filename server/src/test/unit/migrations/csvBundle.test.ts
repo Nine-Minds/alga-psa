@@ -125,6 +125,26 @@ describe('CSV bundle layout', () => {
    * rows and no file in the bundle made the screen name records the artifact
    * did not contain.
    */
+  it('writes a record type that waits on disk like any other, line breaks and all', async () => {
+    const path = join(scratch, 'audit_entries.ndjson');
+    // A JSON text may hold these separators, which some line readers split at.
+    const note = 'one\u2028two\u2029three\nfour';
+    const entries = Array.from({ length: 1_201 }, (_unused, index) => ({ package_record_id: `audit-${index}`, source_record_id: String(index), occurred_at: '2026-01-02T03:04:05.123456Z',
+      operation: index ? 'invoice_finalized' : '=cmd()', record_type: 'invoices', record_source_id: `gone-${index}`, actor_name: null, changes: JSON.stringify({ note }) }));
+    await writeFile(path, entries.map(entry => `${JSON.stringify(entry)}\n`).join(''));
+    const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest,
+      streamed: [{ table: 'audit_entries', path, count: entries.length }] });
+    try {
+      const [header, ...rows] = parseCsv(await entryText(bundle.path, 'audit_entries.csv'));
+      const cell = (row: string[], column: string) => row[header.indexOf(column)];
+      expect(rows.map(row => cell(row, 'package_record_id'))).toEqual(entries.map(entry => entry.package_record_id));
+      expect(cell(rows[0], 'operation')).toBe("'=cmd()");
+      expect(cell(rows[7], 'occurred_at')).toBe('2026-01-02T03:04:05.123456Z');
+      expect(JSON.parse(cell(rows[1_200], 'changes'))).toEqual({ note });
+      expect(await entryText(bundle.path, 'README.txt')).toContain('audit_entries.csv');
+    } finally { await bundle.dispose(); }
+  });
+
   it('writes a CSV for every auxiliary table that has rows', async () => {
     const rows = {
       ...baseRows(),
@@ -273,6 +293,39 @@ describe('CSV bundle files', () => {
     }
   });
 
+  it.each([true, false])('lists named-conversation files apart, with their bytes under protected-files/ (files %s)', async (includeFiles) => {
+    const bytes = Buffer.from('for the conversation only');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const staged = join(scratch, 'staged-protected');
+    await writeFile(staged, bytes);
+    const rows = baseRows();
+    rows.protected_files = [{ package_record_id: 'protected-file:f1', file_id: 'f1', conversation_id: 'c1', audience: 'organization_private',
+      ticket_source_record_id: 't1', ticket_package_record_id: null, message_source_record_id: 'm1', file_name: '../quote.txt',
+      media_type: 'text/plain', sha256, size: bytes.length }];
+
+    const bundle = await writeCsvBundle({ rows, attachments: includeFiles ? [{ sha256, size: bytes.length, filePath: staged }] : [], includeFiles, manifest });
+    try {
+      const [header, file] = parseCsv(await entryText(bundle.path, 'protected_files.csv'));
+      const path = file[header.indexOf('path')];
+      expect(file[header.indexOf('audience')]).toBe('organization_private');
+      expect(file[header.indexOf('conversation_id')]).toBe('c1');
+      const entries = readZipDirectory(bundle.path, 50_000).map(entry => entry.name);
+      expect(entries.filter(name => name.startsWith('files/'))).toEqual([]);
+      if (includeFiles) {
+        expect(path).toMatch(/^protected-files\/[^/]*quote\.txt$/);
+        const entry = readZipDirectory(bundle.path, 50_000).find(candidate => candidate.name === path)!;
+        expect(extractZipEntry(bundle.path, entry, join(scratch, 'out-protected'), { maxBytes: 1024 }).sha256).toBe(sha256);
+      } else {
+        expect(path).toBe('');
+      }
+      expect(JSON.parse(await entryText(bundle.path, 'manifest.json'))).toMatchObject({
+        file_count: includeFiles ? 1 : 0, row_counts: { protected_files: 1 } });
+      expect(await entryText(bundle.path, 'README.txt')).toContain('protected_files.csv');
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
   it('confines hostile and duplicate names to distinct entries inside files/', () => {
     const taken = new Set<string>();
     expect(sanitizedFileEntryName('../../etc/passwd', 'fallback', taken)).toBe('files/passwd');
@@ -293,6 +346,51 @@ describe('CSV bundle files', () => {
     expect(neutralizeCsvInjection('\rx')).toBe("'\rx");
     expect(neutralizeCsvInjection('Alice')).toBe('Alice');
     expect(neutralizeCsvInjection('1-2')).toBe('1-2');
+  });
+});
+
+describe('CSV bundle invoice PDFs', () => {
+  const invoice = (id: string) => ({ package_record_id: `invoices:${id}`, source_record_id: id, external_identifier_namespace: 'alga:t', number: `INV-${id}` });
+  const read = async (includeFiles: boolean) => {
+    const attachments = await Promise.all(['stored', 'rendered'].map(async content => {
+      const filePath = join(scratch, `${content}.pdf`);
+      await writeFile(filePath, content);
+      return { sha256: createHash('sha256').update(content).digest('hex'), size: content.length, filePath };
+    }));
+    // Both files have one name, as two invoices with one number would give them.
+    const rows = { ...baseRows(), invoices: ['1', '2', '3', '4'].map(invoice), attachments: [
+      { package_record_id: 'file-content:f1', entity_type: 'files', entity_package_record_id: 'files:f1', file_name: 'Invoice.pdf', media_type: 'application/pdf', sha256: attachments[0].sha256, size: 6 },
+      { package_record_id: 'invoice-pdf-rendered:2', entity_type: 'invoices', entity_package_record_id: 'invoices:2', file_name: 'Invoice.pdf', media_type: 'application/pdf', sha256: attachments[1].sha256, size: 8 },
+    ] } as unknown as AmpPackageRows;
+    const bundle = await writeCsvBundle({ rows, attachments, includeFiles, manifest, invoicePdfs: includeFiles ? new Map([
+      ['invoices:1', { origin: 'stored', attachmentId: 'file-content:f1' }],
+      ['invoices:2', { origin: 'rendered_for_export', attachmentId: 'invoice-pdf-rendered:2', renderedAt: '2026-12-07T10:00:30.000Z' }],
+      ['invoices:3', { origin: 'none' }],
+    ]) : undefined });
+    try {
+      const [header, ...records] = parseCsv(await entryText(bundle.path, 'invoices.csv'));
+      const columns = header.filter(column => column.startsWith('pdf_'));
+      const cells = records.map(record => columns.map(column => record[header.indexOf(column)]));
+      return { columns, cells, files: await Promise.all(cells.map(([path]) => path ? entryText(bundle.path, path) : null)), readme: await entryText(bundle.path, 'README.txt') };
+    } finally { await bundle.dispose(); }
+  };
+
+  it('names the PDF of each invoice and where it came from', async () => {
+    const { columns, cells, files, readme } = await read(true);
+    expect(columns).toEqual(['pdf_path', 'pdf_origin', 'pdf_rendered_at']);
+    expect(cells).toEqual([
+      ['files/Invoice.pdf', 'stored', ''],
+      ['files/Invoice-2.pdf', 'rendered_for_export', '2026-12-07T10:00:30.000Z'],
+      ['', 'none', ''],
+      // A draft.
+      ['', '', ''],
+    ]);
+    expect(files).toEqual(['stored', 'rendered', null, null]);
+    expect(readme).toContain('rendered_for_export');
+  });
+
+  it('has none of these columns without files', async () => {
+    expect((await read(false)).columns).toEqual([]);
   });
 });
 
@@ -349,6 +447,30 @@ describe('CSV bundle money columns', () => {
       ]) {
         const [header, record] = parseCsv(await entryText(bundle.path, `${entity}.csv`));
         expect(record[header.indexOf(column)], entity).toBe(decimal);
+      }
+    } finally { await bundle.dispose(); }
+  });
+
+  it('writes stock, orders and bills in their own currency, or the one of their order or bill', async () => {
+    const identity = { source_record_id: 'x', external_identifier_namespace: 'alga:t' };
+    const bundle = await writeCsvBundle({ attachments: [], includeFiles: false, manifest, rows: { ...baseRows(),
+      suppliers: [{ ...identity, package_record_id: 'vendor', name: 'Distributor' }],
+      supplier_bills: [{ ...identity, package_record_id: 'bill', supplier_package_record_id: 'vendor', number: 'B-1', currency_code: 'JPY', total_minor: 7000 }],
+      supplier_bill_lines: [{ ...identity, package_record_id: 'bill-line', bill_package_record_id: 'bill', quantity: 2, unit_cost_minor: 3500, amount_minor: 7000 }],
+      sales_orders: [{ ...identity, package_record_id: 'order', organization_package_record_id: 'org-1', number: 'SO-1', currency_code: 'USD' }],
+      sales_order_lines: [{ ...identity, package_record_id: 'order-line', sales_order_package_record_id: 'order', unit_price_minor: 9900, cost_minor: 5120 }],
+      inventory_movements: [{ ...identity, package_record_id: 'movement', kind: 'consume', quantity: 1, cost_of_goods_minor: 5120, currency_code: 'EUR' }],
+      ticket_materials: [{ ...identity, package_record_id: 'material', quantity: 1, rate_minor: 400, currency_code: 'USD', billed: 0 }] } as unknown as AmpPackageRows });
+    const read: Record<string, string[][]> = {};
+    try {
+      for (const [entity, column, value] of [
+        ['supplier_bills', 'total', '7000'], ['supplier_bills', 'supplier_name', 'Distributor'], ['supplier_bill_lines', 'amount', '7000'], ['sales_order_lines', 'unit_price', '99.00'],
+        ['sales_order_lines', 'cost_minor', '5120'], ['inventory_movements', 'cost_of_goods', '51.20'], ['ticket_materials', 'rate', '4.00'],
+      ]) {
+        const [header, record] = read[entity] ??= parseCsv(await entryText(bundle.path, `${entity}.csv`));
+        expect(record[header.indexOf(column)], `${entity}.${column}`).toBe(value);
+        // The product's cost currency is not in the line, so no amount is made up for it.
+        expect(header).not.toContain('cost');
       }
     } finally { await bundle.dispose(); }
   });

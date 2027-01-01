@@ -51,7 +51,7 @@ describe('connectwise-psa-csv', () => {
   it('projects products, prices, agreements, ticket work and file exclusions with stable IDs', async () => {
     const inputDir = join(workDir, 'expanded');
     await cp(fixturesDir, inputDir, { recursive: true });
-    await writeFile(join(inputDir, 'products.csv'), 'IV_Item_RecID,Item_ID,Description,Unit_Cost,Unit_Price\n1,R-1,Router,5.20,13.40\n');
+    await writeFile(join(inputDir, 'products.csv'), 'IV_Item_RecID,Item_ID,Description,Unit_Cost,Unit_Price,Description,Unit_Price\n1,R-1,Router,5.20,13.40,Other label,99.00\n');
     await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID,Company_RecID,AGR_Name,Date_Start,Billing_Frequency,Rate,Hour_Limit\n2,101,Support,1/1/2025,Yearly,20.25,30\n5,101,Backup,1/1/2025,Semi-Annual,,\n');
     await writeFile(join(inputDir, 'time_entries.csv'), 'Time_RecID,SR_Service_RecID,Member_RecID,Member_Email,Member_Name,Time_Start_UTC,Hours_Actual,Billable_Flag\n3,401,42,a@example.org,Ada,1/5/2026 10:00,1.25,Y\n');
     await writeFile(join(inputDir, 'attachments.csv'), 'Doc_Attach_RecID,SR_Service_RecID,File_Name,File_Size\n4,401,result.txt,128\n');
@@ -62,7 +62,7 @@ describe('connectwise-psa-csv', () => {
       hashes.push(result.manifest.content_sha256);
       const reader = new AmpSqliteReader(outputPath);
       try {
-        expect(reader.allRows('products')[0]).toMatchObject({ sku: 'R-1', cost_minor: 520 });
+        expect(reader.allRows('products')[0]).toMatchObject({ sku: 'R-1', name: 'Router', cost_minor: 520 });
         expect(reader.allRows('catalog_prices')[0]).toMatchObject({ product_package_record_id: 'products-1', rate_minor: 1340 });
         const agreement = reader.allRows('contracts')[0];
         expect(agreement).toMatchObject({ organization_package_record_id: 'organizations-101', starts_on: '2025-01-01', billing_frequency: 'annually' });
@@ -81,6 +81,30 @@ describe('connectwise-psa-csv', () => {
       } finally { reader.close(); }
     }
     expect(hashes[0]).toBe(hashes[1]);
+  });
+
+  it('reads hours and rates with the decimal mark of their file, and reports one with two meanings on its row', async () => {
+    const inputDir = join(workDir, 'decimal-commas');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'time_entries.csv'), [
+      'Time_RecID;SR_Service_RecID;Member_RecID;Time_Start_UTC;Hours_Actual',
+      '1;401;42;05.01.2026 10:00;1,25', '', '2;401;42;05.01.2026 11:00;1.234', '3;401;42;05.01.2026 12:00;one',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID;Company_RecID;AGR_Name;Rate\n1;101;Support;20,25\n2;101;Backup;1.234\n');
+    const outputPath = join(workDir, 'decimal-commas.amp');
+    const { diagnostics } = await connectwisePsaCsvConnector.produce({ inputDir, outputPath, namespace: 'example', defaultCurrency: 'EUR' });
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('time_entries').map((row) => row.duration_minutes)).toEqual([75, null, null]);
+      expect(reader.allRows('contracts').map((row) => JSON.parse(String(row.extension_json)).rate_minor)).toEqual(['2025', undefined]);
+    } finally { reader.close(); }
+    expect(diagnostics?.filter(({ code }) => /AMBIGUOUS|INVALID/.test(code)).map(({ code, sourceRow, params }: any) => [code, sourceRow, params?.feed, params?.column])).toEqual(
+      expect.arrayContaining([
+        ['CSV_AMBIGUOUS_VALUE', 4, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_INVALID_NUMBER', 5, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_AMBIGUOUS_VALUE', 3, 'agreements.csv', 'Rate'],
+      ]),
+    );
   });
 
   it('produces a conformant package from a directory of CSV exports', async () => {

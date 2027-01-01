@@ -13,12 +13,6 @@
     }
   },
   "errors": {
-    "taskImport": {
-      "unexpected": "Impossible de créer la tâche. Veuillez réessayer.",
-      "rowFailed": "Impossible de créer la tâche « {{taskName}} » (ligne {{row}}) : {{error}}",
-      "taskFailed": "Impossible de créer la tâche « {{taskName}} » : {{error}}",
-      "imageUnavailable": "Une image de la description n’est plus disponible"
-    },
     "permissions": {
       "descriptionImages": "Accès refusé : vous ne pouvez pas utiliser ces images dans la description de la tâche.",
       "createProject": "Autorisation refusée : impossible de créer le projet",

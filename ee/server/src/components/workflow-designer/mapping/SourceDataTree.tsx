@@ -5,6 +5,7 @@ import { ChevronRight, ChevronDown, Package, Variable, Hash, ToggleLeft, List, B
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   TypeCompatibility,
   getTypeCompatibility,
@@ -149,6 +150,7 @@ const TreeNode: React.FC<{
   searchQuery,
   targetType,
 }) => {
+  const { t } = useTranslation('msp/workflows');
   const [expanded, setExpanded] = useState(depth < 2);
   const hasChildren = field.children && field.children.length > 0;
   const isSelected = selectedPath === field.path;
@@ -236,7 +238,7 @@ const TreeNode: React.FC<{
         {isLeaf && targetType && compatibility && (
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${compatClasses?.bg || ''} ${compatClasses?.text || ''}`}
-            title={getCompatibilityLabel(compatibility)}
+            title={getCompatibilityLabel(compatibility, t)}
           >
             {compatibility === TypeCompatibility.EXACT ? '✓' :
              compatibility === TypeCompatibility.COERCIBLE ? '~' :
@@ -289,7 +291,7 @@ const SectionHeader: React.FC<{
 }> = ({ title, icon, count, expanded, onToggle }) => (
   <button
     onClick={onToggle}
-    className="flex items-center gap-2 w-full py-2 px-3 bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
+    className="flex items-center gap-toolbar w-full py-2 px-3 bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
   >
     {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
     {icon}
@@ -347,7 +349,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            className="h-8 text-sm w-full"
+            className="text-sm w-full"
             disabled={disabled}
           />
         </div>
@@ -406,7 +408,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                     {t('sourceDataTree.vars.emptyConjunction', { defaultValue: 'or an' })}{' '}
                     <span className="font-medium">{t('sourceDataTree.vars.assignStep', { defaultValue: 'Set variables' })}</span>{' '}
                     {t('sourceDataTree.vars.emptySuffix', { defaultValue: 'step to populate' })}{' '}
-                    <code className="font-mono">vars.&lt;name&gt;</code>.
+                    <Code>vars.&lt;name&gt;</Code>.
                   </div>
                 ) : (
                   context.vars.map(stepVar => {
@@ -416,7 +418,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                         <div
                           onClick={() => !disabled && onSelectField(stepVarPath)}
                           className={`
-                            flex items-center gap-2 py-1 px-2 rounded cursor-pointer group
+                            flex items-center gap-toolbar py-1 px-2 rounded cursor-pointer group
                             ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
                             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
                           `}
@@ -464,7 +466,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.itemVar)}
                     className={`
-                      flex items-center gap-2 py-1 px-2 ml-6 rounded cursor-pointer
+                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
                       ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
@@ -479,7 +481,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.indexVar)}
                     className={`
-                      flex items-center gap-2 py-1 px-2 ml-6 rounded cursor-pointer
+                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
                       ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
