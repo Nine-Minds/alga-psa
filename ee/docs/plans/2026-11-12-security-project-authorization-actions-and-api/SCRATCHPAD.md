@@ -895,24 +895,37 @@ On the production bundle of `5a08c84c7b`, a refused opportunity win and a refuse
 
 Verification: mutation suite 644, projects 1,291, opportunities plus the server product and event contract tests 1,459, projects and opportunities typechecks.
 
-## Current open gaps
+## Repair round: main merge and the captain's answers
 
-Decisions for Human Review Approval (unchanged):
+Started at `cc1ce38466`. `main` was merged once at `afbde5aefe`.
 
-1. Whether to ship now for teams that can view more projects than they can edit.
-2. Whether one hidden field should block a whole save or a project deletion in the app (the app's forms are stricter than REST).
-3. Whether the dispatch board (`getWorkItemById`) should stop showing task notes to people who cannot open the project.
-4. Tags on projects themselves (`tagged_type: 'project'`) do not follow project record authorization.
+### What changed
 
-Found in the last round and not changed; a reviewer should decide whether they join this work:
+- **Merge.** The reference-list refactor from `main` is kept. The record decision and field projection now live in `lib/projectsWithPhases.ts`, shared by `getProjectsWithPhases` and `loadReferenceLists`. A rule on a status's closed flag alone keeps the status listed with the flag false, which is what the parity suite from `main` expects.
+- **Project materials.** REST add and delete take the project update decision. Billing add and delete take billing create or delete plus the project read decision; delete resolves the project from the material row.
+- **Template checklist reads** require `project:read`.
+- **Dispatch and schedule lookups.** Someone who can open the project gets the task with hidden fields removed. A user who is an assignee on a schedule entry for the task, and cannot open the project, gets task name, project name, client, start date, due date and status (`lib/projectTaskAccess.ts`). Anyone else gets the same answer as for a missing task. Time entry prefill does not read these lookups.
+- **Project tags** use the same decision and lock order as task tags (`projectTaskTagAccess.ts`): reading takes project read, changing takes project update. Ticket, client and contact tagging keep their rules.
+- **My Activities.** A listed task carries its description only when the reader can open its project and no rule hides the description. The decision is the reader's, once per project, and description search follows it. Cache keys include the reader.
+- **Release note:** `RELEASE_NOTES.md` in this folder.
 
-- **Moving a task to another project** can carry values hidden in the source (start date, priority, service, task type, team, checklist, resources, ticket links, dependencies, tags) to a project that shows them. It is not a copy or a response, and earlier rounds keep such moves working (existing cases assert it). Closing it means refusing moves that succeed today, the same shape as decision 2.
-- **My Activities lists assigned project tasks** with names and descriptions without any project record decision. Same product question as decision 3.
+### Decisions applied
 
-Other known defects, left alone:
+- Ship for teams that can view more projects than they can edit.
+- A hidden field still refuses a whole save; moves of partly hidden tasks stay allowed; the shared-tag deletion rule stays strict.
 
-- Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
-- `POST /api/v1/tags` answers 500 for everyone; `PUT /api/v1/tags/{id}` updates columns `tag_mappings` does not have.
-- Deleting tags by text is refused with 403 unless every task using the tag is writable: a reading of the removal rule, for review.
-- The My Activities tag filter matches nothing (see above).
-- `updateProjectStatus` fails when called with an empty mapping patch.
+### Verification
+
+Run on the final code of this round, without starting the application or switching server modes.
+
+- Package suites: authorization 687, projects 1,331, tags 77, scheduling 962, billing 5,724, reference data 46, msp-composition 228, opportunities 227.
+- User activities: 359 passed, 1 skipped. Two files did not run locally: `adHocScheduleSearch.postgres.db.test.ts` (its database port is not available here) and `UserActivitiesDashboard.focus.test.tsx` (an import of `@alga-psa/core/csvValues` from inventory does not resolve here).
+- PostgreSQL: mutation suite 756, search redaction 28, search benchmark 1, deletion foreign keys 13, staging 21, material catalog 10, material access 7.
+- Server integration: 253 across project, material, activity, search redaction and template files, plus 62 across dispatch lookup, co-managed seat and reference-list files. Product and coverage contracts 776.
+- The new refusal cases fail when their source change is removed.
+- Typecheck: server and each touched package. Build: authorization, auth, projects, tags, reference data, opportunities, billing, types. `test:nx` 19; no new circular dependencies; `test:i18n` passed.
+- Not verified: no live application check this round; the full community production build. The scheduling package has no working build configuration.
+
+## Current open items
+
+Remaining follow-ups are tracked on the delivery card for this plan.
