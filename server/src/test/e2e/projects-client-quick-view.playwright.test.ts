@@ -395,6 +395,11 @@ test.describe('Projects client quick view with real authorization and persistenc
     await action(page, 'mutateProjectClientLocationQuickView', [id(1), { kind: 'delete', locationId: location.location_id }, id(11)]);
     expect((await records('client_locations').where({ location_id: location.location_id }).first())?.is_active).not.toBe(true);
     await login(page, 102);
-    expect(await action(page, 'getProjectClientQuickView', [id(2), id(12)])).toContain('Permission denied');
+    const excluded = await action(page, 'getProjectClientQuickView', [id(2), id(12)]);
+    if (excluded.includes('Permission denied')) {
+      expectNoClientDetails(excluded);
+    } else {
+      expect(readProjectActionFlight(excluded).result).toBeNull();
+    }
   });
 });

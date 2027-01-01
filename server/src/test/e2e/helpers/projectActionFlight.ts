@@ -1,4 +1,4 @@
-/** Read the plain object or array returned in the Flight root's action slot. */
+/** Read the object, array, or null returned in the Flight root's action slot. */
 export function readProjectActionFlight(body: string) {
   const lines = body.split('\n');
   const rootLine = lines.find((line) => line.startsWith('0:{'));
@@ -16,7 +16,7 @@ export function readProjectActionFlight(body: string) {
   }
 
   // Development may emit timing and debug rows with the same ID as the result.
-  const serialized = resultRecords.find((record) => record.startsWith('{') || record.startsWith('['));
+  const serialized = resultRecords.find((record) => record === 'null' || record.startsWith('{') || record.startsWith('['));
   if (!serialized) throw new Error('Missing Flight action JSON result');
 
   return { serialized, result: JSON.parse(serialized) };
