@@ -2402,12 +2402,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     });
     await expect(getJobProgressAction(jobId)).resolves.toMatchObject({ header: { status: 'completed' } });
     const originalJob = await db('jobs').where({ tenant: TENANT, job_id: jobId }).first();
-    expect(originalJob.metadata.deliverySummary).toEqual({
-      ...summary,
-      results: summary.results.map((result) => result.status === 'sent'
-        ? { ...result, guidance: 'deliveryRecorded', settledByWorker: true }
-        : result),
-    });
+    expect(originalJob.metadata.deliverySummary).toEqual(summary);
+    expect(summary.results.filter(({ status }) => status === 'sent')).toEqual([
+      expect.objectContaining({ guidance: 'deliveryRecorded', settledByWorker: true }),
+      expect.objectContaining({ guidance: 'deliveryRecorded', settledByWorker: true }),
+    ]);
     expect(deliveredAttachments()).toEqual([invoiceNumbers[0], invoiceNumbers[2]].map((number) => `invoice_${number}.pdf`));
 
     filing.mockRestore();

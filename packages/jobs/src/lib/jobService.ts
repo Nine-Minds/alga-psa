@@ -69,6 +69,7 @@ export interface InvoiceEmailDeliveryResult {
   finalizationPending?: true;
   manualReconciliationReference?: string;
   progressRecordingFailed?: true;
+  evidenceUnavailable?: true;
   deliveryAttemptId?: string;
   settledByWorker?: true;
   guidance?: 'previousDeliveryPending' | 'providerRefused' | 'preflightExhausted' | 'reconcileDelivery' | 'deliveryRecorded';

@@ -18,6 +18,11 @@ function isTerminalDelivery(result: InvoiceEmailDeliveryResult) {
     !result.manualReconciliationReference && !result.finalizationPending;
 }
 
+export function isEstablishedInvoiceDelivery(result: InvoiceEmailDeliveryResult) {
+  return !result.evidenceUnavailable &&
+    (result.status === 'sent' || result.status === 'pending' || result.status === 'uncertain');
+}
+
 /** A worker may finish before the handler writes its initial batch summary. */
 export function mergeInvoiceDeliverySummary(
   current: InvoiceEmailDeliverySummary | undefined,
@@ -28,14 +33,20 @@ export function mergeInvoiceDeliverySummary(
   const merged = initial.results.map((row) => {
     const latest = recorded.get(row.invoiceId);
     recorded.delete(row.invoiceId);
-    if (!latest?.deliveryAttemptId || (row.deliveryAttemptId && latest.deliveryAttemptId !== row.deliveryAttemptId)) return row;
+    if (!latest) return row;
+    const established = isEstablishedInvoiceDelivery(latest);
+    const differentAttempt = latest.deliveryAttemptId && row.deliveryAttemptId &&
+      latest.deliveryAttemptId !== row.deliveryAttemptId;
+    if (differentAttempt) return established || latest.settledByWorker ? latest : row;
     const recordedOutcome = row.progressRecordingFailed ? { ...latest, progressRecordingFailed: true as const } : latest;
     if (latest.settledByWorker && isTerminalDelivery(latest)) return recordedOutcome;
+    if (established && row.status === 'failed' && !row.deliveryAttemptId) return recordedOutcome;
     // The original handler may have recorded known acceptance even if the
     // queue couldn't store the receipt and only remembers the dispatch claim.
     if (latest.status === 'sent' && row.status !== 'sent') return recordedOutcome;
     if (latest.settledByWorker && latest.status === 'uncertain' && row.status === 'pending') return recordedOutcome;
-    return row;
+    if (established && latest.deliveryAttemptId && !row.deliveryAttemptId) return recordedOutcome;
+    return { ...row, invoiceNumber: row.invoiceNumber ?? latest.invoiceNumber };
   });
   return summarizeInvoiceDelivery([...merged, ...recorded.values()]);
 }
@@ -58,10 +69,13 @@ export async function recordInvoiceDeliverySettlement(
     const index = results.findIndex(({ invoiceId }) => invoiceId === result.invoiceId);
     const existing = results[index];
     if (existing?.deliveryAttemptId && existing.deliveryAttemptId !== result.deliveryAttemptId) return;
+    if (existing?.status === 'sent' && !existing.deliveryAttemptId) return;
     if (existing && ((existing.settledByWorker && isTerminalDelivery(existing) && !isTerminalDelivery(result)) ||
-      (existing.status === 'sent' && result.status !== 'sent'))) return;
+      (existing.status === 'sent' && result.status !== 'sent') ||
+      (existing.settledByWorker && existing.status === 'uncertain' && result.status === 'pending'))) return;
     const next = {
       ...result,
+      invoiceNumber: result.invoiceNumber || existing?.invoiceNumber,
       ...(existing?.progressRecordingFailed ? { progressRecordingFailed: true as const } : {}),
       ...(result.status !== 'pending' ? { settledByWorker: true as const } : {}),
     };
@@ -71,7 +85,9 @@ export async function recordInvoiceDeliverySettlement(
     const stepResults = metadata.stepResults?.map((step: Record<string, unknown>) =>
       step.invoiceId === result.invoiceId && 'deliveryOutcome' in step
         ? { ...step, status: result.status === 'failed' ? 'failed' : 'completed',
-          deliveryOutcome: result.status, deliveryStatus: result.status }
+          deliveryOutcome: result.status, deliveryStatus: result.status,
+          deliveryAttemptId: result.deliveryAttemptId, finalizationPending: result.finalizationPending,
+          manualReconciliationReference: result.manualReconciliationReference, guidance: result.guidance }
         : step);
     await table.where({ job_id: jobId }).update({
       metadata: JSON.stringify({ ...metadata, ...(stepResults ? { stepResults } : {}), deliverySummary: summarizeInvoiceDelivery(updated) }),
@@ -88,6 +104,7 @@ export async function recordInvoiceDeliverySettlement(
         ...(isEmail ? {
           deliveryOutcome: result.status,
           deliveryStatus: result.status,
+          finalizationPending: result.finalizationPending ?? null,
           guidance: result.guidance ?? null,
           manualReconciliationReference: result.manualReconciliationReference ?? null,
         } : {}),

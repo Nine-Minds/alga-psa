@@ -21,7 +21,7 @@ export interface JobStep {
 export interface JobStepResult {
   step: string;
   status: 'started' | 'completed' | 'failed';
-  deliveryOutcome?: 'sent' | 'pending' | 'uncertain';
+  deliveryOutcome?: InvoiceEmailDeliverySummary['results'][number]['status'];
   invoiceId?: string;
   file_id?: string;
   document_id?: string;
@@ -167,7 +167,7 @@ export class JobService {
     jobId: string, 
     status: JobStatus, 
     updates: JobStatusUpdate
-  ): Promise<void> {
+  ): Promise<InvoiceEmailDeliverySummary | undefined> {
     const updateData: Partial<JobData> = {
       status,
       scheduledJobId: updates.pgBossJobId,
@@ -190,7 +190,7 @@ export class JobService {
       updateData.details = updates.details;
     }
 
-    await this.updateJobRecord(jobId, updateData, updates.tenantId);
+    return this.updateJobRecord(jobId, updateData, updates.tenantId);
   }
 
   /** Persist the server-side result of a Temporal-forwarded handler without
@@ -411,7 +411,7 @@ export class JobService {
       });
   }
 
-  private async updateJobRecord(id: string | undefined, updates: Partial<JobData>, tenantId?: string): Promise<void> {
+  private async updateJobRecord(id: string | undefined, updates: Partial<JobData>, tenantId?: string): Promise<InvoiceEmailDeliverySummary | undefined> {
     if (!id) {
       throw new Error('Job ID is required for updates');
     }
@@ -421,7 +421,7 @@ export class JobService {
     }
 
     const db = await getAdminConnection();
-    await db.transaction(async (trx) => {
+    return db.transaction(async (trx) => {
       await trx.raw('SELECT set_config(\'app.current_tenant\', ?, true)', [resolvedTenant]);
       const table = tenantDb(trx, resolvedTenant).table('jobs');
       const currentJob = await table.where('job_id', id).forUpdate().first();
@@ -433,12 +433,13 @@ export class JobService {
       // Serialize all metadata writers on the jobs row. In particular, a
       // progress append must merge the latest serverExecution outcome rather
       // than replace it with a stale snapshot.
+      const deliverySummary = updates.deliverySummary
+        ? mergeInvoiceDeliverySummary(currentMetadata.deliverySummary, updates.deliverySummary)
+        : undefined;
       const updatedMetadata = {
         ...currentMetadata,
         scheduledJobId: updates.scheduledJobId ?? currentMetadata.scheduledJobId,
-        ...(updates.deliverySummary ? {
-          deliverySummary: mergeInvoiceDeliverySummary(currentMetadata.deliverySummary, updates.deliverySummary),
-        } : {}),
+        ...(deliverySummary ? { deliverySummary } : {}),
         stepResults: [
           ...(currentMetadata.stepResults || []),
           ...(updates.stepResults || []).filter((step) => !currentMetadata.deliverySummary?.results.some(
@@ -454,9 +455,11 @@ export class JobService {
       };
       const isForwardedHandler = Boolean(updates.forwardedExecutionId);
       if (!isForwardedHandler) {
-        updateData.status = updates.status;
+        updateData.status = updates.status === JobStatus.Failed && deliverySummary &&
+          deliverySummary.failureCount < deliverySummary.results.length ? JobStatus.Completed : updates.status;
       }
       await table.where('job_id', id).update(updateData);
+      return deliverySummary;
     });
   }
 }

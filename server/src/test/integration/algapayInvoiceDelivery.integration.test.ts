@@ -1188,6 +1188,15 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
+  async function retainOnlyLegacyPsaAcknowledgement(tenant: string) {
+    const { attemptId, localDelivery } = testRuntime.sentEmails[0].invoicePdfReservation;
+    const operationId = `algapay:${localDelivery.sendReference}`;
+    // These cases exercise the communication-only path used by legacy sends.
+    // Journal-backed jobs repair details through the observer transaction.
+    await db('pdf_delivery_attempts').where({ tenant, attempt_id: attemptId }).update({ operation_id: null });
+    await redis.del(`alga-psa:email-ratelimit:data:${tenant}:pdf-delivery:${operationId}`);
+  }
+
   it.each([
     ['algapay', 'detail'], ['algapay', 'progress'], ['psa', 'detail'], ['psa', 'progress'],
   ] as const)('keeps %s acknowledgement through a failed %s write and replays progress without sending', async (owner, write) => {
@@ -1210,6 +1219,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
       expect(testRuntime.sentEmails).toHaveLength(1);
       await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+      await retainOnlyLegacyPsaAcknowledgement(tenant);
     }
     const delegatedDispatch = vi.spyOn(AlgaPayClient.prototype, 'createDelivery');
     onTestFinished(() => { delegatedDispatch.mockRestore(); });
@@ -1277,6 +1287,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await expect(InvoiceEmailHandler.handle(executionId, { ...job, invoiceIds: [invoice.invoiceId] })).resolves.toMatchObject({ successCount: 1 });
     } else {
       await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
+      await retainOnlyLegacyPsaAcknowledgement(tenant);
     }
     expect(await db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first())
       .toMatchObject({ owner, status: 'sent', acknowledged_at: expect.any(Date) });
@@ -1348,6 +1359,216 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     ]));
     expect(testRuntime.pdfGeneratedFor.filter((id) => id === invoice.invoiceId)).toHaveLength(1);
   }, 60_000);
+
+  it('preserves Sent and Pending when persisted scheduled replay cannot look up invoices', async () => {
+    const tenant = await createTenant(db, 'Mixed scheduled lookup replay');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+    });
+    const delegated = await seedDraftInvoice(tenant, {
+      billingEmail: 'delegated-lookup@example.test',
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    await finalizeAndPublish(tenant, connectionId, delegated.invoiceId);
+    await expect(sendInvoiceEmailAction([delegated.invoiceId], undefined, undefined, { deliveryMode: 'delegated' }))
+      .resolves.toMatchObject({ successCount: 1 });
+    await seedLocalSmtpSender(tenant);
+    const queued = await seedDraftInvoice(tenant, { billingEmail: 'queued-lookup@example.test' });
+    const job = buildJobData(tenant, userId, [delegated.invoiceId, queued.invoiceId]);
+    const executionId = 'mixed-lookup-replay';
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+    const create = vi.mocked((await import('server/src/services/job.service')).JobService.create);
+    const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+    const details = () => db('job_details').where({ tenant, job_id: job.jobServiceId }).orderBy('detail_id');
+    const remoteEmails = async () => (await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries'))
+      .filter((row) => row.connection_id === remoteConnectionId);
+    await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    const replay = () => {
+      create.mockResolvedValueOnce(service);
+      return InvoiceEmailHandler.handle(executionId, job);
+    };
+    testRuntime.sendEmailBehavior.mockImplementationOnce(async (params: BaseEmailParams) => {
+      await worker.enqueue(tenant, params);
+      return { success: true, queued: true, providerMessageId: '' };
+    });
+    const original = await replay();
+    const pending = original.results.find(({ invoiceId }) => invoiceId === queued.invoiceId);
+    expect(original).toMatchObject({ successCount: 1, pendingCount: 1, failureCount: 0 });
+    expect(original.results[0].deliveryAttemptId).toBeUndefined();
+    expect(pending?.deliveryAttemptId).toBeTruthy();
+    expect(await remoteEmails()).toHaveLength(1);
+    expect(testRuntime.sentEmails).toHaveLength(1);
+
+    const serverDb = await import('server/src/lib/db/db');
+    const getConnection = serverDb.getConnection;
+    const lookupFault = vi.fn(async () => { throw new Error('Injected invoice lookup outage'); });
+    const connection = vi.spyOn(serverDb, 'getConnection').mockImplementation((tenantId) =>
+      tenantId ? getConnection(tenantId) : lookupFault());
+    try {
+      const summary = await replay();
+      expect(summary).toMatchObject({ successCount: 1, pendingCount: 1, failureCount: 0 });
+      expect(summary.results.map(({ status, deliveryAttemptId }) => ({ status, deliveryAttemptId }))).toEqual([
+        { status: 'sent', deliveryAttemptId: undefined },
+        { status: 'pending', deliveryAttemptId: pending?.deliveryAttemptId },
+      ]);
+      expect((await jobRow()).metadata.deliverySummary).toEqual(summary);
+      expect(summary.results.map(({ invoiceNumber }) => invoiceNumber)).toEqual([delegated.invoiceNumber, queued.invoiceNumber]);
+      for (const outcome of summary.results) {
+        expect(outcome.error).toBeUndefined();
+        expect(outcome.guidance).not.toBe('providerRefused');
+        expect(outcome.guidance).not.toBe('preflightExhausted');
+      }
+      expect(lookupFault).not.toHaveBeenCalled();
+    } finally {
+      connection.mockRestore();
+    }
+    const recorded = await details();
+    const summary = await replay();
+    expect((await jobRow()).metadata.deliverySummary).toEqual(summary);
+    expect((await details()).map(({ detail_id }) => detail_id)).toEqual(recorded.map(({ detail_id }) => detail_id));
+    expect(await remoteEmails()).toHaveLength(1);
+    expect(testRuntime.sentEmails).toHaveLength(1);
+    expect(testRuntime.pdfGeneratedFor).toEqual([delegated.invoiceId, queued.invoiceId]);
+    await expect(worker.processReady()).resolves.toBe(1);
+    expect(testRuntime.sentEmails).toHaveLength(2);
+  }, 60_000);
+
+  const replayOutcomes = ['psa', 'delegated', 'queued', 'unconfirmed'] as const;
+  const replayFaults = ['lookup', 'detail creation', 'progress write', 'observer', 'Redis settlement', 'PostgreSQL settlement'] as const;
+  it.each(replayOutcomes.flatMap((kind) => replayFaults.map((fault) => ({ kind, fault }))))(
+    'preserves $kind on scheduled replay with a $fault fault',
+    async ({ kind, fault }) => {
+      const tenant = await createTenant(db, `Replay matrix ${kind} ${fault}`);
+      const userId = await seedTenantUser(tenant);
+      testRuntime.tenant = tenant;
+      testRuntime.userId = userId;
+      const delegated = kind === 'delegated';
+      const invoice = await seedDraftInvoice(tenant, {
+        billingEmail: 'replay-matrix@example.test',
+        algapayPreferences: { share_contact: true, share_pdf: true },
+      });
+      const dispatch = vi.spyOn(AlgaPayClient.prototype, 'createDelivery');
+      onTestFinished(() => dispatch.mockRestore());
+      if (delegated) {
+        const { connectionId } = await connectTenant(tenant, {
+          ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+        });
+        await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+      } else {
+        await seedLocalSmtpSender(tenant);
+      }
+      const job = buildJobData(tenant, userId, [invoice.invoiceId]);
+      const executionId = randomUUID();
+      const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+      const details = () => db('job_details').where({ tenant, job_id: job.jobServiceId });
+      await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+      const module = await import('server/src/services/job.service');
+      const { JobService } = await vi.importActual<typeof module>('server/src/services/job.service');
+      const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+      const replay = () => {
+        vi.mocked(module.JobService.create).mockResolvedValueOnce(service);
+        return InvoiceEmailHandler.handle(executionId, job);
+      };
+      const outage = new Error(`Injected ${fault} outage`);
+      const redisWrite = vi.spyOn(redis, 'eval');
+      const interruptSettlement = vi.fn(async () => { throw outage; });
+      const initialDelivery = async (params: BaseEmailParams) => {
+        if (kind === 'queued') await worker.enqueue(tenant, params);
+        if (fault === 'Redis settlement') redisWrite.mockImplementation(interruptSettlement);
+        return { success: kind !== 'unconfirmed', queued: kind === 'queued', providerMessageId: '' };
+      };
+      if (!delegated) testRuntime.sendEmailBehavior.mockImplementationOnce(initialDelivery);
+      let original;
+      try {
+        original = (await replay()).results[0];
+        if (fault === 'Redis settlement' && (kind === 'queued' || kind === 'psa')) {
+          expect(interruptSettlement).toHaveBeenCalled();
+        } else {
+          expect(interruptSettlement).not.toHaveBeenCalled();
+        }
+      } finally {
+        redisWrite.mockRestore();
+      }
+      const status = kind === 'queued' ? 'pending' : kind === 'unconfirmed' ? 'uncertain' : 'sent';
+      expect(original.status).toBe(status);
+      expect(Boolean(original.deliveryAttemptId)).toBe(!delegated);
+
+      const serverDb = await import('server/src/lib/db/db');
+      const billing = await import('@alga-psa/billing/services');
+      const disconnect = vi.fn(async () => { throw outage; });
+      if (fault === 'lookup' && delegated) {
+        const jobRecord = await jobRow();
+        // Older summary rows can lack the display number.
+        delete jobRecord.metadata.deliverySummary.results[0].invoiceNumber;
+        await db('jobs').where({ tenant, job_id: job.jobServiceId }).update({ metadata: jobRecord.metadata });
+      }
+      if (fault === 'detail creation' || fault === 'progress write') {
+        await details().del();
+      }
+      const getConnection = serverDb.getConnection;
+      const lookup = vi.spyOn(serverDb, 'getConnection').mockImplementation((tenantId) =>
+        fault === 'lookup' && !tenantId ? disconnect() : getConnection(tenantId));
+      const createDetail = vi.spyOn(service, 'createJobDetail');
+      const updateDetail = vi.spyOn(service, 'updateJobDetailRecord');
+      const observe = vi.spyOn(billing, 'observePreparedPdfDelivery');
+      const redisRead = vi.spyOn(worker, 'readPdfOperation');
+      const updateJob = vi.spyOn(service, 'updateJobStatus');
+      if (fault === 'detail creation') createDetail.mockRejectedValueOnce(outage);
+      if (fault === 'progress write') updateJob.mockRejectedValueOnce(outage);
+      if (fault === 'observer') observe.mockRejectedValueOnce(outage);
+      if (fault === 'Redis settlement') redisRead.mockRejectedValueOnce(outage);
+      // Force the observer transaction to roll back its job settlement.
+      const dropConstraint = () => db.raw('ALTER TABLE job_details DROP CONSTRAINT IF EXISTS fixture_settlement_outage');
+      if (fault === 'PostgreSQL settlement') {
+        await db.raw(`ALTER TABLE job_details ADD CONSTRAINT fixture_settlement_outage
+          CHECK (status <> 'completed' OR (metadata->>'deliveryAttemptId') IS NULL) NOT VALID`);
+      }
+      try {
+        const summary = await replay();
+        expect(summary).toMatchObject({ failureCount: 0, results: [{
+          invoiceId: invoice.invoiceId, status,
+        }] });
+        expect(summary.results[0].deliveryAttemptId).toBe(original.deliveryAttemptId);
+        expect(summary.results[0].manualReconciliationReference).toBe(original.manualReconciliationReference);
+        expect((await jobRow()).metadata.deliverySummary).toEqual(summary);
+        expect(summary.results[0].guidance).not.toBe('providerRefused');
+        expect(summary.results[0].guidance).not.toBe('preflightExhausted');
+        if (fault === 'lookup') expect(disconnect).toHaveBeenCalledTimes(delegated ? 1 : 0);
+        if (fault === 'detail creation') expect(createDetail).toHaveBeenCalledTimes(delegated ? 1 : 0);
+        if (fault === 'progress write' && !delegated) expect(updateDetail).not.toHaveBeenCalled();
+        expect(observe).toHaveBeenCalledTimes(delegated ? 0 : 1);
+        if (fault === 'Redis settlement' && (kind === 'queued' || kind === 'psa')) expect(redisRead).not.toHaveBeenCalled();
+        const recordingFailed = fault === 'progress write' ||
+          (delegated && (fault === 'lookup' || fault === 'detail creation')) ||
+          (!delegated && (fault === 'observer' || fault === 'PostgreSQL settlement'));
+        expect(Boolean(summary.results[0].progressRecordingFailed)).toBe(recordingFailed);
+      } finally {
+        lookup.mockRestore();
+        createDetail.mockRestore();
+        updateDetail.mockRestore();
+        observe.mockRestore();
+        redisRead.mockRestore();
+        updateJob.mockRestore();
+        if (fault === 'PostgreSQL settlement') await dropConstraint();
+      }
+
+      await expect(replay()).resolves.toMatchObject({ results: [{ status }] });
+      const repaired = (await details()).map(({ detail_id, status }) => ({ detail_id, status }));
+      expect(repaired).toHaveLength(2);
+      expect(repaired.every(({ status }) => status === 'completed')).toBe(true);
+      await expect(replay()).resolves.toMatchObject({ results: [{ status }] });
+      expect((await details()).map(({ detail_id }) => detail_id).sort()).toEqual(repaired.map(({ detail_id }) => detail_id).sort());
+      expect(testRuntime.pdfGeneratedFor).toEqual([invoice.invoiceId]);
+      expect(dispatch).toHaveBeenCalledTimes(delegated ? 1 : 0);
+      expect(testRuntime.sentEmails).toHaveLength(delegated ? 0 : 1);
+      if (kind === 'queued') await expect(worker.processReady()).resolves.toBe(1);
+    },
+    60_000,
+  );
 
   it('reuses completed details and repairs gaps in a persisted delegated delivery despite changed send inputs', async () => {
     const tenant = await createTenant(db, 'Persisted delegated replay');

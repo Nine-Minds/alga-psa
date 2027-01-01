@@ -79,6 +79,7 @@ export type PreparedPdfSendResult = EmailSendResult & {
   manualReconciliationReference?: string;
   deliveryAttemptId?: string;
   observesPriorAlgaPayAttempt?: true;
+  invoiceNumber?: string;
 };
 
 type ScheduledOutcome = 'accepted' | 'finalizing' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual';
@@ -331,14 +332,29 @@ function replayPdfOutcome(
   }
 }
 
-export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId: string) {
+export async function readPreparedPdfDeliveryOutcome(
+  tenant: string,
+  operationId: string,
+  expected?: { invoiceId: string; sendReference?: string },
+): Promise<PreparedPdfSendResult | undefined> {
   const attempt = await getPdfOperation(tenant, operationId);
+  const matchesInvoice = (row: PdfDeliveryAttempt) => !expected || (
+    row.reservation.tenant === tenant && row.reservation.attemptId === row.attempt_id &&
+    'invoiceId' in row.reservation && row.reservation.invoiceId === expected.invoiceId &&
+    (!expected.sendReference || row.reservation.localDelivery?.sendReference === expected.sendReference)
+  );
+  if (attempt && !matchesInvoice(attempt)) throw new GeneratedPdfIntegrityError();
   const receiptOperationId = attempt?.operation_id ?? operationId;
   // An observing job aliases the original operation without becoming its dispatcher.
   const observesPriorAlgaPayAttempt = attempt &&
     receiptOperationId.startsWith('algapay:') && operationId !== receiptOperationId &&
     'invoiceId' in attempt.reservation && operationId !== attempt.reservation.job?.operationId;
-  const observerContext = observesPriorAlgaPayAttempt ? { observesPriorAlgaPayAttempt: true as const } : {};
+  const invoiceNumber = attempt && 'invoiceId' in attempt.reservation
+    ? attempt.reservation.job?.invoiceNumber : undefined;
+  const observerContext = {
+    ...(observesPriorAlgaPayAttempt ? { observesPriorAlgaPayAttempt: true as const } : {}),
+    ...(invoiceNumber ? { invoiceNumber } : {}),
+  };
   const replay = attempt && { ...replayAttempt(attempt), ...observerContext };
   if (attempt && attempt.state !== 'dispatching' && attempt.state !== 'uncertain') return replay;
 
@@ -347,7 +363,15 @@ export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId
     // The database still proves dispatch is fenced if Redis is unavailable.
     return undefined;
   });
-  if (!attempt) return operation && replayPdfOutcome(operation.status, operation.attemptId);
+  if (!attempt) {
+    if (expected && operation?.attemptId) {
+      const receiptAttempt = await getPdfAttempt(tenant, operation.attemptId);
+      if (receiptAttempt && (!matchesInvoice(receiptAttempt) || receiptAttempt.operation_id !== operationId)) {
+        throw new GeneratedPdfIntegrityError();
+      }
+    }
+    return operation && replayPdfOutcome(operation.status, operation.attemptId);
+  }
   // The callback can retain a verdict in Redis while PostgreSQL is unavailable.
   if (operation?.attemptId === attempt.attempt_id &&
       (operation.status === 'accepted' || operation.status === 'finalizing' || operation.status === 'manual')) {
