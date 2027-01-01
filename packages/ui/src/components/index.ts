@@ -20,6 +20,7 @@ export * from './ClientAvatar';
 export { default as ClientAvatar } from './ClientAvatar';
 export * from './ClientPicker';
 export * from './AsyncClientPicker';
+export * from './Code';
 export * from './ColorPicker';
 export { default as ColorPicker } from './ColorPicker';
 // CommentThreadDrawer pulls the BlockNote editor (via InlineReplyComposer). Not re-exported
@@ -79,8 +80,6 @@ export * from './EntityAvatar';
 export { default as EntityAvatar } from './EntityAvatar';
 export * from './EntityImageUpload';
 export { default as EntityImageUpload } from './EntityImageUpload';
-export * from './GenericDialog';
-export { default as GenericDialog } from './GenericDialog';
 export * from './HybridThreadNode';
 export { default as HybridThreadNode } from './HybridThreadNode';
 export * from './IconPicker';

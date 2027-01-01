@@ -52,6 +52,7 @@ import {
 } from "@alga-psa/ui/components/DropdownMenu";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
+import { Code } from "@alga-psa/ui/components/Code";
 import { templateVariableRegistry, type VariableDef } from "../../lib/templateVariables";
 import {
   getTemplateVariableCompletions,
@@ -645,8 +646,8 @@ function ViewTemplateDialog({
       title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
-      <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4">
+      <DialogContent className="grid gap-block lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-field">
         <div>
           <Label>{t('notifications.emailTemplatesUi.fields.language', 'Language')}</Label>
           <div className="p-2 bg-gray-50 rounded border">
@@ -667,7 +668,7 @@ function ViewTemplateDialog({
               <TabsTrigger value="preview">{t('notifications.emailTemplatesUi.tabs.preview', 'Preview')}</TabsTrigger>
             </TabsList>
             <TabsContent value="source">
-              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto mt-2">
+              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto mt-2">
                 {template.html_content}
               </div>
             </TabsContent>
@@ -687,14 +688,14 @@ function ViewTemplateDialog({
         {htmlTab !== 'preview' && (
           <div>
             <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
-            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
+            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
           </div>
         )}
 
         {testResult && (
-          <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {testResult.message}
           </div>
         )}
@@ -901,7 +902,7 @@ function EditTemplateDialog({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => completeVariable(field, variable)}
         >
-          <code>{variable.path}</code>
+          <Code>{variable.path}</Code>
           <span className="text-[rgb(var(--color-text-500))]">{variable.type}</span>
         </button>
       ))}
@@ -994,11 +995,11 @@ function EditTemplateDialog({
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
-        <DialogContent className="grid gap-5 lg:grid-cols-2">
+        <DialogContent className="grid gap-field lg:grid-cols-2">
           {/* Each pane scrolls inside itself, so the source never pushes the
               preview off the bottom of the dialog. */}
           <div
-            className="min-w-0 max-h-[34rem] space-y-4 overflow-y-auto pr-2"
+            className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-2"
             onScroll={() => setAutocomplete(null)}
           >
           <div>
@@ -1057,7 +1058,7 @@ function EditTemplateDialog({
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
               required
               rows={18}
-              className="mt-2 font-mono text-xs"
+              className="mt-2 font-code text-xs"
             />
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (
@@ -1092,7 +1093,7 @@ function EditTemplateDialog({
           </div>
 
           {testResult && (
-            <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
               {testResult.message}
             </div>
           )}

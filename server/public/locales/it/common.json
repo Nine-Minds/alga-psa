@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialDaysRemaining_many": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialExpiresIn_few": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
-    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro."
+    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
+    "trialWithWrongTenantLicense": "Prova Pro attiva fino al {{date}}. La licenza memorizzata è stata emessa per un’appliance diversa e non subentrerà dopo tale data. Attiva la licenza corretta per mantenere Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1072,7 +1073,8 @@
       "edit": "Modifica",
       "upload": "Carica",
       "closePreview": "Chiudi anteprima",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "close": "Chiudi"
     },
     "viewMode": {
       "grid": "Griglia",
@@ -1648,12 +1650,42 @@
     "selectedCount": "{{count}} selezionati",
     "clearAll": "Cancella tutto"
   },
+  "datePicker": {
+    "clear": "Pulisci",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "yesterday": "Ieri",
+    "selectToday": "Seleziona oggi",
+    "openCalendar": "Apri il calendario",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "monthAndYear": "Seleziona mese e anno",
+    "format": {
+      "day": "gg",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Chiudi",
+    "empty": "vuoto",
+    "footerBoth": "Scegli un giorno per continuare, un orario per salvare e chiudere",
+    "footerDateOnly": "Scegli un giorno per salvare e chiudere",
+    "footerTimeOnly": "Scegli un orario per salvare e chiudere",
+    "invalidDate": "Non è una data; valore mantenuto: {{value}}",
+    "invalidTime": "Non è un orario; valore mantenuto: {{value}}",
+    "unavailableDate": "Questo giorno non può essere scelto; valore mantenuto: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Seleziona un orario",
-    "hour": "Ora",
-    "minute": "Minuto",
-    "period": "Periodo",
-    "open": "Apri il selettore dell'orario"
+    "open": "Apri il selettore dell'orario",
+    "heading": "Ora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Seleziona fuso orario...",
@@ -1783,7 +1815,7 @@
       "documentTitle": "Autorizza {{client}}",
       "consentTitle": "Autorizza l'accesso",
       "consentRequest": "<strong>{{client}}</strong> richiede di accedere ad AlgaPSA <em>a tuo nome</em>.",
-      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Impostazioni → MCP.",
+      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Profilo → API e MCP.",
       "approve": "Approva",
       "deny": "Nega"
     },
@@ -2652,7 +2684,9 @@
     "boards": "Torna alle bacheche",
     "clients": "Torna ai clienti",
     "contacts": "Torna ai contatti",
+    "contact": "Torna al contatto",
     "assets": "Torna agli asset",
+    "asset": "Torna all’asset",
     "siteAudits": "Torna agli audit di sede",
     "licenses": "Torna alle licenze",
     "projects": "Torna ai progetti",
@@ -2678,6 +2712,8 @@
     "taxRates": "Torna alle aliquote fiscali",
     "quickBooksSettings": "Torna alle impostazioni di QuickBooks",
     "serviceRequests": "Torna alle richieste di servizio",
+    "serviceRequest": "Torna alla richiesta di servizio",
+    "surveyTemplates": "Torna ai modelli di sondaggio",
     "myRequests": "Torna alle mie richieste",
     "knowledgeBase": "Torna alla base di conoscenza",
     "articles": "Torna agli articoli",

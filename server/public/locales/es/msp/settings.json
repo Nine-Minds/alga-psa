@@ -2956,6 +2956,7 @@
         "settings": "opciones de visualización y valores predeterminados",
         "conditions": "condiciones",
         "opportunity": "oportunidad vinculada",
+        "invoice_numbering": "quién asignó el número de factura (un número que aún espera a Xero llega como un número de factura normal, con el número provisional que tenía)",
         "additional_fields": "campos adicionales",
         "billing_layout": "diseño elegido",
         "contract_template": "plantilla de contrato de origen",
@@ -6027,13 +6028,19 @@
       "empty": "No hay clientes conectados.",
       "meta": "{{host}} · conectado el {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Dirección del servidor MCP",
+        "help": "Añada esta dirección en su aplicación de IA para conectarla.",
+        "copied": "Dirección copiada",
+        "copyFailed": "No se pudo copiar la dirección."
+      },
       "errors": {
         "load": "No se pudieron cargar las conexiones.",
         "disconnect": "No se pudo desconectar."
       },
       "dialog": {
         "title": "Desconectar cliente",
-        "message": "¿Desconectar \"{{name}}\"? Perderá el acceso de inmediato y deberá volver a autorizarse para reconectarse.",
+        "message": "¿Desconectar «{{name}}»? Se revocará el acceso de inmediato y se eliminarán sus suscripciones a eventos. Para volver a conectarlo, tendrá que autorizarlo de nuevo.",
         "confirm": "Desconectar",
         "cancel": "Cancelar"
       }

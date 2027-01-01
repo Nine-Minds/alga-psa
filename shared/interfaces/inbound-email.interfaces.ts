@@ -130,6 +130,8 @@ export interface EmailMessage {
   body: {
     text: string;
     html?: string;
+    /** The MIME parser synthesized text from a single HTML part. */
+    textDerivedFromHtml?: true;
   };
   attachments?: Array<{
     id: string;

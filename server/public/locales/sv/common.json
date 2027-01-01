@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialDaysRemaining_many": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialExpiresIn_few": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
-    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna."
+    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
+    "trialWithWrongTenantLicense": "Provperioden för Pro är aktiv till {{date}}. Den sparade licensen utfärdades för en annan installation och tar inte över efter det. Aktivera rätt licens för att behålla Pro."
   },
   "nav": {
     "dashboard": "Översikt",
@@ -1156,7 +1157,8 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt"
+      "cancel": "Avbryt",
+      "close": "Stäng"
     },
     "viewMode": {
       "grid": "Rutnät",
@@ -1647,12 +1649,42 @@
       "system": "System"
     }
   },
+  "datePicker": {
+    "clear": "Rensa",
+    "today": "Idag",
+    "tomorrow": "Imorgon",
+    "yesterday": "Igår",
+    "selectToday": "Välj idag",
+    "openCalendar": "Öppna kalendern",
+    "previousMonth": "Föregående månad",
+    "nextMonth": "Nästa månad",
+    "previousYear": "Föregående år",
+    "nextYear": "Nästa år",
+    "monthAndYear": "Välj månad och år",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "åååå"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Stäng",
+    "empty": "tomt",
+    "footerBoth": "Välj en dag för att fortsätta, välj en tid för att spara och stänga",
+    "footerDateOnly": "Välj en dag för att spara och stänga",
+    "footerTimeOnly": "Välj en tid för att spara och stänga",
+    "invalidDate": "Inte ett datum, värdet är kvar: {{value}}",
+    "invalidTime": "Inte en tid, värdet är kvar: {{value}}",
+    "unavailableDate": "Den dagen går inte att välja, värdet är kvar: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Välj tid",
-    "hour": "Timme",
-    "minute": "Minut",
-    "period": "Period",
-    "open": "Öppna tidsväljare"
+    "open": "Öppna tidsväljare",
+    "heading": "Tid",
+    "format": {
+      "hour": "tt",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Välj tidszon…",
@@ -1782,7 +1814,7 @@
       "documentTitle": "Ge {{client}} behörighet",
       "consentTitle": "Ge åtkomst",
       "consentRequest": "<strong>{{client}}</strong> begär åtkomst till AlgaPSA <em>i ditt namn</em>.",
-      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Inställningar → MCP.",
+      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Profil → API och MCP.",
       "approve": "Godkänn",
       "deny": "Neka"
     },
@@ -2651,7 +2683,9 @@
     "boards": "Tillbaka till tavlor",
     "clients": "Tillbaka till kunder",
     "contacts": "Tillbaka till kontakter",
+    "contact": "Tillbaka till kontakten",
     "assets": "Tillbaka till tillgångar",
+    "asset": "Tillbaka till tillgången",
     "siteAudits": "Tillbaka till inventeringar på plats",
     "licenses": "Tillbaka till licenser",
     "projects": "Tillbaka till projekt",
@@ -2677,6 +2711,8 @@
     "taxRates": "Tillbaka till skattesatser",
     "quickBooksSettings": "Tillbaka till QuickBooks-inställningar",
     "serviceRequests": "Tillbaka till tjänsteförfrågningar",
+    "serviceRequest": "Tillbaka till tjänsteförfrågan",
+    "surveyTemplates": "Tillbaka till enkätmallar",
     "myRequests": "Tillbaka till mina förfrågningar",
     "knowledgeBase": "Tillbaka till kunskapsbasen",
     "articles": "Tillbaka till artiklar",

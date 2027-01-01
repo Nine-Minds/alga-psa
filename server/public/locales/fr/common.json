@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Essai Pro actif — {{count}} jours restants.",
     "trialDaysRemaining_many": "Essai Pro actif — {{count}} jours restants.",
     "trialExpiresIn_few": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro.",
-    "trialExpiresIn_many": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro."
+    "trialExpiresIn_many": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro.",
+    "trialWithWrongTenantLicense": "Essai Pro actif jusqu’au {{date}}. La licence enregistrée a été émise pour une autre instance et ne prendra pas le relais ensuite. Activez la licence appropriée pour conserver Pro."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -924,7 +925,8 @@
       "edit": "Modifier",
       "upload": "Téléverser",
       "closePreview": "Fermer l’aperçu",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "close": "Fermer"
     },
     "viewMode": {
       "grid": "Grille",
@@ -1648,12 +1650,42 @@
     "selectedCount": "{{count}} sélectionné(s)",
     "clearAll": "Tout effacer"
   },
+  "datePicker": {
+    "clear": "Effacer",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "yesterday": "Hier",
+    "selectToday": "Sélectionner aujourd'hui",
+    "openCalendar": "Ouvrir le calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "monthAndYear": "Sélectionner le mois et l'année",
+    "format": {
+      "day": "jj",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Fermer",
+    "empty": "vide",
+    "footerBoth": "Choisissez un jour pour continuer, une heure pour enregistrer et fermer",
+    "footerDateOnly": "Choisissez un jour pour enregistrer et fermer",
+    "footerTimeOnly": "Choisissez une heure pour enregistrer et fermer",
+    "invalidDate": "Date non valide, valeur conservée : {{value}}",
+    "invalidTime": "Heure non valide, valeur conservée : {{value}}",
+    "unavailableDate": "Ce jour ne peut pas être choisi, valeur conservée : {{value}}"
+  },
   "timePicker": {
     "placeholder": "Sélectionner une heure",
-    "hour": "Heure",
-    "minute": "Minute",
-    "period": "Période",
-    "open": "Ouvrir le sélecteur d'heure"
+    "open": "Ouvrir le sélecteur d'heure",
+    "heading": "Heure",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Sélectionner un fuseau horaire...",
@@ -1783,7 +1815,7 @@
       "documentTitle": "Autoriser {{client}}",
       "consentTitle": "Autoriser l’accès",
       "consentRequest": "<strong>{{client}}</strong> demande à accéder à AlgaPSA <em>en votre nom</em>.",
-      "consentScope": "Cette application pourra utiliser les outils MCP avec vos propres autorisations dans cet espace de travail. Vous pouvez la déconnecter à tout moment dans Paramètres → MCP.",
+      "consentScope": "Cette application pourra utiliser les outils MCP avec vos propres autorisations dans cet espace de travail. Vous pouvez la déconnecter à tout moment dans Profil → API et MCP.",
       "approve": "Approuver",
       "deny": "Refuser"
     },
@@ -2652,7 +2684,9 @@
     "boards": "Retour aux tableaux",
     "clients": "Retour aux clients",
     "contacts": "Retour aux contacts",
+    "contact": "Retour au contact",
     "assets": "Retour aux actifs",
+    "asset": "Retour à l’actif",
     "siteAudits": "Retour aux audits sur site",
     "licenses": "Retour aux licences",
     "projects": "Retour aux projets",
@@ -2678,6 +2712,8 @@
     "taxRates": "Retour aux taux d'imposition",
     "quickBooksSettings": "Retour aux paramètres QuickBooks",
     "serviceRequests": "Retour aux demandes de service",
+    "serviceRequest": "Retour à la demande de service",
+    "surveyTemplates": "Retour aux modèles d'enquête",
     "myRequests": "Retour à mes demandes",
     "knowledgeBase": "Retour à la base de connaissances",
     "articles": "Retour aux articles",

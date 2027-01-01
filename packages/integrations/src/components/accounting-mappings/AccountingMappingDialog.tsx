@@ -279,7 +279,7 @@ export function AccountingMappingDialog({
   const formId = `${dialogId}-form`;
 
   const footer = (
-    <div className="flex items-center justify-end gap-3">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id={cancelButtonId} type="button" variant="outline" onClick={onClose}>
         {module.labels.deleteConfirmation.cancelLabel ?? t('integrations.accounting.dialog.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -299,8 +299,8 @@ export function AccountingMappingDialog({
   return (
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
       <DialogContent className="sm:max-w-[520px]">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-6 py-4">
-          <div className="space-y-2">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor={`${module.id}-alga-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.algaField}
             </Label>
@@ -327,7 +327,7 @@ export function AccountingMappingDialog({
           </div>
 
           {targetConfig ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-target-kind-select`} className="text-sm font-medium text-foreground">
                 {targetConfig.label}
               </Label>
@@ -348,7 +348,7 @@ export function AccountingMappingDialog({
             </div>
           ) : null}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${module.id}-external-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.externalField}
             </Label>
@@ -398,7 +398,7 @@ export function AccountingMappingDialog({
           </div>
 
           {metadataFields.map((field) => (
-            <div key={field.key} className="space-y-2">
+            <div key={field.key} className="space-y-label">
               <Label htmlFor={`${module.id}-field-${field.key}`} className="text-sm font-medium text-foreground">
                 {field.label}
               </Label>
@@ -417,7 +417,7 @@ export function AccountingMappingDialog({
           ))}
 
           {context.realmId || context.realmDisplayValue ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-realm-id`} className="text-sm font-medium text-foreground">
                 {resolvedRealmLabel}
               </Label>
@@ -432,7 +432,7 @@ export function AccountingMappingDialog({
           ) : null}
 
           {module.metadata?.enableJsonEditor ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-metadata`} className="text-sm font-medium text-foreground">
                 {t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })}
               </Label>
@@ -441,7 +441,7 @@ export function AccountingMappingDialog({
                 value={metadataInput}
                 onChange={(event) => setMetadataInput(event.target.value)}
                 placeholder={t('integrations.accounting.dialog.metadataPlaceholder', { defaultValue: 'Optional metadata as JSON' })}
-                className="max-w-none font-mono text-xs leading-5"
+                className="max-w-none font-code text-xs leading-5"
               />
             </div>
           ) : null}

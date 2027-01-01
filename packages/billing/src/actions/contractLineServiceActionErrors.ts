@@ -14,6 +14,7 @@ import { TEMPLATE_RATE_TIERS_UNSUPPORTED } from '../lib/billing/contractLineMemb
 import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
 import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
 
@@ -24,6 +25,12 @@ export function contractLineServiceActionErrorFrom(error: unknown): ContractLine
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     return permissionError(error.message, getActionErrorMessageKey(error));
+  }
+
+  // A repriced draft could not be taxed; the message says what to configure.
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
   }
 
   if (isRecurringUnitRevisionError(error)) {

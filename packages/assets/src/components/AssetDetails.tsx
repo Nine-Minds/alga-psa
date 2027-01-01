@@ -114,7 +114,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   };
 
   const renderBasicInfo = () => (
-    <div {...withDataAutomationId({ id: 'basic-info-grid' })} className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div {...withDataAutomationId({ id: 'basic-info-grid' })} className="grid grid-cols-2 md:grid-cols-4 gap-block">
       <div {...withDataAutomationId({ id: 'asset-status-info' })}>
         <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.status', { defaultValue: 'Status' })}
@@ -175,8 +175,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   const renderTypeSpecificDetails = () => {
     if (asset.workstation) {
       return (
-        <div {...withDataAutomationId({ id: 'workstation-details' })} className="space-y-6">
-          <div className="flex items-center gap-4 mb-6">
+        <div {...withDataAutomationId({ id: 'workstation-details' })} className="space-y-block">
+          <div className="flex items-center gap-toolbar mb-head">
             <Monitor className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
@@ -185,9 +185,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               <div className="text-sm text-muted-foreground">{asset.workstation.os_type} {asset.workstation.os_version}</div>
             </div>
           </div>
-          <div {...withDataAutomationId({ id: 'workstation-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card {...withDataAutomationId({ id: 'workstation-cpu-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+          <div {...withDataAutomationId({ id: 'workstation-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+            <Card {...withDataAutomationId({ id: 'workstation-cpu-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Cpu className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -197,8 +197,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'workstation-ram-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'workstation-ram-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <CircuitBoard className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -208,8 +208,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'workstation-storage-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'workstation-storage-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <HardDrive className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -220,8 +220,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </div>
             </Card>
             {asset.workstation.gpu_model && (
-              <Card {...withDataAutomationId({ id: 'workstation-gpu-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'workstation-gpu-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Monitor className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -232,8 +232,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </Card>
             )}
-            <Card {...withDataAutomationId({ id: 'workstation-login-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'workstation-login-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Clock className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -254,8 +254,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
 
     if (asset.network_device) {
       return (
-        <div {...withDataAutomationId({ id: 'network-device-details' })} className="space-y-6">
-          <div className="flex items-center gap-4 mb-6">
+        <div {...withDataAutomationId({ id: 'network-device-details' })} className="space-y-block">
+          <div className="flex items-center gap-toolbar mb-head">
             {getNetworkDeviceIcon(asset.network_device.device_type)}
             <div>
               <div className="text-xl font-medium">
@@ -266,9 +266,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </div>
             </div>
           </div>
-          <div {...withDataAutomationId({ id: 'network-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card {...withDataAutomationId({ id: 'network-device-ip-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+          <div {...withDataAutomationId({ id: 'network-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+            <Card {...withDataAutomationId({ id: 'network-device-ip-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Signal className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -278,8 +278,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'network-device-ports-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'network-device-ports-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Layers className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -289,8 +289,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'network-device-power-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'network-device-power-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -300,8 +300,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'network-device-firmware-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'network-device-firmware-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <RotateCw className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -311,8 +311,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'network-device-poe-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'network-device-poe-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -333,8 +333,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
 
     if (asset.server) {
       return (
-        <div {...withDataAutomationId({ id: 'server-details' })} className="space-y-6">
-          <div className="flex items-center gap-4 mb-6">
+        <div {...withDataAutomationId({ id: 'server-details' })} className="space-y-block">
+          <div className="flex items-center gap-toolbar mb-head">
             <Server className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
@@ -343,9 +343,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               <div className="text-sm text-muted-foreground">{asset.server.os_type} {asset.server.os_version}</div>
             </div>
           </div>
-          <div {...withDataAutomationId({ id: 'server-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card {...withDataAutomationId({ id: 'server-cpu-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+          <div {...withDataAutomationId({ id: 'server-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+            <Card {...withDataAutomationId({ id: 'server-cpu-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Cpu className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -355,8 +355,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'server-ram-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'server-ram-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <CircuitBoard className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -366,8 +366,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'server-type-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'server-type-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Cloud className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -382,8 +382,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </div>
             </Card>
             {asset.server.hypervisor && (
-              <Card {...withDataAutomationId({ id: 'server-hypervisor-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'server-hypervisor-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Database className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -395,8 +395,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </Card>
             )}
             {asset.server.primary_ip && (
-              <Card {...withDataAutomationId({ id: 'server-ip-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'server-ip-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Network className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -414,8 +414,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
 
     if (asset.mobile_device) {
       return (
-        <div {...withDataAutomationId({ id: 'mobile-device-details' })} className="space-y-6">
-          <div className="flex items-center gap-4 mb-6">
+        <div {...withDataAutomationId({ id: 'mobile-device-details' })} className="space-y-block">
+          <div className="flex items-center gap-toolbar mb-head">
             <PhoneIcon className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
@@ -424,9 +424,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               <div className="text-sm text-muted-foreground">{asset.mobile_device.model}</div>
             </div>
           </div>
-          <div {...withDataAutomationId({ id: 'mobile-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card {...withDataAutomationId({ id: 'mobile-device-os-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+          <div {...withDataAutomationId({ id: 'mobile-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+            <Card {...withDataAutomationId({ id: 'mobile-device-os-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <AppWindow className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -437,8 +437,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </div>
             </Card>
             {asset.mobile_device.imei && (
-              <Card {...withDataAutomationId({ id: 'mobile-device-imei-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'mobile-device-imei-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Fingerprint className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -450,8 +450,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </Card>
             )}
             {asset.mobile_device.phone_number && (
-              <Card {...withDataAutomationId({ id: 'mobile-device-phone-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'mobile-device-phone-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <PhoneIcon className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -463,8 +463,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </Card>
             )}
             {asset.mobile_device.carrier && (
-              <Card {...withDataAutomationId({ id: 'mobile-device-carrier-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'mobile-device-carrier-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Signal className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -475,8 +475,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </Card>
             )}
-            <Card {...withDataAutomationId({ id: 'mobile-device-supervision-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'mobile-device-supervision-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Shield className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -497,8 +497,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
 
     if (asset.printer) {
       return (
-        <div {...withDataAutomationId({ id: 'printer-details' })} className="space-y-6">
-          <div className="flex items-center gap-4 mb-6">
+        <div {...withDataAutomationId({ id: 'printer-details' })} className="space-y-block">
+          <div className="flex items-center gap-toolbar mb-head">
             <Printer className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
@@ -507,10 +507,10 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               <div className="text-sm text-muted-foreground">{asset.printer.model}</div>
             </div>
           </div>
-          <div {...withDataAutomationId({ id: 'printer-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div {...withDataAutomationId({ id: 'printer-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
             {asset.printer.ip_address && (
-              <Card {...withDataAutomationId({ id: 'printer-ip-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'printer-ip-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                   <Network className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
@@ -521,8 +521,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </Card>
             )}
-            <Card {...withDataAutomationId({ id: 'printer-network-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'printer-network-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Wifi className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -536,8 +536,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'printer-color-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'printer-color-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <Palette className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -551,8 +551,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 </div>
               </div>
             </Card>
-            <Card {...withDataAutomationId({ id: 'printer-duplex-card' })} className="p-4">
-              <div className="flex gap-3 items-center">
+            <Card {...withDataAutomationId({ id: 'printer-duplex-card' })} className="p-card">
+              <div className="flex gap-toolbar items-center">
                 <FileStack className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -567,8 +567,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
               </div>
             </Card>
             {asset.printer.monthly_duty_cycle && (
-              <Card {...withDataAutomationId({ id: 'printer-duty-cycle-card' })} className="p-4">
-                <div className="flex gap-3 items-center">
+              <Card {...withDataAutomationId({ id: 'printer-duty-cycle-card' })} className="p-card">
+                <div className="flex gap-toolbar items-center">
                 <Gauge className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
@@ -597,8 +597,8 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (isLoading || !maintenanceReport) return null;
 
     return (
-      <div {...withDataAutomationId({ id: 'maintenance-summary-grid' })} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card {...withDataAutomationId({ id: 'active-schedules-card' })} className="p-4">
+      <div {...withDataAutomationId({ id: 'maintenance-summary-grid' })} className="grid grid-cols-1 md:grid-cols-3 gap-block">
+        <Card {...withDataAutomationId({ id: 'active-schedules-card' })} className="p-card">
           <div className="flex justify-between items-center">
             <div>
               <div className="text-sm text-muted-foreground font-medium">
@@ -610,7 +610,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           </div>
         </Card>
 
-        <Card {...withDataAutomationId({ id: 'overdue-maintenance-card' })} className="p-4">
+        <Card {...withDataAutomationId({ id: 'overdue-maintenance-card' })} className="p-card">
           <div className="flex justify-between items-center">
             <div>
               <div className="text-sm text-muted-foreground font-medium">
@@ -624,7 +624,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           </div>
         </Card>
 
-        <Card {...withDataAutomationId({ id: 'upcoming-maintenance-card' })} className="p-4">
+        <Card {...withDataAutomationId({ id: 'upcoming-maintenance-card' })} className="p-card">
           <div className="flex justify-between items-center">
             <div>
               <div className="text-sm text-muted-foreground font-medium">
@@ -644,7 +644,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   const renderRelatedAssets = () => {
     if (!asset.relationships || asset.relationships.length === 0) {
       return (
-        <Card {...withDataAutomationId({ id: 'no-related-assets' })} className="p-6">
+        <Card {...withDataAutomationId({ id: 'no-related-assets' })} className="p-card">
           <p className="text-muted-foreground">
             {t('assetDetails.empty.noRelatedAssets', { defaultValue: 'No related assets found' })}
           </p>
@@ -653,11 +653,11 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     }
 
     return (
-      <Card {...withDataAutomationId({ id: 'related-assets-card' })} className="p-6">
-        <div className="text-lg font-medium mb-4">
+      <Card {...withDataAutomationId({ id: 'related-assets-card' })} className="p-card">
+        <div className="text-lg font-medium mb-block">
           {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related assets' })}
         </div>
-        <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-2">
+        <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-board-card">
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
             <div {...withDataAutomationId({ id: `related-asset-${rel.parent_asset_id}-${rel.child_asset_id}` })}
                  key={`${rel.parent_asset_id}-${rel.child_asset_id}`}
@@ -692,15 +692,15 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       id: 'details',
       label: t('assetDetails.tabs.details', { defaultValue: 'Details' }),
       content: (
-        <div {...withDataAutomationId({ id: 'details-tab-content' })} className="space-y-6">
-          <Card {...withDataAutomationId({ id: 'basic-info-card' })} className="p-6">
-            <div className="text-lg font-medium mb-4">
+        <div {...withDataAutomationId({ id: 'details-tab-content' })} className="space-y-block">
+          <Card {...withDataAutomationId({ id: 'basic-info-card' })} className="p-card">
+            <div className="text-lg font-medium mb-block">
               {t('assetDetails.sections.basicInformation', { defaultValue: 'Basic information' })}
             </div>
             {renderBasicInfo()}
           </Card>
 
-          <Card {...withDataAutomationId({ id: 'type-specific-details-card' })} className="p-6">
+          <Card {...withDataAutomationId({ id: 'type-specific-details-card' })} className="p-card">
             {renderTypeSpecificDetails()}
           </Card>
 
@@ -717,7 +717,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       id: 'documents',
       label: t('assetDetails.tabs.documents', { defaultValue: 'Documents' }),
       content: (
-        <Card {...withDataAutomationId({ id: 'documents-card' })} className="p-6">
+        <Card {...withDataAutomationId({ id: 'documents-card' })} className="p-card">
           {renderDocuments({
             id: 'documents',
             documents: [],
@@ -733,18 +733,18 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   ];
 
   return (
-    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-[rgb(var(--color-border-50))] p-6">
-      <div {...withDataAutomationId({ id: 'asset-details-header' })} className="flex justify-between items-center mb-6">
+    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-[rgb(var(--color-border-50))] p-tile">
+      <div {...withDataAutomationId({ id: 'asset-details-header' })} className="flex justify-between items-center mb-head">
         <div {...withDataAutomationId({ id: 'asset-title' })}>
           <h2 className="text-2xl font-semibold">{asset.name}</h2>
           <p className="text-sm text-muted-foreground">
             {t('assetDetails.assetTag', { defaultValue: 'Asset tag: {{tag}}', tag: asset.asset_tag })}
           </p>
         </div>
-        <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-2">
+        <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-toolbar">
           <CreateTicketFromAssetButton asset={asset} />
           <Link href={`/msp/assets/${asset.asset_id}/edit`}>
-            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center gap-2">
+            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center gap-toolbar">
               <Edit className="h-4 w-4" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </Button>
@@ -780,7 +780,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
 function renderTabSkeleton(tabId: string) {
   const rows = Array.from({ length: tabId === 'documents' ? 6 : 4 });
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {rows.map((_, index) => (
         <div key={`${tabId}-skeleton-${index}`} className="h-16 animate-pulse rounded-lg skeleton-fill" />
       ))}

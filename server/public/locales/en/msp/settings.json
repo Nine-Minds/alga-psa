@@ -2956,6 +2956,7 @@
         "settings": "display settings and defaults",
         "conditions": "conditions",
         "opportunity": "linked opportunity",
+        "invoice_numbering": "who assigned the invoice number (a number still waiting for Xero arrives as a normal invoice number, with the provisional number it had)",
         "additional_fields": "additional fields",
         "billing_layout": "chosen layout",
         "contract_template": "source contract template",
@@ -6027,13 +6028,19 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { KeyCap } from '../components/Code';
 import { useTranslation } from '../lib/i18n/client';
 import { SHORTCUT_ACTION_CATALOG, getDefaultBindingsForPlatform } from './catalog';
 import type { ShortcutActionCatalogEntry } from './catalog';
@@ -325,12 +326,9 @@ export function ShortcutHintHud(): React.JSX.Element | null {
           ) : (
             <span className="flex items-center gap-0.5">
               {orderedHeldModifiers.map((m) => (
-                <kbd
-                  key={m}
-                  className="rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 font-mono text-[10px]"
-                >
+                <KeyCap key={m} className="text-[10px]">
                   {modLabels[m]}
-                </kbd>
+                </KeyCap>
               ))}
               <span className="ml-1">+</span>
             </span>
@@ -350,9 +348,9 @@ export function ShortcutHintHud(): React.JSX.Element | null {
                     className="flex items-center justify-between gap-3 text-xs text-[rgb(var(--color-text-800))]"
                   >
                     <span className="truncate">{t(entry.labelKey)}</span>
-                    <kbd className="rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 font-mono text-[10px] uppercase">
+                    <KeyCap className="text-[10px] uppercase">
                       {entry.display}
-                    </kbd>
+                    </KeyCap>
                   </li>
                 ))}
               </ul>

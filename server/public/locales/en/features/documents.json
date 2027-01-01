@@ -331,7 +331,8 @@
     "print": "Print",
     "edit": "Edit",
     "upload": "Upload",
-    "closePreview": "Close preview"
+    "closePreview": "Close preview",
+    "close": "Close"
   },
   "card": {
     "noDate": "No date",
@@ -350,6 +351,7 @@
     "connection": {
       "connected": "Connected",
       "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
       "disconnected": "Disconnected",
       "restoreFailed": "Unable to restore collaborative editing. Check your connection and document access, then reload the editor."
     },
@@ -378,6 +380,11 @@
       "notAnImage": "Only image files can be inserted into the editor",
       "noSession": "Sign in again to upload images"
     }
+  },
+  "viewer": {
+    "empty": "This document is empty.",
+    "degraded": "Some parts of this document cannot be displayed. The text that could be read is shown.",
+    "unreadable": "This document cannot be displayed. Any text that could be read is shown below."
   },
   "form": {
     "errorsHeading": "Please fix the following errors:",
