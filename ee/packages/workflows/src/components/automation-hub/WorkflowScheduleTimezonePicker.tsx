@@ -70,7 +70,7 @@ export default function WorkflowScheduleTimezonePicker({
   ], [commonTimezones, t]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <CustomSelect
         id={id}
         label={label}
@@ -87,7 +87,7 @@ export default function WorkflowScheduleTimezonePicker({
       />
 
       {mode === 'browse' && (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <div className="text-xs text-[rgb(var(--color-text-500))]">
             {t('schedules.timezone.browseHelp', {
               defaultValue: 'Choose from the full supported IANA timezone list.',

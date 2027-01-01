@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { getTeamsAvailability, type TeamsAvailability } from '../../../lib/teams/teamsAvailability';
 import { buildTeamsReauthPath } from '../../../lib/teams/buildTeamsReauthUrl';
 import { buildTeamsFullPsaUrl } from '../../../lib/teams/buildTeamsFullPsaUrl';
+import { getTeamsBrandNameForTenant } from '../../../lib/teams/resolveTeamsBrandName';
 import { resolveTeamsTabAccessState } from '../../../lib/teams/resolveTeamsTabAccessState';
 import { resolveTeamsTabAuthState } from '../../../lib/teams/resolveTeamsTabAuthState';
 import {
@@ -107,7 +108,7 @@ function describeDestinationLocalized(
 async function renderAvailabilityCard(availability: Extract<TeamsAvailability, { enabled: false }>) {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
-    <Card className="m-6 p-6 text-sm text-gray-700">
+    <Card className="m-page-edge p-card text-sm text-gray-700">
       <div className="space-y-2">
         <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsTabUnavailable')}</h1>
         <p>{availability.message}</p>
@@ -142,7 +143,7 @@ async function renderTeamsTabShell(options: {
       data-teams-tab-requested-destination={requestedDestination.type}
       data-teams-tab-fallback={isFallback ? options.destination.type : undefined}
     >
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-2">
+      <header className="flex shrink-0 items-center justify-between gap-block border-b border-gray-200 bg-white px-tile-x py-2">
         <div className="min-w-0">
           <h1 className="truncate text-sm font-semibold text-gray-900">{destinationCopy.title}</h1>
           <p className="truncate text-xs text-gray-500">
@@ -163,7 +164,7 @@ async function renderTeamsTabShell(options: {
       </header>
 
       {options.fallbackMessage ? (
-        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-tile-x py-2 text-xs text-amber-900">
           <span className="font-medium">{t('pages.teamsTab.fallback.label')} </span>
           <span>{options.fallbackMessage}</span>
           <span>
@@ -180,12 +181,15 @@ async function renderTeamsTabShell(options: {
           className="w-full flex-1 border-0 bg-white"
           data-teams-embedded-psa={embeddedPsaUrl}
           src={embeddedPsaUrl}
-          title={t('pages.teamsTab.iframeTitle', { destination: requestedDestinationCopy.title })}
+          title={t('pages.teamsTab.iframeTitle', {
+            destination: requestedDestinationCopy.title,
+            appName: await getTeamsBrandNameForTenant(options.state.tenantId),
+          })}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <Card className="max-w-lg p-6 text-sm text-gray-700">
-            <div className="space-y-2">
+        <div className="flex flex-1 items-center justify-center p-empty">
+          <Card className="max-w-lg p-empty text-sm text-gray-700">
+            <div className="space-y-text">
               <p>{destinationCopy.summary}</p>
               {options.entrySource === 'bot' ? (
                 <p className="text-gray-500">{t('pages.teamsTab.entrySource.bot')}</p>
@@ -239,6 +243,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
       <TeamsTabSignInGate
         fallbackSignInUrl={fallbackSignInUrl}
         popupSignInUrl={popupSignInUrl}
+        brandName={state.brandName}
       />
     );
   }
@@ -254,7 +259,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
   if (state.status !== 'ready') {
     const { t } = await getServerTranslation(undefined, 'common');
     return (
-      <Card className="m-6 p-6 text-sm text-gray-700">
+      <Card className="m-page-edge p-card text-sm text-gray-700">
         <div className="space-y-2">
           <h1 className="text-lg font-semibold text-gray-900">
             {state.status === 'not_configured'

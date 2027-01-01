@@ -27,7 +27,7 @@ const GATES: Array<[string, string]> = [
   ['time entry', 'hideTimeEntry || !capabilities.timeEntry'],
   ['materials', 'hideMaterials || !capabilities.materials'],
   ['survey', 'capabilities.survey ? surveySummaryCard : undefined'],
-  ['assets', 'capabilities.assets ? associatedAssets : null'],
+  ['assets', 'capabilities.assets ? (renderAssociatedAssets ? liveAssociatedAssets : associatedAssets) : null'],
   ['create project task', 'capabilities.createProjectTask ? renderCreateProjectTask : undefined'],
   ['quick invoice', 'capabilities.quickInvoice && !effectiveHideBilling'],
   ['navigation', 'capabilities.navigation && ticket.ticket_id'],

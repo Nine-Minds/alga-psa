@@ -56,7 +56,7 @@ to the person you chose and fires the tenant's configured "Ticket Created"
 client-facing email, notifying the right person at the client the moment an alert
 becomes a ticket. If no default is set, AlgaPSA falls back to the client's primary
 contact. If no valid contact can be resolved in either case, the ticket is still
-created — just without a contact or client notification. Use **Add new contact** in
+created — just without a contact or client notification. Use **New contact** in
 the picker to create a contact inline without leaving the mapping screen.
 
 ## Sync devices into assets

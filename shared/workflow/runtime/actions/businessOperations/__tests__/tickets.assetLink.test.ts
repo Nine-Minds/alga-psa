@@ -18,6 +18,7 @@ const ACTOR = '22222222-2222-4222-8222-222222222222';
 const TICKET = '33333333-3333-4333-8333-333333333333';
 const ASSET = '44444444-4444-4444-8444-444444444444';
 const PROJECT = '55555555-5555-4555-8555-555555555555';
+const CLIENT = '66666666-6666-4666-8666-666666666666';
 const NOW = '2026-12-08T12:00:00.000Z';
 
 const state = vi.hoisted(() => ({
@@ -34,21 +35,29 @@ vi.mock('../../../registries/actionRegistry', () => ({
 
 const db = recordingKnex(state.captured, ({ sql }) => {
   if (/insert into/i.test(sql)) return { rows: [], command: 'INSERT' };
+  if (/from "users"/i.test(sql)) return { rows: [{ user_type: 'internal' }], command: 'SELECT' };
   if (/from "tickets"/i.test(sql)) {
     return state.missing.has('tickets')
       ? { rows: [], command: 'SELECT' }
-      : { rows: [{ ticket_id: TICKET, ticket_number: 'T-1', client_id: null }], command: 'SELECT' };
+      : { rows: [{ ticket_id: TICKET, ticket_number: 'T-1', client_id: CLIENT }], command: 'SELECT' };
   }
   if (/from "assets"/i.test(sql)) {
     return state.missing.has('assets')
       ? { rows: [], command: 'SELECT' }
-      : { rows: [{ asset_id: ASSET, name: 'Wd-40', asset_tag: 'NW-0001' }], command: 'SELECT' };
+      : { rows: [{ asset_id: ASSET, name: 'Wd-40', asset_tag: 'NW-0001', client_id: CLIENT }], command: 'SELECT' };
   }
   if (/from "projects"/i.test(sql)) {
     return { rows: [{ project_id: PROJECT, project_name: 'Rollout' }], command: 'SELECT' };
   }
   return { rows: [], command: 'SELECT' };
 });
+
+// The record-level read decision and the same-client rule are exercised against Postgres in
+// server/src/test/integration/ticketAssetLinkPaths.db.test.ts; here the actor may read every asset.
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  createAssetReadContext: async () => ({}),
+  authorizeAssetsForAction: async (_trx: unknown, _tenant: string, _ctx: unknown, assets: unknown[]) => assets.map(() => ({ allowed: true })),
+}));
 
 vi.mock('../shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shared')>();

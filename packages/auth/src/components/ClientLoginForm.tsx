@@ -167,10 +167,10 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     <form 
       onSubmit={onSubmit}
       method="POST"
-      className="space-y-4" 
+      className="space-y-field" 
       {...withDataAutomationId({ id: 'client-login-form' })}
     >
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="client-email-field">{t('auth.email', 'Email')}</Label>
         {tenantSlug ? (
           <input type="hidden" id="client-tenant-slug" name="tenant" value={tenantSlug} />
@@ -189,7 +189,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         />
       </div>
 
-      <div className="space-y-2 relative">
+      <div className="space-y-label relative">
         <Label htmlFor="client-password-field">{t('auth.password', 'Password')}</Label>
         <div className="relative">
           <Input

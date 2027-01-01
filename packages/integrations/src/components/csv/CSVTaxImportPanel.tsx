@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { StringDateRangePicker } from '@alga-psa/ui/components/DateRangePicker';
@@ -92,7 +93,8 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
-      const csvContent = await file.text();
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+      const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {
         method: 'POST',
@@ -138,7 +140,8 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
-      const csvContent = await file.text();
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+      const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {
         method: 'POST',
@@ -207,7 +210,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           <Upload className="h-5 w-5" />
           {t('integrations.csv.taxImport.qbo.title', { defaultValue: 'Import tax from QuickBooks CSV' })}
         </CardTitle>
@@ -215,15 +218,15 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
           {t('integrations.csv.taxImport.qbo.description', { defaultValue: 'Import tax amounts from a QuickBooks tax report CSV file.' })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-field">
         {/* Help Section */}
         <div className="border rounded-lg">
           <button
             type="button"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-4 text-left hover:bg-muted/50"
+            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
               <span className="font-medium">{t('integrations.csv.taxImport.qbo.help.title', { defaultValue: 'How to export tax data from QuickBooks' })}</span>
             </div>
@@ -234,8 +237,8 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
             )}
           </button>
           {showHelp && (
-            <div className="px-4 pb-4 space-y-3 text-sm text-muted-foreground">
-              <ol className="list-decimal list-inside space-y-2">
+            <div className="px-tile-x pb-tile-y space-y-field text-sm text-muted-foreground">
+              <ol className="list-decimal list-inside space-y-fact">
                 <li>{t('integrations.csv.taxImport.qbo.help.steps.s1', { defaultValue: 'In QuickBooks, go to Reports > All Reports' })}</li>
                 <li>{t('integrations.csv.taxImport.qbo.help.steps.s2', { defaultValue: 'Select Sales Tax Liability or Transaction Detail by Account' })}</li>
                 <li>{t('integrations.csv.taxImport.qbo.help.steps.s3', { defaultValue: 'Set the date range to match your exported invoices' })}</li>
@@ -264,19 +267,19 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
             value={dateRange}
             onChange={setDateRange}
           />
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-help">
             {t('integrations.csv.taxImport.fields.dateRangeHelp', { defaultValue: 'Only invoices within this date range will be processed.' })}
           </p>
         </div>
 
         {/* File Upload */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV file' })}</Label>
           <div
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+            className={`border-2 border-dashed rounded-lg p-empty text-center cursor-pointer transition-colors ${
               file ? 'border-green-400 bg-green-50 dark:bg-green-950/30 dark:border-green-600' : 'border-border hover:border-muted-foreground hover:bg-muted/50'
             }`}
           >
@@ -288,7 +291,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
               className="hidden"
             />
             {file ? (
-              <div className="flex items-center justify-center gap-2 text-green-700">
+              <div className="flex items-center justify-center gap-toolbar text-green-700">
                 <FileText className="h-6 w-6" />
                 <span className="font-medium">{file.name}</span>
                 <span className="text-sm text-muted-foreground">
@@ -297,7 +300,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
               </div>
             ) : (
               <div className="text-muted-foreground">
-                <Upload className="h-8 w-8 mx-auto mb-2" />
+                <Upload className="h-8 w-8 mx-auto mb-head" />
                 <p>{t('integrations.csv.taxImport.fields.dropZone', { defaultValue: 'Drag and drop a CSV file here, or click to browse' })}</p>
               </div>
             )}
@@ -328,7 +331,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
         )}
 
         {/* Action Buttons */}
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="csv-validate-button"
             variant="outline"
@@ -337,7 +340,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -351,12 +354,12 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-2" />
+                <Upload className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

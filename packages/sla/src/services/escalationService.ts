@@ -323,6 +323,8 @@ async function getEscalationManagerInternal(
   const config = await configQuery
     .where('em.board_id', boardId)
     .where('em.escalation_level', level)
+    // A client user saved as manager must not receive ticket details.
+    .where('u.user_type', 'internal')
     .select(
       'em.*',
       'u.first_name as manager_first_name',

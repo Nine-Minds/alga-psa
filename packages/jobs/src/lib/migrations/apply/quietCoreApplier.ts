@@ -3,12 +3,21 @@ import { builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { workspaceFields, type AmpCoreDetailEntity, type AmpEntityType } from '@alga-psa/migration-spec';
 import { carriedSourceNumber, carriedTicketDates, carriedTimestamp, recordSourceTicketNumber, restoredTicketNumber } from './carriedHistory';
 import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
 import { settleCoreClash } from './seededRowMatching';
+import { nativeJsonDocument } from '../workspaceJsonReferences';
+import { CORE_DETAIL_MAPPING } from './workspaceMapping';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
+
+/** Whether a restored ticket's service level clock still has something to measure. Such a clock arrives paused. */
+export const clockUnfinished = (ticket: Record<string, unknown>): boolean => ticket.sla_policy_id != null && ticket.sla_resolution_at == null;
+
+/** The one spelling a client's asset prefix is unique in; the database computes the same. */
+const normalizedPrefix = (prefix: unknown): string | null =>
+  String(prefix ?? '').replace(/^ +| +$/g, '').replace(/[a-z]/g, letter => letter.toUpperCase()) || null;
 
 /** Workspace import writes business state without publishing native creation events. Ordinary
  * configured imports retain their existing model-based appliers and notifications. */
@@ -114,6 +123,22 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     if (!actor) throw new Error('Historical author has not been applied');
     Object.assign(values, { user_id: null, contact_id: null, author_type: 'internal', actor_reference_id: actorId,
       actor_display_name: row.author_name ?? actor.display_name, actor_organization_name: row.author_organization ?? actor.organization_name });
+  }
+  if (transfer) {
+    const { table: detailed, columns } = CORE_DETAIL_MAPPING[entity as AmpCoreDetailEntity];
+    const fields = workspaceFields(entity), info = await context.columns(trx, detailed);
+    for (const [column, native] of Object.entries(columns)) {
+      const field = fields[column];
+      // An older package has no such field, and what names a later record is written with the deferred references.
+      if (field.deferred || !(column in row) || (row[column] == null && !info[native].nullable)) continue;
+      values[native] = field.kind === 'reference' ? await ref(column, field.target as AmpEntityType) : field.kind === 'flag' && row[column] != null ? row[column] === 1 : row[column];
+    }
+    if (values.asset_prefix) values.asset_prefix_normalized = normalizedPrefix(values.asset_prefix);
+    if (entity === 'tickets') {
+      const named = await nativeJsonDocument(trx, context, 'properties', JSON.stringify(customFieldValues)) as Record<string, unknown>;
+      values.attributes = { ...named, ...values.attributes as object };
+      if (clockUnfinished(values)) values.sla_paused_at ??= new Date();
+    }
   }
   if (context.admittedBy) warnings.push(...await settleCoreClash(trx, context, entity, values));
   values[key] = id;

@@ -312,6 +312,33 @@ export function buildInvoiceLocationGroups(items: WasmInvoiceLineItem[]): WasmIn
   return order.map((key) => grouped.get(key)!);
 }
 
+/**
+ * Attach each item's resolved `location` and derive `groupsByLocation` /
+ * `hasMultipleLocations`. The one definition of those fields, shared by issued
+ * invoices and the contract simulator. Mutates and returns the view model.
+ */
+export function applyInvoiceLocations(
+  viewModel: WasmInvoiceViewModel,
+  locationsById: ReadonlyMap<string, WasmInvoiceLineItemLocation>,
+): WasmInvoiceViewModel {
+  const items = viewModel.items ?? [];
+  const resolvedIds = new Set<string>();
+
+  for (const item of items) {
+    if (item.location_id && locationsById.has(item.location_id)) {
+      item.location = locationsById.get(item.location_id) ?? null;
+      resolvedIds.add(item.location_id);
+    } else if (!item.location) {
+      item.location = null;
+    }
+  }
+
+  viewModel.groupsByLocation = buildInvoiceLocationGroups(items);
+  viewModel.hasMultipleLocations = resolvedIds.size >= 2;
+
+  return viewModel;
+}
+
 /** Round minutes to display hours (6dp, like invoice_charges.quantity; minutes stay authoritative). */
 const minutesToHours = (minutes: number): number => Math.round((minutes / 60) * 1e6) / 1e6;
 

@@ -27,7 +27,7 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
 
   it('renders a skeleton placeholder while permissions are loading', () => {
     expect(sidebarSource).toContain('permissionsLoaded');
-    expect(sidebarSource).toContain('Skeleton');
+    expect(sidebarSource).toContain('<SideMenuSkeleton open={sidebarOpen}');
   });
 
   it('still exposes the request-services link', () => {

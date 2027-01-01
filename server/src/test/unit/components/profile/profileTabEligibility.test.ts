@@ -58,6 +58,12 @@ describe('profile tab eligibility', () => {
     expect(resolveEligibleProfileTab('Single Sign-On', ce)).toBe('single-sign-on');
   });
 
+  it.each([['an ordinary user', ordinary], ['a seat technician', seat]])(
+    'has no separate MCP connections tab for %s', (_who, input) => {
+      expect(getEligibleProfileTabIds(input)).not.toContain('mcp-connections');
+      expect(resolveEligibleProfileTab('mcp-connections', input)).toBe('profile');
+    });
+
   it('shows Equipment for an ordinary MSP user, hides it in AlgaDesk, and omits it for a co-managed seat', () => {
     expect(getEligibleProfileTabIds(ordinary)).toContain('equipment');
     expect(resolveEligibleProfileTab('equipment', ordinary)).toBe('equipment');

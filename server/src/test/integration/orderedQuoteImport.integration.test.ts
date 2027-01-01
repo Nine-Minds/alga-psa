@@ -11,6 +11,7 @@ const published = vi.hoisted(() => ({ events: [] as Array<{ eventType: string; p
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async (event: any) => { published.events.push(event); }),
   publishWorkflowEvent: vi.fn(async (event: any) => { published.events.push(event); }),
+  publishBuiltWorkflowPayload: vi.fn(async (event: any) => { published.events.push(event); }),
 }));
 const emailSend = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/email', async (importOriginal) => ({
@@ -54,6 +55,7 @@ let typeId: string;
 let locationId: string;
 let ticketStatusId: string;
 let projectStatusId: string;
+let boardId: string;
 
 const t = (table: string) => tenantDb(db, tenant).table(table);
 const short = () => randomUUID().slice(0, 8);
@@ -68,6 +70,9 @@ function authorizer(denied: string[] = []): OrderedQuoteImportAuthorizer & { ask
     },
     canUpdateTicket: async () => !denied.includes('ticket-record'),
     canUpdateProject: async () => !denied.includes('project-record'),
+    authorizeQuote: async (_conn, action) => ({
+      allowed: !denied.includes(`quote:${action}`), subject: { tenant, userId, userType: 'internal', roleIds: [] },
+    }),
     canReadQuote: async () => !denied.includes('quote-record'),
   };
 }
@@ -158,6 +163,7 @@ beforeAll(async () => {
   ({ tenant, user_id: userId } = await db('users').where({ user_type: 'internal' }).first('tenant', 'user_id'));
   typeId = (await t('service_types').first('id')).id;
   ticketStatusId = (await t('statuses').where({ status_type: 'ticket', is_closed: false }).first('status_id')).status_id;
+  ({ board_id: boardId } = await t('statuses').where({ status_type: 'ticket', is_default: true }).whereNotNull('board_id').first('board_id'));
   projectStatusId = (await t('statuses').where({ status_type: 'project' }).first('status_id')).status_id;
   await t('stock_locations').update({ is_default: false });
   [{ location_id: locationId }] = await t('stock_locations').insert({ tenant, name: `Import ${short()}`, is_default: true }).returning('location_id');
@@ -207,7 +213,7 @@ describe('the accepted quote', () => {
     const quote = await Quote.create(db, tenant, {
       client_id: clientId, title: 'Draft', currency_code: 'USD', is_template: false, subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
     } as any);
-    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition from draft to accepted');
+    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition');
     await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' }, { system: true })).rejects.toThrow('Invalid quote status transition');
   });
 
@@ -305,6 +311,107 @@ describe('what each target creates', () => {
     const { invoice } = await convertQuoteToDraftInvoice(db, tenant, quoteId, userId);
     expect(Number(invoice.subtotal)).toBe(50000);
     expect(invoice.invoice_charges).toHaveLength(1);
+  });
+
+  it('opens one ticket for the order and keeps it on a repeat', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const input = order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 2, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId, title: 'SB-1001: order' } },
+    });
+    const auth = authorizer();
+    const result = await run(input, auth);
+    expect(auth.asked).toContain('ticket:create');
+    expect(auth.asked).not.toContain('ticket:update');
+    expect(await t('tickets').where({ client_id: clientId })).toMatchObject([{
+      ticket_id: result.ticket!.ticket_id, ticket_number: result.ticket!.ticket_number, title: 'SB-1001: order', board_id: boardId, entered_by: userId,
+    }]);
+    expect(result).toMatchObject({
+      complete: true, steps: { products: { status: 'done' } }, not_converted: [],
+      materials: [{ parent_type: 'ticket', parent_id: result.ticket!.ticket_id, quantity: 2, rate: 100 }],
+    });
+    await vi.waitFor(() => expect(published.events.find((event) => event.eventType === 'TICKET_CREATED')?.payload)
+      .toMatchObject({ suppressContactNotifications: true }));
+
+    expect(await run(input)).toMatchObject({ outcome: 'already_imported', options_differ: false, ticket: result.ticket, materials: result.materials });
+    expect(await t('tickets').where({ client_id: clientId })).toHaveLength(1);
+  });
+
+  it('shares the order ticket with the client’s default contact group', async () => {
+    const clientId = await addClient();
+    const groupId = randomUUID();
+    await t('client_portal_visibility_groups').insert({ tenant, group_id: groupId, client_id: clientId, name: 'Approvers', is_client_default: true });
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 1, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId } },
+    }));
+    expect(await t('tickets').where({ ticket_id: result.ticket!.ticket_id }).first('contact_group_id')).toEqual({ contact_group_id: groupId });
+  });
+
+  it('opens no ticket for an order without products, and refuses an unknown board', async () => {
+    const clientId = await addClient();
+    const options = { one_time_products: 'ticket_materials' as const, new_ticket: { board_id: boardId } };
+    const lines = [{ custom: true as const, description: 'Labour', quantity: 1, unit_price: 5000 }];
+    expect(await run(order(clientId, { lines, options }))).toMatchObject({ ticket: null, steps: { products: { status: 'nothing_to_do' } } });
+    expect(await t('tickets').where({ client_id: clientId })).toEqual([]);
+    await expect(run(order(clientId, { lines, options: { ...options, new_ticket: { board_id: randomUUID() } } })))
+      .rejects.toMatchObject({ code: 'not_found', path: ['options', 'new_ticket', 'board_id'] });
+  });
+
+  it('keeps a free-text line on the quote and spreads a discount on the whole order', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [
+        { service_id: item.serviceId, description: 'Laptop', quantity: 1, unit_price: 60000 },
+        { custom: true, description: 'Setup', quantity: 2, unit_price: 20000 },
+      ],
+      discount: { type: 'percentage', percentage: 10, description: 'Partner' },
+      options: { one_time_products: 'sales_order' },
+    }));
+    expect(result.quote).toMatchObject({ subtotal: 100000, discount_total: 10000 });
+    expect(result.not_converted).toMatchObject([{ line: 1, code: 'one_time_service', description: 'Setup' }]);
+    expect(await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }))
+      .toMatchObject([{ description: 'Partner', applies_to_item_id: null }]);
+    expect((await t('sales_order_lines').where({ so_id: result.sales_order!.so_id })).map((line) => Number(line.unit_price))).toEqual([54000]);
+
+    const fixed = await run(order(clientId, {
+      lines: [{ custom: true, description: 'Labour', quantity: 1, unit_price: 5000 }], discount: { type: 'fixed', amount: 1200 },
+    }));
+    expect(fixed.quote).toMatchObject({ subtotal: 5000, discount_total: 1200 });
+  });
+
+  it('takes a fractional percentage off to the cent, on a line and on the whole order', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const support = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });
+    const result = await run(order(clientId, {
+      lines: [
+        { service_id: item.serviceId, description: 'Laptop', quantity: 1, unit_price: 10010, discount: { type: 'percentage', percentage: 7.5 } },
+        { service_id: support.serviceId, description: 'Support', quantity: 1, unit_price: 5000, is_recurring: true, billing_frequency: 'monthly' },
+      ],
+      discount: { type: 'percentage', percentage: 12.5, description: 'Partner' },
+      options: { one_time_products: 'sales_order', recurring_lines: 'draft_contract' },
+    }));
+    // 7.5% of 100.10 is 7.51; 12.5% of 150.10 is 18.76, as for a whole percentage.
+    expect(result).toMatchObject({ complete: true, quote: { subtotal: 15010, discount_total: 751 + 1876 } });
+    expect((await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }).orderBy('display_order'))
+      .map((row) => [row.discount_type, Number(row.unit_price), row.discount_percentage])).toEqual([['fixed', 751, null], ['fixed', 1876, null]]);
+  });
+
+  it('writes its own texts in the language of the client', async () => {
+    const clientId = await addClient({ properties: JSON.stringify({ defaultLocale: 'fr' }) });
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 1, unit_price: 1000 }],
+      discount: { type: 'percentage', percentage: 10 },
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId } },
+    }));
+    expect(await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }).first('description')).toEqual({ description: 'Rabais' });
+    const ticket = await t('tickets').where({ client_id: clientId }).first();
+    expect(JSON.stringify(ticket)).toContain(`La commande SB-1001 a été importée en tant que devis ${result.quote.quote_number}.`);
   });
 
   it('frees a line for conversion again when its material is removed', async () => {
@@ -596,13 +703,26 @@ describe('the opportunity', () => {
     expect(published.events.map((event) => event.eventType)).toContain('OPPORTUNITY_STATUS_CHANGED');
   });
 
+  it.each([true, false])('that was won before its order arrived gets the contract (win_opportunity: %s)', async (win) => {
+    const { input, opportunityId } = await dealOrder();
+    await t('opportunities').where({ opportunity_id: opportunityId }).update({ status: 'won', stage: 'won' });
+    const result = await run({ ...input, options: { ...input.options, win_opportunity: win } });
+    expect(result.steps.opportunity).toMatchObject(win ? { status: 'done', code: 'already_won' } : { status: 'not_requested' });
+    expect(result.contract).not.toBeNull();
+    const won = () => t('opportunities').where({ opportunity_id: opportunityId }).first();
+    expect(await won()).toMatchObject({ status: 'won', stage: 'won', values_locked_by_quote: true, converted_contract_id: result.contract?.contract_id });
+    // A second order of the same deal does not replace it.
+    await run({ ...input, source: { system: 'salesbuildr', external_quote_id: randomUUID() } });
+    expect((await won()).converted_contract_id).toBe(result.contract?.contract_id);
+  });
+
   it('stays open, with the reason, when a close gate refuses; the import still succeeds', async () => {
-    registerOpportunityCloseGate({ id: 'test.gate', canClose: async () => ({ ok: false, reason: 'Resolve 1 open commitment first' }) });
+    registerOpportunityCloseGate({ id: 'test.gate', canClose: async () => ({ ok: false, reason: 'Resolve 1 open commitment first', refusal: { code: 'open_commitments', count: 1 } }) });
     try {
       const { input, opportunityId } = await dealOrder();
       const result = await run(input);
       expect(result.complete).toBe(true);
-      expect(result.steps.opportunity).toEqual({ status: 'not_done', code: 'close_gate_refused', reason: 'Resolve 1 open commitment first' });
+      expect(result.steps.opportunity).toEqual({ status: 'not_done', code: 'close_gate_refused', reason: 'Resolve 1 open commitment first', refusal: { code: 'open_commitments', count: 1 } });
       expect(result.sales_order?.so_id).toBeTruthy();
       expect(result.opportunity?.status).toBe('open');
       expect((await t('opportunities').where({ opportunity_id: opportunityId }).first()).values_locked_by_quote).toBe(true);
@@ -754,5 +874,28 @@ describe('permissions', () => {
     const clientId = await addClient();
     await expect(withTransaction(db, (trx) => importOrderedQuote({ tenant, actingUserId: userId, authorizer: authorizer(), knex: trx as unknown as Knex }, order(clientId))))
       .rejects.toThrow('cannot run inside a transaction');
+  });
+
+  it('applies quote scopes to accepting and converting an imported order', async () => {
+    const clientId = await addClient();
+    const { serviceId } = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });
+    const input = order(clientId, {
+      lines: [{ service_id: serviceId, description: 'Support', quantity: 1, unit_price: 100, is_recurring: true, billing_frequency: 'monthly' }],
+      options: { recurring_lines: 'draft_contract' },
+    });
+    const before = await counts();
+    await expect(run(input, authorizer(['billing:read']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('billing:read'),
+    });
+    await expect(run(input, authorizer(['quote:update']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('accept'),
+    });
+    expect(await counts()).toEqual(before);
+    await expect(run(input, authorizer(['quote:convert']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('continue'),
+    });
+    await expect(run(input)).resolves.toMatchObject({
+      outcome: 'already_imported', contract: { contract_id: expect.any(String) },
+    });
   });
 });

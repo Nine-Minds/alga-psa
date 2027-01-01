@@ -522,7 +522,7 @@ const EntityImageUpload = ({
 
   return (
     <div className={`flex flex-col ${className || ''}`}>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-start gap-x-block gap-y-2">
         {/* Avatar with Edit Button, and the stored file's name under it */}
         <div className="flex flex-col items-start">
           <div className="relative">

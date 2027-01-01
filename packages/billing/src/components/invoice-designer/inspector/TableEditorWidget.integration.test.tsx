@@ -209,7 +209,7 @@ describe('TableEditorWidget (schema widget integration)', () => {
     expect(within(initialTableRoot).getByText('Description')).toBeTruthy();
 
     // Add a column in the Inspector widget.
-    const addColumnButton = screen.getByText('+ Column');
+    const addColumnButton = screen.getByText('Add column');
     fireEvent.click(addColumnButton);
 
     // Widget writes to metadata.columns, which should now drive the canvas header.

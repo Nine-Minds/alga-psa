@@ -11,12 +11,28 @@ import {
   commentAudienceSql,
   isCommentAudience,
   admitCommentAudienceReader,
+  mainStreamCommentCondition,
+  mainStreamCommentSql,
+  mainStreamThreadSql,
 } from '@alga-psa/shared/lib/commentAudience';
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
 import { EXTERNAL_AUDIENCES, clientResolvers, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
+import {
+  createServiceRequestReadScope,
+  projectReadableServiceRequestRows,
+  type ServiceRequestReadScope,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import {
+  currentServiceRequestIndexRow,
+  prepareServiceRequestSearchAccess,
+  selectServiceRequestSearchContent,
+  SERVICE_REQUEST_SEARCH_TYPE,
+  serviceRequestSearchSource,
+  type ServiceRequestSearchAccess,
+} from './serviceRequestSearchAccess';
 
 import { resolveClientScopes, CLIENT_SCOPE_SOURCES, type ClientScopedObjectType } from './clientScope';
 import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
@@ -62,6 +78,7 @@ export const SEARCH_TYPE_RESOURCE: Readonly<Record<string, string>> = {
   document: 'document',
   interaction: 'interaction',
   time_entry: 'time_entry',
+  service_request_submission: 'service_request_submission',
 };
 
 /** The clients `access` allows for rows of `objectType`; null when that type is not client-restricted. */
@@ -77,6 +94,7 @@ export interface SearchAclPrincipal {
   /** Source predicates and remaining verifier types resolved once for this request. */
   sourceVisibility?: SqlFragment;
   fallbackTypes?: SearchObjectType[];
+  serviceRequestSearch?: ServiceRequestSearchAccess;
   userId: string;
   tenant?: string;
   permissions: string[];
@@ -165,6 +183,7 @@ export const STRICT_CLIENT_SCOPE_OBJECT_TYPES: readonly string[] = [
   'interaction',
   'document',
   'time_entry',
+  'service_request_submission',
 ];
 
 /** Object types whose rows belong to a ticket, and so to the ticket's board. */
@@ -246,7 +265,16 @@ function kbClientScopeIndexSql(user: SearchAclPrincipal): SqlFragment {
   };
 }
 
-export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
+export function aclPredicateSql(user: SearchAclPrincipal, serviceRequestIndexProjected = false): SqlFragment {
+  const indexAcl = indexAclPredicateSql(user);
+  const submissionAccess = serviceRequestIndexProjected && user.serviceRequestSearch ? 'TRUE' : 'FALSE';
+  return {
+    sql: `(${indexAcl.sql} AND (s.object_type <> 'service_request_submission' OR (${submissionAccess})))`,
+    bindings: indexAcl.bindings,
+  };
+}
+
+function indexAclPredicateSql(user: SearchAclPrincipal): SqlFragment {
   const clientAccess = user.clientAccess ?? { mode: 'all' };
   const clientScope = clientScopeSql(clientAccess);
   const commentAudience = commentAudienceIndexSql(user);
@@ -274,6 +302,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
                       WHERE board_c.tenant = s.tenant
                         AND board_c.ticket_id = board_t.ticket_id
                         AND board_c.comment_id::text = s.object_id
+                        AND ${mainStreamCommentCondition('board_c')}
                    )
                  )
                )
@@ -372,7 +401,8 @@ export function registerSearchVisibilityVerifier(
 
 /**
  * The live comment check for an index row aliased `s`: the comment exists, is not deleted, is
- * published, is on a ticket in `readableTickets`, and has an audience this reader may see.
+ * published, is in the main conversation, is on a ticket in `readableTickets`, and has an audience
+ * this reader may see.
  * `matchIndexedParent` also requires the live ticket to be the row's indexed parent, for readers
  * that group comment text by `s.parent_id`. The caller has already checked `user.tenant`.
  */
@@ -388,6 +418,7 @@ function ticketCommentAdmissionSql(
   scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
   comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
     .whereNull('c.deleted_at').where('c.publish_state', 'published')
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
     .whereIn('c.ticket_id', readableTickets.clone());
   if (matchIndexedParent) comments.whereRaw('c.ticket_id::text = s.parent_id');
   const reader = restrictedAudienceReader(user);
@@ -461,6 +492,12 @@ export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincip
     } catch {
       // A failed policy resolution cannot admit ticket metadata or influence counts.
       fragments.push({ sql: "s.object_type NOT IN ('ticket', 'ticket_comment')", bindings: [] });
+    }
+  }
+  if (allowedTypes.includes(SERVICE_REQUEST_SEARCH_TYPE)) {
+    await prepareSearchServiceRequests(knex, user, identity, requestCache);
+    if (visibilityVerifiers.get(SERVICE_REQUEST_SEARCH_TYPE)?.verifier === verifyServiceRequestSubmission) {
+      user.fallbackTypes = user.fallbackTypes.filter(type => type !== SERVICE_REQUEST_SEARCH_TYPE);
     }
   }
   user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
@@ -618,6 +655,7 @@ async function commentVisibleToReader(knex: Knex, user: SearchAclPrincipal, comm
   const found = await query
     .select('t.client_id', knex.raw('(?) as audience', [commentAudienceSql(knex, 'ct', 'rc', 'c')]) as unknown as string)
     .where('c.comment_id', commentId)
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
     .first();
   return isCommentAudience(found?.audience)
     && isContentAudienceVisible(found.audience, { tenant: user.tenant, clientId: found.client_id }, reader);
@@ -682,6 +720,7 @@ registerSearchVisibilityVerifier('ticket_comment', async (knex, user, row) => {
     .where('comment_id', row.id)
     .whereNull('deleted_at')
     .where('publish_state', 'published')
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .first();
   if (!comment) return false;
   if (comment.is_internal && !user.isInternal) return false;
@@ -806,6 +845,66 @@ registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
     { article_id: row.id, audience: article.audience, client_scope: article.client_scope },
   );
 });
+
+const submissionReadScopes = new WeakMap<SearchAclPrincipal, Promise<ServiceRequestReadScope | null>>();
+
+function getSubmissionReadScope(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity?: IUserWithRoles,
+  requestCache?: AuthorizationRequestCache,
+): Promise<ServiceRequestReadScope | null> {
+  const cached = submissionReadScopes.get(user);
+  if (cached) return cached;
+  const pending = (async () => {
+    if (!user.tenant || !user.permissions.includes('service_request:read')) return null;
+    const principal = identity ?? await tenantScopedRoot<Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'>>(
+      knex, user, 'users',
+    ).select('user_id', 'user_type', 'contact_id').where('user_id', user.userId).first();
+    if (!principal || principal.user_id !== user.userId || (identity && identity.tenant !== user.tenant)) return null;
+    return createServiceRequestReadScope(knex, user.tenant, principal, { requestCache });
+  })();
+  submissionReadScopes.set(user, pending);
+  return pending;
+}
+
+export async function prepareSearchServiceRequests(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity: IUserWithRoles,
+  requestCache: AuthorizationRequestCache,
+): Promise<void> {
+  const clientIds = clientIdsForObjectType(user.clientAccess, SERVICE_REQUEST_SEARCH_TYPE);
+  try {
+    const scope = await getSubmissionReadScope(knex, user, identity, requestCache);
+    user.serviceRequestSearch = scope ? prepareServiceRequestSearchAccess(knex, scope, clientIds) : undefined;
+  } catch {
+    // A failed source/policy resolution closes this type before matching.
+    user.serviceRequestSearch = undefined;
+  }
+}
+
+async function verifyServiceRequestSubmission(knex: Knex, user: SearchAclPrincipal, row: SearchVisibilityRow): Promise<boolean> {
+  try {
+    const scope = await getSubmissionReadScope(knex, user);
+    if (!scope) return false;
+    const source = serviceRequestSearchSource(knex, scope.tenant, clientIdsForObjectType(user.clientAccess, row.type));
+    const acl = indexAclPredicateSql(user);
+    const index = tenantDb(knex, scope.tenant).table('app_search_index as s').select(knex.raw('1'))
+      .where('s.object_type', SERVICE_REQUEST_SEARCH_TYPE)
+      .whereRaw(currentServiceRequestIndexRow('s'))
+      .whereRaw(acl.sql, acl.bindings as Knex.RawBinding[]);
+    const submission = await selectServiceRequestSearchContent(knex, source)
+      .where('submission.submission_id', row.id).whereExists(index).first();
+    if (!submission) return false;
+    const [projected] = await projectReadableServiceRequestRows(knex, scope, [submission]);
+    return !!projected?.url && !!projected.source_updated_at;
+  } catch {
+    return false;
+  }
+}
+
+registerSearchVisibilityVerifier(SERVICE_REQUEST_SEARCH_TYPE, verifyServiceRequestSubmission);
 
 registerSearchVisibilityVerifier('workflow_task', async (knex, user, row) => {
   const task = await tenantScopedRoot<{ assigned_users: unknown }>(knex, user, 'workflow_tasks')

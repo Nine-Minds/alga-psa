@@ -6,6 +6,19 @@ import {
   columnsRequiringAmp28,
   tablesRequiringAmp29,
   columnsRequiringAmp29,
+  tablesRequiringAmp210,
+  columnsRequiringAmp210,
+  tablesRequiringAmp211,
+  columnsRequiringAmp211,
+  tablesRequiringAmp212,
+  columnsRequiringAmp212,
+  tablesRequiringAmp213,
+  columnsRequiringAmp213,
+  tablesRequiringAmp214,
+  columnsRequiringAmp215,
+  columnsRequiringAmp216,
+  columnsRequiringAmp217,
+  columnsRequiringAmp218,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -124,7 +137,18 @@ export class AmpPackageBuilder {
     const db = this.stagingDatabase;
     const databasePath = join(this.staging!, 'data.sqlite');
     try {
-      const attachmentRows = db.prepare('SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM attachments GROUP BY sha256 ORDER BY sha256');
+      // A flag is never null, so a package of an older minor holds `false` where it has nothing to say. Only a set flag
+      // needs the newer minor; an unset one is cleared now, because the content hash must not cover a column the package drops.
+      const flagged = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>;
+      for (const { name: table } of flagged) for (const column of columnsRequiringAmp217(this.manifest!.format_version, table)) {
+        if (db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" = 1 LIMIT 1`).get()) {
+          throw new Error(`Column "${table}.${column}" requires AMP 2.17.0 or later.`);
+        }
+        db.exec(`UPDATE ${table} SET "${column}" = NULL`);
+      }
+      // Ordinary attachments and protected files share the blob store, so one index covers both.
+      const attachmentRows = db.prepare(`SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM (
+        SELECT sha256, size FROM attachments UNION ALL SELECT sha256, size FROM protected_files) GROUP BY sha256 ORDER BY sha256`);
       const indexed = new Map<string, number>();
       // Distinct blobs are bounded by the ZIP entry ceiling, even when many
       // records share a blob. Do not collect the ownership rows.
@@ -144,6 +168,11 @@ export class AmpPackageBuilder {
         ['2.7.0', tablesRequiringAmp27(completedManifest.format_version)],
         ['2.8.0', tablesRequiringAmp28(completedManifest.format_version)],
         ['2.9.0', tablesRequiringAmp29(completedManifest.format_version)],
+        ['2.10.0', tablesRequiringAmp210(completedManifest.format_version)],
+        ['2.11.0', tablesRequiringAmp211(completedManifest.format_version)],
+        ['2.12.0', tablesRequiringAmp212(completedManifest.format_version)],
+        ['2.13.0', tablesRequiringAmp213(completedManifest.format_version)],
+        ['2.14.0', tablesRequiringAmp214(completedManifest.format_version)],
       ] as const) {
         for (const table of tables) {
           if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
@@ -154,7 +183,7 @@ export class AmpPackageBuilder {
       }
       // An older reader checks the column set of a table exactly.
       const present = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>;
-      for (const [minimum, columnsRequiring] of [['2.8.0', columnsRequiringAmp28], ['2.9.0', columnsRequiringAmp29]] as const) {
+      for (const [minimum, columnsRequiring] of [['2.8.0', columnsRequiringAmp28], ['2.9.0', columnsRequiringAmp29], ['2.10.0', columnsRequiringAmp210], ['2.11.0', columnsRequiringAmp211], ['2.12.0', columnsRequiringAmp212], ['2.13.0', columnsRequiringAmp213], ['2.15.0', columnsRequiringAmp215], ['2.16.0', columnsRequiringAmp216], ['2.17.0', columnsRequiringAmp217], ['2.18.0', columnsRequiringAmp218]] as const) {
         for (const { name: table } of present) for (const column of columnsRequiring(completedManifest.format_version, table)) {
           if (db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" IS NOT NULL LIMIT 1`).get()) {
             throw new Error(`Column "${table}.${column}" requires AMP ${minimum} or later.`);

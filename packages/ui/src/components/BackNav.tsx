@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 /** Every destination a back control can name; each is one full string under `common:backTo.*`. */
 export const BACK_TO_KEYS = [
   'previous',
+  'ticket',
   'tickets',
   'cannedResponses',
   'ticketTemplates',
@@ -21,7 +22,9 @@ export const BACK_TO_KEYS = [
   'boards',
   'clients',
   'contacts',
+  'contact',
   'assets',
+  'asset',
   'siteAudits',
   'licenses',
   'projects',
@@ -47,6 +50,8 @@ export const BACK_TO_KEYS = [
   'taxRates',
   'quickBooksSettings',
   'serviceRequests',
+  'serviceRequest',
+  'surveyTemplates',
   'myRequests',
   'knowledgeBase',
   'articles',
@@ -59,6 +64,9 @@ export const BACK_TO_KEYS = [
   'dashboard',
   'integrations',
   'rmmIntegrations',
+  'accountingIntegrations',
+  'telephonyProviders',
+  'integrationProviders',
   'emailSettings',
   'extensions',
   'extension',
@@ -117,16 +125,12 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
 
     const navigateAction = () => {
       if (href) {
-        // Check if there are returnFilters in the current URL
-        // NOTE: This filter persistence works even when tickets are opened in new tabs,
-        // as the returnFilters query param is preserved in the URL
+        // A list puts its state into the link to a record (`returnFilters`), so the way back shows the
+        // same list, also when the record was opened in a new tab.
         const returnFilters = searchParams?.get('returnFilters') ?? null;
 
-        if (returnFilters && href === '/msp/tickets') {
-          // Decode the filters and append them to the tickets URL
-          const filtersQuery = decodeURIComponent(returnFilters);
-          const urlWithFilters = filtersQuery ? `${href}?${filtersQuery}` : href;
-          router.push(urlWithFilters);
+        if (returnFilters) {
+          router.push(`${href}${href.includes('?') ? '&' : '?'}${decodeURIComponent(returnFilters)}`);
         } else {
           router.push(href);
         }
@@ -160,8 +164,8 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
         onFocus={(event) => {
           if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
         }}
-        // As tall as the first line of a page title, so the two line up.
-        className={cn('h-8 w-8 shrink-0 p-0', className)}
+        // As tall as the other controls of its row; a title beside it has the same minimum height.
+        className={cn('h-control w-control shrink-0 p-0', className)}
         data-back-nav
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
