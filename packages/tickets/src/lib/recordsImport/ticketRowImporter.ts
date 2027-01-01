@@ -63,7 +63,6 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
       const access = await createRowAccess(context);
       const candidate = {
         board_id: boardId,
-        contact_name_id: row.contact_id || undefined,
         assigned_to: row.assigned_to || undefined,
         assigned_team_id: row.assigned_team_id || undefined,
         entered_by: user.user_id,

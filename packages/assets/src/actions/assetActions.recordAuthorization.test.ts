@@ -286,7 +286,7 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
 vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => ({
   ...await importOriginal<any>(),
-  authorizeTicketRecordAccessConcealed: vi.fn(async () => ({})),
+  authorizeTicketRecordMutation: vi.fn(),
 }));
 vi.mock('@alga-psa/shared/services/assets/maintenanceLifecycle', async importOriginal => ({
   ...await importOriginal<any>(),
@@ -308,7 +308,7 @@ vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({
 
 import { updateAsset, deleteAsset, createAssetRelationship, createOccurrenceTicket, setOccurrenceTicketAssignee } from './assetActions';
 import { hasPermission as hasTicketPermission } from '@alga-psa/authorization/rbac';
-import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { authorizeTicketRecordMutation } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { linkMaintenanceOccurrenceTicket } from '@alga-psa/shared/services/assets/maintenanceLifecycle';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -337,7 +337,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
   vi.mocked(hasTicketPermission).mockReset().mockResolvedValue(true);
-  vi.mocked(authorizeTicketRecordAccessConcealed).mockReset().mockResolvedValue({} as any);
+  vi.mocked(authorizeTicketRecordMutation).mockReset().mockImplementation(async ({ ticketId }) => {
+    const row = h.dbState.tickets?.find(ticket => ticket.ticket_id === ticketId);
+    if (!row) throw new Error('Ticket not found');
+    return { ...row } as Awaited<ReturnType<typeof authorizeTicketRecordMutation>>;
+  });
 });
 
 describe('maintenance reassignment after a team assignment', () => {
@@ -447,14 +451,14 @@ describe('maintenance actions authorize the ticket (alga-2026-0003784)', () => {
     const before = structuredClone(h.dbState);
     vi.mocked(hasTicketPermission).mockResolvedValue(false);
     expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update tickets' });
-    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expect(authorizeTicketRecordMutation).not.toHaveBeenCalled();
     expectNothingWritten(before);
   });
 
   it.each(actions)('%s: conceals a ticket the record policy refuses', async (_name, run) => {
     seedLinkedOccurrence();
     const before = structuredClone(h.dbState);
-    vi.mocked(authorizeTicketRecordAccessConcealed).mockRejectedValue(new Error('Ticket not found'));
+    vi.mocked(authorizeTicketRecordMutation).mockRejectedValue(new Error('Ticket not found'));
     expect(await run()).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketNotFound' });
     expectNothingWritten(before);
   });
@@ -465,27 +469,27 @@ describe('maintenance actions authorize the ticket (alga-2026-0003784)', () => {
     h.kernel.denied.add('asset:update');
     expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update assets' });
     expect(hasTicketPermission).not.toHaveBeenCalled();
-    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expect(authorizeTicketRecordMutation).not.toHaveBeenCalled();
     expectNothingWritten(before);
   });
 
   it('link: decides update on the supplied ticket before linking it', async () => {
     seedLinkedOccurrence();
     await createOccurrenceTicket(occurrenceId, ticketId);
-    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    expect(authorizeTicketRecordMutation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', principal: { user: h.mockUser } }),
     );
-    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+    expect(vi.mocked(authorizeTicketRecordMutation).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(linkMaintenanceOccurrenceTicket).mock.invocationCallOrder[0]);
   });
 
   it('reassign: decides update on the linked ticket before changing its assignee', async () => {
     seedLinkedOccurrence();
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
-    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    expect(authorizeTicketRecordMutation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', principal: { user: h.mockUser } }),
     );
-    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+    expect(vi.mocked(authorizeTicketRecordMutation).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(recordTicketAssigneeChange).mock.invocationCallOrder[0]);
   });
 });

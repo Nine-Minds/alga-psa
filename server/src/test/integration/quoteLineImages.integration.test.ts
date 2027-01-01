@@ -466,7 +466,7 @@ describe('every copy carries the picture', () => {
     const result = await importOrderedQuote({
       tenant: ref.tenant, actingUserId: staffId, knex: db,
       authorizer: {
-        hasPermission: async () => true, canUpdateTicket: async () => true, canUpdateProject: async () => true,
+        hasPermission: async () => true, canUpdateTicket: async () => true, authorizeTicketCandidate: async () => undefined, canUpdateProject: async () => true,
         authorizeQuote: async () => ({
           allowed: true, subject: { tenant: ref.tenant, userId: staffId, userType: 'internal', roleIds: [] },
         }),

@@ -236,7 +236,7 @@ export function parseTicketUpdate(data: unknown) {
     entered_at: 'Supply entered_at when creating a historical ticket.',
     assigned_team_id: 'Use PUT or DELETE /api/v1/tickets/{id}/team to change assigned_team_id.',
   };
-  const issues = validation.error.issues.flatMap(issue => {
+  const issues = validation.error.issues.flatMap<z.ZodIssue>(issue => {
     if (issue.code !== 'unrecognized_keys') return [issue];
     return issue.keys.map(field => ({
       ...issue, path: [field], keys: [field],

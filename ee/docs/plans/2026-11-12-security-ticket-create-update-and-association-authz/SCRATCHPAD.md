@@ -180,3 +180,7 @@ The merge base was `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. The repair integr
 - Plan T003 is the two-connection team-assignment case in `ticketMutationAuthorization.db.test.ts`. PR #5306 tracks an independent unit failure.
 
 The CE canonical query scenario was recorded from three matching runs. It uses 502 statements and 26 lock statements, compared with main's 506 and 20. Ticket list and detail use 13 and 27 statements. Update uses 17 statements and four lock statements. Board move uses 31 statements and four lock statements. The six additional lock statements retain the ticket and authorization state during the two writes. The unserved-seat neutrality comparison still passes.
+
+The Records Import worker stops without settling the interrupted row if a transaction observes revoked requester permissions. Earlier committed rows remain available. An unrestricted importer still clears a visible contact from another client and reports the warning before authorizing the resolved ticket candidate.
+
+The additional EE conversation down-migration test fails because `email_conversation_inbound_receipts` references `conversation_message_publications`. Its test and migrations match main. The ticket-deletion regressions separately verify the denial, rollback and successful commit paths with stored objects.

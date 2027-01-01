@@ -796,6 +796,7 @@ export class ApiQuoteController extends ApiBaseController {
             tenant: context.tenant,
             user: context.user as unknown as IUserWithRoles,
             apiKeyId: context.apiKeyId,
+            viaPrincipalUserId: context.viaPrincipalUserId,
             hasPermission: (resource, action) => hasApiContextPermission(context, resource, action),
             canReadQuote: async (_conn, quoteId) => (await readGate(quoteId)) !== null,
           });

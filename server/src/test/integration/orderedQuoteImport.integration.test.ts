@@ -69,6 +69,7 @@ function authorizer(denied: string[] = []): OrderedQuoteImportAuthorizer & { ask
       return !denied.includes(`${resource}:${action}`);
     },
     canUpdateTicket: async () => !denied.includes('ticket-record'),
+    authorizeTicketCandidate: async () => undefined,
     canUpdateProject: async () => !denied.includes('project-record'),
     authorizeQuote: async (_conn, action) => ({
       allowed: !denied.includes(`quote:${action}`), subject: { tenant, userId, userType: 'internal', roleIds: [] },

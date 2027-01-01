@@ -392,7 +392,7 @@ describe('tickets CSV import', () => {
     })), { userId });
     await revoked;
     expect(result.job).toMatchObject({ state: 'failed', failure_code: 'permission_denied' });
-    expect(result.counts).toMatchObject({ planned: 40, created: 25, failed: 0 });
-    expect(await table('tickets').where('title', 'like', 'Revoked %')).toHaveLength(25);
+    expect(result.counts).toMatchObject({ planned: 40, created: 1, failed: 0 });
+    expect(await table('tickets').where('title', 'like', 'Revoked %')).toHaveLength(1);
   });
 });
