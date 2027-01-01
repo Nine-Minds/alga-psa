@@ -14,9 +14,11 @@ interface AssetFormClientProps {
   /** Forwarded to AssetForm; the drawer renders Save and Cancel in its footer. */
   hideActions?: boolean;
   onSavingChange?: (saving: boolean) => void;
+  /** Raw list query string the user came from; keeps the Assets list filters across save/cancel. */
+  returnFilters?: string;
 }
 
-export default function AssetFormClient({ assetId, onSaved, onCancel, hideActions, onSavingChange }: AssetFormClientProps) {
+export default function AssetFormClient({ assetId, onSaved, onCancel, hideActions, onSavingChange, returnFilters }: AssetFormClientProps) {
   const { t } = useTranslation('msp/assets');
   const AssetForm = useMemo(() => dynamic(() => import('./AssetForm'), {
     loading: () => (
@@ -35,6 +37,7 @@ export default function AssetFormClient({ assetId, onSaved, onCancel, hideAction
       onCancel={onCancel}
       hideActions={hideActions}
       onSavingChange={onSavingChange}
+      returnFilters={returnFilters}
     />
   );
 }

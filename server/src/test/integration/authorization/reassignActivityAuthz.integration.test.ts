@@ -346,7 +346,7 @@ describe('Activities writers authorize the record they change (real kernel, real
     revalidate.mockClear();
   });
 
-  const denied = { message: 'Permission denied: Cannot update ticket' };
+  const denied = { message: 'Permission denied: Cannot update tickets' };
   const concealed = { message: 'Ticket not found' };
   const refusedCallers = [
     { id: 'R1', label: 'an internal user without ticket:update', who: 'noUpdate' as const, error: denied },
@@ -453,7 +453,7 @@ describe('Activities writers authorize the record they change (real kernel, real
     const ticketId = await seedTicket();
     await addAgent(ticketId, users.agent, users.noRole);
     as('admin');
-    await db.transaction((trx) => assignTicketToUser(trx, tenant, ref.user, ticketId, null));
+    await db.transaction((trx) => assignTicketToUser(trx, { tenant, user: ref.user, ticketId, assigneeUserId: null }));
     expect((await ticketRow(ticketId)).assigned_to).toBeNull();
     expect(await agentsOf(ticketId)).toEqual([]);
   });

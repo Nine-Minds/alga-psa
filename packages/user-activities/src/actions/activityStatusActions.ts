@@ -95,7 +95,7 @@ export const updateActivityStatus = withAuth(async (
           break;
           
         case ActivityType.TICKET:
-          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
+          await authorizeTicketUpdate(trx, { tenant, user: user as IUserWithRoles, ticketId: activityId });
           // For tickets, we need to get the status ID
           const status = await tenantScopedTable("statuses")
             .where("name", newStatus)
@@ -170,7 +170,7 @@ export const updateActivityStatusById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET: {
-          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
+          await authorizeTicketUpdate(trx, { tenant, user: user as IUserWithRoles, ticketId: activityId });
           const transitionBefore = await captureTicketTransitionSnapshot(trx, tenant, activityId);
           const updatedRows = await tenantScopedTable("tickets")
             .where("ticket_id", activityId)
@@ -466,7 +466,7 @@ export const updateActivityPriority = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
-          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
+          await authorizeTicketUpdate(trx, { tenant, user: user as IUserWithRoles, ticketId: activityId });
           // For tickets, we need to get the priority ID
           const ticketPriority = await tenantScopedTable("priorities")
             .where("priority_name", newPriority)
@@ -554,7 +554,7 @@ export const updateActivityPriorityById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
-          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
+          await authorizeTicketUpdate(trx, { tenant, user: user as IUserWithRoles, ticketId: activityId });
           await tenantScopedTable("tickets")
             .where("ticket_id", activityId)
             .update({
@@ -621,7 +621,9 @@ export const reassignActivity = withAuth(async (
           break;
 
         case ActivityType.TICKET:
-          await assignTicketToUser(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId);
+          await assignTicketToUser(trx, {
+            tenant, user: user as IUserWithRoles, ticketId: activityId, assigneeUserId: newAssigneeId,
+          });
           break;
 
         default:

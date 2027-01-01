@@ -19,7 +19,8 @@ describe('activity reassignment tenant-scoped query contract', () => {
 
     // Each supported type goes through its authorized command; the action writes no table itself.
     expect(section).toContain('editProjectTask(trx, tenant, ');
-    expect(section).toContain('assignTicketToUser(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId)');
+    expect(section).toContain('assignTicketToUser(trx, {');
+    expect(section).toContain('tenant, user: user as IUserWithRoles, ticketId: activityId, assigneeUserId: newAssigneeId,');
     expect(section).not.toContain('tenantScopedTable(');
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_tasks|tickets|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|update|first)/);

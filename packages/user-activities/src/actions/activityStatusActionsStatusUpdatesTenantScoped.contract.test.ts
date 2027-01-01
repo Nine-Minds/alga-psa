@@ -20,7 +20,7 @@ describe('activity status update tenant-scoped query contract', () => {
     const section = sectionBetween('export const updateActivityStatus', 'export const getActivityStatusOptions');
 
     expect(section).toContain('const tenantScopedTable = (table: string) => tenantDb(trx, ');
-    expect(section.match(/authorizeTicketUpdate\(trx, tenant, /g)).toHaveLength(2);
+    expect(section.match(/authorizeTicketUpdate\(trx, \{ tenant, /g)).toHaveLength(2);
     expect(section).toContain('loadProjectTaskStatusOptions(trx, tenant, ');
     expect(section.match(/assertTaskEditAllowed\(trx, tenant, /g)).toHaveLength(2);
     expect(section.match(/moveProjectTaskStatus\(trx, tenant, /g)).toHaveLength(2);

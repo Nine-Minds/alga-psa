@@ -60,7 +60,7 @@ describe('TicketService bundle parity with the web update action', () => {
   it('keeps the direct-assignment bundle lock in step too', () => {
     const assignGate = readSource('../../../../../shared/services/tickets/ticketAssigneeCore.ts');
 
-    expect(assignGate).toContain("masterSettings?.mode === 'sync_updates'");
+    expect(assignGate).toContain("settings?.mode === 'sync_updates'");
     expect(assignGate).not.toContain("from '@alga-psa/tickets");
     expect(assignGate).not.toContain('packages/tickets');
   });
