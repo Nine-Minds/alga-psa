@@ -1941,6 +1941,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "Borttagningen påverkar även följande poster.",
+    "assigned_asset_one": "tilldelad tillgång",
+    "assigned_asset_other": "tilldelade tillgångar",
+    "invoice_copy_recipient_one": "mottagare av fakturakopia",
+    "invoice_copy_recipient_other": "mottagare av fakturakopior",
     "checkingDependenciesTitle": "Kontrollerar beroenden",
     "deleteTitle": "Radera {{entityName}}",
     "cannotDeleteTitle": "Det går inte att radera",

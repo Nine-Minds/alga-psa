@@ -1942,6 +1942,13 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "La eliminación también afecta a los siguientes registros.",
+    "assigned_asset_one": "activo asignado",
+    "assigned_asset_other": "activos asignados",
+    "assigned_asset_many": "activos asignados",
+    "invoice_copy_recipient_one": "destinatario de copia de factura",
+    "invoice_copy_recipient_other": "destinatarios de copias de facturas",
+    "invoice_copy_recipient_many": "destinatarios de copias de facturas",
     "checkingDependenciesTitle": "Comprobando dependencias",
     "deleteTitle": "Eliminar {{entityName}}",
     "cannotDeleteTitle": "No se puede eliminar",

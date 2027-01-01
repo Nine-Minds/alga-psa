@@ -1967,6 +1967,15 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "Usunięcie wpłynie również na następujące rekordy.",
+    "assigned_asset_one": "przypisany zasób",
+    "assigned_asset_other": "przypisanych zasobów",
+    "assigned_asset_many": "przypisanych zasobów",
+    "assigned_asset_few": "przypisane zasoby",
+    "invoice_copy_recipient_one": "odbiorca kopii faktury",
+    "invoice_copy_recipient_other": "odbiorców kopii faktur",
+    "invoice_copy_recipient_many": "odbiorców kopii faktur",
+    "invoice_copy_recipient_few": "odbiorcy kopii faktur",
     "checkingDependenciesTitle": "Sprawdzanie zależności",
     "deleteTitle": "Usuń {{entityName}}",
     "cannotDeleteTitle": "Nie można usunąć",

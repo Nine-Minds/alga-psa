@@ -1941,6 +1941,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "Hierdie uitvee raak ook die volgende rekords.",
+    "assigned_asset_one": "toegewysde bate",
+    "assigned_asset_other": "toegewysde bates",
+    "invoice_copy_recipient_one": "ontvanger van ’n faktuurafskrif",
+    "invoice_copy_recipient_other": "ontvangers van ’n faktuurafskrif",
     "checkingDependenciesTitle": "Afhanklikhede word nagegaan",
     "deleteTitle": "Skrap {{entityName}}",
     "cannotDeleteTitle": "Kan nie skrap nie",

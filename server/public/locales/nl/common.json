@@ -1941,6 +1941,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "Deze verwijdering heeft ook gevolgen voor de volgende records.",
+    "assigned_asset_one": "toegewezen bedrijfsmiddel",
+    "assigned_asset_other": "toegewezen bedrijfsmiddelen",
+    "invoice_copy_recipient_one": "ontvanger van een factuurkopie",
+    "invoice_copy_recipient_other": "ontvangers van factuurkopieën",
     "checkingDependenciesTitle": "Afhankelijkheden controleren",
     "deleteTitle": "{{entityName}} verwijderen",
     "cannotDeleteTitle": "Kan niet worden verwijderd",

@@ -1941,6 +1941,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "Das Löschen betrifft auch die folgenden Datensätze.",
+    "assigned_asset_one": "zugewiesenes Gerät",
+    "assigned_asset_other": "zugewiesene Geräte",
+    "invoice_copy_recipient_one": "Empfänger einer Rechnungskopie",
+    "invoice_copy_recipient_other": "Empfänger von Rechnungskopien",
     "checkingDependenciesTitle": "Abhängigkeiten werden geprüft",
     "deleteTitle": "{{entityName}} löschen",
     "cannotDeleteTitle": "Kann nicht gelöscht werden",

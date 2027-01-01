@@ -1941,6 +1941,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "This deletion also affects the following records.",
+    "assigned_asset_one": "assigned asset",
+    "assigned_asset_other": "assigned assets",
+    "invoice_copy_recipient_one": "invoice copy recipient",
+    "invoice_copy_recipient_other": "invoice copy recipients",
     "checkingDependenciesTitle": "Checking dependencies",
     "deleteTitle": "Delete {{entityName}}",
     "cannotDeleteTitle": "Cannot delete",

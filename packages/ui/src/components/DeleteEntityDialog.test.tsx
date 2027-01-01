@@ -60,6 +60,24 @@ describe('DeleteEntityDialog', () => {
     expect(getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
+  it('lists nonblocking records at ordinary width and still allows deletion', () => {
+    const onConfirmDelete = vi.fn();
+    const { getByRole, getByText } = render(
+      <DeleteEntityDialog {...baseProps} onConfirmDelete={onConfirmDelete} isValidating={false}
+        validationResult={{ canDelete: true, alternatives: [], dependencies: [
+          { type: 'assigned_asset', count: 1, label: 'assigned asset', description: 'Front office laptop' },
+          { type: 'invoice_copy_recipient', count: 2, label: 'invoice copy recipients' },
+        ] }} />
+    );
+    expect(getByRole('dialog').className).toContain('max-w-3xl');
+    expect(getByText(/also affects/)).toBeTruthy();
+    expect(getByText('Front office laptop').closest('ul')?.className).toContain('overflow-y-auto');
+    expect(getByText('1 assigned asset')).toBeTruthy();
+    expect(getByText('2 invoice copy recipients')).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Delete' }));
+    expect(onConfirmDelete).toHaveBeenCalledOnce();
+  });
+
   it('T047: renders Cannot delete title when canDelete=false', () => {
     const { getAllByText } = render(
       <DeleteEntityDialog

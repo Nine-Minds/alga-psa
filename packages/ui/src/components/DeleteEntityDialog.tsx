@@ -120,7 +120,7 @@ export const DeleteEntityDialog = ({
 
   // A list of records, blocking or affected, gets the room of a form; a plain question does not.
   const { listsRecords: affected, messageRef } = useRecordList();
-  const listsRecords = !isValidating && (canDelete ? affected : dependencies.length > 0);
+  const listsRecords = !isValidating && (dependencies.length > 0 || (canDelete && affected));
 
   const dialogBody = useMemo(() => {
     if (isValidating) {
@@ -136,23 +136,30 @@ export const DeleteEntityDialog = ({
       );
     }
 
-    if (canDelete) {
-      return (
-        <div ref={messageRef} className="break-words text-[rgb(var(--color-text-700))] [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">
-          {confirmationMessage ?? t('deleteEntity.confirmationMessage', {
-            defaultValue: 'Are you sure you want to delete "{{entityName}}"? This action cannot be undone.',
-            entityName,
-          })}
-        </div>
-      );
-    }
-
     return (
-      <div className="space-y-3">
-        <p className="text-[rgb(var(--color-text-700))]">{blockMessage}</p>
+      <div className="space-y-field">
+        {canDelete ? (
+          <div ref={messageRef} className="break-words text-[rgb(var(--color-text-700))] [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">
+            {confirmationMessage ?? t('deleteEntity.confirmationMessage', {
+              defaultValue: 'Are you sure you want to delete "{{entityName}}"? This action cannot be undone.',
+              entityName,
+            })}
+          </div>
+        ) : (
+          <p className="text-[rgb(var(--color-text-700))]">{blockMessage}</p>
+        )}
+        {canDelete && dependencies.length > 0 && (
+          <p>{t('deleteEntity.affectedRecords', { defaultValue: 'This deletion also affects the following records.' })}</p>
+        )}
         {dependencies.length > 0 && (
           <ul className="max-h-[45vh] space-y-toolbar overflow-y-auto">
-            {dependencies.map((dependency) => renderDependencyRow(dependency, viewLabel))}
+            {dependencies.map((dependency) => {
+              const { type, count, label } = dependency;
+              const translated = type === 'assigned_asset' || type === 'invoice_copy_recipient'
+                ? t(`deleteEntity.${type}`, { count, defaultValue: label })
+                : label;
+              return renderDependencyRow({ ...dependency, label: translated }, viewLabel);
+            })}
           </ul>
         )}
       </div>
