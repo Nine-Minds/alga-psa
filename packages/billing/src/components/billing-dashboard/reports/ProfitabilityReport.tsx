@@ -222,26 +222,36 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' }),
       dataIndex: 'revenue',
+      kind: 'number',
+      keep: 2,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       dataIndex: 'laborCost',
+      kind: 'number',
+      keep: 4,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
+      kind: 'number',
+      keep: 5,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
       dataIndex: 'marginPct',
+      kind: 'status',
+      keep: 3,
       render: (value: number | null) => (
         <Badge variant={ratioBadgeVariant(value)}>{formatPercent(value)}</Badge>
       ),
@@ -249,11 +259,15 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.hours', { defaultValue: 'Hours' }),
       dataIndex: 'totalMinutes',
+      kind: 'number',
+      keep: 6,
       render: (value: number) => formatHours(value),
     },
     {
       title: t('contractReports.profitability.table.ehr', { defaultValue: 'EHR' }),
       dataIndex: 'effectiveHourlyRate',
+      kind: 'number',
+      keep: 7,
       render: (value: number | null) => formatRate(value),
     },
   ];
@@ -261,8 +275,9 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const clientColumns: ColumnDefinition<ClientProfitabilityRow>[] = metricColumns<ClientProfitabilityRow>({
     title: t('contractReports.profitability.table.client', { defaultValue: 'Client' }),
     dataIndex: 'clientName',
+    kind: 'name',
     render: (value: string, record: ClientProfitabilityRow) => (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <span className="font-medium">{value}</span>
         {hasWarnings(record) && (
           <span
@@ -279,8 +294,9 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const agreementColumns: ColumnDefinition<AgreementProfitabilityRow>[] = metricColumns<AgreementProfitabilityRow>({
     title: t('contractReports.profitability.table.agreement', { defaultValue: 'Agreement' }),
     dataIndex: 'contractName',
+    kind: 'name',
     render: (_value: string, record: AgreementProfitabilityRow) => (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Button
           id={`profitability-toggle-lines-${idPart(record.clientContractId ?? record.rowType)}`}
           type="button"
@@ -320,6 +336,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const ticketColumns: ColumnDefinition<TicketProfitabilityRow>[] = metricColumns<TicketProfitabilityRow>({
     title: t('contractReports.profitability.table.ticket', { defaultValue: 'Ticket' }),
     dataIndex: 'title',
+    kind: 'name',
     render: (_value: string | null, record: TicketProfitabilityRow) => (
       <div className="flex flex-col">
         <span className="font-medium">{ticketLabel(record, t)}</span>
@@ -338,8 +355,10 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.attribution', { defaultValue: 'Attribution' }),
       dataIndex: 'attribution',
+      kind: 'status',
+      keep: 8,
       render: (value: TicketProfitabilityRow['attribution'], record: TicketProfitabilityRow) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Badge variant={value === 'exact' ? 'success' : value === 'allocated' ? 'warning' : 'secondary'}>
             {attributionLabel(value, t)}
           </Badge>
@@ -488,9 +507,9 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
   if (loading) {
     return (
-      <div className="space-y-4" id="profitability-report-loading">
+      <div className="space-y-block" id="profitability-report-loading">
         <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-block">
           {Array.from({ length: 6 }).map((_, index) => (
             <Skeleton key={`profitability-summary-skeleton-${index}`} className="h-24 w-full" />
           ))}
@@ -512,7 +531,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     return (
       <Alert variant="destructive" id="profitability-error-alert">
         <AlertDescription>
-          <p className="font-semibold mb-1">
+          <p className="font-semibold mb-title">
             {t('contractReports.profitability.errors.title', { defaultValue: 'Error loading profitability' })}
           </p>
           <p>{error}</p>
@@ -522,8 +541,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   }
 
   return (
-    <div className="space-y-5" id="profitability-report">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div className="space-y-field" id="profitability-report">
+      <div className="flex flex-col gap-block lg:flex-row lg:items-end lg:justify-between">
         {/* Hosted, the hub's header already names the report and describes it; a second title and
             description under it was this pane's alone among the hosted ones. The timing note the title
             carries is not repeated there, so it stays, beside the figures it qualifies. */}
@@ -535,7 +554,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           </p>
         ) : (
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <h3 className="text-lg font-semibold">
               {t('contractReports.sections.profitability.title', { defaultValue: 'Profitability report' })}
             </h3>
@@ -556,25 +575,23 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         )}
 
         {hosted ? null : (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={applyDateRange}>
-          <div className="space-y-1">
+        <form className="flex flex-wrap items-end gap-field" onSubmit={applyDateRange}>
+          <div className="space-y-label">
             <Label htmlFor="profitability-start-date">{t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}</Label>
             <DatePicker
               id="profitability-start-date"
               label={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
-              placeholder={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.startDate)}
               onChange={(date) => setDraftRange((current) => ({ ...current, startDate: dateToString(date) }))}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="profitability-end-date">{t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}</Label>
             <DatePicker
               id="profitability-end-date"
               label={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
-              placeholder={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.endDate)}
@@ -592,7 +609,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
       {summary && !summary.costRatesConfigured && (
         <Alert id="profitability-cost-rates-empty-state">
-          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <AlertDescription className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
             <span>
               {t('contractReports.profitability.empty.costRates', {
                 defaultValue: 'Cost rates are not configured. Labor hours are shown as uncosted until a tenant default or user rate exists.',
@@ -611,7 +628,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       {summaryWarnings.length > 0 && (
         <Alert id="profitability-warning-alert">
           <AlertDescription>
-            <p className="font-medium mb-1">
+            <p className="font-medium mb-fact">
               {t('contractReports.profitability.warnings.title', { defaultValue: 'Report warnings' })}
             </p>
             <p className="text-sm">{summaryWarnings.join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}</p>
@@ -620,7 +637,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )}
 
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-block">
           {[
             [t('contractReports.profitability.summary.revenue', { defaultValue: 'Revenue' }), formatCents(summary.revenue)],
             [t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), formatCents(summary.laborCost)],
@@ -629,16 +646,16 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             [t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), formatPercent(summary.marginPct)],
             [t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective hourly rate' }), formatRate(summary.effectiveHourlyRate)],
           ].map(([label, value]) => (
-            <Card key={label} className="p-4">
+            <Card key={label} className="p-card">
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-xl font-semibold mt-1">{value}</p>
+              <p className="text-xl font-semibold mt-label">{value}</p>
             </Card>
           ))}
         </div>
       )}
 
-      <Card className="p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+      <Card className="p-card">
+        <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between mb-head">
           <div>
             <h4 className="font-semibold">{t('contractReports.profitability.sections.clients', { defaultValue: 'Clients' })}</h4>
             <p className="text-sm text-muted-foreground">
@@ -659,7 +676,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </div>
         {clients.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">
+          <p className="text-sm text-muted-foreground py-empty text-center">
             {t('contractReports.profitability.empty.clients', { defaultValue: 'No client profitability data available for this range.' })}
           </p>
         ) : (
@@ -680,8 +697,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       </Card>
 
       {selectedClient && (
-        <Card className="p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+        <Card className="p-card">
+          <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between mb-head">
             <div>
               <h4 className="font-semibold">
                 {t('contractReports.profitability.sections.agreements', {
@@ -723,8 +740,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           {agreements
             .filter((agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType))
             .map((agreement) => (
-              <div key={`lines-${agreement.clientContractId ?? agreement.rowType}`} className="mt-4 overflow-x-auto">
-                <h5 className="text-sm font-semibold mb-2">
+              <div key={`lines-${agreement.clientContractId ?? agreement.rowType}`} className="mt-block overflow-x-auto">
+                <h5 className="text-sm font-semibold mb-head">
                   {t('contractReports.profitability.sections.linesForAgreement', {
                     defaultValue: 'Contract lines for {{agreement}}',
                     agreement: rowName(agreement),
@@ -733,23 +750,23 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                      <th className="py-2 pr-3">{t('contractReports.profitability.table.contractLine', { defaultValue: 'Line' })}</th>
-                      <th className="py-2 pr-3">{t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' })}</th>
-                      <th className="py-2 pr-3">{t('contractReports.profitability.table.cost', { defaultValue: 'Cost' })}</th>
-                      <th className="py-2 pr-3">{t('contractReports.profitability.table.margin', { defaultValue: 'Margin' })}</th>
-                      <th className="py-2 pr-3">{t('contractReports.profitability.table.hours', { defaultValue: 'Hours' })}</th>
+                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.contractLine', { defaultValue: 'Line' })}</th>
+                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' })}</th>
+                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.cost', { defaultValue: 'Cost' })}</th>
+                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.margin', { defaultValue: 'Margin' })}</th>
+                      <th className="py-list-row pr-3">{t('contractReports.profitability.table.hours', { defaultValue: 'Hours' })}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {agreement.lines.length === 0 ? (
                       <tr>
-                        <td className="py-3 text-muted-foreground" colSpan={5}>
+                        <td className="py-list-row text-muted-foreground" colSpan={5}>
                           {t('contractReports.profitability.empty.lines', { defaultValue: 'No line-level detail for this row.' })}
                         </td>
                       </tr>
                     ) : agreement.lines.map((line: ContractLineProfitabilityRow) => (
                       <tr key={line.contractLineId ?? line.rowType} className="border-b border-[rgb(var(--color-border-100))]">
-                        <td className="py-2 pr-3">
+                        <td className="py-list-row pr-3">
                           <span>{line.contractLineName}</span>
                           {line.rowType === 'unassigned' && (
                             <Badge className="ml-2" variant="secondary">
@@ -757,10 +774,10 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                             </Badge>
                           )}
                         </td>
-                        <td className="py-2 pr-3">{formatCents(line.revenue)}</td>
-                        <td className="py-2 pr-3">{formatCents(line.laborCost + line.materialCost)}</td>
-                        <td className="py-2 pr-3">{formatCents(line.margin)}</td>
-                        <td className="py-2 pr-3">{formatHours(line.totalMinutes)}</td>
+                        <td className="py-list-row pr-3">{formatCents(line.revenue)}</td>
+                        <td className="py-list-row pr-3">{formatCents(line.laborCost + line.materialCost)}</td>
+                        <td className="py-list-row pr-3">{formatCents(line.margin)}</td>
+                        <td className="py-list-row pr-3">{formatHours(line.totalMinutes)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -771,8 +788,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )}
 
       {selectedClient && (
-        <Card className="p-5">
-          <div className="mb-4">
+        <Card className="p-card">
+          <div className="mb-block">
             <h4 className="font-semibold">{t('contractReports.profitability.sections.tickets', { defaultValue: 'Tickets' })}</h4>
             <p className="text-sm text-muted-foreground">
               {selectedAgreement
@@ -784,7 +801,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             </p>
           </div>
           {visibleTickets.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">
+            <p className="text-sm text-muted-foreground py-empty text-center">
               {t('contractReports.profitability.empty.tickets', { defaultValue: 'No ticket profitability data available for this selection.' })}
             </p>
           ) : (

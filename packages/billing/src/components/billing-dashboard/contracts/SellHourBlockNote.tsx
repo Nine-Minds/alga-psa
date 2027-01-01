@@ -21,7 +21,7 @@ export function SellHourBlockNote({ id, className }: SellHourBlockNoteProps) {
   return (
     <p
       id={id}
-      className={`flex items-start gap-2 text-xs text-[rgb(var(--color-text-500))] ${className ?? ''}`}
+      className={`flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-500))] ${className ?? ''}`}
     >
       <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden="true" />
       <span>

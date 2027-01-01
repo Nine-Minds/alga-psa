@@ -1,5 +1,5 @@
 /**
- * Read-only client billing profiles (GET /clients/{id}/billing-profiles[/{profileId}]).
+ * Client billing profile reads (GET /clients/{id}/billing-profiles[/{profileId}]).
  * The service runs against a recording fake query builder: it asserts the scope guard, the
  * client-ownership guard (404, never 403), ordering, tenant-safe left joins and row mapping.
  */
@@ -62,6 +62,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
     narrowing: () => '',
   }),
 }));
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission: async () => true }));
 vi.mock('server/src/lib/db', () => ({ runWithTenant: vi.fn() }));
 vi.mock('server/src/lib/eventBus/publishers', () => ({}));
 vi.mock('@alga-psa/workflow-streams', () => ({}));
@@ -173,13 +174,16 @@ function readSource(relative: string): string {
 }
 
 describe('billing profile routes and controller', () => {
-  it('exposes GET only, and keeps the contacts route', () => {
+  it('exposes the read and write methods, and keeps the contacts route', () => {
     const list = readSource('../../../app/api/v1/clients/[id]/billing-profiles/route.ts');
     const one = readSource('../../../app/api/v1/clients/[id]/billing-profiles/[profileId]/route.ts');
     expect(list).toContain('export const GET = controller.listBillingProfiles();');
     expect(one).toContain('export const GET = controller.getBillingProfile();');
+    expect(list.match(/export const [A-Z]+ /g)).toEqual(['export const GET ', 'export const POST ']);
+    expect(one.match(/export const [A-Z]+ /g)).toEqual([
+      'export const GET ', 'export const PATCH ', 'export const PUT ', 'export const DELETE ',
+    ]);
     for (const src of [list, one]) {
-      expect(src).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/);
       expect(src).toContain("export const dynamic = 'force-dynamic';");
     }
     expect(readSource('../../../app/api/v1/clients/[id]/billing-profiles/[profileId]/contacts/route.ts'))

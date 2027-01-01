@@ -130,7 +130,7 @@ describe('ProjectGanttView', () => {
   });
 
   it('hides completed tasks when the setting is on', () => {
-    render(<ProjectGanttView {...baseProps} settings={{ hideClosed: true }} onSettingsChange={vi.fn()} />);
+    render(<ProjectGanttView {...baseProps} settings={{ hideClosed: true }} />);
     expect(screen.queryByText('Task 2')).toBeNull();
     expect(screen.queryByText('Task 1')).not.toBeNull();
   });

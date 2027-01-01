@@ -41,6 +41,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../../actions/serviceActions', () => ({
   getServices: (...args: unknown[]) => getServicesMock(...args),
   updateService: (...args: unknown[]) => updateServiceMock(...args),
@@ -338,6 +342,9 @@ function deferPricePreview() {
     return applyButton;
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ServiceCatalogManager price-change rollout reachability', () => {
   beforeEach(configureMocks);

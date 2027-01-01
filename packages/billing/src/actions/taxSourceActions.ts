@@ -16,6 +16,7 @@ import {
   resolveEffectiveTaxSourceForClientInternal,
   type ClientTaxSourceInfo,
 } from '../lib/billing/resolveEffectiveTaxSource';
+import { taxProviderFinalizationBlock } from '../lib/tax-provider/finalizationBlock';
 import {
   actionError,
   isActionMessageError,
@@ -24,6 +25,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type { ClientTaxSourceInfo };
 
@@ -130,7 +132,8 @@ export type InvoiceFinalizationBlockCode =
   | 'not_found'
   | 'already_finalized'
   | 'cancelled'
-  | 'pending_external_tax';
+  | 'pending_external_tax'
+  | 'tax_provider_not_current';
 
 export interface InvoiceFinalizationValidation {
   canFinalize: boolean;
@@ -152,7 +155,7 @@ export async function validateInvoiceFinalizationInternal(
 
   const invoice = await db.table('invoices')
     .where({ invoice_id: invoiceId })
-    .select('tax_source', 'status')
+    .select('tax_source', 'status', 'tax_provider')
     .first();
 
   if (!invoice) {
@@ -176,6 +179,13 @@ export async function validateInvoiceFinalizationInternal(
       error: 'Cannot finalize invoice with pending external tax. Please import tax from the accounting system first.',
       warning: 'Invoice has external tax delegation enabled but tax has not been imported yet.'
     };
+  }
+
+  if (invoice.tax_provider) {
+    const blocked = await taxProviderFinalizationBlock(knex, tenant, invoiceId, invoice.tax_provider);
+    if (blocked) {
+      return { canFinalize: false, code: 'tax_provider_not_current', error: blocked };
+    }
   }
 
   return { canFinalize: true };
@@ -354,9 +364,16 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
-    changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
-  );
+  let result: InvoiceTaxSourceChangeResult;
+  try {
+    result = await withTransaction(knex, (trx: Knex.Transaction) =>
+      changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
+    );
+  } catch (error) {
+    if (!isTaxConfigurationError(error)) throw error;
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
 
   // Switching to delegation is the event that makes the invoice ready for the
   // provider's tax calculation; queue it after commit so the next scheduled

@@ -1,6 +1,5 @@
 'use client';
 import { getNextContractServiceBoundary } from '../../../actions/contractLineSemanticsActions';
-import { Input } from '@alga-psa/ui/components/Input';
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -25,6 +24,8 @@ import {
 } from '@alga-psa/billing/actions/contractLineServiceConfigurationActions';
 import type { UsageMeasurementMode } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { ServiceConfigurationPanel } from '../service-configurations/ServiceConfigurationPanel';
 import {
   BucketOverlayInput,
@@ -335,15 +336,15 @@ const ContractLineServiceForm: React.FC<ContractLineServiceFormProps> = ({
     >
       <DialogContent>
         {effectiveBoundary && (baseConfig.configuration_type === 'Fixed' || baseConfig.configuration_type === 'Usage') && (
-          <div className="mb-4">
+          <div className="mb-field">
             <label htmlFor="service-configuration-effective-boundary">{t('forms.serviceForm.effectiveFrom', {defaultValue: 'Quantity or measurement change effective from'})}</label>
-            <Input id="service-configuration-effective-boundary" type="date" value={effectiveBoundary} onChange={event => setEffectiveBoundary(event.target.value)} />
+            <DatePicker id="service-configuration-effective-boundary" clearable value={dateFromString(effectiveBoundary)} onChange={date => setEffectiveBoundary(dateToString(date))} />
             <p>{t('forms.serviceForm.effectiveHelp', {defaultValue: 'Changes take effect at this service-period boundary. Earlier periods retain their pricing and measurement.'})}</p>
           </div>
         )}
 
           {isLoading ? (
-            <div className="py-8 text-center">
+            <div className="py-empty text-center">
               {t('forms.serviceForm.loading', { defaultValue: 'Loading service configuration...' })}
             </div>
           ) : (

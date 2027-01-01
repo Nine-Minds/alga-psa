@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -83,7 +84,8 @@ async function captureSharedConversation(trx: Knex.Transaction,
     join.andOn('root.ticket_id', '=', 'c.ticket_id').andOn('root.thread_id', '=', 'c.thread_id') });
   owner.tenantJoin(query, 'comments as parent', 'c.parent_comment_id', 'parent.comment_id', { type: 'left', on: join =>
     join.andOn('parent.ticket_id', '=', 'c.ticket_id').andOn('parent.thread_id', '=', 'c.thread_id') });
-  query.where('c.publish_state', 'published').where('root.publish_state', 'published');
+  query.where('c.publish_state', 'published').where('root.publish_state', 'published')
+    .whereRaw('?', [mainStreamThreadSql(trx, 't')]);
   const comment = await query.forShare('c', 't', 'root').select('c.actor_reference_id', 'c.user_id', 'c.actor_display_name', 'c.actor_organization_name',
     'c.deleted_at', 'c.created_at', 'c.updated_at', 'c.note', 'c.markdown_content', 'c.contact_id', 'c.is_system_generated',
     { parent_comment_id: trx.raw("CASE WHEN parent.publish_state = 'published' AND ? IN ('requester', 'shared_it') THEN parent.comment_id ELSE NULL END", [commentAudienceSql(trx, 't', 'root', 'parent')]),

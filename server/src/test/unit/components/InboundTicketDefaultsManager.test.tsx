@@ -241,7 +241,7 @@ describe('InboundTicketDefaultsManager', () => {
     await waitFor(() => expect(mockGetTicketFieldOptions).toHaveBeenCalled());
 
     // Open the form
-    await user.click(screen.getByRole('button', { name: /add defaults/i }));
+    await user.click(screen.getByRole('button', { name: /new defaults/i }));
 
     // Fill required fields
     const shortName = await screen.findByPlaceholderText('email-general');
@@ -331,7 +331,7 @@ describe('InboundTicketDefaultsManager', () => {
     await waitFor(() => expect(mockGetInboundTicketDefaults).toHaveBeenCalled());
     await waitFor(() => expect(mockGetTicketFieldOptions).toHaveBeenCalled());
 
-    await user.click(screen.getByRole('button', { name: /add defaults/i }));
+    await user.click(screen.getByRole('button', { name: /new defaults/i }));
 
     const shortName = await screen.findByPlaceholderText('email-general');
     const displayName = screen.getByPlaceholderText('General email support');

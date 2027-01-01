@@ -6,6 +6,7 @@ import { createTenantKnex } from '@alga-psa/db';
 import type { RmmProvider } from '@alga-psa/types';
 import {
   readRmmIntegrationStatuses,
+  readRmmReconnectRequired,
   writeDeviceSyncSettings,
   type RmmIntegrationStatus,
 } from '../../lib/rmm/rmmIntegrationStatus';
@@ -18,13 +19,19 @@ export const getRmmIntegrationStatuses = withAuth(async (user, { tenant }): Prom
   success: boolean;
   error?: string;
   statuses?: Record<string, RmmIntegrationStatus>;
+  /** Providers that have to be connected again. */
+  reconnectRequired?: string[];
 }> => {
   const permitted = await hasPermission(user as any, 'system_settings', 'read');
   if (!permitted) return { success: false, error: 'Forbidden' };
 
   try {
     const { knex } = await createTenantKnex();
-    return { success: true, statuses: await readRmmIntegrationStatuses(knex, tenant) };
+    const [statuses, reconnectRequired] = await Promise.all([
+      readRmmIntegrationStatuses(knex, tenant),
+      readRmmReconnectRequired(knex, tenant),
+    ]);
+    return { success: true, statuses, reconnectRequired };
   } catch {
     return { success: false, error: 'Unable to load RMM integration statuses.' };
   }

@@ -107,6 +107,14 @@ describe('what the estimate calls a problem', () => {
     expect(total).toMatchObject({ fitsWithFiles: false, fitsRecordsOnly: false });
   });
 
+  // Written page by page, so only the limit of the format applies to them.
+  it('lets a streamed record type grow past what an export holds in memory', () => {
+    const streamed = (count: number) => estimate({ totalRows: count, largestStreamedEntity: { entity: 'audit_entries', count } });
+    expect(streamed(AMP_LIMITS.rowsPerEntity).fitsRecordsOnly).toBe(true);
+    expect(streamed(AMP_LIMITS.rowsPerEntity + 1).exceeded)
+      .toEqual([{ limit: 'rowsPerEntity', value: AMP_LIMITS.rowsPerEntity, actual: AMP_LIMITS.rowsPerEntity + 1, entity: 'audit_entries' }]);
+  });
+
   it('counts the files of a package against the ZIP entry limit', () => {
     const result = estimate({ fileCount: AMP_LIMITS.zipEntries + 1 });
     expect(result.exceeded).toEqual([

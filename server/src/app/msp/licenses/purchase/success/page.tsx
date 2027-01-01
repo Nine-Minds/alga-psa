@@ -52,14 +52,14 @@ export default function LicensePurchaseSuccessPage() {
   }, [isScheduled]);
 
   return (
-    <div className="container mx-auto p-4 max-w-2xl">
+    <div className="max-w-2xl pb-page-edge">
       <SeatTrialReturn afterPurchase />
-      <Card className="mt-8">
-        <CardContent className="pt-12 pb-8 space-y-8">
+      <Card className="mt-block">
+        <CardContent className="pt-card-y space-y-block">
           {/* Success Icon and Title */}
-          <div className="text-center space-y-4">
+          <div className="text-center space-y-block">
             <div className="flex justify-center">
-              <div className="rounded-full bg-primary-100 dark:bg-primary-900/20 p-6">
+              <div className="rounded-full bg-primary-100 dark:bg-primary-900/20 p-card">
                 {isScheduled ? (
                   <Calendar className="h-12 w-12 text-primary-500" />
                 ) : (
@@ -68,7 +68,7 @@ export default function LicensePurchaseSuccessPage() {
               </div>
             </div>
             <div>
-              <h1 className="text-3xl font-bold mb-2">
+              <h1 className="text-3xl font-bold mb-title">
                 {isScheduled
                   ? t('purchaseSuccess.scheduledTitle', { defaultValue: 'Change scheduled successfully!' })
                   : t('purchaseSuccess.updatedTitle', { defaultValue: 'Update successful!' })}
@@ -88,7 +88,7 @@ export default function LicensePurchaseSuccessPage() {
 
           {/* License Count Display */}
           {loading ? (
-            <div className="flex items-center justify-center gap-3 text-muted-foreground py-6">
+            <div className="flex items-center justify-center gap-toolbar text-muted-foreground py-empty">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>
                 {isScheduled
@@ -101,8 +101,8 @@ export default function LicensePurchaseSuccessPage() {
               </span>
             </div>
           ) : (
-            <div className="rounded-lg border bg-gradient-to-br from-primary-100 via-primary-50 to-blue-50 dark:from-primary-900/30 dark:via-primary-950/20 dark:to-blue-950/10 p-6">
-              <div className="flex items-center justify-center gap-3 mb-3">
+            <div className="rounded-lg border bg-gradient-to-br from-primary-100 via-primary-50 to-blue-50 dark:from-primary-900/30 dark:via-primary-950/20 dark:to-blue-950/10 p-tile">
+              <div className="flex items-center justify-center gap-toolbar mb-head">
                 <Users className="h-6 w-6 text-primary-500" />
                 <h2 className="text-lg font-semibold">
                   {t('purchaseSuccess.licenseInformation', { defaultValue: 'License information' })}
@@ -111,7 +111,7 @@ export default function LicensePurchaseSuccessPage() {
               <div className="text-center space-y-2">
                 {licenseCount !== undefined && (
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">
+                    <p className="text-sm text-muted-foreground mb-label">
                       {t('purchaseSuccess.youNowHave', { defaultValue: 'You now have' })}
                     </p>
                     <p className="text-5xl font-bold text-primary-500">
@@ -120,15 +120,15 @@ export default function LicensePurchaseSuccessPage() {
                         : licenseCount}
                     </p>
                     {licenseCount !== null && (
-                      <p className="text-lg text-muted-foreground mt-1">
+                      <p className="text-lg text-muted-foreground mt-title">
                         {t('purchaseSuccess.totalLicenses', { defaultValue: 'total licenses' })}
                       </p>
                     )}
                   </div>
                 )}
                 {isScheduled && scheduledDate && (
-                  <div className="mt-4 pt-4 border-t border-primary-200 dark:border-primary-800">
-                    <p className="text-sm text-muted-foreground mb-1">
+                  <div className="mt-block pt-block border-t border-primary-200 dark:border-primary-800">
+                    <p className="text-sm text-muted-foreground mb-label">
                       {t('purchaseSuccess.changeEffective', { defaultValue: 'Change effective' })}
                     </p>
                     <p className="text-xl font-semibold text-orange-600 dark:text-orange-400">
@@ -141,13 +141,13 @@ export default function LicensePurchaseSuccessPage() {
           )}
 
           {/* Next Steps */}
-          <div className="rounded-lg border p-6 space-y-4">
+          <div className="rounded-lg border p-tile space-y-block">
             <h3 className="text-lg font-semibold">
               {t('purchaseSuccess.whatsNext', { defaultValue: "What's next?" })}
             </h3>
             {isScheduled ? (
-              <ul className="space-y-3">
-                <li className="flex items-start gap-3">
+              <ul className="space-y-block">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.currentLicenses', {
@@ -155,7 +155,7 @@ export default function LicensePurchaseSuccessPage() {
                     })}
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.autoUpdate', {
@@ -163,7 +163,7 @@ export default function LicensePurchaseSuccessPage() {
                     })}
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.emailConfirmation', {
@@ -173,8 +173,8 @@ export default function LicensePurchaseSuccessPage() {
                 </li>
               </ul>
             ) : (
-              <ul className="space-y-3">
-                <li className="flex items-start gap-3">
+              <ul className="space-y-block">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.activeReady', {
@@ -182,7 +182,7 @@ export default function LicensePurchaseSuccessPage() {
                     })}
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.createUsers', {
@@ -190,7 +190,7 @@ export default function LicensePurchaseSuccessPage() {
                     })}
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
+                <li className="flex items-start gap-toolbar">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.invoiceProrated', {
@@ -204,15 +204,15 @@ export default function LicensePurchaseSuccessPage() {
 
           {/* Session ID (for debugging/support) */}
           {sessionId && (
-            <details className="rounded-lg border p-4">
+            <details className="rounded-lg border p-tile">
               <summary className="text-sm font-medium cursor-pointer hover:text-primary-500">
                 {t('purchaseSuccess.sessionDetails', { defaultValue: 'Session details (for support)' })}
               </summary>
-              <div className="mt-3 pt-3 border-t">
-                <p className="text-xs text-muted-foreground mb-1">
+              <div className="mt-block pt-block border-t">
+                <p className="text-xs text-muted-foreground mb-label">
                   {t('purchaseSuccess.sessionId', { defaultValue: 'Session ID:' })}
                 </p>
-                <p className="text-xs font-mono bg-muted p-2 rounded break-all">
+                <p className="text-xs font-identifier bg-muted p-2 rounded break-all">
                   {sessionId}
                 </p>
               </div>
@@ -220,15 +220,15 @@ export default function LicensePurchaseSuccessPage() {
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-toolbar pt-2">
             <Link href="/msp/settings/users" className="flex-1">
-              <Button id="go-to-users-btn" variant="default" className="w-full gap-2">
+              <Button id="go-to-users-btn" variant="default" className="w-full gap-toolbar">
                 {t('purchaseSuccess.backToUsers', { defaultValue: 'Back to Users' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
             <Link href="/msp/account" className="flex-1">
-              <Button id="go-to-account-btn" variant="outline" className="w-full gap-2">
+              <Button id="go-to-account-btn" variant="outline" className="w-full gap-toolbar">
                 {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>

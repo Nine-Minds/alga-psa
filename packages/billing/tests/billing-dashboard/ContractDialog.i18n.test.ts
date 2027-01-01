@@ -58,11 +58,10 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.form.useTenantDefaultsLabel',
       'contractDialog.form.noticePeriodLabel',
       'contractDialog.form.renewalTermLabel',
-      'contractDialog.validation.requiredFields',
       'contractDialog.validation.client',
       'contractDialog.validation.contractName',
-      'contractDialog.validation.billingFrequency',
       'contractDialog.validation.startDate',
+      'contractDialog.validation.endBeforeStart',
       'contractDialog.validation.poNumberRequired',
       'contractDialog.validation.noticePeriodInvalid',
       'contractDialog.validation.renewalTermInvalid',
@@ -71,9 +70,7 @@ describe('ContractDialog i18n wiring contract', () => {
       'renewal.modes.manual',
       'renewal.modes.auto',
       'renewal.modes.none',
-      'common.actions.cancel',
-      'contractDialog.actions.updateContract',
-      'contractDialog.actions.createContract',
+      'contractDialog.actions.saveAsDraft',
     ];
 
     for (const key of keyChecks) {
@@ -109,7 +106,6 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.po.numberLabel',
       'contractDialog.po.numberPlaceholder',
       'contractDialog.po.amountLabel',
-      'contractDialog.po.amountPlaceholder',
       'contractDialog.presets.heading',
       'contractDialog.presets.headingTooltip',
       'contractDialog.presets.loading',

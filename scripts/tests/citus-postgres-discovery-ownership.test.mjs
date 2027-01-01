@@ -13,6 +13,8 @@ const server = path.join(root, 'server');
 const vitest = path.join(root, 'node_modules/vitest/vitest.mjs');
 const postgresSuite = 'server/src/test/integration/emailOAuthGrants.integration.test.ts';
 const citusSuite = 'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts';
+// Collected through a `../` path from server/, which `**` excludes do not cover.
+const temporalCitusSuite = 'ee/temporal-workflows/src/__tests__/integration/autopayReconcile.citus.integration.test.ts';
 
 test('actual Vitest collections reconcile PostgreSQL and mandatory Citus ownership separately', t => {
   const temporary = mkdtempSync(path.join(tmpdir(), 'citus-discovery-owner-'));
@@ -22,17 +24,18 @@ test('actual Vitest collections reconcile PostgreSQL and mandatory Citus ownersh
     const output = path.join(temporary, `${backend}.json`);
     const env = { ...process.env, TEST_DB_BACKEND: backend, REQUIRE_CITUS: requireCitus ? '1' : '' };
     const result = spawnSync(process.execPath, [vitest, 'list', '--filesOnly',
-      ...suites.map(suite => path.join(server, suite.slice('server/'.length))), `--json=${output}`],
+      ...suites.map(suite => path.join(root, suite)), `--json=${output}`],
     { cwd: server, encoding: 'utf8', timeout: 60_000, env });
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
     return JSON.parse(readFileSync(output, 'utf8')).map(entry =>
       path.relative(root, path.resolve(server, entry.file)).split(path.sep).join('/'));
   };
 
-  const candidateFiles = [postgresSuite, citusSuite];
+  const candidateFiles = [postgresSuite, citusSuite, temporalCitusSuite];
   const postgresCandidates = candidateFiles.filter(isPostgresIntegrationTest);
   assert.deepEqual(postgresCandidates, [postgresSuite]);
   assert.equal(isCitusOwnedIntegrationTest(citusSuite), true);
+  assert.equal(isCitusOwnedIntegrationTest(temporalCitusSuite), true);
 
   const postgresCollection = collect({ backend: 'postgres', requireCitus: false, suites: candidateFiles });
   assert.deepEqual(postgresCollection, [postgresSuite]);
@@ -52,9 +55,9 @@ test('actual Vitest collections reconcile PostgreSQL and mandatory Citus ownersh
     collections: [{ runner: 'integration', status: 'passed', files: postgresCollection }] });
   assert.equal(postgresDiscovery.status, 'passed', postgresDiscovery.failures.join('\n'));
 
-  const citusCollection = collect({ backend: 'citus', requireCitus: true, suites: [citusSuite] });
-  assert.deepEqual(citusCollection, [citusSuite]);
-  const citusDiscovery = reconcileDiscovery({ root, candidates: [citusSuite],
+  const citusCollection = collect({ backend: 'citus', requireCitus: true, suites: [citusSuite, temporalCitusSuite] });
+  assert.deepEqual(citusCollection.sort(), [temporalCitusSuite, citusSuite]);
+  const citusDiscovery = reconcileDiscovery({ root, candidates: [citusSuite, temporalCitusSuite],
     collections: [{ runner: 'citus-runtime', status: 'passed', files: citusCollection }] });
   assert.equal(citusDiscovery.status, 'passed', citusDiscovery.failures.join('\n'));
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
-import { getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
+import { getMigrationInspectionDiagnostics, getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
 import { WHOLE_TENANT_ENTITY } from '@/lib/migrations/types';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
@@ -13,6 +13,7 @@ const fixture = vi.hoisted(() => ({
     { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
   ],
   source: { source_system: 'connectwise-psa', source_type: 'connectwise-psa-csv' },
+  jobFailure: {} as Record<string, unknown>,
   reports: new Map<string, unknown>(),
   translate: vi.fn((_key: string, options: { defaultValue: string }) => options.defaultValue),
 }));
@@ -49,6 +50,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
           migration_job_id: 'job', price_book_id: null, ...fixture.source,
           created_at: 0, updated_at: 0, source_origin: 'pull',
           source_file_ids: fixture.sourceFiles.map(file => file.file_id),
+          ...fixture.jobFailure,
         };
         return { summary: fixture.reports.get(this.reportType) ?? { issues: [], excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
@@ -99,6 +101,56 @@ it('protects stored monetary values with the download grants while retaining war
   } finally {
     fixture.reports.delete('conversion');
   }
+});
+
+describe('preparation failure details', () => {
+  const raw = "EACCES: permission denied, open '/tmp/amp-prepare-a21/source.csv'";
+
+  it.each(['conversion_failed', 'no_importable_records'])('keeps %s exception details out of the spreadsheet response', async failure_code => {
+    const diagnostic = { code: 'AMP_NOT_SQLITE', message: raw, file: '/tmp/amp-prepare-a21/source.csv' };
+    fixture.jobFailure = {
+      source_type: 'generic', state: 'failed', failure_code, error: raw, failure_diagnostics: JSON.stringify([diagnostic]),
+    };
+    fixture.reports.set('inspection', { diagnostics: [diagnostic] });
+    fixture.reports.set('conversion', { diagnostics: [{ code: 'CSV_MISSING_REQUIRED', message: 'Missing email', params: { columns: 'email' } }] });
+    try {
+      const details = await getMigrationJobDetails('job');
+      expect(details).toMatchObject({ failureCode: failure_code, error: null, failureDiagnostics: [] });
+      expect(details.conversionNotes).toMatchObject([{ code: 'CSV_MISSING_REQUIRED', params: { columns: 'email' } }]);
+      expect(JSON.stringify(details)).not.toContain('/tmp/amp-prepare');
+      expect(await getMigrationInspectionDiagnostics('job')).toEqual([]);
+    } finally {
+      fixture.jobFailure = {};
+      fixture.reports.delete('inspection');
+      fixture.reports.delete('conversion');
+    }
+  });
+
+  it('retains the spreadsheet row and widths without returning the parser message', async () => {
+    fixture.jobFailure = {
+      source_type: 'generic', state: 'failed', failure_code: 'csv_column_count', error: raw,
+      failure_diagnostics: [{ code: 'csv_column_count', message: raw, file: '/tmp/amp-prepare-a21/source.csv', row: 7, found: 3, expected: 5 }],
+    };
+    try {
+      const details = await getMigrationJobDetails('job');
+      expect(details.failureDiagnostics).toEqual([{ code: 'csv_column_count', message: '', row: 7, found: 3, expected: 5 }]);
+      expect(JSON.stringify(details)).not.toContain('/tmp/amp-prepare');
+    } finally {
+      fixture.jobFailure = {};
+    }
+  });
+
+  it.each([
+    { source_type: 'connectwise-psa-csv', failure_code: 'conversion_failed' },
+    { source_type: 'generic', failure_code: null },
+  ])('keeps existing detail for failures outside generic spreadsheet preparation', async job => {
+    fixture.jobFailure = { ...job, state: 'failed', error: raw };
+    try {
+      expect((await getMigrationJobDetails('job')).error).toBe(raw);
+    } finally {
+      fixture.jobFailure = {};
+    }
+  });
 });
 
 describe('preflight CSV', () => {

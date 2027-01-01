@@ -171,7 +171,7 @@ export default function TicketLinkedTasksBadge({
               return (
                 <div
                   key={task.link_id}
-                  className="w-full text-left px-3 py-2 flex items-center justify-between gap-2 border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+                  className="w-full text-left px-3 py-2 flex items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-100))] last:border-b-0"
                   title={restrictedLabel}
                 >
                   <div className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ export default function TicketLinkedTasksBadge({
               <button
                 key={task.link_id}
                 type="button"
-                className="w-full text-left px-3 py-2 hover:bg-[rgb(var(--color-border-100))] flex items-center justify-between gap-2 border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+                className="w-full text-left px-3 py-2 hover:bg-[rgb(var(--color-border-100))] flex items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-100))] last:border-b-0"
                 onClick={() => handleOpenTask(task)}
                 disabled={openingTaskId === task.task_id}
               >

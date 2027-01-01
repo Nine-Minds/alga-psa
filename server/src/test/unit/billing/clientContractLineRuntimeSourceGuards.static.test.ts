@@ -117,7 +117,12 @@ function findDroppedTableRuntimeUsages(relativePaths: string[]): string[] {
   ];
 
   for (const relativePath of relativePaths) {
-    const source = stripComments(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
+    const raw = fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+    if (!/client_contract_/i.test(raw)) {
+      continue;
+    }
+
+    const source = stripComments(raw);
 
     for (const pattern of patterns) {
       pattern.lastIndex = 0;

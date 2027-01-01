@@ -24,6 +24,7 @@ import type {
   TenantExportExclusion,
   TenantExportFailureCode,
   TenantExportLimitOverage,
+  TenantExportProgress,
   TenantExportState,
   TenantImportBlocker,
   TenantImportFailedRecord,
@@ -33,9 +34,10 @@ import type {
 } from '@/lib/migrations/types';
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { WITHHELD_AUDIT_GROUPS, parseWithheldGroups } from '@alga-psa/jobs/lib/migrations/auditEntryPolicy';
 import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
 import type { TenantImportDifference } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
-import { STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { LEFT_OUT_RECORD_LABELS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
 export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
@@ -443,6 +445,44 @@ export const MIGRATION_ENTITY_LABELS = {
   tag_references: 'Settings that use a tag',
   invoice_custom_fields: 'Invoice custom fields',
   attribute_definitions: 'Attribute definitions',
+  contract_templates: 'Contract templates',
+  contract_template_lines: 'Contract template lines',
+  contract_template_line_terms: 'Billing terms of contract template lines',
+  contract_template_line_services: 'Contract template line services',
+  contract_template_service_configs: 'Contract template service configuration',
+  contract_template_service_fixed_configs: 'Fixed-fee settings of contract template services',
+  contract_template_service_hourly_configs: 'Hourly settings of contract template services',
+  contract_template_service_usage_configs: 'Usage settings of contract template services',
+  contract_template_service_bucket_configs: 'Included hours of contract template services',
+  contract_template_line_fixed_configs: 'Fixed-fee settings of contract template lines',
+  contract_template_buckets: 'Contract template hour buckets',
+  contract_template_bucket_services: 'Services that draw from template hour buckets',
+  contract_template_prepaid_blocks: 'Contract template prepaid blocks',
+  contract_template_service_defaults: 'Contract template service defaults',
+  contract_template_legacy_services: 'Services of older contract templates',
+  contract_template_price_schedules: 'Contract template price schedules',
+  contract_template_price_sets: 'Further currencies of contract templates',
+  contract_template_prices: 'Contract template prices in further currencies',
+  contract_template_discount_copies: 'Default discounts already added to contracts',
+  contract_line_presets: 'Contract line presets',
+  contract_line_preset_services: 'Contract line preset services',
+  contract_line_preset_fixed_configs: 'Fixed-fee settings of contract line presets',
+  contract_line_preset_prepaid_blocks: 'Prepaid blocks of contract line presets',
+  marketplace_supplier_offers: 'Marketplace supplier offers',
+  marketplace_offer_costs: 'Costs of marketplace supplier offers',
+  marketplace_pricing_policies: 'Marketplace pricing policies',
+  marketplace_pricing_policy_versions: 'Versions of marketplace pricing policies',
+  marketplace_pricing_assignments: 'Marketplace pricing rules of products and contracts',
+  marketplace_pricing_decisions: 'Marketplace price calculations',
+  marketplace_pricing_publications: 'Published marketplace prices',
+  marketplace_quantity_links: 'Marketplace quantity links of contracts',
+  marketplace_pricing_review_issues: 'Marketplace pricing issues',
+  marketplace_reconciliation_issues: 'Marketplace billing issues',
+  marketplace_reconciliation_issue_events: 'History of marketplace billing issues',
+  marketplace_invoice_evidence: 'Marketplace costs and margins of invoices',
+  marketplace_invoice_evidence_segments: 'Marketplace cost and margin lines of invoices',
+  marketplace_renewal_rules: 'Marketplace renewal window rules',
+  audit_entries: 'Audit log entries',
 } satisfies Record<AmpEntityType, string>;
 
 /**
@@ -457,6 +497,7 @@ export const MIGRATION_AUXILIARY_LABELS = {
   package_diagnostics: 'Package notes',
   attachments: 'Attachments',
   exclusions: 'Exclusions',
+  protected_files: 'Files from named conversations',
 } satisfies Record<AmpAuxiliaryTable, string>;
 
 export function recordTypeLabel(type: string, t: MigrationTranslate): string {
@@ -988,6 +1029,30 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.storageRejected',
     defaultValue: 'The server rejected this upload. Ask your administrator to check the storage file-type configuration.',
   },
+  AMP_SPREADSHEET_ROW_WIDTH: {
+    key: 'importExport.migration.errors.spreadsheetRowWidth',
+    defaultValue: 'Row {{row}} has {{actual}} columns but the header row has {{expected}}. Check for a missing or extra separator.',
+  },
+  AMP_SPREADSHEET_MALFORMED_QUOTES: {
+    key: 'importExport.migration.errors.spreadsheetMalformedQuotes',
+    defaultValue: 'Check the quotation marks in row {{row}}. Use two quotation marks for a literal quotation mark inside a quoted field.',
+  },
+  AMP_SPREADSHEET_NO_HEADER: {
+    key: 'importExport.migration.errors.spreadsheetNoHeader',
+    defaultValue: 'The spreadsheet has no header row. Put the column names in the first row.',
+  },
+  AMP_SPREADSHEET_UNDETECTABLE_DELIMITER: {
+    key: 'importExport.migration.errors.spreadsheetUndetectableDelimiter',
+    defaultValue: 'The column separator could not be determined. Save the file with commas, semicolons or tabs between columns.',
+  },
+  AMP_SPREADSHEET_UNREADABLE_WORKBOOK: {
+    key: 'importExport.migration.errors.spreadsheetUnreadableWorkbook',
+    defaultValue: 'The workbook could not be opened. Save a new, unprotected XLSX copy and upload it again.',
+  },
+  AMP_SPREADSHEET_NO_WORKSHEET: {
+    key: 'importExport.migration.errors.spreadsheetNoWorksheet',
+    defaultValue: 'The workbook has no worksheet. Add a worksheet with column names in the first row.',
+  },
   AMP_SPREADSHEET_FAILED: {
     key: 'importExport.migration.errors.spreadsheetFailed',
     defaultValue: 'The spreadsheet could not be imported. Please try again.',
@@ -1120,6 +1185,18 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.spreadsheetUnrecognized',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
   },
+  spreadsheet_unreadable_workbook: {
+    key: 'importExport.migration.failures.spreadsheetUnreadableWorkbook',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNREADABLE_WORKBOOK.defaultValue,
+  },
+  spreadsheet_no_worksheet: {
+    key: 'importExport.migration.failures.spreadsheetNoWorksheet',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_NO_WORKSHEET.defaultValue,
+  },
+  spreadsheet_undetectable_delimiter: {
+    key: 'importExport.migration.failures.spreadsheetUndetectableDelimiter',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNDETECTABLE_DELIMITER.defaultValue,
+  },
   csv_empty: {
     key: 'importExport.migration.failures.csvEmpty',
     defaultValue: 'This file is empty or has no rows below its header row.',
@@ -1212,9 +1289,16 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
 };
 
+/** These failures have a complete localized explanation without a row finding. */
+export function hasSpreadsheetFormatFailure(code: string | null): boolean {
+  return code === 'spreadsheet_unreadable_workbook'
+    || code === 'spreadsheet_no_worksheet'
+    || code === 'spreadsheet_undetectable_delimiter';
+}
+
 /** Where a CSV file could not be read. */
 export interface CsvReadFinding {
-  file: string;
+  file?: string;
   row?: number;
   found?: number;
   expected?: number;
@@ -1406,6 +1490,7 @@ export const MIGRATION_TARGET_ENTITIES = {
   urgencies: 'work_urgencies',
   impacts: 'work_impacts',
   ticket_audit_logs: 'work_activity',
+  audit_logs: 'audit_entries',
   handoff_history: 'handoff_activity',
   asset_associations: 'asset_links',
   time_period_types: 'time_period_kinds',
@@ -1521,6 +1606,43 @@ export const MIGRATION_TARGET_ENTITIES = {
   tag_references: 'tag_references',
   custom_fields: 'invoice_custom_fields',
   attribute_definitions: 'attribute_definitions',
+  contract_templates: 'contract_templates',
+  contract_template_lines: 'contract_template_lines',
+  contract_template_line_terms: 'contract_template_line_terms',
+  contract_template_line_services: 'contract_template_line_services',
+  contract_template_line_service_configuration: 'contract_template_service_configs',
+  contract_template_line_service_fixed_config: 'contract_template_service_fixed_configs',
+  contract_template_line_service_hourly_config: 'contract_template_service_hourly_configs',
+  contract_template_line_service_usage_config: 'contract_template_service_usage_configs',
+  contract_template_line_service_bucket_config: 'contract_template_service_bucket_configs',
+  contract_template_line_fixed_config: 'contract_template_line_fixed_configs',
+  contract_template_line_buckets: 'contract_template_buckets',
+  contract_template_line_bucket_services: 'contract_template_bucket_services',
+  contract_template_line_prepaid_blocks: 'contract_template_prepaid_blocks',
+  contract_template_line_defaults: 'contract_template_service_defaults',
+  contract_template_services: 'contract_template_legacy_services',
+  contract_template_pricing_schedules: 'contract_template_price_schedules',
+  contract_template_price_sets: 'contract_template_price_sets',
+  contract_template_prices: 'contract_template_prices',
+  contract_template_discount_copies: 'contract_template_discount_copies',
+  contract_line_presets: 'contract_line_presets',
+  contract_line_preset_services: 'contract_line_preset_services',
+  contract_line_preset_fixed_config: 'contract_line_preset_fixed_configs',
+  contract_line_preset_prepaid_blocks: 'contract_line_preset_prepaid_blocks',
+  marketplace_supplier_offers: 'marketplace_supplier_offers',
+  marketplace_offer_costs: 'marketplace_offer_costs',
+  marketplace_pricing_policies: 'marketplace_pricing_policies',
+  marketplace_pricing_policy_versions: 'marketplace_pricing_policy_versions',
+  marketplace_pricing_policy_assignments: 'marketplace_pricing_assignments',
+  marketplace_pricing_decisions: 'marketplace_pricing_decisions',
+  marketplace_pricing_publications: 'marketplace_pricing_publications',
+  marketplace_contract_item_bindings: 'marketplace_quantity_links',
+  marketplace_pricing_review_issues: 'marketplace_pricing_review_issues',
+  marketplace_reconciliation_issues: 'marketplace_reconciliation_issues',
+  marketplace_reconciliation_issue_history: 'marketplace_reconciliation_issue_events',
+  marketplace_invoice_evidence_snapshots: 'marketplace_invoice_evidence',
+  marketplace_invoice_evidence_snapshot_segments: 'marketplace_invoice_evidence_segments',
+  marketplace_renewal_window_rules: 'marketplace_renewal_rules',
   clients: 'organizations',
   client_locations: 'locations',
   contacts: 'contacts',
@@ -1537,7 +1659,6 @@ const MIGRATION_TARGET_LABELS = {
   asset: 'Asset',
   product: 'Product',
   vendor: 'Vendor',
-  audit_logs: 'Audit logs',
 };
 
 export function migrationTargetEntityLabel(entityType: string, translate: MigrationTranslate): string {
@@ -1583,6 +1704,10 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_28_REQUIRED: 'This table requires AMP 2.8.0 or later.',
   AMP_29_REQUIRED: 'This table requires AMP 2.9.0 or later.',
   AMP_210_REQUIRED: 'This table requires AMP 2.10.0 or later.',
+  AMP_211_REQUIRED: 'This table requires AMP 2.11.0 or later.',
+  AMP_212_REQUIRED: 'This table requires AMP 2.12.0 or later.',
+  AMP_213_REQUIRED: 'This table requires AMP 2.13.0 or later.',
+  AMP_214_REQUIRED: 'This table requires AMP 2.14.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1590,6 +1715,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
   TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
+  PROTECTED_FILES_HELD_BACK: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
   CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
@@ -1859,6 +1985,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
+  PROTECTED_FILES_HELD_BACK: '{{count}} file(s) from named ticket conversations: the package carries them, and an import holds them back because their conversations do not travel.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
   FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records. They stay in the exported workspace.',
   BILLING_DETAILS_NOT_CARRIED: '{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.',
@@ -1871,12 +1998,19 @@ export const EXPORT_EXCLUSION_COPY = {
   USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.',
   RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in the exported workspace.',
   DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
+  PART_NOT_CARRIED: '{{entity}} ({{count}}): these stay in the exported workspace: {{fields}}.',
   ARRIVES_UNSCHEDULED: '{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.',
   ARRIVES_CANCELLED: '{{entity}} ({{count}}): they arrive cancelled.',
   ARRIVES_ENDED: '{{entity}} ({{count}}): they arrive as ended and cannot be joined.',
   ARRIVES_OFF: '{{entity}} ({{count}}): they arrive switched off.',
   ARRIVES_PAUSED: '{{entity}} ({{count}}): their SLA clock arrives paused.',
   ARRIVES_AS_HISTORY: '{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.',
+  ARRIVES_AS_AUDIT_HISTORY: '{{entity}} ({{count}}): they are kept as history of the exported workspace, not as changes made in this one.',
+  AUDIT_SECURITY_WITHHELD: 'Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.',
+  AUDIT_ENTRIES_NOT_CARRIED: 'Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.',
+  AUDIT_DETAILS_WITHHELD: 'Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.',
+  INVOICE_PDFS_RENDERED: 'Finalized invoices and credit notes for which no stored PDF could be confirmed as the issued one ({{count}}): the export holds one that was made for it and may differ from what the client received.',
+  INVOICE_PDF_MISSING: 'A finalized invoice or credit note travels without a PDF: no stored PDF could be confirmed as the issued one, and none could be made.',
   FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
@@ -1888,9 +2022,10 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY'];
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
-const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
+const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY', 'ARRIVES_AS_AUDIT_HISTORY'];
+const AUDIT_GROUP_CODES: ReadonlySet<string> = new Set(['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED']);
+const COUNTED_EXCLUSIONS = new Set(['PROTECTED_FILES_HELD_BACK', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */
 const AREA_STATEMENTS: ReadonlySet<string> = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED']);
@@ -1918,6 +2053,7 @@ export const TENANT_IMPORT_BLOCKER_COPY = {
   TRANSFER_PERIOD_INVOICE: 'Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.',
   TRANSFER_PERIOD_UNSUPPORTED: 'A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.',
   TRANSFER_USAGE_QUANTITY: 'A usage record has no valid quantity. Correct it in the exported workspace, then export again.',
+  TRANSFER_SNAPSHOT_INVALID: 'A signed quote record does not match what was signed. Upload the export exactly as it was produced. If it still fails, the record is damaged in the exported workspace.',
   TRANSFER_CREDIT_HISTORY: 'Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.',
   TRANSFER_PRICING_MISSING: 'Prices of services on a contract are missing or damaged in the package. Export the workspace again.',
   TRANSFER_OWNER_MISSING: '{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.',
@@ -2003,6 +2139,11 @@ function detailNames(fields: string, translate: MigrationTranslate): string {
     : field).join(', ');
 }
 
+/** The kinds of audit entries an export held back, each with its number. */
+const withheldAuditGroupNames = (fields: string | undefined, translate: MigrationTranslate): string => parseWithheldGroups(fields)
+  .map(({ group, count }) => `${translate(`importExport.export.withheldAuditGroups.${group}`, { defaultValue: WITHHELD_AUDIT_GROUPS[group].label })} (${count})`)
+  .join('; ');
+
 /** What a cleared link pointed at; the column itself means nothing to a reader. */
 function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | undefined {
   const entity = exclusion.entity as AmpEntityType;
@@ -2011,12 +2152,12 @@ function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | un
 }
 
 /**
- * A billing record type that the format carries arrives; only details of it stay behind.
+ * A billing record type that the format carries arrives; only details of it, or some of its records, stay behind.
  * Exports made before the details were named can only say that much.
  */
 function exclusionCopyCode({ code, entity, fields }: TenantExportExclusion): string | undefined {
   if (code !== 'FINANCIAL_HISTORY_UNSUPPORTED' || !entity || !Object.hasOwn(AMP_ENTITY_REFERENCES, entity)) return code;
-  if (fields) return 'DETAILS_NOT_CARRIED';
+  if (fields) return Object.hasOwn(LEFT_OUT_RECORD_LABELS, fields) ? 'PART_NOT_CARRIED' : 'DETAILS_NOT_CARRIED';
   return uncarriedArea(entity) ? code : 'BILLING_DETAILS_NOT_CARRIED';
 }
 
@@ -2024,11 +2165,13 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   const code = exclusionCopyCode(exclusion);
   const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
   const target = code === 'REFERENCE_CLEARED' ? clearedLinkTarget(exclusion) : undefined;
+  const auditGroups = AUDIT_GROUP_CODES.has(code ?? '') ? withheldAuditGroupNames(exclusion.fields, translate) : undefined;
   const complete =
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
     (code !== 'REFERENCE_CLEARED' || target != null) &&
+    auditGroups !== '' &&
     (code !== 'DETAILS_NOT_CARRIED' || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
@@ -2043,13 +2186,33 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,
     entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate, code) : undefined,
-    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
+    fields: code === 'DETAILS_NOT_CARRIED' || code === 'PART_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : auditGroups,
     target: target ? migrationEntityLabel(target, translate) : undefined,
   });
   const stays = code === 'RECORDS_NOT_CARRIED' && Object.hasOwn(STAY_BEHIND_REASONS, exclusion.entity!) ? exclusion.entity as keyof typeof STAY_BEHIND_REASONS : undefined;
   if (stays) return `${message} ${translate(`importExport.export.stayBehindReasons.${stays}`, { defaultValue: STAY_BEHIND_REASONS[stays] })}`;
-  // A bare count needs no copy of its own: the statement already reads as one line.
-  return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
+  // A bare count needs no copy of its own: the statement already reads as one line. Only an import knows how many
+  // records a missing record type leaves in the package.
+  const number = code === 'DOMAIN_NOT_PROVISIONED' ? exclusion.count : (exclusion.occurrences ?? 1) > 1 ? exclusion.occurrences : undefined;
+  return number ? `${message} (${number})` : message;
+}
+
+/** What a running export is doing right now, for the list and for its own page. */
+export function exportProgressMessage(progress: TenantExportProgress | null, translate: MigrationTranslate, locale: string): string | null {
+  if (!progress?.entity) return null;
+  if (progress.pdfs && progress.pdfs.done < progress.pdfs.total) {
+    return translate('importExport.export.home.progressPdfs', {
+      defaultValue: 'Making invoice PDFs: {{done}} of {{total}}',
+      done: formatMigrationCount(progress.pdfs.done, locale),
+      total: formatMigrationCount(progress.pdfs.total, locale),
+    });
+  }
+  return translate('importExport.export.home.progress', {
+    defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
+    entity: migrationEntityLabel(progress.entity, translate),
+    rows: formatMigrationCount(progress.rows, locale),
+    files: formatMigrationCount(progress.files, locale),
+  });
 }
 
 /** Whether a finished export can be imported into another workspace, stated before anyone relies on it. */

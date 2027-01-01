@@ -14,7 +14,6 @@
       "selectAllExplanation": "Välj överordnade grupper eller enskilda rader för att styra vilka fakturor som skapas.",
       "filterPlaceholder": "Filtrera efter kund",
       "dateRange": "Faktureringsperiod",
-      "search": "Tillämpa",
       "groupedPreviewUnavailable": "Förhandsgranskningen stöder grupperade val. Direktåtgärden ”Skapa från förhandsgranskning” stöder fortfarande bara ett val åt gången.",
       "selectionHintCombined": "1 faktura om överordnad grupp väljs",
       "selectionHintSeparate": "Välj poster var för sig",
@@ -322,12 +321,10 @@
       "notYetDue": "Ännu inte dags att fakturera"
     },
     "filters": {
-      "title": "Filter",
       "windowOpen": "Öppen period",
       "charge": "Debitering",
       "currency": "Valuta",
-      "any": "alla",
-      "clear": "Rensa",
+      "any": "Alla",
       "countSummary": "Grupper: {{groups}} · rader: {{obligations}}"
     },
     "lateTime": {
@@ -344,6 +341,15 @@
       },
       "nextInvoice": "Faktureras på nästa faktura",
       "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
+    },
+    "inactiveLineWork": {
+      "title": "Inte fakturerat: arbete på inaktiva avtalsrader",
+      "description": "Den här godkända tiden och förbrukningen har aldrig fakturerats, och avtalsraden har tagits bort eller inaktiverats. Ingen faktura tar med dem så länge raden är inaktiv.",
+      "columns": {
+        "contractLine": "Avtalsrad",
+        "quantity": "Antal"
+      },
+      "hours": "{{hours}} tim"
     },
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
@@ -432,6 +438,7 @@
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
       "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Standardskattesatsen kan inte tillämpas på den här kunden. Kontrollera standardskattesatsen och kundens skatteinställningar och försök igen.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
       "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",
       "INVOICE_NUMBER_CONFLICT": "Det här fakturanumret används redan.",
@@ -674,7 +681,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Återkommande tjänsteperioder",
     "description": "Granska täckningsperioder för återkommande fakturor för en kundavtalsrad, felsök varför arbete ska eller inte ska faktureras och granska faktureringshistorik länkad till fakturans detaljrader.",
     "fields": {
       "scheduleSelect": "Välj schema",
@@ -769,6 +775,8 @@
       "integrity_repair": "Reparerad för dataintegritet",
       "invoice_linkage_repair": "Reparerad efter rättelse av fakturakoppling",
       "admin_correction": "Rättad administrativt",
+      "contract_line_inactive": "Avtalsraden var inaktiv",
+      "contract_line_fee_discarded": "Avgiften ströks när avtalsraden togs bort",
       "initial_materialization": "Skapad utifrån källans intervall",
       "backfill_materialization": "Skapad vid efterhandskomplettering",
       "hourly_usage_arrears_repair": "Flyttad till efterskottsfakturering (tim- och förbrukningsrader faktureras i efterskott)",
@@ -818,12 +826,9 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringscykler",
-    "tooltip": "Konfigurera kundernas faktureringsscheman och förhandsgranska de faktureringsperioder som de skapar för återkommande tjänster som följer kundens intervall.",
-    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
+    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. En faktureringsprofil kan ha en egen cykel; listan visar den som kundens standardprofil faktureras enligt. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
-    "search": "Sök",
     "loading": "Läser in faktureringscykler",
     "errors": {
       "loadFailed": "Det gick inte att hämta data. Försök igen senare."
@@ -990,6 +995,7 @@
         "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
         "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
         "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "invoice-number-pending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero innan du delar en betalningslänk.",
         "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
         "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
         "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
@@ -1140,7 +1146,6 @@
     }
   },
   "templates": {
-    "title": "Fakturalayouter",
     "columns": {
       "templateName": "Mallnamn",
       "type": "Typ",
@@ -1158,7 +1163,7 @@
       "setDefault": "Ange som standard",
       "delete": "Radera",
       "openMenu": "Öppna meny",
-      "create": "Skapa ny layout"
+      "create": "Ny layout"
     },
     "loading": "Läser in fakturalayouter",
     "values": {
@@ -1317,7 +1322,9 @@
       "notConfigured": "Ingen e-postadress har konfigurerats för den här kunden.",
       "billingProfile": "Faktureringsprofil",
       "billingProfileNamed": "Faktureringsprofil: {{name}}",
-      "billingProfileDefault": "kundens standardprofil"
+      "billingProfileDefault": "kundens standardprofil",
+      "onlyCopies_one": "Ingen huvudmottagare. {{count}} person ska få en kopia, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering.",
+      "onlyCopies_other": "Ingen huvudmottagare. {{count}} personer ska få kopior, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering."
     },
     "fields": {
       "due": "Förfaller",
@@ -1432,7 +1439,6 @@
       "descriptionOptional": "Beskrivning (valfri)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "prepaymentDescription": "Förskottsbetalning för framtida tjänster"
     },
     "errors": {
@@ -1462,7 +1468,6 @@
     }
   },
   "hub": {
-    "title": "Fakturor",
     "tabs": {
       "generate": "Skapa",
       "drafts": "Utkast",
@@ -1485,7 +1490,8 @@
       "viewInQuickBooks": "Visa i QuickBooks",
       "viewInXero": "Visa i Xero",
       "xeroNumberPrefix": "Xero-nr"
-    }
+    },
+    "numberPending": "Nummer väntar från Xero"
   },
   "templateManager": {
     "title": "Hantering av fakturamallar",
@@ -1959,7 +1965,7 @@
         "defaultLabel": "Bilaga",
         "title": "Titel",
         "items": "Poster",
-        "add": "Lägg till",
+        "add": "Lägg till bilaga",
         "empty": "Inga bilagor definierade."
       },
       "media": {
@@ -3416,10 +3422,10 @@
       "pipeline": {
         "title": "Transformeringspipeline",
         "description": "Åtgärder körs uppifrån och ned.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Gruppering",
-        "addAggregate": "+ Aggregering",
+        "addFilter": "Lägg till filter",
+        "addSort": "Lägg till sortering",
+        "addGroup": "Lägg till grupp",
+        "addAggregate": "Lägg till aggregering",
         "empty": "Lägg till åtgärder för att bygga transformeringspipelinen.",
         "moveUp": "Flytta {{operation}} uppåt",
         "moveDown": "Flytta {{operation}} nedåt",
@@ -3438,13 +3444,13 @@
         "sortKey": "Sorteringsnyckel {{index}}",
         "remove": "Ta bort",
         "direction": "Riktning",
-        "addSortKey": "+ Sorteringsnyckel",
+        "addSortKey": "Lägg till sorteringsnyckel",
         "groupField": "Grupperingsfält",
         "groupLabel": "Etikett (valfri)",
         "aggregation": "Aggregering {{index}}",
         "outputId": "Utdata-ID",
         "operation": "Åtgärd",
-        "addAggregation": "+ Aggregering"
+        "addAggregation": "Lägg till aggregering"
       },
       "output": {
         "title": "Förhandsgranskning av utdata",
@@ -3554,7 +3560,7 @@
       },
       "columns": {
         "title": "Tabellkolumner",
-        "add": "+ Kolumn",
+        "add": "Lägg till kolumn",
         "quickAdd": "Snabbtillägg:",
         "newColumnHeader": "Ny kolumn",
         "empty": "Inga kolumner har definierats. Lägg till minst en kolumn.",
@@ -3568,13 +3574,13 @@
         "type": "Typ",
         "width": "Bredd",
         "stackedLines": "Staplade rader",
-        "addLine": "+ Rad",
+        "addLine": "Lägg till rad",
         "clearLines": "En rad",
         "stackedLinesHint": "Varje ifylld rad visas på en egen rad. När alla rader är tomma visas kolumnens bindningsnyckel ovan.",
         "removeLine": "Ta bort rad {{index}}",
         "valueLabels": "Ordalydelse för värden",
-        "addKnownValues": "+ Kända värden",
-        "addValueLabel": "+ Värde",
+        "addKnownValues": "Lägg till kända värden",
+        "addValueLabel": "Lägg till värde",
         "valueLabelsHint": "Välj vilka ord som skrivs ut för ett värde, till exempel true → Ingår. En tom etikett skriver inte ut något.",
         "valueLabelKey": "Värde",
         "valueLabelKeyPlaceholder": "true",
@@ -3678,7 +3684,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouter: {{type}}",
-    "description": "Utforma layouterna som används för PDF-filer och förhandsgranskningar av dokumenttypen {{type}}.",
     "availableLayouts": "Tillgängliga layouter",
     "actions": {
       "newLayout": "Ny layout",
@@ -3845,6 +3850,7 @@
       "emailNotConfigured": "E-post är inte konfigurerad. Konfigurera e-post under Inställningar innan du skickar fakturor.",
       "schedulePdfFailed": "Det gick inte att starta skapandet av fakturor i PDF-format. Försök igen.",
       "scheduleEmailFailed": "Det gick inte att starta utskicket av fakturor via e-post. Försök igen.",
+      "invoiceNumberPending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero, eller vänta på nästa synkronisering, innan du skickar den.",
       "recipientFailed": "Det gick inte att läsa in mottagaruppgifter för den här fakturan.",
       "sendFailed": "Det gick inte att skicka fakturan via e-post. Försök igen."
     },

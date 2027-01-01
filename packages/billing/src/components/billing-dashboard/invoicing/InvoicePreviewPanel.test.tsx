@@ -61,6 +61,13 @@ vi.mock('@alga-psa/billing/actions/quoteActions', () => ({
   getQuoteByConvertedInvoiceId: (...args: unknown[]) => getQuoteByConvertedInvoiceIdMock(...args),
 }));
 
+vi.mock('./AlgaPayDelegationStatusBanner', () => ({ default: () => null }));
+vi.mock('./AlgaPayInvoiceTimelinePanel', () => ({
+  default: ({ onUpdated, refreshKey }: { onUpdated: () => void; refreshKey: number }) => (
+    <button data-testid="payment-timeline-probe" data-refresh-key={refreshKey} onClick={onUpdated}>Refresh invoice</button>
+  ),
+}));
+
 vi.mock('./InvoiceHistorySection', () => ({ default: () => null }));
 vi.mock('../TemplateRenderer', () => ({
   TemplateRenderer: (props: any) => {
@@ -379,6 +386,22 @@ describe('InvoicePreviewPanel', () => {
       expect(voidInvoice).toHaveBeenCalledWith('inv-1', 'Duplicate invoice');
       expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
     });
+  });
+
+  it('keeps the payment timeline mounted while the invoice preview refreshes', async () => {
+    let finish!: (value: typeof defaultViewModel) => void;
+    const pending = new Promise<typeof defaultViewModel>(resolve => { finish = resolve; });
+    getEnrichedInvoiceViewModelMock.mockResolvedValueOnce(defaultViewModel).mockReturnValueOnce(pending);
+    render(<InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any}
+      selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized />);
+    const timeline = await screen.findByTestId('payment-timeline-probe');
+    fireEvent.click(timeline);
+    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('payment-timeline-probe')).toBe(timeline);
+    expect(timeline.getAttribute('data-refresh-key')).toBe('1');
+    finish(defaultViewModel);
+    await screen.findByText('INV-1001::tpl-resolved');
+    expect(screen.getByTestId('payment-timeline-probe')).toBe(timeline);
   });
 
   describe('Copy payment link', () => {
