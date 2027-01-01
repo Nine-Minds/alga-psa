@@ -144,6 +144,7 @@
       "timeByUser": "Tempo por usuário",
       "billableHoursByService": "Horas faturáveis por serviço",
       "entriesByWorkType": "Lançamentos por tipo de trabalho",
+      "ticketEntriesDrillDown": "O total de Chamado conta os lançamentos de tempo. Abra o link para ver uma única vez cada ticket ao qual você tem acesso.",
       "contractRevenue": "Receita do contrato",
       "upcomingRenewals": "Próximas renovações",
       "bucketUsage": "Uso do banco de horas",
@@ -1022,6 +1023,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} violados",
+    "measuredTickets": "{{count}} medidos",
     "title": "Taxa de violação de SLA",
     "description": "Taxas de violação de resposta e resolução por técnico e por cliente, cada uma sobre os tickets cujo relógio realmente correu.",
     "notMeasured": "Não medido",

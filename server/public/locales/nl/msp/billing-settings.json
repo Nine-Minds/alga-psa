@@ -1900,6 +1900,11 @@
       "exact": "Exacte overeenkomst",
       "differs": "Wijkt af van catalogus",
       "needsDecision": "Vereist een beslissing"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: zodra deze regel de catalogus volgt, negeert de facturering deze aangepaste prijzen van services in de bundel. Wissen verandert de factuur niet.",
+      "alsoClear": "Deze prijzen ook wissen",
+      "changed": "{{refused}} rij(en) zijn geweigerd omdat de genegeerde serviceprijzen sinds het voorbeeld zijn gewijzigd. Daarin is niets gewijzigd."
     }
   },
   "priceBooks": {

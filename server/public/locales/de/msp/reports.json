@@ -144,6 +144,7 @@
       "timeByUser": "Zeit nach Benutzer",
       "billableHoursByService": "Abrechenbare Stunden nach Service",
       "entriesByWorkType": "Einträge nach Arbeitstyp",
+      "ticketEntriesDrillDown": "Die Zahl bei Ticket zählt Zeiteinträge. Öffnen Sie den Link, um jedes Ticket, das Sie lesen dürfen, einmal zu sehen.",
       "contractRevenue": "Vertragserlöse",
       "upcomingRenewals": "Anstehende Verlängerungen",
       "bucketUsage": "Kontingentnutzung",
@@ -1022,6 +1023,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} verletzt",
+    "measuredTickets": "{{count}} gemessen",
     "title": "SLA-Verletzungsquote",
     "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, jeweils bezogen auf die Tickets, deren Uhr tatsächlich lief.",
     "notMeasured": "Nicht gemessen",

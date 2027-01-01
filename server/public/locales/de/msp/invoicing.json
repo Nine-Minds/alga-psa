@@ -4032,6 +4032,7 @@
       "clientScopeDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf diesen Kunden.",
       "withdrawPermissionDenied": "Berechtigung verweigert: Zum Zurückziehen des Einzugs aus AlgaPay ist algapay:withdraw erforderlich.",
       "notFound": "Rechnung nicht gefunden.",
+      "externalRefundReviewRequired": "Klären Sie die außerhalb von Alga vorgenommene Erstattung in der AlgaPay-Prüfliste, bevor Sie diese Rechnung abgleichen.",
       "notDelegated": "Diese Rechnung ist nicht an AlgaPay delegiert.",
       "loadFailed": "Die AlgaPay-Delegierung konnte nicht geladen werden.",
       "alreadyWithdrawn": "Diese Rechnung wurde bereits aus AlgaPay zurückgezogen.",

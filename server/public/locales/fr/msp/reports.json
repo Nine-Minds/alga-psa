@@ -144,6 +144,7 @@
       "timeByUser": "Temps par utilisateur",
       "billableHoursByService": "Heures facturables par service",
       "entriesByWorkType": "Saisies par type de travail",
+      "ticketEntriesDrillDown": "Le total de la ligne Ticket compte les saisies de temps. Ouvrez le lien pour voir une seule fois chaque ticket auquel vous avez accès.",
       "contractRevenue": "Revenus des contrats",
       "upcomingRenewals": "Renouvellements a venir",
       "bucketUsage": "Utilisation du forfait",
@@ -1022,6 +1023,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} dépassés",
+    "measuredTickets": "{{count}} mesurés",
     "title": "Taux de non-respect des SLA",
     "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, chacun rapporté aux tickets dont le compteur a réellement tourné.",
     "notMeasured": "Non mesuré",

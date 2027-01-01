@@ -16,6 +16,9 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('../../catalog/profitabilityFigures', () => ({
   resolveProfitabilityFigures: (...args: unknown[]) => figuresMock(...args),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
+}));
 vi.mock('../reports/clientScope/reportClientScope', () => ({
   resolveReportClientScope: (...args: unknown[]) => resolveReportClientScopeMock(...args),
 }));

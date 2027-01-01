@@ -339,7 +339,9 @@
         "pending": "En attente",
         "succeeded": "Réussie",
         "failed": "Échouée",
-        "cancelled": "Annulée"
+        "cancelled": "Annulée",
+        "awaiting_payment": "En attente de paiement",
+        "unpaid": "Non payée"
       },
       "requesterUser": "Utilisateur demandeur",
       "client": "Client",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Soumission annulée",
         "service_request_submission_mapping_applied": "Correspondance des réponses appliquée",
         "service_request_submission_mapping_field_applied": "Champ mappé mis à jour",
-        "service_request_submission_mapping_field_failed": "Échec du champ mappé"
+        "service_request_submission_mapping_field_failed": "Échec du champ mappé",
+        "service_request_submission_awaiting_payment": "En attente de paiement",
+        "service_request_submission_payment_not_completed": "Le paiement n'a pas abouti"
       },
       "mapping": {
         "title": "Correspondance des réponses",
@@ -1024,6 +1028,11 @@
     "failedTitle": "Demande enregistrée, mais le traitement a échoué",
     "failedBody": "La demande a été enregistrée, mais son traitement a échoué. Consultez les détails de soumission de la demande pour connaître la raison.",
     "pendingTitle": "Demande enregistrée",
-    "pendingBody": "La demande a été enregistrée et est encore en cours de traitement."
+    "pendingBody": "La demande a été enregistrée et est encore en cours de traitement.",
+    "awaitingPaymentTitle": "Demande enregistrée, en attente de paiement",
+    "awaitingPaymentBody": "La commande ne sera terminée qu'une fois le paiement du client reçu et la licence délivrée.",
+    "unpaidTitle": "Demande enregistrée, non payée",
+    "unpaidBody": "La page de paiement s'est fermée sans paiement. La demande peut être renvoyée.",
+    "cancelledTitle": "Cette demande a été annulée"
   }
 }

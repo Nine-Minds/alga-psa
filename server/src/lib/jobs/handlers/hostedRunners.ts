@@ -32,9 +32,10 @@ async function documentFor(id: HostedReportId, c: ReportRunContext): Promise<Hos
       const a = await import('@alga-psa/sla/actions/slaReportingActions');
       const { buildSlaCsv } = await import('@alga-psa/sla/lib/SlaDashboardViewCsv');
       const filters = { dateFrom: window.from, dateTo: window.to };
+      const asOf = new Date().toISOString();
       const [overview, trend, breachByPriority, recentBreaches, atRisk] = await Promise.all([
-        a.getSlaOverview(filters), a.getSlaTrend(filters, inclusiveDayCount(window.from, window.to)),
-        a.getBreachRateByPriority(filters), a.getRecentBreaches(filters, 10), a.getTicketsAtRisk(10),
+        a.getSlaOverview(filters, asOf), a.getSlaTrend(filters, inclusiveDayCount(window.from, window.to)),
+        a.getBreachRateByPriority(filters), a.getRecentBreaches(filters, 10), a.getTicketsAtRisk(10, filters, asOf),
       ]);
       return buildSlaCsv({ overview: payload(overview), trend: payload(trend), breachByPriority: payload(breachByPriority),
         recentBreaches: payload(recentBreaches), atRisk: payload(atRisk) }, `${window.from}-${window.to}`, c.t);

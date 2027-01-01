@@ -13,6 +13,7 @@ import {
   type UserActivityListViewFilters,
 } from '@alga-psa/list-views';
 import { useListViews, writeViewParam, type ListViewsController } from '@alga-psa/list-views/hooks';
+import { findExistingSavedFilterTagIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { pickListAddress, upgradeListAddress } from '@alga-psa/ui/lib/listAddress';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -21,6 +22,7 @@ import {
   ACTIVITY_LIST_ADDRESS,
   ACTIVITY_LIST_PARAMS,
   activityFiltersFromAddress,
+  LEFT_OUT,
   toActivityFilterValues,
   type ActivityFilterValues,
 } from '../lib/activityFilterValues';
@@ -34,6 +36,7 @@ import {
 import { useActivityFilterOptions, type ActivityFilterOptions } from './useActivityFilterOptions';
 import { useActivityFilterState, type ActivityFilterState } from './useActivityFilterState';
 import { useActivityTableState, type ActivityTableState } from './useActivityTableState';
+import { useDroppedActivityReport } from './useDroppedActivityReport';
 
 export type LoadedActivityListViews = LoadedListViews<UserActivityListViewFilters>;
 
@@ -69,6 +72,12 @@ interface AppliedListView {
 
 const NO_VIEWS: ListViewCollection<UserActivityListViewFilters> = { views: [], defaultViewId: null, canShare: false };
 const NO_IDS: ReadonlySet<string> = new Set();
+/** The tag filters, as a view and as `ActivityFilters` name them. */
+const TAG_FILTERS = [
+  { field: 'ticketTags', filterKey: 'ticketTagIds' },
+  { field: 'taskTags', filterKey: 'projectTaskTagIds' },
+] as const;
+
 const PRIORITY_TYPES = { ticket: ActivityType.TICKET, project_task: ActivityType.PROJECT_TASK };
 
 /** How the page was opened. `initial` is undefined for a view that has to be loaded first. */
@@ -108,7 +117,8 @@ function readOpening(loaded: LoadedActivityListViews | undefined, given: URLSear
 export function useActivityListViews(loaded?: LoadedActivityListViews): ActivityList {
   const searchParams = useSearchParams();
   const [opened] = useState(() => readOpening(loaded, new URLSearchParams(searchParams?.toString())));
-  const base = useActivityFilterState({ initialAddressFilters: opened.filters });
+  const report = useDroppedActivityReport();
+  const base = useActivityFilterState({ initialAddressFilters: opened.filters, onDropped: report });
   const filterOptions = useActivityFilterOptions(base.filters.types);
   const table = useActivityTableState(opened.live ?? undefined);
   const { value: remembered, setValue: remember, hasResolved: isRememberedResolved } = useUserPreference<AppliedListView | null>(
@@ -122,7 +132,9 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
 
   // ── What the views may name ───────────────────────────────────────────────
   const [missingClientIds, setMissingClientIds] = useState(NO_IDS);
-  const { boards, ticketStatuses, ticketTags, projects, projectTaskTags, priorities } = filterOptions;
+  // Tags are looked up by id below: the picker lists leave out tags that exist.
+  const [missingTagIds, setMissingTagIds] = useState(NO_IDS);
+  const { boards, ticketStatuses, projects, priorities } = filterOptions;
   const adapter = useMemo(() => {
     // Empty may mean "not loaded" or "not allowed": then nothing is known.
     const known = (ids: Array<string | undefined>) => (ids.length > 0 ? ids.filter((id): id is string => !!id) : undefined);
@@ -130,15 +142,14 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
       missingClientIds,
       boardIds: known(boards.map((board) => board.board_id)),
       ticketStatusIds: known(ticketStatuses.map((status) => status.status_id)),
-      ticketTagIds: known(ticketTags.map((tag) => tag.tag_id)),
+      missingTagIds,
       projectNodes: known(projects.flatMap((project) => [
         `project:${project.project_id}`,
         ...project.phases.flatMap((phase) => [`phase:${phase.phase_id}`, ...(phase.statuses ?? []).map((status) => `status:${status.mapping_id}`)]),
       ])),
-      taskTagIds: known(projectTaskTags.map((tag) => tag.tag_id)),
       priorities: priorities[0] && { type: PRIORITY_TYPES[priorities[0].item_type], ids: priorities.map((priority) => priority.priority_id) },
     });
-  }, [missingClientIds, boards, ticketStatuses, ticketTags, projects, projectTaskTags, priorities]);
+  }, [missingClientIds, missingTagIds, boards, ticketStatuses, projects, priorities]);
 
   // ── The views ─────────────────────────────────────────────────────────────
   const { sort, pageSize, columnSizing } = table;
@@ -185,6 +196,17 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
     table.columns.onChange(next);
   };
 
+  /** Set while the person opens a view, from the menu or by a link. */
+  const isChosen = useRef(false);
+  const chosen = <R,>(run: () => R): R => {
+    isChosen.current = true;
+    try {
+      return run();
+    } finally {
+      isChosen.current = false;
+    }
+  };
+
   const listViews = useListViews({
     adapter,
     live,
@@ -193,6 +215,16 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
     // The filter row writes the address, `?view=` included.
     ownsUrl: true,
     initial: opened.initial,
+    onDropped: (view, dropped) => {
+      const kept = adapter.sanitize(view.settings).settings.filters;
+      const idsOf = (value: unknown) => [value ?? []].flat() as string[];
+      report(view.name, dropped.map(({ field }) => {
+        const key = field as keyof UserActivityListViewFilters;
+        const left = new Set(idsOf(kept?.[key]));
+        const gone = idsOf(view.settings.filters?.[key]).filter((id) => !left.has(id));
+        return { field, ids: gone.map((id) => (id.startsWith(LEFT_OUT) ? id.slice(LEFT_OUT.length) : id)) };
+      }), { again: isChosen.current });
+    },
   });
   const { activeView, views, defaultViewId, isLoading, isChanged } = listViews;
   const appliedSettings = useMemo(() => (activeView ? adapter.sanitize(activeView.settings).settings : null), [activeView, adapter]);
@@ -217,7 +249,27 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
 
   // The boards, tags and clients a view names load after it was applied.
   useEffect(() => {
-    if (!isDecided || !activeView || !appliedSettings || isChanged || base.hasOverride) return;
+    if (!isDecided || !activeView || !appliedSettings || base.hasOverride) return;
+    if (isChanged) {
+      // A link's own filters stay on top of its view. A deleted tag the view brought still goes.
+      if (base.layer !== 'address') return;
+      const address = new URLSearchParams(window.location.search);
+      const gone = TAG_FILTERS.filter(({ field }) => !address.has(field)).map(({ field, filterKey }) => ({
+        field,
+        filterKey,
+        ids: (base.filters[filterKey] ?? []).filter((id) => missingTagIds.has(id)),
+      })).filter(({ ids }) => ids.length > 0);
+      if (gone.length === 0) return;
+      const filters: ActivityFilters = { ...base.filters };
+      for (const { filterKey, ids } of gone) {
+        const left = filters[filterKey]!.filter((id) => !ids.includes(id));
+        if (left.length > 0) filters[filterKey] = left;
+        else delete filters[filterKey];
+      }
+      base.setAddressFilters(filters);
+      report(activeView.name, gone);
+      return;
+    }
     if (adapter.differs(live, appliedSettings)) {
       applyAs(base.isEdited && base.layer === 'own' ? 'person' : 'page', () => listViews.applyView(activeView.view_id));
     }
@@ -247,6 +299,31 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
     })();
   }, [views, searchClients]);
 
+  const checkedTagIds = useRef(new Set<string>());
+  useEffect(() => {
+    const named = [...views, ...(opened.initial?.view ? [opened.initial.view] : [])];
+    const unchecked = (field: 'ticketTags' | 'taskTags') => [...new Set(named.flatMap((view) => view.settings.filters?.[field] ?? []))]
+      .filter((id) => !checkedTagIds.current.has(id));
+    const requested = { ticket: unchecked('ticketTags'), project_task: unchecked('taskTags') };
+    const ids = [...requested.ticket, ...requested.project_task];
+    if (ids.length === 0) return;
+    ids.forEach((id) => checkedTagIds.current.add(id));
+    void (async () => {
+      try {
+        const found = await findExistingSavedFilterTagIds(requested);
+        // A refused or partial answer is no evidence of deletion.
+        if (isTagActionError(found)) return;
+        const missing = (['ticket', 'project_task'] as const).flatMap((type) => {
+          const existing = found[type];
+          return existing ? requested[type].filter((id) => !existing.includes(id)) : [];
+        });
+        if (missing.length > 0) setMissingTagIds((previous) => new Set([...previous, ...missing]));
+      } catch (error) {
+        console.error('Error checking the tags named by saved views:', error);
+      }
+    })();
+  }, [views, opened]);
+
   // ── What is remembered ────────────────────────────────────────────────────
   const viewId = activeView?.view_id ?? null;
   const changed = useMemo(() => activityFiltersChanged(base.filters, appliedSettings), [base.filters, appliedSettings]);
@@ -264,7 +341,8 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
     if (saved) latest.current.setFilters(latest.current.filters);
     return saved;
   };
-  const asPerson = <Args extends unknown[], R>(run: (...args: Args) => R) => (...args: Args) => applyAs('person', () => run(...args));
+  const asPerson = <Args extends unknown[], R>(run: (...args: Args) => R) => (...args: Args) =>
+    chosen(() => applyAs('person', () => run(...args)));
 
   // ── The address, changed by a link to this page ───────────────────────────
   const readAddress = (filters: ActivityFilters | null) => {
@@ -280,7 +358,7 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
       return;
     }
     const view = views.find((candidate) => candidate.view_id === asked);
-    if ((view?.view_id ?? null) !== viewId) listViews.applyView(view?.view_id ?? null);
+    if ((view?.view_id ?? null) !== viewId) chosen(() => listViews.applyView(view?.view_id ?? null));
     const viewFilters = activityViewFilters(view ? adapter.sanitize(view.settings).settings : null);
     base.setAddressFilters(activityFiltersFromAddress(address, viewFilters) ?? (view ? viewFilters : null));
   };
