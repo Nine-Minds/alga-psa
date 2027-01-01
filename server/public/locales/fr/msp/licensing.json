@@ -1085,7 +1085,9 @@
         "capabilityUnavailable": "Cette action n’est pas disponible pour votre espace de travail pour le moment.",
         "notAvailable": "Ce ticket n’est plus partagé ou n’est plus disponible pour vous.",
         "readOnly": "Ce ticket est en lecture seule pour le moment ; cette modification est impossible."
-      }
+      },
+      "sharingLocked": "Certains champs ne peuvent pas être modifiés en raison des paramètres de partage de cet espace de travail.",
+      "sharingRefused": "Vos modifications n'ont pas été enregistrées en raison des paramètres de partage de cet espace de travail."
     },
     "callout": {
       "title": "Des tickets clients ont besoin de vous",

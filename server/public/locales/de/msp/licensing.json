@@ -1085,7 +1085,9 @@
         "capabilityUnavailable": "Dies ist für Ihren Arbeitsbereich derzeit nicht verfügbar.",
         "notAvailable": "Dieses Ticket wird nicht mehr geteilt oder ist für Sie nicht mehr verfügbar.",
         "readOnly": "Dieses Ticket ist derzeit schreibgeschützt, daher kann diese Änderung nicht vorgenommen werden."
-      }
+      },
+      "sharingLocked": "Einige Felder können aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht geändert werden.",
+      "sharingRefused": "Ihre Änderungen wurden aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht gespeichert."
     },
     "callout": {
       "title": "Kundentickets brauchen Sie",

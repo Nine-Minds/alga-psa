@@ -5,7 +5,7 @@ import { requireCapabilityForAction } from '@alga-psa/core/capability/server';
 import { createTenantKnex } from '@alga-psa/db';
 import { CoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
 import { getCoManagedTicketEditor, searchCoManagedTicketEditOptions, editCoManagedTicket, checkCoManagedTicketClosure,
-  CoManagedTicketEditError, CoManagedSharedWorkError, type CoManagedSharedResource, type CoManagedTicketEditRequest,
+  CoManagedTicketEditError, CoManagedSharedWorkError, CoManagedSharingRestrictionError, type CoManagedSharedResource, type CoManagedTicketEditRequest,
   type CoManagedTicketEditReceipt } from '@alga-psa/co-managed';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import type { TicketClosureCheckResult } from '@alga-psa/tickets/actions/close-rules/closeRuleActions';
@@ -26,7 +26,7 @@ export const searchSharedTicketEditOptionsAction = withAuth(async (user, { tenan
 });
 
 export const checkSharedTicketClosureAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource,
-  statusId: string, pendingChanges?: Record<string, unknown> | null): Promise<TicketClosureCheckResult | null> => {
+  statusId: string, pendingChanges?: Record<string, unknown> | null): Promise<TicketClosureCheckResult | 'sharingRestricted' | null> => {
   await requireCapabilityForAction('co-managed', tenant, 'admits');
   try {
     const actor = await coManagedBrowserActor(user, tenant), { knex } = await createTenantKnex(tenant);
@@ -46,13 +46,14 @@ export const checkSharedTicketClosureAction = withAuth(async (user, { tenant }, 
       };
     });
   } catch (error) {
+    if (error instanceof CoManagedSharingRestrictionError) return 'sharingRestricted';
     if (error instanceof CoManagedSharedWorkError || error instanceof CoManagedLifecycleError || error instanceof CoManagedTicketEditError) return null;
     throw error;
   }
 });
 
 export type SharedTicketEditResult = { ok: true; receipt: CoManagedTicketEditReceipt } |
-  { ok: false; code: 'invalid' | 'conflict' | 'operationConflict' | 'forbidden' | 'readOnly' | 'closeRules' | 'unknownOutcome' };
+  { ok: false; code: 'invalid' | 'conflict' | 'operationConflict' | 'forbidden' | 'sharingRestricted' | 'readOnly' | 'closeRules' | 'unknownOutcome' };
 
 export const saveSharedTicketEditAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource,
   request: CoManagedTicketEditRequest): Promise<SharedTicketEditResult> => {
@@ -66,6 +67,7 @@ export const saveSharedTicketEditAction = withAuth(async (user, { tenant }, reso
     });
     return { ok: true, receipt };
   } catch (error) {
+    if (error instanceof CoManagedSharingRestrictionError) return { ok: false, code: 'sharingRestricted' };
     if (error instanceof CoManagedSharedWorkError) return { ok: false, code: 'forbidden' };
     if (error instanceof CoManagedLifecycleError) return { ok: false, code: 'readOnly' };
     if (error instanceof TicketCloseValidationError) return { ok: false, code: 'closeRules' };

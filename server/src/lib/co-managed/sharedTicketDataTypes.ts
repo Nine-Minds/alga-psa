@@ -53,5 +53,5 @@ export interface SharedTicketDetailsResult {
     work_revision?: number; responsibility?: 'customer' | 'msp';
   };
   /** Per-field optimistic baselines for exactly the fields the caller may edit. */
-  editor: { editableFields: CoManagedTicketEditField[]; baselines: CoManagedTicketEditPatch };
+  editor: { editableFields: CoManagedTicketEditField[]; baselines: CoManagedTicketEditPatch; sharingRestricted?: true };
 }

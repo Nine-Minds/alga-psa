@@ -1070,7 +1070,9 @@
         "capabilityUnavailable": "Dit is tans nie vir u werkruimte beskikbaar nie.",
         "notAvailable": "Hierdie ondersteuningskaartjie word nie meer met u gedeel nie of is nie meer vir u beskikbaar nie.",
         "readOnly": "Hierdie ondersteuningskaartjie is tans leesalleen. Die wysiging kan dus nie aangebring word nie."
-      }
+      },
+      "sharingLocked": "Sommige velde kan nie verander word nie weens hierdie werkruimte se deelinstellings.",
+      "sharingRefused": "U veranderinge is nie gestoor nie weens hierdie werkruimte se deelinstellings."
     },
     "callout": {
       "title": "Kliënte se ondersteuningskaartjies verg u aandag",

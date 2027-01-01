@@ -29,6 +29,9 @@ export interface CoManagedTicketEditorState {
   resource: CoManagedSharedResource;
   values: CoManagedTicketEditPatch;
   editableFields: CoManagedTicketEditField[];
+  /** Set only for a caller who may otherwise edit, when policy locks the classification.
+   * Decided by policy alone, never by the ticket's data, and names no field. */
+  sharingRestricted?: true;
   selectedOptions: Partial<Record<'status_id' | 'priority_id' | 'category_id', { id: string; name: string }>>;
 }
 /** The canonical native `updateTicketInTransaction` patch for an admitted edit. */
@@ -50,6 +53,9 @@ export class CoManagedTicketEditError extends Error {
     this.name = 'CoManagedTicketEditError';
   }
 }
+/** A refusal caused by the effective field policy, as opposed to lost access or workflow state.
+ * It stays a shared-work forbidden error for every caller that does not tell them apart. */
+export class CoManagedSharingRestrictionError extends CoManagedSharedWorkError {}
 const fields: CoManagedTicketEditField[] = ['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'description', 'category_id'];
 const fieldSources: Record<CoManagedTicketEditField | 'subcategory_id', readonly string[]> = {
   title: ['title', 'tickets.title'], url: ['url', 'tickets.url'], due_date: ['due_date', 'tickets.due_date'],
@@ -113,7 +119,7 @@ function toAuthorizedNativePatch(context: CoManagedSharedWorkContext, readContex
   if (category_id !== undefined) {
     native.category_id = category_id;
     if (category_id !== row.category_id) {
-      if (hidden(context, 'subcategory_id') || hidden(readContext, 'subcategory_id')) throw new CoManagedSharedWorkError();
+      if (hidden(context, 'subcategory_id') || hidden(readContext, 'subcategory_id')) throw new CoManagedSharingRestrictionError();
       native.subcategory_id = null;
     }
   }
@@ -126,17 +132,27 @@ async function ticketRow(context: CoManagedSharedWorkContext, extraColumns: stri
   if (!row) throw new CoManagedSharedWorkError();
   return row;
 }
+/** The editable fields are the intersection of the read and update decisions.
+ * A category change clears the subcategory, so category also needs a visible subcategory. The rule
+ * must not depend on the ticket's data, which would reveal whether a hidden subcategory exists. */
+function policyAllows(context: CoManagedSharedWorkContext, readContext: CoManagedSharedWorkContext, field: CoManagedTicketEditField) {
+  const visible = (name: keyof typeof fieldSources) => !hidden(context, name) && !hidden(readContext, name);
+  return visible(field) && (field !== 'category_id' || visible('subcategory_id'));
+}
+function assertFieldsEditable(context: CoManagedSharedWorkContext, readContext: CoManagedSharedWorkContext,
+  allowed: readonly CoManagedTicketEditField[], requested: readonly string[]) {
+  const refused = requested.filter(field => !allowed.includes(field as CoManagedTicketEditField)) as CoManagedTicketEditField[];
+  if (refused.some(field => !policyAllows(context, readContext, field))) throw new CoManagedSharingRestrictionError();
+  if (refused.length) throw new CoManagedSharedWorkError();
+}
 async function editableFields(context: CoManagedSharedWorkContext, readContext: CoManagedSharedWorkContext, row: any) {
   const settings = await tenantDb(context.trx, context.resource.tenant).table('ticket_bundle_settings')
     .where('master_ticket_id', context.resource.id).forShare().first('mode');
-  // The editable fields are the intersection of the read and update decisions.
-  // A category change clears the subcategory, so category also needs a visible subcategory. The rule
-  // must not depend on the ticket's data, which would reveal whether a hidden subcategory exists.
-  const visible = (field: keyof typeof fieldSources) => !hidden(context, field) && !hidden(readContext, field);
-  return fields.filter(field => visible(field) && (field !== 'category_id' || visible('subcategory_id')) &&
+  return fields.filter(field => policyAllows(context, readContext, field) &&
     (!['status_id', 'priority_id'].includes(field) || (!row.master_ticket_id && settings?.mode !== 'sync_updates')));
 }
-async function readEditor(context: CoManagedSharedWorkContext, editable: CoManagedTicketEditField[] = []): Promise<CoManagedTicketEditorState> {
+async function readEditor(context: CoManagedSharedWorkContext, editable: CoManagedTicketEditField[] = [],
+  sharingRestricted = false): Promise<CoManagedTicketEditorState> {
   const owner = tenantDb(context.trx, context.resource.tenant), row = await ticketRow(context);
   const values: Record<string, string | null> = {};
   for (const field of fields) if (!hidden(context, field)) values[field] = fieldValue(row, field);
@@ -155,7 +171,8 @@ async function readEditor(context: CoManagedSharedWorkContext, editable: CoManag
   }
   await assertCoManagedSessionUnexpired(context.trx, { ...context.actor, kind: 'session', sessionId: context.sessionId });
   if (editable.length) await assertCoManagedOperationalWrite(context.trx, context.resource.tenant);
-  return { resource: context.resource, values: values as CoManagedTicketEditPatch, editableFields: editable, selectedOptions };
+  return { resource: context.resource, values: values as CoManagedTicketEditPatch, editableFields: editable, selectedOptions,
+    ...(sharingRestricted ? { sharingRestricted: true as const } : {}) };
 }
 
 /** Acquire the write lock before the read lock for editable screens. Two screen
@@ -165,7 +182,8 @@ export async function getCoManagedTicketEditor(db: Knex, inputActor: CoManagedSe
   try {
     return await withCoManagedSharedWork(db, actor, resource, 'update', context =>
       withCoManagedSharedWork(context.trx, actor, resource, 'read', async readContext =>
-        readEditor(readContext, await editableFields(context, readContext, await ticketRow(context)))));
+        readEditor(readContext, await editableFields(context, readContext, await ticketRow(context)),
+          !policyAllows(context, readContext, 'category_id'))));
   } catch (error) {
     if (!(error instanceof CoManagedSharedWorkError) && !(isCoManagedLifecycleError(error))) throw error;
     return withCoManagedSharedWork(db, actor, resource, 'read', context => readEditor(context));
@@ -261,7 +279,7 @@ export async function checkCoManagedTicketClosure<Result>(db: Knex, inputActor: 
     withCoManagedSharedWork(context.trx, actor, resource, 'read', async readContext => {
       const row = await ticketRow(context, ['subcategory_id', 'assigned_to']);
       const allowed = await editableFields(context, readContext, row);
-      if (Object.keys(patch).some(field => !allowed.includes(field as CoManagedTicketEditField))) throw new CoManagedSharedWorkError();
+      assertFieldsEditable(context, readContext, allowed, Object.keys(patch));
       if (!isCoManagedUuid(statusId) || Object.values(pending).some(value => value !== null && !isCoManagedUuid(value))) {
         throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
       }
@@ -299,7 +317,7 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
       withCoManagedSharedWork(context.trx, actor, resource, 'read', async readContext => {
         const owner = tenantDb(context.trx, resource.tenant), row = await ticketRow(context);
         const allowed = await editableFields(context, readContext, row);
-        if (Object.keys(request.patch).some(field => !allowed.includes(field as CoManagedTicketEditField))) throw new CoManagedSharedWorkError();
+        assertFieldsEditable(context, readContext, allowed, Object.keys(request.patch));
         const previous = await owner.table('co_management_command_receipts').where('operation_id', request.operationId).forShare().first();
         if (previous) {
           if (previous.request_hash !== hash) throw new CoManagedTicketEditError('TICKET_EDIT_OPERATION_CONFLICT');

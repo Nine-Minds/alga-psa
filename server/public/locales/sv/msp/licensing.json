@@ -1085,7 +1085,9 @@
         "capabilityUnavailable": "Det här är inte tillgängligt för din arbetsyta just nu.",
         "notAvailable": "Det här ärendet delas inte längre eller är inte längre tillgängligt för dig.",
         "readOnly": "Det här ärendet är skrivskyddat just nu, så ändringen kan inte göras."
-      }
+      },
+      "sharingLocked": "Vissa fält kan inte ändras på grund av den här arbetsytans delningsinställningar.",
+      "sharingRefused": "Dina ändringar sparades inte på grund av den här arbetsytans delningsinställningar."
     },
     "callout": {
       "title": "Kundärenden behöver dig",

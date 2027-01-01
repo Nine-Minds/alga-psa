@@ -1070,7 +1070,9 @@
         "capabilityUnavailable": "This isn’t available for your workspace right now.",
         "notAvailable": "This ticket is no longer shared or available to you.",
         "readOnly": "This ticket is read-only right now, so this change can’t be made."
-      }
+      },
+      "sharingLocked": "Some fields can't be changed because of this workspace's sharing settings.",
+      "sharingRefused": "Your changes weren't saved because of this workspace's sharing settings."
     },
     "callout": {
       "title": "Customer tickets need you",

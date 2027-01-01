@@ -1091,7 +1091,9 @@
         "capabilityUnavailable": "Ta operacja jest obecnie niedostępna dla Twojej przestrzeni roboczej.",
         "notAvailable": "To zgłoszenie nie jest już udostępniane lub nie jest już dla Ciebie dostępne.",
         "readOnly": "To zgłoszenie jest obecnie tylko do odczytu, więc nie można wprowadzić tej zmiany."
-      }
+      },
+      "sharingLocked": "Niektórych pól nie można zmienić ze względu na ustawienia udostępniania tego obszaru roboczego.",
+      "sharingRefused": "Zmiany nie zostały zapisane ze względu na ustawienia udostępniania tego obszaru roboczego."
     },
     "callout": {
       "title": "Zgłoszenia klientów wymagają Twojej uwagi",

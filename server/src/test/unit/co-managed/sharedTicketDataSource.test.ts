@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCoManagedSharedTicketDataSource } from '@/lib/co-managed/sharedTicketDataSource';
+import { buildSharedTicketData } from '@/lib/co-managed/sharedTicketData';
 
 const summary = { revision: 1, resource: { tenant: 't1', relationshipId: 'r1', kind: 'ticket' as const, id: 'tk1' },
   fields: { ticket_number: 'T-1', title: 'Printer', status: { tenant: 't1', kind: 'status' as const, id: 's1', name: 'Open' } } };
@@ -108,5 +109,46 @@ describe('co-managed shared ticket data source write path', () => {
     // A later, different edit never reuses the settled operation id.
     await (source.ticket.updateTicket as any)('tk1', { status_id: 's2' });
     expect(save.mock.calls[2][0].operationId).toBe('op-2');
+  });
+});
+
+describe('co-managed shared ticket data source sharing refusals', () => {
+  const message = 'Sharing settings refused this.';
+  const build = (code: string, closure: unknown = null) => createCoManagedSharedTicketDataSource(summary, '/back', { edit: {
+    editableFields: ['title', 'status_id'], baselines: { title: 'Printer', status_id: 's1' }, newOperationId: () => 'op',
+    checkClosure: async () => closure as never, save: async () => ({ ok: false, code }), sharingRefusalMessage: () => message,
+  } });
+
+  it('returns a sharing refusal as a user-safe action error from every update method', async () => {
+    const source = build('sharingRestricted');
+    for (const method of ['updateTicket', 'updateTicketWithCache', 'updateTicketWithCacheForCurrentUser'] as const) {
+      await expect((source.ticket[method] as any)('tk1', { title: 'Scanner' })).resolves.toEqual({ actionError: message });
+    }
+  });
+
+  it('explains a refused closure pre-check with the same text', async () => {
+    await expect(build('sharingRestricted', 'sharingRestricted').closeRules.checkTicketClosure('tk1', 's2'))
+      .resolves.toMatchObject({ wouldClose: true, allowed: false, canOverride: false, failures: [{ message }] });
+  });
+
+  it('keeps other refusals generic', async () => {
+    const source = build('forbidden');
+    await expect((source.ticket.updateTicket as any)('tk1', { title: 'Scanner' })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(source.closeRules.checkTicketClosure('tk1', 's2'))
+      .resolves.toMatchObject({ failures: [{ message: 'The shared ticket status cannot be changed.' }] });
+  });
+});
+
+describe('co-managed shared ticket sharing signal', () => {
+  const assemble = (editor: Record<string, unknown>) => buildSharedTicketData({
+    resource: summary.resource,
+    screen: { summary } as never, details: { fields: {} } as never,
+    editor: { values: {}, editableFields: [], selectedOptions: {}, ...editor } as never,
+    statusOptions: { options: [], nextAfterId: null }, priorityOptions: { options: [], nextAfterId: null },
+  }).editor;
+
+  it('passes the policy signal to the browser only when the editor reports it', () => {
+    expect(assemble({ sharingRestricted: true })).toEqual({ editableFields: [], baselines: {}, sharingRestricted: true });
+    expect(assemble({})).toEqual({ editableFields: [], baselines: {} });
   });
 });

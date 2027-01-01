@@ -162,6 +162,9 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(mspScreen.canEscalate).toBe(false);
   });
 
+  const refusalMessage = 'Sharing settings refused this.';
+  const refused = { actionError: refusalMessage };
+
   /** `loadFrom` differs from `target` only when the target is deliberately not loadable. */
   async function sharedSaveSource(target = resource(), loadFrom = target) {
     holder.actor = tech;
@@ -177,6 +180,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
         checkClosure: (statusId, pending) => checkSharedTicketClosureAction(target, statusId, pending),
         save: request => saveSharedTicketEditAction(target, request),
         newOperationId: randomUUID,
+        sharingRefusalMessage: () => refusalMessage,
       },
     });
   }
@@ -272,12 +276,13 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
       holder.user = { user_id: tech.userId, tenant: msp, user_type: 'internal', roles: [] };
       const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
       const source = await sharedSaveSource();
+      // The title was never editable on this screen, so the data source refuses it before any request.
       await expect(source.ticket.updateTicketWithCache(ticketId, { status_id: progressStatus, title: 'Forbidden title' }))
         .rejects.toMatchObject({ code: 'forbidden' });
       const denied = await saveSharedTicketEditAction(resource(), {
         operationId: randomUUID(), expected: { title: 'Printer down' }, patch: { title: 'Forbidden title' },
       });
-      expect(denied).not.toMatchObject({ ok: true });
+      expect(denied).toEqual({ ok: false, code: 'sharingRestricted' });
       const due = '2027-01-01T00:00:00.000Z';
       expect(await saveSharedTicketEditAction(resource(), {
         operationId: randomUUID(), expected: { due_date: null }, patch: { due_date: due },
@@ -341,6 +346,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
       });
       const editor = await getCoManagedTicketEditor(db, tech, target);
       expect.soft(editor.editableFields).not.toContain('category_id');
+      expect.soft(editor.sharingRestricted).toBe(true);
       expect.soft(source.screen.frozenFields).toContain('category_id');
       // The readable category stays on screen; nothing discloses the subcategory under it.
       expect(editor.values.category_id).toBe(category);
@@ -351,14 +357,14 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
       const request = { operationId: randomUUID(), expected: { category_id: category, status_id: openStatus },
         patch: { category_id: nextCategory, status_id: closedStatus } };
       const preflight = await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory });
-      expect.soft(preflight).toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
+      expect.soft(preflight).toMatchObject({ wouldClose: true, allowed: false, canOverride: false, failures: [{ message: refusalMessage }] });
       // A frozen field is refused even when it would resolve to the current value.
       expect.soft(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
         .toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
       const refused = [request, ...[null, retainedCategory].map(category_id => (
         { operationId: randomUUID(), expected: { category_id: category }, patch: { category_id } }))];
       for (const attempt of refused) {
-        expect.soft(await saveSharedTicketEditAction(target, attempt)).toEqual({ ok: false, code: 'forbidden' });
+        expect.soft(await saveSharedTicketEditAction(target, attempt)).toEqual({ ok: false, code: 'sharingRestricted' });
         expect.soft(await ticket.clone().first()).toEqual(before);
         expect.soft(await db('co_management_command_receipts').where({ tenant: customer, operation_id: attempt.operationId }).first()).toBeUndefined();
       }
@@ -369,7 +375,9 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
 
       await clearPolicy();
       const reloaded = await sharedSaveSource(target);
-      expect((await getCoManagedTicketEditor(db, tech, target)).editableFields).toContain('category_id');
+      const unrestricted = await getCoManagedTicketEditor(db, tech, target);
+      expect(unrestricted.editableFields).toContain('category_id');
+      expect(unrestricted).not.toHaveProperty('sharingRestricted');
       expect(reloaded.screen.frozenFields).not.toContain('category_id');
       // The retained standard ID resolves to the existing board copy, so there is no implicit clear.
       expect(await reloaded.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
@@ -386,6 +394,83 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
         .toEqual({ category_id: nextCategory, subcategory_id: null, status_id: closedStatus });
     } finally {
       await clearPolicy();
+    }
+  });
+
+  /** Two otherwise identical tickets, one with a subcategory and one without. */
+  async function classifiedTickets() {
+    const { board_id, client_id, priority_id } = await db('tickets').where({ tenant: customer, ticket_id: ticketId })
+      .first('board_id', 'client_id', 'priority_id');
+    const [category, subcategory, nextCategory] = Array.from({ length: 3 }, () => randomUUID());
+    await db('categories').insert([
+      { category_id: category, category_name: `Devices ${category}`, parent_category: null },
+      { category_id: subcategory, category_name: `Docks ${subcategory}`, parent_category: category },
+      { category_id: nextCategory, category_name: `Access ${nextCategory}`, parent_category: null },
+    ].map(row => ({ ...row, tenant: customer, board_id, created_by: admin.userId })));
+    const insert = async (subcategory_id: string | null) => {
+      const id = randomUUID();
+      await db('tickets').insert({ tenant: customer, ticket_id: id, ticket_number: id, title: 'Classified', board_id, client_id,
+        priority_id, status_id: openStatus, is_closed: false, entered_by: admin.userId, category_id: category, subcategory_id });
+      return { ...resource(), id };
+    };
+    return { category, nextCategory, targets: [await insert(subcategory), await insert(null)] };
+  }
+
+  it('says sharing settings refused a save when the limits tighten while the ticket is open, whatever the ticket holds', async () => {
+    const { category, nextCategory, targets } = await classifiedTickets();
+    const relationship = db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId });
+    const opened = [];
+    for (const target of targets) {
+      expect(await getCoManagedTicketEditor(db, tech, target)).not.toHaveProperty('sharingRestricted');
+      opened.push({ target, source: await sharedSaveSource(target) });
+    }
+    await relationship.clone().update({ redacted_fields: ['tickets.subcategory_id'] });
+    try {
+      const outcomes = [];
+      for (const { target, source } of opened) {
+        outcomes.push({
+          flag: (await getCoManagedTicketEditor(db, tech, target)).sharingRestricted,
+          preflight: await source.closeRules.checkTicketClosure(target.id, closedStatus, { category_id: nextCategory }),
+          save: await source.ticket.updateTicketWithCache(target.id, { category_id: nextCategory }),
+        });
+        expect(await db('tickets').where({ tenant: customer, ticket_id: target.id }).first('category_id')).toEqual({ category_id: category });
+      }
+      expect(outcomes[0]).toEqual({
+        flag: true,
+        preflight: { wouldClose: true, allowed: false, canOverride: false, failures: [{ rule: 'required_fields', message: refusalMessage }] },
+        save: refused,
+      });
+      expect(outcomes[1]).toEqual(outcomes[0]);
+    } finally {
+      await relationship.clone().update({ redacted_fields: [] });
+    }
+  });
+
+  it('keeps refusals that sharing settings did not cause generic and adds no note for them', async () => {
+    const { nextCategory, targets: [target, master] } = await classifiedTickets();
+    const { category_id } = await db('tickets').where({ tenant: customer, ticket_id: target.id }).first('category_id');
+    const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
+    const attempt = (patch: Record<string, string>, expected: Record<string, string>) => saveSharedTicketEditAction(target,
+      { operationId: randomUUID(), expected, patch });
+    await sharedSaveSource(target);
+    // A bundled child ticket freezes status through workflow, not through sharing.
+    await db('tickets').where({ tenant: customer, ticket_id: target.id }).update({ master_ticket_id: master.id });
+    expect(await getCoManagedTicketEditor(db, tech, target)).not.toHaveProperty('sharingRestricted');
+    expect(await attempt({ status_id: progressStatus }, { status_id: openStatus })).toEqual({ ok: false, code: 'forbidden' });
+
+    // Read-only access: the limits would lock the category too, but they are not why this user cannot edit.
+    const relationship = db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId });
+    const scope = db('co_management_board_scopes').where({ tenant: customer, relationship_id: relationshipId });
+    await relationship.clone().update({ redacted_fields: ['tickets.subcategory_id'] });
+    await scope.clone().update({ can_collaborate: false });
+    try {
+      const editor = await getCoManagedTicketEditor(db, tech, target);
+      expect(editor.editableFields).toEqual([]);
+      expect(editor).not.toHaveProperty('sharingRestricted');
+      expect(await attempt({ category_id: nextCategory }, { category_id })).toEqual({ ok: false, code: 'forbidden' });
+    } finally {
+      await scope.clone().update({ can_collaborate: true });
+      await relationship.clone().update({ redacted_fields: [] });
     }
   });
 
