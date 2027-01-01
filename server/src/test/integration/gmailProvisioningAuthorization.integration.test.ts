@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   tokenExchange: vi.fn(),
   registerWatch: vi.fn(),
   permissionLookupFails: false,
+  nonces: new Set<string>(),
 }));
 
 // Server setup signs every test in and grants every permission; not here.
@@ -48,6 +49,13 @@ vi.mock('../../../../packages/auth/src/lib/getSession', () => ({
   getSession: async () => mocks.session,
   getSessionWithRevocationCheck: async () => mocks.session,
   logSessionRejection: async () => undefined,
+}));
+
+// Signed OAuth state: single-use nonces live in memory, the signing secret is fixed.
+vi.mock('@alga-psa/integrations/utils/oauth/oauthNonceStore', () => ({
+  getOAuthStateSigningSecret: async () => 'gmail-authz-state-secret',
+  storeOAuthNonce: async (_namespace: string, nonce: string) => void mocks.nonces.add(nonce),
+  consumeOAuthNonce: async (_namespace: string, nonce: string) => mocks.nonces.delete(nonce),
 }));
 
 vi.mock('redis', () => ({
@@ -133,6 +141,8 @@ const WEBHOOK_URL = `${BASE_URL}/api/email/webhooks/google`;
 
 let tenantId: string;
 let otherTenantId: string;
+// The callback's own system_settings re-check passes for everyone, so the provider-mutation gate is what refuses.
+const SETTINGS_WRITE: Array<[string, string]> = [['system_settings', 'update'], ['system_settings', 'create']];
 const users: Record<'admin' | 'unprivileged' | 'client', string> = { admin: '', unprivileged: '', client: '' };
 
 const scoped = (table: string, tenant = tenantId) => tenantDb(mocks.db as Knex, tenant).table(table);
@@ -142,7 +152,7 @@ function signIn(who: keyof typeof users | null) {
   mocks.session = who ? { user: { id: users[who], tenant: tenantId } } : null;
 }
 
-async function seedUser(userType: 'internal' | 'client', permissionActions: string[]) {
+async function seedUser(userType: 'internal' | 'client', permissionActions: string[], extra: Array<[resource: string, action: string]> = []) {
   const userId = uuidv4();
   const roleId = uuidv4();
   const isClient = userType === 'client';
@@ -162,12 +172,13 @@ async function seedUser(userType: 'internal' | 'client', permissionActions: stri
     client: isClient,
   });
   await scoped('user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
-  for (const action of permissionActions) {
+  const grants: Array<[string, string]> = [...permissionActions.map((action): [string, string] => ['ticket_settings', action]), ...extra];
+  for (const [resource, action] of grants) {
     const permissionId = uuidv4();
     await scoped('permissions').insert({
       tenant: tenantId,
       permission_id: permissionId,
-      resource: 'ticket_settings',
+      resource,
       action,
       msp: !isClient,
       client: isClient,
@@ -239,9 +250,15 @@ async function refresh(providerId: string) {
 
 async function oauthCallback(providerId: string, stateTenant = tenantId) {
   const { GET } = await import('../../app/api/auth/google/callback/route');
-  const state = Buffer.from(
-    JSON.stringify({ tenant: stateTenant, providerId, redirectUri: `${BASE_URL}/api/auth/google/callback` })
-  ).toString('base64');
+  const { issueGoogleEmailOAuthState } = await import('@alga-psa/integrations/utils/email/googleEmailOAuthState');
+  // Signed, single-use state issued for whoever is signed in (the initiator), as the initiate step would.
+  const state = await issueGoogleEmailOAuthState({
+    tenant: stateTenant,
+    userId: mocks.session?.user.id ?? users.admin,
+    providerId,
+    clientId: 'tenant-google_client_id',
+    redirectUri: `${BASE_URL}/api/auth/google/callback`,
+  });
   const response = await GET({
     nextUrl: new URL(`${BASE_URL}/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`),
   } as any);
@@ -280,10 +297,10 @@ describeDb('Gmail provisioning authorization (DB-backed)', () => {
     for (const tenant of [tenantId, otherTenantId]) {
       await tenants(tenant).insert({ tenant, client_name: `Gmail authz ${tenant}`, email: `${tenant}@example.com` });
     }
-    users.admin = await seedUser('internal', ['read', 'update']);
-    users.unprivileged = await seedUser('internal', ['read']);
+    users.admin = await seedUser('internal', ['read', 'update'], SETTINGS_WRITE);
+    users.unprivileged = await seedUser('internal', ['read'], SETTINGS_WRITE);
     // Holds the permission on the client side, so only the user type refuses it.
-    users.client = await seedUser('client', ['read', 'update']);
+    users.client = await seedUser('client', ['read', 'update'], SETTINGS_WRITE);
   }, 180_000);
 
   afterAll(async () => {
@@ -360,7 +377,10 @@ describeDb('Gmail provisioning authorization (DB-backed)', () => {
     it.each([null, 'client', 'unprivileged'] as const)('refuses %s', async (who) => {
       const providerId = await seedProvider();
       signIn(who);
-      await expectCallbackRefused(providerId, await oauthCallback(providerId));
+      const result = await oauthCallback(providerId);
+      // A signed-in caller is refused by authority, not by a bad state.
+      if (who) expect(result).toMatchObject({ error: 'forbidden' });
+      await expectCallbackRefused(providerId, result);
     });
 
     it('refuses when the permission lookup throws', async () => {

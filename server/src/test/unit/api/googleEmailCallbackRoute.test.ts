@@ -19,6 +19,8 @@ vi.mock('@alga-psa/integrations/utils/oauth/oauthNonceStore', () => ({
 }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: getCurrentUserMock }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: hasPermissionMock }));
+// The shared provider-mutation gate (internal user + ticket_settings:update) reads the same permission mock.
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: hasPermissionMock }));
 vi.mock('axios', () => ({ default: { post: axiosPostMock } }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({ getAppSecret: async () => null }) }));
 vi.mock('@alga-psa/shared/services/email/providers/googleMailboxOAuthClient', () => ({
@@ -77,7 +79,7 @@ describe('Google email OAuth callback (F028/F029, T014/T023)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     for (const k of Object.keys(providerRows)) delete providerRows[k];
     providerRows.prov1 = { id: 'prov1', tenant: 't1', provider_type: 'google' };
-    getCurrentUserMock.mockReset().mockResolvedValue({ user_id: 'u1', tenant: 't1' });
+    getCurrentUserMock.mockReset().mockResolvedValue({ user_id: 'u1', tenant: 't1', user_type: 'internal' });
     hasPermissionMock.mockReset().mockResolvedValue(true);
     resolveClientMock.mockReset().mockResolvedValue({ clientId: 'client-1', clientSecret: 'secret-1' });
     axiosPostMock.mockReset().mockResolvedValue({ data: { access_token: 'AT-SECRET', refresh_token: 'RT-SECRET', expires_in: 3600 } });
@@ -117,13 +119,13 @@ describe('Google email OAuth callback (F028/F029, T014/T023)', () => {
   });
 
   it('rejects state bound to a different user than the session user', async () => {
-    getCurrentUserMock.mockResolvedValue({ user_id: 'other', tenant: 't1' });
+    getCurrentUserMock.mockResolvedValue({ user_id: 'other', tenant: 't1', user_type: 'internal' });
     expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'user_mismatch' });
     expectNothingHappened();
   });
 
   it('rejects a session in another tenant', async () => {
-    getCurrentUserMock.mockResolvedValue({ user_id: 'u1', tenant: 't2' });
+    getCurrentUserMock.mockResolvedValue({ user_id: 'u1', tenant: 't2', user_type: 'internal' });
     expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'tenant_mismatch' });
     expectNothingHappened();
   });
@@ -132,6 +134,28 @@ describe('Google email OAuth callback (F028/F029, T014/T023)', () => {
     hasPermissionMock.mockResolvedValue(false);
     expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'forbidden' });
     expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'system_settings', 'update');
+    expectNothingHappened();
+  });
+
+  it('rejects a client-portal user even with a valid signed state', async () => {
+    getCurrentUserMock.mockResolvedValue({ user_id: 'u1', tenant: 't1', user_type: 'client' });
+    expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'forbidden' });
+    expectNothingHappened();
+  });
+
+  it('rejects an internal user who lacks ticket_settings update (provider mutation authority)', async () => {
+    hasPermissionMock.mockImplementation(async (_u: unknown, resource: string) => resource !== 'ticket_settings');
+    expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'forbidden' });
+    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'ticket_settings', 'update', expect.anything());
+    expectNothingHappened();
+  });
+
+  it('refuses when the permission lookup itself fails', async () => {
+    hasPermissionMock.mockImplementation(async (_u: unknown, resource: string) => {
+      if (resource === 'ticket_settings') throw new Error('lookup failed');
+      return true;
+    });
+    expect((await run(await issue())).payload).toMatchObject({ success: false, error: 'forbidden' });
     expectNothingHappened();
   });
 

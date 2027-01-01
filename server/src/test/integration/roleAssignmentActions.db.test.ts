@@ -220,11 +220,11 @@ describe('T008: role assignment server actions use the real role policy', () => 
       expect(names).toEqual(Object.keys(ROLES).sort());
     });
 
-    it('lists the pure client-portal roles to an MSP user with client:update', async () => {
+    it('lists no role to an MSP user with client:update but not user:read', async () => {
+      // Main's getRoles gate: an MSP caller sees roles only with user:read. Assigning a pure client-portal
+      // role with client:update is unchanged (see the assign cases above); only the picker list is empty.
       as('clientManager');
-      const names = (await mod.getRoles()).map((r: any) => r.role_name);
-      expect(names).toContain('Portal User');
-      expect(names).not.toContain('MSP Admin');
+      expect(await mod.getRoles()).toEqual([]);
     });
   });
 
