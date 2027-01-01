@@ -18,6 +18,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
+import { restExportResponse } from '../restExportResponse';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   hasPermission 
@@ -240,29 +241,9 @@ export class ApiContactController extends ApiBaseController {
             throw error;
           }
 
-          const { format = 'csv', ...filters } = validatedQuery;
-          
-          const data = await this.contactService.exportContacts(
-            filters,
-            format,
-            apiRequest.context!
-          );
-
-          if (format === 'csv') {
-            return new NextResponse(data as string, {
-              headers: {
-                'Content-Type': 'text/csv',
-                'Content-Disposition': 'attachment; filename="contacts.csv"'
-              }
-            });
-          }
-
-          // For JSON format, parse the string data back to array
-          if (format === 'json') {
-            return createSuccessResponse(JSON.parse(data as string));
-          }
-          
-          return createSuccessResponse(data);
+          return restExportResponse(req, apiAuthContext, {
+            source: 'api.contacts', format: validatedQuery.format, params: { client_id: validatedQuery.client_id },
+          });
         });
       } catch (error) {
         return handleApiError(error);

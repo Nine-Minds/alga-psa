@@ -5860,7 +5860,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/export",
     "displayName": "Export assets",
     "summary": "Export assets",
-    "description": "Exports all assets for the authenticated tenant (paginated internally, not capped to the default list page). Optional set filters asset_types, statuses, and client_ids narrow the result; fields restricts the exported columns. format=csv (default) returns text/csv with Content-Disposition attachment filename=assets.csv; format=json returns the success envelope with the rows in data. The route is authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Exports all assets for the authenticated tenant (paginated internally, not capped to the default list page). Optional set filters asset_types, statuses, and client_ids narrow the result; fields restricts the exported columns. format=csv (default) returns text/csv with Content-Disposition attachment filename=assets.csv; format=json returns the success envelope with the rows in data. The route is authenticated and tenant-scoped via withApiKeyRouteAuth. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Assets"
     ],
@@ -5932,6 +5932,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "string"
           },
           "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list."
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],
@@ -17354,7 +17368,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contacts/export",
     "displayName": "Export contacts",
     "summary": "Export contacts",
-    "description": "Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission. CSV gains Work Arrangement, Locations (\"Warehouse; Head office\") and Primary Location columns; JSON rows carry work_arrangement and locations[].",
+    "description": "Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission. CSV gains Work Arrangement, Locations (\"Warehouse; Head office\") and Primary Location columns; JSON rows carry work_arrangement and locations[]. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Contacts"
     ],
@@ -17401,6 +17415,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "description": "Array schema expects parsed list, but URL values arrive as string."
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],
@@ -23643,6 +23671,195 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ]
   },
   {
+    "id": "get-_api_v1_exports_exportid",
+    "method": "get",
+    "path": "/api/v1/exports/{exportId}",
+    "displayName": "Get an export",
+    "summary": "Get an export",
+    "description": "How far a background export of a collection has come. Only the API key that started the export can read it.",
+    "tags": [
+      "Exports"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "exportId",
+        "in": "path",
+        "required": true,
+        "description": "export_id from the 202 answer of a collection export.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "export_id from the 202 answer of a collection export."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "export_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "failed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Records written so far."
+            },
+            "status_url": {
+              "type": "string",
+              "description": "Relative address of this resource."
+            },
+            "download_url": {
+              "type": "string",
+              "description": "Relative address of the file. Answers 409 until status is completed."
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the file stops being available. Present once the export is completed."
+            },
+            "failure_code": {
+              "type": "string",
+              "description": "Present when status is failed."
+            }
+          },
+          "required": [
+            "export_id",
+            "status",
+            "rows",
+            "status_url",
+            "download_url"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_exports_exportid",
+    "method": "delete",
+    "path": "/api/v1/exports/{exportId}",
+    "displayName": "Cancel an export",
+    "summary": "Cancel an export",
+    "description": "Stops an export that is queued or running. One that has already ended is returned as it is.",
+    "tags": [
+      "Exports"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "exportId",
+        "in": "path",
+        "required": true,
+        "description": "export_id from the 202 answer of a collection export.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "export_id from the 202 answer of a collection export."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "export_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "failed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Records written so far."
+            },
+            "status_url": {
+              "type": "string",
+              "description": "Relative address of this resource."
+            },
+            "download_url": {
+              "type": "string",
+              "description": "Relative address of the file. Answers 409 until status is completed."
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the file stops being available. Present once the export is completed."
+            },
+            "failure_code": {
+              "type": "string",
+              "description": "Present when status is failed."
+            }
+          },
+          "required": [
+            "export_id",
+            "status",
+            "rows",
+            "status_url",
+            "download_url"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_exports_exportid_download",
+    "method": "get",
+    "path": "/api/v1/exports/{exportId}/download",
+    "displayName": "Download an export",
+    "summary": "Download an export",
+    "description": "The finished file as an attachment. JSON exports have the same body as the collection export answers with.",
+    "tags": [
+      "Exports"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "exportId",
+        "in": "path",
+        "required": true,
+        "description": "export_id from the 202 answer of a collection export.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "export_id from the 202 answer of a collection export."
+        }
+      }
+    ]
+  },
+  {
     "id": "get-_api_ext_extensionid_path",
     "method": "get",
     "path": "/api/ext/{extensionId}/{path}",
@@ -28155,7 +28372,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/export",
     "displayName": "Export invoices",
     "summary": "Export invoices",
-    "description": "Exports invoice data. format=csv returns text/csv attachment; default is JSON success envelope.",
+    "description": "Exports invoice data. format=csv returns text/csv attachment; default is JSON success envelope. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Invoices"
     ],
@@ -28279,6 +28496,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "json",
             "csv"
           ]
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],
@@ -50950,7 +51181,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/export",
     "displayName": "Export projects",
     "summary": "Export projects",
-    "description": "Exports projects via ApiProjectController.export().",
+    "description": "Exports projects via ApiProjectController.export(). The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Work Management v1"
     ],
@@ -51014,6 +51245,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],
@@ -57343,7 +57588,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-entries/export",
     "displayName": "Export time entries",
     "summary": "Export time entries",
-    "description": "Exports time entries with optional filter/format query.",
+    "description": "Exports time entries with optional filter/format query. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Work Management v1"
     ],
@@ -57407,6 +57652,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],
@@ -59688,7 +59947,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/export",
     "displayName": "Export time sheets",
     "summary": "Export time sheets",
-    "description": "Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values.",
+    "description": "Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
     "tags": [
       "Work Management v1"
     ],
@@ -59752,6 +60011,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "async",
+        "in": "query",
+        "required": false,
+        "description": "true answers 202 at once instead of waiting for the file.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true answers 202 at once instead of waiting for the file."
         }
       }
     ],

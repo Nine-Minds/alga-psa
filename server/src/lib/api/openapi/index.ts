@@ -24,6 +24,7 @@ import { registerEmailTemplateRoutes } from './routes/emailTemplates';
 import { registerExtensionGatewayRoutes } from './routes/extensionGateway';
 import { registerFileRoutes } from './routes/files';
 import { registerFinancialInvoiceRoutes } from './routes/financialInvoices';
+import { describeBackgroundExports, registerExportRoutes } from './routes/exports';
 import { registerKbArticleRoutes } from './routes/kbArticles';
 import { registerPublicResourcesV1Routes } from './routes/publicResourcesV1';
 import { registerUnversionedPublicV1Routes } from './routes/unversionedPublicV1';
@@ -59,7 +60,7 @@ import { ApiOpenApiRegistry, RegistryInitOptions, buildDocument, createRegistry 
 import { DocumentBuildOptions } from './types';
 
 export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApiRegistry {
-  const registry = createRegistry([], options);
+  const registry = createRegistry([], { ...options, routeDecorators: [describeBackgroundExports, ...(options.routeDecorators ?? [])] });
   const components = registerBaseComponents(registry);
 
   registerAuthRoutes(registry, components);
@@ -81,6 +82,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerDocumentRoutes(registry);
   registerEmailRoutes(registry);
   registerEmailTemplateRoutes(registry, components);
+  registerExportRoutes(registry);
   registerExtensionGatewayRoutes(registry);
   registerFinancialInvoiceRoutes(registry);
   registerKbArticleRoutes(registry, components);

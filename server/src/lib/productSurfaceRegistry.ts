@@ -336,6 +336,8 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/ticket-comment-attachments',
       '/api/v1/clients',
       '/api/v1/contacts',
+      // The state and the file of an export the caller started; starting one is decided by its collection.
+      '/api/v1/exports',
       '/api/v1/boards',
       '/api/v1/statuses',
       '/api/v1/priorities',

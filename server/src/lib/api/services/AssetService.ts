@@ -16,7 +16,6 @@ import {
   UpdateMaintenanceScheduleData,
   RecordMaintenanceData,
   AssetSearchData,
-  AssetExportQuery,
   WorkstationAssetData,
   NetworkDeviceAssetData,
   ServerAssetData,
@@ -41,6 +40,7 @@ import { assetClosedFields, assetColumnsOpenTo, resolveAuthorizationSubjectForUs
 import { isAssetAssigneeError, setAssetAssignee } from '@alga-psa/assets/lib/assetAssignment';
 import { getAuthorizedAssetGroupSummary, removeAssetFromAnyGroup } from '@alga-psa/assets/lib/assetGroups';
 import { hydrateAssetIdentityDetails } from '@alga-psa/assets/lib/assetIdentityDerivation';
+import { selectAssetApiColumns, withAssetIdentity } from '@alga-psa/assets/lib/assetApiRows';
 import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { authorizeApiResource, createPredicateGuard } from '../controllers/authorizationKernel';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
@@ -262,26 +262,7 @@ export class AssetService extends BaseService<any> {
     const countQuery = query.clone().clearSelect().clearOrder();
 
     // Add joins for additional data
-    tenantDb(knex, context.tenant).tenantJoin(query, 'clients', 'assets.client_id', 'clients.client_id', {
-      type: 'left',
-    });
-    tenantDb(knex, context.tenant).tenantJoin(query, 'vendors', 'assets.vendor_id', 'vendors.vendor_id', {
-      type: 'left',
-    });
-    query
-      .select(
-        ...columns,
-        'clients.client_name',
-        'vendors.vendor_name',
-        knex.raw(`
-          CASE
-            WHEN ${this.tableName}.warranty_end_date IS NULL THEN 'no_warranty'
-            WHEN ${this.tableName}.warranty_end_date < NOW() THEN 'expired'
-            WHEN ${this.tableName}.warranty_end_date < NOW() + INTERVAL '30 days' THEN 'expiring_soon'
-            ELSE 'active'
-          END as warranty_status
-        `)
-      );
+    selectAssetApiColumns(query, knex, context.tenant, columns);
 
     // Apply pagination
     const page = options.page || 1;
@@ -301,17 +282,8 @@ export class AssetService extends BaseService<any> {
       countQuery.count('* as count')
     ]);
 
-    const identityByAsset = await hydrateAssetIdentityDetails(knex, context.tenant, data, {
-      authUser: this.toAssetAuthUser(context),
-      closedFields,
-    });
-    const hydratedData = data.map((row: any) => ({
-      ...row,
-      ...(identityByAsset.get(row.asset_id) ?? {}),
-    }));
-
     return {
-      data: hydratedData,
+      data: await withAssetIdentity(knex, context.tenant, data, { authUser: this.toAssetAuthUser(context), closedFields }),
       total: parseInt(count as string)
     };
   }

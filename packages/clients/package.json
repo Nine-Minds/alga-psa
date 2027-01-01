@@ -115,6 +115,10 @@
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
     },
+    "./lib/contactDefaultPhone": {
+      "types": "./src/lib/contactDefaultPhone.ts",
+      "import": "./src/lib/contactDefaultPhone.ts"
+    },
     "./lib/recordsExport/*": {
       "types": "./src/lib/recordsExport/*.ts",
       "import": "./src/lib/recordsExport/*.ts"

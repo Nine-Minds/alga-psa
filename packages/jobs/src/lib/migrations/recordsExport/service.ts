@@ -4,11 +4,9 @@
  * does not exist. The server actions and API routes are thin wrappers around these.
  */
 import type { Knex } from 'knex';
-import { hasPermission } from '@alga-psa/authorization/rbac';
 import {
   RecordsExportRefusedError,
   recordsExportRefusal,
-  type RecordsExportDefinition,
   type RecordsExportFormat,
   type RecordsExportOrigin,
 } from '@alga-psa/shared/lib/recordsExport/definition';
@@ -23,6 +21,7 @@ import {
 import { isTenantImportActiveError, unlessHeld } from '../tenantHold';
 import type { RecordsExportRequest, TenantExportFailureCode, TenantExportJobRecord } from '../types';
 import { recordsExportDefinition } from './registry';
+import { mayReadRecords } from './requester';
 
 export class RecordsExportRequestError extends Error {
   constructor(
@@ -44,10 +43,6 @@ export interface RecordsExportViewer {
 
 const notFound = () => new RecordsExportRequestError('not_found', 'This export no longer exists.');
 
-async function mayRead(knex: Knex, tenant: string, user: IUserWithRoles, definition: RecordsExportDefinition | undefined): Promise<boolean> {
-  return Boolean(definition && user.user_type === 'internal' && await hasPermission({ ...user, tenant }, definition.resource, 'read', knex));
-}
-
 /**
  * Whether this viewer may see and download the export: their own, still permitted, and with the same key when a key
  * started it. An administrator is no exception, because a file can hold more than its reader may see.
@@ -55,10 +50,11 @@ async function mayRead(knex: Knex, tenant: string, user: IUserWithRoles, definit
 export async function ownsRecordsExport(
   knex: Knex, tenant: string, viewer: RecordsExportViewer, record: TenantExportJobRecord,
 ): Promise<boolean> {
-  return record.exportKind !== null
+  const definition = record.exportKind === null ? undefined : recordsExportDefinition(record.exportKind);
+  return definition !== undefined
     && record.requestedBy === viewer.user.user_id
     && record.request?.apiKeyId === viewer.apiKeyId
-    && await mayRead(knex, tenant, viewer.user, recordsExportDefinition(record.exportKind));
+    && await mayReadRecords(knex, tenant, definition, viewer.user, record.request?.viaPrincipalUserId);
 }
 
 export interface CreateRecordsExportInput {
@@ -67,6 +63,7 @@ export interface CreateRecordsExportInput {
   format?: RecordsExportFormat;
   params: unknown;
   apiKeyId?: string;
+  viaPrincipalUserId?: string;
   sessionId?: string;
 }
 
@@ -75,20 +72,21 @@ export async function createRecordsExport(
   knex: Knex, tenant: string, user: IUserWithRoles, input: CreateRecordsExportInput,
 ): Promise<{ exportJobId: string }> {
   const definition = recordsExportDefinition(input.source);
-  if (!await mayRead(knex, tenant, user, definition) || definition!.origin !== input.origin) {
+  if (!definition || definition.origin !== input.origin || !await mayReadRecords(knex, tenant, definition, user, input.viaPrincipalUserId)) {
     throw new RecordsExportRequestError('permission', 'Permission denied: Cannot export these records');
   }
-  const { source, needsSession, formats } = definition!;
+  const { source, needsSession, formats } = definition;
   const format = input.format ?? 'csv';
   let request: RecordsExportRequest;
   try {
     if (!formats.includes(format)) throw new RecordsExportRefusedError('INVALID', `Format ${format} is not offered for this export.`);
-    const params = definition!.parseParams(input.params);
+    const params = definition.parseParams(input.params);
     request = {
-      params: await definition!.prepare?.(knex, tenant, user, params) ?? params,
+      params: await definition.prepare?.(knex, tenant, user, params) ?? params,
       format,
       origin: input.origin,
       ...(input.apiKeyId ? { apiKeyId: input.apiKeyId } : {}),
+      ...(input.viaPrincipalUserId ? { viaPrincipalUserId: input.viaPrincipalUserId } : {}),
       ...(needsSession && input.sessionId ? { sessionId: input.sessionId } : {}),
     };
   } catch (error) {

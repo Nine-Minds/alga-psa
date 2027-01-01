@@ -69,6 +69,8 @@ describe('the seat API surface', () => {
       ['GET', '/api/v1/interactions'],
       ['GET', '/api/v1/users'],
       ['GET', '/api/v1/search'],
+      ['GET', `/api/v1/exports/${id}/download`],
+      ['DELETE', `/api/v1/exports/${id}`],
       ['GET', '/api/v1/activities'],
       ['GET', '/api/v1/schedules'],
       ['GET', '/api/v1/workflows/tasks'],

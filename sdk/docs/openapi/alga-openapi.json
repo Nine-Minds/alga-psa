@@ -89,6 +89,9 @@
       "name": "Email Templates"
     },
     {
+      "name": "Exports"
+    },
+    {
       "name": "Extension Gateway"
     },
     {
@@ -45994,6 +45997,87 @@
             "minimum": 0
           }
         }
+      },
+      "RestExport": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "export_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "completed",
+                  "failed",
+                  "cancelled",
+                  "expired"
+                ]
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Records written so far."
+              },
+              "status_url": {
+                "type": "string",
+                "description": "Relative address of this resource."
+              },
+              "download_url": {
+                "type": "string",
+                "description": "Relative address of the file. Answers 409 until status is completed."
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the file stops being available. Present once the export is completed."
+              },
+              "failure_code": {
+                "type": "string",
+                "description": "Present when status is failed."
+              }
+            },
+            "required": [
+              "export_id",
+              "status",
+              "rows",
+              "status_url",
+              "download_url"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RestExportError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
       }
     },
     "parameters": {}
@@ -54381,7 +54465,7 @@
     "/api/v1/assets/export": {
       "get": {
         "summary": "Export assets",
-        "description": "Exports all assets for the authenticated tenant (paginated internally, not capped to the default list page). Optional set filters asset_types, statuses, and client_ids narrow the result; fields restricts the exported columns. format=csv (default) returns text/csv with Content-Disposition attachment filename=assets.csv; format=json returns the success envelope with the rows in data. The route is authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Exports all assets for the authenticated tenant (paginated internally, not capped to the default list page). Optional set filters asset_types, statuses, and client_ids narrow the result; fields restricts the exported columns. format=csv (default) returns text/csv with Content-Disposition attachment filename=assets.csv; format=json returns the success envelope with the rows in data. The route is authenticated and tenant-scoped via withApiKeyRouteAuth. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Assets"
         ],
@@ -54469,6 +54553,20 @@
             "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.",
             "name": "fields",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -54478,6 +54576,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssetExportJsonResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
                 }
               }
             }
@@ -54508,6 +54616,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }
@@ -65950,7 +66078,7 @@
     "/api/v1/contacts/export": {
       "get": {
         "summary": "Export contacts",
-        "description": "Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission. CSV gains Work Arrangement, Locations (\"Warehouse; Head office\") and Primary Location columns; JSON rows carry work_arrangement and locations[].",
+        "description": "Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission. CSV gains Work Arrangement, Locations (\"Warehouse; Head office\") and Primary Location columns; JSON rows carry work_arrangement and locations[]. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Contacts"
         ],
@@ -66012,6 +66140,20 @@
             "description": "Array schema expects parsed list, but URL values arrive as string.",
             "name": "fields",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -66021,6 +66163,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContactExportEnvelope"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
                 }
               }
             }
@@ -66041,6 +66203,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }
@@ -74087,6 +74269,252 @@
         }
       }
     },
+    "/api/v1/exports/{exportId}": {
+      "get": {
+        "summary": "Get an export",
+        "description": "How far a background export of a collection has come. Only the API key that started the export can read it.",
+        "tags": [
+          "Exports"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "export_id from the 202 answer of a collection export."
+            },
+            "required": true,
+            "description": "export_id from the 202 answer of a collection export.",
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may no longer read the exported records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such export for this API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancel an export",
+        "description": "Stops an export that is queued or running. One that has already ended is returned as it is.",
+        "tags": [
+          "Exports"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "export_id from the 202 answer of a collection export."
+            },
+            "required": true,
+            "description": "export_id from the 202 answer of a collection export.",
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cancelled export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may no longer read the exported records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such export for this API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/{exportId}/download": {
+      "get": {
+        "summary": "Download an export",
+        "description": "The finished file as an attachment. JSON exports have the same body as the collection export answers with.",
+        "tags": [
+          "Exports"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "export_id from the 202 answer of a collection export."
+            },
+            "required": true,
+            "description": "export_id from the 202 answer of a collection export.",
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file: text/csv or application/json, by the format of the export.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may no longer read the exported records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such export for this API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The export is not completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The file is no longer available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ext/{extensionId}/{path}": {
       "get": {
         "summary": "Forward GET request to extension runner",
@@ -79727,7 +80155,7 @@
     "/api/v1/invoices/export": {
       "get": {
         "summary": "Export invoices",
-        "description": "Exports invoice data. format=csv returns text/csv attachment; default is JSON success envelope.",
+        "description": "Exports invoice data. format=csv returns text/csv attachment; default is JSON success envelope. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Invoices"
         ],
@@ -79867,6 +80295,20 @@
             "required": false,
             "name": "format",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -79876,6 +80318,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FinancialInvoiceApiSuccess"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
                 }
               }
             }
@@ -79896,6 +80348,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }
@@ -114994,7 +115466,7 @@
     "/api/v1/projects/export": {
       "get": {
         "summary": "Export projects",
-        "description": "Exports projects via ApiProjectController.export().",
+        "description": "Exports projects via ApiProjectController.export(). The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Work Management v1"
         ],
@@ -115072,6 +115544,20 @@
             "required": false,
             "name": "query",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -115081,6 +115567,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiPaginated"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
                 }
               }
             }
@@ -115111,6 +115607,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }
@@ -123215,7 +123731,7 @@
     "/api/v1/time-entries/export": {
       "get": {
         "summary": "Export time entries",
-        "description": "Exports time entries with optional filter/format query.",
+        "description": "Exports time entries with optional filter/format query. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Work Management v1"
         ],
@@ -123293,6 +123809,20 @@
             "required": false,
             "name": "query",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -123302,6 +123832,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiPaginated"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
                 }
               }
             }
@@ -123332,6 +123872,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }
@@ -125730,7 +126290,7 @@
     "/api/v1/time-sheets/export": {
       "get": {
         "summary": "Export time sheets",
-        "description": "Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values.",
+        "description": "Exports every time sheet matching the filters (not one page) using ApiTimeSheetController.export(). Array filters approval_statuses, user_ids, period_ids and fields accept repeated keys or comma-separated values. The export runs in the background: the request waits up to 20 seconds for the file and otherwise answers 202. Send async=true or \"Prefer: respond-async\" to get the 202 at once.",
         "tags": [
           "Work Management v1"
         ],
@@ -125808,6 +126368,20 @@
             "required": false,
             "name": "query",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true answers 202 at once instead of waiting for the file."
+            },
+            "required": false,
+            "description": "true answers 202 at once instead of waiting for the file.",
+            "name": "async",
+            "in": "query"
           }
         ],
         "responses": {
@@ -125817,6 +126391,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiPaginated"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The export did not finish within 20 seconds, or the caller asked not to wait. Poll status_url (also in the Location header), then fetch download_url, with the API key that started the export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExport"
                 }
               }
             }
@@ -125847,6 +126431,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller already has an export of this collection under way. error.details carries reason and, when known, export_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "There are too many records for one export. Narrow the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestExportError"
                 }
               }
             }

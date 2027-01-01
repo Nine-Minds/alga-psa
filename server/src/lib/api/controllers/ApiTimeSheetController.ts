@@ -32,6 +32,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { restExportResponse } from '../restExportResponse';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
@@ -918,32 +919,8 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw error;
         }
 
-        // Export within tenant context: every row matching the filters, not page 1 of list()
-        const rows = await runWithApiContext(apiAuthContext, async () => {
-          return this.timeSheetService.exportTimeSheets(exportParams, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
-        });
-
-        const fields = exportParams.fields?.filter((field) => field.length > 0);
-        const result = fields && fields.length > 0
-          ? rows.map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])))
-          : rows;
-
-        // Return appropriate response based on format
-        if (exportParams.format === 'csv') {
-          const csvData = this.convertToCSV(result);
-          return new NextResponse(csvData, {
-            headers: {
-              'Content-Type': 'text/csv',
-              'Content-Disposition': 'attachment; filename="time-sheets.csv"'
-            }
-          });
-        } else {
-          return createSuccessResponse(result);
-        }
+        const { format, ...params } = exportParams;
+        return await restExportResponse(req, apiAuthContext, { source: 'api.time_sheets', format: format === 'csv' ? 'csv' : 'json', params });
       } catch (error) {
         return handleApiError(error);
       }
@@ -2496,25 +2473,5 @@ export class ApiTimeSheetController extends ApiBaseController {
         return handleApiError(error);
       }
     };
-  }
-
-  // Helper method to convert data to CSV
-  private convertToCSV(data: any[]): string {
-    if (data.length === 0) return '';
-    
-    const headers = Object.keys(data[0]);
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row => 
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value;
-      }).join(',')
-    );
-    
-    return [csvHeaders, ...csvRows].join('\n');
   }
 }

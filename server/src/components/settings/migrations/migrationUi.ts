@@ -1965,6 +1965,12 @@ const RECORDS_EXPORT_LABELS: Record<string, string> = {
   tickets: 'Tickets list',
   project_tasks: 'Project tasks',
   co_managed_tickets: 'Co-managed tickets',
+  'api.contacts': 'Contacts (API)',
+  'api.projects': 'Projects (API)',
+  'api.time_entries': 'Time entries (API)',
+  'api.time_sheets': 'Time sheets (API)',
+  'api.assets': 'Assets (API)',
+  'api.invoices': 'Invoices (API)',
 };
 
 export function recordsExportLabel(kind: string, translate: MigrationTranslate): string {

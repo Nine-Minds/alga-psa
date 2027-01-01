@@ -8,7 +8,7 @@ function readControllerSource(): string {
 }
 
 describe('Project controller authorization parity contract', () => {
-  it('T036: applies project narrowing to search/export/stats and nested phase/task endpoints', () => {
+  it('T036: applies project narrowing to search/stats and nested phase/task endpoints', () => {
     const source = readControllerSource();
 
     expect(source).toContain('private async filterAuthorizedProjects(');

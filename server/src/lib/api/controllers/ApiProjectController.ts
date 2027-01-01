@@ -34,6 +34,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
+import { restExportResponse } from '../restExportResponse';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
@@ -321,28 +322,6 @@ export class ApiProjectController extends ApiBaseController {
     return stats;
   }
 
-  private convertProjectsToCsv(projects: AuthorizedProjection<Record<string, any>>[]): string {
-    if (projects.length === 0) {
-      return '';
-    }
-
-    // Redactions can differ per row, so the header set is the union of the projected rows' keys.
-    const headers = Array.from(new Set(projects.flatMap((project) => Object.keys(project))));
-    const rows = projects.map((project) =>
-      headers
-        .map((header) => {
-          const value = project[header];
-          if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-            return `"${value.replace(/"/g, '""')}"`;
-          }
-          return value ?? '';
-        })
-        .join(',')
-    );
-
-    return [headers.join(','), ...rows].join('\n');
-  }
-
   private async resolveProjectIdForPhase(
     phaseId: string,
     tenant: string,
@@ -597,30 +576,9 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const { format = 'csv', ...filters } = validatedQuery;
-          
-          const knex = await getConnection(apiRequest.context!.tenant);
-          const exportedProjects = await this.projectService.exportProjects(
-            filters,
-            'json',
-            apiRequest.context!
-          );
-          const authorizedData = await this.filterAuthorizedProjects(
-            apiRequest,
-            exportedProjects as Record<string, any>[],
-            knex,
-          );
-
-          if (format === 'csv') {
-            return new NextResponse(this.convertProjectsToCsv(authorizedData), {
-              headers: {
-                'Content-Type': 'text/csv',
-                'Content-Disposition': 'attachment; filename="projects.csv"'
-              }
-            });
-          }
-
-          return createSuccessResponse(authorizedData);
+          return restExportResponse(req, apiRequest.context, {
+            source: 'api.projects', format: validatedQuery.format === 'csv' ? 'csv' : 'json', params: {},
+          });
         });
       } catch (error) {
         return handleApiError(error);

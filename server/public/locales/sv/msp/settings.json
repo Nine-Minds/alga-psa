@@ -3045,7 +3045,15 @@
         "contacts": "Kontaktlista",
         "tickets": "Ärendelista",
         "project_tasks": "Projektuppgifter",
-        "co_managed_tickets": "Samförvaltade ärenden"
+        "co_managed_tickets": "Samförvaltade ärenden",
+        "api": {
+          "contacts": "Kontakter (API)",
+          "projects": "Projekt (API)",
+          "time_entries": "Tidposter (API)",
+          "time_sheets": "Tidrapporter (API)",
+          "assets": "Tillgångar (API)",
+          "invoices": "Fakturor (API)"
+        }
       }
     },
     "templates": {

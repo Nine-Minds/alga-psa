@@ -3045,7 +3045,15 @@
         "contacts": "Liste des contacts",
         "tickets": "Liste des tickets",
         "project_tasks": "Tâches du projet",
-        "co_managed_tickets": "Tickets cogérés"
+        "co_managed_tickets": "Tickets cogérés",
+        "api": {
+          "contacts": "Contacts (API)",
+          "projects": "Projets (API)",
+          "time_entries": "Entrées de temps (API)",
+          "time_sheets": "Feuilles de temps (API)",
+          "assets": "Actifs (API)",
+          "invoices": "Factures (API)"
+        }
       }
     },
     "templates": {

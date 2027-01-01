@@ -44,8 +44,7 @@ import {
   CreateTaskChecklistItemData,
   UpdateTaskChecklistItemData,
   CreateProjectTicketLinkData,
-  ProjectSearchData,
-  ProjectExportQuery
+  ProjectSearchData
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import { createPredicateGuard } from '../controllers/authorizationKernel';
@@ -1374,56 +1373,6 @@ export class ProjectService extends BaseService<IProject> {
     return this.getStatistics(context);
   }
 
-  async exportProjects(filters: any, format: string, context: ServiceContext): Promise<any> {
-    const knex = await this.getDbForContext(context);
-    const tableName = this.tableName;
-    const db = tenantDb(knex, context.tenant);
-    const query = db.table(tableName);
-    db.tenantJoin(query, 'clients', `${tableName}.client_id`, 'clients.client_id', { type: 'left' });
-    db.tenantJoin(query, 'contacts', `${tableName}.contact_name_id`, 'contacts.contact_name_id', { type: 'left' });
-    db.tenantJoin(query, 'users', `${tableName}.assigned_to`, 'users.user_id', { type: 'left' });
-    query
-      .select(
-        `${tableName}.*`,
-        'clients.client_name',
-        'contacts.full_name as contact_name',
-        knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as assigned_user_name`)
-      )
-      .orderBy(`${tableName}.project_name`);
-
-    // Apply filters through the policy guard (hidden columns match nothing)
-    const guard = await createPredicateGuard(knex, context, 'project');
-    if (filters.project_name) {
-      guard.filter(query, `${tableName}.project_name`, (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
-    }
-    if (filters.client_id) {
-      guard.filter(query, `${tableName}.client_id`, (q, c) => { q.where(c, filters.client_id); });
-    }
-    if (filters.status) {
-      guard.filter(query, `${tableName}.status`, (q, c) => { q.where(c, filters.status); });
-    }
-    if (filters.assigned_to) {
-      guard.filter(query, `${tableName}.assigned_to`, (q, c) => { q.where(c, filters.assigned_to); });
-    }
-    if (filters.start_date_from) {
-      guard.filter(query, `${tableName}.start_date`, (q, c) => { q.where(c, '>=', filters.start_date_from); });
-    }
-    if (filters.start_date_to) {
-      guard.filter(query, `${tableName}.start_date`, (q, c) => { q.where(c, '<=', filters.start_date_to); });
-    }
-    if (filters.is_inactive !== undefined) {
-      guard.filter(query, `${tableName}.is_inactive`, (q, c) => { q.where(c, filters.is_inactive); });
-    }
-
-    const projects = await query;
-
-    if (format === 'csv') {
-      return this.convertToCSV(projects);
-    }
-
-    return projects;
-  }
-
   async getProjectTasks(projectId: string, context: ServiceContext): Promise<any[]> {
     // Use existing getTasks method
     return this.getTasks(projectId, context);
@@ -1503,24 +1452,6 @@ export class ProjectService extends BaseService<IProject> {
   }
 
   // Helper method to convert data to CSV
-  private convertToCSV(data: any[]): string {
-    if (data.length === 0) return '';
-    
-    const headers = Object.keys(data[0]);
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row => 
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value;
-      }).join(',')
-    );
-    
-    return [csvHeaders, ...csvRows].join('\n');
-  }
 
   /**
    * Bulk update projects - custom implementation

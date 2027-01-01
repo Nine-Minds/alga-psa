@@ -201,6 +201,8 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // The invoice rows of the REST API, moved out of InvoiceService so the export worker reads the same ones.
+  'packages/billing/src/lib/invoiceApiRows.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
   // engine can settle prorated coverage.
   'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',

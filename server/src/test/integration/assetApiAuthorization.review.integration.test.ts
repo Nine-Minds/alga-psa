@@ -5,8 +5,10 @@ import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { openExport } from '../../../test-utils/recordsExportHarness';
 import { createTestApiKey } from '../e2e/utils/apiTestHelpers';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { assetApiExport } from '@alga-psa/assets/lib/recordsExport/assetApiExport';
 
 const connection = vi.hoisted(() => ({ db: undefined as Knex | undefined, tenant: '' }));
 const browser = vi.hoisted(() => ({ userId: null as string | null }));
@@ -67,7 +69,6 @@ let relationshipDelete: typeof import('../../app/api/v1/assets/relationships/[re
 let documentAssociationDelete: typeof import('../../app/api/v1/assets/documents/[associationId]/route').DELETE;
 let assetDocumentsGet: typeof import('../../app/api/v1/assets/[id]/documents/route').GET;
 let assetDocumentsPost: typeof import('../../app/api/v1/assets/[id]/documents/route').POST;
-let exportGet: typeof import('../../app/api/v1/assets/export/route').GET;
 let searchGet: typeof import('../../app/api/v1/assets/search/route').GET;
 let statsGet: typeof import('../../app/api/v1/assets/stats/route').GET;
 let bulkUpdate: typeof import('../../app/api/v1/assets/bulk-update/route').PUT;
@@ -160,7 +161,6 @@ beforeAll(async () => {
   ({ DELETE: relationshipDelete } = await import('../../app/api/v1/assets/relationships/[relationshipId]/route'));
   ({ DELETE: documentAssociationDelete } = await import('../../app/api/v1/assets/documents/[associationId]/route'));
   ({ GET: assetDocumentsGet, POST: assetDocumentsPost } = await import('../../app/api/v1/assets/[id]/documents/route'));
-  ({ GET: exportGet } = await import('../../app/api/v1/assets/export/route'));
   ({ GET: searchGet } = await import('../../app/api/v1/assets/search/route'));
   ({ GET: statsGet } = await import('../../app/api/v1/assets/stats/route'));
   ({ PUT: bulkUpdate } = await import('../../app/api/v1/assets/bulk-update/route'));
@@ -356,10 +356,8 @@ describe('asset API-key authorization through public routes and migrated Postgre
       const searchPayload = JSON.stringify(await searched.json());
       expect(searchPayload).toContain(allowedId);
       expect(searchPayload).not.toContain(deniedId);
-      const exported = await invoke(exportGet, request(caller, '/api/v1/assets/export?format=json'));
-      const exportBody = JSON.stringify(await exported.json());
-      expect(exportBody).toContain(allowedId);
-      expect(exportBody).not.toContain(deniedId);
+      const exported = await openExport(connection.db!, assetApiExport, { user_id: caller.userId, tenant }, {}, { format: 'json', apiKeyId: caller.apiKeyId });
+      expect(exported.records.map((row) => row.asset_id)).toEqual([allowedId]);
       const stats = await invoke(statsGet, request(caller, '/api/v1/assets/stats'));
       expect((await stats.json()).data.total_assets).toBe(1);
     } finally { globalThis.__algaAuthorizationKernelSingleton = previousKernel; }

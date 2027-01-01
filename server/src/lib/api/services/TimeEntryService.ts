@@ -17,7 +17,6 @@ import {
   BulkDeleteTimeEntryData,
   CreateTimeTemplateData,
   TimeEntrySearchData,
-  TimeEntryExportQuery,
   StartTimeTrackingData,
   StopTimeTrackingData,
   ApproveTimeEntriesData,
@@ -51,10 +50,13 @@ import { getEligibleContractLines } from '@alga-psa/scheduling/lib/contractLineD
 import { resolveDeterministicContractLineSelection } from '@alga-psa/scheduling/lib/contractLineDisambiguation.shared';
 import { saveTimeEntryParamsSchema, type SaveTimeEntryParams } from '@alga-psa/scheduling/actions/timeEntrySchemas';
 import { resolveManagedSubjectUserIds } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import type { FullTimeEntryReadScope } from '@alga-psa/scheduling/lib/timeEntryAuthorizationSql';
 import {
-  resolveFullTimeEntryReadScope,
-  type FullTimeEntryReadScope,
-} from '@alga-psa/scheduling/lib/timeEntryAuthorizationSql';
+  DURATION_HOURS,
+  WORKED_MINUTES,
+  filtersHiddenTimeField,
+  resolveRestTimeEntryReadScope,
+} from '@alga-psa/scheduling/lib/timeEntryRestRead';
 import {
   assertTimeEntryWorkItemAccess,
   authorizeTimeEntryMutation,
@@ -66,7 +68,6 @@ import { subjectFromServiceContext } from './serviceContextSubject';
 import {
   CONTRACT_LINE_SOURCE_BY_SELECTION_REASON,
   commercialTimeEntrySql,
-  operationalTimeEntriesOnly,
   type ContractLineSource,
 } from '@alga-psa/types';
 
@@ -79,59 +80,11 @@ function narrowToReadScope<Q extends Knex.QueryBuilder>(
   return query;
 }
 
-/**
- * The full read scope of a REST time-entry read (F004, F005, F007, F013).
- * Compiles complete `time_entry:read` rules (client, owner, managed, assigned, closed baseline,
- * API-key assignments, and `hide_sensitive_fields` projection). A seat technician additionally
- * reads only their own operational entries (S28 / F070).
- */
-async function resolveRestTimeEntryReadScope(
-  knex: Knex,
-  context: ServiceContext,
-): Promise<FullTimeEntryReadScope> {
-  const requestCache = new RequestLocalAuthorizationCache();
-  const [readScope, mode] = await Promise.all([
-    resolveFullTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context), 'time_entries', requestCache),
-    resolveTimeEntryMode(knex, context.tenant, context.userId, requestCache),
-  ]);
-  if (mode !== 'operational') return readScope;
-  return {
-    ...readScope,
-    narrowed: true,
-    apply(builder) {
-      readScope.apply(builder);
-      operationalTimeEntriesOnly(builder.where('time_entries.user_id', context.userId));
-    },
-    async authorizeRecord(conn, entry) {
-      const base = await readScope.authorizeRecord(conn, entry);
-      if (!base.allowed) return base;
-      const isOwnOperational =
-        entry.user_id === context.userId &&
-        (entry as { billing_mode?: string | null }).billing_mode === 'operational';
-      return isOwnOperational ? base : { allowed: false, redactedFields: [] };
-    },
-  };
-}
-
-// Predicates and totals can disclose hidden durations even if every returned row is projected.
 function assertTimeFiltersReadable(scope: FullTimeEntryReadScope, filters?: TimeEntryFilterData): void {
-  if (!filters) return;
-  if (((filters.duration_min !== undefined || filters.duration_max !== undefined) && scope.isFieldHidden('duration_hours'))
-    || ((filters.start_time_from || filters.start_time_to) && scope.isFieldHidden('start_time'))
-    || ((filters.end_time_from || filters.end_time_to) && scope.isFieldHidden('end_time'))
-    || (filters.is_billable !== undefined && scope.isFieldHidden('is_billable'))) {
+  if (filtersHiddenTimeField(scope, filters)) {
     throw new ForbiddenError('Permission denied: Cannot filter by restricted time fields');
   }
 }
-
-// SQL equivalent of workedMinutes for duration filters and projections.
-// Nonbillable work still has an elapsed interval.
-const WORKED_MINUTES = `CASE
-  WHEN time_entries.end_time >= time_entries.start_time
-    THEN ROUND(EXTRACT(EPOCH FROM (time_entries.end_time - time_entries.start_time)) / 60.0)
-  ELSE GREATEST(time_entries.billable_duration, 0)
-END`;
-const DURATION_HOURS = `ROUND((${WORKED_MINUTES}) / 60.0, 2)::float8 AS duration_hours`;
 
 export class TimeEntryService extends BaseService<any> {
   constructor() {
@@ -955,108 +908,6 @@ export class TimeEntryService extends BaseService<any> {
     return this.getTemplates(context);
   }
   
-  async exportTimeEntries(exportQuery: TimeEntryExportQuery, context: ServiceContext): Promise<any> {
-    // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
-    const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'exportTimeEntries', [exportQuery, context]);
-    if (delegated.handled) return delegated.value;
-    const { knex } = await this.getKnex();
-    
-    // Build query with filters
-    let query = this.buildTenantScopedQuery(knex, context);
-    
-    // Apply filters from exportQuery
-    const filters: TimeEntryFilterData = {
-      user_id: exportQuery.user_id,
-      work_item_id: exportQuery.work_item_id,
-      work_item_type: exportQuery.work_item_type,
-      service_id: exportQuery.service_id,
-      approval_status: exportQuery.approval_status,
-      is_billable: exportQuery.is_billable,
-      date_from: exportQuery.date_from,
-      date_to: exportQuery.date_to,
-      start_time_from: exportQuery.start_time_from,
-      start_time_to: exportQuery.start_time_to
-    };
-    
-    // Only the entries the caller may read (full time_entry:read scope including client, owner, managed,
-    // assigned, closed baseline, and API-key assignments). Free for a caller nothing narrows.
-    const readScope = await resolveRestTimeEntryReadScope(knex, context);
-    assertTimeFiltersReadable(readScope, filters);
-    this.applyFilters(query, filters, knex, context.tenant);
-    readScope.apply(query);
-    
-    // Add joins for complete data
-    const scopedDb = tenantDb(knex, context.tenant);
-    scopedDb.tenantJoin(query, 'users', 'time_entries.user_id', 'users.user_id', { type: 'left' });
-    scopedDb.tenantJoin(query, 'service_catalog', 'time_entries.service_id', 'service_catalog.service_id', { type: 'left' });
-    scopedDb.tenantJoin(query, 'tickets', 'time_entries.work_item_id', 'tickets.ticket_id', {
-      type: 'left',
-      on(join) {
-        join.andOn('time_entries.work_item_type', '=', knex.raw('?', ['ticket']));
-      },
-    });
-    scopedDb.tenantJoin(query, 'project_tasks', 'time_entries.work_item_id', 'project_tasks.task_id', {
-      type: 'left',
-      on(join) {
-        join.andOn('time_entries.work_item_type', '=', knex.raw('?', ['project_task']));
-      },
-    });
-    query
-      .select(
-        `${this.tableName}.*`,
-        this.workDateProjection(knex),
-        knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
-        'service_catalog.service_name',
-        knex.raw(`CASE WHEN tickets.ticket_id IS NOT NULL THEN tickets.title ELSE project_tasks.task_name END as work_item_title`),
-        knex.raw(DURATION_HOURS),
-        knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
-      )
-      .orderBy(`${this.tableName}.start_time`, 'desc');
-    
-    const rawData = await query;
-    const data = readScope.projectRows(rawData);
-    
-    if (exportQuery.format === 'csv') {
-      // Convert to CSV format
-      const headers = [
-        'Date',
-        'User',
-        'Work Item',
-        'Service',
-        'Start Time',
-        'End Time',
-        'Duration (Hours)',
-        'Billable',
-        'Notes',
-        'Approval Status'
-      ];
-      
-      const rows = data.map(entry => [
-        new Date(entry.start_time).toLocaleDateString(),
-        entry.user_name,
-        entry.work_item_title || 'N/A',
-        entry.service_name || 'N/A',
-        new Date(entry.start_time).toLocaleTimeString(),
-        new Date(entry.end_time).toLocaleTimeString(),
-        entry.duration_hours,
-        entry.is_billable ? 'Yes' : 'No',
-        entry.notes || '',
-        entry.approval_status
-      ]);
-      
-      // Create CSV string
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      ].join('\n');
-      
-      return csvContent;
-    } else {
-      // Return JSON format
-      return data;
-    }
-  }
-
   // Approval operations
   async approveTimeEntries(data: ApproveTimeEntriesData, context: ServiceContext): Promise<any> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).

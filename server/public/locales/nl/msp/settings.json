@@ -3045,7 +3045,15 @@
         "contacts": "Contactenlijst",
         "tickets": "Ticketlijst",
         "project_tasks": "Projecttaken",
-        "co_managed_tickets": "Gezamenlijk beheerde tickets"
+        "co_managed_tickets": "Gezamenlijk beheerde tickets",
+        "api": {
+          "contacts": "Contacten (API)",
+          "projects": "Projecten (API)",
+          "time_entries": "Tijdregistraties (API)",
+          "time_sheets": "Urenstaten (API)",
+          "assets": "Assets (API)",
+          "invoices": "Facturen (API)"
+        }
       }
     },
     "templates": {

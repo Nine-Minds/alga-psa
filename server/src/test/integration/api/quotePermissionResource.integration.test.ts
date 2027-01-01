@@ -138,7 +138,7 @@ function requestFor(fixture: Fixture): any {
   };
 }
 
-type ColdRoute = 'projects/export' | 'tickets' | 'assets/[id]';
+type ColdRoute = 'projects' | 'tickets' | 'assets/[id]';
 type ColdProbeResult = {
   initialTenant: string | null;
   status: number;
@@ -286,7 +286,7 @@ describe('quote API permission resource integration', () => {
   it('authorizes first API-key requests in fresh processes with a real connection, and denies valid keys without grants', async () => {
     firstRequestChildProcessCount = 0;
     const routeCases: Array<{ route: ColdRoute; url: string; resource: string; authorizedStatus: number; assetId?: string }> = [
-      { route: 'projects/export', url: 'http://localhost/api/v1/projects/export?format=json', resource: 'project', authorizedStatus: 200 },
+      { route: 'projects', url: 'http://localhost/api/v1/projects', resource: 'project', authorizedStatus: 200 },
       { route: 'tickets', url: 'http://localhost/api/v1/tickets?search=Cold%20RBAC', resource: 'ticket', authorizedStatus: 200 },
       {
         route: 'assets/[id]',

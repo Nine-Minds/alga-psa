@@ -29,6 +29,14 @@
       "types": "./src/schemas/index.ts",
       "import": "./dist/schemas/index.mjs"
     },
+    "./lib/invoiceApiRows": {
+      "types": "./src/lib/invoiceApiRows.ts",
+      "import": "./src/lib/invoiceApiRows.ts"
+    },
+    "./lib/recordsExport/*": {
+      "types": "./src/lib/recordsExport/*.ts",
+      "import": "./src/lib/recordsExport/*.ts"
+    },
     "./lib/catalog/serviceCatalogPricing": {
       "types": "./src/lib/catalog/serviceCatalogPricing.ts",
       "import": "./dist/lib/catalog/serviceCatalogPricing.mjs"

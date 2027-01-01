@@ -1255,6 +1255,8 @@ export interface RecordsExportRequest {
   origin: RecordsExportOrigin;
   /** The key a REST export was started with; the export runs and is downloaded with its access only. */
   apiKeyId?: string;
+  /** The service principal that holds the key, when it asked on behalf of the requester: both must be permitted. */
+  viaPrincipalUserId?: string;
   sessionId?: string;
 }
 

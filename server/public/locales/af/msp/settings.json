@@ -3045,7 +3045,15 @@
         "contacts": "Kontaklys",
         "tickets": "Kaartjielys",
         "project_tasks": "Projektake",
-        "co_managed_tickets": "Medebestuurde kaartjies"
+        "co_managed_tickets": "Medebestuurde kaartjies",
+        "api": {
+          "contacts": "Kontakte (API)",
+          "projects": "Projekte (API)",
+          "time_entries": "Tydinskrywings (API)",
+          "time_sheets": "Tydstate (API)",
+          "assets": "Bates (API)",
+          "invoices": "Fakture (API)"
+        }
       }
     },
     "templates": {

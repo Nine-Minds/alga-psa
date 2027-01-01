@@ -4,6 +4,8 @@ import { tenantDb } from '@alga-psa/db';
 import { TestContext } from '../../../../test-utils/testContext';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
+import { openExport } from '../../../../test-utils/recordsExportHarness';
+import { timeSheetApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeSheetApiExport';
 import { TimeSheetService } from '../../../lib/api/services/TimeSheetService';
 import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
 import {
@@ -415,6 +417,9 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
     });
 
     it('export honours filters and is not capped at 25 rows', async () => {
+      const exported = async (query: Record<string, unknown>) => (await openExport(
+        context.db, timeSheetApiExport, ctx.user, timeSheetExportQuerySchema.parse(query), { format: 'json' },
+      )).records;
       const ids: string[] = [];
       for (let i = 0; i < 27; i += 1) {
         const day = String(i + 1).padStart(2, '0');
@@ -425,7 +430,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       await addEntry(ids[0], '2026-11-03');
       await submit(ids[0]);
 
-      const all = await service.exportTimeSheets(timeSheetExportQuerySchema.parse({}), ctx);
+      const all = await exported({});
       expect(all).toHaveLength(27);
       const first = timeSheetResponseSchema.parse(wire(all.find((r: any) => r.id === ids[0])));
       expect(first.total_hours).toBe(1);
@@ -433,23 +438,14 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       expect(first.entry_count).toBe(1);
       expect(timeSheetResponseSchema.parse(wire(all.find((r: any) => r.id === ids[1]))).entry_count).toBe(0);
 
-      const submitted = await service.exportTimeSheets(
-        timeSheetExportQuerySchema.parse({ approval_statuses: ['SUBMITTED'] } as any),
-        ctx
-      );
+      const submitted = await exported({ approval_statuses: ['SUBMITTED'] });
       expect(submitted.map((r: any) => r.id)).toEqual([ids[0]]);
 
-      const janOnly = await service.exportTimeSheets(
-        timeSheetExportQuerySchema.parse({ date_from: '2027-01-01T00:00:00Z' } as any),
-        ctx
-      );
+      const janOnly = await exported({ date_from: '2027-01-01T00:00:00Z' });
       expect(janOnly).toHaveLength(26);
 
-      const withEntries = await service.exportTimeSheets(
-        timeSheetExportQuerySchema.parse({ include_time_entries: 'true', user_ids: [context.userId] } as any),
-        ctx
-      );
-      expect(withEntries.find((r: any) => r.id === ids[0]).time_entries).toHaveLength(1);
+      const withEntries = await exported({ include_time_entries: 'true', user_ids: [context.userId] });
+      expect(withEntries.find((r: any) => r.id === ids[0])!.time_entries).toHaveLength(1);
     });
   });
 

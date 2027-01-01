@@ -100,11 +100,11 @@ import { getTicketWorkloadReport, getEmailChannelHealthReport } from '../../../.
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
 import { clientListExport } from '@alga-psa/clients/lib/recordsExport/clientListExport';
+import { contactApiExport } from '@alga-psa/clients/lib/recordsExport/contactApiExport';
 import { contactListExport } from '@alga-psa/clients/lib/recordsExport/contactListExport';
+import { timeEntryApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeEntryApiExport';
 import { ticketListExport } from '@alga-psa/tickets/lib/recordsExport/ticketListExport';
 import { openExport } from '../../../../test-utils/recordsExportHarness';
-import { ContactService } from '../../../lib/api/services/ContactService';
-import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 
 const HOOK_TIMEOUT = 900_000;
 const isRefusal = (value: unknown): value is { actionError: string; messageKey?: string } =>
@@ -126,7 +126,6 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     ref.user = { user_id: userId, user_type: 'internal', tenant, roles: [{ role_name: 'admin' }], email: `${userId}@example.com` };
   };
   const subject = (userId: string) => ({ user_id: userId, user_type: 'internal', tenant }) as any;
-  const serviceContext = (userId: string) => ({ tenant, userId, user: subject(userId) }) as any;
 
   const insertEntry = async (key: string, userId: string, sheetId: string, workItemType: string, workItemId: string, hour: number) => {
     entry[key] = uuidv4();
@@ -585,26 +584,19 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     }, HOOK_TIMEOUT);
 
     it('contact export: no C contacts and no contact without a client', async () => {
-      const service = new ContactService();
-      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
       const names = async (userId: string) =>
-        ((JSON.parse(await service.exportContacts({}, 'json', serviceContext(userId))) as any[]).map((row) => row.full_name as string))
-          .filter((name) => name.endsWith(mark)).sort();
+        (await openExport(db, contactApiExport, subject(userId), {})).rows
+          .map((row) => row['Full Name'] as string).filter((name) => name.endsWith(mark)).sort();
 
       expect(await names(ids.restricted)).toEqual([`Contact A ${mark}`, `Contact B ${mark}`]);
       expect(await names(ids.unrestricted)).toEqual([`Contact A ${mark}`, `Contact B ${mark}`, `Contact C ${mark}`, `Contact ORPHAN ${mark}`]);
-      const csv = await service.exportContacts({}, 'csv', serviceContext(ids.restricted));
-      expect(csv).not.toContain(`Contact C ${mark}`);
-      expect(csv).not.toContain(`Contact ORPHAN ${mark}`);
     }, HOOK_TIMEOUT);
 
     it('time-entry export: nothing on C, and ad hoc entries only for their own user', async () => {
-      const service = new TimeEntryService();
-      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
       const keys = async (userId: string) => {
-        const rows = (await service.exportTimeEntries({ format: 'json' } as any, serviceContext(userId))) as any[];
+        const { records } = await openExport(db, timeEntryApiExport, subject(userId), {}, { format: 'json' });
         const byId = new Map(Object.entries(entry).map(([key, id]) => [id, key]));
-        return rows.map((row) => byId.get(row.entry_id)).filter(Boolean).sort();
+        return records.map((row) => byId.get(row.entry_id)).filter(Boolean).sort();
       };
 
       expect(await keys(ids.restricted)).toEqual(['adHocOwn', 'ticketA', 'ticketB']);

@@ -12,6 +12,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { openExport } from '../../../../test-utils/recordsExportHarness';
+import { contactApiExport } from '@alga-psa/clients/lib/recordsExport/contactApiExport';
 import { grantUserPermissions, revokeTestRole } from '../../../../test-utils/rbacTestHelpers';
 import { ContactService } from '@/lib/api/services/ContactService';
 import { ClientService } from '@/lib/api/services/ClientService';
@@ -167,9 +169,8 @@ describe('REST contact locations (integration)', () => {
     expect((searched?.locations ?? []).map((location) => location.location_name).sort())
       .toEqual(['Head office', 'Warehouse']);
 
-    const exported = await contacts().exportContacts({ client_id: acmeId } as any, 'json', context());
-    const exportedRows = JSON.parse(exported) as Array<Record<string, any>>;
-    const exportedRow = exportedRows.find((contact) => contact.contact_name_id === created.contact_name_id);
+    const { records } = await openExport(db, contactApiExport, { user_id: userId, tenant: tenantId }, { client_id: acmeId }, { format: 'json' });
+    const exportedRow = records.find((contact) => contact.contact_name_id === created.contact_name_id);
     expect(exportedRow?.work_arrangement).toBe('hybrid');
     expect((exportedRow?.locations ?? []).find((location: any) => location.is_primary)?.location_name)
       .toBe('Warehouse');

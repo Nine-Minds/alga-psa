@@ -1132,6 +1132,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     request: { query: ContactExportQuery },
     responses: {
       200: { description: 'Contact export response. CSV format returns text/csv body; JSON format returns standard API envelope.', schema: ContactExportEnvelope },
+      400: { description: 'Invalid export query.', schema: ApiError },
       401: { description: 'API key missing/invalid or key user not found.', schema: ApiError },
       403: { description: 'Permission denied for contact read.', schema: ApiError },
       500: { description: 'Unexpected contact export failure.', schema: ApiError },

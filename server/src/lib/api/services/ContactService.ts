@@ -17,6 +17,7 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
+import { applyDefaultPhoneJoins } from '@alga-psa/clients/lib/contactDefaultPhone';
 import {
   CONTACT_LOCATION_CLIENT_MISMATCH,
   isContactLocationClientMismatch,
@@ -115,25 +116,6 @@ function applyEmailSearchClause(
           })
       );
   });
-}
-
-function applyDefaultPhoneJoins(query: Knex.QueryBuilder, knex: Knex, tenant: string, contactAlias = 'c'): Knex.QueryBuilder {
-  const scopedDb = tenantDb(knex, tenant);
-  scopedDb.tenantJoinFirstMatching(query, 'contact_phone_numbers', 'cpn_default', `${contactAlias}.contact_name_id`, 'contact_name_id', {
-    type: 'left',
-    rootTenantColumn: `${contactAlias}.tenant`,
-    where: (childQuery, alias) => childQuery.where(`${alias}.is_default`, true),
-    orderBy: [
-      { column: 'updated_at', order: 'desc' },
-      { column: 'created_at', order: 'desc' },
-      { column: 'contact_phone_number_id', order: 'desc' },
-    ],
-  });
-  scopedDb.tenantJoin(query, 'contact_phone_type_definitions as cptd_default', 'cpn_default.custom_phone_type_id', 'cptd_default.contact_phone_type_id', {
-    type: 'left',
-    rootTenantColumn: 'cpn_default.tenant',
-  });
-  return query;
 }
 
 function throwContactModelApiError(error: unknown): never {
@@ -707,74 +689,6 @@ export class ContactService extends BaseService<IContact> {
       }, {}),
       recent_contacts: parseInt((recentStats?.recent_contacts as string) || '0', 10),
     };
-  }
-
-  async exportContacts(
-    filters: ContactFilterData,
-    format: 'csv' | 'json',
-    context: ServiceContext
-  ): Promise<string> {
-    const { knex } = await this.getKnex();
-
-    const scopedDb = tenantDb(knex, context.tenant);
-    let query = scopedDb.table('contacts as c');
-    query = scopedDb.tenantJoin(query, 'clients as comp', 'c.client_id', 'comp.client_id', { type: 'left' });
-    query = applyDefaultPhoneJoins(query, knex, context.tenant);
-
-    query = this.applyContactFilters(query, {
-      is_inactive: false,
-      ...filters,
-    }, knex, context.tenant);
-
-    // The export reads the contacts the caller may read, through the same narrowing as the contact list:
-    // contacts of clients outside the caller's scope, and contacts with no client, are not exported.
-    (await (await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context))).narrowing('contact', 'c')).apply(query);
-
-    const baseRows = await query
-      .select(
-        'c.contact_name_id',
-        'c.full_name',
-        'c.email',
-        'c.role',
-        'c.is_inactive',
-        'c.work_arrangement',
-        'c.created_at',
-        'comp.client_name',
-        'cpn_default.phone_number as default_phone_number',
-        knex.raw('COALESCE(cptd_default.label, cpn_default.canonical_type) as default_phone_type')
-      )
-      .orderBy('c.full_name', 'asc');
-
-    const contacts = await attachLocations(knex, context.tenant, baseRows as IContact[]);
-
-    if (format === 'json') {
-      return JSON.stringify(contacts, null, 2);
-    }
-
-    const headers = [
-      'ID', 'Full Name', 'Email', 'Phone', 'Phone Type', 'Role',
-      'Client', 'Inactive', 'Work Arrangement', 'Locations', 'Primary Location', 'Created At',
-    ];
-
-    const rows = contacts.map((contact: any) => [
-      contact.contact_name_id,
-      contact.full_name,
-      contact.email,
-      contact.default_phone_number,
-      contact.default_phone_type || '',
-      contact.role || '',
-      contact.client_name || '',
-      contact.is_inactive ? 'Yes' : 'No',
-      contact.work_arrangement || '',
-      // "Warehouse; Head office" — the same separator CSV import reads back.
-      (contact.locations ?? []).map((location: any) => location.location_name ?? '').filter(Boolean).join('; '),
-      (contact.locations ?? []).find((location: any) => location.is_primary)?.location_name || '',
-      contact.created_at,
-    ]);
-
-    return [headers, ...rows]
-      .map((row) => row.map((field) => `"${String(field || '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
   }
 
   private applyContactFilters(query: Knex.QueryBuilder, filters: ContactFilterData, knex: Knex, tenant: string): Knex.QueryBuilder {

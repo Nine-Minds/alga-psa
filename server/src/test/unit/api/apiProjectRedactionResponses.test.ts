@@ -59,7 +59,6 @@ function controller() {
     getById: async () => state.rows[0],
     list: async ({ page }: any) => ({ data: page === 1 ? state.rows : [], total: state.rows.length }),
     searchProjects: async () => state.rows,
-    exportProjects: async () => state.rows,
   };
   return instance;
 }
@@ -116,22 +115,6 @@ describe('project REST authorization response projection', () => {
       expect(body.data[0].assigned_user_name).toBeNull();
       expect(body.data[0].created_at).toBe(CREATED_AT.toJSON());
     }
-  });
-
-  it('projects JSON and CSV exports with source and derived aliases removed', async () => {
-    state.rows = [row('p2')];
-    const instance = controller();
-    const json = await instance.export()(request('/api/v1/projects/export?format=json'));
-    const body = await json.json();
-    expect(body.data).toHaveLength(1);
-    expect(body.data[0].client_name).toBeNull();
-    expect(body.data[0].assigned_user_name).toBeNull();
-    expect(body.data[0].created_at).toBe(CREATED_AT.toJSON());
-    const csv = await instance.export()(request('/api/v1/projects/export?format=csv'));
-    const text = await csv.text();
-    expect(text).not.toContain('Secret');
-    expect(text).not.toContain('Acme');
-    expect(text).toContain('Migration');
   });
 
   it('preserves unrestricted aggregate counts and omits aggregates with hidden source dependencies', async () => {

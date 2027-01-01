@@ -77,6 +77,18 @@
       "import": "./src/lib/timeEntryAuthorizationSql.ts",
       "types": "./src/lib/timeEntryAuthorizationSql.ts"
     },
+    "./lib/timeEntryRestRead": {
+      "import": "./src/lib/timeEntryRestRead.ts",
+      "types": "./src/lib/timeEntryRestRead.ts"
+    },
+    "./lib/timeSheetApiRow": {
+      "import": "./src/lib/timeSheetApiRow.ts",
+      "types": "./src/lib/timeSheetApiRow.ts"
+    },
+    "./lib/recordsExport/*": {
+      "import": "./src/lib/recordsExport/*.ts",
+      "types": "./src/lib/recordsExport/*.ts"
+    },
     "./lib/scheduleWorkItemDescriptor": {
       "import": "./src/lib/scheduleWorkItemDescriptor.ts",
       "types": "./src/lib/scheduleWorkItemDescriptor.ts"

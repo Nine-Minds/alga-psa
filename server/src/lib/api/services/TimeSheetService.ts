@@ -7,6 +7,7 @@ import { commercialTimeEntrySql } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import { resolveTimeEntryReadScope } from '@alga-psa/scheduling/lib/timeEntryAuthorizationSql';
+import { formatDbDate, toApiTimeSheetRow } from '@alga-psa/scheduling/lib/timeSheetApiRow';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { v4 as uuidv4 } from 'uuid';
 import { assertHumanWorkAssignee, assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -28,7 +29,6 @@ import {
   BulkApproveTimeSheetData,
   ReverseApprovalData,
   TimeSheetSearchData,
-  TimeSheetExportQuery,
   CreateScheduleEntryData,
   UpdateScheduleEntryData,
   ScheduleEntryFilters,
@@ -62,22 +62,7 @@ import type { IVisibleCalendar } from '@alga-psa/types';
 import { assertContextCanActOnBehalf, findTransition, transitionTimeSheet } from './timeSheetStatus';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 
-/**
- * Normalize a DATE column value to YYYY-MM-DD.
- * pg has no DATE (1082) parser, so the driver builds a Date at *server-local* midnight; local getters reverse that.
- * If a 1082 parser returning strings is ever added, the string branch handles it.
- */
-// LEVERAGE: friction pg-date-parsing — DATE columns arrive as local-midnight Dates, so every reader re-derives the
-// calendar date by hand. A global 1082 type parser would remove this (and the same bug in the TimePeriod model).
-export function formatDbDate(value: string | Date): string {
-  if (value instanceof Date) {
-    const y = String(value.getFullYear()).padStart(4, '0');
-    const m = String(value.getMonth() + 1).padStart(2, '0');
-    const d = String(value.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  return String(value).slice(0, 10);
-}
+export { formatDbDate };
 
 /** Shape a time_periods row for the API: YYYY-MM-DD dates, derived is_current and computed fields. */
 export function toApiTimePeriod(row: any, today: string): any {
@@ -216,23 +201,6 @@ export class TimeSheetService extends BaseService<any> {
     };
   }
 
-  /**
-   * Shape a time_sheets row (plus the joins list()/getById() add) for the API.
-   * pg hands back numeric aggregates as strings and DATE columns as Date objects.
-   */
-  private toApiTimeSheetRow(row: any): any {
-    if (!row) return row;
-    const out = { ...row };
-    // The legacy column can still exist for rolling upgrades. Details attach history separately.
-    delete out.notes;
-    if ('period_start' in out && out.period_start != null) out.period_start = formatDbDate(out.period_start);
-    if ('period_end' in out && out.period_end != null) out.period_end = formatDbDate(out.period_end);
-    for (const key of ['total_hours', 'billable_hours', 'entry_count'] as const) {
-      if (key in out) out[key] = out[key] == null ? 0 : Number(out[key]);
-    }
-    return out;
-  }
-
   async list(options: ListOptions, context: ServiceContext, filters?: TimeSheetFilterData): Promise<ListResult<any>> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'list', [options, context, filters]);
@@ -336,7 +304,7 @@ export class TimeSheetService extends BaseService<any> {
       ]);
   
       return {
-        data: data.map((row: any) => this.toApiTimeSheetRow(row)),
+        data: data.map((row: any) => toApiTimeSheetRow(row)),
         total: parseInt(count as string)
       };
     }
@@ -365,7 +333,7 @@ export class TimeSheetService extends BaseService<any> {
         )
         .first();
   
-      return timeSheet ? this.toApiTimeSheetRow(timeSheet) : null;
+      return timeSheet ? toApiTimeSheetRow(timeSheet) : null;
     }
 
 
@@ -1612,7 +1580,7 @@ export class TimeSheetService extends BaseService<any> {
         )
         .limit(searchData.limit || 25);
   
-      const timeSheets = (await query).map((row: any) => this.toApiTimeSheetRow(row));
+      const timeSheets = (await query).map((row: any) => toApiTimeSheetRow(row));
   
       // Include entries if requested
       if (searchData.include_entries) {
@@ -1624,81 +1592,6 @@ export class TimeSheetService extends BaseService<any> {
   
       return timeSheets;
     }
-
-
-
-  /**
-   * Every time sheet matching the export filters — no pagination. Export is an offline dump,
-   * so the caller gets the whole result set rather than page 1 of list().
-   */
-  // LEVERAGE: pattern time-sheet-list-query — list(), search() and exportTimeSheets() each rebuild the same
-  // joins + computed-hours select over time_sheets; a shared query builder is missing below this layer.
-  async exportTimeSheets(params: TimeSheetExportQuery, context: ServiceContext): Promise<any[]> {
-      const { knex } = await this.getKnex();
-      const db = tenantDb(knex, context.tenant);
-      const tableName = this.tableName;
-      const entryScope = await resolveTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context));
-
-      const query = this.buildTenantScopedQuery(knex, context);
-
-      if (params.approval_statuses && params.approval_statuses.length > 0) {
-        query.whereIn(`${tableName}.approval_status`, params.approval_statuses);
-      }
-      if (params.user_ids && params.user_ids.length > 0) {
-        query.whereIn(`${tableName}.user_id`, params.user_ids);
-      }
-      if (params.period_ids && params.period_ids.length > 0) {
-        query.whereIn(`${tableName}.period_id`, params.period_ids);
-      }
-
-      db.tenantJoin(query, 'users', 'time_sheets.user_id', 'users.user_id', { type: 'left' });
-      db.tenantJoin(query, 'users as approvers', 'time_sheets.approved_by', 'approvers.user_id', { type: 'left' });
-      db.tenantJoin(query, 'time_periods', 'time_sheets.period_id', 'time_periods.period_id', { type: 'left' });
-
-      if (params.date_from) {
-        query.where('time_periods.start_date', '>=', params.date_from);
-      }
-      if (params.date_to) {
-        query.where('time_periods.end_date', '<=', params.date_to);
-      }
-
-      // One correlated scalar subquery per aggregate (each selects exactly one column).
-      const entryAggregate = (expression: string) => {
-        const aggregate = tenantDb(knex, context.tenant).table('time_entries')
-          .where('time_entries.time_sheet_id', knex.raw(`${tableName}.id`));
-        entryScope.apply(aggregate);
-        return aggregate.select(knex.raw(expression)).toQuery();
-      };
-
-      query.select(
-          `${tableName}.*`,
-          knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
-          knex.raw(`CONCAT(approvers.first_name, ' ', approvers.last_name) as approver_name`),
-          'time_periods.start_date as period_start',
-          'time_periods.end_date as period_end',
-          knex.raw(`(${entryAggregate('SUM(billable_duration) / 60.0')}) as total_hours`),
-          knex.raw(`(${entryAggregate('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0')}) as billable_hours`),
-          knex.raw(`(${entryAggregate('COUNT(*)')}) as entry_count`)
-      );
-      query.orderBy('time_periods.start_date', 'desc').orderBy(`${tableName}.id`, 'asc');
-
-      const rows = (await query).map((row: any) => this.toApiTimeSheetRow(row));
-
-      if (!params.include_time_entries && !params.include_comments) {
-        return this.projectExportFields(rows, params.fields);
-      }
-      const expandedRows = await Promise.all(rows.map(async (row: any) => ({
-        ...row,
-        ...(params.include_time_entries ? { time_entries: await this.getTimeSheetEntries(row.id, context) } : {}),
-        ...(params.include_comments ? { comments: await this.getTimeSheetComments(row.id, context) } : {})
-      })));
-      return this.projectExportFields(expandedRows, params.fields);
-    }
-
-  private projectExportFields(rows: any[], fields?: string[]): any[] {
-    if (!fields?.length) return rows;
-    return rows.map((row) => Object.fromEntries(fields.filter((field) => Object.hasOwn(row, field)).map((field) => [field, row[field]])));
-  }
 
   async getStatistics(context: ServiceContext, filters?: TimeSheetFilterData): Promise<any> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).

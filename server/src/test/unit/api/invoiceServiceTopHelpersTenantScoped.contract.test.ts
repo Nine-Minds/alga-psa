@@ -4,6 +4,7 @@ import { resolve } from 'path';
 
 const servicePath = resolve(__dirname, '../../../lib/api/services/InvoiceService.ts');
 const source = readFileSync(servicePath, 'utf8');
+const rowsSource = readFileSync(resolve(__dirname, '../../../../../packages/billing/src/lib/invoiceApiRows.ts'), 'utf8');
 
 function sectionBetween(startMarker: string, endMarker: string): string {
   const start = source.indexOf(startMarker);
@@ -18,7 +19,7 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 describe('invoice service top helper tenant-scoped query contract', () => {
   it('uses structural tenant scoping for payment totals and recurring summaries', () => {
     const amountDueSection = sectionBetween('private async getInvoiceAmountDue', 'private async getInvoiceRecurringProvenance');
-    const recurringSummarySection = sectionBetween('private async mergeRecurringSummary', '// ============================================================================');
+    const recurringSummarySection = rowsSource.slice(rowsSource.indexOf('export async function withRecurringSummary'));
 
     expect(amountDueSection).toContain('tenantDb(');
     expect(amountDueSection).toContain(".table('invoice_payments')");
@@ -28,6 +29,6 @@ describe('invoice service top helper tenant-scoped query contract', () => {
     expect(recurringSummarySection).toContain('tenantDb(');
     expect(recurringSummarySection).toContain(".table('recurring_service_periods as rsp')");
     expect(recurringSummarySection).not.toMatch(/trx\('recurring_service_periods as rsp'\)\s*\./);
-    expect(recurringSummarySection).not.toMatch(/\.where\('rsp\.tenant', context\.tenant\)/);
+    expect(recurringSummarySection).not.toMatch(/\.where\('rsp\.tenant', (?:context\.)?tenant\)/);
   });
 });

@@ -3,6 +3,8 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { openExport } from '../../../test-utils/recordsExportHarness';
+import { contactApiExport } from '@alga-psa/clients/lib/recordsExport/contactApiExport';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { ContactService } from '../../lib/api/services/ContactService';
 
@@ -103,16 +105,13 @@ describe('contact service hybrid email search integration', () => {
     });
   });
 
-  it('T027: ContactService export keeps the primary email summary while allowing filters to match an additional email row', async () => {
+  it('T027: the REST contact export keeps the primary email summary of a contact with an additional email row', async () => {
     const tenantId = uuidv4();
     const clientId = uuidv4();
-    const service = new ContactService();
     const additionalEmail = `alerts-${tenantId}@example.com`;
 
     await createTenant(db, tenantId);
     await createClient(db, tenantId, clientId);
-
-    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
 
     await db.transaction(async (trx) => {
       await ContactModel.createContact({
@@ -129,19 +128,12 @@ describe('contact service hybrid email search integration', () => {
       }, tenantId, trx);
     });
 
-    const exportedJson = await service.exportContacts({
-      email: additionalEmail,
-    }, 'json', {
-      tenant: tenantId,
-      userId: 'test-user',
-    });
+    const { rows } = await openExport(db, contactApiExport, { user_id: uuidv4(), tenant: tenantId }, { client_id: clientId });
 
-    const exportedRows = JSON.parse(exportedJson) as Array<{ full_name: string; email: string }>;
-
-    expect(exportedRows).toHaveLength(1);
-    expect(exportedRows[0]).toMatchObject({
-      full_name: 'Export Additional Email Contact',
-      email: `primary-export-${tenantId}@example.com`,
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      'Full Name': 'Export Additional Email Contact',
+      Email: `primary-export-${tenantId}@example.com`,
     });
   });
 });

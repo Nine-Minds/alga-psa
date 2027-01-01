@@ -13,8 +13,6 @@ import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { finished } from 'node:stream/promises';
 import type { Knex } from 'knex';
-import { hasPermission } from '@alga-psa/authorization/rbac';
-import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { csvLine } from '@alga-psa/shared/lib/recordsExport/csv';
 import type { RecordsExportContent, RecordsExportDefinition, RecordsExportFormat } from '@alga-psa/shared/lib/recordsExport/definition';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -27,6 +25,7 @@ import {
 } from '../types';
 import { WorkspaceExportLimitError } from '../workspaceExport';
 import { recordsExportDefinition } from './registry';
+import { activeRequester, keyStillWorks, mayReadRecords } from './requester';
 
 /** The export may not go on, for a reason its owner is told. */
 export class RecordsExportStoppedError extends Error {
@@ -52,17 +51,10 @@ const PROGRESS_INTERVAL_MS = 1_000;
 /** The requester as they are now, or why the export may not run in their name. */
 async function requester(run: RecordsExportRun, definition: RecordsExportDefinition): Promise<IUserWithRoles> {
   const { knex, tenant, record } = run;
-  const found = await getUserWithRoles(record.requestedBy, tenant) as IUserWithRoles | null;
-  if (!found || found.is_inactive || found.user_type !== 'internal') {
-    throw new RecordsExportStoppedError('REQUESTER_UNAVAILABLE', 'The person who started this export is no longer active.');
-  }
-  const user = { ...found, tenant };
-  const apiKeyId = record.request?.apiKeyId;
-  const keyUsable = !apiKeyId || Boolean(await tenantDb(knex, tenant).table('api_keys')
-    .where({ api_key_id: apiKeyId, user_id: user.user_id, active: true })
-    .where((key) => key.whereNull('expires_at').orWhere('expires_at', '>', knex.fn.now()))
-    .first('api_key_id'));
-  if (!keyUsable || !await hasPermission(user, definition.resource, 'read', knex)) {
+  const user = await activeRequester(tenant, definition, record.requestedBy);
+  if (!user) throw new RecordsExportStoppedError('REQUESTER_UNAVAILABLE', 'The person who started this export is no longer active.');
+  if (!await keyStillWorks(knex, tenant, user.user_id, record.request!)
+    || !await mayReadRecords(knex, tenant, definition, user, record.request!.viaPrincipalUserId)) {
     throw new RecordsExportStoppedError('PERMISSION_DENIED', 'The person who started this export may no longer read these records.');
   }
   return user;

@@ -30,6 +30,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
+import { restExportResponse } from '../restExportResponse';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
@@ -790,21 +791,8 @@ export class ApiInvoiceController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'read');
 
           const url = new URL(apiRequest.url);
-          const format = url.searchParams.get('format') || 'json';
-          
-          const invoices = await this.invoiceService.list({}, apiRequest.context);
-          
-          if (format === 'csv') {
-            const csvData = this.convertToCSV(invoices.data);
-            return new NextResponse(csvData, {
-              headers: {
-                'Content-Type': 'text/csv',
-                'Content-Disposition': 'attachment; filename=invoices.csv'
-              }
-            });
-          }
-
-          return createSuccessResponse(invoices.data);
+          const format = url.searchParams.get('format') === 'csv' ? 'csv' : 'json';
+          return restExportResponse(req, apiRequest.context, { source: 'api.invoices', format, params: {} });
         });
       } catch (error) {
         return handleApiError(error);
@@ -1015,28 +1003,6 @@ export class ApiInvoiceController extends ApiBaseController {
         return handleApiError(error);
       }
     };
-  }
-
-  /**
-   * Helper method to convert data to CSV
-   */
-  private convertToCSV(data: any[]): string {
-    if (data.length === 0) return '';
-    
-    const headers = Object.keys(data[0]);
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row => 
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value;
-      }).join(',')
-    );
-    
-    return [csvHeaders, ...csvRows].join('\n');
   }
 
   /**

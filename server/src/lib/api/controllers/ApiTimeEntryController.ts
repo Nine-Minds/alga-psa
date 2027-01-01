@@ -24,6 +24,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { restExportResponse } from '../restExportResponse';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
@@ -282,22 +283,8 @@ export class ApiTimeEntryController extends ApiBaseController {
           throw error;
         }
 
-        // Export within tenant context
-        const exportData = await runWithApiContext(apiAuthContext, async () => {
-          return await this.timeEntryService.exportTimeEntries(exportParams, apiRequest.context);
-        });
-
-        // Return appropriate response based on format
-        if (exportParams.format === 'csv') {
-          return new NextResponse(exportData as string, {
-            headers: {
-              'Content-Type': 'text/csv',
-              'Content-Disposition': 'attachment; filename="time-entries.csv"'
-            }
-          });
-        } else {
-          return createSuccessResponse(exportData);
-        }
+        const { format, ...params } = exportParams;
+        return await restExportResponse(apiRequest, apiRequest.context, { source: 'api.time_entries', format: format === 'csv' ? 'csv' : 'json', params });
       } catch (error) {
         return handleApiError(error);
       }

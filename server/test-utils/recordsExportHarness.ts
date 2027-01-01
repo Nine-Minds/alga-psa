@@ -15,11 +15,13 @@ import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStoragePr
 /** Exports waiting for a worker. A suite delivers them itself, as a job runner would. */
 export const queuedExports = new Map<string, { id: string; data: any }>();
 
-export function captureExports(): void {
+/** `deliver` runs each export as soon as it is queued, for suites about a request that waits for its file. */
+export function captureExports({ deliver = false } = {}): void {
   registerJobRunnerAccessor(async () => ({
     scheduleJob: async (_name: string, data: any) => {
       const jobId = randomUUID();
       queuedExports.set(data.exportJobId, { id: jobId, data });
+      if (deliver) setTimeout(() => { void deliverExport(data.exportJobId).catch(() => undefined); }, 10);
       return { jobId, externalId: null };
     },
   }) as any);
@@ -69,7 +71,7 @@ export async function runExport(db: Knex, basePath: string, input: RecordsExport
 
 /**
  * What one definition reads for a person, without a job or a file: for suites about who sees what. `extra` carries
- * what an API or a session export needs.
+ * what an API or a session export needs. Inside the suite's own transaction it reads that one.
  */
 export async function openExport(
   db: Knex, definition: RecordsExportDefinition, user: { user_id: string; tenant: string }, raw: Record<string, unknown>,
@@ -80,7 +82,7 @@ export async function openExport(
   return runWithTenant(tenant, async () => {
     const parsed = definition.parseParams(raw);
     const params = await definition.prepare?.(db, tenant, person, parsed) ?? parsed;
-    return db.transaction(async (trx) => {
+    const read = async (trx: Knex.Transaction) => {
       const { columns, rows, envelope } = await definition.open({ trx, knex: db, tenant, user: person, params, format: 'csv', ...extra });
       const records: Array<Record<string, any>> = [];
       for await (const batch of rows) records.push(...batch);
@@ -89,6 +91,7 @@ export async function openExport(
         rows: records.map((row) => Object.fromEntries(columns.map(({ key, header }) => [header, row[key] ?? '']))) as Array<Record<string, any>>,
         records, envelope,
       };
-    }, { isolationLevel: 'repeatable read', readOnly: true });
+    };
+    return db.isTransaction ? read(db as Knex.Transaction) : db.transaction(read, { isolationLevel: 'repeatable read', readOnly: true });
   });
 }

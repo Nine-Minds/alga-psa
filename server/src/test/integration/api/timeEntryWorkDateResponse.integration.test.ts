@@ -3,9 +3,11 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { openExport } from '../../../../test-utils/recordsExportHarness';
+import { timeEntryApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeEntryApiExport';
 import { createTestService } from '../../e2e/utils/timeEntryTestDataFactory';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
-import { timeEntryExportQuerySchema, timeEntryFilterSchema, timeEntryResponseSchema } from '../../../lib/api/schemas/timeEntry';
+import { timeEntryFilterSchema, timeEntryResponseSchema } from '../../../lib/api/schemas/timeEntry';
 
 let db: Knex;
 let context: { tenant: string; userId: string; user: { user_id: string; user_type: string; tenant: string } };
@@ -62,12 +64,12 @@ it.each(['UTC', 'Pacific/Auckland', 'America/Los_Angeles'])(
       const list = await service.list({ filters: { user_id: context.userId } }, context);
       const search = await service.searchTimeEntries({ query: notes }, context);
       const directSearch = await service.search({ query: notes }, context);
-      const exported = await service.exportTimeEntries({ format: 'json' }, context);
+      const exported = await openExport(db, timeEntryApiExport, context.user, {}, { format: 'json' });
       for (const [route, row] of [
         ['get', get], ['list', list.data.find((entry) => entry.entry_id === entryId)],
         ['search', search.data.find((entry) => entry.entry_id === entryId)],
         ['direct search', directSearch.find((entry) => entry.entry_id === entryId)],
-        ['export', (exported as any[]).find((entry) => entry.entry_id === entryId)],
+        ['export', exported.records.find((entry) => entry.entry_id === entryId)],
       ] as const) {
         expect.soft(row?.work_date, route).toBe('2024-07-01');
         expect.soft(row?.work_timezone, route).toBe('America/Los_Angeles');
@@ -106,9 +108,8 @@ it('reports elapsed hours for nonbillable history in detail, filtered lists and 
     const list = await service.list({ filters }, context);
     expect(list.data).toMatchObject([expected]);
     expect(list.total).toBe(1);
-    const query = timeEntryExportQuerySchema.parse({ format: 'csv', user_id: context.userId });
-    const csv = await service.exportTimeEntries(query, context);
-    expect(csv).toContain(`"1.5","No","${entryId}"`);
+    const { rows } = await openExport(db, timeEntryApiExport, context.user, { user_id: context.userId });
+    expect(rows).toMatchObject([{ 'Duration (Hours)': 1.5, Billable: 'No', Notes: entryId }]);
   } finally {
     await scoped.table('time_entries').where({ entry_id: entryId }).delete();
   }

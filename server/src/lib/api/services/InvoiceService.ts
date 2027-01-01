@@ -82,6 +82,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceDates } from '@alga-psa/billing/lib/billing/invoiceDueDate';
+import { invoiceApiLinks, invoiceApiQuery, withRecurringSummary } from '@alga-psa/billing/lib/invoiceApiRows';
 import InvoiceModel from '@alga-psa/billing/models/invoice';
 
 // Import schemas and interfaces
@@ -436,57 +437,13 @@ export class InvoiceService extends BaseService<IInvoice> {
     }
   }
 
-  /**
-   * Recurring-period summary per invoice, read in its own standalone statement.
-   *
-   * HARD RULE: no statement on the REST invoice read path may reference
-   * recurring_service_periods together with `invoices` (or any other
-   * distributed table). rsp is not distributed, so any such statement makes the
-   * Citus coordinator open a connection back to itself, which is refused when
-   * connection slots are exhausted. The summary is therefore merged in JS.
-   *
-   * Invoices without rsp rows get null for all six recurring_* fields.
-   */
-  private async mergeRecurringSummary<T extends { invoice_id?: string }>(
+  /** Recurring fields come from a statement of their own; see `withRecurringSummary`. */
+  private mergeRecurringSummary<T extends { invoice_id?: string }>(
     trx: Knex.Transaction,
     context: ServiceContext,
     rows: T[]
   ): Promise<T[]> {
-    const ids = Array.from(new Set(rows.map((row) => row.invoice_id).filter((id): id is string => !!id)));
-    const summaries = new Map<string, any>();
-
-    if (ids.length > 0) {
-      const summaryRows = await tenantDb(trx, context.tenant).table('recurring_service_periods as rsp')
-        .whereNotNull('rsp.invoice_id')
-        .whereIn('rsp.invoice_id', ids)
-        .select('rsp.tenant')
-        .select('rsp.invoice_id')
-        .min('rsp.service_period_start as recurring_service_period_start')
-        .max('rsp.service_period_end as recurring_service_period_end')
-        .min('rsp.invoice_window_start as recurring_invoice_window_start')
-        .max('rsp.invoice_window_end as recurring_invoice_window_end')
-        .max('rsp.cadence_owner as recurring_cadence_owner')
-        .groupBy('rsp.tenant', 'rsp.invoice_id');
-      for (const row of summaryRows as any[]) {
-        summaries.set(row.invoice_id, row);
-      }
-    }
-
-    return rows.map((row) => {
-      const summary = row.invoice_id ? summaries.get(row.invoice_id) : undefined;
-      const owner = summary?.recurring_cadence_owner;
-      return {
-        ...row,
-        recurring_service_period_start: summary?.recurring_service_period_start ?? null,
-        recurring_service_period_end: summary?.recurring_service_period_end ?? null,
-        recurring_invoice_window_start: summary?.recurring_invoice_window_start ?? null,
-        recurring_invoice_window_end: summary?.recurring_invoice_window_end ?? null,
-        recurring_execution_window_kind:
-          owner === 'contract' ? 'contract_cadence_window' : owner === 'client' ? 'client_cadence_window' : null,
-        recurring_cadence_source:
-          owner === 'contract' ? 'contract_anniversary' : owner === 'client' ? 'client_schedule' : null,
-      };
-    });
+    return withRecurringSummary(trx, context.tenant, rows);
   }
 
   /**
@@ -520,21 +477,6 @@ export class InvoiceService extends BaseService<IInvoice> {
       .groupBy('rsp.tenant', 'rsp.invoice_id')
       .havingRaw('max(rsp.cadence_owner) = ?', [owners[0]]);
     return (rows as any[]).map((row) => row.invoice_id);
-  }
-
-  /**
-   * Net recorded payments per invoice, in cents. Same definition as
-   * recordExternalPayment's sumPayments: every invoice_payments row counts
-   * (reversals are stored as negative rows), no status filter. Grouped by
-   * tenant so the join in buildBaseQuery is co-located on the distribution key.
-   */
-  private buildInvoicePaymentsSummaryQuery(trx: Knex.Transaction, context: ServiceContext) {
-    return tenantDb(trx, context.tenant).table('invoice_payments as ip')
-      .select('ip.tenant')
-      .select('ip.invoice_id')
-      .sum({ total_paid: 'ip.amount' })
-      .groupBy('ip.tenant', 'ip.invoice_id')
-      .as('invoice_payments_summary');
   }
 
   // ============================================================================
@@ -631,7 +573,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           : row;
         return {
           ...invoice,
-          _links: this.generateInvoiceLinks(invoice)
+          _links: invoiceApiLinks(invoice)
         };
       });
 
@@ -677,7 +619,7 @@ export class InvoiceService extends BaseService<IInvoice> {
   
         const result: any = {
           ...invoice,
-          _links: this.generateInvoiceLinks(invoice)
+          _links: invoiceApiLinks(invoice)
         };
   
         if (includeItems) {
@@ -3010,25 +2952,7 @@ export class InvoiceService extends BaseService<IInvoice> {
   }
 
   protected buildBaseQuery(trx: Knex.Transaction, context: ServiceContext): Knex.QueryBuilder {
-    const db = tenantDb(trx, context.tenant);
-    const paymentsSummary = this.buildInvoicePaymentsSummaryQuery(trx, context);
-
-    const query = db.table('invoices');
-    // The payments summary joins on tenant as well as invoice_id (Citus colocation).
-    // The rsp table must never appear here; see mergeRecurringSummary.
-    db.tenantJoinSubquery(query, paymentsSummary, 'invoice_payments_summary.invoice_id', 'invoices.invoice_id', {
-      type: 'left',
-      rootTenantColumn: 'invoices.tenant',
-      joinedTenantColumn: 'invoice_payments_summary.tenant',
-    });
-
-    return query
-      .select(
-        'invoices.*',
-        trx.raw('COALESCE(invoices.credit_applied, 0) as credit_applied'),
-        // Mirrors computeBalanceDue: total - credit - net payments (no clamp).
-        trx.raw('(invoices.total_amount - COALESCE(invoices.credit_applied, 0) - COALESCE(invoice_payments_summary.total_paid, 0)) as balance_due')
-      );
+    return invoiceApiQuery(trx, context.tenant);
   }
 
   /**
@@ -3105,18 +3029,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     }
 
     return query;
-  }
-
-  private generateInvoiceLinks(invoice: any): any {
-    return {
-      self: `/api/v1/invoices/${invoice.invoice_id}`,
-      finalize: `/api/v1/invoices/${invoice.invoice_id}/finalize`,
-      send: `/api/v1/invoices/${invoice.invoice_id}/send`,
-      payment: `/api/v1/invoices/${invoice.invoice_id}/payments`,
-      credit: `/api/v1/invoices/${invoice.invoice_id}/credits`,
-      pdf: `/api/v1/invoices/${invoice.invoice_id}/pdf`,
-      collection: '/api/v1/invoices'
-    };
   }
 
   private async validatePermissions(context: ServiceContext, resource: string, action: string): Promise<void> {

@@ -3051,7 +3051,15 @@
         "contacts": "Lista kontaktów",
         "tickets": "Lista zgłoszeń",
         "project_tasks": "Zadania projektu",
-        "co_managed_tickets": "Zgłoszenia współzarządzane"
+        "co_managed_tickets": "Zgłoszenia współzarządzane",
+        "api": {
+          "contacts": "Kontakty (API)",
+          "projects": "Projekty (API)",
+          "time_entries": "Wpisy czasu (API)",
+          "time_sheets": "Arkusze czasu pracy (API)",
+          "assets": "Zasoby (API)",
+          "invoices": "Faktury (API)"
+        }
       }
     },
     "templates": {

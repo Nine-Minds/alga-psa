@@ -19,6 +19,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { NextRequest } from 'next/server';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { openExport } from '../../../../test-utils/recordsExportHarness';
+import { timeEntryApiExport } from '@alga-psa/scheduling/lib/recordsExport/timeEntryApiExport';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
   createAuthorizationBundle,
@@ -498,12 +500,18 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
     const statsRes = await svc.getTimeEntryStatistics(undefined, ctxFor(ids.manager));
     expect(statsRes.total_entries).toBe(2);
 
-    const exportJson = await svc.exportTimeEntries({ format: 'json' }, ctxFor(ids.manager));
-    const exportCsv = await svc.exportTimeEntries({ format: 'csv' }, ctxFor(ids.manager));
-    expect(exportJson.map((r: any) => r.entry_id).sort()).toEqual([ids.entryManaged, ids.entryClientB].sort());
+    const exportFor = (userId: string, format: 'csv' | 'json', apiKeyId?: string) =>
+      openExport(db, timeEntryApiExport, ctxFor(userId).user, {}, { format, apiKeyId });
+    const exportJson = await exportFor(ids.manager, 'json');
+    const exportCsv = JSON.stringify((await exportFor(ids.manager, 'csv')).rows);
+    expect(exportJson.records.map((r) => r.entry_id).sort()).toEqual([ids.entryManaged, ids.entryClientB].sort());
     expect(exportCsv).toContain(`managed-note-${mark}`);
     expect(exportCsv).not.toContain(`unmanaged-secret-${mark}`);
     expect(exportCsv).not.toContain(`manager-self-${mark}`);
+
+    const keyExport = await exportFor(ids.keyOwner, 'json', ids.restrictedApiKeyId);
+    expect(keyExport.records).toHaveLength(3);
+    expect(keyExport.records.map((r) => r.entry_id)).not.toContain(ids.entryClientB);
 
     // End-to-end controller propagation for restricted API key (owner sees 4, restricted key sees 3 via controller!)
     const controller = new ApiTimeEntryController();
@@ -512,16 +520,6 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
 
     ref.controllerKeyRecord = { user_id: ids.keyOwner, tenant, api_key_id: ids.restrictedApiKeyId };
     ref.controllerAuthContext = { userId: ids.keyOwner, viaPrincipalUserId: null, user: ctxFor(ids.keyOwner).user };
-
-    const ctrlExportRes = await controller.export()(
-      new NextRequest('http://localhost/api/v1/time-entries/export?format=json', {
-        headers: { 'x-api-key': 'restricted-key', 'x-tenant-id': tenant },
-      }),
-    );
-    expect(ctrlExportRes.status).toBe(200);
-    const ctrlExportBody = await ctrlExportRes.json();
-    expect(ctrlExportBody.data).toHaveLength(3);
-    expect(ctrlExportBody.data.map((r: any) => r.entry_id)).not.toContain(ids.entryClientB);
 
     const ctrlSearchRes = await controller.search()(
       new NextRequest(`http://localhost/api/v1/time-entries/search?query=${mark}`, {
@@ -543,9 +541,9 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
     expect(ctrlStatsBody.data.total_entries).toBe(3);
 
     // hide_sensitive_fields redacts notes on JSON export & prevents searching hidden notes
-    const redactedJson = await svc.exportTimeEntries({ format: 'json' }, ctxFor(ids.redactedManager));
-    expect(redactedJson).toHaveLength(3);
-    for (const row of redactedJson) {
+    const redactedJson = await exportFor(ids.redactedManager, 'json');
+    expect(redactedJson.records).toHaveLength(3);
+    for (const row of redactedJson.records) {
       expect(row).not.toHaveProperty('notes');
     }
     const redactedSearch = await svc.searchTimeEntries({ query: `managed-note-${mark}`, limit: 50 }, ctxFor(ids.redactedManager));

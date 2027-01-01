@@ -66,7 +66,6 @@ vi.mock('@/lib/api/services/TimeEntryService', () => ({
   TimeEntryService: class MockTimeEntryService {
     async searchTimeEntries(_params: any, ctx: any) { recordCall(state.timeEntryCalls, 'searchTimeEntries', ctx); return { data: [], total: 0 }; }
     async getTimeEntryStatistics(_params: any, ctx: any) { recordCall(state.timeEntryCalls, 'getTimeEntryStatistics', ctx); return {}; }
-    async exportTimeEntries(_params: any, ctx: any) { recordCall(state.timeEntryCalls, 'exportTimeEntries', ctx); return []; }
     async startTimeTracking(_data: any, ctx: any) { recordCall(state.timeEntryCalls, 'startTimeTracking', ctx); return { session_id: 's1' }; }
     async stopTimeTracking(_id: string, _data: any, ctx: any) { recordCall(state.timeEntryCalls, 'stopTimeTracking', ctx); return { entry_id: 'e1' }; }
     async cancelTimeTracking(_id: string, ctx: any) { recordCall(state.timeEntryCalls, 'cancelTimeTracking', ctx); return { session_id: 's1', status: 'discarded' }; }
@@ -78,6 +77,10 @@ vi.mock('@/lib/api/services/TimeEntryService', () => ({
     async bulkUpdateTimeEntries(_data: any, ctx: any) { recordCall(state.timeEntryCalls, 'bulkUpdateTimeEntries', ctx); return []; }
     async bulkDeleteTimeEntries(_data: any, ctx: any) { recordCall(state.timeEntryCalls, 'bulkDeleteTimeEntries', ctx); return []; }
   },
+}));
+
+vi.mock('@/lib/api/restExportResponse', () => ({
+  restExportResponse: vi.fn(async (_request: any, ctx: any) => { recordCall(state.timeEntryCalls, 'restExportResponse', ctx); return new Response('[]'); }),
 }));
 
 vi.mock('@/lib/api/services/TimeSheetService', () => ({
@@ -150,7 +153,7 @@ describe('T011: ApiTimeEntryController and ApiTimeSheetController context propag
       },
       {
         name: 'export',
-        serviceMethod: 'exportTimeEntries',
+        serviceMethod: 'restExportResponse',
         run: () => controller.export()(makeRequest('http://localhost/api/v1/time-entries/export?format=json')),
       },
       {

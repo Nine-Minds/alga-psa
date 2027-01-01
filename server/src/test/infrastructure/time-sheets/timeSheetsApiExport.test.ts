@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { NextRequest } from 'next/server';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
+import { captureExports, temporaryStorage } from '../../../../test-utils/recordsExportHarness';
 import { createUser } from '../../../../test-utils/testDataFactory';
 import { ApiTimeSheetController } from '../../../lib/api/controllers/ApiTimeSheetController';
 
@@ -17,7 +18,7 @@ import { ApiTimeSheetController } from '../../../lib/api/controllers/ApiTimeShee
 // Everything downstream is real: the committed test database (no wrapping transaction, so the
 // controller's own connection pools see the fixture), API-key validation, the API user lookup, the
 // product gate, and database-backed RBAC on the seeded Admin role. Only the Redis-backed event-bus
-// publishers are mocked.
+// publishers are mocked; the export is delivered in this process and written to a temporary folder.
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined),
@@ -27,6 +28,12 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishBuiltWorkflowPayload: vi.fn(async () => undefined),
   publishNonCatalogEventByName: vi.fn(async () => undefined),
   publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+
+const store = vi.hoisted(() => ({ provider: null as any }));
+vi.mock('@alga-psa/storage/StorageProviderFactory', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => store.provider },
 }));
 
 type Status = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'CHANGES_REQUESTED';
@@ -49,6 +56,7 @@ describe('GET /api/v1/time-sheets/export query filters (REST API, alga-2026-0002
   let otherUserId: string;
   let apiKey: string;
   let controller: ApiTimeSheetController;
+  const storage = temporaryStorage();
 
   const periodIds: string[] = [];
   const sheets: Sheet[] = [];
@@ -103,6 +111,8 @@ describe('GET /api/v1/time-sheets/export query filters (REST API, alga-2026-0002
 
   beforeAll(async () => {
     wireLocalTestDbEnv();
+    store.provider = storage.provider;
+    captureExports({ deliver: true });
     db = await createTestDbConnection();
 
     // The seeded MSP Admin role carries time_sheet:read; the key owner gets it so RBAC stays real.
@@ -149,9 +159,12 @@ describe('GET /api/v1/time-sheets/export query filters (REST API, alga-2026-0002
       await table('time_sheets').whereIn('id', sheets.map((sheet) => sheet.id)).delete();
       await table('time_periods').whereIn('period_id', periodIds).delete();
       await table('api_keys').where({ user_id: keyOwnerId }).delete();
+      await table('tenant_export_jobs').where({ requested_by: keyOwnerId }).delete();
+      await table('external_files').where({ uploaded_by_id: keyOwnerId }).delete();
       await table('user_roles').whereIn('user_id', [keyOwnerId, otherUserId]).delete();
       await table('users').whereIn('user_id', [keyOwnerId, otherUserId]).delete();
     } finally {
+      storage.remove();
       await db.destroy().catch(() => undefined);
     }
   });

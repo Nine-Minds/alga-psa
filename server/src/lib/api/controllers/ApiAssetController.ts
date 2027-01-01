@@ -3,7 +3,7 @@
  * Handles HTTP requests for asset-related operations
  */
 
-import { loadAssetExportHolders, EMPTY_ASSET_EXPORT_HOLDER } from '../services/assetExportHolders';
+import { restExportResponse } from '../restExportResponse';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { NextRequest, NextResponse } from 'next/server';
 import { AssetService } from '../services/AssetService';
@@ -938,57 +938,9 @@ export class ApiAssetController {
     const clientIds = multi('client_ids');
     const fields = multi('fields');
 
-    // Page through every asset for the tenant — list() defaults to 25 rows, so
-    // an export must paginate rather than take only the first page.
-    const pageSize = 200;
-    const MAX_ROWS = 50000;
-    let page = 1;
-    let rows: any[] = [];
-    while (rows.length < MAX_ROWS) {
-      const result = await this.assetService.list({ page, limit: pageSize }, context);
-      rows = rows.concat(result.data);
-      if (result.data.length < pageSize || rows.length >= (result.total ?? rows.length)) break;
-      page += 1;
-    }
-
-    // Project before filtering/serializing: nothing below sees a field or row the caller may not read.
-    const projected: Record<string, any>[] = await this.projectAssetRows(context, rows);
-    rows = projected;
-
-    // Holder columns come from the open checkout ledger in one batched query (display names
-    // only). They are added after projection so redaction has already run, and before `fields`
-    // filtering so `fields=holder_name` works for both CSV and JSON.
-    // The holder columns describe the same holder as the asset's own holder_kind/holder_id, so
-    // they are only added where the projection left those visible: a row whose holder fields
-    // were redacted must not get them back (or the holder's name) from the ledger.
-    const holderVisible = (r: Record<string, any>) => 'holder_kind' in r && 'holder_id' in r;
-    const holderAssetIds = rows.filter(holderVisible).map((r) => String(r.asset_id));
-    const holders = holderAssetIds.length
-      ? await loadAssetExportHolders(await getConnection(context.tenant), context.tenant, holderAssetIds)
-      : new Map();
-    rows = rows.map((r) =>
-      holderVisible(r) ? { ...r, ...(holders.get(String(r.asset_id)) ?? EMPTY_ASSET_EXPORT_HOLDER) } : r,
-    );
-
-    // Apply the export-only set filters in memory (list() takes single-value filters).
-    if (assetTypes.length) rows = rows.filter((r) => assetTypes.includes(r.asset_type));
-    if (statuses.length) rows = rows.filter((r) => statuses.includes(r.status));
-    if (clientIds.length) rows = rows.filter((r) => clientIds.includes(r.client_id));
-    if (fields.length) {
-      rows = rows.map((r) => Object.fromEntries(fields.filter((k) => k in r).map((k) => [k, r[k]])));
-    }
-
-    if (format === 'csv') {
-      const csvData = this.convertToCSV(rows);
-      return new NextResponse(csvData, {
-        headers: {
-          'Content-Type': 'text/csv',
-          'Content-Disposition': 'attachment; filename=assets.csv'
-        }
-      });
-    }
-
-    return createApiResponse(rows);
+    return restExportResponse(req, context, {
+      source: 'api.assets', format, params: { asset_types: assetTypes, statuses, client_ids: clientIds, fields },
+    });
   }
 
   /**
@@ -1093,26 +1045,5 @@ export class ApiAssetController {
     if (result.denied) return result.denied;
 
     return createApiResponse(result.assets, 200, { message: `Updated status for ${validation.data.asset_ids.length} assets` });
-  }
-
-  // Helper method to convert data to CSV
-  private convertToCSV(data: any[]): string {
-    if (data.length === 0) return '';
-    
-    // Redactions can differ per row, so the header set is the union of the projected rows' keys.
-    const headers = Array.from(new Set(data.flatMap((row) => Object.keys(row))));
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row =>
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value ?? '';
-      }).join(',')
-    );
-
-    return [csvHeaders, ...csvRows].join('\n');
   }
 }

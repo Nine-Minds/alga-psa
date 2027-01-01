@@ -10,6 +10,8 @@ import type { Knex } from 'knex';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
+import { openExport } from '../../../test-utils/recordsExportHarness';
 
 const HOOK_TIMEOUT = 180_000;
 
@@ -150,7 +152,7 @@ describe('asset CSV holder import/export (T035)', () => {
 
   afterAll(async () => {
     for (const tenant of cleanupTenants) {
-      for (const name of ['import_job_items', 'import_jobs', 'import_sources', 'external_entity_mappings', 'checkouts', 'asset_history', 'assets', 'asset_statuses', 'client_locations', 'contacts', 'clients', 'users']) {
+      for (const name of ['import_job_items', 'import_jobs', 'import_sources', 'external_entity_mappings', 'checkouts', 'asset_history', 'assets', 'asset_statuses', 'client_locations', 'contacts', 'clients', 'user_roles', 'role_permissions', 'permissions', 'roles', 'users']) {
         await table(tenant, name).del().catch(() => undefined);
       }
       await unscoped('tenants').where({ tenant }).del().catch(() => undefined);
@@ -203,7 +205,7 @@ describe('asset CSV holder import/export (T035)', () => {
     expect(jobRow.error_rows).toBe(3);
 
     // Export: display names only, empty for the unheld asset.
-    const { loadAssetExportHolders } = await import('@/lib/api/services/assetExportHolders');
+    const { loadAssetExportHolders } = await import('@alga-psa/assets/lib/assetExportHolders');
     const holders = await loadAssetExportHolders(db, fx.tenantId, [
       contactAsset.asset_id, userAsset.asset_id, locAsset.asset_id, noneAsset.asset_id,
     ]);
@@ -213,27 +215,16 @@ describe('asset CSV holder import/export (T035)', () => {
     expect(holders.get(locAsset.asset_id)!.checkout_due_date).toMatch(/^2030-06-30/);
     expect(holders.has(noneAsset.asset_id)).toBe(false);
 
-    const { ApiAssetController } = await import('@/lib/api/controllers/ApiAssetController');
-    const controller = new ApiAssetController() as any;
-    const allRows = await table(fx.tenantId, 'assets').select('*');
-    controller.authorize = async () => ({ context: { tenant: fx.tenantId, user: { user_id: fx.userId } }, denied: null });
-    controller.assetService = { list: async () => ({ data: allRows, total: allRows.length }) };
-    controller.projectAssetRows = async (_c: unknown, rows: any[]) => rows;
-    const csvRes = await controller.export(new Request('http://x/api/v1/assets/export?format=csv'));
-    const csvText = await csvRes.text();
-    const [header, ...lines] = csvText.split('\n');
-    const cols = header.split(',');
-    for (const c of ['holder_kind', 'holder_name', 'checkout_due_date']) expect(cols).toContain(c);
-    const kindIdx = cols.indexOf('holder_kind');
-    const nameIdx = cols.indexOf('holder_name');
-    expect(lines.length).toBe(4);
-    const noneLine = lines.find((l: string) => l.includes('A-none'))!.split(',');
-    expect(noneLine[kindIdx]).toBe('');
-    expect(noneLine[nameIdx]).toBe('');
+    const { assetApiExport } = await import('@alga-psa/assets/lib/recordsExport/assetApiExport');
+    await grantUserPermissions(db, fx.tenantId, fx.userId, [{ resource: 'asset', action: 'read' }]);
+    const reader = { user_id: fx.userId, tenant: fx.tenantId };
+    const csvExport = await openExport(db, assetApiExport, reader, {});
+    for (const c of ['holder_kind', 'holder_name', 'checkout_due_date']) expect(csvExport.headers).toContain(c);
+    expect(csvExport.rows).toHaveLength(4);
+    expect(csvExport.rows.find((row) => row.name === 'A-none')).toMatchObject({ holder_kind: '', holder_name: '' });
 
-    const jsonRes = await controller.export(new Request('http://x/api/v1/assets/export?format=json&fields=name,holder_name,checkout_due_date'));
-    const json = await jsonRes.json();
-    const byName = Object.fromEntries(json.data.map((r: any) => [r.name, r]));
+    const { records } = await openExport(db, assetApiExport, reader, { fields: ['name', 'holder_name', 'checkout_due_date'] }, { format: 'json' });
+    const byName = Object.fromEntries(records.map((row) => [row.name, row]));
     expect(byName['A-contact']).toEqual({ name: 'A-contact', holder_name: 'Jane Doe', checkout_due_date: '' });
     expect(byName['A-none']).toEqual({ name: 'A-none', holder_name: '', checkout_due_date: '' });
   }, HOOK_TIMEOUT);

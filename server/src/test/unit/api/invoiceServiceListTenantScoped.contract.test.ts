@@ -4,6 +4,7 @@ import { resolve } from 'path';
 
 const servicePath = resolve(__dirname, '../../../lib/api/services/InvoiceService.ts');
 const source = readFileSync(servicePath, 'utf8');
+const rowsSource = readFileSync(resolve(__dirname, '../../../../../packages/billing/src/lib/invoiceApiRows.ts'), 'utf8');
 
 function sectionBetween(startMarker: string, endMarker: string): string {
   const start = source.indexOf(startMarker);
@@ -18,14 +19,15 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 describe('invoice service list tenant-scoped query contract', () => {
   it('uses structural tenant scoping and tenant facade joins for invoice listing', () => {
     const listSection = sectionBetween('async list(', 'async getById');
-    const baseQuerySection = sectionBetween('protected buildBaseQuery', 'private applyInvoiceFilters');
+    const baseQuerySection = rowsSource.slice(rowsSource.indexOf('export function invoiceApiQuery'), rowsSource.indexOf('/**\n * Recurring-period summary'));
+    expect(sectionBetween('protected buildBaseQuery', 'private applyInvoiceFilters')).toContain('invoiceApiQuery(trx, context.tenant)');
 
     expect(baseQuerySection).toContain('tenantDb(');
     expect(baseQuerySection).toContain(".table('invoices')");
     expect(baseQuerySection).not.toContain('recurring_service_periods');
     expect(baseQuerySection).not.toContain('recurring_invoice_summary');
     expect(baseQuerySection).not.toMatch(/return trx\('invoices'\)\s*\./);
-    expect(baseQuerySection).not.toMatch(/\.where\('invoices\.tenant', context\.tenant\)/);
+    expect(baseQuerySection).not.toMatch(/\.where\('invoices\.tenant', (?:context\.)?tenant\)/);
 
     const billingAddressSection = sectionBetween('protected joinClientBillingAddress', 'protected buildBaseQuery');
 
