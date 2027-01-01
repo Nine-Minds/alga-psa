@@ -61,9 +61,9 @@ The removed scanner used each file's nearest tsconfig for type resolution and sc
 
 ## Reconciliation with main
 
-PR #5141 conflicted with main at `327898c4b8`. The merge takes main’s invoice collection owner in full, including delegated-balance validation, unresolved-collection checks, and the awaited pinned-direct provider probe. The undelegated tail delegates to the probe’s own provider error handler. The merge keeps main’s removal of the two obsolete contact visibility helpers and keeps the transaction awaits in the two surviving contact actions.
+PR #5141 conflicted with main at `327898c4b8`. The merge kept main’s delegated-balance validation, unresolved-collection checks, and awaited pinned-direct provider probe. Review caught that the merge dropped the existing await on the undelegated direct-provider return. The correction restores that await within the outer error handler. The merge keeps main’s removal of the two obsolete contact visibility helpers and keeps the transaction awaits in the two surviving contact actions.
 
-A temporary TypeScript compiler scan reviewed 586 returns across the original 50 application files, including upstream changes in those files. It covered try scopes with catch or finally and catch scopes with finally. The sole unawaited thenable was the invoice owner tail described above. The probe already maps provider rejection to `provider-error`. Manual review confirmed that the untyped values were resolved data. No further await changes were needed. CI enforcement remains deferred.
+A temporary TypeScript compiler scan reviewed 586 returns across the original 50 application files, including upstream changes in those files. It covered try scopes with catch or finally and catch scopes with finally. The only remaining unawaited thenable was the undelegated invoice owner return. That return now uses `return await`. Manual review confirmed that the untyped values were resolved data. CI enforcement remains deferred.
 
 ### Billing timing regression from CI
 
