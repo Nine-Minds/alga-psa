@@ -205,6 +205,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // migration, and the DB suites that prove when a final period is billed.
   'server/migrations/20270101120000_hold_ended_contract_final_periods.cjs',
   'shared/billingClients/endedContractHold.ts',
+  'packages/billing/src/lib/billing/restoreSkippedServicePeriod.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
   // engine can settle prorated coverage.
   'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',

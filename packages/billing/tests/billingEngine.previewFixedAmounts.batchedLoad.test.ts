@@ -149,6 +149,8 @@ function createBuilder(rows: Row[]) {
       return builder;
     },
     whereIn: (column: string, values: any[]) => {
+      // A subquery restricts like the joins: passthrough in this fixture.
+      if (!Array.isArray(values)) return builder;
       const normalized = normalizeColumn(column);
       resultRows = resultRows.filter((row) => values.includes(row[normalized]));
       return builder;
