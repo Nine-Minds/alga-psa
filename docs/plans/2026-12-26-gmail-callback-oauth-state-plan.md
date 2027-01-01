@@ -132,3 +132,4 @@ For human review, open the callback from a page on another origin and show that 
 
 1. **How to land it.** Recommended: extract as above, then rebase #4647 onto it. Alternative: resolve and merge #4647 now, and reduce this card to the four gaps. The alternative makes a high-severity fix wait on a 129-file review.
 2. **Which permission governs Gmail connection.** Settled by the XO on 2026-12-26: internal user plus `ticket_settings:update`. This replaces the earlier `system_settings` recommendation, which would have locked out AlgaDesk and co-managed admins.
+3. **Where Gmail can be connected.** Settled: only from the main application address (the configured base URL). The hosted service is configured as `algapsa.com`, which matches the registered Google redirect URI.
