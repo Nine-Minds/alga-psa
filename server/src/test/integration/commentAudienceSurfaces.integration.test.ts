@@ -884,6 +884,18 @@ describe('comment audience in attachments, activity and search (integration)', (
     const commentText = (candidates: Awaited<ReturnType<typeof load>>['candidates']) =>
       candidates.flatMap(candidate => (candidate.state.comments as Array<{ text: string }>).map(c => c.text));
 
+    /** The requests the scorer receives for these candidates. */
+    async function score(candidates: Awaited<ReturnType<typeof load>>['candidates']) {
+      const requests: unknown[] = [];
+      await scoreBatch({
+        systemOne: async (request: any) => {
+          requests.push(request);
+          return { model: 'fake', answers: Object.fromEntries(Object.keys(request.questions).map(ref => [ref, { type: 'noul', noul: 0.5 }])) };
+        },
+      } as any, TICKET_RELEVANCE, 'marker', candidates, new AbortController().signal);
+      return requests;
+    }
+
     beforeAll(async () => {
       smartTicket = await newTicket();
       otherTicket = await newTicket();
@@ -926,17 +938,40 @@ describe('comment audience in attachments, activity and search (integration)', (
       expect(stale.metadata.audience).toBe('requester');
 
       const { candidates, text } = await load(seatUser);
-      const requests: unknown[] = [];
-      await scoreBatch({
-        systemOne: async (request: any) => {
-          requests.push(request);
-          return { model: 'fake', answers: Object.fromEntries(Object.keys(request.questions).map(ref => [ref, { type: 'noul', noul: 0.5 }])) };
-        },
-      } as any, TICKET_RELEVANCE, 'marker', candidates, new AbortController().signal);
+      const requests = await score(candidates);
       expect(requests).toHaveLength(1);
       expect(candidates.map(c => c.id)).toEqual([smartTicket]);
       expect.soft(text).not.toContain(marker);
       expect.soft(JSON.stringify(requests)).not.toContain(marker);
+    });
+
+    it('sends no comment moved into a named conversation after indexing, to any reader', async () => {
+      const moved = await indexed('requester');
+      const kept = await indexed('requester');
+      // Moved after indexing: the indexer refuses a comment already in a named conversation.
+      const conversationId = randomUUID();
+      await t('conversations').insert({
+        tenant, conversation_id: conversationId, owner_type: 'ticket', owner_id: smartTicket, name: 'Vendor case',
+        kind: 'internal', audience: 'organization_private', created_by: mspUser, creation_operation_id: randomUUID(),
+      });
+      const threadId = await threadOf(moved.id);
+      try {
+        await t('comment_threads').where({ thread_id: threadId }).update({ conversation_id: conversationId });
+        expect((await indexRow(moved.id).first('body')).body).toContain(moved.marker);
+
+        for (const reader of [mspUser, seatUser, portalUser]) {
+          const { candidates, text } = await load(reader);
+          const requests = await score(candidates);
+          expect(requests).toHaveLength(1);
+          expect(JSON.stringify(requests)).toContain(kept.marker);
+          expect.soft(text).not.toContain(moved.marker);
+          expect.soft(JSON.stringify(requests)).not.toContain(moved.marker);
+        }
+      } finally {
+        // The thread references the conversation; afterEach removes both comments.
+        await t('comment_threads').where({ thread_id: threadId }).update({ conversation_id: null });
+        await t('conversations').where({ conversation_id: conversationId }).delete();
+      }
     });
 
     it('sends unchanged requester and shared IT comments to a seat technician', async () => {
