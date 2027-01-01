@@ -73,8 +73,8 @@ function Balance({
           <ul className="mt-fact space-y-fact">
             {balance.ordinaryCredits.map((credit) => (
               <li key={credit.creditId} className="text-sm text-muted-foreground">
-                <span className="flex items-center justify-between gap-toolbar">
-                  <span className="truncate">{credit.description || t('credits.credit', 'Credit')}</span>
+                <span className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <span className="min-w-0 grow basis-32 truncate">{credit.description || t('credits.credit', 'Credit')}</span>
                   <span className="inline-flex shrink-0 items-center gap-toolbar">
                     {money(credit.remainingMinor)}
                     {credit.expirationDate && (
@@ -156,7 +156,7 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
   if (unavailable) return null;
 
   return (
-    <Card id="client-credit-card" className="p-card">
+    <Card id="client-credit-card" className="min-w-0 p-card">
       <div className="flex items-start justify-between">
         <h3 className="text-sm font-medium text-muted-foreground">
           {overview?.hasRefundRecords
