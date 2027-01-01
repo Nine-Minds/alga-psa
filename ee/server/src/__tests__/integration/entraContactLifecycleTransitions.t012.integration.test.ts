@@ -788,18 +788,6 @@ describe('Entra contact lifecycle transitions: transfers, exclusions, departures
       mailboxKind: 'shared',
     });
 
-    // Seed an unrelated contact in Client B with the same case-insensitive email as Client A's leaver
-    // (using distinct casing to satisfy PostgreSQL contacts_tenant_email_unique, matching S5 T010).
-    const siblingSameEmailContactId = randomUUID();
-    await db('contacts').insert({
-      tenant: env.tenantId,
-      contact_name_id: siblingSameEmailContactId,
-      full_name: 'Sibling Same Email',
-      email: 'LEAVER@shared.test',
-      client_id: env.clientB,
-      is_inactive: false,
-    });
-
     // Initial sync links disabledUser & sharedMailboxUser in A, deletedUser in B.
     await db('entra_sync_settings')
       .where({ tenant: env.tenantId })
@@ -822,6 +810,19 @@ describe('Entra contact lifecycle transitions: transfers, exclusions, departures
         },
         sharedMailboxes: { status: 'known', mailboxObjectIds: ['obj-shared-mbx'] },
       }),
+    });
+
+    // Seed (after the initial sync, which now refuses to create over an address another client's contact holds)
+    // an unrelated contact in Client B with the same case-insensitive email as Client A's leaver
+    // (using distinct casing to satisfy PostgreSQL contacts_tenant_email_unique, matching S5 T010).
+    const siblingSameEmailContactId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: siblingSameEmailContactId,
+      full_name: 'Sibling Same Email',
+      email: 'LEAVER@shared.test',
+      client_id: env.clientB,
+      is_inactive: false,
     });
 
     // Departure snapshot: disabledUser disabled (and removed from grp-a), deletedUser deleted (removed from grp-b),

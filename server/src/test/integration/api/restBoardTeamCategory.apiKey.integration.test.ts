@@ -44,6 +44,12 @@ vi.mock('next/server', async () => ({
 
 import { PUT as updateBoard } from '../../../app/api/v1/boards/[id]/route';
 import { POST as createTeam } from '../../../app/api/v1/teams/route';
+import { GET as getHierarchy } from '../../../app/api/v1/teams/hierarchy/route';
+import {
+  GET as getTeamHierarchy,
+  POST as attachTeam,
+  DELETE as detachTeam,
+} from '../../../app/api/v1/teams/[id]/hierarchy/route';
 import { GET as unscopedCategoryTree } from '../../../app/api/v1/categories/ticket/tree/route';
 import { GET as boardCategoryTree } from '../../../app/api/v1/categories/ticket/tree/[boardId]/route';
 
@@ -228,5 +234,113 @@ describe('REST routes with real API-key authentication and authorization', () =>
     expect(scopedTree.data.tree).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ category_id: unscopedRoot }),
     ]));
+  });
+});
+
+describe('REST team hierarchy', () => {
+  const collectionPath = '/api/v1/teams/hierarchy';
+  const teamPath = (id: string) => `/api/v1/teams/${id}/hierarchy`;
+  const unknownId = randomUUID();
+
+  it('returns exactly the tenant teams as roots with tenant-scoped managers and active-member counts', async () => {
+    await grantPermissions([['team', 'read']]);
+    const trx = connection.db!;
+    const foreignTenant = await createTenant(trx, 'Foreign hierarchy fixture', { productCode: 'psa' });
+    const managedId = randomUUID();
+    const emptyId = randomUUID();
+    const foreignId = randomUUID();
+    const inactiveUserId = randomUUID();
+
+    // Reuse UUIDs across tenants to catch joins and count subqueries that omit tenant.
+    await trx('users').insert([
+      { tenant: foreignTenant, user_id: userId, username: 'foreign-manager', email: 'foreign-manager@example.test',
+        first_name: 'Foreign', last_name: 'Manager', hashed_password: 'test-only', user_type: 'internal', is_inactive: false },
+      { tenant, user_id: inactiveUserId, username: 'inactive-member', email: 'inactive-member@example.test',
+        first_name: 'Inactive', last_name: 'Member', hashed_password: 'test-only', user_type: 'internal', is_inactive: true },
+    ]);
+    await trx('teams').insert([
+      { tenant, team_id: managedId, team_name: 'Managed team', manager_id: userId },
+      { tenant, team_id: emptyId, team_name: 'Unmanaged team', manager_id: null },
+      { tenant: foreignTenant, team_id: managedId, team_name: 'Foreign team with shared ID', manager_id: userId },
+      { tenant: foreignTenant, team_id: foreignId, team_name: 'Foreign-only team', manager_id: null },
+    ]);
+    await trx('team_members').insert([
+      { tenant, team_id: managedId, user_id: userId, role: 'lead' },
+      { tenant, team_id: managedId, user_id: inactiveUserId, role: 'member' },
+      { tenant: foreignTenant, team_id: managedId, user_id: userId, role: 'lead' },
+    ]);
+
+    const collection = await getHierarchy(request(collectionPath, 'GET'));
+    expect(collection.status).toBe(200);
+    const { data } = await collection.json();
+    const rootFields = { parent_team_id: null, level: 0, subteams: [] };
+    expect(data).toHaveLength(2);
+    expect(data).toEqual(expect.arrayContaining([
+      { ...rootFields, team_id: managedId, team_name: 'Managed team', manager_id: userId,
+        manager_name: 'REST Integration', member_count: 1 },
+      { ...rootFields, team_id: emptyId, team_name: 'Unmanaged team', manager_id: null,
+        manager_name: null, member_count: 0 },
+    ]));
+
+    const detail = await getTeamHierarchy(request(teamPath(managedId), 'GET'));
+    expect(detail.status).toBe(200);
+    const payload = await detail.json();
+    expect(payload.data).toMatchObject({
+      team_id: managedId,
+      tenant,
+      team_name: 'Managed team',
+      manager_id: userId,
+      manager_name: 'REST Integration',
+      manager_email: `${userId}@example.test`,
+      members: [{ user_id: userId, first_name: 'REST', last_name: 'Integration' }],
+      _links: { hierarchy: { method: 'GET', href: teamPath(managedId) } },
+      parent: null,
+      children: [],
+    });
+    expect(payload.data.members).toHaveLength(1);
+
+    expect((await getTeamHierarchy(request(teamPath(foreignId), 'GET'))).status).toBe(404);
+  });
+
+  it('returns an empty array for a tenant with no teams', async () => {
+    await grantPermissions([['team', 'read']]);
+    const response = await getHierarchy(request(collectionPath, 'GET'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: [] });
+  });
+
+  it('returns 400 for a malformed team ID', async () => {
+    await grantPermissions([['team', 'read']]);
+    const response = await getTeamHierarchy(request(teamPath('not-a-uuid'), 'GET'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { message: 'Invalid team ID format' } });
+  });
+
+  it('returns 404 for an unknown team ID', async () => {
+    await grantPermissions([['team', 'read']]);
+    expect((await getTeamHierarchy(request(teamPath(unknownId), 'GET'))).status).toBe(404);
+  });
+
+  it.each([
+    ['GET', getHierarchy, collectionPath],
+    ['GET', getTeamHierarchy, teamPath(unknownId)],
+    ['POST', attachTeam, teamPath(unknownId)],
+    ['DELETE', detachTeam, teamPath(unknownId)],
+  ] as const)('requires authentication and the applicable team permission for %s %s', async (method, handler, path) => {
+    const unauthenticated = await handler(new NextRequest(`http://localhost${path}`, { method }));
+    expect(unauthenticated.status).toBe(401);
+    expect((await handler(request(path, method))).status).toBe(403);
+  });
+
+  it.each([
+    ['POST', attachTeam],
+    ['DELETE', detachTeam],
+  ] as const)('returns 501 for authorized %s hierarchy requests', async (method, handler) => {
+    await grantPermissions([['team', 'update']]);
+    const response = await handler(request(teamPath(unknownId), method));
+    expect(response.status).toBe(501);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'NOT_IMPLEMENTED', message: 'Team hierarchy relationships are not supported' },
+    });
   });
 });

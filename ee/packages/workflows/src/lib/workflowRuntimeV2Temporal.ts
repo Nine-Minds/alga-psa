@@ -49,6 +49,8 @@ export async function startWorkflowRuntimeV2TemporalRun(
     const handle = await client.workflow.start(WORKFLOW_RUNTIME_V2_TEMPORAL_WORKFLOW, {
       taskQueue: WORKFLOW_RUNTIME_V2_TEMPORAL_TASK_QUEUE,
       workflowId: temporalWorkflowId,
+      // The ID is derived from the run, so a second start of one run must never execute twice.
+      workflowIdReusePolicy: 'REJECT_DUPLICATE',
       workflowExecutionTimeout: resolveWorkflowRuntimeV2TemporalTimeout(
         process.env.WORKFLOW_RUNTIME_V2_TEMPORAL_EXECUTION_TIMEOUT,
         WORKFLOW_RUNTIME_V2_DEFAULT_EXECUTION_TIMEOUT
@@ -64,6 +66,11 @@ export async function startWorkflowRuntimeV2TemporalRun(
       workflowId: temporalWorkflowId,
       firstExecutionRunId: handle.firstExecutionRunId ?? null,
     };
+  } catch (error) {
+    if ((error as Error | null)?.name === 'WorkflowExecutionAlreadyStartedError') {
+      return { workflowId: temporalWorkflowId, firstExecutionRunId: null };
+    }
+    throw error;
   } finally {
     await connection.close().catch(() => undefined);
   }

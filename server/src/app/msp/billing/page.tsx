@@ -72,7 +72,7 @@ const BillingPage = async ({ searchParams }: BillingPageProps) => {
     const servicesResponse = await getServices();
     if (isActionMessageError(servicesResponse) || isActionPermissionError(servicesResponse)) {
       return (
-        <div className="p-4 text-sm text-red-600">
+        <div className="text-sm text-red-600">
           {getErrorMessage(servicesResponse)}
         </div>
       );
@@ -98,7 +98,7 @@ const BillingPage = async ({ searchParams }: BillingPageProps) => {
   }
 
   return (
-    <Suspense fallback={<div className="p-4">{t('pages.loading.billingDashboard')}</div>}>
+    <Suspense fallback={<div>{t('pages.loading.billingDashboard')}</div>}>
       <BillingPageClient
         initialServices={services}
         contractDocuments={contractDocuments}

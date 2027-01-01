@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -57,6 +58,27 @@ const report = runAuditAll();
 const summaryFor = (locale: string) => report.summaries.find((s) => s.locale === locale);
 
 describe('locale quality gates', () => {
+  it.each(['en', 'es'])('renders the %s template timing note with both localized step names', async (locale) => {
+    const contracts = JSON.parse(fs.readFileSync(
+      path.join(repoRoot, 'server/public/locales', locale, 'msp/contracts.json'),
+      'utf8',
+    ));
+    const i18n = createInstance();
+    await i18n.init({
+      lng: locale,
+      resources: { [locale]: { translation: contracts } },
+      interpolation: { escapeValue: false },
+    });
+
+    const note = i18n.t('wizardBasics.billingTiming.templateHelp', {
+      templateLines: i18n.t('wizard.steps.templateLines'),
+      reviewCreate: i18n.t('wizard.steps.reviewCreate'),
+    });
+    expect(note).toBe(locale === 'en'
+      ? 'Each line keeps the billing timing set in the template. You can review it in Template lines and Review & create.'
+      : `Cada línea conserva el momento de facturación definido en la plantilla. Puede consultarlo en «${contracts.wizard.steps.templateLines}» y «${contracts.wizard.steps.reviewCreate}».`);
+  });
+
   it('audits every registered locale', () => {
     expect(report.summaries.map((s) => s.locale).sort()).toEqual([...locales].sort());
     expect(locales.length).toBeGreaterThanOrEqual(7);

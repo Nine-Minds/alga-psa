@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { checkMultiplePermissions } from '@alga-psa/auth/rbac';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { featureFlags, featureFlagsAreDisabled } from '@alga-psa/core/server';
-import { algapayAdjustmentTables, tenantDb, type AlgapayAdjustmentMode } from '@alga-psa/db';
+import { algapayAdjustmentTables, tenantDb, type AlgapayAdjustmentMode, type AlgapayAdjustmentRow } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { z } from 'zod';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
@@ -16,17 +16,29 @@ export function isAlgaPayAdjustmentStaff(user: IUserWithRoles, tenant: string): 
     && uuid.safeParse(tenant).success && uuid.safeParse(user.user_id).success;
 }
 
-/** Gates entry into new work. Authorization of an accepted obligation is separate. */
-export async function isAlgaPayAdjustmentAdmissionEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
-  if (!isAlgaPayAdjustmentStaff(user, tenant) || featureFlagsAreDisabled()) return false;
+async function isEvaluatedFlagEnabled(flag: string, user: IUserWithRoles, tenant: string): Promise<boolean> {
   try {
-    const context = { tenantId: tenant, userId: user.user_id };
-    if (!(await featureFlags.isEnabled(ALGAPAY_FEATURE_FLAG, context))) return false;
-    const admission = await featureFlags.evaluate(ALGAPAY_ADJUSTMENTS_FLAG, context);
-    return admission.status === 'evaluated' && admission.enabled === true;
+    const result = await featureFlags.evaluate(flag, { tenantId: tenant, userId: user.user_id });
+    return result.status === 'evaluated' && result.enabled === true;
   } catch {
     return false;
   }
+}
+
+export function isAlgaPayAdjustmentReceiptEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return isEvaluatedFlagEnabled(ALGAPAY_FEATURE_FLAG, user, tenant);
+}
+
+/** Checks S4 admission after the main AlgaPay flag has been verified. */
+export async function isAlgaPayAdjustmentAdmissionOpen(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return !featureFlagsAreDisabled() && isEvaluatedFlagEnabled(ALGAPAY_ADJUSTMENTS_FLAG, user, tenant);
+}
+
+/** Gates entry into new work. Authorization of an accepted obligation is separate. */
+export async function isAlgaPayAdjustmentAdmissionEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return isAlgaPayAdjustmentStaff(user, tenant) && !featureFlagsAreDisabled()
+    && await isAlgaPayAdjustmentReceiptEnabled(user, tenant)
+    && isAlgaPayAdjustmentAdmissionOpen(user, tenant);
 }
 
 export async function resolveAlgaPayAdjustmentPermissions(
@@ -62,6 +74,24 @@ export async function readAlgaPayAdjustmentInvoice(
     'client.client_name', 'invoice.billing_profile_id');
 }
 
+export async function readCurrentAlgaPayAdjustmentStaff(conn: Knex, user: IUserWithRoles, tenant: string) {
+  if (!isAlgaPayAdjustmentStaff(user, tenant)) return null;
+  const current = await tenantDb(conn, tenant).table('users').where({ user_id: user.user_id })
+    .first<Pick<IUserWithRoles, 'user_type' | 'is_inactive' | 'contact_id'>>('user_type', 'is_inactive', 'contact_id');
+  // Clear session roles so scope resolution uses the current database memberships.
+  const principal = current && { ...user, ...current, roles: [], role_ids: [] };
+  return principal && isAlgaPayAdjustmentStaff(principal, tenant) ? principal : null;
+}
+
+export async function hasAlgaPayAdjustmentScope(
+  conn: Knex, user: IUserWithRoles, tenant: string, adjustment: AlgapayAdjustmentRow,
+) {
+  const scope = await createClientScopeContext(conn, tenant, user);
+  const invoice = await readAlgaPayAdjustmentInvoice(conn, tenant, scope, adjustment.source_invoice_id);
+  return Boolean(invoice && invoice.client_id === adjustment.client_id &&
+    invoice.billing_profile_id === adjustment.billing_profile_id && invoice.currency_code === adjustment.currency_code);
+}
+
 export type AlgaPayAdjustmentOperation =
   | { kind: 'adjust'; mode: AlgapayAdjustmentMode }
   | { kind: 'retry' | 'convert'; adjustmentId: string; legId: string };
@@ -85,12 +115,10 @@ export async function authorizeAlgaPayAdjustmentOperation(
     ledger.legs().findOne({ adjustment_id: operation.adjustmentId, leg_id: operation.legId }),
   ]);
   if (!adjustment || !leg) return false;
-  const clientScope = await createClientScopeContext(conn, tenant, user);
-  const invoice = await readAlgaPayAdjustmentInvoice(conn, tenant, clientScope, adjustment.source_invoice_id);
-  if (!invoice || invoice.client_id !== adjustment.client_id || invoice.billing_profile_id !== adjustment.billing_profile_id) return false;
+  if (!await hasAlgaPayAdjustmentScope(conn, user, tenant, adjustment)) return false;
 
   if (operation.kind === 'convert') {
     return leg.kind === 'cash' && (adjustment.mode === 'refund' || adjustment.mode === 'split');
   }
-  return leg.kind === 'cash' ? modes.includes('refund') : modes.includes('credit');
+  return leg.kind === 'cash' ? modes.includes('refund') : adjustment.mode !== 'repayment' && modes.includes('credit');
 }

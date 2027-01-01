@@ -15,7 +15,10 @@ export async function GET(): Promise<Response> {
     const preview = await buildEntraMappingPreview(accessGate.tenantId);
     return ok(preview);
   } catch (error: unknown) {
-    const message = entraRouteErrorMessage(error, 'Failed to build Entra mapping preview.');
+    const message = entraRouteErrorMessage(error, 'Failed to build Entra mapping preview.', {
+      tenantId: accessGate.tenantId,
+      route: '/api/integrations/entra/mappings/preview',
+    });
     return badRequest(message);
   }
 }

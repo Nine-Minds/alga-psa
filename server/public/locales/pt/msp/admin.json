@@ -127,8 +127,7 @@
         "placeholder": "smtp.exemplo.com"
       },
       "port": {
-        "label": "Porta",
-        "placeholder": "587"
+        "label": "Porta"
       },
       "username": {
         "label": "Nome de usuário",
@@ -321,7 +320,7 @@
       "description": "Configurar valores padrão para tickets criados a partir do processamento de email"
     },
     "actions": {
-      "addDefaults": "Adicionar padrões"
+      "addDefaults": "Novos padrões"
     },
     "form": {
       "editTitle": "Editar padrões de ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Como funciona",
+      "description": "Quando estes padrões se aplicam a um ticket.",
       "items": {
         "providerReference": "• Cada provedor de e-mail pode fazer referência a uma configuração padrão de ticket",
         "requiredValues": "• Quando um email cria um ticket, esses padrões fornecem valores de campo obrigatórios",
@@ -383,7 +383,8 @@
       "clientPortfolio": "registros da carteira de clientes principais",
       "selectedClients": "registros em escopos de cliente selecionados",
       "sameTeam": "registros pertencentes à mesma equipe",
-      "selectedBoards": "registros em painéis selecionados"
+      "selectedBoards": "registros em painéis selecionados",
+      "sameVisibilityGroup": "registros de contatos que compartilham um grupo de contatos com quem visualiza"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloqueia a autoaprovação",
@@ -402,7 +403,6 @@
       "description": "O gerenciamento avançado do pacote de autorização está disponível no nível Pro. Atualize para gerenciar pacotes reutilizáveis ​​de restrição."
     },
     "hero": {
-      "badge": "Espaço de trabalho Pro",
       "title": "Pacotes de autorização",
       "subtitle": "Gerencie a restrição de acesso Pro com revisões de rascunhos, atribuições de escopo e simulação segura a partir de um centro de controle.",
       "newBundle": "Novo pacote",
@@ -428,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteca",
       "title": "Biblioteca de pacotes de autorização",
       "description": "Navegue pelo status do pacote, gerencie alterações no ciclo de vida e abra um espaço de trabalho focado para um pacote por vez.",
       "searchPlaceholder": "Pesquise pacotes por nome ou descrição",
@@ -647,6 +646,7 @@
         "unsupportedAction": "O simulador suporta verificações de Ler, Criar, Atualizar, Excluir e Aprovar. Escolha uma dessas ações e tente novamente.",
         "unsupportedResource": "Este tipo de registro ainda não está disponível no simulador. Escolha um tipo de registro compatível e tente novamente.",
         "clientTicketNotSupported": "As verificações de tickets para usuários clientes ainda não estão disponíveis no simulador porque a visibilidade do quadro de tickets não está incluída. Experimente um usuário interno ou verifique o acesso ao ticket do cliente no aplicativo.",
+        "serviceRequestNotSupported": "As verificações de solicitações de serviço ainda não estão disponíveis no simulador porque os grupos de contatos e as linhas hierárquicas não estão incluídos. Verifique o acesso no portal do cliente.",
         "syntheticRecordRequired": "Este tipo de registro não tem registros armazenados para escolher. Use um cenário de registro sintético e tente novamente."
       },
       "saveBaseline": "Não foi possível alterar se o pacote é fechado."
@@ -662,7 +662,8 @@
       "client": "Clientes",
       "contact": "Contatos",
       "interaction": "Interações",
-      "schedule_entry": "Entradas de agenda"
+      "schedule_entry": "Entradas de agenda",
+      "service_request_submission": "Solicitações de serviço"
     },
     "actions": {
       "read": "Ler",
@@ -701,10 +702,8 @@
       "startDate": "Data de início",
       "endDate": "Data de término",
       "status": "Status",
-      "recipient": "Destinatário",
-      "recipientPlaceholder": "Pesquisar e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Pesquisar por destinatário…",
+      "ticket": "Número do ticket",
       "statusOptions": {
         "all": "Todos",
         "sent": "Enviado",

@@ -420,8 +420,9 @@ Unverified / open:
 
 ## Salesbuildr
 
-Modeled 2026-12-17 from the OpenAPI 3 document embedded in
-[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api).
+Modeled 2026-12-17 and 2026-12-24 from the OpenAPI 3 document embedded in
+[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api) and from
+its [webhook page](https://portal.salesbuildr.com/public-api/webhooks).
 No live account, key or request was used.
 
 Documented and modeled:
@@ -434,6 +435,15 @@ Documented and modeled:
   contacts and products. Required fields are enforced.
 - `POST /product/batch` up to 100, `PUT /product/{id}/inventory`, `GET /category`.
 - The company `number` is accepted and never returned.
+- Opportunities: list as `{ results, total }`, read, create and update by id and by
+  external identifier, `POST /opportunity/ext/{id}/win` and `/lose` with an empty 201.
+- `GET /quote/approved` with an `approvedAt` range as a bare array, `GET /quote/{id}`,
+  amounts in `tenantCurrency`.
+- `PUT /sync-state/{entityType}/{id}` for `quote` and `product`, with all three fields
+  required.
+- Webhooks: `event`, `eventId`, `timestamp`, `data` and `metadata`, custom headers, no
+  signature, any 2xx accepted, 3 retries with exponential backoff from 2 seconds and a
+  10 second timeout. `opportunity.status_changed` carries the old and new `statusId`.
 
 Emulator choices, not confirmed against Salesbuildr:
 
@@ -448,3 +458,58 @@ Emulator choices, not confirmed against Salesbuildr:
   batch for one bad product.
 - `deleted` set on a contact whose `isActive` was written `false`.
 - Error bodies shaped `{ statusCode, message }`.
+- `statusId` values `open`, `won` and `lost`. The document shows them only as examples.
+- `ordered` as the status of an ordered quote, which stays in the approved list
+  (`orderedStatus` renames it).
+- An opportunity update keeps the fields it leaves out (`opportunityWritesClearOmitted`
+  clears them), and written revenue is ignored while `useQuoteTotals` is set.
+- Win and lose answer 400 for an opportunity that is closed already
+  (`closedOpportunityWinLose` lets the write through).
+- `sync-state` answers 404 for an unknown record and is left out of the rate limit.
+- Lines of a quote are left out of the approved list, because the document allows both
+  the summary and the full form there.
+- Changes made through the API send events, like changes made in the portal.
+- Retries wait 2, 4 and 8 seconds.
+
+## Avalara AvaTax
+
+Modeled 2026-12-29 from Avalara's
+[sales tax integration guide](https://developer.avalara.com/) and the types and
+endpoint notes in its published JavaScript SDK (`avatax` 26.12.1).
+No live account, key or request was used.
+
+Documented and modeled:
+
+- HTTP Basic with the account ID and license key. `GET /utilities/ping` answers 200
+  for any credentials and reports `authenticated`.
+- `GET /companies`, `/definitions/taxcodes` and `/definitions/entityusecodes` with
+  `$filter`, `$top` and `$skip`, and at most 1,000 rows a page.
+- `/addresses/resolve` for the United States and Canada.
+- `POST /transactions/create` and `/transactions/createoradjust`, and `GET`, `commit`,
+  `uncommit`, `void`, `adjust` and `refund` by company code, code and `documentType`.
+- `SalesOrder` when `type` is left out, and order types that are never recorded.
+- A code is unique per company and document type. Creating over a committed code is an
+  error, `createoradjust` replaces it, and the old version stays as `Adjusted`.
+- Locked documents cannot be voided, uncommitted or adjusted.
+- `$include`, which leaves lines out unless asked for, and the URL escapes for
+  `/`, `+`, `?`, `%` and `#` in codes.
+- Avalara's worked examples: the discount spread (28.57 and 21.43), the resale
+  exemption, and the return of -13.50 on -225 in Washington DC.
+
+Emulator choices, not confirmed against Avalara:
+
+- **Every rate.** The tables are invented and say nothing about real tax. Tax follows
+  `shipTo` alone; there is no origin sourcing, threshold, cap or tax holiday.
+- Each jurisdiction rounded to the cent, half away from zero, per line.
+- Error messages, the error code for each refusal, and 400 for everything that is not
+  401 or 404. Avalara documents the codes, not when each one is sent.
+- `totalAmount` after the discount, and `lineAmount` before it.
+- Creating over an uncommitted or voided code succeeds. Committing twice succeeds.
+- An unknown entity use code is accepted and exempts nothing. Any `exemptionNo` exempts.
+- `refund` always uses the original tax date, whatever `useTaxDateOverride` says.
+- Address validation uppercases what it was sent. It cannot find postal code `00000`.
+
+Not modeled, answered with 501: `TaxOnly` refunds, refunds of a document with a
+discount or a tax amount override, tax-included lines, line overrides, exemption
+overrides, `$orderBy`, other filter operators, `$include=ForceTimeout` and every
+other endpoint. Use the host's `transport:latency` fault to test timeouts.

@@ -23,7 +23,7 @@ export function useContactEditDrawer(): (
 
   return useCallback(async (contactId, options) => {
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">
+      <div className="text-sm text-gray-600">
         {t('contacts.quickView.loading', { defaultValue: 'Loading contact...' })}
       </div>
     );
@@ -32,7 +32,7 @@ export function useContactEditDrawer(): (
 
       if (!contact) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">
+          <div className="text-sm text-gray-600">
             {t('contacts.quickView.notFound', { defaultValue: 'Contact not found.' })}
           </div>
         );
@@ -55,7 +55,7 @@ export function useContactEditDrawer(): (
       const message = error instanceof Error
         ? error.message
         : t('contacts.quickView.loadFailed', { defaultValue: 'Failed to load contact.' });
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>);
+      replaceDrawer(<div className="text-sm text-red-600">{message}</div>);
     }
   }, [openDrawer, replaceDrawer, closeDrawer, t]);
 }

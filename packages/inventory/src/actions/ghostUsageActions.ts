@@ -59,12 +59,14 @@ export const setGhostUsageDisposition = withAuth(async (
   }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    const narrow = await ghostTicketNarrowing(trx, _tenant, _user);
     const updated = await setGhostUsageReviewDisposition(
       trx,
       _tenant,
       _user.user_id,
       _input.review_id,
       _input.disposition,
+      narrow,
     );
     if (!updated) {
       return actionError('Review not found. It may have already been updated. Refresh and try again.', 'features/inventory:errors.ghostUsage.reviewNotFound');

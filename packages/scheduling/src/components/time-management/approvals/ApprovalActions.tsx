@@ -36,7 +36,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
   };
 
   const rejectFooter = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="cancel-reject-btn" onClick={() => setIsRejectDialogOpen(false)}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -47,7 +47,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
   );
 
   const changesFooter = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="cancel-changes-btn" onClick={() => setIsChangesDialogOpen(false)}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -58,7 +58,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
   );
 
   return (
-    <div className="mb-4 flex space-x-2">
+    <div className="mb-field flex space-x-toolbar">
       <Button id="approve-timesheet-btn" onClick={handleApprove}>
         {t('common.actions.approve', { defaultValue: 'Approve' })}
       </Button>

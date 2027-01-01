@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ list: vi.fn(), exp: vi.fn(), download: vi.fn() }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../actions/checkoutLedgerActions', () => ({
   listCheckoutLedger: (...a: unknown[]) => h.list(...a),
   exportCheckoutLedger: (...a: unknown[]) => h.exp(...a),
@@ -28,7 +32,11 @@ const stableT = (key: string, o?: Record<string, unknown>) => {
   for (const [n, v] of Object.entries(o ?? {})) if (n !== 'defaultValue') text = text.replace(`{{${n}}}`, String(v));
   return text;
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: stableT }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+  useTranslation: () => ({ t: stableT }),
+}));
 vi.mock('next/link', () => ({ default: ({ href, children, ...p }: any) => <a href={href} {...p}>{children}</a> }));
 
 import { CheckoutLedger } from './CheckoutLedger';
@@ -45,6 +53,9 @@ function renderLedger() {
   return render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><CheckoutLedger /></SWRConfig>);
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('CheckoutLedger (F068 / F069)', () => {
   beforeEach(() => {
     h.list.mockReset().mockResolvedValue({ rows: [row()], total: 1, page: 1, limit: 25 });
@@ -56,7 +67,7 @@ describe('CheckoutLedger (F068 / F069)', () => {
   it('renders every filter, the column headers and the row names (no ids)', async () => {
     renderLedger();
     await screen.findByText('Laptop 14');
-    for (const id of ['item-kind', 'holder-kind', 'client', 'status', 'acceptance', 'from', 'to']) {
+    for (const id of ['item-kind', 'holder-kind', 'client-id', 'status', 'acceptance', 'from', 'to']) {
       expect(document.getElementById(`checkout-ledger-filter-${id}`)).not.toBeNull();
     }
     expect(document.getElementById('checkout-ledger-export')).not.toBeNull();
@@ -79,7 +90,7 @@ describe('CheckoutLedger (F068 / F069)', () => {
   it('sends the chosen filters to the action', async () => {
     renderLedger();
     await screen.findByText('Laptop 14');
-    fireEvent.click(document.getElementById('checkout-ledger-filter-client')!);
+    fireEvent.click(document.getElementById('checkout-ledger-filter-client-id')!);
     await waitFor(() => expect(h.list).toHaveBeenLastCalledWith(expect.objectContaining({ client_id: '11111111-1111-4111-8111-111111111111', page: 1 })));
     fireEvent.click(document.getElementById('checkout-ledger-filter-from')!);
     await waitFor(() => expect(h.list).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-01' })));
@@ -89,7 +100,7 @@ describe('CheckoutLedger (F068 / F069)', () => {
     h.exp.mockResolvedValue({ rows: [{ item_kind: 'asset', item_name: 'Laptop 14', quantity: 1, holder_kind: 'contact', holder_name: 'Ada Lovelace', client_name: 'Acme Corp', checked_out_at: '2026-11-01T10:00:00.000Z', checked_out_by_name: null, expected_checkin_at: null, checked_in_at: null, state: 'open', acceptance_state: 'not_required', source: 'manual', checkout_note: null, is_overdue: false }], total: 1, truncated: false, cap: 5000 });
     renderLedger();
     await screen.findByText('Laptop 14');
-    fireEvent.click(document.getElementById('checkout-ledger-filter-client')!);
+    fireEvent.click(document.getElementById('checkout-ledger-filter-client-id')!);
     await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2));
     fireEvent.click(document.getElementById('checkout-ledger-export')!);
     await waitFor(() => expect(h.download).toHaveBeenCalledTimes(1));

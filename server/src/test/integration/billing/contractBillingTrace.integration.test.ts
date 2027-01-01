@@ -307,6 +307,29 @@ describe('contract billing trace (loadContractBillingTrace)', () => {
     expect(trace!.warnings.map((w) => w.code)).toContain('mixed_profiles');
   }, HOOK_TIMEOUT);
 
+  it('lists every active line of a draft contract with its profile and the invoice it lands on', async () => {
+    const clientId = await createClient(tenantId, 'Draft Lines Client');
+    const context = { db, tenantId };
+    const defaultProfile = await ensureDefaultBillingProfile(context, clientId);
+    const separate = await createBillingProfile(context, clientId, 'Bills separately');
+    const shared = await createBillingProfile(context, clientId, 'On the default invoice');
+    await billSeparately(separate);
+    const { contractId, lineIds } = await createContract(tenantId, clientId, { lineProfileIds: [null, separate, shared, separate] });
+    await table('contracts').where({ contract_id: contractId }).update({ status: 'draft', is_active: false });
+    await table('client_contracts').where({ contract_id: contractId }).update({ is_active: false });
+    await table('contract_lines').where({ contract_line_id: lineIds[3] }).update({ is_active: false });
+
+    const trace = await traceOf(contractId);
+
+    expect(trace!.lines.map((line) => [
+      line.contractLineId, line.source, line.billingProfile.billingProfileId, line.invoiceProfile.billingProfileId, line.invoiceReason,
+    ])).toEqual([
+      [lineIds[0], 'client_default', defaultProfile, defaultProfile, 'same_profile'],
+      [lineIds[1], 'contract_line', separate, separate, 'own_invoice'],
+      [lineIds[2], 'contract_line', shared, defaultProfile, 'not_billed_separately'],
+    ]);
+  });
+
   it('an inactive assigned profile still bills and is flagged, never replaced by the default', async () => {
     const clientId = await createClient(tenantId, 'Inactive Client');
     await ensureDefaultBillingProfile({ db, tenantId }, clientId);
