@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readListAddress, writeListAddress } from '@alga-psa/ui/lib/listAddress';
 import { ASSET_LIST_PARAMS, guidParam, assetListQuery, assetListValues, openAssetList, toAssetViewFilters } from './assetListAddress';
@@ -41,5 +42,12 @@ describe('the address of the asset list', () => {
     expect(read(`clientId=${client}&groupId=${group}`).values).toMatchObject({ clientId: client, groupId: group });
     // Empty is a valid value: it says "no client" where a saved view has one.
     expect(guidParam.parse([''])).toBe('');
+  });
+
+  it('has the list read client and group the same way as the server page', () => {
+    // The list builds its own params from its filters; without this it asked the server for a bad id.
+    const dashboard = readFileSync(new URL('../components/AssetDashboardClient.tsx', import.meta.url), 'utf8');
+    expect(dashboard).toMatch(/key: 'groupId'[\s\S]*?\}\), parse: guidParam\.parse \}/);
+    expect(dashboard).toMatch(/clientFilter\(\{ key: 'clientId'[\s\S]*?\}\), parse: guidParam\.parse \}/);
   });
 });
