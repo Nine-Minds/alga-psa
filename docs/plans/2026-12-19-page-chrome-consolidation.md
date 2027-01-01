@@ -1025,6 +1025,11 @@ at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badge
 that touched stand 8 px apart. Cards of different heights leave no holes. In 25 files the action of a card
 stands at the right end of its heading, where it stood centred under it.
 
+The sweep does not see a button while it is busy. Read from the code, 19 buttons in 13 files held a
+spinner of 24 or 40 px, and most grew while they worked; all hold the 16 px one now. On filled buttons
+the spinner is white. A "show password" button takes clicks over the full height of its field and 8 px to
+each side of its icon.
+
 **The sweep.** `tools/ui-sweep/measure-routes.mjs` opens every route of the running app and measures it
 ([README](../../tools/ui-sweep/README.md)). It ran on 2026-12-31 and 2027-01-01 against a seeded database
 of its own: 232 routes, and at 1440 px also every tab, every view of a side menu and every "New" and "Add"

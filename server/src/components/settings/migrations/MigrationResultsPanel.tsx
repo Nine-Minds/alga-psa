@@ -233,7 +233,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
         >
           {isDownloading ? (
             <span className="flex items-center gap-toolbar">
-              <Spinner size="sm" />
+              <Spinner size="button" />
               {t('importExport.migration.results.preparing', { defaultValue: 'Preparing…' })}
             </span>
           ) : (

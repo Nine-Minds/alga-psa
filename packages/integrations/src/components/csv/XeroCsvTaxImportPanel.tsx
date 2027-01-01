@@ -365,7 +365,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isImporting ? (
               <>
-                <Spinner size="button" />
+                <Spinner size="button" variant="inverted" />
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (

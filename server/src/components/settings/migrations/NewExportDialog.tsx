@@ -226,7 +226,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
         <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={!canStart}>
           {isStarting ? (
             <span className="flex items-center gap-toolbar">
-              <Spinner size="sm" />
+              <Spinner size="button" variant="inverted" />
               {t('importExport.export.dialog.starting', { defaultValue: 'Starting…' })}
             </span>
           ) : (

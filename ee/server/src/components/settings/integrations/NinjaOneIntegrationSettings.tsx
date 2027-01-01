@@ -556,7 +556,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     disabled={isDisconnecting}
                   >
                     {isDisconnecting ? (
-                      <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('integrations.rmm.ninjaOne.actions.disconnecting', { defaultValue: 'Disconnecting...' })} />
+                      <LoadingIndicator spinnerProps={{ size: 'button', variant: 'inverted' }} textClassName="" text={t('integrations.rmm.ninjaOne.actions.disconnecting', { defaultValue: 'Disconnecting...' })} />
                     ) : (
                       <>
                         <Unlink className="h-4 w-4" /> {t('integrations.rmm.ninjaOne.actions.disconnect', { defaultValue: 'Disconnect' })}

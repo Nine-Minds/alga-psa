@@ -406,7 +406,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload document')}
             >
               {uploading ? (
-                <Spinner size="xs" />
+                <Spinner size="button" />
               ) : (
                 <Upload className="w-4 h-4" />
               )}
@@ -535,7 +535,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             >
               {uploading ? (
                 <>
-                  <Spinner size="xs" />
+                  <Spinner size="button" />
                   {tCommon('common.uploading', 'Uploading...')}
                 </>
               ) : (

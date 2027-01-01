@@ -130,7 +130,7 @@ export function NotificationDropdown({
               title={t('notifications.markAllAsRead', { defaultValue: 'Mark all as read' })}
             >
               {isMarkingAllAsRead ? (
-                <Spinner size="sm" className="scale-75" />
+                <Spinner size="button" />
               ) : (
                 <CheckCheck className="w-3 h-3" />
               )}

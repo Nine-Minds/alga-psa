@@ -748,7 +748,7 @@ const MigrationPreflightRecordsSection = ({
             >
               {isLoadingMore ? (
                 <span className="flex items-center gap-toolbar">
-                  <Spinner size="sm" />
+                  <Spinner size="button" />
                   {t('importExport.migration.preflight.records.loadingMore', {
                     defaultValue: 'Loading…',
                   })}

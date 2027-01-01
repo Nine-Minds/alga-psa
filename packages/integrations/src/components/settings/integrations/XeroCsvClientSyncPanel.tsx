@@ -201,7 +201,7 @@ export function XeroCsvClientSyncPanel() {
           variant="outline"
         >
           {isExporting ? (
-            <LoadingIndicator spinnerProps={{ size: 'sm' }} />
+            <LoadingIndicator spinnerProps={{ size: 'button' }} />
           ) : (
             <Download className="h-4 w-4" />
           )}

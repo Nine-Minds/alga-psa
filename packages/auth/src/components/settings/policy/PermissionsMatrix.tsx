@@ -873,7 +873,7 @@ export default function PermissionsMatrix() {
             >
               {isSaving ? (
                 <>
-                  <Spinner size="button" />
+                  <Spinner size="button" variant="inverted" />
                   {t('common:actions.saving')}
                 </>
               ) : (

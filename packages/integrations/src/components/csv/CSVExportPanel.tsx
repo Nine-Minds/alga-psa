@@ -235,7 +235,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
           >
             {isLoading ? (
               <>
-                <Spinner size="button" />
+                <Spinner size="button" variant="inverted" />
                 {t('integrations.csv.export.actions.generating', { defaultValue: 'Generating...' })}
               </>
             ) : (

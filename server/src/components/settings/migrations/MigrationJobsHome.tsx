@@ -977,7 +977,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           <Button id="amp-upload-next-button" onClick={() => void handleReadColumns()} disabled={isReadingColumns}>
             {isReadingColumns ? (
               <span className="flex items-center gap-toolbar">
-                <Spinner size="sm" />
+                <Spinner size="button" variant="inverted" />
                 {t('importExport.migration.spreadsheet.mapping.reading', { defaultValue: 'Reading columns…' })}
               </span>
             ) : (
@@ -988,7 +988,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           <Button id="amp-pull-connect-button" onClick={() => void handleConnect()} disabled={!canConnect || isConnecting}>
             {isConnecting ? (
               <span className="flex items-center gap-toolbar">
-                <Spinner size="sm" />
+                <Spinner size="button" variant="inverted" />
                 {t('importExport.migration.pull.connect.connecting', { defaultValue: 'Connecting…' })}
               </span>
             ) : (
@@ -1009,7 +1009,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           >
             {isUploading ? (
               <span className="flex items-center gap-toolbar">
-                <Spinner size="sm" />
+                <Spinner size="button" variant="inverted" />
                 {source === 'snipeit' && snipeItMode === 'api'
                   ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })
                   : t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}

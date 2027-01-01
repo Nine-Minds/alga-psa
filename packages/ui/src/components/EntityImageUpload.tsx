@@ -570,7 +570,7 @@ const EntityImageUpload = ({
               >
                 {isPendingUpload ? (
                   <LoadingIndicator
-                    spinnerProps={{ size: "sm" }}
+                    spinnerProps={{ size: "button" }}
                     text={(entityType === 'client' || entityType === 'tenant')
                       ? t('profile.imageUpload.uploadingLogo', 'Uploading logo...')
                       : t('profile.imageUpload.uploadingAvatar', 'Uploading avatar...')
@@ -601,7 +601,7 @@ const EntityImageUpload = ({
                 >
                   {isPendingLink ? (
                     <LoadingIndicator
-                      spinnerProps={{ size: "sm" }}
+                      spinnerProps={{ size: "button" }}
                       text={t('profile.imageUpload.linking', 'Linking...')}
                     />
                   ) : (
@@ -656,7 +656,8 @@ const EntityImageUpload = ({
                 >
                   {isPendingDelete ? (
                     <LoadingIndicator
-                      spinnerProps={{ size: "sm" }}
+                      spinnerProps={{ size: "button", variant: "inverted" }}
+                      textClassName=""
                       text={t('profile.imageUpload.deleting', 'Deleting...')}
                     />
                   ) : (

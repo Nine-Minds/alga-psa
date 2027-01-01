@@ -331,7 +331,7 @@ export default function RegisterForm() {
       >
         {isLoading ? (
           <>
-            <Spinner size="button" />
+            <Spinner size="button" variant="inverted" />
             {t('auth.register.creatingAccount')}
           </>
         ) : t('auth.register.createAccount')}

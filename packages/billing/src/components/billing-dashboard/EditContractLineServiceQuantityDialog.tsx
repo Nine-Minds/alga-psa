@@ -174,7 +174,8 @@ export function EditContractLineServiceQuantityDialog({
             {isSaving ? (
               <>
                 <LoadingIndicator
-                  spinnerProps={{ size: "sm" }}
+                  spinnerProps={{ size: "button", variant: "inverted" }}
+                  textClassName=""
                   text={t('common:actions.saving')}
                 />
               </>
