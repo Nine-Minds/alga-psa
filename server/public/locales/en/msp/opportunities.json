@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Add step",
-      "addTitle": "Add a step",
+      "addTitle": "New step",
       "applyTemplate_one": "Add the {{count}} suggested step",
       "applyTemplate_other": "Add the {{count}} suggested steps",
       "assign": "Assign",

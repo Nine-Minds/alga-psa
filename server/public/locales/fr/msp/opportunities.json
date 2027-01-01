@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Ajouter une étape",
-      "addTitle": "Ajouter une étape",
+      "addTitle": "Nouvelle étape",
       "applyTemplate_one": "Ajouter l’étape suggérée ({{count}})",
       "applyTemplate_other": "Ajouter les {{count}} étapes suggérées",
       "assign": "Attribuer",

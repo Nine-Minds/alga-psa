@@ -370,7 +370,7 @@
     },
     "steps": {
       "add": "Dodaj krok",
-      "addTitle": "Dodaj krok",
+      "addTitle": "Nowy krok",
       "applyTemplate_few": "Dodaj {{count}} sugerowane kroki",
       "applyTemplate_many": "Dodaj {{count}} sugerowanych kroków",
       "applyTemplate_one": "Dodaj {{count}} sugerowany krok",

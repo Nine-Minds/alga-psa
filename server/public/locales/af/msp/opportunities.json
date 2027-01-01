@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Voeg stap by",
-      "addTitle": "Voeg ’n stap by",
+      "addTitle": "Nuwe stap",
       "applyTemplate_one": "Voeg die {{count}} voorgestelde stap by",
       "applyTemplate_other": "Voeg die {{count}} voorgestelde stappe by",
       "assign": "Wys toe",

@@ -117,7 +117,7 @@ export function StepEditorDialog({
       onClose={onClose}
       title={step
         ? t('opportunities.steps.editTitle', 'Edit step')
-        : t('opportunities.steps.addTitle', 'Add a step')}
+        : t('opportunities.steps.addTitle', 'New step')}
       footer={footer}
     >
       <Form id="opportunity-step-form" onSubmit={submit}>

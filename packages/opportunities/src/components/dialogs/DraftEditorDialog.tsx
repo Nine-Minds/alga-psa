@@ -1,9 +1,9 @@
 'use client';
 
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Send } from 'lucide-react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -47,6 +47,7 @@ export function DraftEditorDialog({
   const [recipient, setRecipient] = useState<string | null>(null);
   const [recipientLoaded, setRecipientLoaded] = useState(false);
 
+  const rewriteForm = useRef<FormHandle>(null);
   const generate = useCallback(
     async (rawInstructions: string) => {
       const trimmed = rawInstructions.trim();
@@ -161,7 +162,8 @@ export function DraftEditorDialog({
             </FormField>
             <div className="flex items-end gap-toolbar">
               <div className="flex-1">
-                <FormField label={t('opportunities.draft.instructions', 'Tell the agent what to change')}>
+                <Form nested ref={rewriteForm} onSubmit={() => void generate(instructions)}>
+                <FormField required error={instructions.trim() ? null : t('common:form.missing.enterValue')} label={t('opportunities.draft.instructions', 'Tell the agent what to change')}>
                   <Input
                   id="opportunity-draft-instructions"
                   placeholder={t('opportunities.draft.instructionsPlaceholder', 'e.g. shorter, warmer, more formal')}
@@ -169,13 +171,15 @@ export function DraftEditorDialog({
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInstructions(e.target.value)}
                 />
                 </FormField>
+                </Form>
               </div>
               <Button
                 id="opportunity-draft-regenerate"
                 size="sm"
                 variant="outline"
-                disabled={generating || !instructions.trim()}
-                onClick={() => void generate(instructions)}
+                type="button"
+                disabled={generating}
+                onClick={() => { if (!generating && rewriteForm.current?.check()) void generate(instructions); }}
               >
                 {t('opportunities.draft.regenerate', 'Rewrite')}
               </Button>

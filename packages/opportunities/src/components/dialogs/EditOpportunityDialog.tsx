@@ -104,15 +104,17 @@ export function EditOpportunityDialog({
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value)}
         />
         </FormField>
-        <CustomSelect
-          id="opportunity-edit-type"
-          options={TYPES.map((value) => ({
-            value,
-            label: t(`opportunities.type.${value}`, TYPE_DEFAULTS[value]),
-          }))}
-          value={type}
-          onValueChange={(value: string) => setType(value as OpportunityType)}
-        />
+        <FormField label={t('common:form.label.type', 'Type')}>
+          <CustomSelect
+            id="opportunity-edit-type"
+            options={TYPES.map((value) => ({
+              value,
+              label: t(`opportunities.type.${value}`, TYPE_DEFAULTS[value]),
+            }))}
+            value={type}
+            onValueChange={(value: string) => setType(value as OpportunityType)}
+          />
+        </FormField>
         <FormField label={t('opportunities.detail.nextAction', 'Next action')} required error={String((nextAction) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
           <Input
           id="opportunity-edit-next-action"

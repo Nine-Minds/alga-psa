@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Lägg till steg",
-      "addTitle": "Lägg till ett steg",
+      "addTitle": "Nytt steg",
       "applyTemplate_one": "Lägg till {{count}} föreslaget steg",
       "applyTemplate_other": "Lägg till {{count}} föreslagna steg",
       "assign": "Tilldela",

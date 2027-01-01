@@ -210,18 +210,20 @@ export function DeclareStageDialog({
               ))}
             </ul>
           ) : null}
-          <SearchableSelect
-            id="opportunity-declare-source"
-            value=""
-            options={options}
-            onChange={addSource}
-            disabled={loading || saving}
-            dropdownMode="overlay"
-            placeholder={loading
-              ? t('opportunities.declare.sourcesLoading', 'Loading sources…')
-              : t('opportunities.declare.addSource', 'Add a source')}
-            emptyMessage={t('opportunities.declare.noSourcesAvailable', 'No other interactions or documents on this deal')}
-          />
+          <FormField label={t('opportunities.declare.addSource', 'Add a source')}>
+            <SearchableSelect
+              id="opportunity-declare-source"
+              value=""
+              options={options}
+              onChange={addSource}
+              disabled={loading || saving}
+              dropdownMode="overlay"
+              placeholder={loading
+                ? t('opportunities.declare.sourcesLoading', 'Loading sources…')
+                : t('opportunities.declare.addSource', 'Add a source')}
+              emptyMessage={t('opportunities.declare.noSourcesAvailable', 'No other interactions or documents on this deal')}
+            />
+          </FormField>
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('opportunities.declare.sourceHelp', "Optional. Cite interactions or documents from this deal. Attach a document to the deal first if it isn't listed.")}
           </p>

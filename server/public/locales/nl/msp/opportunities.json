@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Stap toevoegen",
-      "addTitle": "Stap toevoegen",
+      "addTitle": "Nieuwe stap",
       "applyTemplate_one": "Voeg de {{count}} voorgestelde stap toe",
       "applyTemplate_other": "Voeg de {{count}} voorgestelde stappen toe",
       "assign": "Toewijzen",

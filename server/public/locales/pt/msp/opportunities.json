@@ -366,7 +366,7 @@
     },
     "steps": {
       "add": "Adicionar passo",
-      "addTitle": "Adicionar um passo",
+      "addTitle": "Nova etapa",
       "applyTemplate_one": "Adicionar o {{count}} passo sugerido",
       "applyTemplate_other": "Adicionar os {{count}} passos sugeridos",
       "assign": "Atribuir",
