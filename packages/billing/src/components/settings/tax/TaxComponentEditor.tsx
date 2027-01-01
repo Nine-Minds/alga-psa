@@ -584,7 +584,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <DatePicker
                     id="tax-component-start-date-field"
                     label={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
-                    placeholder={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -606,7 +605,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <DatePicker
                     id="tax-component-end-date-field"
                     label={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}

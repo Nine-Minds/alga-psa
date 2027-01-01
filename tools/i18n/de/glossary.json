@@ -2371,6 +2371,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "hh",
+      "mm",
       "AlgaPay",
       "true",
       "{{field}}: {{from}} → {{to}}",

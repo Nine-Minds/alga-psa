@@ -255,11 +255,11 @@ export function WriteOffsReport({
             <ListToolbarRow className="items-end">
               <div>
                 <Label className="block mb-label" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
-                <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+                <DatePicker id="write-offs-from" label={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
               </div>
               <div>
                 <Label className="block mb-label" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
-                <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+                <DatePicker id="write-offs-to" label={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
               </div>
               <Button id="write-offs-run" onClick={run} disabled={loading}>
                 {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
