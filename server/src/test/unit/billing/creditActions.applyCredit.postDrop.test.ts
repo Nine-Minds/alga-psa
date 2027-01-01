@@ -54,6 +54,11 @@ vi.mock('../../../../../packages/billing/src/models/clientContractLine', () => (
   default: {},
 }));
 
+vi.mock('../../../../../packages/billing/src/lib/algapayLinkedRecords', () => ({
+  assertNotLinkedRefundNote: vi.fn(async () => undefined),
+  LinkedRefundNoteError: class extends Error {},
+}));
+
 vi.mock('../../../../../packages/billing/src/lib/authHelpers', () => ({
   getAnalyticsAsync: vi.fn(async () => null),
 }));

@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Impossible de déplacer le document",
     "createFailed": "Impossible de créer le document",
     "saveFailed": "Impossible d'enregistrer le document",
+    "contentNotSyncedYet": "Vos dernières modifications ne sont pas encore enregistrées. Réessayez une fois la connexion rétablie.",
     "loadContentFailed": "Impossible de charger le contenu du document",
     "downloadFailed": "Impossible de télécharger le document",
     "bulkDeleteFailed": "Impossible de supprimer certains documents",

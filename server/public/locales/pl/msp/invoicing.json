@@ -663,6 +663,7 @@
       "bulkFinalizeFailed": "Nie udało się sfinalizować wybranych faktur. Spróbuj ponownie.",
       "pdfFailed": "Nie udało się wygenerować pliku PDF. Spróbuj ponownie.",
       "reverseFailed": "Nie udało się wycofać wersji roboczej faktury. Spróbuj ponownie.",
+      "reverseInvoiceFailed": "Nie udało się wycofać wersji roboczej faktury {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "Pominięto {{count}} fakturę, ponieważ oczekuje na import podatku zewnętrznego. Zaimportuj podatek ze swojego systemu księgowego lub przełącz ją na podatek wewnętrzny, a następnie sfinalizuj ją pojedynczo.",
       "bulkFinalizePendingTax_other": "Pominięto {{count}} faktur(y), ponieważ oczekują na import podatku zewnętrznego. Zaimportuj podatek ze swojego systemu księgowego lub przełącz je na podatek wewnętrzny, a następnie sfinalizuj je pojedynczo.",
       "bulkFinalizeSkipped_one": "Nie udało się sfinalizować {{count}} faktury i została pominięta.",
@@ -1193,6 +1194,20 @@
         "return": "Opłata za zwrot",
         "dispute": "Opłata za spór",
         "payout": "Opłata za wypłatę"
+      },
+      "repaymentWait": {
+        "queued": "Zwrot {{amount}} oczekuje. Alga dodała go do kolejki i wkrótce go wyśle.",
+        "closing_request": "Zwrot {{amount}} oczekuje. Alga zamyka stare żądanie płatności i wyśle zwrot, gdy AlgaPay potwierdzi jego zamknięcie.",
+        "active_payment": "Zwrot {{amount}} oczekuje. Płatność na stare żądanie nadal trwa. Alga zamknie żądanie i wyśle zwrot po zakończeniu tej płatności.",
+        "request_mismatch": "Zwrot {{amount}} oczekuje. Żądanie płatności w AlgaPay nie pasuje do tej faktury, dlatego zwrot nie został wysłany. Sprawdź żądanie w AlgaPay.",
+        "close_not_permitted": "Zwrot {{amount}} oczekuje. Alga nie ma uprawnień do zamknięcia starego żądania płatności. Autoryzuj ponownie połączenie AlgaPay z uprawnieniami do żądań płatności.",
+        "connection_unavailable": "Zwrot {{amount}} oczekuje. AlgaPay jest niedostępne przez to połączenie. Jeśli problem się utrzymuje, sprawdź połączenie AlgaPay.",
+        "refund_failed": "Zwrot {{amount}} nie powiódł się. Ponów zwrot lub odblokuj pobieranie niezmienionego salda.",
+        "needs_review": "Zwrot {{amount}} jest wstrzymany i nie zostanie wznowiony samoczynnie. Sprawdź płatność przed podjęciem dalszych działań.",
+        "actionRequired": "Wymagane jest działanie pracownika.",
+        "noAction": "Nie trzeba nic robić.",
+        "since": "Oczekuje od {{date}}.",
+        "nextCheck": "Następne sprawdzenie: {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3289,6 +3304,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Sformatowany opis zgłoszenia",
         "description": "Ustrukturyzowany opis zgłoszenia dla elementów tekstu sformatowanego na całostronicowych kartach pracy klienta."
+      },
+      "label_ownershipNote": {
+        "label": "Informacja o własności",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
@@ -3947,6 +3966,9 @@
       "unfinalizeFailed": "Nie udało się cofnąć finalizacji faktury z powodu nieoczekiwanego błędu danych. Odśwież stronę i spróbuj ponownie.",
       "paidOrCancelled": "Nie można modyfikować opłaconej lub anulowanej faktury",
       "syncedVoidInstead": "Ta faktura jest zsynchronizowana z systemem księgowym — anuluj ją zamiast usuwać.",
+      "syncedCannotReopen": "Ta faktura jest zsynchronizowana z systemem księgowym i nie można jej ponownie otworzyć. Anuluj ją i wystaw ponownie lub wystaw notę kredytową na kwotę różnicy.",
+      "syncedAdjustmentsLocked": "Ta faktura jest zsynchronizowana z systemem księgowym, a korekty są zablokowane. Anuluj ją i wystaw ponownie lub wystaw notę kredytową na kwotę różnicy.",
+      "syncedTaxSourceLocked": "Ta faktura jest zsynchronizowana z systemem księgowym i nie można zmienić jej źródła podatku. Anuluj ją i wystaw ponownie.",
       "invalidValue": "Jedna z wybranych wartości faktury jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrana faktura, klient, umowa lub zapis rozliczeniowy już nie istnieje. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Istnieje już sprzeczna faktura. Odśwież stronę i spróbuj ponownie.",
@@ -3954,7 +3976,8 @@
       "missingFieldNamed": "Brakuje wymaganego pola faktury: {{field}}.",
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta.",
       "deleteNotDraft": "Można usuwać tylko faktury robocze; zamiast tego unieważnij fakturę.",
-      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami."
+      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami.",
+      "linkedAdjustmentSource": "Dla tej faktury zarejestrowano zwrot AlgaPay. Nie można cofnąć jej zatwierdzenia ani jej usunąć."
     },
     "billingCycle": {
       "notFoundRefresh": "Nie znaleziono cyklu rozliczeniowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
@@ -4002,7 +4025,9 @@
       "paymentsRecordedMixed": "Wycofaj płatności na tej fakturze ({{sources}}) przed jej anulowaniem.",
       "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem.",
       "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
-      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem."
+      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem.",
+      "linkedRefundNote": "Ta faktura korygująca dokumentuje korektę zwrotu AlgaPay. Nie można jej anulować, usunąć, cofnąć jej zatwierdzenia ani zmienić.",
+      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",

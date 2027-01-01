@@ -510,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Add exception",
+        "rangeTitle": "Add exceptions",
+        "dateRange": {
+          "label": "Date range"
+        },
         "date": {
           "label": "Select date"
         },
@@ -518,7 +522,8 @@
           "placeholder": "Select user"
         },
         "isAvailable": {
-          "label": "Available on this day"
+          "label": "Available on this day",
+          "rangeLabel": "Available on these dates"
         },
         "reason": {
           "label": "Reason",
@@ -526,10 +531,13 @@
         }
       },
       "common": {
-        "companyWide": "Company-wide"
+        "companyWide": "Company-wide",
+        "unknownUser": "Unknown user"
       },
       "actions": {
-        "add": "Add exception"
+        "add": "Add exception",
+        "addingRange": "Adding exceptions…",
+        "addRange": "Add exceptions"
       },
       "list": {
         "title": "Existing exceptions",
@@ -543,6 +551,10 @@
         "selectDateError": "Please select a date",
         "addSuccess": "Exception added",
         "addError": "Failed to add exception",
+        "addRangeError": "Failed to add exceptions",
+        "invalidRange": "Select a date range of 1 to {{maxDays}} days.",
+        "rangeResult": "Dates added: {{added}}. Dates skipped: {{skipped}}.",
+        "refreshError": "Could not refresh existing exceptions",
         "deleteSuccess": "Exception deleted",
         "deleteError": "Failed to delete exception"
       }

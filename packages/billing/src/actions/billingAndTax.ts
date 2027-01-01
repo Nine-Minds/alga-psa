@@ -3,7 +3,7 @@
 import { Knex } from 'knex';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { Temporal } from '@js-temporal/polyfill';
-import { createTenantKnex, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, localDateForInstant, resolveEffectiveTimeZone, resolveTenantToday } from '@alga-psa/db';
 import { ISO8601String, type IInactiveLineWorkNotice, type ILateHourlyTimeNotice } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
@@ -356,10 +356,8 @@ async function fetchAvailableBillingPeriodsUnpaginated(
     trx: BillingQueryExecutor,
     tenant: string,
     options: FetchRecurringDueWorkOptions,
+    tenantToday: Temporal.PlainDate,
 ): Promise<BillingPeriodWithMeta[]> {
-    const currentDate = toISODate(Temporal.Now.plainDateISO());
-    const currentPlainDate = toPlainDate(currentDate);
-
     const periods = await buildAvailableBillingPeriodsBaseQuery(trx, tenant, options)
         .select(
             'cbc.client_id',
@@ -401,7 +399,7 @@ async function fetchAvailableBillingPeriodsUnpaginated(
             return {
                 ...normalizedPeriod,
                 can_generate: true,
-                is_early: Temporal.PlainDate.compare(periodEndDate, currentPlainDate) > 0
+                is_early: Temporal.PlainDate.compare(periodEndDate, tenantToday) > 0
             };
         } catch (error) {
             return {
@@ -2008,7 +2006,7 @@ export const getAvailableBillingPeriods = withAuth(async (
     console.log(`Starting getAvailableBillingPeriods: page=${page}, pageSize=${pageSize}, search="${searchTerm}", dateRange=${JSON.stringify(dateRange)}`);
 
     const { knex } = await createTenantKnex();
-    const currentDate = toISODate(Temporal.Now.plainDateISO());
+    const tenantToday = await resolveTenantToday(knex, tenant);
 
     try {
         const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -2078,7 +2076,6 @@ export const getAvailableBillingPeriods = withAuth(async (
                 .offset(offset) as unknown as Array<Omit<BillingPeriodWithMeta, 'can_generate' | 'is_early'>>;
 
             // Process periods with flags
-            const currentPlainDate = toPlainDate(currentDate);
             const periodsWithFlags: BillingPeriodWithMeta[] = periods.map((period) => {
                 if (!period.period_start_date || !period.period_end_date) {
                     return {
@@ -2093,7 +2090,7 @@ export const getAvailableBillingPeriods = withAuth(async (
 
                 try {
                     const periodEndDate = toPlainDate(period.period_end_date);
-                    is_early = Temporal.PlainDate.compare(periodEndDate, currentPlainDate) > 0;
+                    is_early = Temporal.PlainDate.compare(periodEndDate, tenantToday) > 0;
                 } catch (error) {
                     return {
                         ...period,
@@ -2241,17 +2238,16 @@ export const getAvailableRecurringDueWork = withAuth(async (
         pageSize = 10,
     } = options;
     const { knex } = await createTenantKnex();
-    const asOf = options.dateRange?.to ?? toISODate(Temporal.Now.plainDateISO());
     // Month-end early-close eligibility is defined on the account's effective
     // billing calendar — the same timezone-resolution function the generation
     // action re-validates with — never on the user's search window end and never
     // on the server host's clock. Resolve it once per listing so the flag and the
     // server-side gate cannot disagree about which day is the final calendar day.
+    // The same tenant date is the default as-of day when no window end is given.
     const effectiveTimeZone = await resolveEffectiveTimeZone(knex, tenant);
-    const monthEndCloseEligibilityDate = Temporal.Now.instant()
-      .toZonedDateTimeISO(effectiveTimeZone)
-      .toPlainDate()
-      .toString();
+    const tenantToday = localDateForInstant(Temporal.Now.instant(), effectiveTimeZone);
+    const asOf = options.dateRange?.to ?? toISODate(tenantToday);
+    const monthEndCloseEligibilityDate = toISODate(tenantToday);
 
     try {
         // candidateBillingPeriods and persistedDbRows both derive straight from
@@ -2260,7 +2256,7 @@ export const getAvailableRecurringDueWork = withAuth(async (
         // run concurrently once it resolves. knex is a pooled connection (no shared
         // transaction here), so these parallel queries are safe.
         const [candidateBillingPeriods, persistedDbRows] = await Promise.all([
-            fetchAvailableBillingPeriodsUnpaginated(knex, tenant, options),
+            fetchAvailableBillingPeriodsUnpaginated(knex, tenant, options, tenantToday),
             fetchPersistedRecurringDueWorkDbRows(knex, tenant, options),
         ]);
         const [clientMetadataById, rawMaterializationGaps] = await Promise.all([
