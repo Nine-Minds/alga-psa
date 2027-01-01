@@ -57,6 +57,12 @@ import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSou
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
 import {
+  assertNotLinkedRefundNote,
+  findLinkedInvoiceRecords,
+  findLinkedRefundNoteRefusal,
+  LINKED_REFUND_MESSAGE,
+} from '@alga-psa/billing/lib/algapayLinkedRecords';
+import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
   isAlgaPayDelegationGuardBlocked,
@@ -999,6 +1005,13 @@ export class InvoiceService extends BaseService<IInvoice> {
         }
       }
 
+      if (billingProfileChanged) {
+        const linkedRefusal = await findLinkedRefundNoteRefusal(trx, context.tenant, id);
+        if (linkedRefusal) {
+          throw new ConflictError(linkedRefusal.message);
+        }
+      }
+
       // Item replacement rewrites invoice_charges, so it is only valid for drafts
       // that are not tied to recurring service periods. Check before any write.
       if (data.items) {
@@ -1792,6 +1805,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (invoice.status === 'cancelled') {
         throw new ConflictError('Cannot record payment for cancelled invoice');
       }
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
 
       // Insert payment record
       const paymentData = {
@@ -2004,6 +2018,9 @@ export class InvoiceService extends BaseService<IInvoice> {
       throw new NotFoundError('Invoice not found');
     }
 
+    // Ahead of the amount checks: a note's negative total would fail those first.
+    await assertNotLinkedRefundNote(knex, context.tenant, data.invoice_id);
+
     // Validate credit amount
     if (data.credit_amount <= 0) {
       throw new BadRequestError('Credit amount must be positive');
@@ -2173,6 +2190,13 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (!invoice) {
         throw new NotFoundError('Invoice not found');
+      }
+
+      // Ahead of the amount checks, which would word a linked refusal as an amount error.
+      // The delegation guard below only flags a settled invoice; it does not refuse it.
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
+      if ((await findLinkedInvoiceRecords(trx, context.tenant, data.invoice_id)).source) {
+        throw new ConflictError(LINKED_REFUND_MESSAGE);
       }
 
       // Validate refund amount

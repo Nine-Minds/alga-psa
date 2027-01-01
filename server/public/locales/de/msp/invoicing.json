@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formatierte Ticketbeschreibung",
         "description": "Strukturierte Ticketbeschreibung für formatierte Textelemente auf ganzseitigen Kunden-Arbeitsblättern."
+      },
+      "label_ownershipNote": {
+        "label": "Eigentumshinweis",
+        "description": "Datenpfad: {{path}}"
       }
     },
     "canvas": {
@@ -3833,7 +3837,8 @@
       "missingFieldNamed": "Erforderliches Rechnungsfeld fehlt: {{field}}.",
       "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
       "deleteNotDraft": "Nur Rechnungsentwürfe können gelöscht werden; stornieren Sie die Rechnung stattdessen.",
-      "deleteHasPayments": "Rechnungen mit erfassten Zahlungen können nicht gelöscht werden."
+      "deleteHasPayments": "Rechnungen mit erfassten Zahlungen können nicht gelöscht werden.",
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattung oder -Rückgabe erfasst. Die Finalisierung kann nicht aufgehoben und die Rechnung nicht gelöscht werden."
     },
     "billingCycle": {
       "notFoundRefresh": "Abrechnungszeitraum nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -3881,7 +3886,9 @@
       "paymentsRecordedMixed": "Machen Sie die Zahlungen zu dieser Rechnung ({{sources}}) rückgängig, bevor Sie sie stornieren.",
       "creditNoteCreditApplied": "Für diese Gutschrift wurde bereits Guthaben verwendet. Heben Sie die Guthabenverwendung auf, bevor Sie stornieren.",
       "activeAttemptReservation": "Für diese Rechnung läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung stornieren.",
-      "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren."
+      "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren.",
+      "linkedRefundNote": "Diese Gutschrift dokumentiert eine AlgaPay-Erstattungskorrektur. Sie kann weder storniert noch gelöscht, zurückgesetzt oder geändert werden.",
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen."
     },
     "reversePayment": {
       "permissionDenied": "Zugriff verweigert: Zum Stornieren von Rechnungszahlungen ist die Berechtigung für Rechnungszahlungen erforderlich.",

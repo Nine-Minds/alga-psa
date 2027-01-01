@@ -36,6 +36,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
     buildCreditNoteCreatedPayload,
 } from '@alga-psa/workflow-streams';
+import { LinkedRefundNoteError } from '../lib/algapayLinkedRecords';
 import { canApplyRefundCredit, hasAppliedRefundCredit } from '../lib/refundCreditApplication';
 import {
     isAlgaPayDelegationBlockedError,
@@ -53,6 +54,9 @@ export type CreditActionError = ActionMessageError | ActionPermissionError;
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
     if (isAlgaPayDelegationBlockedError(error)) {
         return actionError(error.message);
+    }
+    if (error instanceof LinkedRefundNoteError) {
+        return actionError(error.message, error.messageKey);
     }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {

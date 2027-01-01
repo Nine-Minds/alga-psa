@@ -17,6 +17,13 @@
  */
 
 import type { Knex } from 'knex';
+import {
+  assertNotLinkedRefundNote,
+  isLinkedAdjustmentTransaction,
+  LINKED_RESTORATION_MESSAGE,
+  LINKED_TRANSACTION_MESSAGE,
+  restoresLinkedCreditApplication,
+} from '@alga-psa/billing/lib/algapayLinkedRecords';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
@@ -54,6 +61,9 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../middleware/apiMiddleware';
+
+/** Transaction types that record a payment or a credit application against their invoice. */
+const INVOICE_SETTLEMENT_TYPES = new Set(['payment', 'partial_payment', 'credit_application']);
 
 function throwTaxCalculationApiError(error: unknown): never {
   if (!(error instanceof Error)) {
@@ -412,6 +422,8 @@ export class FinancialService extends BaseService<ITransaction> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await this.assertCreatableTransaction(trx, context.tenant, data);
+
       // Calculate balance after transaction
       const lastTransaction = await tenantDb(trx, context.tenant).table('transactions')
         .where('client_id', data.client_id)
@@ -451,6 +463,116 @@ export class FinancialService extends BaseService<ITransaction> {
         links: this.generateHATEOASLinks('transactions', transaction.transaction_id, context)
       };
     });
+  }
+
+  /**
+   * Generic create. Replaces BaseService.create so it refuses the same rows as
+   * createTransaction.
+   */
+  async create(data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
+    return this.mutationTransaction(context, async (trx) => {
+      await this.assertCreatableTransaction(trx, context.tenant, data);
+      const [result] = await this.buildTenantScopedQuery(trx, context)
+        .insert(await this.addCreateAuditFields(trx, data, context))
+        .returning('*');
+      return result as ITransaction;
+    });
+  }
+
+  /**
+   * Generic edit. Replaces BaseService.update so the checks and the write share
+   * one transaction. It also refuses to turn a row into what the create paths
+   * refuse to write.
+   */
+  async update(id: string, data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
+    return this.mutationTransaction(context, async (trx) => {
+      const existing = await this.lockUnlinkedTransaction(trx, context.tenant, id, data.invoice_id);
+      if (existing) {
+        // Knex leaves a column alone when its patch value is undefined.
+        const next = {
+          ...existing,
+          ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
+        };
+        if ((data.type || data.invoice_id) && next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
+          await assertNotLinkedRefundNote(trx, context.tenant, next.invoice_id);
+        }
+        await this.assertNotForgedRestoration(trx, context.tenant, next);
+      }
+
+      const [result] = await this.buildTenantScopedQuery(trx, context)
+        .where(this.primaryKey, id)
+        .update(await this.addUpdateAuditFields(trx, data, context))
+        .returning('*');
+      if (!result) {
+        throw new Error('Resource not found or permission denied');
+      }
+      return result as ITransaction;
+    });
+  }
+
+  /** Generic delete, reachable through the financial controller's `delete()` routes. */
+  async delete(id: string, context: ServiceContext): Promise<void> {
+    await this.mutationTransaction(context, async (trx) => {
+      await this.lockUnlinkedTransaction(trx, context.tenant, id);
+      await this.buildTenantScopedQuery(trx, context).where(this.primaryKey, id).delete();
+    });
+  }
+
+  /** What no create path may write. */
+  private async assertCreatableTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    row: Partial<ITransaction>
+  ): Promise<void> {
+    if (row.invoice_id && row.type && INVOICE_SETTLEMENT_TYPES.has(row.type)) {
+      await assertNotLinkedRefundNote(trx, tenant, row.invoice_id);
+    }
+    await this.assertNotForgedRestoration(trx, tenant, row);
+  }
+
+  /** A forged restoration would make a void skip the real one. */
+  private async assertNotForgedRestoration(
+    trx: Knex.Transaction,
+    tenant: string,
+    row: Partial<ITransaction>
+  ): Promise<void> {
+    if (await restoresLinkedCreditApplication(trx, tenant, row)) {
+      throw new ConflictError(LINKED_RESTORATION_MESSAGE);
+    }
+  }
+
+  /**
+   * Locks a transaction for a generic edit or delete and refuses the ledger rows
+   * of an AlgaPay refund correction. Invoice locks come first, in invoice_id
+   * order, and the linked check runs under them.
+   */
+  private async lockUnlinkedTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    transactionId: string,
+    targetInvoiceId?: string
+  ) {
+    const db = tenantDb(trx, tenant);
+    const row = () => db.table('transactions').where('transaction_id', transactionId);
+    const seen = await row().first('invoice_id');
+    const invoiceIds = [seen?.invoice_id, targetInvoiceId].filter(Boolean) as string[];
+    if (invoiceIds.length > 0) {
+      await db.table('invoices')
+        .whereIn('invoice_id', invoiceIds)
+        .orderBy('invoice_id')
+        .forUpdate()
+        .select('invoice_id');
+    }
+
+    const existing = await row().forUpdate().first();
+    if (!existing) return undefined;
+    if (existing.invoice_id && !invoiceIds.includes(existing.invoice_id)) {
+      throw new ConflictError('The transaction changed while it was being updated. Please try again.');
+    }
+    if (await isLinkedAdjustmentTransaction(trx, tenant, existing)) {
+      throw new ConflictError(LINKED_TRANSACTION_MESSAGE);
+    }
+    return existing;
   }
 
   /**
@@ -1835,6 +1957,16 @@ export class FinancialService extends BaseService<ITransaction> {
     return withTransaction(knex, async (trx) => {
       const results: Array<{ id: string; success: boolean; error?: string; result?: any }> = [];
 
+      // Lock order is invoice first. Sorted, so overlapping batches cannot deadlock.
+      await tenantDb(trx, context.tenant).table('invoices')
+        .whereIn('invoice_id', tenantDb(trx, context.tenant).table('transactions')
+          .whereIn('transaction_id', operation.transaction_ids)
+          .whereNotNull('invoice_id')
+          .select('invoice_id'))
+        .orderBy('invoice_id')
+        .forUpdate()
+        .select('invoice_id');
+
       for (const transactionId of operation.transaction_ids) {
         try {
           const existing = await tenantDb(trx, context.tenant).table('transactions')
@@ -1842,6 +1974,9 @@ export class FinancialService extends BaseService<ITransaction> {
             .first();
           if (!existing) {
             throw new NotFoundError('Transaction not found');
+          }
+          if (await isLinkedAdjustmentTransaction(trx, context.tenant, existing)) {
+            throw new ConflictError(LINKED_TRANSACTION_MESSAGE);
           }
 
           let result: any;

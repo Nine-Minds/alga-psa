@@ -14,6 +14,7 @@ import { writeInvoiceAudit } from '@alga-psa/db';
 import { resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
 import { applyCreditToInvoiceInternal } from '../services/creditApplicationService';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { findLinkedRefundNoteRefusal, findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
@@ -1360,6 +1361,12 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice is already finalized');
     }
 
+    // A refund note that reached draft must not post credit again.
+    const linkedRefusal = await findLinkedRefundNoteRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
+    }
+
     // Finalization-time marketplace version recheck (bound items only).
     // Inert on CE builds (zero queries) and unbound invoices.
     const marketplaceGuard = await verifyInvoiceMarketplaceFinalizationBridge(
@@ -1853,6 +1860,13 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    // Before the delegation guard, which can queue a withdrawal and commit.
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      expectedError = actionError(linkedRefusal.message, linkedRefusal.messageKey);
       return;
     }
 
@@ -2933,6 +2947,10 @@ export async function deleteInvoiceWithKnex(
     if (!invoice) {
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
+    }
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
     }
     const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,

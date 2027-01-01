@@ -15,6 +15,7 @@ import {
   ExternalInvoiceFetchResult,
   ExternalInvoiceData,
   ExternalInvoiceChargeTax,
+  AdjustmentAccountingProvider,
   NormalizedExternalDocumentPayload,
   NormalizedExternalPaymentPayload,
   PendingTaxImportRecord
@@ -28,9 +29,16 @@ import {
   XeroTaxComponentPayload
 } from '@alga-psa/integrations/lib/xero/xeroClientService';
 import {
-  readXeroServiceTargetKind,
-  XeroServiceTargetKind
-} from '@alga-psa/integrations/lib/xero/xeroServiceMappingTarget';
+  mergeTrackingOptions,
+  normalizeTrackingOptions,
+  resolveXeroServiceTarget,
+  safeString
+} from './xeroLineMapping';
+import {
+  parseXeroAdjustmentReference,
+  xeroAllocationExternalId,
+  xeroAllocationSyncToken
+} from './xeroAdjustmentIdentity';
 import { createHash } from 'node:crypto';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
@@ -164,6 +172,12 @@ interface XeroDocumentPayload {
    * InvoiceNumber and settled (Xero's number written back) on every delivery.
    */
   numberSource?: 'alga' | 'pending_external' | 'external';
+  /**
+   * Set on a draft stored as `pending_external` that the setting would now
+   * number in Alga. An earlier create may have reached Xero, so `deliver`
+   * returns it to `alga` only after the Reference lookup finds no live match.
+   */
+  useAlgaNumberIfNotInXero?: boolean;
   /** The Alga number the invoice carried when exported (provisional while pending). */
   provisionalInvoiceNumber?: string | null;
   /** invoices.updated_at at transform time; feeds the idempotency key. */
@@ -185,6 +199,20 @@ export class XeroAdapter implements AccountingExportAdapter {
 
   readonly type = XeroAdapter.TYPE;
   private readonly companyAdapter = new XeroCompanyAdapter();
+
+  /**
+   * AlgaPay refund and credit effects. Enterprise only: the Community stub
+   * supplies no provider. The generic outbound capability flags stay off.
+   */
+  async adjustmentAccounting(
+    tenantId: string,
+    targetRealm: string
+  ): Promise<AdjustmentAccountingProvider | undefined> {
+    const { createXeroAdjustmentProvider } = await import(
+      '@enterprise/lib/billing/accountingSync/xeroAdjustmentProvider'
+    );
+    return createXeroAdjustmentProvider(tenantId, targetRealm);
+  }
 
   capabilities(): AccountingExportAdapterCapabilities {
     return {
@@ -453,8 +481,9 @@ export class XeroAdapter implements AccountingExportAdapter {
       // number source now, with finalize's own resolver, so the first create
       // already omits InvoiceNumber when Xero is to number it. Only a first
       // export: an invoice already in Xero was numbered by whoever created it.
+      let useAlgaNumberIfNotInXero = false;
       if (!existingMapping) {
-        invoice = await this.resolveDraftNumberSource(knex, tenantId, invoice);
+        ({ invoice, useAlgaNumberIfNotInXero } = await this.resolveDraftNumberSource(knex, tenantId, invoice));
       }
       const storedChargeLineMappings = Array.isArray(
         (existingMapping?.metadata as any)?.chargeLineMappings
@@ -705,45 +734,11 @@ export class XeroAdapter implements AccountingExportAdapter {
 
         const servicePeriod = resolveXeroLineServicePeriod(line);
 
-        // The mapping's target kind is explicit metadata, never inferred from
-        // the shape of the stored code: an Item Code and an Account Code can
-        // hold identical strings, and guessing would silently change the
-        // accounting classification. Legacy mappings without a kind are item
-        // mappings — that is the only semantics they ever had.
-        const targetKind: XeroServiceTargetKind | null = readXeroServiceTargetKind(
-          serviceMapping.metadata ?? null
+        const { targetKind, itemCode, accountCode } = resolveXeroServiceTarget(
+          charge.service_id,
+          serviceMapping,
+          lineResolution
         );
-        if (targetKind === null) {
-          throw new AppError(
-            'XERO_SERVICE_MAPPING_KIND_INVALID',
-            `Service ${charge.service_id} has a Xero mapping with an unrecognised target kind; ` +
-              're-save the mapping as a Xero item or a Xero revenue account.'
-          );
-        }
-
-        let itemCode: string | undefined;
-        let accountCode: string | undefined;
-        if (targetKind === 'account') {
-          // Account-code-only line: AccountCode is sent and ItemCode is
-          // omitted ENTIRELY — an empty ItemCode or a display name would be
-          // rejected by Xero (support case alga0002321).
-          accountCode =
-            safeString(lineResolution.accountCode) ??
-            safeString(serviceMapping.external_entity_id);
-          if (!accountCode) {
-            throw new AppError(
-              'XERO_ACCOUNT_CODE_MISSING',
-              `Service ${charge.service_id} is mapped to a Xero revenue account but no account code is stored.`
-            );
-          }
-        } else {
-          itemCode =
-            safeString(lineResolution.itemCode) ??
-            safeString(serviceMetadata.itemCode) ??
-            safeString(serviceMapping.external_entity_id);
-          accountCode =
-            safeString(lineResolution.accountCode) ?? safeString(serviceMetadata.accountCode);
-        }
 
         const payload: XeroInvoiceLinePayload = {
           lineId: line.line_id,
@@ -857,6 +852,7 @@ export class XeroAdapter implements AccountingExportAdapter {
         numberSource: invoice.invoice_number_source === 'pending_external'
           ? 'pending_external'
           : invoice.invoice_number_source === 'external' ? 'external' : 'alga',
+        ...(useAlgaNumberIfNotInXero ? { useAlgaNumberIfNotInXero } : {}),
         provisionalInvoiceNumber: invoice.invoice_number ?? null,
         invoiceUpdatedAt: invoice.updated_at ? new Date(invoice.updated_at).toISOString() : null,
         mapping: {
@@ -1167,7 +1163,8 @@ export class XeroAdapter implements AccountingExportAdapter {
    * - exactly one live match with the same contact, not already mapped to another
    *   Alga invoice in this Xero organisation: adopt it (the create becomes an
    *   update by InvoiceID, carrying the existing line ids);
-   * - none: create as normal;
+   * - none: create as normal. A draft flagged `useAlgaNumberIfNotInXero` first
+   *   goes back to `alga` numbering, so the create carries the Alga number;
    * - several, one under another contact, or one already mapped to a different
    *   Alga invoice: fail that document and never create or update anything.
    *   Returns the ids of documents that must not be posted.
@@ -1225,6 +1222,18 @@ export class XeroAdapter implements AccountingExportAdapter {
       );
 
       if (matches.length === 0) {
+        if (payload.useAlgaNumberIfNotInXero && !(await this.returnDraftToAlgaNumber(trx, tenantId, payload))) {
+          skipped.add(document.documentId);
+          failedDocuments.push({
+            documentId: document.documentId,
+            lineIds: document.lineIds,
+            code: 'XERO_INVOICE_ALREADY_NUMBERED',
+            message:
+              'Another export gave this invoice its Xero number while this one was running. ' +
+              'Nothing was sent to Xero. Check the invoice in Xero, then export it again.',
+            metadata: { remoteDocumentCreated: true }
+          });
+        }
         continue;
       }
 
@@ -1273,6 +1282,44 @@ export class XeroAdapter implements AccountingExportAdapter {
     }
 
     return skipped;
+  }
+
+  /**
+   * Xero has no live invoice for this flagged draft, so number it in Alga after
+   * all. Written on the delivery transaction: if the create's reply is lost, the
+   * rollback leaves the draft pending and the retry looks it up again.
+   *
+   * Returns false when the invoice has since taken Xero's number. The payload
+   * carries no InvoiceID for it, so posting it could create a second invoice.
+   */
+  private async returnDraftToAlgaNumber(
+    trx: Knex.Transaction,
+    tenantId: string,
+    payload: XeroDocumentPayload
+  ): Promise<boolean> {
+    const invoiceId = payload.invoice.invoiceId;
+    const updated = await tenantDb(trx, tenantId).table('invoices')
+      .where({ invoice_id: invoiceId, invoice_number_source: 'pending_external' })
+      .whereNull('finalized_at')
+      .update({ invoice_number_source: 'alga', updated_at: trx.fn.now() });
+
+    if (!updated) {
+      const current = await tenantDb(trx, tenantId).table<DbInvoice>('invoices')
+        .where({ invoice_id: invoiceId })
+        .select('invoice_number_source')
+        .first();
+      if (current?.invoice_number_source === 'external') {
+        return false;
+      }
+      // Finalized while still pending: Xero numbers it, as the payload says.
+      if (current?.invoice_number_source === 'pending_external') {
+        return true;
+      }
+    }
+
+    payload.numberSource = 'alga';
+    payload.invoice.invoiceNumber = payload.provisionalInvoiceNumber ?? null;
+    return true;
   }
 
   /** The other Alga invoice (if any) whose live mapping already points at this Xero InvoiceID in this organisation. */
@@ -1448,23 +1495,27 @@ export class XeroAdapter implements AccountingExportAdapter {
   }
 
   /**
-   * For a not-yet-finalized invoice with delegated tax that is `alga`-numbered
-   * and not yet in Xero: ask finalize's resolver what the number source will be
-   * and, when it is `pending_external`, record it on the draft so this export
-   * (and finalize afterwards, which keeps a resolved source) agree. A finalized
-   * invoice already has its source from finalize.
+   * For a not-yet-finalized invoice with delegated tax that is not yet mapped
+   * to Xero: ask finalize's resolver what the number source will be and, when it
+   * is `pending_external`, record it on the draft so this export (and finalize
+   * afterwards, which keeps a resolved source) agree. A finalized invoice
+   * already has its source from finalize.
+   *
+   * A stored `pending_external` mark that now resolves to `alga` is not written
+   * here: a missing mapping does not prove Xero never received the invoice (the
+   * create's reply may have been lost). It is flagged for `deliver` to decide
+   * after the Reference lookup.
    */
   private async resolveDraftNumberSource(
     knex: Knex,
     tenantId: string,
     invoice: DbInvoice
-  ): Promise<DbInvoice> {
+  ): Promise<{ invoice: DbInvoice; useAlgaNumberIfNotInXero: boolean }> {
+    const unchanged = { invoice, useAlgaNumberIfNotInXero: false };
     const source = invoice.invoice_number_source ?? 'alga';
     if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source === 'external') {
-      return invoice;
+      return unchanged;
     }
-    // Called only for an invoice with no Xero mapping, so a stored pending mark
-    // is a leftover of an earlier attempt that never reached Xero: decide again.
     const resolved = await resolveInitialInvoiceNumberSource(
       knex,
       tenantId,
@@ -1472,13 +1523,16 @@ export class XeroAdapter implements AccountingExportAdapter {
       classifyInvoiceCreditHandling({ ...invoice, total_amount: Number(invoice.total_amount ?? 0) })
     );
     if (resolved === source || (resolved === 'external')) {
-      return invoice;
+      return unchanged;
+    }
+    if (source === 'pending_external') {
+      return { invoice, useAlgaNumberIfNotInXero: true };
     }
     const updated = await tenantDb(knex, tenantId).table('invoices')
       .where({ invoice_id: invoice.invoice_id, invoice_number_source: source })
       .whereNull('finalized_at')
       .update({ invoice_number_source: resolved, updated_at: knex.fn.now() });
-    return updated ? { ...invoice, invoice_number_source: resolved } : invoice;
+    return updated ? { ...unchanged, invoice: { ...invoice, invoice_number_source: resolved } } : unchanged;
   }
 
   private async loadInvoices(
@@ -1817,13 +1871,6 @@ export class XeroAdapter implements AccountingExportAdapter {
   }
 }
 
-function safeString(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.trim().length > 0) {
-    return value;
-  }
-  return undefined;
-}
-
 function xeroSyncToken(record: Record<string, any> | undefined): string | undefined {
   return record?.UpdatedDateUTC != null ? String(record.UpdatedDateUTC) : undefined;
 }
@@ -1851,6 +1898,11 @@ function xeroDateToIso(value: unknown): string | null {
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
   }
   return null;
+}
+
+function adjustmentReferenceOf(record: Record<string, any>): { adjustmentReference?: string } {
+  const adjustmentReference = parseXeroAdjustmentReference(record?.Reference);
+  return adjustmentReference ? { adjustmentReference } : {};
 }
 
 function xeroStatusIsDeleted(status: unknown): boolean {
@@ -1904,6 +1956,7 @@ function normalizeXeroCreditNote(record: Record<string, any>): AccountingExterna
   return {
     entityType: 'CreditMemo',
     externalId,
+    ...adjustmentReferenceOf(record),
     syncToken: xeroSyncToken(record),
     deleted: typeof status === 'string' && status.toUpperCase() === 'DELETED',
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
@@ -1946,6 +1999,7 @@ function normalizeXeroPayment(record: Record<string, any>): AccountingExternalCh
   return {
     entityType: 'Payment',
     externalId,
+    ...adjustmentReferenceOf(record),
     syncToken: xeroSyncToken(record),
     deleted: typeof record?.Status === 'string' && record.Status.toUpperCase() === 'DELETED',
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
@@ -1978,7 +2032,7 @@ function makeCreditAllocationChange(
   return {
     entityType: 'Payment',
     externalId,
-    syncToken: `${xeroSyncToken(record) ?? ''}:${allocation.amountCents}`,
+    syncToken: xeroAllocationSyncToken(record?.UpdatedDateUTC, allocation.amountCents),
     deleted: false,
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
     payload: record,
@@ -2009,6 +2063,11 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
   const allocations: NormalizedXeroAllocation[] = [];
   const creditNoteCurrency = typeof record?.CurrencyCode === 'string' ? String(record.CurrencyCode) : 'USD';
   for (const allocation of rawAllocations) {
+    // A removed allocation can stay listed. It is not live credit, and leaving
+    // it out is what lets its removal be detected.
+    if (allocation?.IsDeleted === true) {
+      continue;
+    }
     const invoiceId = allocation?.Invoice?.InvoiceID;
     const amountCents = toMinorUnits(Number(allocation?.Amount), 'en-US', creditNoteCurrency);
     if (!invoiceId || !Number.isFinite(amountCents) || amountCents <= 0) {
@@ -2031,7 +2090,7 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
     return allocations.map((allocation) =>
       makeCreditAllocationChange(
         record,
-        `creditnote:${creditNoteId}:alloc:${allocation.allocationId}`,
+        xeroAllocationExternalId(creditNoteId, allocation.allocationId!),
         allocation,
         {
           xero_credit_note_id: creditNoteId,
@@ -2094,43 +2153,6 @@ function extractMappingSource(metadata: Record<string, any> | null): string | un
   if (!metadata) return undefined;
   const source = metadata.source ?? metadata.sync_source ?? metadata.origin;
   return typeof source === 'string' ? source : undefined;
-}
-
-function normalizeTrackingOptions(input: unknown): XeroTrackingCategoryOption[] | undefined {
-  if (!input) return undefined;
-  if (Array.isArray(input)) {
-    return input
-      .map((entry) => {
-        if (entry && typeof entry === 'object') {
-          const name = (entry as Record<string, any>).name ?? (entry as Record<string, any>).category;
-          const option = (entry as Record<string, any>).option ?? (entry as Record<string, any>).value;
-          if (typeof name === 'string' && typeof option === 'string') {
-            return { name, option };
-          }
-        }
-        return undefined;
-      })
-      .filter((item): item is XeroTrackingCategoryOption => Boolean(item));
-  }
-  if (typeof input === 'object') {
-    return Object.entries(input as Record<string, any>)
-      .filter(([key, value]) => typeof key === 'string' && typeof value === 'string')
-      .map(([name, option]) => ({ name, option: option as string }));
-  }
-  return undefined;
-}
-
-function mergeTrackingOptions(
-  ...sources: Array<XeroTrackingCategoryOption[] | undefined>
-): XeroTrackingCategoryOption[] | undefined {
-  const merged = new Map<string, XeroTrackingCategoryOption>();
-  for (const source of sources) {
-    if (!source) continue;
-    for (const entry of source) {
-      merged.set(entry.name, entry);
-    }
-  }
-  return merged.size > 0 ? Array.from(merged.values()) : undefined;
 }
 
 function normalizeTaxComponents(input: unknown, currency: string): XeroTaxComponentPayload[] | undefined {

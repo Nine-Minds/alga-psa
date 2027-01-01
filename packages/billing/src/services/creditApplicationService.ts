@@ -10,6 +10,7 @@ import { buildCreditNoteAppliedPayload } from '@alga-psa/workflow-streams';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { restrictRefundCreditEligibility, scopeCreditsToInvoice } from '../lib/creditBalance';
 import { deriveInvoiceStatus } from '../lib/balanceDue';
+import { assertNotLinkedRefundNote } from '../lib/algapayLinkedRecords';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import Invoice from '../models/invoice';
 import { enqueueCreditApplication } from './accountingSync/syncProducers';
@@ -542,6 +543,7 @@ export async function applyCreditToInvoiceInternal(
         if (!invoice) {
             throw new Error(`Invoice ${invoiceId} not found`);
         }
+        await assertNotLinkedRefundNote(trx, tenant, invoiceId);
 
         // The locked invoice row is authoritative for credit ownership. Reject
         // mismatches before writes, including pre-profile and legacy credits.

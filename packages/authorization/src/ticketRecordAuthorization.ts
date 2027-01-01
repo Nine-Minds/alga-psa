@@ -317,7 +317,7 @@ async function assertProposedPlacementAllowed(
   }
 }
 
-export async function authorizeTicketRecordAccess(input: {
+export async function authorizeTicketRecordAccessDecision(input: {
   trx: Conn;
   tenant: string;
   user: IUserWithRoles;
@@ -333,7 +333,7 @@ export async function authorizeTicketRecordAccess(input: {
    * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
-}): Promise<TicketRecordRow> {
+}) {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
@@ -388,7 +388,13 @@ export async function authorizeTicketRecordAccess(input: {
     throw new Error('Permission denied: Cannot delete ticket');
   }
 
-  return ticket;
+  return { ticket, decision };
+}
+
+export async function authorizeTicketRecordAccess(
+  input: Parameters<typeof authorizeTicketRecordAccessDecision>[0],
+): Promise<TicketRecordRow> {
+  return (await authorizeTicketRecordAccessDecision(input)).ticket;
 }
 
 /** The columns of a ticket that name a client, or a record belonging to one. */
