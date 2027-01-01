@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCalendarDateTime } from '@alga-psa/core';
+import {
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+  MicrosoftCalendarRefreshError,
+  normalizeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 
 /**
  * Regression tests for the recurring-import defect: a Google series marked
@@ -870,6 +875,67 @@ describe('CalendarSyncService recurring import', () => {
     expect(db.entries.has('legacy-entry')).toBe(false);
     expect(mappings()).toHaveLength(0);
     expect(adapterState.deleteEventCalls).toEqual([]);
+  });
+
+  describe('Microsoft event deletion', () => {
+    const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+    const mapping = {
+      id: 'mapping-1', tenant: 'tenant-1', calendar_provider_id: 'provider-1',
+      schedule_entry_id: 'entry-1', external_event_id: 'external-1',
+    };
+
+    beforeEach(() => {
+      providerState.provider.provider_type = 'microsoft';
+      providerState.provider.error_message = warning;
+      db.tables.calendar_event_mappings = [{ ...mapping }];
+      db.entries.set('entry-1', { entry_id: 'entry-1' });
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([404, 410])('keeps the mapping when Microsoft token refresh returns HTTP %i', async status => {
+      const failure = new MicrosoftCalendarRefreshError(normalizeMicrosoftOAuthFailure('refresh', null, { status }));
+      vi.spyOn(fakeAdapter, 'connect').mockRejectedValueOnce(failure);
+      const service = await newSyncService();
+
+      await expect(service.removeProviderCopy('entry-1', 'provider-1')).rejects.toBe(failure);
+      expect(mappings()).toEqual([mapping]);
+      expect(db.entries.has('entry-1')).toBe(true);
+      expect(adapterState.deleteEventCalls).toEqual([]);
+    });
+
+    it('cleans up the mapping when Graph confirms the event is gone', async () => {
+      const graphError = Object.assign(new Error('Event not found'), { status: 404, code: 'ErrorItemNotFound' });
+      const deleteEvent = vi.spyOn(fakeAdapter, 'deleteEvent').mockRejectedValueOnce(graphError);
+      const service = await newSyncService();
+
+      await service.removeProviderCopy('entry-1', 'provider-1');
+      expect(deleteEvent).toHaveBeenCalledWith('external-1');
+      expect(mappings()).toEqual([]);
+      expect(db.entries.has('entry-1')).toBe(true);
+    });
+
+    it.each(['connect', 'deleteEvent'] as const)('keeps refresh guidance after local deletion when %s fails', async method => {
+      const failure = new MicrosoftCalendarRefreshError(
+        normalizeMicrosoftOAuthFailure('refresh', { error_codes: [7000222] }, { status: 404 }),
+        true
+      );
+      vi.spyOn(fakeAdapter, method).mockRejectedValueOnce(failure);
+      const service = await newSyncService();
+
+      expect(await service.deleteScheduleEntry('entry-1', 'provider-1')).toEqual({ success: true });
+      expect(db.entries.has('entry-1')).toBe(false);
+      expect(mappings()).toEqual([]);
+      expect(providerState.statusUpdates).toEqual([{
+        providerId: 'provider-1',
+        status: {
+          status: 'error',
+          errorMessage: expect.stringMatching(/^aadsts_7000222_expired_secret: .*Create a new secret/),
+        },
+      }]);
+      expect(providerState.statusUpdates[0].status.errorMessage).toContain(warning);
+    });
   });
 
   it('changes nothing in the external calendar while the tenant is suspended', async () => {

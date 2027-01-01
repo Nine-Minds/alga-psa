@@ -21,6 +21,7 @@ import { GoogleCalendarAdapter } from './providers/GoogleCalendarAdapter';
 import { MicrosoftCalendarAdapter } from './providers/MicrosoftCalendarAdapter';
 import { BaseCalendarAdapter } from './providers/base/BaseCalendarAdapter';
 import { mapScheduleEntryToExternalEvent, mapExternalEventToScheduleEntry } from '../../utils/calendar/eventMapping';
+import { MicrosoftCalendarRefreshError } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -34,6 +35,7 @@ import { evaluateEntryAccess, resolveCalendarAccess } from '@alga-psa/scheduling
  * with code ErrorItemNotFound.
  */
 function isProviderEventGone(error: any): boolean {
+  if (error instanceof MicrosoftCalendarRefreshError) return false;
   return error?.status === 404 || error?.status === 410
     || error?.code === 404 || error?.code === 410
     || error?.code === 'ErrorItemNotFound';
@@ -795,7 +797,8 @@ export class CalendarSyncService {
         };
       }
 
-      const result = await withTransaction(knex, async (trx) => {
+      const refreshFailure = await withTransaction(knex, async (trx) => {
+        let externalRefreshFailure: MicrosoftCalendarRefreshError | undefined;
         // Delete from external calendar (unless already deleted externally)
         if (!skipExternalDelete) {
           try {
@@ -803,6 +806,7 @@ export class CalendarSyncService {
             await adapter.connect();
             await adapter.deleteEvent(mapping.external_event_id);
           } catch (error: any) {
+            if (error instanceof MicrosoftCalendarRefreshError) externalRefreshFailure = error;
             console.warn(`Failed to delete external event ${mapping.external_event_id}:`, error.message);
             // Continue with local deletion even if external deletion fails
           }
@@ -816,12 +820,14 @@ export class CalendarSyncService {
           .where('id', mapping.id)
           .del();
 
-        return { success: true };
+        return externalRefreshFailure;
       });
-      if (result.success) {
+      if (refreshFailure) {
+        await this.markProviderError(provider.id, refreshFailure.message);
+      } else {
         await this.markProviderConnected(provider.id);
       }
-      return result;
+      return { success: true };
     } catch (error: any) {
       console.error(`Failed to delete schedule entry ${entryId}:`, error);
       return {
