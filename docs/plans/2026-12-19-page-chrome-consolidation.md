@@ -2788,18 +2788,24 @@ or dismiss guard works in a running app.
 | Asset assignment | Contact pickers apply changes on selection. Unassign stays separate. |
 | Equipment acceptance, packing, bulk printing and materials | Eligibility and scanning steps depend on the records selected. |
 | Asset schema editor, holder picker, portal configuration and tag picker | These child editors also render outside dialogs. Some still use manual labels. |
+| Command palette, verification codes, setup links and redirect URLs | Search and code entry use dedicated controls. Link and URL inputs are read-only. |
+| Opening balances and knowledge base files | File parsing, size and format refusals can happen before an upload joins the selection. The form handles empty submissions. Opening balances still requires a server preview before import. |
+| Checklist items and landed cost entries | Each row saves independently. Its required fields are checked separately so they cannot prevent saving the parent. |
+| Board editor, project cap and phase prices, kit component list, document template settings | These editors live on pages. Their checks remain outside the dialog migration. |
+| Workflow payload editor, diagnostics and imports | Editing a payload, running a diagnostic and resolving rows each have their own inline results. Connection errors and per-step details stay there. |
+| Service and integration errors | Some providers and older actions send free text. The review below records the limits of the translation check. |
 | Guard rows below | Some primary actions still depend on loading, access, available records, import selection or a server preview. Verify that field errors alone never disable Save. |
 
 | Repository ceiling | Before | Current |
 |---|---:|---:|
-| `ui-raw-label` | 703 | 436 |
-| `ui-error-text` | 432 | 355 |
-| `ui-dialog-footer` | 367 | 109 |
+| `ui-raw-label` | 703 | 435 |
+| `ui-error-text` | 432 | 348 |
+| `ui-dialog-footer` | 367 | 108 |
 | `ui-dialog-heading` | 160 | 85 |
 | `ui-required-mark` | 63 | 42 |
 | `ui-native-date` | 25 | 16 |
-| `ui-overlay-spacing` | 1003 | 862 |
-| `ui-raw-button` | 573 | 568 |
+| `ui-overlay-spacing` | 1003 | 858 |
+| `ui-raw-button` | 573 | 567 |
 | `ui-editor-look` | 6 | 6 |
 | `requiredStar` | 160 | 87 |
 
@@ -2890,14 +2896,90 @@ errors at 15d471e9bb in
 `automaticInvoices.poOverageDialog.test.tsx`. The mocks infer `never[]` from
 empty failure arrays. The runtime assertions passed.
 
+#### Dialog review on 1 January 2027
+
+The starting point was `5d51bdf4b7`. A TypeScript JSX scan covered 412 changed
+source files. For titles the scan also included other callers of Dialog and
+Drawer. A hit is a source occurrence and can be outside a dialog. The counts
+refer to the starting tree, so a retained submit guard with a new field error
+counts as fixed. A change to a helper used in several places counts once.
+
+| Search | Hits | Fixed | Retained | What remained |
+|---|---:|---:|---:|---|
+| B1. Input, TextArea, CustomSelect, SearchableSelect, DatePicker or ClientPicker under a form or overlay without a FormField ancestor | 66 | 34 | 32 | 23 import or duplicate controls, 5 read-only links, 2 verification inputs, one stock-count row and command search. The scan also led to separate checks of controls returned by helpers, including warranty and appointment fields. |
+| B2. disabled or saveDisabled using trim, negated selection or zero length | 81 | 8 | 73 | Page and onboarding controls, dependent choices, scanning, record availability, previews, destructive actions and import steps. The appointment approval and file validation actions also changed outside this pattern. |
+| B3. if followed immediately by toast.error | 345 | 20 | 325 | Action results, warnings after a save, load and access failures, checks already linked to fields, page controls and the file or workflow steps above. Existing handler guards remain. |
+| B4. Conditional error variable followed by p, div, span or Alert | 107 | 27 | 80 | Load failures, diagnostics, page errors, previews, progress and row details. The licensing page keeps its alert and the purchase confirmation now has its own summary. |
+| B5. Dialog and Drawer title expressions, including title variables and English resource lookups | 481 | 48 | 433 | 49 changed English keys include the common and client copies of the location title. Existing edit, attachment, action, record and confirmation names remain. 18 drawer shells have no title prop. The drawer heading rule is unchanged. |
+| B6. result.error and getErrorMessage calls, plus removed uses compared with origin/main | 759 | 24 | 735 | 612 helper calls and 123 other references remain. These include translated action errors, logs, load failures, page code and provider text. The two lost usage messages were also found by comparing removed calls. |
+
+The source comparison located 35 removed uses of error expressions. It
+identified the usage boundary lookup and submission paths, the calendar
+sharing paths and cases where the same reason moved into different state.
+A static match cannot establish the language of every runtime response.
+The remaining free-text responses include integration setup, appointment
+management and provider diagnostics. Their localization has not been
+verified end to end.
+
+The schedule drawer still returns before rendering the recurrence and
+delete confirmations, as on main. Interactive checks belong to the browser
+stage. This worktree had no application environment.
+
+#### Verification of the January review
+
+Each package ran `CI=true VITEST_SEED=20260610 npm test -- --maxWorkers=3`
+from its own directory. The server runs selected the unit files importing
+changed components and the dialog contracts. They used
+`vitest run --maxWorkers=3 --coverage.enabled=false` with the server
+configuration and `vitest run --config vitest.unit.config.ts --maxWorkers=3`
+in ee/server. The latter used Node's experimental web storage switch set to
+off. The runs set `SKIP_DB_TESTS=1` and did not provision a database.
+
+| Workspace | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| packages/billing | 5502 | 95 | 0 |
+| packages/tickets | 3560 | 0 | 0 |
+| packages/clients | 1320 | 0 | 0 |
+| packages/projects | 1259 | 0 | 0 |
+| packages/assets | 1323 | 0 | 0 |
+| packages/inventory | 439 | 0 | 0 |
+| packages/scheduling | 987 | 0 | 0 |
+| packages/auth | 693 | 0 | 0 |
+| packages/client-portal | 1011 | 0 | 0 |
+| packages/core | 937 | 0 | 6 |
+| packages/documents | 265 | 1 | 24 |
+| packages/integrations | 1654 | 0 | 0 |
+| packages/marketing | 34 | 0 | 0 |
+| packages/notifications | 235 | 0 | 0 |
+| packages/opportunities | 230 | 0 | 0 |
+| packages/reference-data | 47 | 0 | 0 |
+| packages/sla | 236 | 0 | 0 |
+| packages/surveys | 91 | 0 | 0 |
+| packages/ui | 1615 | 0 | 0 |
+| ee/packages/workflows | 297 | 0 | 0 |
+| server | 514 | 0 | 0 |
+| ee/server | 207 | 0 | 0 |
+
+The billing failures were in Chromium-dependent invoice pagination, label,
+worksheet, font, quote and PDF rendering tests. Chromium also failed to
+start in the two unchanged documents renderer files named below. One
+failed in setup. The other received a fallback image. An unsandboxed
+rerun was not approved. All three billing files covering the boundary
+dialog and the two namespace checks passed together after pseudo-locale
+generation, 55 tests in total.
+
+`npm run test:i18n` passed all 143 tests. The UI chrome check, label
+check, extension guard and whitespace check passed. ESLint reported
+warnings and no errors. TypeScript diagnostics used each workspace's
+configuration for changed files. This was not a full repository build.
+
 #### Earlier package and server results
 
 These results predate the focused submission checks. Each package with a test
 script ran `CI=true VITEST_SEED=20260610 npm test -- --maxWorkers=3` in its own
 directory. For the two servers, the command was
 `SKIP_DB_TESTS=1 VITEST_RECYCLE_FORKS=1 vitest run --config <config> --maxWorkers=3 --coverage.enabled=false`
-with the unit files importing changed components. The table gives the latest
-recorded result for each workspace.
+with the unit files importing changed components. The table preserves the results from that earlier run.
 
 | Workspace | Command or server config | Passed | Failed | Skipped |
 |---|---|---:|---:|---:|
