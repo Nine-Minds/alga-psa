@@ -90,6 +90,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -289,6 +290,27 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('approves a pending request with both UTC fields from its calendar instant', async () => {
+    getAppointmentRequestById.mockResolvedValue({ success: true, data: { status: 'pending' } });
+    approveAppointmentRequest.mockResolvedValue({ success: true });
+    serverEvents = [baseEntry({
+      entry_id: 'pending-entry',
+      work_item_id: 'request-1',
+      work_item_type: 'appointment_request',
+      scheduled_start: '2026-12-31T22:00:00.000Z',
+      scheduled_end: '2026-12-31T23:00:00.000Z',
+    })];
+
+    render(<CalendarHarness />);
+    openEntry('pending-entry');
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(approveAppointmentRequest).toHaveBeenCalledWith(expect.objectContaining({
+      final_date: '2026-12-31',
+      final_time: '22:00',
+    })));
   });
 
   it('standalone entry: reopening without a reload shows the persisted join link and Save preserves it', async () => {

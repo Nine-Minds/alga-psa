@@ -1063,8 +1063,14 @@ export async function executeEntraContactTransferWithDb(
         existingLink.metadata,
         snapshotFreshness,
         hasPendingEffects
-          ? { pendingReconciliationTransitionId: transitionId }
-          : { pendingReconciliationTransitionId: undefined }
+          ? {
+              pendingReconciliationTransitionId: transitionId,
+              pendingReconciliationMappingId: resolvedToMappingId,
+            }
+          : {
+              pendingReconciliationTransitionId: undefined,
+              pendingReconciliationMappingId: undefined,
+            }
       );
 
       await db

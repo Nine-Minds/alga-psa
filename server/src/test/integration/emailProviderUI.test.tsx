@@ -50,7 +50,7 @@ vi.mock('@alga-psa/integrations/actions/email-actions/inboundTicketDefaultsActio
   deleteInboundTicketDefaults: vi.fn()
 }));
 
-vi.mock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+vi.mock('@alga-psa/integrations/services/email/gmailProviderConfiguration', () => ({
   configureGmailProvider: vi.fn().mockResolvedValue({
     success: true,
     pubsubConfigured: true,

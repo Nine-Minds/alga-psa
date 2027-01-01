@@ -490,6 +490,23 @@ describe('captureCallArtifacts', () => {
     expect(call.artifact_status).toBe('pending');
   });
 
+  it('stores the recording and keeps polling for a refused transcript until the window closes', async () => {
+    seedCall();
+    const fetchArtifacts = async () => ({ artifacts: [recording], complete: false });
+
+    expect(await captureCallArtifacts(
+      { tenantId: TENANT, callRecordId: 'call-record-1' },
+      { fetchArtifacts, now: () => NOW },
+    )).toEqual({ status: 'captured', artifactStatus: 'pending', captured: 1 });
+    expect(table('telephony_call_artifacts')).toHaveLength(1);
+    expect(table('telephony_call_records')[0].artifact_fetch_attempts).toBe(1);
+
+    expect(await captureCallArtifacts(
+      { tenantId: TENANT, callRecordId: 'call-record-1' },
+      { fetchArtifacts, now: () => new Date('2026-08-24T20:00:00.000Z') },
+    )).toEqual({ status: 'captured', artifactStatus: 'ready', captured: 0 });
+  });
+
   it('T166: a provider fetcher reporting unsupported settles the call to none at once', async () => {
     seedCall({ provider: '3cx', organizer_user_id: null });
     const teamsFetch = vi.fn(async () => [transcript]);

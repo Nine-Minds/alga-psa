@@ -34,7 +34,6 @@ import { extractRelevantInboundHeaders } from '@alga-psa/shared/lib/email/automa
 import { classifyInboundAuthFailure } from '@alga-psa/shared/services/email/InboundEmailAuthFailurePolicy';
 import { classifyGraphFailure } from '@alga-psa/shared/services/diagnostics/graphFailure';
 import { EmailProviderLifecycleService } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
-import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
 import { assertImapOauthCredentialIssuerBound } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { normalizeInboundMessageIdentity } from '@alga-psa/shared/services/email/inboundEmailIdentity';
@@ -218,8 +217,6 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     throw new SourceMessageUnavailableError('microsoft_provider_not_found');
   }
 
-  const baseUrl = getEmailWebhookBaseUrl();
-  const derivedWebhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
   const ff = (row as any).mc_folder_filters;
   const folderToMonitor = Array.isArray(ff)
     ? ff[0] || 'Inbox'
@@ -240,7 +237,7 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     mailbox: row.mailbox,
     folder_to_monitor: folderToMonitor,
     active: row.is_active,
-    webhook_notification_url: (row as any).webhook_notification_url || derivedWebhookUrl,
+    webhook_notification_url: (row as any).webhook_notification_url || '',
     webhook_subscription_id: row.mc_webhook_subscription_id,
     webhook_expires_at: row.mc_webhook_expires_at,
     connection_status: (row as any).connection_status || row.status || 'connected',
@@ -384,6 +381,7 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     body: {
       text: params.parsed.text || '',
       html: params.parsed.html ? String(params.parsed.html) : undefined,
+      ...(params.parsed.headers?.get('content-type')?.value === 'text/html' ? { textDerivedFromHtml: true } : {}),
     },
     attachments: Array.isArray(params.parsed.attachments)
       ? params.parsed.attachments.map((attachment: any, index: number) => {
@@ -824,7 +822,10 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
   throw new Error('imap_auth_retry_exhausted');
 }
 
-export async function fetchEmailPayloadsForJob(job: UnifiedInboundEmailQueueJob): Promise<EmailMessageDetails[]> {
+export async function fetchEmailPayloadsForJob(
+  job: UnifiedInboundEmailQueueJob,
+  sourceReaders?: Map<EmailMessageDetails, () => Promise<string>>,
+): Promise<EmailMessageDetails[]> {
   if (job.provider === 'microsoft') {
     return [await fetchMicrosoftMessageForPointer(job)];
   }
@@ -847,7 +848,10 @@ export async function fetchEmailPayloadsForJob(job: UnifiedInboundEmailQueueJob)
     }
     const detailsList: EmailMessageDetails[] = [];
     for (const messageId of messageIds) {
-      detailsList.push(await adapter.getMessageDetails(messageId));
+      const details = await adapter.getMessageDetails(messageId);
+      detailsList.push(details);
+      sourceReaders?.set(details, async () => createHash('sha256')
+        .update(await adapter.downloadMessageSource(messageId)).digest('hex'));
     }
     return detailsList;
   }
@@ -1056,8 +1060,9 @@ export async function processUnifiedInboundEmailQueueJob(
   }
 
   let payloads: EmailMessageDetails[];
+  const sourceReaders = new Map<EmailMessageDetails, () => Promise<string>>();
   try {
-    payloads = await fetchEmailPayloadsForJob(job);
+    payloads = await fetchEmailPayloadsForJob(job, sourceReaders);
   } catch (error) {
     if (error instanceof SourceMessageUnavailableError) {
       const fallbackId =
@@ -1224,6 +1229,7 @@ export async function processUnifiedInboundEmailQueueJob(
         inboundAuthTrust,
       }, {
         collectDiagnostics: true,
+        loadSourceSha256: sourceReaders.get(emailData),
       });
       // Rule-driven skips are intentional outcomes, not partial failures.
       const status =
@@ -1232,18 +1238,20 @@ export async function processUnifiedInboundEmailQueueJob(
             ? 'skipped'
             : 'partial'
           : 'success';
+      const conversationOutcome = result.outcome === 'conversation_accepted'
+        || (result.outcome === 'quarantined' && result.reason.startsWith('conversation_reply_'));
       await updateProcessingRecord({
         job,
         externalIdentity,
         status,
-        emailData,
+        emailData: conversationOutcome ? undefined : emailData,
         ticketId: result.outcome === 'created' || result.outcome === 'replied' ? result.ticketId : null,
         errorMessage: result.outcome === 'skipped' ? `skipped:${result.reason}` : null,
-        metadata: buildProcessingMetadata({
-          job,
-          emailData,
-          diagnostics: result.diagnostics,
-        }),
+        metadata: conversationOutcome
+          ? { ...buildProcessingMetadata({ job }), outcome: {
+            kind: result.outcome, ...('reason' in result ? { reason: result.reason } : {}),
+          } }
+          : buildProcessingMetadata({ job, emailData, diagnostics: result.diagnostics }),
       });
       processedCount += 1;
       const ticketWaitMs = result.outcome === 'skipped' && result.ticketMayFollow

@@ -112,7 +112,7 @@ vi.mock('@alga-psa/db/models/user', () => ({
   default: { updateLastLogin: (...args: unknown[]) => updateLastLoginMock(...args) },
 }));
 
-const { isKnownClientPortalHandoffRedirect } = await import('./nextAuthOptions');
+const { getAuthOptions, isKnownClientPortalHandoffRedirect } = await import('./nextAuthOptions');
 const { resolveCustomAuthHost, clearCustomAuthHostCache } = await import('../nextauth/customHostAuth');
 
 const BASE = 'https://algapsa.com';
@@ -143,6 +143,16 @@ describe('handoff redirect allowlist', () => {
     'portal.acme.test.evil.com',
   ])('rejects %s', async (host) => {
     await expect(isKnownClientPortalHandoffRedirect(handoff(host), BASE)).resolves.toBe(false);
+  });
+});
+
+describe('non-web destinations', () => {
+  it('are refused even on a registered host', async () => {
+    const url = 'custom://portal.acme.test/auth/client-portal/handoff?ott=x';
+    await expect(isKnownClientPortalHandoffRedirect(url, BASE)).resolves.toBe(false);
+
+    const { callbacks } = (await getAuthOptions()) as any;
+    await expect(callbacks.redirect({ url, baseUrl: BASE })).resolves.toBe(`${BASE}/`);
   });
 });
 

@@ -59,37 +59,52 @@ export const CalendarStyleProvider: React.FC = () => {
         border-color: rgb(var(--color-primary-600));
       }
       
-      /* Force purple background for active ViewSwitcher buttons */
-      .rbc-toolbar button[id$="-view-btn"][aria-pressed="true"] {
-        background-color: rgb(var(--color-primary-500)) !important;
-        color: white !important;
-        border-color: rgb(var(--color-primary-500)) !important;
+      /* The calendar library styles every button in its toolbar and outranks utility
+         classes. Undo that for ViewSwitcher and restate its look; keep it in step with
+         packages/ui/src/components/ViewSwitcher.tsx. */
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"] {
+        display: inline-flex;
+        padding: 0.25rem var(--ui-space-control-x-sm);
+        border: 0;
+        border-radius: 0;
       }
-      
-      .rbc-toolbar button[id$="-view-btn"][aria-pressed="false"] {
-        background-color: transparent !important;
-        color: rgb(var(--color-text-700)) !important;
-        border-color: rgb(var(--color-border-200)) !important;
+
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"]:active {
+        box-shadow: none;
       }
-      
-      /* Custom border radius for grouped buttons */
-      .rbc-toolbar button[id="month-view-btn"] {
-        border-top-left-radius: 0.375rem !important;
-        border-bottom-left-radius: 0.375rem !important;
-        border-top-right-radius: 0 !important;
-        border-bottom-right-radius: 0 !important;
+
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="true"] {
+        background-color: rgb(var(--color-primary-500) / 0.18);
+        color: rgb(var(--color-text-900));
       }
-      
-      .rbc-toolbar button[id="week-view-btn"] {
-        border-radius: 0 !important;
+
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="true"]:hover {
+        background-color: rgb(var(--color-primary-500) / 0.26);
       }
-      
-      .rbc-toolbar button[id="day-view-btn"] {
-        border-top-left-radius: 0 !important;
-        border-bottom-left-radius: 0 !important;
-        border-top-right-radius: 0.375rem !important;
-        border-bottom-right-radius: 0.375rem !important;
+
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="false"] {
+        background-color: transparent;
+        color: rgb(var(--color-text-700));
       }
+
+      .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="false"]:hover {
+        background-color: rgb(var(--color-primary-200));
+        color: rgb(var(--color-primary-700));
+      }
+
+      .dark .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="true"] {
+        background-color: rgb(var(--color-primary-500) / 0.30);
+      }
+
+      .dark .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="true"]:hover {
+        background-color: rgb(var(--color-primary-500) / 0.38);
+      }
+
+      .dark .rbc-toolbar [role="group"] > button[id$="-view-btn"][aria-pressed="false"]:hover {
+        background-color: rgb(var(--color-primary-400) / 0.30);
+        color: rgb(var(--color-primary-800));
+      }
+
       .rbc-time-content {
         border-top: 1px solid rgb(var(--color-border-200));
         position: relative;

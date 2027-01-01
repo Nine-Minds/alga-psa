@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Sem acesso às integrações contábeis",
           "description": "Você não tem permissão para visualizar ou configurar integrações contábeis. Solicite acesso a um administrador."
-        }
+        },
+        "title": "Integrações contábeis"
       },
       "modules": {
         "tabs": {
@@ -173,6 +174,189 @@
           "taxCodes": "Códigos fiscais",
           "paymentTerms": "Condições de pagamento",
           "discounts": "Descontos"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Cliente do QuickBooks",
+            "addTitle": "Adicionar mapeamento de cliente do QuickBooks",
+            "editTitle": "Editar mapeamento de cliente do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks",
+            "editTitle": "Editar mapeamento de item do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks",
+            "externalField": "Nome do item do QuickBooks",
+            "helpText": "Informe o nome do item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento de código fiscal do QuickBooks",
+            "editTitle": "Editar mapeamento de código fiscal do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          }
+        },
+        "alga": {
+          "client": "Cliente do Alga",
+          "service": "Serviço do Alga",
+          "discount": "Desconto do Alga",
+          "taxRegion": "Região fiscal do Alga",
+          "paymentTerm": "Condição de pagamento do Alga",
+          "automaticDiscounts": "Descontos automáticos de contrato",
+          "product": "[Produto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Mapeie os clientes do Alga para os nomes de contatos do Xero. O nome do contato aparece na coluna \"ContactName\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Contato do Xero",
+            "addTitle": "Adicionar mapeamento de contato do Xero",
+            "editTitle": "Editar mapeamento de contato do Xero",
+            "externalField": "Nome do contato do Xero",
+            "helpText": "Informe o nome exato do contato como aparece no Xero.",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os códigos de itens de estoque do Xero. O código do item aparece na coluna \"InventoryItemCode\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de item do Xero",
+            "editTitle": "Editar mapeamento de item do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero (encontrado em Produtos e serviços).",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o código do item do Xero em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero",
+            "editTitle": "Editar mapeamento de desconto do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto do Xero. O tipo de imposto aparece na coluna \"TaxType\" da exportação CSV. Encontre os tipos de imposto no Xero em Configurações → Taxas de imposto.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento de tipo de imposto do Xero",
+            "editTitle": "Editar mapeamento de tipo de imposto do Xero",
+            "helpText": "Informe o código do tipo de imposto do Xero (por exemplo, OUTPUT2, ZERORATEDINPUT, TAX001). Encontre esses códigos em Configurações → Taxas de imposto no Xero.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os itens do QuickBooks. Os itens são carregados em tempo real da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de item do QuickBooks em tempo real",
+            "helpText": "Escolha o item do QuickBooks a ser usado na exportação deste serviço.",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os códigos fiscais da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento fiscal do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento fiscal do QuickBooks em tempo real",
+            "helpText": "Selecione o código fiscal do QuickBooks a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "description": "Mapeie as condições de pagamento do Alga para as condições de pagamento da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "helpText": "Selecione a condição de pagamento do QuickBooks que corresponde a esta condição de pagamento do Alga.",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks em tempo real",
+            "helpText": "Selecione o item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Mapeie cada serviço do Alga para um destino no Xero. \"Item do Xero\" envia o código do item (ItemCode) do seu catálogo de Produtos e serviços. \"Conta de receita do Xero\" é para organizações que emitem faturas sem itens: as linhas são enviadas apenas com o código da conta (AccountCode). Códigos de item e códigos de conta são conceitos distintos no Xero — um valor como 200 pode existir em ambos os catálogos, por isso escolha o tipo de destino explicitamente. As categorias de rastreamento podem ser referenciadas no JSON de metadados como `tracking`.",
+            "addButton": "Adicionar mapeamento de serviço",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de serviço do Xero em tempo real",
+            "editTitle": "Editar mapeamento de serviço do Xero em tempo real",
+            "externalField": "Item ou conta do Xero",
+            "helpText": "Código de item e código de conta são conceitos distintos no Xero: um item vem de Produtos e serviços, enquanto uma conta de receita vem do plano de contas. Escolha primeiro o tipo de destino e depois selecione o registro. O JSON opcional de metadados pode incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; os mapeamentos de itens também podem definir {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Excluir mapeamento de serviço",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item válido do Xero ou altere explicitamente o destino para uma conta de receita do Xero — a conversão não será automática."
+          },
+          "discounts": {
+            "description": "Escolha onde os descontos automáticos de contrato serão lançados no Xero. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item ou de uma conta de receita própria no Xero.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero em tempo real",
+            "editTitle": "Editar mapeamento de desconto do Xero em tempo real",
+            "helpText": "Escolha o item ou a conta de receita do Xero para usar na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item ou uma conta de receita válida do Xero."
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto da organização padrão conectada do Xero.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento fiscal do Xero em tempo real",
+            "editTitle": "Editar mapeamento fiscal do Xero em tempo real",
+            "helpText": "Selecione o tipo de imposto do Xero a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "target": {
+            "label": "Mapear para",
+            "item": "Item do Xero",
+            "account": "Conta de receita do Xero",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Conta de receita · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Excluir mapeamento de {{algaName}}?",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}?",
+          "unnamed": "Excluir mapeamento?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "algaOnly": "Excluir mapeamento de {{algaName}}? Esta ação não pode ser desfeita.",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "unnamed": "Excluir mapeamento? Esta ação não pode ser desfeita."
+        },
+        "deleteDiscountMessage": {
+          "named": "Excluir o mapeamento de desconto ↔ {{externalName}}? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado.",
+          "unnamed": "Excluir o mapeamento de desconto? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado."
         }
       },
       "adjustmentMappings": {
@@ -568,6 +752,8 @@
           "reviewQueue": "{{count}} identidades aguardam uma decisão.",
           "reviewQueueAtLeast": "Pelo menos {{count}} identidades aguardam uma decisão.",
           "reviewQueueDetail": "Dois ou mais contatos compartilham o mesmo email da Microsoft. Nenhum deles será alterado até você escolher.",
+          "reviewQueueDetailConflict": "O e-mail deles já pertence a um contato de outro cliente, por isso foram ignorados e nada foi associado ou criado. Revise cada um e depois dispense-o.",
+          "reviewQueueDetailMixed": "Algumas compartilham o mesmo email da Microsoft com vários contatos. Outras usam um email que já pertence a um contato de outro cliente. Nenhuma delas será alterada até você escolher.",
           "reviewQueueOne": "{{count}} identidade aguarda uma decisão.",
           "scheduleNotApplied": "A sincronização automática está ativada, mas o agendamento ainda não foi aplicado.",
           "scheduleNotAppliedDetail": "Até lá, nada será executado automaticamente. Salve o agendamento novamente para tentar de novo.",
@@ -578,7 +764,8 @@
             "info": "Para informação",
             "warning": "Aviso"
           },
-          "title": "Precisa de atenção"
+          "title": "Precisa de atenção",
+          "description": "O que impede ou limita a sincronização neste momento, do mais urgente ao menos urgente, cada item com a etapa que o resolve."
         },
         "clients": {
           "columns": {
@@ -620,7 +807,9 @@
           "syncFinished": "Sincronização concluída para {{client}}.",
           "syncing": "Sincronizando…",
           "syncTrackingFailed": "A sincronização foi iniciada, mas esta página não conseguiu acompanhá-la até o fim. Atualize-a para ver o resultado mais recente.",
-          "syncWorkerUnavailable": "A sincronização está na fila, mas nada está processando a fila em segundo plano no momento. Ela será executada quando o worker voltar; se continuar travada, reinicie o serviço temporal-worker."
+          "syncWorkerUnavailable": "A sincronização está na fila, mas nada está processando a fila em segundo plano no momento. Ela será executada quando o worker voltar; se continuar travada, reinicie o serviço temporal-worker.",
+          "title": "Clientes associados",
+          "description": "Os clientes que sincronizam com o Microsoft Entra e como foi a última sincronização de cada um. Sincronize um cliente agora, visualize as alterações ou desvincule-o."
         },
         "connection": {
           "changeAction": "Alterar conexão",
@@ -632,7 +821,9 @@
           "rotate": "Rodar credencial",
           "validate": "Testar conexão",
           "validated": "A conexão está funcionando.",
-          "validating": "Testando…"
+          "validating": "Testando…",
+          "detailsDescription": "Como o AlgaPSA acessa a Microsoft e a qual tenant está conectado.",
+          "permissionsDescription": "O que esta conexão pode ler na Microsoft e o que ela nunca pode alterar."
         },
         "errors": {
           "loadFailed": "Não foi possível carregar esta tela, por isso as informações exibidas podem estar incompletas.",
@@ -669,7 +860,10 @@
             "all": "Todas as execuções",
             "manual": "Manuais",
             "scheduled": "Agendadas"
-          }
+          },
+          "title": "Histórico de sincronização",
+          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV.",
+          "previewsHidden": "Prévias ocultas"
         },
         "lastRun": {
           "columns": {
@@ -710,7 +904,8 @@
             "unknown": "Última execução {{time}}."
           },
           "title": "Última sincronização",
-          "unavailable": "Não foi possível ler o histórico de execuções."
+          "unavailable": "Não foi possível ler o histórico de execuções.",
+          "description": "O que a sincronização mais recente fez em cada cliente: contatos criados, vinculados, alterados e marcados como inativos."
         },
         "lead": "{{clients}} clientes associados · conexão via {{method}}",
         "overwrites": {
@@ -718,7 +913,8 @@
           "inactivateOff": "As contas Microsoft desativadas ficam intactas.",
           "inactivateOn": "As contas Microsoft desativadas são marcadas como inativas.",
           "none": "Nada é substituído.",
-          "title": "Substituições permitidas"
+          "title": "Substituições permitidas",
+          "description": "Os campos de contato que uma sincronização pode substituir pelos valores da Microsoft. Altere-os na aba Regras de campo."
         },
         "schedule": {
           "cadence": {
@@ -747,7 +943,8 @@
           "saveFailed": "Não foi possível salvar o agendamento.",
           "saved": "Agendamento salvo.",
           "savedPending": "Configuração salva. O agendamento será atualizado na próxima reconciliação do worker.",
-          "title": "Sincronização automática"
+          "title": "Sincronização automática",
+          "overviewDescription": "Se todos os clientes associados são sincronizados de forma agendada e com que frequência. Altere na aba Sincronização e agendamento."
         },
         "sideRail": {
           "runs": "Executa {{cadence}}",
@@ -780,7 +977,7 @@
         "empty": "Primeiro, confirme a associação entre tenant e cliente. Ainda não há nada para testar no piloto.",
         "errors": {
           "loadMappings": "Não foi possível carregar os clientes associados.",
-          "preflightFailed": "Não foi possível concluir a prévia.",
+          "preflightFailed": "Não foi possível concluir a prévia. Execute o diagnóstico para verificar sua conexão com o Entra.",
           "syncFailed": "Não foi possível iniciar a sincronização."
         },
         "gateNote": "Sincronize primeiro um cliente. Os demais ficarão disponíveis quando a execução terminar.",
@@ -793,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "O e-mail já pertence a um contato de outro cliente (ou sem cliente), então a sincronização não o vinculará. Estes vão para a fila de revisão.",
+            "label": "E-mail pertence a outro cliente"
+          },
+          "dismissed": {
+            "description": "O e-mail pertence a um contato de outro cliente e o item de revisão já foi dispensado. A sincronização os ignora e não coloca nada na fila.",
+            "label": "Dispensados antes"
+          },
           "create": {
             "description": "Nenhum contato deste cliente tem o mesmo email, então um novo contato seria criado.",
             "label": "Novos contatos"
@@ -867,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} licenças cogerenciadas legadas sem vínculo marcadas para revisão manual (mantidas inalteradas)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail em outro cliente",
           "joins": {
             "label": "Entradas e retornos",
             "description": "Novos contatos criados, contatos existentes vinculados ou contatos inativos reativados neste cliente.",
@@ -900,6 +1106,10 @@
           "unchanged": {
             "label": "Sem alterações",
             "description": "Já vinculados a este cliente sem alterações sincronizadas."
+          },
+          "dismissed": {
+            "label": "Dispensados antes",
+            "description": "O e-mail pertence a um contato de outro cliente e um operador já dispensou o item de revisão. A sincronização os ignora e não coloca nada na fila."
           },
           "ambiguous": {
             "label": "Precisa de decisão",
@@ -974,7 +1184,18 @@
         },
         "loading": "Carregando fila…",
         "noEmailIdentity": "Sem identidade de e-mail",
+        "owner": {
+          "additionalNote": "O endereço é um e-mail adicional desse contato.",
+          "at": "Pertence a {{name}} em {{client}}",
+          "hidden": "Pertence a um contato de outro cliente que você não pode visualizar.",
+          "inactiveNote": "Esse contato está inativo.",
+          "noClient": "Pertence a {{name}} (sem cliente)"
+        },
         "queuedAt": "{{identity}} · {{time}} na fila",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail pertence a outro cliente",
+          "multipleEmailMatches": "Vários contatos correspondem"
+        },
         "scopedToMappedClient": "As opções de contato existentes estão limitadas a este cliente mapeado.",
         "success": {
           "dismissed": "{{identity}} dispensado. Não volta na próxima sincronização.",
@@ -992,10 +1213,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflitos de titularidade ({{count}})",
           "access": "Acesso pendente ({{count}})",
+          "emailOwned": "E-mail em outro cliente ({{count}})",
           "incomplete": "Reconciliações incompletas ({{count}})",
           "matches": "Correspondências de contato ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "A sincronização ignorou estes utilizadores porque o e-mail já pertence a um contato de outro cliente ou sem cliente. Nada foi criado nem associado. Dispense cada item depois de o tratar; um item dispensado não volta.",
+            "title": "E-mail de outro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflitos de titularidade ({{count}})",
             "description": "Estes usuários corresponderam a mais de uma regra de cliente. A titularidade existente permanece inalterada até que as regras ou grupos sejam atualizados."
@@ -1069,7 +1295,8 @@
             "coManagedSeat": "Reconciliação de licença cogerenciada",
             "pendingLinkPromotion": "Promoção pendente do vínculo de contato"
           }
-        }
+        },
+        "description": "Usuários da Microsoft que a sincronização não conseguiu associar com certeza a um único contato. Vincule cada um a um contato existente, crie um novo ou descarte-o."
       },
       "settings": {
         "actions": {
@@ -1262,7 +1489,8 @@
           "empty": "Nenhum tenant está marcado como ignorado no momento.",
           "noPrimaryDomain": "Nenhum domínio principal",
           "remap": "Remapear",
-          "title": "Tenants ignorados"
+          "title": "Tenants ignorados",
+          "description": "Tenants da Microsoft que você optou por não associar a um cliente. Eles ficam fora de todas as sincronizações até serem remapeados."
         },
         "status": {
           "connectionHealth": "Integridade da conexão",
@@ -1314,7 +1542,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Adicionar registro de aplicativo",
+          "addButton": "Novo registro de aplicativo",
           "bindFailed": "Não foi possível salvar o aplicativo Microsoft escolhido para o Entra.",
           "emptyBody": "A conexão direta usa o registro de aplicativo Microsoft da sua própria organização. Registre um aplicativo multilocatário no locatário de parceiro, adicione o URI de redirecionamento do Entra e conceda o consentimento de administrador para ManagedTenants.Read.All e Directory.Read.All.",
           "label": "Registro de aplicativo Microsoft",
@@ -1450,6 +1678,8 @@
             "match": "correspondência"
           },
           "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado, {{skipped}} ignorado",
+          "summaryConflict": "Ignorados, o e-mail pertence a outro cliente: {{count}}",
+          "summaryDismissed": "Ignorados, já descartados na fila de revisão: {{count}}",
           "summaryFailed": "Contatos com falha: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
@@ -1539,7 +1769,8 @@
           "modeDisabled": "Desativado",
           "modeInherit": "Herdar padrão do espaço de trabalho do MSP",
           "modeWorkflowManaged": "Gerenciado por fluxo de trabalho",
-          "noGroupSelected": "Nenhum grupo selecionado"
+          "noGroupSelected": "Nenhum grupo selecionado",
+          "selectedGroupUnresolved": "Grupo de segurança salvo"
         },
         "reasons": {
           "exactDomain": "Domínio exato",
@@ -1553,7 +1784,8 @@
           "skipped": "Ignorado",
           "unmatched": "Incomparável"
         },
-        "title": "Visualização do mapeamento de locatário"
+        "title": "Visualização do mapeamento de locatário",
+        "unnamedDirectory": "Diretório sem nome"
       },
       "userImportFilter": {
         "title": "Filtro de importação",
@@ -1599,7 +1831,134 @@
         "description": "A integração com o Microsoft Entra está disponível no AlgaPSA Pro.",
         "notice": "A integração de identidade do Microsoft Entra é um recurso do Pro."
       },
-      "loading": "Carregando a integração com o Microsoft Entra…"
+      "loading": "Carregando a integração com o Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Gerenciar clientes para {{directory}}",
+        "clientCountBadge": "{{count}} clientes",
+        "clientRowHeading": "Cliente {{number}}",
+        "multiClientRuleHint": "Quando mais de um cliente compartilha este diretório, cada linha de cliente deve definir ao menos um seletor positivo (grupo de segurança ou Microsoft 365, domínio de e-mail ou sufixo UPN). Nomes de empresa e departamentos refinam opcionalmente essas correspondências.",
+        "previewStaleNotice": "As regras mudaram desde a última pré-visualização. Execute a pré-visualização novamente para revisar os resultados atualizados.",
+        "unnamedDirectory": "Diretório sem nome",
+        "unnamedContact": "Contato sem nome",
+        "unnamedGroup": "Grupo sem nome",
+        "inactiveLabel": "inativo",
+        "pendingBadge": "Reconciliação pendente",
+        "moreContacts": "+{{count}} outros contatos",
+        "badges": {
+          "saved": "Salvo",
+          "draft": "Rascunho",
+          "selectorRequired": "Seletor positivo obrigatório"
+        },
+        "actions": {
+          "manageClients": "Gerenciar clientes",
+          "manageClientsCount": "Gerenciar clientes ({{count}})",
+          "addClient": "Adicionar cliente",
+          "add": "Adicionar",
+          "removeDraft": "Remover",
+          "unmapClient": "Desvincular",
+          "removeValue": "Remover {{value}}",
+          "previewChanges": "Pré-visualizar alterações",
+          "previewing": "Pré-visualizando...",
+          "saveDirectoryMappings": "Salvar mapeamentos do diretório",
+          "reloadLatest": "Recarregar dados atuais",
+          "remap": "Remapear"
+        },
+        "sections": {
+          "positiveSelectors": "Seletores positivos (qualquer correspondência)",
+          "narrowingSelectors": "Refinamento opcional (também deve corresponder)",
+          "portalPolicy": "Política do portal do cliente"
+        },
+        "fields": {
+          "groupsLabel": "Grupos de segurança e Microsoft 365",
+          "groupsPlaceholder": "Adicionar um grupo do diretório...",
+          "emailDomainsLabel": "Domínios de e-mail",
+          "emailDomainsHint": "Corresponde à parte de domínio de endereços de e-mail ou proxy (domínio completo, ex. contoso.com).",
+          "upnSuffixesLabel": "Sufixos UPN",
+          "upnSuffixesHint": "Corresponde à parte de domínio de userPrincipalName (mantido separado dos domínios de e-mail).",
+          "companyNamesLabel": "Nomes de empresa (refinamento opcional)",
+          "departmentsLabel": "Departamentos (refinamento opcional)",
+          "companyNamesPlaceholder": "ex. Contoso",
+          "departmentsPlaceholder": "ex. Financeiro"
+        },
+        "groupKinds": {
+          "security": "Segurança",
+          "microsoft365": "Grupo do Microsoft 365",
+          "securityMicrosoft365": "Segurança e Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Contatos excluídos",
+          "inherit": "Herdar padrão do diretório",
+          "deactivate": "Desativar contatos excluídos",
+          "keepActive": "Manter contatos excluídos ativos"
+        },
+        "portal": {
+          "membershipModeLabel": "Escopo de associação ao grupo",
+          "membershipTransitive": "Transitivo (incluir grupos aninhados)",
+          "membershipDirect": "Somente membros diretos",
+          "workflowTargetLabel": "Destino do fluxo de trabalho",
+          "workflowTargetPlaceholder": "Identificador ou chave de destino do fluxo"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupo",
+          "groupMany": "{{count}} grupos",
+          "emailDomains": "E-mail: {{values}}",
+          "upnSuffixes": "Sufixo UPN: {{values}}",
+          "companyNames": "Empresa: {{values}}",
+          "departments": "Depto.: {{values}}"
+        },
+        "feedback": {
+          "saved": "Mapeamentos de clientes do diretório compartilhado salvos.",
+          "unmapped": "Mapeamento do cliente desvinculado.",
+          "remapped": "{{client}} remapeado."
+        },
+        "errors": {
+          "atLeastOneClient": "Adicione pelo menos um cliente antes de continuar.",
+          "missingClient": "Selecione um cliente para cada linha antes de continuar.",
+          "duplicateClient": "{{client}} já está mapeado em outra linha deste diretório.",
+          "missingPositiveSelector": "{{client}} exige ao menos um grupo de segurança/Microsoft 365, domínio de e-mail ou sufixo UPN.",
+          "pendingReconciliation": "Um ou mais contatos vinculados ainda estão concluindo a reconciliação. Aguarde a conclusão e tente novamente."
+        },
+        "reconciliation": {
+          "transferTitle": "Transferir vínculos para o cliente de destino",
+          "transferDescription": "Mover os vínculos do Entra e reavaliar contatos e acesso ao portal no cliente de destino.",
+          "deactivateTitle": "Desativar vínculos e contatos",
+          "deactivateDescription": "Desativar vínculos e contatos afetados do Entra, revogando sessões do portal e licenças cogerenciadas.",
+          "retainTitle": "Manter contatos e liberar vínculos",
+          "retainDescription": "Manter os contatos existentes ativos como registros não gerenciados e liberar seus vínculos do Entra."
+        },
+        "unmap": {
+          "title": "Desvincular {{client}}",
+          "inspecting": "Verificando contatos vinculados...",
+          "inspectFailed": "Falha ao inspecionar contatos afetados para este mapeamento.",
+          "noAffectedLinks": "Nenhum contato ativo vinculado ao Entra está associado a este mapeamento de cliente.",
+          "affectedCount": "{{count}} contatos vinculados ao Entra serão afetados.",
+          "chooseStrategy": "Escolha como lidar com os contatos vinculados",
+          "siblingNotice": "Os demais mapeamentos de clientes neste diretório e suas regras de partição permanecem inalterados, sem inferir saída do diretório de origem.",
+          "confirm": "Desvincular cliente",
+          "confirming": "Desvinculando..."
+        },
+        "remap": {
+          "title": "Remapear {{client}}",
+          "inspecting": "Verificando contatos vinculados...",
+          "inspectFailed": "Falha ao inspecionar contatos afetados para este mapeamento.",
+          "targetClientLabel": "Cliente de destino",
+          "noAffectedLinks": "Nenhum contato ativo vinculado ao Entra precisa de reconciliação para este remapeamento.",
+          "affectedCount": "{{count}} contatos vinculados ao Entra serão afetados.",
+          "chooseStrategy": "Escolha como reconciliar os contatos vinculados",
+          "siblingNotice": "Os demais mapeamentos de clientes neste diretório e suas regras de partição permanecem inalterados.",
+          "confirm": "Remapear cliente",
+          "confirming": "Remapeando...",
+          "failed": "Falha ao remapear o cliente.",
+          "ambiguousTitle": "Transferência bloqueada por {{count}} contatos de destino ambíguos",
+          "ambiguousHint": "Resolva os contatos duplicados no destino ou escolha desativar ou manter.",
+          "ambiguousCandidates": "Contatos de destino correspondentes: {{candidates}}",
+          "errors": {
+            "sameClient": "Escolha um cliente de destino diferente.",
+            "alreadyMappedSibling": "Este cliente já está mapeado neste diretório."
+          }
+        },
+        "clientRowDescription": "Escolha quais usuários e grupos deste diretório pertencem a este cliente e como o acesso deles ao portal é gerenciado."
+      }
     },
     "google": {
       "settings": {
@@ -2151,13 +2510,16 @@
         "callbackUri": "URI de retorno da caixa de correio",
         "complete": {
           "consentDone": "Aprovado pelo seu administrador do Microsoft 365. Agora você pode conectar uma caixa de correio.",
+          "consentDoneCalendar": "Aprovado pelo administrador do Microsoft 365. Agora você pode conectar uma caixa de correio ou um calendário.",
           "consentPending": "Um administrador do Microsoft 365 da sua organização precisa aprovar o acesso antes que as caixas de correio possam ser conectadas.",
+          "consentPendingCalendar": "Um administrador do Microsoft 365 da sua organização deve aprovar o acesso antes que as caixas de correio e os calendários possam ser conectados.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "A Microsoft está pronta",
           "waiting": "Aguardando a aprovação do administrador"
         },
         "consent": {
           "confirmedDescription": "O aplicativo da Microsoft está pronto para autorizar a caixa de correio.",
+          "confirmedDescriptionCalendar": "O aplicativo da Microsoft está pronto para a autorização de caixas de correio e calendários.",
           "confirmedTitle": "Consentimento do administrador confirmado",
           "approvalLink": "Link de aprovação",
           "url": "URL de consentimento do administrador",
@@ -2165,6 +2527,7 @@
         },
         "copied": "{{label}} copiado",
         "description": "Escolha como o AlgaPSA se conecta à Microsoft. Você conectará as caixas de correio separadamente.",
+        "descriptionCalendar": "Escolha como o AlgaPSA se conecta ao Microsoft. Você conectará as caixas de correio e os calendários separadamente.",
         "errors": {
           "automated": "Não foi possível iniciar a criação automática do aplicativo da Microsoft.",
           "generic": "A configuração do email da Microsoft não foi concluída.",
@@ -2225,13 +2588,18 @@
           "description": "Conecte o Microsoft 365 com o aplicativo fornecido pelo AlgaPSA. Não é necessário registrar um aplicativo no Entra.",
           "readyDescription": "O aplicativo da Microsoft foi aprovado e está pronto para o login da caixa de correio.",
           "connectAction": "Conectar uma caixa de correio →",
+          "suppliedTitle": "A Microsoft está pronta para conectar",
+          "suppliedReadyDescriptionCalendar": "O aplicativo da Microsoft fornecido pela AlgaPSA foi aprovado. Você pode conectar caixas de correio e calendários do Outlook com ele.",
+          "connectCalendarAction": "Conectar um calendário →",
+          "approveCalendarAction": "Aprovar acesso ao calendário",
+          "approveCalendarHint": "Use \"Aprovar acesso ao calendário\" se o administrador da Microsoft aprovou este aplicativo antes de o calendário ser incluído.",
           "unavailableTitle": "As credenciais da Microsoft gerenciadas pela plataforma não estão disponíveis",
           "unavailableDescription": "Esta implantação requer um aplicativo mantido pela sua organização. Use a configuração avançada abaixo para adicionar um."
         },
         "actions": {
           "disconnectProviders": "Desconectar provedores da Microsoft",
           "entraLink": "Microsoft Entrada",
-          "newProfile": "Novo perfil",
+          "newProfile": "Novo registro de aplicativo",
           "openTeamsSetup": "Configuração de equipes abertas",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores Microsoft",
@@ -2324,7 +2692,6 @@
           "capabilitiesHelp": "Somente os serviços marcados podem usar este aplicativo da Microsoft."
         },
         "empty": {
-          "createButton": "Criar perfil da Microsoft",
           "descriptionCe": "Crie um registro de aplicativo Microsoft para o e-mail do Outlook.",
           "descriptionEe": "Crie primeiro um perfil nomeado e, em seguida, vincule-o explicitamente ao SSO do MSP, ao email do Outlook, à sincronização de calendário e ao Teams.",
           "title": "Ainda não há perfis da Microsoft"
@@ -2380,7 +2747,7 @@
           "setDefault": "Definir padrão",
           "storedSecret": "Segredo armazenado",
           "teamsAppIdUri": "URI do ID do aplicativo Teams",
-          "tenantIdLabel": "ID do tenant da Microsoft:",
+          "tenantIdLabel": "ID do tenant da Microsoft",
           "updating": "Atualizando…",
           "enabledCapabilities": "Serviços compatíveis com este aplicativo",
           "noEnabledCapabilities": "Nenhum serviço ativado"
@@ -3502,7 +3869,7 @@
           "devices": "Dispositivos",
           "devicesDescription": "Sincronize os dispositivos do Datto em ativos do Alga para os sites com sincronização automática ativada.",
           "alerts": "Alertas",
-          "alertsDescription": "Os alertas são consultados no cronograma configurado em Automação de alertas, abaixo. Use \"Sincronizar alertas\" para buscar agora os alertas abertos.",
+          "alertsDescription": "Os alertas são consultados no cronograma configurado em \"Consulta de alertas\", abaixo. Use \"Sincronizar alertas\" para buscar agora os alertas abertos.",
           "webhooks": "Webhook (via rápida opcional)",
           "webhooksDescription": "A consulta periódica é o caminho garantido. Para receber alertas em segundos, adicione uma ação de resposta de webhook às políticas de monitoramento do Datto usando a URL, o cabeçalho personalizado e o modelo do corpo abaixo.",
           "assetActions": "Ações de ativos",
@@ -3802,7 +4169,7 @@
           "labelPlaceholder": "Por exemplo: fabric Acme",
           "keyField": "Chave de API",
           "addKey": "Adicionar chave",
-          "addAnother": "Adicionar outra chave",
+          "addAnother": "Adicionar chave",
           "cancel": "Cancelar",
           "replaceKey": "Substituir chave",
           "replaceTitle": "Substituir chave: {{label}}",
@@ -4258,7 +4625,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Adicionar",
+          "add": "Adicionar domínio",
           "refresh": "Atualizar",
           "request": "Solicitar",
           "resetChallenge": "Redefinir desafio",
@@ -4567,7 +4934,11 @@
             "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
-            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
+            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa.",
+            "transcriptAccess": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access e ative \"Microsoft Graph access\".",
+            "speakerAttribution": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access, selecione Configure e ative \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda o consentimento do administrador para OnlineMeetingTranscript.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião.",
+            "recordingConsent": "Conceda o consentimento do administrador para OnlineMeetingRecording.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião."
           },
           "channelReadiness": {
             "title": "Prontidão de canais e cartão de chamado de teste",
@@ -4610,6 +4981,13 @@
               "eeUnavailable": "A integração com o Microsoft Teams está disponível apenas na Enterprise Edition.",
               "skipped": "O cartão de chamado de teste do Teams foi ignorado."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "A Microsoft recusa as transcrições de reuniões porque \"Microsoft Graph access\" está desativado no centro de administração do Teams. As gravações continuam sendo salvas.",
+            "speakerAttributionDisabled": "As transcrições de reuniões são salvas sem os nomes dos participantes porque \"Include speaker attribution\" está desativado no centro de administração do Teams.",
+            "transcriptPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às transcrições de reuniões.",
+            "recordingPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às gravações de reuniões.",
+            "affected": "Reuniões afetadas nos últimos 7 dias: {{total}}."
           }
         },
         "meetings": {
@@ -4748,8 +5126,7 @@
           "filter": {
             "surfaceLabel": "Superfície",
             "surfaceAll": "Todas as superfícies",
-            "actionLabel": "ID da ação",
-            "actionPlaceholder": "ex.: assign_ticket"
+            "actionLabel": "ID da ação"
           },
           "surface": {
             "bot": "Bot",
@@ -4827,7 +5204,54 @@
           "title": "O pacote do aplicativo do Teams está desatualizado",
           "warning": "Seu pacote do aplicativo do Teams está desatualizado — gere-o novamente e faça o upload de novo.",
           "regenerate": "Gerar pacote novamente",
-          "regenerating": "Gerando novamente..."
+          "regenerating": "Gerando novamente...",
+          "brandingWarning": "A marca do aplicativo mudou depois que o último pacote foi gerado. Gere o pacote novamente e envie-o de novo ao Teams; caso contrário, o Teams continuará mostrando o nome, o ícone e a cor antigos."
+        },
+        "branding": {
+          "title": "Marca do aplicativo",
+          "description": "Mostre o aplicativo do Teams com seu próprio nome, ícone e cor. O editor e os links de privacidade e termos continuam sendo os do AlgaPSA.",
+          "enabled": {
+            "label": "Usar minha marca",
+            "help": "Quando isto está desativado, o Teams mostra AlgaPSA. Seus valores são mantidos.",
+            "notConfigured": "Primeiro salve a configuração do Teams acima."
+          },
+          "name": {
+            "label": "Nome do aplicativo",
+            "help": "{{used}} de {{max}} caracteres. Usado no aplicativo, na guia dele e nos textos do bot."
+          },
+          "color": {
+            "label": "Cor de destaque",
+            "help": "O Teams pode mostrá-la atrás do ícone."
+          },
+          "icon": {
+            "label": "Ícone",
+            "help": "O ideal é uma imagem quadrada de pelo menos 192 x 192 pixels. PNG, JPEG, GIF, WebP ou SVG, de até 5 MB.",
+            "tenantLogo": "Logotipo do locatário",
+            "upload": "Imagem enviada",
+            "default": "Ícone do AlgaPSA",
+            "choose": "Escolher imagem",
+            "unavailable": "Não é possível ler o ícone salvo, por isso o pacote usa o ícone do AlgaPSA. Escolha o ícone novamente.",
+            "outlineFallback": "O Teams também precisa de um pequeno ícone branco em fundo transparente. Não é possível criá-lo a partir desta imagem, por isso um balão de fala simples é usado ali. Um logotipo com fundo transparente evita isso."
+          },
+          "preview": {
+            "label": "Pré-visualização",
+            "icon": "Ícone do aplicativo",
+            "outline": "Ícone pequeno do aplicativo"
+          },
+          "reset": "Redefinir para a marca do locatário",
+          "save": "Salvar marca",
+          "saved": "Marca do Teams salva.",
+          "errors": {
+            "load": "Falha ao carregar a marca do Teams",
+            "save": "Falha ao salvar a marca do Teams",
+            "icon": "Falha ao ler a imagem",
+            "nameRequired": "Insira um nome.",
+            "nameTooLong": "O Teams permite até {{max}} caracteres. Encurte o nome.",
+            "color": "Insira uma cor no formato #RRGGBB.",
+            "iconTooLarge": "A imagem é grande demais. Use uma de até 5 MB.",
+            "iconUnsupported": "Este arquivo não pode ser usado. Escolha uma imagem PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "A marca do seu locatário não tem mais logotipo. Escolha outro ícone."
+          }
         }
       },
       "unavailable": {
@@ -5094,11 +5518,37 @@
           "targetPending": "Pendente",
           "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
-        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura."
+        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura.",
+        "invoiceNumbering": {
+          "label": "Deixar o Xero atribuir os números das faturas",
+          "hint": "As novas faturas recebem o próximo número desta organização do Xero. Até ser exportada, a fatura mostra um número provisório e não pode ser enviada ao cliente. As faturas que já estão no Xero mantêm os seus números.",
+          "prefixHint": "Os números provisórios vêm de configurações de faturamento → Numeração. Use um prefixo que o Xero nunca use, para que um número provisório não entre em conflito com um número atribuído pelo Xero.",
+          "enabledMessage": "As faturas finalizadas a partir de agora receberão o número do Xero.",
+          "disabledMessage": "As faturas finalizadas a partir de agora manterão o número atribuído pelo Alga.",
+          "error": "Não foi possível atualizar o modo de numeração das faturas."
+        },
+        "ownApp": {
+          "description": "O AlgaPSA se conecta por meio de um aplicativo Xero que pertence à sua empresa. Configure-o uma vez e clique em “Conecte o Xero”.",
+          "stepsTitle": "Configure seu aplicativo Xero",
+          "stepCreate": "Entre no portal do desenvolvedor da Xero, clique em “New app” e escolha “Web app”.",
+          "openPortal": "Abrir o portal do desenvolvedor da Xero",
+          "stepRedirect": "Informe o site da sua empresa e o URI de redirecionamento exibido abaixo e crie o aplicativo.",
+          "stepCredentials": "Abra a página “Configuration” do aplicativo, copie o ID do cliente e gere um segredo do cliente. O Xero mostra o segredo apenas uma vez.",
+          "stepSave": "Cole os dois valores nos campos abaixo e salve-os.",
+          "redirectUriCopied": "URI de redirecionamento copiado",
+          "redirectUriCopyFailed": "Não foi possível copiar o URI de redirecionamento."
+        },
+        "sharedApp": {
+          "title": "Aplicativo compartilhado do AlgaPSA",
+          "optionDescription": "Você também pode se conectar sem um aplicativo próprio. O Xero limita quantas organizações podem ser vinculadas ao aplicativo compartilhado e, por isso, pode recusar a conexão.",
+          "connect": "Conectar com o aplicativo compartilhado",
+          "connectedTitle": "Usando o aplicativo compartilhado do AlgaPSA",
+          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro e depois informe suas credenciais aqui. A nova conexão não mantém seus mapeamentos atuais."
+        }
       }
     },
     "stripe": {
-      "title": "Pagamentos de faixa",
+      "title": "Pagamentos via Stripe",
       "description": "Aceite pagamentos com cartão de crédito para suas faturas",
       "connected": {
         "title": "Faixa conectada",
@@ -5167,7 +5617,8 @@
         "configure": "Configurar integração",
         "selectedAction": "Selecionada",
         "currentIntegration": "Integração de telefonia",
-        "changeIntegration": "Escolher outra"
+        "changeIntegration": "Escolher outra",
+        "title": "Provedores de telefonia"
       },
       "providers": {
         "teamsPhone": {
@@ -5195,7 +5646,7 @@
           "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
           "requestFailed": "A solicitação falhou. Tente novamente.",
           "permission": "Você precisa de permissão para gerenciar as configurações do sistema.",
-          "heading": "Zoom Phone · OAuth de servidor para servidor"
+          "connectionDescription": "O aplicativo OAuth de servidor para servidor que conecta o AlgaPSA à sua conta Zoom, e se as chamadas e mensagens de voz associadas criam chamados."
         },
         "threecx": {
           "label": "3CX",
@@ -5227,7 +5678,8 @@
             "lastChecked": "Última verificação",
             "notConnectedHint": "Conecte a API do PBX acima para usar este recurso.",
             "usersBlocked": "A função do aplicativo de API do 3CX não pode ler usuários. Conceda os direitos necessários em 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "A função do aplicativo de API do 3CX não pode gerenciar contatos. Conceda os direitos necessários em 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "A função do aplicativo de API do 3CX não pode gerenciar contatos. Conceda os direitos necessários em 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Conecta o AlgaPSA às APIs de controle de chamadas e de configuração do 3CX. O pop-up de chamada, a chamada com um clique, a importação do histórico de chamadas e a sincronização da agenda precisam desta conexão."
           },
           "extensions": {
             "title": "Ramais",
@@ -5239,7 +5691,8 @@
             "pbxUser": "Usuário do PBX",
             "algaUser": "Usuário do AlgaPSA",
             "unmapped": "Não mapeado",
-            "auto": "correspondido por e-mail"
+            "auto": "correspondido por e-mail",
+            "description": "Associe cada ramal do 3CX a um usuário do AlgaPSA para que as chamadas desse ramal sejam mostradas a esse usuário e registradas para ele. Quando possível, os ramais são associados pelo e-mail."
           },
           "cdr": {
             "title": "Importação do histórico de chamadas",
@@ -5277,7 +5730,8 @@
             "email": "E-mail",
             "number": "Número de telefone",
             "cancel": "Cancelar",
-            "save": "Criar contato"
+            "save": "Criar contato",
+            "description": "Contatos adicionados pelo cliente 3CX que ainda não têm cliente ou e-mail. Escolha um cliente, complete o contato ou descarte-o."
           }
         },
         "yeastar": {
@@ -5300,7 +5754,8 @@
             "lastChecked": "Última verificação",
             "notConnectedHint": "Conecte a API do PBX acima para usar este recurso.",
             "unreachable": "O AlgaPSA não conseguiu alcançar o endereço do PBX. As chamadas continuam sendo registradas pelo webhook, mas gravações, o mapeamento de ramais e a discagem com um clique exigem que nossos servidores alcancem o PBX.",
-            "refused": "O PBX recusou estas credenciais. Verifique o Client ID e o Client Secret do aplicativo de API."
+            "refused": "O PBX recusou estas credenciais. Verifique o Client ID e o Client Secret do aplicativo de API.",
+            "description": "Conecta o AlgaPSA ao seu PBX Yeastar. As gravações, a lista de ramais e a chamada com um clique precisam desta conexão."
           },
           "webhook": {
             "title": "Envio de eventos por webhook",
@@ -5312,7 +5767,8 @@
             "notVerified": "Ainda não verificado",
             "verifiedAt": "Verificado",
             "awaiting": "Aguardando o primeiro evento assinado do PBX.",
-            "callStatusMonitor": "Os cartões em tempo real precisam do «Call Status Monitor» ativado nos troncos do PBX. Sem isso, as chamadas continuam sendo registradas ao terminar, mas ninguém vê o cartão de chamada recebida."
+            "callStatusMonitor": "Os cartões em tempo real precisam do «Call Status Monitor» ativado nos troncos do PBX. Sem isso, as chamadas continuam sendo registradas ao terminar, mas ninguém vê o cartão de chamada recebida.",
+            "description": "Permite que o PBX avise o AlgaPSA quando uma chamada toca e quando termina, para que as chamadas sejam registradas e o técnico veja quem está ligando."
           },
           "extensions": {
             "title": "Ramais",
@@ -5324,7 +5780,8 @@
             "pbxUser": "Usuário do PBX",
             "algaUser": "Usuário do AlgaPSA",
             "unmapped": "Não mapeado",
-            "auto": "correspondido por e-mail"
+            "auto": "correspondido por e-mail",
+            "description": "Associe cada ramal do Yeastar a um usuário do AlgaPSA para que as chamadas desse ramal sejam mostradas a esse usuário e registradas para ele."
           }
         }
       },
@@ -5469,7 +5926,7 @@
         "description": "A integração com o Salesbuildr está disponível na Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Nada é lido de volta, exceto para encontrar registros correspondentes.",
+      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Ele também pode importar pedidos do Salesbuildr e manter as oportunidades iguais nos dois lados.",
       "loading": "Carregando as configurações do Salesbuildr...",
       "connection": {
         "active": "Conectado",
@@ -5480,18 +5937,22 @@
         "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
         "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
         "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "savedMoved": "Conexão salva. A importação de pedidos e a sincronização de oportunidades nos dois sentidos ficam desativadas para esta conta até que você as ative. Teste primeiro a conexão.",
         "test": "Testar conexão",
         "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
         "disconnect": "Desconectar",
         "disconnected": "O Salesbuildr está desconectado.",
         "disconnectTitle": "Desconectar o Salesbuildr?",
-        "disconnectMessage": "A chave de API é excluída e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
+        "disconnectMessage": "A chave de API e o segredo do webhook são excluídos e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
       },
       "phases": {
         "client": "Empresas",
         "contact": "Contatos",
         "service": "Produtos",
-        "stock": "Estoque"
+        "stock": "Estoque",
+        "incoming": "Leitura do Salesbuildr",
+        "opportunity": "Oportunidades",
+        "report": "Resultados de pedidos devolvidos"
       },
       "status": {
         "title": "Status da sincronização",
@@ -5520,8 +5981,11 @@
           "checked": "Verificados",
           "sent": "Enviados",
           "attention": "Precisam de atenção",
-          "finished": "Término"
-        }
+          "finished": "Término",
+          "conflicts": "Conflitos"
+        },
+        "opportunitiesToReview": "Oportunidades para revisar: {{opportunities}}. Você pode decidir no mapeamento abaixo.",
+        "opportunitiesStuck": "Oportunidades do Salesbuildr que o AlgaPSA não conseguiu salvar após várias tentativas: {{opportunities}}."
       },
       "setup": {
         "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
@@ -5532,7 +5996,7 @@
       },
       "settings": {
         "title": "Configurações de sincronização",
-        "description": "O que é enviado ao Salesbuildr e com que frequência.",
+        "description": "O que o AlgaPSA e o Salesbuildr trocam e com que frequência.",
         "interval": "Sincronizar a cada",
         "intervalOption": "{{minutes}} minutos",
         "defaultCategory": "Categoria padrão do Salesbuildr",
@@ -5550,7 +6014,42 @@
         "locationIdsHelp": "O Salesbuildr não lista os locais dele; peça ao Salesbuildr o ID de cada um. Locais sem ID não são enviados.",
         "locationIdPlaceholder": "ID do local no Salesbuildr",
         "save": "Salvar configurações",
-        "saved": "Configurações salvas."
+        "saved": "Configurações salvas.",
+        "owner": {
+          "current": "Os novos registros são criados em nome de {{name}}, que ativou esta opção.",
+          "you": "Os novos registros serão criados em seu nome.",
+          "unusable": "{{name}} não pode mais criar esses registros, portanto nada é importado. Salve as configurações para que sejam criados em seu nome.",
+          "missing": "O usuário que ativou esta opção não existe mais, portanto nada é importado. Salve as configurações para que os novos registros sejam criados em seu nome."
+        },
+        "intake": {
+          "enabled": "Importar pedidos do Salesbuildr",
+          "enabledHelp": "Quando um cliente faz o pedido de uma cotação no Salesbuildr, o AlgaPSA a adiciona como cotação aceita e cria o que você escolher abaixo. Pedidos feitos antes da ativação não são importados.",
+          "products": "Produtos de pagamento único",
+          "productsSalesOrder": "Adicionar a um rascunho de pedido de venda",
+          "productsTicket": "Adicionar como materiais a um novo ticket para cada pedido",
+          "keepOnQuote": "Manter apenas na cotação",
+          "board": "Quadro para os tickets de pedidos",
+          "boardPlaceholder": "Escolha um quadro",
+          "recurring": "Linhas recorrentes",
+          "recurringContract": "Adicionar a um rascunho de contrato",
+          "win": "Marcar a oportunidade vinculada como ganha",
+          "winHelp": "Um pedido só encontra a sua oportunidade por meio da sincronização nos dois sentidos, que está desativada.",
+          "createProducts": "Criar produtos que o AlgaPSA não tem",
+          "createProductsHelp": "Com esta opção desativada, um pedido com um produto desconhecido espera até você vincular o produto.",
+          "serviceType": "Tipo de serviço para novos produtos",
+          "serviceTypePlaceholder": "Escolha um tipo de serviço"
+        },
+        "opportunities": {
+          "enabled": "Sincronizar oportunidades nos dois sentidos",
+          "enabledHelp": "A fase, o resultado e os valores são mantidos iguais nos dois lados. O nome, a empresa, o contato e a data prevista de fechamento sempre vêm do AlgaPSA.",
+          "conflictHint": "Quando os dois lados alteram a mesma coisa, nada é gravado. A oportunidade é sinalizada abaixo e espera você escolher qual lado manter.",
+          "create": "Criar no AlgaPSA as oportunidades que começam no Salesbuildr",
+          "stages": "Fase do Salesbuildr para cada fase do AlgaPSA",
+          "loadStages": "Carregar fases",
+          "stagesHelp": "O Salesbuildr não oferece uma lista de fases, portanto elas são obtidas das oportunidades que você tem lá. Escolha as fases antes de ativar esta opção para ter menos oportunidades para revisar.",
+          "noStages": "Nenhuma fase encontrada. Crie no Salesbuildr uma oportunidade em cada fase que você usa e carregue-as novamente.",
+          "stageNotSynced": "A fase não é sincronizada"
+        }
       },
       "records": {
         "title": "Mapeamento de registros",
@@ -5583,19 +6082,27 @@
           "excluded": "Excluído",
           "synced": "Sincronizado",
           "error": "Problema",
-          "inactive": "Inativo no Salesbuildr"
+          "inactive": "Inativo no Salesbuildr",
+          "conflict": "Conflito"
         },
         "actions": {
           "confirm": "Confirmar",
           "create": "Criar no Salesbuildr",
+          "separate": "Manter separado",
           "exclude": "Excluir da sincronização",
           "include": "Incluir novamente",
           "change": "Escolher outro",
-          "retry": "Tentar novamente"
+          "retry": "Tentar novamente",
+          "review": "Revisar"
         },
         "issues": {
           "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
-          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado."
+          "no_price_yet": "Um pedido adicionou este produto, que ainda não tem preço na sua moeda padrão. Nada é enviado ao Salesbuildr até você definir um.",
+          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado.",
+          "stage_unmapped": "A fase não é sincronizada porque não tem equivalente nas configurações.",
+          "currency_mismatch": "Os valores não são sincronizados porque as moedas são diferentes.",
+          "both_quote_driven": "Os valores não são sincronizados porque uma cotação os define nos dois lados.",
+          "remote_deleted": "A oportunidade foi excluída no Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "O estoque não é enviado: o produto não tem custo na sua moeda padrão.",
@@ -5607,12 +6114,13 @@
           "search": "Pesquisar no Salesbuildr",
           "noResults": "Nada encontrado.",
           "select": "Vincular"
-        }
+        },
+        "applying": "Aplicando sua escolha"
       },
       "errors": {
         "not_configured": "O Salesbuildr ainda não foi configurado.",
         "invalid_host": "Insira um endereço como https://yourcompany.salesbuildr.com ou https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "Essas configurações não são válidas. Verifique se há pelo menos um local de estoque selecionado.",
+        "invalid_settings": "Essas configurações não são válidas. Verifique os locais de estoque, o quadro para os tickets de pedidos e o tipo de serviço para novos produtos.",
         "missing_api_key": "Insira a chave de API do Salesbuildr. Um endereço diferente precisa da própria chave.",
         "unauthorized": "O Salesbuildr recusou a chave de API.",
         "forbidden": "Você não tem permissão para fazer isso, ou a chave de API não tem acesso.",
@@ -5629,7 +6137,152 @@
         "tier": "O Salesbuildr requer o plano Pro.",
         "cancelled": "A solicitação foi cancelada.",
         "internal": "Algo deu errado. Tente novamente."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "O Salesbuildr pode avisar o AlgaPSA na hora sobre pedidos e oportunidades. Sem o webhook, eles chegam na próxima sincronização agendada.",
+        "enable": "Configurar webhook",
+        "refused": "Uma entrega com um segredo incorreto foi recusada ({{time}}). Verifique o valor do cabeçalho no Salesbuildr.",
+        "received": "Última entrega {{time}}: {{event}}",
+        "waiting": "Aguardando a primeira entrega do Salesbuildr.",
+        "help": "Adicione no Salesbuildr um webhook com este endereço e estes eventos e depois um cabeçalho personalizado com o nome e o segredo abaixo.",
+        "url": "Endereço do webhook",
+        "events": "Eventos",
+        "header": "Nome do cabeçalho",
+        "secret": "Valor do cabeçalho (segredo)",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyField": "Copiar: {{field}}",
+        "showSecret": "Mostrar segredo",
+        "replaceSecret": "Substituir segredo",
+        "replaceTitle": "Substituir o segredo do webhook?",
+        "replaceMessage": "As entregas são recusadas até você inserir o novo segredo no Salesbuildr. A sincronização agendada continua encontrando os pedidos."
+      },
+      "orders": {
+        "title": "Pedidos do Salesbuildr",
+        "description": "O que cada cotação pedida se tornou.",
+        "counts": "Importados: {{imported}} · Aguardando: {{waiting}} · Precisam de atenção: {{attention}}",
+        "lastImported": "Último importado: {{order}} ({{time}})",
+        "attentionOnly": "Somente pedidos que precisam de atenção",
+        "empty": "Ainda não há pedidos.",
+        "notWaiting": "Este pedido já está sendo importado ou já foi importado. Recarregue a página para ver o status.",
+        "retry": "Tentar novamente",
+        "ignore": "Ignorar",
+        "importAnyway": "Importar mesmo assim",
+        "triedAgain": "Uma nova tentativa será feita na próxima sincronização.",
+        "columns": {
+          "order": "Pedido",
+          "received": "Recebido",
+          "status": "Status",
+          "actions": "Ações"
+        },
+        "statuses": {
+          "pending_fetch": "Aguardando leitura",
+          "pending_apply": "Aguardando importação",
+          "imported": "Importado",
+          "attention": "Precisa de atenção",
+          "failed": "Falhou",
+          "ignored": "Ignorado"
+        },
+        "result": {
+          "quote": "Cotação {{number}}",
+          "contract": "Contrato",
+          "salesOrder": "Pedido de venda {{number}}",
+          "ticket": "Ticket {{number}}",
+          "opportunity": "Oportunidade",
+          "openLines": "Linhas que estão apenas na cotação: {{lines}}."
+        },
+        "steps": {
+          "contract": "O contrato não foi criado.",
+          "products": "Os produtos não foram adicionados.",
+          "opportunity": "A oportunidade não foi marcada como ganha."
+        },
+        "stepCodes": {
+          "quote_changed": "A cotação foi alterada ou excluída no AlgaPSA.",
+          "frequency_not_allowed": "Uma linha recorrente tem uma frequência de faturamento diferente da do cliente.",
+          "already_invoiced": "A cotação já está em uma fatura.",
+          "already_on_sales_order": "Os produtos já estão em um pedido de venda.",
+          "lines_refused": "Eles precisam de um número de série, estão sem estoque ou não podem ser usados como materiais. Adicione-os ao ticket você mesmo.",
+          "opportunity_missing": "Ela foi excluída no AlgaPSA.",
+          "opportunity_closed": "Ela já estava fechada no AlgaPSA.",
+          "close_gate_refused": "Uma verificação para ganhar oportunidades recusou isso.",
+          "failed": "Algo deu errado.",
+          "not_attempted": "Uma etapa anterior falhou."
+        },
+        "codes": {
+          "unknown_company": "A empresa não está vinculada a um cliente. Vincule-a no mapeamento abaixo e tente novamente.",
+          "unknown_product": "Um produto não está vinculado. Vincule-o no mapeamento abaixo ou permita novos produtos e tente novamente.",
+          "fractional_quantity": "Uma quantidade não é um número inteiro.",
+          "invalid_price": "Um preço está ausente ou não pode ser lido.",
+          "unknown_term": "A importação de pedidos não aceita este prazo de faturamento.",
+          "recurring_free_text": "Uma linha recorrente não tem produto. Atribua um produto a ela no Salesbuildr e tente novamente.",
+          "no_lines": "A cotação não tem linhas.",
+          "no_acting_user": "O usuário que ativou a importação de pedidos não pode mais criar registros. Salve as configurações para assumir a importação e tente novamente.",
+          "ambiguous_product": "Um produto corresponde a mais de um produto no AlgaPSA. Vincule-o no mapeamento abaixo e tente novamente.",
+          "unsupported_currency": "O AlgaPSA não oferece suporte à moeda desta cotação.",
+          "currency_conflict": "A oportunidade já tem uma cotação aceita em outra moeda.",
+          "settings_outdated": "O quadro de tickets ou o tipo de serviço escolhido nas configurações não pode mais ser usado. Escolha outro e tente novamente.",
+          "quote_deleted": "A cotação importada para este pedido foi excluída no AlgaPSA.",
+          "forbidden": "O usuário que ativou a importação de pedidos não tem uma permissão necessária para este pedido. Dependendo das configurações, pode ser a permissão para criar cotações, tickets ou produtos, ou para alterar oportunidades. Um administrador que tenha essas permissões pode salvar as configurações para assumir a importação e depois tentar novamente.",
+          "refused": "O AlgaPSA não pôde aceitar a cotação.",
+          "fetch_failed": "Não foi possível ler a cotação do Salesbuildr.",
+          "internal": "Algo deu errado.",
+          "total_mismatch": "Os totais no Salesbuildr e no AlgaPSA são diferentes. Verifique a cotação.",
+          "contact_not_linked": "O contato não está vinculado, portanto não aparece na cotação.",
+          "opportunity_not_linked": "A oportunidade não está vinculada, portanto não aparece na cotação. As oportunidades são vinculadas pela sincronização nos dois sentidos.",
+          "content_changed": "A cotação foi alterada no Salesbuildr depois da importação."
+        }
+      },
+      "conflict": {
+        "title": "Revisar {{name}}",
+        "loading": "Carregando os dois lados...",
+        "asOf": "Valores do Salesbuildr de {{time}}",
+        "gone": "Esta oportunidade não precisa mais de uma decisão.",
+        "saved": "Salvo. Sua escolha está sendo aplicada.",
+        "apply": "Aplicar",
+        "applyHelp": "Sua escolha é aplicada por uma sincronização que começa imediatamente. No AlgaPSA, a alteração é registrada em seu nome.",
+        "amounts": "{{monthly}} por mês, {{onetime}} em pagamento único",
+        "noStage": "Sem fase",
+        "nothingToDecide": "Não há nada para decidir aqui.",
+        "lossReasonPlaceholder": "Escolha um motivo",
+        "items": {
+          "progress": "Fase e resultado",
+          "value": "Valores"
+        },
+        "keep": {
+          "alga": "Manter AlgaPSA",
+          "salesbuildr": "Manter Salesbuildr",
+          "leave": "Deixar os dois como estão"
+        },
+        "again": {
+          "alga": "Enviar novamente o valor do AlgaPSA",
+          "salesbuildr": "Aplicar novamente o valor do Salesbuildr"
+        },
+        "codes": {
+          "alga_closed": "O AlgaPSA não pode reabrir uma oportunidade fechada.",
+          "remote_closed": "O AlgaPSA não pode reabrir uma oportunidade no Salesbuildr. Reabra-a lá.",
+          "remote_refused": "O Salesbuildr não aceitou o valor do AlgaPSA.",
+          "close_gate": "O AlgaPSA não pôde marcar a oportunidade como ganha.",
+          "changed_again": "A oportunidade mudou depois de ser exibida ou decidida. Verifique os valores e escolha novamente."
+        },
+        "itemDescriptions": {
+          "progress": "Em que ponto a oportunidade está em cada lado.",
+          "value": "Quanto a oportunidade vale em cada lado."
+        }
+      },
+      "closeRefusals": {
+        "open_commitments_one": "Primeiro resolva ou recuse {{count}} compromisso em aberto da oportunidade.",
+        "open_commitments_other": "Primeiro resolva ou recuse {{count}} compromissos em aberto da oportunidade."
+      },
+      "adopted": {
+        "title": "Oportunidade do Salesbuildr",
+        "nextAction": "Revisar a oportunidade do Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configurar",
+      "overview": "Visão geral",
+      "connection": "Conexão"
     }
   },
   "errors": {

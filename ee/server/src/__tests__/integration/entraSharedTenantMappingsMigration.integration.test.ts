@@ -21,7 +21,7 @@ import {
 } from '@ee/lib/integrations/entra';
 import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
 import { listConfirmedEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmedMappingsService';
-import { findManagedTenantAssignmentConflicts } from '@ee/lib/integrations/entra/mapping/validation';
+import { EntraMappingValidationError } from '@ee/lib/integrations/entra/mapping/validation';
 
 const require = createRequire(import.meta.url);
 const repoRoot = path.resolve(process.cwd(), '..', '..');
@@ -449,13 +449,31 @@ describe('Entra shared tenant client mappings migration (S1 — T001 & T002, iso
         revision: 1,
       });
 
-    // Dark-release guardrail: existing single-client validation and services stay unchanged
-    const conflicts = findManagedTenantAssignmentConflicts([
-      { managedTenantId: mappedManagedTenantId, clientId: clientA, mappingState: 'mapped' },
-      { managedTenantId: mappedManagedTenantId, clientId: clientB, mappingState: 'mapped' },
-    ]);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.clientIds).toEqual([clientA, clientB]);
+    // Rollback closed-gate guardrail: when shared writes are explicitly disabled, multi-client writes reject atomically while single-client services stay unchanged
+    await expect(
+      confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        allowSharedDirectoryWrites: false,
+        mappings: [
+          {
+            managedTenantId: mappedManagedTenantId,
+            clientId: clientA,
+            mappingState: 'mapped',
+            partitionCriteria: { version: 1, emailDomains: ['a.example.test'] },
+          },
+          {
+            managedTenantId: mappedManagedTenantId,
+            clientId: clientB,
+            mappingState: 'mapped',
+            partitionCriteria: { version: 1, emailDomains: ['b.example.test'] },
+          },
+        ],
+      })
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof EntraMappingValidationError && err.code === 'SHARED_DIRECTORY_WRITES_DISABLED'
+    );
 
     const confirmedListBefore = await listConfirmedEntraMappingsWithDb(db, tenantId);
     expect(confirmedListBefore).toHaveLength(1);

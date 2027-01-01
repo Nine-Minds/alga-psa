@@ -40,7 +40,11 @@ const SERVER_UNIT_INCLUDE = [
 // an unscoped run. Opt in with RUN_VISUAL=1 (see src/test/visual/README.md).
 const SERVER_UNIT_EXCLUDE = [
   '**/node_modules/**',
-  ...(process.env.TEST_DB_BACKEND === 'citus' ? [] : ['**/*.citus.integration.test.?(c|m)[jt]s?(x)']),
+  // `**` never matches a leading `../`, so suites outside server/ need their own pattern.
+  ...(process.env.TEST_DB_BACKEND === 'citus' ? [] : [
+    '**/*.citus.integration.test.?(c|m)[jt]s?(x)',
+    '../**/*.citus.integration.test.?(c|m)[jt]s?(x)',
+  ]),
   ...(process.env.RUN_VISUAL ? [] : ['**/src/test/visual/**']),
   // *.db.test.* suites (shared/workflow businessOperations.*) recreate a
   // live Postgres database and mutate DB_* env for the whole fork — they
@@ -256,6 +260,7 @@ export default defineConfig({
       // every CI lane (e.g. workspace-unit never builds it).
       { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/tenantDb.ts') },
       { find: /^@alga-psa\/db\/writeAdmission$/, replacement: path.resolve(__dirname, '../packages/db/src/writeAdmission.ts') },
+      { find: /^@alga-psa\/db\/writeOrigin$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/writeOrigin.ts') },
       // Same as workDate: ./reassignTicketResources maps to src/lib, not a mirror path.
       { find: /^@alga-psa\/db\/reassignTicketResources$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/reassignTicketResources.ts') },
 
@@ -358,6 +363,8 @@ export default defineConfig({
       { find: /^@alga-psa\/ee-microsoft-teams\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/microsoft-teams/src/$1') },
       { find: /^@alga-psa\/ee-threecx$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/index.ts') },
       { find: /^@alga-psa\/ee-threecx\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/$1') },
+      { find: /^@alga-psa\/ee-avalara$/, replacement: path.resolve(__dirname, '../ee/packages/avalara/src/index.ts') },
+      { find: /^@alga-psa\/ee-avalara\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/avalara/src/$1') },
       { find: /^@alga-psa\/ee-salesbuildr$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/index.ts') },
       { find: /^@alga-psa\/ee-salesbuildr\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/$1') },
       { find: /^@alga-psa\/ee-yeastar$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/index.ts') },
@@ -417,6 +424,7 @@ export default defineConfig({
       { find: /^@alga-psa\/emulator-huntress$/, replacement: path.resolve(__dirname, '../packages/emulators/huntress/src/index.ts') },
       { find: /^@alga-psa\/emulator-action1$/, replacement: path.resolve(__dirname, '../packages/emulators/action1/src/index.ts') },
       { find: /^@alga-psa\/emulator-salesbuildr$/, replacement: path.resolve(__dirname, '../packages/emulators/salesbuildr/src/index.ts') },
+      { find: /^@alga-psa\/emulator-avalara$/, replacement: path.resolve(__dirname, '../packages/emulators/avalara/src/index.ts') },
       { find: /^@alga-psa\/emulator-yeastar$/, replacement: path.resolve(__dirname, '../packages/emulators/yeastar/src/index.ts') },
       { find: /^@alga-psa\/emulator-algapay$/, replacement: path.resolve(__dirname, '../packages/emulators/algapay/src/index.ts') },
 

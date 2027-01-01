@@ -80,6 +80,26 @@ describe('EntraDiagnosticsDialog', () => {
     mocks.getMappings.mockResolvedValue({ success: true, data: { mappings: [] } });
   });
 
+  it('passes a navigation recommendation to the console callback', async () => {
+    const onNavigate = vi.fn();
+    mocks.runConnection.mockResolvedValue({
+      success: true,
+      data: {
+        ...connectionReport,
+        recommendations: [{
+          code: 'review',
+          severity: 'warn',
+          text: 'Review ambiguous matches.',
+          action: { kind: 'navigate', payload: 'review-queue' },
+        }],
+      },
+    });
+    render(<EntraDiagnosticsDialog isOpen onClose={vi.fn()} onNavigate={onNavigate} />);
+    await screen.findByText('Review ambiguous matches.');
+    fireEvent.click(document.getElementById('entra-diag-rec-review')!);
+    expect(onNavigate).toHaveBeenCalledWith('review-queue');
+  });
+
   it('renders API-client remedies from rec.text and keeps the legacy key text', async () => {
     const allowlist = "CIPP refused the tenant list (listtenants) with HTTP 403. This usually means our egress IP is not in the API client's allowlist: add our egress IPs under Allowed IP Ranges.";
     const html = 'CIPP answered with a web page instead of API data: the API URL is missing /api or points at the wrong host.';

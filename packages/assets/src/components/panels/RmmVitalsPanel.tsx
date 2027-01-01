@@ -18,7 +18,7 @@ interface RmmVitalsPanelProps {
 }
 
 const VitalRow = ({ label, value }: { label: string, value: React.ReactNode }) => (
-  <div className="flex items-start gap-2 min-h-[24px]">
+  <div className="flex items-start gap-toolbar min-h-[24px]">
     <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
     <div className="flex-1">
       {typeof value === 'string' ? <span className="text-sm text-gray-900">{value}</span> : value}
@@ -127,7 +127,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
             id="refresh-rmm-vitals-btn"
             variant="ghost" 
             size="sm" 
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={onRefresh}
             disabled={isRefreshing}
           >
@@ -145,7 +145,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
           <VitalRow 
             label={t('rmmVitalsPanel.fields.agentStatus', { defaultValue: 'Agent status' })}
             value={
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <StatusBadge status={(effectiveData.agent_status as any) || 'unknown'} size="sm" showIcon={false} />
                 {effectiveData.last_check_in && (
                   <span className="text-sm text-gray-500">

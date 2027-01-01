@@ -7,6 +7,7 @@ const actions = vi.hoisted(() => ({
   enable: vi.fn(), options: vi.fn(), choices: vi.fn(), state: vi.fn(), preview: vi.fn(), purchase: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? (o ? `${_k} ${Object.values(o).join(' ')}` : _k)).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
   useFormatters: () => ({ formatCurrency: (n: number, c: string) => `${c} ${n.toFixed(2)}`, formatDate: (d: Date) => d.toISOString() }),
 }));

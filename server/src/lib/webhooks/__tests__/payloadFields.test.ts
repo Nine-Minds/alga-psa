@@ -108,6 +108,14 @@ describe('webhook payload fields', () => {
     });
   });
 
+  it('keeps the origin of a ticket or task change whatever is selected, without making it selectable', () => {
+    const origin = { kind: 'api_key', id: 'key-1' };
+    expect(applyPayloadAllowlist('ticket', { ticket_id: 'ticket-1', title: 'Alert', origin }, [])).toEqual({ ticket_id: 'ticket-1', origin });
+    expect(applyPayloadAllowlist('project', { project_id: 'project-1', task_name: 'Plan', origin: null }, [])).toEqual({ project_id: 'project-1', origin: null });
+    expect(applyPayloadAllowlist('contact', { contact_id: 'contact-1', origin }, [])).toEqual({ contact_id: 'contact-1' });
+    expect(payloadFieldsByEntitySchema.safeParse({ ticket: ['origin'] }).success).toBe(false);
+  });
+
   it('allows selecting and projecting ticket_origin and source on ticket payloads', () => {
     expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('ticket_origin');
     expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('source');

@@ -5,7 +5,7 @@
   "main": "dist/ee/temporal-workflows/src/worker.js",
   "type": "module",
   "scripts": {
-    "build": "npm run build:ts && node scripts/copy-co-managed-package-runtime.mjs && npm run verify:email-build && npm run verify:migration-build && npm run verify:salesbuildr-build",
+    "build": "npm run build:ts && node scripts/copy-co-managed-package-runtime.mjs && npm run verify:email-build && npm run verify:migration-build && npm run verify:salesbuildr-build && npm run verify:avalara-build",
     "build:ts": "NODE_OPTIONS=--max-old-space-size=8192 tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f && node scripts/verify-alias-rewrites.mjs && node ../../shared/bundleBoundedRecurrenceRuntime.mjs dist/shared/utils/boundedRRuleIterator.js",
     "verify:email-build": "node --import ./scripts/worker-email-build-loader.mjs ./scripts/verify-email-build.mjs && node ./scripts/verify-email-build-placeholder.mjs",
     "dev": "tsx watch src/worker.ts",
@@ -13,6 +13,7 @@
     "start:worker": "node dist/ee/temporal-workflows/src/worker.js",
     "start:client": "node dist/ee/temporal-workflows/src/client.js",
     "check:billing-catalog-loader": "tsx scripts/check-billing-catalog-loader.ts",
+    "migrate:legacy-maintenance-trackers": "node dist/ee/temporal-workflows/src/scripts/20261227-retire-legacy-maintenance-trackers.js",
     "upgrade:tenant-product": "tsx src/scripts/upgrade-tenant-product.ts",
     "test": "vitest",
     "test:package-artifact": "node --test ../../scripts/tests/co-managed-package-artifact.test.mjs",
@@ -25,6 +26,7 @@
     "docker:test:down": "docker-compose -f docker-compose.test.yml down --volumes",
     "type-check": "tsc --noEmit",
     "verify:migration-build": "node scripts/verify-migration-build.mjs",
+    "verify:avalara-build": "node scripts/verify-avalara-build.mjs",
     "verify:salesbuildr-build": "node scripts/verify-salesbuildr-build.mjs"
   },
   "engines": {
@@ -35,6 +37,7 @@
     "@alga-psa/billing": "file:../../packages/billing",
     "@alga-psa/clients": "file:../../packages/clients",
     "@alga-psa/co-managed": "file:../../packages/co-managed",
+    "@alga-psa/conversations": "file:../../packages/conversations",
     "@alga-psa/core": "file:../../packages/core",
     "@alga-psa/db": "file:../../packages/db",
     "@alga-psa/email": "file:../../packages/email",

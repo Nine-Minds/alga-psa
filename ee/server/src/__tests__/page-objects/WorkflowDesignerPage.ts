@@ -450,7 +450,7 @@ export class WorkflowDesignerPage {
   }
 
   async getEffectiveSchemaRef(): Promise<string | null> {
-    const inferredIndicator = this.page.locator('#workflow-designer-contract-section .font-mono');
+    const inferredIndicator = this.page.locator('#workflow-designer-contract-section .font-identifier');
     if (await inferredIndicator.count() > 0) {
       return await inferredIndicator.first().textContent();
     }

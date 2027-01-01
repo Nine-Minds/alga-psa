@@ -44,7 +44,7 @@ export default async function TimeSheetPage({ params }: { params: Promise<{ id: 
   try {
     const timeSheet = await fetchTimeSheet(id);
     if (isReturnedActionError(timeSheet)) {
-      return <div className="p-6 text-sm text-red-600">{getErrorMessage(timeSheet)}</div>;
+      return <div className="text-sm text-red-600">{getErrorMessage(timeSheet)}</div>;
     }
 
     if (!timeSheet.tenant || !timeSheet.user_id) {
@@ -84,7 +84,7 @@ export default async function TimeSheetPage({ params }: { params: Promise<{ id: 
       isReturnedActionError(initialComments) ? getErrorMessage(initialComments) :
       null;
     if (initialLoadError) {
-      return <div className="p-6 text-sm text-red-600">{initialLoadError}</div>;
+      return <div className="text-sm text-red-600">{initialLoadError}</div>;
     }
 
     return (

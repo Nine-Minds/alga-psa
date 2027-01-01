@@ -38,6 +38,8 @@ export const lightTokens: Record<string, string> = {
   '--alga-row-even': '#f9fafb',
   '--alga-row-odd': '#ffffff',
   '--alga-row-hover': '#f6f0fe',
+  '--alga-selected-tint': '18%',
+  '--alga-selected-tint-hover': '26%',
 };
 
 export const darkTokens: Record<string, string> = {
@@ -72,4 +74,6 @@ export const darkTokens: Record<string, string> = {
   '--alga-row-even': '#1b1530',
   '--alga-row-odd': '#1e1836',
   '--alga-row-hover': '#221743',
+  '--alga-selected-tint': '30%',
+  '--alga-selected-tint-hover': '38%',
 };

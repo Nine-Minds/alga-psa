@@ -14,7 +14,7 @@ describe('client portal support contact display choice', () => {
     }
     // The two inputs and the checkboxes share one two-column row.
     expect(settingsSource).toMatch(
-      /grid grid-cols-1 gap-6 sm:grid-cols-2[\s\S]*id="support-email"[\s\S]*id="support-phone"[\s\S]*SUPPORT_CONTACT_DISPLAY_LINES\.map/,
+      /grid grid-cols-1 gap-field sm:grid-cols-2[\s\S]*id="support-email"[\s\S]*id="support-phone"[\s\S]*SUPPORT_CONTACT_DISPLAY_LINES\.map/,
     );
     expect(settingsSource).toContain('<Checkbox');
   });

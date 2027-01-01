@@ -65,7 +65,7 @@ export default function CollapsiblePasswordChangeForm({ onSuccess, className }: 
 
   return (
     <Card className={className}>
-      <div className="p-4">
+      <div className="p-tile">
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
@@ -81,7 +81,7 @@ export default function CollapsiblePasswordChangeForm({ onSuccess, className }: 
       </div>
       {isExpanded && (
         <CardContent className="pt-0">
-          <form onSubmit={handleChangePassword} className="space-y-4">
+          <form onSubmit={handleChangePassword} className="space-y-field">
             <div>
               <Label htmlFor="currentPassword">{t('password.fields.currentPassword')}</Label>
               <div className="relative">

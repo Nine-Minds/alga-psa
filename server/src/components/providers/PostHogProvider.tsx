@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { attachPostHogClient, isPostHogEnabled, posthogConfig } from '@alga-psa/analytics/client';
+import type { PostHogConnection } from '@alga-psa/core/posthogConnection';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/hooks';
 import {
   PostHogClientProvider,
@@ -31,15 +32,19 @@ const ANALYTICS_FREE_PATH = /^\/quote\/[^/]+/;
 
 interface PostHogProviderProps {
   children: React.ReactNode;
+  // Read by the server at runtime, so one image can serve every region. Null
+  // keeps the browser from contacting PostHog.
+  connection: PostHogConnection | null;
   // Server-evaluated flags handed to the client so gated UI renders without a
   // flicker. Empty unless a rollout in progress needs it.
   initialFeatureFlags?: Record<string, boolean | string>;
 }
 
-export function PostHogProvider({ children, initialFeatureFlags = {} }: PostHogProviderProps) {
+export function PostHogProvider({ children, connection, initialFeatureFlags = {} }: PostHogProviderProps) {
   const [posthogClient, setPosthogClient] = useState<PostHogClientLike | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const initialFeatureFlagsRef = useRef(initialFeatureFlags);
+  const connectionRef = useRef(connection);
 
   useEffect(() => {
     setIsHydrated(true);
@@ -55,14 +60,17 @@ export function PostHogProvider({ children, initialFeatureFlags = {} }: PostHogP
       return;
     }
 
+    const project = connectionRef.current;
+    if (!project) return;
+
     let cancelled = false;
     const loadPostHog = async () => {
       try {
         const { default: posthog } = await import('posthog-js');
         if (cancelled) return;
-        posthog.init(posthogConfig.apiKey, {
-          api_host: posthogConfig.apiHost,
-          ui_host: posthogConfig.uiHost,
+        posthog.init(project.key, {
+          api_host: project.host,
+          ui_host: project.uiHost,
           ...posthogConfig.defaultConfig,
           debug: process.env.NODE_ENV === 'development',
           loaded: (client) => {

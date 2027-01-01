@@ -13,6 +13,7 @@ import { getServices } from '../actions/serviceCatalogActions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface PhaseQuickAddProps {
   projectId: string;
@@ -76,6 +77,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         handleError(newPhase);
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       onPhaseAdded(newPhase);
       onClose();
     } catch (error) {
@@ -115,14 +117,14 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
     >
       <DialogContent>
           {hasAttemptedSubmit && !phaseName.trim() && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('projectDetail.phaseNameRequired', 'Phase name cannot be empty')}
               </AlertDescription>
             </Alert>
           )}
           <form id="phase-quick-add-form" onSubmit={handleSubmit} className="flex flex-col">
-            <div className="space-y-4 mb-2 mt-2">
+            <div className="space-y-field mb-field">
               <TextArea
                 value={phaseName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPhaseName(e.target.value)}
@@ -137,29 +139,29 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                 className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-field">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('startDate', 'Start date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('startDate', 'Start date')}</label>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
+                    label={t('startDate', 'Start date')}
                     clearable={true}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate', 'End date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('endDate', 'End date')}</label>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
-                    placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
+                    label={t('endDate', 'End date')}
                     clearable={true}
                   />
                 </div>
               </div>
               {/* Default service for time entries logged against this phase's tasks */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectPhases.serviceLabel', 'Default service (for time entries)')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectPhases.serviceLabel', 'Default service (for time entries)')}</label>
                 <SearchableSelect
                   id="phase-quick-add-service-select"
                   value={serviceId || ''}
@@ -175,7 +177,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   className="w-full"
                   dropdownMode="overlay"
                 />
-                <p className="text-xs text-gray-500 mt-1">{t('projectPhases.serviceHelp', "Used for time entries on this phase's tasks when the task itself sets no service.")}</p>
+                <p className="text-xs text-gray-500 mt-help">{t('projectPhases.serviceHelp', "Used for time entries on this phase's tasks when the task itself sets no service.")}</p>
               </div>
             </div>
           </form>
