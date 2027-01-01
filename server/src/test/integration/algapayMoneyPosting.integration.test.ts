@@ -74,7 +74,8 @@ import {
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import {
-  expectRefundNoteProtected, expectReopenRefused, expectVoidRefused, linkedRecordServices, tenantBooks,
+  expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused, linkedRecordServices,
+  tenantBooks,
   voidUnderLock,
 } from '../../../test-utils/algapayLinkedRecords';
 
@@ -894,6 +895,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const sourceTransaction = await db('transactions')
         .where({ tenant: f.tenant, invoice_id: f.invoiceId, type: 'payment' }).first();
       const linked = [sourceTransaction.transaction_id, f.reversal.transaction_id, f.consumed!.transaction_id];
+      // Source payment ledger row, refund reversal and consumed offset.
+      await expectTransactionEditsRefused(db, f.tenant, f.actor, linked as string[]);
       const [unrelated] = await db('transactions').insert({
         tenant: f.tenant, client_id: f.clientId, type: 'credit_issuance', status: 'completed',
         currency_code: 'USD', amount: 100,

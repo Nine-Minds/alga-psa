@@ -90,6 +90,27 @@ async function expectSettlementRefused(knex: Knex, tenant: string, actor: string
   await db.table('transactions').where(unrelated).delete();
 }
 
+/** No generic edit or delete reaches a ledger row of a linked correction. */
+export async function expectTransactionEditsRefused(
+  knex: Knex, tenant: string, actor: string, transactionIds: string[],
+) {
+  const { financial, ctx } = linkedRecordServices(knex, tenant, actor);
+  const before = await tenantBooks(knex, tenant);
+  for (const transactionId of transactionIds) {
+    const calls: Array<() => Promise<unknown>> = [
+      ...[{ metadata: {} }, { amount: 1 }, { status: 'rejected' }, { type: 'service_adjustment' }]
+        .map((patch) => () => financial.update(transactionId, patch as any, ctx)),
+      () => financial.delete(transactionId, ctx),
+    ];
+    for (const call of calls) {
+      const error: any = await call().then(() => null, (failure) => failure);
+      expect(error?.message).toMatch(/belongs to an AlgaPay refund correction/);
+      expect(handleApiError(error).status).toBe(409);
+    }
+  }
+  expect(await tenantBooks(knex, tenant)).toEqual(before);
+}
+
 /** Every financial record a refusal must leave alone. */
 export async function tenantBooks(knex: Knex, tenant: string) {
   const db = tenantDb(knex, tenant);

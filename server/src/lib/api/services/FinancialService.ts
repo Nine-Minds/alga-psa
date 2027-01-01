@@ -461,19 +461,72 @@ export class FinancialService extends BaseService<ITransaction> {
     });
   }
 
-  /** An update must not turn a row into what createTransaction refuses to write. */
+  /**
+   * Generic edit. Replaces BaseService.update so the checks and the write share
+   * one transaction. It also refuses to turn a row into what createTransaction
+   * refuses to write.
+   */
   async update(id: string, data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
-    if (data.type || data.invoice_id) {
-      const { knex } = await this.getKnex();
-      const existing = await tenantDb(knex, context.tenant).table('transactions')
-        .where('transaction_id', id)
-        .first('type', 'invoice_id');
-      const next = { ...existing, ...data };
-      if (existing && next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
-        await assertNotLinkedRefundNote(knex, context.tenant, next.invoice_id);
+    return this.mutationTransaction(context, async (trx) => {
+      const existing = await this.lockUnlinkedTransaction(trx, context.tenant, id, data.invoice_id);
+      if (existing && (data.type || data.invoice_id)) {
+        const next = { ...existing, ...data };
+        if (next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
+          await assertNotLinkedRefundNote(trx, context.tenant, next.invoice_id);
+        }
       }
+
+      const [result] = await this.buildTenantScopedQuery(trx, context)
+        .where(this.primaryKey, id)
+        .update(await this.addUpdateAuditFields(trx, data, context))
+        .returning('*');
+      if (!result) {
+        throw new Error('Resource not found or permission denied');
+      }
+      return result as ITransaction;
+    });
+  }
+
+  /** Generic delete, reachable through the financial controller's `delete()` routes. */
+  async delete(id: string, context: ServiceContext): Promise<void> {
+    await this.mutationTransaction(context, async (trx) => {
+      await this.lockUnlinkedTransaction(trx, context.tenant, id);
+      await this.buildTenantScopedQuery(trx, context).where(this.primaryKey, id).delete();
+    });
+  }
+
+  /**
+   * Locks a transaction for a generic edit or delete and refuses the ledger rows
+   * of an AlgaPay refund correction. Invoice locks come first, in invoice_id
+   * order, and the linked check runs under them.
+   */
+  private async lockUnlinkedTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    transactionId: string,
+    targetInvoiceId?: string
+  ) {
+    const db = tenantDb(trx, tenant);
+    const row = () => db.table('transactions').where('transaction_id', transactionId);
+    const seen = await row().first('invoice_id');
+    const invoiceIds = [seen?.invoice_id, targetInvoiceId].filter(Boolean) as string[];
+    if (invoiceIds.length > 0) {
+      await db.table('invoices')
+        .whereIn('invoice_id', invoiceIds)
+        .orderBy('invoice_id')
+        .forUpdate()
+        .select('invoice_id');
     }
-    return super.update(id, data, context);
+
+    const existing = await row().forUpdate().first();
+    if (!existing) return undefined;
+    if (existing.invoice_id && !invoiceIds.includes(existing.invoice_id)) {
+      throw new ConflictError('The transaction changed while it was being updated. Please try again.');
+    }
+    if (await isLinkedAdjustmentTransaction(trx, tenant, existing)) {
+      throw new ConflictError(LINKED_TRANSACTION_MESSAGE);
+    }
+    return existing;
   }
 
   /**

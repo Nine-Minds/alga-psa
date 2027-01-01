@@ -37,7 +37,7 @@ export const LINKED_PAYMENT_MESSAGE =
   'This payment is linked to an AlgaPay refund correction and cannot be reversed here.';
 
 export const LINKED_TRANSACTION_MESSAGE =
-  'This transaction belongs to an AlgaPay refund correction and cannot be approved, rejected or reversed.';
+  'This transaction belongs to an AlgaPay refund correction and cannot be edited, deleted, approved, rejected or reversed.';
 
 async function findRefundNoteKind(
   conn: Knex | Knex.Transaction,

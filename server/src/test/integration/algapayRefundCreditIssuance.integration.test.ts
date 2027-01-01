@@ -18,7 +18,8 @@ import { FinancialService } from '../../lib/api/services/FinancialService';
 import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { handleApiError } from '../../lib/api/middleware/apiMiddleware';
 import {
-  bulkApplyCredit, expectRefundNoteProtected, expectReopenRefused, expectVoidRefused, linkedRecordServices,
+  bulkApplyCredit, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused,
+  linkedRecordServices,
   setStatusByWebhook, tenantBooks,
 } from '../../../test-utils/algapayLinkedRecords';
 import { recordExternalPayment, reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
@@ -1569,6 +1570,59 @@ describe('T002 linked AlgaPay corrections refuse generic mutation (issued credit
       reverseCreditApplicationsForInvoice(trx, f.tenant, target, f.actor, 'T002 replay'));
     expect((await rows()).filter(row => row.type === 'credit_adjustment')).toHaveLength(1);
     expect(await available(f)).toBe(5000);
+  });
+
+  it('refuses generic edit and delete of the issuance, application and restoration rows', async () => {
+    const { f, issued } = await issuedFixture();
+    const profile = f.originalProfile.billing_profile_id;
+    const restored = await targetInvoice(f, profile, currency);
+    const held = await targetInvoice(f, profile, currency);
+    await applyCreditToInvoice(f.client.client_id, restored, 1000);
+    await applyCreditToInvoice(f.client.client_id, held, 3000);
+    expect(await unfinalizeInvoice(restored)).toEqual({ success: true });
+    expect(await available(f)).toBe(2000);
+
+    const row = (invoiceId: string, type: string) =>
+      f.db.table('transactions').where({ invoice_id: invoiceId, type }).first();
+    const restoration = await row(restored, 'credit_adjustment');
+    await expectTransactionEditsRefused(context.db, f.tenant, f.actor, [
+      issued.transactionId,
+      (await row(held, 'credit_application')).transaction_id,
+      (await row(restored, 'credit_application')).transaction_id,
+      restoration.transaction_id,
+    ]);
+
+    // Dropping `reversal_of` would make the restored draw look active again.
+    const { financial, ctx } = linkedRecordServices(context.db, f.tenant, f.actor);
+    const { reversal_of: _dropped, ...metadata } = restoration.metadata;
+    await expect(financial.update(restoration.transaction_id, { metadata } as any, ctx))
+      .rejects.toThrow('AlgaPay refund correction');
+    await context.db.transaction(trx =>
+      reverseCreditApplicationsForInvoice(trx, f.tenant, restored, f.actor, 'T002 replay'));
+    expect(await available(f)).toBe(2000);
+  });
+
+  it('still edits and deletes ordinary transactions in the same tenant', async () => {
+    const { f } = await issuedFixture();
+    const { financial, ctx } = linkedRecordServices(context.db, f.tenant, f.actor);
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const ids = (await f.db.table('transactions').insert([invoiceId, null].map(invoice_id => ({
+      tenant: f.tenant, client_id: f.client.client_id, invoice_id, type: 'service_adjustment',
+      status: 'completed', amount: 100,
+    }))).returning('transaction_id')).map(row => row.transaction_id as string);
+
+    for (const transactionId of ids) {
+      expect(await financial.update(transactionId, { metadata: { note: 'edited' } } as any, ctx))
+        .toMatchObject({ transaction_id: transactionId, metadata: { note: 'edited' } });
+      await financial.update(transactionId, { amount: 250, status: 'pending' } as any, ctx);
+      const edited = await f.db.table('transactions').where({ transaction_id: transactionId }).first();
+      expect(edited).toMatchObject({ status: 'pending', metadata: { note: 'edited' } });
+      expect(Number(edited.amount)).toBe(250);
+      await financial.delete(transactionId, ctx);
+      expect(await f.db.table('transactions').where({ transaction_id: transactionId }).first()).toBeUndefined();
+    }
+    await expect(financial.update(randomUUID(), { amount: 1 } as any, ctx))
+      .rejects.toThrow('Resource not found or permission denied');
   });
 
   it('has the database reject direct writes that would break the refund origin', async () => {
