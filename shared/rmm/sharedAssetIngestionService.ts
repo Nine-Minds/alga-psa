@@ -149,8 +149,11 @@ function orderedConnectivityPatch(
   // A delayed, timestamp-free positive can still report an earlier sighting.
   // A contradictory provider timestamp stays rejected on replay.
   const delayedPollSighting = requestOrder < 0 && observedAt?.getTime() === requestedAt?.getTime();
-  if (observedAt && (!staleEvidence || delayedPollSighting) && lastSeenAt &&
-      (!previousSighting || lastSeenAt > previousSighting)) {
+  // An offline reading's last-seen time is the provider's own history. It says
+  // nothing about current state, so it needs no connectivity evidence.
+  const sightingAccepted = observation.agentStatus === 'offline' ||
+    Boolean(observedAt && (!staleEvidence || delayedPollSighting));
+  if (sightingAccepted && lastSeenAt && (!previousSighting || lastSeenAt > previousSighting)) {
     patch.last_seen_at = lastSeenAt;
   }
   return {

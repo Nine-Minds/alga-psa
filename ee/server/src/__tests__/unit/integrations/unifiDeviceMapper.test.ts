@@ -85,26 +85,58 @@ describe('unifi device mapper', () => {
     expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ id: null, macAddress: null }), scopeKey: 'h:s', requestedAt })).toBeNull();
   });
 
-  it('uses a trustworthy sighting separately from an untimestamped state observation', () => {
-    expect(observeUniFiDeviceState(device({ lastSeenAt: '2026-12-20T10:30:00+01:00' }), requestedAt))
-      .toMatchObject({
-        agentStatus: 'online',
-        lastSeenAt: '2026-12-20T09:30:00.000Z',
-        connectivityObservedAt: requestedAt.toISOString(),
-      });
-    expect(observeUniFiDeviceState(device({
-      lastSeenAt: '2026-12-20T11:45:00Z',
-      stateChangedAt: '2026-12-20T10:00:00Z',
-    }), requestedAt)).toMatchObject({
-      lastSeenAt: '2026-12-20T11:45:00.000Z',
-      connectivityObservedAt: '2026-12-20T11:45:00.000Z',
+  describe('last-seen evidence', () => {
+    const now = requestedAt.toISOString();
+    const changed = '2026-12-19T08:00:00.000Z';
+    const seen = '2026-12-20T09:30:00.000Z';
+    const observe = (fields: Partial<UniFiDevice>) => observeUniFiDeviceState(device(fields), requestedAt);
+    // Unzoned, impossible and post-request times are all untrustworthy.
+    const invalidTimes = ['2026-12-20T09:30:00', '2026-02-30T00:00:00Z', '2026-12-20T12:00:01Z', ''];
+
+    it('takes the provider time for an OFFLINE reading', () => {
+      expect(observe({ state: 'OFFLINE', lastSeenAt: '2026-12-20T10:30:00+01:00', stateChangedAt: changed }))
+        .toMatchObject({ agentStatus: 'offline', lastSeenAt: seen, connectivityObservedAt: changed });
     });
-    expect(observeUniFiDeviceState(device({
-      state: 'OFFLINE',
-      lastSeenAt: '2026-12-20T10:00:00Z',
-    }), requestedAt)).toMatchObject({
-      lastSeenAt: null,
-      connectivityObservedAt: requestedAt.toISOString(),
+
+    it('still reports an OFFLINE sighting when the state-change time is invalid', () => {
+      expect(observe({ state: 'OFFLINE', lastSeenAt: seen, stateChangedAt: 'nonsense' }))
+        .toMatchObject({ lastSeenAt: seen, connectivityObservedAt: null });
+    });
+
+    it('never substitutes poll or state-change time for an OFFLINE reading', () => {
+      for (const lastSeenAt of [null, undefined, ...invalidTimes]) {
+        expect(observe({ state: 'OFFLINE', lastSeenAt }).lastSeenAt).toBeNull();
+        expect(observe({ state: 'OFFLINE', lastSeenAt, stateChangedAt: changed }).lastSeenAt).toBeNull();
+      }
+    });
+
+    it('takes the provider time for an ONLINE reading and lets it raise the evidence clock', () => {
+      expect(observe({ lastSeenAt: seen, stateChangedAt: changed }))
+        .toMatchObject({ lastSeenAt: seen, connectivityObservedAt: seen });
+      expect(observe({ lastSeenAt: seen })).toMatchObject({ lastSeenAt: seen, connectivityObservedAt: now });
+    });
+
+    it('uses request start for an ONLINE reading without a last-seen time', () => {
+      expect(observe({})).toMatchObject({ lastSeenAt: now, connectivityObservedAt: now });
+      expect(observe({ stateChangedAt: changed }))
+        .toMatchObject({ lastSeenAt: now, connectivityObservedAt: changed });
+      expect(observe({ stateChangedAt: 'nonsense' }))
+        .toMatchObject({ lastSeenAt: now, connectivityObservedAt: null });
+    });
+
+    it('gives no sighting for an ONLINE reading whose last-seen time is invalid', () => {
+      for (const lastSeenAt of invalidTimes) {
+        expect(observe({ lastSeenAt }).lastSeenAt).toBeNull();
+        expect(observe({ lastSeenAt, stateChangedAt: changed }))
+          .toMatchObject({ lastSeenAt: null, connectivityObservedAt: changed });
+      }
+    });
+
+    it('gives no sighting for a transitional or unknown state', () => {
+      for (const state of ['UPDATING', 'SOMETHING_NEW']) {
+        expect(observe({ state, lastSeenAt: seen, stateChangedAt: changed }))
+          .toMatchObject({ agentStatus: null, lastSeenAt: null, connectivityObservedAt: null });
+      }
     });
   });
 });

@@ -101,7 +101,126 @@ async function expectConnectivity(target: Fixture, state: string | null, minute:
   expect(row.last_seen_at?.toISOString() ?? null).toBe(minute === null ? null : iso(minute));
 }
 
+type Path = 'sync' | 'reconciliation';
+
+function observe(path: Path, target: Fixture, reading: ReturnType<typeof device>, minute: number) {
+  return path === 'sync'
+    ? runUniFiFullSync(target, syncInput(reading, minute))
+    : reconcile(target, reading, minute);
+}
+
+/** Everything a sighting must leave untouched when the device is offline. */
+async function connectivityOutcome(target: Fixture) {
+  const row = await asset(target);
+  const mapping = await db('tenant_external_entity_mappings')
+    .where({ tenant: target.tenant, external_entity_id: deviceId }).first('metadata');
+  return {
+    agentStatus: row.agent_status,
+    observedAt: mapping.metadata.connectivityObservedAt,
+    requestedAt: mapping.metadata.connectivityRequestedAt,
+    conditions: await db('rmm_condition_states').where({ tenant: target.tenant })
+      .select('state', 'last_observation_at', 'last_observation_kind', 'last_trusted_evidence_at', 'pending_since'),
+    alerts: await db('rmm_alerts').where({ tenant: target.tenant }).select('status', 'triggered_at'),
+  };
+}
+
+const alertStatuses = async (target: Fixture) =>
+  (await db('rmm_alerts').where({ tenant: target.tenant })).map(({ status }) => status);
+
 describe('UniFi connectivity persistence', () => {
+  describe.each(['sync', 'reconciliation'] as const)('last seen through %s', (path) => {
+    it.each([
+      ['no state-change time', {}],
+      ['a current state-change time', { lastStateChangeAt: iso(2) }],
+    ])('stores an OFFLINE last-seen time without other effects, with %s', async (_label, fields) => {
+      const without = await fixture();
+      const withSighting = await fixture();
+      const cases = [
+        { target: without, reading: device('OFFLINE', fields) },
+        { target: withSighting, reading: device('OFFLINE', { ...fields, lastSeenAt: iso(2) }) },
+      ];
+      for (const { target, reading } of cases) {
+        await runUniFiFullSync(target, syncInput(device('ONLINE', { lastSeenAt: iso(0) }), 1));
+        await observe(path, target, reading, 3);
+      }
+      await expectConnectivity(without, 'offline', 0);
+      await expectConnectivity(withSighting, 'offline', 2);
+      expect(await connectivityOutcome(withSighting)).toEqual(await connectivityOutcome(without));
+
+      // The following alert check reaches the same outcome either way.
+      for (const { target, reading } of cases) await reconcile(target, reading, 4);
+      expect(await connectivityOutcome(withSighting)).toEqual(await connectivityOutcome(without));
+      expect(await alertStatuses(withSighting)).toEqual(['active']);
+    });
+
+    it('fills in the sighting of an offline asset that never had one', async () => {
+      const without = await fixture();
+      const withSighting = await fixture();
+      for (const target of [without, withSighting]) {
+        await runUniFiFullSync(target, syncInput(device('OFFLINE'), 1));
+        await expectConnectivity(target, 'offline', null);
+      }
+      await observe(path, without, device('OFFLINE'), 2);
+      await observe(path, withSighting, device('OFFLINE', { lastSeenAt: iso(0) }), 2);
+      await expectConnectivity(without, 'offline', null);
+      await expectConnectivity(withSighting, 'offline', 0);
+      expect(await connectivityOutcome(withSighting)).toEqual(await connectivityOutcome(without));
+    });
+
+    it.each([
+      ['invalid', 'nonsense'],
+      ['older than the recorded state', iso(0)],
+    ])('stores an OFFLINE last-seen time when the state-change time is %s', async (_label, changedAt) => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('ONLINE', { lastSeenAt: iso(0) }), 2));
+      await observe(path, target, device('OFFLINE', { lastStateChangeAt: changedAt, lastSeenAt: iso(1) }), 3);
+      await expectConnectivity(target, 'online', 1);
+      expect((await connectivityOutcome(target)).observedAt).toBe(iso(2));
+      expect(await alertStatuses(target)).toEqual([]);
+    });
+
+    it.each([
+      ['absent', {}],
+      ['unzoned', { lastSeenAt: '2026-12-20T12:02:00' }],
+      ['in the future', { lastSeenAt: iso(30) }],
+    ])('leaves the sighting alone when an OFFLINE last-seen time is %s', async (_label, fields) => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+      await observe(path, target, device('OFFLINE', { lastStateChangeAt: iso(2), ...fields }), 3);
+      await expectConnectivity(target, 'offline', 1);
+    });
+
+    it('shows the check time for an online device with only an old state-change time', async () => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('UPDATING'), 1));
+      const reading = device('ONLINE', { lastStateChangeAt: iso(0) });
+      await observe(path, target, reading, 3);
+      await expectConnectivity(target, 'online', 3);
+      await observe(path, target, reading, 6);
+      await expectConnectivity(target, 'online', 6);
+      expect((await connectivityOutcome(target)).observedAt).toBe(iso(0));
+    });
+
+    it('never moves the sighting backwards for a delayed poll', async () => {
+      const target = await fixture();
+      const reading = device('ONLINE', { lastStateChangeAt: iso(0) });
+      await runUniFiFullSync(target, syncInput(reading, 5));
+      await observe(path, target, reading, 4);
+      await observe(path, target, device('ONLINE'), 3);
+      await observe(path, target, device('OFFLINE', { lastSeenAt: iso(2) }), 2);
+      await expectConnectivity(target, 'online', 5);
+    });
+
+    it.each([1, 2])('refuses an ONLINE reading that changed at minute %i, no newer than the outage', async (changedAt) => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+      await reconcile(target, device('OFFLINE', { lastStateChangeAt: iso(2) }), 3);
+      await observe(path, target, device('ONLINE', { lastStateChangeAt: iso(changedAt) }), 4);
+      await expectConnectivity(target, 'offline', 1);
+      expect(await alertStatuses(target)).toEqual(['active']);
+    });
+  });
+
   describe.each(['reconciliation', 'sync'] as const)('uncertain %s polls', (uncertainPath) => {
     describe.each(['offline', 'online'] as const)('with an %s asset', (stableStatus) => {
       it.each(['failed site', 'empty listing', 'updating', 'rejected transition'] as const)(
@@ -202,7 +321,7 @@ describe('UniFi connectivity persistence', () => {
       } else {
         expect((await reconcile(target, device('OFFLINE'), 4)).ingested).toBe(0);
       }
-      await expectConnectivity(target, 'online', 2);
+      await expectConnectivity(target, 'online', 5);
       const alerts = await db('rmm_alerts').where({ tenant: target.tenant });
       expect(alerts.map(({ status }) => status)).toEqual(['resolved']);
     },

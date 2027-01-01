@@ -73,15 +73,18 @@ export function observeUniFiDeviceState(device: UniFiDevice, requestedAt: Date) 
   const stateObservationTime = device.stateChangedAt == null ? polledAt : stateChangedAt;
   let connectivityObservedAt = agentStatus ? stateObservationTime : null;
   let lastSeenAt: string | null = null;
-  if (agentStatus === 'online') {
-    // Prefer the provider check-in time, using a transition to ONLINE when
-    // no reliable check-in was supplied.
-    lastSeenAt = providerSighting ?? stateChangedAt;
-    if (device.lastSeenAt == null && device.stateChangedAt == null) lastSeenAt = polledAt;
-    // A newer confirmed check-in also orders this ONLINE observation. Both
+  if (agentStatus === 'offline') {
+    // Only the provider knows when an offline device was last there.
+    lastSeenAt = providerSighting;
+  } else if (agentStatus === 'online') {
+    // Without a check-in time, this poll is when we last confirmed the device.
+    // A check-in that was sent but cannot be trusted gives no sighting.
+    lastSeenAt = device.lastSeenAt == null ? polledAt : providerSighting;
+    // A newer provider check-in also orders this ONLINE observation. Request
+    // start must not, or every poll would count as fresh state evidence. Both
     // timestamps are normalized to UTC, so lexical order is chronological.
-    if (connectivityObservedAt && lastSeenAt && lastSeenAt > connectivityObservedAt) {
-      connectivityObservedAt = lastSeenAt;
+    if (connectivityObservedAt && providerSighting && providerSighting > connectivityObservedAt) {
+      connectivityObservedAt = providerSighting;
     }
   }
 
