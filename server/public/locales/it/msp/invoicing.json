@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Descrizione del ticket formattata",
         "description": "Descrizione strutturata del ticket per gli elementi di testo formattato nei fogli di lavoro cliente a pagina intera."
+      },
+      "label_ownershipNote": {
+        "label": "Nota sulla proprietà",
+        "description": "Percorso dati: {{path}}"
       }
     },
     "canvas": {

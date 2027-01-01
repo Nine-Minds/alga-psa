@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Geformateerde beskrywing van ondersteuningskaartjie",
         "description": "Gestruktureerde beskrywing van die ondersteuningskaartjie vir geformateerde tekselemente op volbladwerkvelle vir kliënte."
+      },
+      "label_ownershipNote": {
+        "label": "Eienaarskapnota",
+        "description": "Datapad: {{path}}"
       }
     },
     "canvas": {

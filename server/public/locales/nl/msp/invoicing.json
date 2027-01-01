@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Opgemaakte ticketbeschrijving",
         "description": "Gestructureerde ticketbeschrijving voor opgemaakte tekstelementen op klantenwerkbladen van een volledige pagina."
+      },
+      "label_ownershipNote": {
+        "label": "Eigendomsnotitie",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {

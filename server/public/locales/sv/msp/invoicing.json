@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formaterad ärendebeskrivning",
         "description": "Strukturerad ärendebeskrivning för element med formaterad text på helsidiga kundarbetsblad."
+      },
+      "label_ownershipNote": {
+        "label": "Ägarnotering",
+        "description": "Datasökväg: {{path}}"
       }
     },
     "canvas": {

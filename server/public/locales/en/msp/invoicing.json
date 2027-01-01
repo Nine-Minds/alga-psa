@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Rich ticket description",
         "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
+      },
+      "label_ownershipNote": {
+        "label": "Ownership note",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
