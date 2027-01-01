@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import type { IProjectTask } from '@alga-psa/types';
+import { projectFamilyFieldNames } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import {
   coManagedColumnHidden,
@@ -24,11 +25,15 @@ const PROJECT_TASK_SELECTED_FIELDS = [
 ] as const;
 
 // Every selected column participates in masking, including columns without display aliases.
+// Each column answers to every spelling in the shared project alias table plus the kernel's canonical
+// spellings (e.g. `fields.values.description_rich_text`), so no reader keeps its own alias list.
 const PROJECT_TASK_MASK_COLUMNS = {
-  ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, []])),
-  // The kernel's canonical spellings (e.g. `fields.values.description_rich_text`) hide the same columns.
-  ...Object.fromEntries(['task_name', 'description', 'description_rich_text'].map((field) => [field, [...recordReadFieldAliases('task', field)]])),
-  ...CO_MANAGED_TASK_COLUMNS,
+  ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, [
+    ...projectFamilyFieldNames('project_tasks', field), ...recordReadFieldAliases('task', field),
+  ]])),
+  ...Object.fromEntries(Object.entries(CO_MANAGED_TASK_COLUMNS).map(([field, aliases]) => [field, [
+    ...aliases, ...projectFamilyFieldNames('project_tasks', field),
+  ]])),
 };
 
 /**

@@ -2154,7 +2154,8 @@ export const moveTaskToPhase = withAuth(async (
             }
 
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId, newPhase.project_id], [
-                { resource: 'project_tasks', fields: ['phase_id', 'wbs_code', 'project_status_mapping_id', 'order_key', 'task_name', 'description', 'description_rich_text', 'assigned_to', 'estimated_hours', 'actual_hours', 'due_date', 'updated_at'] },
+                // Only what the move writes: a reader's restriction on an untouched field (a due date, a body) does not block it.
+                { resource: 'project_tasks', fields: ['phase_id', 'wbs_code', 'project_status_mapping_id', 'order_key', 'updated_at'] },
                 { resource: 'project_ticket_links', fields: ['project_id', 'phase_id'] },
                 { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
             ]);

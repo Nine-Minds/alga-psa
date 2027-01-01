@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import type { IProjectPhase } from '@alga-psa/types';
+import { projectFamilyFieldNames } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedColumnHidden, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 
@@ -12,7 +13,7 @@ const PHASE_FIELDS = [
 
 export function projectPhaseNumberHidden(redactedFields: readonly string[]): boolean {
   return coManagedColumnHidden(redactedFields, 'project_phases', 'wbs_code', [
-    'wbsCode', 'project_phases.wbsCode', 'project_phase.wbs_code', 'project_phase.wbsCode',
+    ...projectFamilyFieldNames('project_phases', 'wbs_code'), ...projectFamilyFieldNames('project_phases', 'wbsCode'),
   ]);
 }
 
@@ -21,7 +22,7 @@ function authorizedProjectPhaseQuery(trx: Knex.Transaction, tenant: string, reda
   if (mask.dropRow) return null;
   const hidden = new Set(PHASE_FIELDS.filter((field) => field === 'wbs_code'
     ? projectPhaseNumberHidden(redactedFields)
-    : coManagedColumnHidden(redactedFields, 'project_phases', field)));
+    : coManagedColumnHidden(redactedFields, 'project_phases', field, projectFamilyFieldNames('project_phases', field))));
   if (mask.body) hidden.add('description');
   const query = tenantDb(trx, tenant).table('project_phases').select(...PHASE_FIELDS.map((field) => {
     if (field === 'phase_name' && mask.title) return trx.raw('?::text as ??', [mask.neutralTitle, field]);
@@ -64,4 +65,19 @@ export async function loadAuthorizedProjectPhase(
   if (!projection) return null;
   const query = projection.query.where({ phase_id: phaseId });
   return await query.first<IProjectPhase>() ?? null;
+}
+
+/** Load the named phases of one project in a single statement, through the same masked projection. */
+export async function loadAuthorizedProjectPhasesByIds(
+  trx: Knex.Transaction,
+  tenant: string,
+  projectId: string,
+  phaseIds: readonly string[],
+  redactedFields: string[],
+): Promise<Map<string, IProjectPhase>> {
+  const ids = Array.from(new Set(phaseIds.filter(Boolean)));
+  const projection = ids.length ? authorizedProjectPhaseQuery(trx, tenant, redactedFields) : null;
+  if (!projection) return new Map();
+  const rows = await projection.query.where({ project_id: projectId }).whereIn('phase_id', ids) as IProjectPhase[];
+  return new Map(rows.map((phase) => [phase.phase_id, phase]));
 }

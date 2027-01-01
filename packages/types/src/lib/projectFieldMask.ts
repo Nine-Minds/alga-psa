@@ -43,6 +43,45 @@ export function isProjectReadFieldHidden(redactions: readonly string[], names: r
   });
 }
 
+/**
+ * The one alias table for project-family resources. Every spelling of a resource's namespace (storage table,
+ * singular, and the response collection name) lives here, so a redaction such as `tasks.*.due_date`,
+ * `task.due_date`, `values.due_date` or `fields.project_tasks.due_date` protects the same field on every reader.
+ */
+export const PROJECT_FAMILY_NAMESPACES: Readonly<Record<string, readonly string[]>> = {
+  projects: ['projects', 'project'],
+  project_phases: ['project_phases', 'project_phase', 'phases', 'phase'],
+  project_tasks: ['project_tasks', 'project_task', 'tasks', 'task'],
+  task_checklist_items: ['task_checklist_items', 'task_checklist_item', 'checklist_items', 'checklist_item', 'checklist'],
+  task_resources: ['task_resources', 'task_resource', 'resources', 'resource'],
+  project_ticket_links: ['project_ticket_links', 'project_ticket_link', 'ticket_links', 'ticket_link'],
+  project_task_dependencies: ['project_task_dependencies', 'project_task_dependency', 'task_dependencies', 'task_dependency', 'dependencies', 'dependency'],
+  project_status_mappings: ['project_status_mappings', 'project_status_mapping', 'status_mappings', 'status_mapping'],
+  statuses: ['statuses', 'status'],
+  standard_statuses: ['standard_statuses', 'standard_status'],
+};
+
+/** The names one field of a project-family resource answers to. */
+export function projectFamilyFieldNames(resource: string, field: string): string[] {
+  const namespaces = PROJECT_FAMILY_NAMESPACES[resource] ?? [resource];
+  return [field, `values.${field}`, ...namespaces.flatMap((namespace) => [`${namespace}.${field}`, `${namespace}.values.${field}`])];
+}
+
+/** The names a whole project-family collection answers to (its table, singular and response spellings). */
+export function projectFamilyCollectionNames(resource: string): string[] {
+  return [...(PROJECT_FAMILY_NAMESPACES[resource] ?? [resource])];
+}
+
+/** True when the redactions hide one field of a project-family resource, under any spelling in the table. */
+export function isProjectFamilyFieldHidden(
+  redactions: readonly string[],
+  resource: string,
+  field: string,
+  extraNames: readonly string[] = [],
+): boolean {
+  return isProjectReadFieldHidden(redactions, [...projectFamilyFieldNames(resource, field), ...extraNames]);
+}
+
 /** Project tags are omitted when their collection or any displayed mapping field is hidden. */
 export function coManagedProjectTagsHidden(redactedFields: readonly string[]): boolean {
   const fields = redactedFields.map((field) => field.trim().toLowerCase());

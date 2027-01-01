@@ -3,6 +3,7 @@ import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 import type { IProject, IUserWithRoles } from '@alga-psa/types';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
+import { isProjectFamilyFieldHidden } from '@alga-psa/types';
 import { projectHiddenEditFields } from '@alga-psa/co-managed/projectFieldMask';
 import ProjectModel from '../models/project';
 import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
@@ -105,41 +106,20 @@ export function isProjectReadFieldHidden(redactedFields: readonly string[], fiel
 }
 
 export function isProjectFieldRedacted(redactedFields: readonly string[], field: string): boolean {
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === 'projects.*' || redacted === 'project.*' ||
-    redacted === field || redacted === `projects.${field}` || redacted === `project.${field}`
-  );
+  return isProjectFamilyFieldHidden(redactedFields, 'projects', field);
 }
 
 export function isWholeProjectRedacted(redactedFields: readonly string[]): boolean {
   return redactedFields.some((field) => field === '*' || field === 'projects.*' || field === 'project.*');
 }
 
-/** Canonical singular aliases shared by child reads and child writes. */
-export function canonicalProjectChildResource(resource: string): string {
-  const aliases: Record<string, string> = {
-    statuses: 'status',
-    standard_statuses: 'standard_status',
-  };
-  return aliases[resource] ?? (resource.endsWith('ies')
-    ? `${resource.slice(0, -3)}y`
-    : resource.endsWith('s')
-      ? resource.slice(0, -1)
-      : resource);
-}
-
-/** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
+/** The alias table shared by child reads and child writes: one decision per (resource, field). */
 export function isProjectChildFieldRedacted(
   redactedFields: readonly string[],
   resource: string,
   field: string,
 ): boolean {
-  const childResource = canonicalProjectChildResource(resource);
-  const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-  return redactedFields.some((redacted) =>
-    redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-    candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-  );
+  return isProjectFamilyFieldHidden(redactedFields, resource, field);
 }
 
 export function assertProjectFieldsWritable(redactedFields: readonly string[], fields: readonly string[]): void {
@@ -162,17 +142,7 @@ export function assertProjectChildFieldsWritable(
   resource: string,
   fields: readonly string[],
 ): void {
-  const childResource = canonicalProjectChildResource(resource);
-  const hidden = fields.filter((field) => {
-    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
-      return isProjectChildFieldRedacted(redactedFields, resource, field);
-    }
-    const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
-    return redactedFields.some((redacted) =>
-      redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
-      candidates.some((candidate) => isProjectFieldRedacted([redacted], candidate)),
-    );
-  });
+  const hidden = fields.filter((field) => isProjectChildFieldRedacted(redactedFields, resource, field));
   if (hidden.length > 0) {
     throw new Error(`Permission denied: Cannot update redacted project field${hidden.length === 1 ? '' : 's'}`);
   }

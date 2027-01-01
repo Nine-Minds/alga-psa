@@ -3,7 +3,7 @@ import {
   coManagedProjectFamilyMask,
   CO_MANAGED_TASK_COLUMNS,
 } from '@alga-psa/co-managed/projectFieldMask';
-import { projectTaskTagsHidden } from '@alga-psa/types';
+import { isProjectFamilyFieldHidden, projectFamilyCollectionNames, projectTaskTagsHidden } from '@alga-psa/types';
 import { coManagedHiddenTaskFields } from '@alga-psa/co-managed/projectScreenRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
@@ -31,8 +31,8 @@ const TICKET_LINK_COLUMNS = [
 
 /** A related collection is omitted when the reader hides its whole table or any of its rendered columns. */
 function relatedCollectionHidden(redactedFields: readonly string[], table: string, columns: readonly string[]): boolean {
-  return isCoManagedReadFieldHidden(redactedFields, [table])
-    || columns.some((column) => coManagedColumnHidden(redactedFields, table, column));
+  return isCoManagedReadFieldHidden(redactedFields, projectFamilyCollectionNames(table))
+    || columns.some((column) => isProjectFamilyFieldHidden(redactedFields, table, column));
 }
 
 export interface ProjectTaskRelatedReadMask {
@@ -54,6 +54,9 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
   // The canonical task aliases (`checklist_items`, `resources`, `ticket_links`, `tags`, and their
   // `values.`/`project_tasks.` forms) come from the same screen-field projection the task drawer uses.
   const hiddenTaskFields = new Set(coManagedHiddenTaskFields(redactedFields));
+  for (const field of ['checklist_items', 'resources', 'ticket_links', 'tags']) {
+    if (isProjectFamilyFieldHidden(redactedFields, 'project_tasks', field)) hiddenTaskFields.add(field);
+  }
   const scalarHidden = (field: string) => hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
       field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
         CO_MANAGED_TASK_COLUMNS[field] ?? []);
@@ -68,7 +71,8 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
       || relatedCollectionHidden(redactedFields, 'task_resources', RESOURCE_COLUMNS),
     ticketLinksHidden: taskDataHidden || hiddenTaskFields.has('ticket_links')
       || relatedCollectionHidden(redactedFields, 'project_ticket_links', TICKET_LINK_COLUMNS),
-    tagsHidden: taskMask.dropRow || projectTaskTagsHidden(redactedFields),
-    dependenciesHidden: isCoManagedReadFieldHidden(redactedFields, ['dependencies', 'project_tasks.dependencies', 'tasks.dependencies']),
+    tagsHidden: taskMask.dropRow || hiddenTaskFields.has('tags') || projectTaskTagsHidden(redactedFields),
+    dependenciesHidden: isCoManagedReadFieldHidden(redactedFields, projectFamilyCollectionNames('project_task_dependencies'))
+      || isProjectFamilyFieldHidden(redactedFields, 'project_tasks', 'dependencies'),
   };
 }

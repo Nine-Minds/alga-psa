@@ -3544,8 +3544,7 @@
     "ui-required-mark": 1
   },
   "packages/projects/src/components/Projects.tsx": {
-    "ui-list-spacing": 5,
-    "ui-raw-button": 1
+    "ui-list-spacing": 5
   },
   "packages/projects/src/components/RemoveTeamDialog.tsx": {
     "ui-dialog-footer": 1,

@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { projectTaskTagsHidden, type IUserWithRoles, type IProjectTask } from '@alga-psa/types';
-import { loadAuthorizedProjectPhase } from './projectPhaseReadProjection';
+import { loadAuthorizedProjectPhasesByIds } from './projectPhaseReadProjection';
 import { loadAuthorizedProjectTasks } from './projectTaskReadProjection';
 import { loadAuthorizedProjectProjections } from './projectReadProjection';
 import { coManagedColumnHidden, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
@@ -50,10 +50,12 @@ export async function loadAuthorizedProjectTaskActivities(
     const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
     const taskTagsHidden = projectTaskTagsHidden(redactedFields);
     const statusHidden = projectStatusesHidden(redactedFields);
+    // One masked statement per project, not one per task.
+    const phases = await loadAuthorizedProjectPhasesByIds(
+      trx, tenant, projectId, tasks.map((task) => task.phase_id as string), redactedFields,
+    );
     for (const task of tasks) {
-      const phase = task.phase_id
-        ? await loadAuthorizedProjectPhase(trx, tenant, task.phase_id, redactedFields)
-        : null;
+      const phase = task.phase_id ? phases.get(task.phase_id) ?? null : null;
       const phaseName = phase?.project_id === projectId ? phase.phase_name : null;
       output.push({
         task, projectName: project.project_name ?? null,
