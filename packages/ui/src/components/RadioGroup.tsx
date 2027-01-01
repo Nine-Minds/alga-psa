@@ -146,6 +146,7 @@ export const RadioGroup = ({
               checked={isSelected}
               onChange={() => handleChange(option.value)}
               disabled={isDisabled}
+              aria-describedby={option.description ? `${optionId}-description` : undefined}
               size={size}
               className="mt-1"
             />
@@ -161,7 +162,7 @@ export const RadioGroup = ({
                 {option.label}
               </label>
               {option.description && (
-                <p className="text-sm text-muted-foreground">
+                <p id={`${optionId}-description`} className="text-sm text-muted-foreground">
                   {option.description}
                 </p>
               )}
