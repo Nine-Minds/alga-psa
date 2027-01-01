@@ -333,7 +333,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     <DateTimePicker
                       value={startTime}
                       onChange={setStartTime}
-                      placeholder={t('workItemPicker.placeholders.startTime', { defaultValue: 'Start time' })}
+                      label={t('workItemPicker.placeholders.startTime', { defaultValue: 'Start time' })}
                       id="adhoc-start-time"
                       className={dateErrors.start ? 'border-red-500' : ''}
                     />
@@ -347,7 +347,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     <DateTimePicker
                       value={endTime}
                       onChange={setEndTime}
-                      placeholder={t('workItemPicker.placeholders.endTime', { defaultValue: 'End time' })}
+                      label={t('workItemPicker.placeholders.endTime', { defaultValue: 'End time' })}
                       id="adhoc-end-time"
                       minDate={startTime}
                       className={dateErrors.end ? 'border-red-500' : ''}
@@ -573,7 +573,6 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   }}
                   placeholder={t('workItemPicker.filters.startDate', { defaultValue: 'Start date' })}
                   className="w-full"
-                  collapsible
                   clearable
                 />
               </div>
@@ -588,7 +587,6 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   }}
                   placeholder={t('workItemPicker.filters.endDate', { defaultValue: 'End date' })}
                   className="w-full"
-                  collapsible
                   clearable
                 />
               </div>

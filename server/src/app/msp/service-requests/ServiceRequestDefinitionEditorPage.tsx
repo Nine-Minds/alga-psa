@@ -1969,7 +1969,6 @@ export default function ServiceRequestDefinitionEditorPage() {
                           idPrefix="service-request-editor-preview-field"
                           labels={{
                             selectPlaceholder: t('editor.form.selectOption'),
-                            datePlaceholder: t('editor.form.datePlaceholder'),
                           }}
                         />
                       ) : (
