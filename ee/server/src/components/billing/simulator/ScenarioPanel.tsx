@@ -1338,8 +1338,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const shownProductRate = effective
                       ? effective.rateCents
                       : (service.custom_rate ?? service.default_rate);
+                    // A legacy Bucket line that owns its pools keeps the inline overage
+                    // rate of the pool that covers this service.
+                    const lineOwnedPoolRateEditable =
+                      config.configuration_type === "Bucket" &&
+                      lineOwnedBucketPoolForService(line, service) !== undefined;
                     const editor =
-                      fixedServiceRateIsOverridden || shadowedBucket ? null : service.item_kind ===
+                      fixedServiceRateIsOverridden || (shadowedBucket && !lineOwnedPoolRateEditable) ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
