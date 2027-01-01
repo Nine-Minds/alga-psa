@@ -13,7 +13,7 @@ import type {
 } from '@alga-psa/types';
 import type { AccountingSyncOperation } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import { readAdjustmentAccountingConnections } from '../../../../ee/server/src/lib/billing/accountingSync/algapayAccounting';
-import { readAdjustmentReconciliation, reconcileAdjustmentOperations } from '../../../../ee/server/src/lib/billing/accountingSync/adjustmentReconciliation';
+import { closeAdjustmentReconciliation, readAdjustmentReconciliation, reconcileAdjustmentOperations } from '../../../../ee/server/src/lib/billing/accountingSync/adjustmentReconciliation';
 import { manuallyReconcileAlgaPayAccountingAction } from '../../../../ee/server/src/lib/billing/accountingSync/adjustmentReconciliationAction';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -21,7 +21,7 @@ import { AutopayService } from '../../../../ee/server/src/lib/payments/AutopaySe
 import { StripePaymentProvider } from '../../../../ee/server/src/lib/payments/StripePaymentProvider';
 import { startInvoiceAutopay as kickoffTemporalAutopay } from '../../../../ee/server/src/lib/temporal/invoiceAutopay';
 import { chargeInvoiceWithAutopayNow, startInvoiceAutopay } from '@alga-psa/billing/services/autopayBridge';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import algapay from '@alga-psa/emulator-algapay';
@@ -85,12 +85,13 @@ import { describeInvoicePaymentSources } from '@alga-psa/billing/lib/payments/pa
 import { findLocalVoidBlocker } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { AccountingExportService } from '@alga-psa/billing/services/accountingExportService';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
+import { voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { planAdjustmentDelivery } from '../../../../ee/server/src/lib/billing/accountingSync/algapayAccounting';
 import type { AccountingExternalChange } from '@alga-psa/types';
 import { SyncMappingLedger } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 import { filterAdjustmentEchoes, planAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 import { findAdjustmentCreditNotes } from '@alga-psa/billing/services/accountingSync/adjustmentDocumentExportGuard';
-import { enqueueCreditApplication, enqueueExternalPaymentPush, enqueueInvoiceAutoExport } from '@alga-psa/billing/services/accountingSync/syncProducers';
+import { enqueueCreditApplication, enqueueExternalPaymentPush, enqueueInvoiceAutoExport, enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/accountingSync/syncExceptionService';
 import { runAccountingSyncCycle } from '@alga-psa/billing/services/accountingSync/accountingSyncCycleService';
 import { updateAccountingSyncSettings } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
@@ -103,6 +104,9 @@ import type { AccountingExportAdapter } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
+import { QboSimulator } from '@alga-psa/billing/testing/qboSimulator';
+import { normalizeQboChange, QuickBooksOnlineAdapter } from '@alga-psa/billing/adapters/accounting/quickBooksOnlineAdapter';
+import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 import path from 'node:path';
@@ -110,7 +114,8 @@ import { fileURLToPath } from 'node:url';
 import {
   finalizeInvoiceWithKnex, hardDeleteInvoice, unfinalizeInvoice,
 } from '@alga-psa/billing/actions/invoiceModification';
-import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { voidInvoice, voidInvoiceInAlgaOnly } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { findAdjustmentVoidHold, hasAdjustmentCreditInAccounting } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import {
   expectRecordRefundRefused, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused,
@@ -254,6 +259,7 @@ vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegratio
 }));
 
 const accountingQbo = new Map<string, string>();
+const restoreQboClient: Array<() => void> = [];
 const unavailableQbo = new Set<string>();
 const accountingXero = new Map<string, Record<string, { connectionId: string; xeroTenantId: string }>>();
 const credentialLockProbes = new Map<string, { connectionId: string; heldLocks: number[] }>();
@@ -298,6 +304,12 @@ const adjustmentAccounting = (tenant: string) => db('accounting_sync_operations'
 function reportS20Evidence(scenario: string, records: object) {
   if (process.env.S20_REVIEW_EVIDENCE === '1') console.info('S20 evidence', JSON.stringify({ scenario, ...records }));
 }
+
+afterEach(() => {
+  for (const restore of restoreQboClient.splice(0)) restore();
+  vi.unstubAllEnvs();
+  actionContext.db = null;
+});
 
 vi.mock('../../lib/auth/rbac', async (importOriginal) => {
   const actual = await importOriginal<Record<string, any>>();
@@ -651,8 +663,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     submit?: boolean; mode?: 'refund' | 'repayment' | 'split'; accounting?: 'qbo' | 'xero'; requestAmount?: number;
     /** Keeps line tax on a submitted adjustment. */
     keepLineTax?: boolean;
+    /** A catalogued service line, which keeps its tax rate. */
+    serviceId?: string;
   } = {}) {
-    const { submit = false, mode = 'refund', accounting, requestAmount = paid, keepLineTax = false } = options;
+    const { submit = false, mode = 'refund', accounting, requestAmount = paid, keepLineTax = false, serviceId } = options;
     const tenant = await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
     if (accounting === 'qbo') accountingQbo.set(tenant, 'company-a');
@@ -673,7 +687,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant, invoice_id: invoiceId, description: 'Original service', quantity: 1,
       unit_price: subtotal, net_amount: subtotal, tax_amount: tax,
       total_price: 50000, tax_treatment: tax ? 'taxable' : 'non_taxable', is_taxable: tax > 0,
-      ...(submit && tax ? { tax_region: 'TEST', tax_rate: 11.11 } : {}),
+      ...((submit || serviceId) && tax ? { tax_region: 'TEST', tax_rate: 11.11 } : {}),
     }).returning('item_id');
     const { requestId, delegationId } = await publishDelegatedInvoice({
       tenant, connectionId, accessToken, invoiceId, amount: requestAmount,
@@ -739,12 +753,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
      */
     prepareCharge?: (charge: { tenant: string; invoiceId: string; itemId: string }) =>
       Promise<void | { lineId: string; gross: number }[]>,
+    serviceId?: string,
   ) {
     const {
       tenant, connectionId, remoteConnectionId, accessToken, invoiceId, clientId, actor, profileId, itemId,
       requestId, delegationId, payment, registry, engine, source, sourceAllocation, externalReferenceResolver, releaseFaults,
     } = await settledInvoice(paid, {
-      submit, mode, accounting, requestAmount, keepLineTax: Boolean(prepareCharge),
+      submit, mode, accounting, requestAmount, keepLineTax: Boolean(prepareCharge), serviceId,
     });
     const ledger = algapayAdjustmentTables(db, tenant);
     const credit = mode === 'split' ? futureCreditMinor : 0;
@@ -807,6 +822,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         tax_components: [{ taxId: 'original_sales_tax', taxCode: 'sales_tax', amount: amounts(value).tax_minor }],
         accounting_dimensions: {
           pricing: 'inclusive', taxTreatment: 'taxable', revenueAccountId: 'sales', department: 'services',
+          ...(serviceId ? { serviceId } : {}),
         },
       });
       const [adjustment] = await ledger.adjustments().insert({
@@ -4386,6 +4402,688 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       applyCreditToInvoiceInternal(f.tenant, f.user, f.clientId, targetInvoiceId, amountMinor));
     return targetInvoiceId;
   }
+
+  /** "Void in AlgaPSA only", as the staff action runs it in Enterprise. */
+  function voidAlgaOnly(f: { tenant: string; user: IUserWithRoles }, invoiceId: string) {
+    vi.stubEnv('EDITION', 'ee');
+    Object.assign(actionContext, { db, tenant: f.tenant, actor: f.user.user_id });
+    return voidInvoiceInAlgaOnly(invoiceId, 'Wrongly linked');
+  }
+
+  /** Everything an Alga-only void writes: invoice, credit, mappings and queued work. */
+  async function voidableState(tenant: string) {
+    const rows = (table: string, key: string) => db(table).where({ tenant }).orderBy(key);
+    return {
+      invoices: await rows('invoices', 'invoice_id'),
+      transactions: await rows('transactions', 'transaction_id'),
+      credits: await rows('credit_tracking', 'credit_id'),
+      allocations: await rows('credit_allocations', 'allocation_id'),
+      mappings: await rows('tenant_external_entity_mappings', 'id'),
+      operations: await rows('accounting_sync_operations', 'op_id'),
+    };
+  }
+
+  async function expectAlgaOnlyVoidRefused(f: { tenant: string; user: IUserWithRoles }, invoiceId: string) {
+    const before = await voidableState(f.tenant);
+    expect(await voidAlgaOnly(f, invoiceId)).toMatchObject({
+      success: false, messageKey: 'msp/invoicing:errors.void.algaPayCreditInAccounting',
+    });
+    expect(await voidableState(f.tenant)).toEqual(before);
+    actionContext.db = null;
+  }
+
+  const invoiceStatus = async (tenant: string, invoiceId: string) =>
+    (await db('invoices').where({ tenant, invoice_id: invoiceId }).first('status')).status as string;
+
+  /**
+   * The real QuickBooks adapter behind the real reconciliation engine, with the
+   * stateful simulator as the company file.
+   */
+  async function qboAdjustmentFixture(
+    options: { mode?: 'split' | 'repayment'; clearing?: 'setting' | 'payment' | 'none'; mapItem?: boolean; mapTax?: boolean } = {},
+  ) {
+    const { mode = 'split', clearing = 'setting', mapItem = true, mapTax = true } = options;
+    const serviceId = randomUUID();
+    const f = await adjustmentFixture(
+      50000, mode === 'split' ? 10000 : 7500, mode, false, 'qbo', 5000, undefined, undefined, serviceId);
+    await f.ack(await f.providerRefund());
+    await f.engine.pollEvents(f.tenant, f.connectionId);
+    const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
+
+    const sim = new QboSimulator({ realmId: 'company-a', now: () => new Date() });
+    const createClient_ = vi.spyOn(QboClientService, 'create').mockResolvedValue(sim.client as never);
+    restoreQboClient.push(() => createClient_.mockRestore());
+    const customer = sim.seedCustomer({ name: 'Adjustment customer' });
+    const account = sim.seedAccount({ name: 'AlgaPay clearing', accountType: 'Other Current Asset' });
+    const sale = await sim.client.create('Invoice', {
+      CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' },
+      Line: [{ DetailType: 'SalesItemLineDetail', Amount: 500, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
+    });
+    const settlement = await sim.client.create('Payment', {
+      CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' }, TotalAmt: 500,
+      ...(clearing === 'payment' ? { DepositToAccountRef: { value: account.Id } } : {}),
+      Line: [{ Amount: 500, LinkedTxn: [{ TxnId: sale.Id, TxnType: 'Invoice' }] }],
+    });
+
+    const ledger = new SyncMappingLedger(db, f.tenant, scope.adapterType);
+    const map = (algaEntityType: string, algaEntityId: string, externalEntityId: string, metadata?: Record<string, unknown>) =>
+      ledger.insert({ algaEntityType, algaEntityId, externalEntityId, targetRealm: scope.targetRealm, metadata });
+    await map('client', f.clientId, customer.Id);
+    await map('invoice', f.invoiceId, sale.Id);
+    await map('invoice_payment', f.source.payment_id, settlement.Id, { sync_token: settlement.SyncToken });
+    const mapItemCode = () => map('service', serviceId, 'item-1');
+    const mapTaxCode = () => map('tax_code', 'TEST', 'TAX-CODE-1');
+    if (mapItem) await mapItemCode();
+    if (mapTax) await mapTaxCode();
+    const setClearingSetting = () => updateAccountingSyncSettings(db, f.tenant, {
+      depositAccountRef: { value: account.Id, name: account.Name },
+    });
+    if (clearing === 'setting') await setClearingSetting();
+
+    const adapter = new QuickBooksOnlineAdapter();
+    const provider = await adapter.adjustmentAccounting(f.tenant, scope.targetRealm);
+    const operations = await adjustmentAccounting(f.tenant) as AccountingSyncOperation[];
+    const [cash, credit] = operations;
+    const run = () => reconcileAdjustmentOperations(scope, readAdjustmentAccountingConnections, async () => provider);
+    const state = (op: AccountingSyncOperation) => readAdjustmentReconciliation(db, op, readAdjustmentAccountingConnections);
+    const creates = vi.spyOn(sim.client, 'create');
+    const voids = vi.spyOn(sim.client, 'voidPayment');
+    const written = (type: string) => creates.mock.calls.filter(([entityType]) => entityType === type);
+    const balance = (type: string, id: string) => Number(sim.entities(type).find(row => row.Id === id)!.Balance);
+
+    /** A local $500 invoice drawing the credit, and its QuickBooks counterpart. */
+    async function drawNext(mapped = true) {
+      const invoiceId = await drawReconciliationCredit(f as never);
+      const remote = await sim.client.create('Invoice', {
+        CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' },
+        Line: [{ DetailType: 'SalesItemLineDetail', Amount: 500, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
+      });
+      if (mapped) await map('invoice', invoiceId, remote.Id);
+      return { invoiceId, remoteId: remote.Id as string };
+    }
+    const reverse = (invoiceId: string) => db.transaction(trx =>
+      reverseCreditApplicationsForInvoice(trx, f.tenant, invoiceId, f.user.user_id, 'fixture'));
+    const localBooks = async () => ({
+      payments: await db('invoice_payments').where({ tenant: f.tenant }).orderBy('payment_id'),
+      credits: await f.credits(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
+      invoices: await db('invoices').where({ tenant: f.tenant }).orderBy('invoice_id'),
+    });
+    const cycle = () => runAccountingSyncCycle({ ...scope, adapter, force: true });
+
+    return { ...f, scope, sim, customer, account, sale, settlement, map, mapItemCode, mapTaxCode, setClearingSetting,
+      adapter, provider, operations, cash, credit, run, state, creates, voids, written, balance, drawNext, reverse,
+      localBooks, cycle };
+  }
+
+  it('S23 books the worked split in QuickBooks, draws the credit once and reverses it once', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      effectMinor: 10000, cashMovementMinor: -10000, taxReductionMinor: 1001, revenueReductionMinor: 8999,
+      remainingCreditMinor: 0, openReceivablesMinor: { [f.sale.Id]: 0 },
+    } } } });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      effectMinor: 5000, cashMovementMinor: 0, taxReductionMinor: 500, revenueReductionMinor: 4500,
+      remainingCreditMinor: 5000, openReceivablesMinor: { [f.sale.Id]: 0 },
+    } } } });
+    const [refund, ...otherRefunds] = f.sim.entities('RefundReceipt');
+    const [memo, ...otherMemos] = f.sim.entities('CreditMemo');
+    expect([otherRefunds, otherMemos]).toEqual([[], []]);
+    expect(refund).toMatchObject({
+      TotalAmt: 100, DepositToAccountRef: { value: f.account.Id }, TxnTaxDetail: { TotalTax: 10.01 },
+      Line: [{ Amount: 89.99, SalesItemLineDetail: { ItemRef: { value: 'item-1' }, TaxCodeRef: { value: 'TAX-CODE-1' } } }],
+    });
+    expect(memo).toMatchObject({ TotalAmt: 50, Balance: 50, TxnTaxDetail: { TotalTax: 5 }, Line: [{ Amount: 45 }] });
+    expect(memo.PrivateNote).toContain(f.sale.Id);
+    expect(memo.LinkedTxn).toBeUndefined();
+    expect(f.settlement.TotalAmt - refund.TotalAmt).toBe(400);
+    expect(f.balance('Invoice', f.sale.Id)).toBe(0);
+
+    const next = await f.drawNext();
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { observed: { economics: {
+      remainingCreditMinor: 0, openReceivablesMinor: { [f.sale.Id]: 0, [next.remoteId]: 45000 },
+    } } } });
+    expect(f.balance('Invoice', next.remoteId)).toBe(450);
+    expect(f.balance('CreditMemo', memo.Id)).toBe(0);
+    await f.run();
+    expect(f.written('Payment')).toHaveLength(1);
+
+    await f.reverse(next.invoiceId);
+    await f.run();
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      remainingCreditMinor: 5000, openReceivablesMinor: { [next.remoteId]: 50000 },
+    } } } });
+    expect(f.balance('Invoice', next.remoteId)).toBe(500);
+    expect(f.balance('CreditMemo', memo.Id)).toBe(50);
+    expect(f.voids).toHaveBeenCalledTimes(1);
+    expect(f.written('RefundReceipt')).toHaveLength(1);
+    expect(f.written('CreditMemo')).toHaveLength(1);
+    expect(f.written('Payment')).toHaveLength(1);
+
+    // The echo of every write imports without changing a local row, both for
+    // settled steps and after a second poll replays them.
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    const before = await f.localBooks();
+    for (let poll = 0; poll < 2; poll++) {
+      expect(await f.cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+    }
+    expect(await f.localBooks()).toEqual(before);
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+    expect(f.written('Payment')).toHaveLength(1);
+
+    // A manual closure can name the voided application's restoration record.
+    const application = f.sim.entities('Payment').find(row => /^Voided/.test(row.PrivateNote ?? ''))!;
+    await f.sim.client.create('Payment', {
+      CustomerRef: { value: f.customer.Id }, CurrencyRef: { value: 'USD' }, TotalAmt: 1,
+      Line: [{ Amount: 1, LinkedTxn: [{ TxnId: next.remoteId, TxnType: 'Invoice' }] }],
+    });
+    await f.run();
+    const review = await f.state(f.credit) as { state: string; revision: string };
+    expect(review).toMatchObject({ state: 'review', reason: 'accounting_economics_mismatch' });
+    expect(await closeAdjustmentReconciliation({
+      scope: f.scope, operation: f.credit, provider: f.provider, reader: readAdjustmentAccountingConnections,
+      revision: review.revision, reason: 'Accepted outside payment', reference: `void:${application.Id}`,
+      operator: f.user.user_id, authorize: async () => true, admission: async () => true,
+    })).toBe(true);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'manually_reconciled' });
+  }, 120_000);
+
+  it('S23 recovers a write QuickBooks accepted before a timeout, without writing again', async () => {
+    const f = await qboAdjustmentFixture({ clearing: 'payment' });
+    const real = (f.sim as unknown as { createEntity(type: string, data: unknown): unknown }).createEntity.bind(f.sim);
+    let lost = false;
+    const createEntity = vi.spyOn(f.sim as unknown as { createEntity(type: string, data: unknown): unknown }, 'createEntity')
+      .mockImplementation((type, data) => {
+        const entity = real(type, data);
+        if (type === 'RefundReceipt' && !lost) {
+          lost = true;
+          // Reads fail too, so recovery has to happen on a later cycle.
+          vi.spyOn(f.sim.client, 'query').mockRejectedValueOnce(new Error('timeout'));
+          throw new Error('timeout');
+        }
+        return entity;
+      });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_unavailable' });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(f.written('RefundReceipt')).toHaveLength(1);
+    expect(f.sim.entities('RefundReceipt')).toHaveLength(1);
+    expect(f.sim.entities('RefundReceipt')[0].DepositToAccountRef).toEqual({ value: f.account.Id });
+    createEntity.mockRestore();
+  }, 60_000);
+
+  it('S23 produces one effect from overlapping cycles and overlapping writes', async () => {
+    const f = await qboAdjustmentFixture();
+    await Promise.all([f.run(), f.run()]);
+    await f.run();
+    const next = await f.drawNext();
+    await Promise.all([f.run(), f.run()]);
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+    expect(f.sim.entities('RefundReceipt')).toHaveLength(1);
+    expect(f.sim.entities('CreditMemo')).toHaveLength(1);
+
+    // Workers that lost their lease can still deliver the same request.
+    const intents = await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_started' });
+    const counts = () => ['RefundReceipt', 'CreditMemo', 'Payment'].map(type => f.sim.entities(type).length);
+    const before = counts();
+    for (const { evidence, op_id } of intents.filter(row => row.evidence.step === 'correction')) {
+      const op = f.operations.find(candidate => candidate.op_id === op_id)!;
+      const request = {
+        binding: evidence.binding, step: evidence.step, reference: evidence.reference, effectId: evidence.effectId,
+        prerequisiteIds: evidence.prerequisiteIds, source: op.payload!,
+      };
+      await Promise.all([f.provider.write(request), f.provider.write(request)]);
+    }
+    expect(counts()).toEqual(before);
+
+    await f.reverse(next.invoiceId);
+    await Promise.all([f.run(), f.run()]);
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+    expect(f.voids).toHaveBeenCalledTimes(1);
+    expect(f.balance('Invoice', next.remoteId)).toBe(500);
+  }, 90_000);
+
+  it('S23 holds a credit QuickBooks applied by itself for review and leaves local books unchanged', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    f.sim.options.autoApplyCredits = true;
+    const next = await f.drawNext(false);
+    f.sim.options.autoApplyCredits = false;
+    await f.map('invoice', next.invoiceId, next.remoteId);
+    expect(f.balance('Invoice', next.remoteId)).toBe(450);
+    const before = await f.localBooks();
+    expect(await f.cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0 } });
+    expect(await f.localBooks()).toEqual(before);
+    expect(f.written('Payment')).toHaveLength(0);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'review' });
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'review' });
+    expect(f.written('Payment')).toHaveLength(0);
+    expect(f.balance('Invoice', next.remoteId)).toBe(450);
+  }, 60_000);
+
+  it('S23 reviews a void made in QuickBooks until the local draw is reversed, then counts it once', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+    await f.run();
+    const application = f.sim.entities('Payment').find(row => row.TotalAmt === 0)!;
+    await f.sim.client.voidPayment(application.Id, application.SyncToken);
+    f.voids.mockClear();
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' });
+    await f.reverse(next.invoiceId);
+    await f.run();
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(f.voids).not.toHaveBeenCalled();
+    expect(f.written('Payment')).toHaveLength(1);
+    expect(f.balance('Invoice', next.remoteId)).toBe(500);
+  }, 60_000);
+
+  it('S23 leaves ordinary QuickBooks polling unchanged and adds no memo reads to it', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const since = new Date(Date.now() - 60_000).toISOString();
+
+    const customer = f.sim.seedCustomer({ name: 'Ordinary customer' });
+    const invoice = f.sim.seedInvoice({ customerId: customer.Id, amountCents: 10000 });
+    const memo = f.sim.seedCreditMemo({ customerId: customer.Id, amountCents: 3000 });
+    const documents = { CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' } };
+    const application = await f.sim.client.create('Payment', {
+      ...documents, TotalAmt: 0, PrivateNote: 'Credit application from Alga',
+      Line: [
+        { Amount: 30, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] },
+        { Amount: 30, LinkedTxn: [{ TxnId: memo.Id, TxnType: 'CreditMemo' }] },
+      ],
+    });
+    const cash = await f.sim.client.create('Payment', {
+      ...documents, TotalAmt: 20, Line: [{ Amount: 20, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] }],
+    });
+    const refund = await f.sim.client.create('RefundReceipt', {
+      ...documents, DepositToAccountRef: { value: f.account.Id },
+      Line: [{ DetailType: 'SalesItemLineDetail', Amount: 5, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
+    });
+    const { changes } = await f.sim.client.fetchChanges(since);
+    const pick = (...ids: [string, string][]) => changes.filter(change =>
+      ids.some(([type, id]) => change.entityType === type && change.externalId === id));
+
+    const polled = vi.spyOn(f.sim.client, 'fetchChanges');
+    const reads = vi.spyOn(f.sim.client, 'read').mockRejectedValue(new Error('429 Too Many Requests'));
+    const poll = async (set: typeof changes, tenant = f.tenant, realm = f.scope.targetRealm) => {
+      polled.mockResolvedValueOnce({ changes: set, truncated: false, fetchedAt: since });
+      return (await f.adapter.fetchChanges(tenant, since, realm)).changes;
+    };
+
+    // The memo is absent from the change set. This tenant's AlgaPay records are
+    // all mapped; another tenant and another realm have none at all.
+    const absentMemo = pick(['Payment', application.Id]);
+    for (const [tenant, realm] of [[f.tenant, f.scope.targetRealm], [randomUUID(), f.scope.targetRealm], [f.tenant, 'company-b']]) {
+      const result = await poll(absentMemo, tenant, realm);
+      expect(result).toStrictEqual(absentMemo.map(change => normalizeQboChange(change)));
+      expect((result[0].normalized as { allocations: unknown[] }).allocations)
+        .toEqual([{ externalInvoiceId: invoice.Id, amountCents: 3000 }]);
+    }
+
+    const ordinary = pick(['Payment', cash.Id], ['CreditMemo', memo.Id], ['RefundReceipt', refund.Id]);
+    expect(ordinary).toHaveLength(3);
+    const passed = await poll(ordinary);
+    expect(passed).toStrictEqual(ordinary.map(change => normalizeQboChange(change)));
+    expect(passed.filter(change => 'adjustmentReference' in change)).toEqual([]);
+    expect(reads).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('S23 withholds a self-applied AlgaPay credit whose memo is not in the change set', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const [memo] = f.sim.entities('CreditMemo');
+    const since = new Date(Date.now() - 60_000).toISOString();
+    f.sim.options.autoApplyCredits = true;
+    await f.drawNext(false);
+    f.sim.options.autoApplyCredits = false;
+    const selfApplied = (await f.sim.client.fetchChanges(since)).changes.filter(change =>
+      change.entityType === 'Payment' && Number(change.payload.TotalAmt) === 0);
+    expect(selfApplied).toHaveLength(1);
+
+    const polled = vi.spyOn(f.sim.client, 'fetchChanges');
+    const reads = vi.spyOn(f.sim.client, 'read');
+    const poll = async () => {
+      polled.mockResolvedValueOnce({ changes: selfApplied, truncated: false, fetchedAt: since });
+      return (await f.adapter.fetchChanges(f.tenant, since, f.scope.targetRealm)).changes;
+    };
+    expect((await poll())[0].normalized).toMatchObject({ allocations: [] });
+    expect(reads).not.toHaveBeenCalled();
+
+    // The memo exists in QuickBooks but its mapping is not saved yet.
+    expect(await db('tenant_external_entity_mappings').where({
+      tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', external_entity_id: memo.Id,
+    }).del()).toBe(1);
+    expect((await poll())[0].normalized).toMatchObject({ allocations: [] });
+    expect(reads.mock.calls).toEqual([['CreditMemo', memo.Id]]);
+    reads.mockRejectedValueOnce(new Error('429 Too Many Requests'));
+    await expect(poll()).rejects.toThrow('429');
+  }, 60_000);
+
+  it('S23 applies a credit once when two workers write the same application together', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const [memo] = f.sim.entities('CreditMemo');
+    const next = await f.drawNext();
+    const write = f.provider.write.bind(f.provider);
+    let replay: (() => Promise<void>) | undefined;
+    vi.spyOn(f.provider, 'write').mockImplementation(async (request, evidence) => {
+      if (request.step !== 'credit_application') return write(request, evidence);
+      replay = () => write(request, evidence);
+      await Promise.all([replay(), replay()]);
+    });
+    await f.run();
+
+    // Both workers passed the precondition and sent the write.
+    expect(f.written('Payment')).toHaveLength(2);
+    const applications = () => f.sim.entities('Payment').filter(row => row.TotalAmt === 0);
+    const balances = () => [f.balance('CreditMemo', memo.Id), f.balance('Invoice', next.remoteId)];
+    expect(applications()).toHaveLength(1);
+    expect(balances()).toEqual([0, 450]);
+    await expect(replay!()).rejects.toMatchObject({ code: 'QBO_CREDIT_APPLICATION_PRECONDITION' });
+    expect(f.written('Payment')).toHaveLength(2);
+    expect(applications()).toHaveLength(1);
+    expect(balances()).toEqual([0, 450]);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+  }, 60_000);
+
+  it('S23 blocks repayment correction without writing to QuickBooks', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'blocked', reason: 'unsupported_accounting_step' });
+    expect(f.creates).not.toHaveBeenCalled();
+    expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_started' })).toEqual([]);
+  }, 30_000);
+
+  it('S23 blocks a missing clearing account, item or tax mapping without a write, then delivers once it exists', async () => {
+    const f = await qboAdjustmentFixture({ clearing: 'none', mapItem: false, mapTax: false });
+    const blockedWith = async (reason: string, op: AccountingSyncOperation) => {
+      await f.run();
+      expect(await f.state(op)).toMatchObject({ state: 'blocked', reason });
+    };
+    await blockedWith('missing_item_mapping', f.cash);
+    await f.mapItemCode();
+    await blockedWith('missing_tax_code_mapping', f.cash);
+    expect(f.creates).not.toHaveBeenCalled();
+    await f.mapTaxCode();
+    await blockedWith('missing_clearing_account', f.cash);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
+    expect(f.written('RefundReceipt')).toHaveLength(0);
+    const income = f.sim.seedAccount({ name: 'Sales', accountType: 'Income' });
+    await updateAccountingSyncSettings(db, f.tenant, { depositAccountRef: { value: income.Id, name: income.Name } });
+    await blockedWith('invalid_clearing_account', f.cash);
+    expect(await db('algapay_accounting_evidence').where({
+      tenant: f.tenant, op_id: f.cash.op_id, kind: 'write_started',
+    })).toEqual([]);
+    await f.setClearingSetting();
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    expect(f.written('RefundReceipt')).toHaveLength(1);
+  }, 60_000);
+
+  /** The user-facing void: the local void under the invoice lock, then the queued provider void. */
+  async function voidThroughAlga(f: Awaited<ReturnType<typeof qboAdjustmentFixture>>, invoiceId: string) {
+    vi.stubEnv('EDITION', 'ee');
+    connectedQboByTenant.set(f.tenant, f.scope.targetRealm);
+    await db.transaction(async trx => {
+      const invoice = await trx('invoices').where({ tenant: f.tenant, invoice_id: invoiceId }).forUpdate().first();
+      expect(await voidInvoiceLocally(trx, f.tenant, {
+        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+      })).toEqual({ ok: true });
+    });
+    await enqueueInvoiceVoid(db, f.tenant, invoiceId, { actorUserId: f.user.user_id, allowRemoteMutate: true });
+  }
+
+  /** A $50 draw on a local invoice, delivered to QuickBooks by full sync cycles. */
+  async function syncedDraw() {
+    vi.stubEnv('EDITION', 'ee');
+    const f = await qboAdjustmentFixture();
+    await f.cycle();
+    const next = await f.drawNext();
+    await f.cycle();
+    const [memo] = f.sim.entities('CreditMemo');
+    const application = f.sim.entities('Payment').find(row => row.TotalAmt === 0)!;
+    expect(f.balance('CreditMemo', memo.Id)).toBe(0);
+    expect(f.balance('Invoice', next.remoteId)).toBe(450);
+    f.voids.mockClear();
+    const invoiceVoids = vi.spyOn(f.sim.client, 'voidInvoice');
+    const voidOp = () => db('accounting_sync_operations')
+      .where({ tenant: f.tenant, operation: 'void_invoice', alga_entity_id: next.invoiceId }).first();
+    const remote = (type: string, id: string) => f.sim.entities(type).find(row => row.Id === id)!;
+    async function expectReturned() {
+      expect(f.voids).toHaveBeenCalledTimes(1);
+      expect(remote('Payment', application.Id)).toMatchObject({ TotalAmt: 0, Line: [] });
+      expect(f.balance('CreditMemo', memo.Id)).toBe(50);
+      expect(remote('Invoice', next.remoteId)).toMatchObject({ TotalAmt: 0, Balance: 0, PrivateNote: 'Voided' });
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+        remainingCreditMinor: 5000, openReceivablesMinor: { [next.remoteId]: 0 },
+      } } } });
+      expect(await voidOp()).toMatchObject({ status: 'done', last_error: null });
+    }
+    async function expectStable() {
+      const books = await f.localBooks();
+      const writes = [f.creates.mock.calls.length, f.voids.mock.calls.length, invoiceVoids.mock.calls.length];
+      expect(await f.cycle()).toMatchObject({ status: 'succeeded' });
+      expect([f.creates.mock.calls.length, f.voids.mock.calls.length, invoiceVoids.mock.calls.length]).toEqual(writes);
+      expect(await f.localBooks()).toEqual(books);
+      await expectReturned();
+    }
+    return { ...f, next, memo, application, invoiceVoids, voidOp, remote, expectReturned, expectStable };
+  }
+
+  it('S23 returns drawn credit in QuickBooks before voiding the invoice that drew it', async () => {
+    const f = await syncedDraw();
+    const filed = vi.spyOn(WorkflowTaskSyncExceptionService.prototype, 'createOrUpdate');
+    await voidThroughAlga(f, f.next.invoiceId);
+
+    await f.cycle();
+    // QuickBooks still shows the invoice open, so that is what is verified.
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+    expect(await f.voidOp()).toMatchObject({
+      status: 'pending', attempts: 0, last_error: expect.stringContaining('AlgaPay credit'),
+    });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      remainingCreditMinor: 5000, openReceivablesMinor: { [f.next.remoteId]: 50000 },
+    } } } });
+    await f.cycle();
+
+    await f.expectReturned();
+    expect(f.voids.mock.invocationCallOrder[0]).toBeLessThan(f.invoiceVoids.mock.invocationCallOrder[0]);
+    await f.expectStable();
+    expect(filed.mock.calls.filter(([task]) => task.entityType.startsWith('algapay_'))).toEqual([]);
+    filed.mockRestore();
+  }, 120_000);
+
+  it('S23 keeps the invoice unvoided while the credit cannot be returned, then completes both', async () => {
+    const f = await syncedDraw();
+    const blocked = vi.spyOn(f.sim.client, 'voidPayment').mockRejectedValue(new Error('QuickBooks unavailable'));
+    await voidThroughAlga(f, f.next.invoiceId);
+    await f.cycle();
+    await f.cycle();
+
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+    expect(f.balance('Invoice', f.next.remoteId)).toBe(450);
+    expect(await f.voidOp()).toMatchObject({
+      status: 'pending', attempts: 0, last_error: expect.stringContaining('accounting_lookup_absent'),
+    });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+
+    blocked.mockRestore();
+    const voids = vi.spyOn(f.sim.client, 'voidPayment');
+    await f.cycle();
+    await f.cycle();
+    expect(voids).toHaveBeenCalledTimes(1);
+    expect(voids.mock.invocationCallOrder[0]).toBeLessThan(f.invoiceVoids.mock.invocationCallOrder[0]);
+    expect(f.balance('CreditMemo', f.memo.Id)).toBe(50);
+    expect(f.remote('Invoice', f.next.remoteId)).toMatchObject({ TotalAmt: 0, Balance: 0 });
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(await f.voidOp()).toMatchObject({ status: 'done' });
+  }, 120_000);
+
+  it.each(['voided', 'external_voided'])(
+    'S23 returns credit for an invoice already %s in QuickBooks with its application still linked',
+    async syncStatus => {
+      const f = await syncedDraw();
+      await voidThroughAlga(f, f.next.invoiceId);
+      // The state an earlier release, or a person in QuickBooks, leaves behind.
+      const invoice = f.remote('Invoice', f.next.remoteId);
+      await f.sim.client.voidInvoice(invoice.Id, invoice.SyncToken);
+      await db('tenant_external_entity_mappings')
+        .where({ tenant: f.tenant, alga_entity_type: 'invoice', alga_entity_id: f.next.invoiceId })
+        .update({ sync_status: syncStatus });
+      await db('accounting_sync_operations').where({ tenant: f.tenant, operation: 'void_invoice' })
+        .update({ status: 'done' });
+      f.invoiceVoids.mockClear();
+
+      await f.cycle();
+      await f.cycle();
+
+      await f.expectReturned();
+      expect(f.invoiceVoids).not.toHaveBeenCalled();
+      await f.expectStable();
+    }, 120_000);
+
+  it.each([true, false])(
+    'S23 voids an invoice whose draw never reached QuickBooks (invoice exported=%s)',
+    async exported => {
+      vi.stubEnv('EDITION', 'ee');
+      const f = await qboAdjustmentFixture();
+      await f.cycle();
+      const next = await f.drawNext(exported);
+      await voidThroughAlga(f, next.invoiceId);
+      const invoiceVoids = vi.spyOn(f.sim.client, 'voidInvoice');
+
+      await f.cycle();
+      await f.cycle();
+
+      expect(invoiceVoids).toHaveBeenCalledTimes(exported ? 1 : 0);
+      expect(f.written('Payment')).toHaveLength(0);
+      expect(f.voids).not.toHaveBeenCalled();
+      expect(f.balance('CreditMemo', f.sim.entities('CreditMemo')[0].Id)).toBe(50);
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await db('accounting_sync_operations')
+        .where({ tenant: f.tenant, operation: 'void_invoice', status: 'pending' })).toEqual([]);
+
+      // The returned credit is spendable again and its next draw still delivers.
+      await db('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).update({ invoice_number: 'INV-VOIDED' });
+      const again = await f.drawNext();
+      await f.cycle();
+      await f.cycle();
+      expect(f.written('Payment')).toHaveLength(1);
+      expect(f.balance('Invoice', again.remoteId)).toBe(450);
+      expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    }, 120_000);
+
+  it('S23 refuses an AlgaPSA-only void until the delivered draw is restored in QuickBooks', async () => {
+    const f = await syncedDraw();
+    await expectAlgaOnlyVoidRefused(f, f.next.invoiceId);
+
+    // Reversed in Alga, but QuickBooks still holds the application.
+    await f.reverse(f.next.invoiceId);
+    await expectAlgaOnlyVoidRefused(f, f.next.invoiceId);
+
+    await f.cycle();
+    expect(f.balance('CreditMemo', f.memo.Id)).toBe(50);
+    expect(await voidAlgaOnly(f, f.next.invoiceId)).toEqual({ success: true });
+    expect(await invoiceStatus(f.tenant, f.next.invoiceId)).toBe('cancelled');
+    expect(f.invoiceVoids).not.toHaveBeenCalled();
+  }, 120_000);
+
+  it('S23 refuses an AlgaPSA-only void while a draw write was started and never resolved', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+    const sim = f.sim as unknown as { createEntity(type: string, data: unknown): unknown };
+    const real = sim.createEntity.bind(f.sim);
+    vi.spyOn(sim, 'createEntity').mockImplementation((type, data) => {
+      if (type === 'Payment') throw new Error('QuickBooks timed out');
+      return real(type, data);
+    });
+    await f.run();
+    const where = { tenant: f.tenant, op_id: f.credit.op_id };
+    expect((await db('algapay_accounting_evidence').where({ ...where, kind: 'write_started' }))
+      .filter(row => row.evidence.step === 'credit_application')).toHaveLength(1);
+    expect(await db('algapay_accounting_steps').where({ ...where, step: 'credit_application' })).toEqual([]);
+    expect(await db('tenant_external_entity_mappings')
+      .where({ tenant: f.tenant, alga_entity_type: 'algapay_credit_application' })).toEqual([]);
+
+    await expectAlgaOnlyVoidRefused(f, next.invoiceId);
+  }, 120_000);
+
+  it('S23 allows an AlgaPSA-only void for a draw that never reached QuickBooks, whatever another tenant holds', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+    const draw = await db('algapay_adjustment_effects')
+      .where({ tenant: f.tenant, effect_kind: 'credit_application' }).first('effect_id');
+    const other = await createTenant(db, 'Unrelated tenant');
+    await new SyncMappingLedger(db, other, 'quickbooks_online').insert({
+      algaEntityType: 'algapay_credit_application', algaEntityId: draw.effect_id,
+      externalEntityId: 'foreign-payment', targetRealm: 'company-a',
+    });
+    const plain = await createInvoice(f.tenant, { totalAmount: 10000 });
+
+    expect(await voidAlgaOnly(f, next.invoiceId)).toEqual({ success: true });
+    expect(await voidAlgaOnly(f, plain.invoiceId)).toEqual({ success: true });
+    expect(await invoiceStatus(f.tenant, next.invoiceId)).toBe('cancelled');
+    actionContext.db = null;
+
+    // The returned credit is not applied in QuickBooks afterwards.
+    await f.run();
+    expect(f.written('Payment')).toHaveLength(0);
+  }, 120_000);
+
+  it('S23 keeps another tenant out of the delivered-draw check', async () => {
+    const f = await syncedDraw();
+    const other = await createTenant(db, 'Unrelated tenant');
+    expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, f.tenant, f.next.invoiceId))).toBe(true);
+    expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, other, f.next.invoiceId))).toBe(false);
+  }, 120_000);
+
+  it('S23 writes no draw when the invoice is voided while the worker is about to record intent', async () => {
+    vi.stubEnv('EDITION', 'ee');
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const next = await f.drawNext();
+
+    // A void holds the invoice row, has already seen no draw, and has not committed.
+    let delivery: Promise<unknown> | undefined;
+    let finished = false;
+    await db.transaction(async trx => {
+      const invoice = await trx('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).forUpdate().first();
+      expect(await hasAdjustmentCreditInAccounting(trx, f.tenant, next.invoiceId)).toBe(false);
+      delivery = f.run().finally(() => { finished = true; });
+      // The worker either waits on the held row or, unguarded, writes and finishes.
+      await vi.waitFor(async () => {
+        if (finished) return;
+        const { rows } = await db.raw(`SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        expect(rows[0].waiting).toBeGreaterThan(0);
+      }, { timeout: 30_000, interval: 100 });
+      expect(await voidInvoiceLocally(trx, f.tenant, {
+        invoice, lockedInvoice: invoice, reason: 'fixture void', actorUserId: f.user.user_id, now: new Date().toISOString(),
+      })).toEqual({ ok: true });
+    });
+    await delivery;
+    await f.run();
+
+    expect(f.written('Payment')).toHaveLength(0);
+    expect((await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_started' }))
+      .filter(row => row.evidence.step === 'credit_application')).toEqual([]);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+  }, 120_000);
 
   it('T025 recovers a committed remote write after losing the worker and serializes repair before importing its echo', async () => {
     const f = await reconciliationFixture('split');
@@ -10168,6 +10866,35 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }).first('sync_status')).toMatchObject({ sync_status: 'voided' });
       expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
       expect(await accountingWrites()).toEqual(written);
+    }, 120_000);
+
+    it('holds and refuses for a Xero-owned draw while the queued Xero void stays unsupported', async () => {
+      const f = await fixture();
+      const next = await f.draw();
+      await f.settle();
+      vi.stubEnv('EDITION', 'ee');
+      const hold = () => findAdjustmentVoidHold(f.scope, next.invoiceId);
+      await expectAlgaOnlyVoidRefused(f, next.invoiceId);
+      // The sync hold concerns returned draws only, and nothing is returned yet.
+      expect(await hold()).toBeUndefined();
+
+      await db.transaction(async trx => {
+        await reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture');
+        await trx('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).update({ status: 'cancelled' });
+      });
+      expect(await hold()).toContain('AlgaPay credit drawn on this invoice');
+
+      await new SyncOperationsRepository(db).enqueue({
+        tenant: f.tenant, adapterType: 'xero', targetRealm: REALM, operation: 'void_invoice',
+        algaEntityType: 'invoice', algaEntityId: next.invoiceId,
+      });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded' });
+      expect(await db('accounting_sync_operations').where({ tenant: f.tenant, operation: 'void_invoice' }).first())
+        .toMatchObject({ status: 'failed', last_error: expect.stringContaining('does not support invoice void') });
+
+      await f.settle();
+      expect(await hold()).toBeUndefined();
+      expect(await db.transaction(trx => hasAdjustmentCreditInAccounting(trx, f.tenant, next.invoiceId))).toBe(false);
     }, 120_000);
 
     it('converges when Xero accepts each kind of write and the response is lost', async () => {

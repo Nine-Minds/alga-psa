@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  classifyImport, matchCustomers, rowFingerprint,
-  type AlgaState, type ImportInputRow, type MatchCandidate, type RowTarget, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot,
+  classifyImport, importMetadata, matchCustomers, ownershipOf, rowFingerprint,
+  type AlgaState, type ImportInputRow, type MatchCandidate, type RowPlan, type RowTarget, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot,
 } from '../../../lib/payments/stripeImportClassifier';
 import { parseImportCsv, resolveImportTarget } from '../../../lib/payments/stripeImportRows';
 import { redactAlgaState, redactCustomer } from '../../../lib/payments/stripeImportRedaction';
@@ -9,6 +9,7 @@ import { offSessionEvidence } from '../../../lib/payments/stripeImportSnapshot';
 import { shouldParkPaymentMethod } from '../../../lib/payments/autopayPolicy';
 
 const T = 'tenant-1';
+const ACCOUNT = 'acct_tenant';
 const NOW = new Date('2026-10-20T00:00:00Z');
 
 const pm = (id: string, extra: Partial<StripePaymentMethodSnapshot> = {}): StripePaymentMethodSnapshot => ({
@@ -27,17 +28,73 @@ const alga = (extra: Partial<AlgaState> = {}): AlgaState => {
     { clientId: 'c3', billingProfileId: 'p3', clientName: 'Initech', profileName: 'Default', isActive: true, currency: 'usd' },
   ];
   return {
-    tenantId: T, now: NOW, supportedCurrencies: ['USD', 'EUR', 'GBP'], enrolledProfileIds: [], mappings: [], paymentMethods: [],
+    tenantId: T, accountId: ACCOUNT, now: NOW, supportedCurrencies: ['USD', 'EUR', 'GBP'], enrolledProfileIds: [], mappings: [], paymentMethods: [],
     clients: profiles.map((p) => client(p.clientId, p.clientName, p.currency)),
     newClientCurrency: 'usd', pendingImports: [], permissions: { createClient: true, createProfile: true },
     ...extra, profiles,
   };
 };
+/** A row's verdict without what redaction deliberately removes. */
+const verdict = (plan: RowPlan) => rowFingerprint({ ...plan, methods: plan.methods.map(({ bank: _bank, fingerprint: _fp, ...m }) => ({ ...m, fingerprint: null })) });
 const chosen = (rowId: string, customerId: string, target: RowTarget) => ({ rowId, customerId, target });
 const row = (rowId: string, clientId: string, billingProfileId: string, customerId: string) =>
   chosen(rowId, customerId, { kind: 'profile', clientId, billingProfileId });
 
 describe('classifyImport', () => {
+  it('adopts unclaimed legacy customers only in the verified bound account and stamps that account', () => {
+    const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1')], alga: alga() });
+    expect(plan.rows[0]).toMatchObject({ action: 'adopt', needsCustomerStamp: true });
+    expect(ownershipOf({}, T, ACCOUNT, 'c1', 'p1')).toBe('unclaimed');
+    expect(ownershipOf({ tenant_id: T, stripe_account_id: 'acct_other' }, T, ACCOUNT, 'c1', 'p1')).toBe('claimed-by-other');
+    expect(ownershipOf({ tenant_id: T, stripe_account_id: '' }, T, ACCOUNT, 'c1', 'p1')).toBe('claimed-by-other');
+    expect(importMetadata(T, 'c1', 'p1', ACCOUNT)).toMatchObject({ stripe_account_id: ACCOUNT });
+  });
+
+  it('rejects customer ownership stamped for a different Stripe account', () => {
+    const cust = customer('cus_1', { metadata: { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: 'acct_other' } });
+    const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() });
+    expect(plan.rows[0]).toMatchObject({ action: 'blocked', reason: 'customer-metadata-owned-by-other' });
+  });
+
+  it.each([
+    ['a partial same-account stamp', { tenant_id: T, stripe_account_id: ACCOUNT }],
+    ['a stamp from before accounts were recorded', { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1' }],
+  ])('completes %s before mapping it', (_name, metadata) => {
+    const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1', { metadata })], alga: alga() });
+    expect(plan.rows[0]).toMatchObject({ action: 'adopt', needsCustomerStamp: true, needsMapping: true });
+  });
+
+  const bankMethod = (id: string): StripePaymentMethodSnapshot => ({
+    id, type: 'us_bank_account', created: 50, metadata: {}, offSessionEvidence: false,
+    bank: { customerId: 'cus_1', last4: '6789', name: 'Bank', accountType: 'checking', fingerprint: null,
+      evidence: { verification: 'verified', reason: null, setupIntentId: 'seti_1',
+        authorization: { mandateId: 'mandate_1', acceptedAt: 1700000000, acceptanceType: 'online' } } },
+  });
+
+  it.each(['tenant_id', 'client_id', 'billing_profile_id', 'stripe_account_id'].flatMap((field) => [
+    [field, 'card'], [field, 'us_bank_account'],
+  ] as const))(
+    'excludes a method with conflicting %s even when it is the active local default (%s), alike in browser and server',
+    (field, type) => {
+      const claimed = { ...(type === 'card' ? pm('pm_1') : bankMethod('pm_1')), metadata: { [field]: 'other' } };
+      const customers = [customer('cus_1', { paymentMethods: [claimed, pm('pm_unclaimed')] })];
+      const state = alga({ paymentMethods: [{
+        paymentMethodId: 'local', externalPaymentMethodId: 'pm_1', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false,
+        status: 'active', ...(type === 'card' ? {} : { type: 'bank_account' as const, mandateId: 'mandate_1' }),
+      }] });
+      const rows = [row('r', 'c1', 'p1', 'cus_1')];
+      const [server] = classifyImport({ rows, customers, alga: state }).rows;
+
+      expect(server).toMatchObject({ action: 'adopt', enrollable: false, enrollmentExternalPaymentMethodId: null });
+      expect(server.methods.find((m) => m.externalPaymentMethodId === 'pm_1'))
+        .toMatchObject({ action: 'conflict', reason: 'method-claimed-elsewhere', needsMetadataStamp: false, setAsDefault: false });
+      expect(server.methods.find((m) => m.externalPaymentMethodId === 'pm_unclaimed')).toMatchObject({ action: 'import' });
+
+      const [browser] = classifyImport({ rows, customers: customers.map(redactCustomer), alga: redactAlgaState(state) }).rows;
+      expect(verdict(browser)).toBe(verdict(server));
+    },
+  );
+
   it('adopts a customer with cards and no subscriptions, stamping and defaulting', () => {
     const { rows } = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1')], alga: alga() });
     expect(rows[0]).toMatchObject({ action: 'adopt', needsCustomerStamp: true, needsMapping: true, enrollable: true, enrollmentExternalPaymentMethodId: 'pm_1' });
@@ -52,11 +109,15 @@ describe('classifyImport', () => {
     const withDefault = alga({ paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_existing', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'active' }] });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: withDefault }).rows[0];
     expect(plan.methods.some((c) => c.setAsDefault)).toBe(false);
-    expect(plan.enrollmentExternalPaymentMethodId).toBe('pm_existing');
+    // A default the customer no longer holds is kept but not offered for enrollment.
+    expect(plan.enrollmentExternalPaymentMethodId).toBeNull();
+    const attached = { ...cust, paymentMethods: [...cust.paymentMethods, pm('pm_existing')] };
+    expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [attached], alga: withDefault }).rows[0].enrollmentExternalPaymentMethodId)
+      .toBe('pm_existing');
   });
 
   it('classifies a fully imported row as already-imported on re-run', () => {
-    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', source: 'alga_import' };
+    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: ACCOUNT, source: 'alga_import' };
     const cust = customer('cus_1', { metadata: stamped, paymentMethods: [pm('pm_1', { metadata: stamped })] });
     const state = alga({
       mappings: [{ clientId: 'c1', billingProfileId: 'p1', customerId: 'cus_1' }],
@@ -69,7 +130,7 @@ describe('classifyImport', () => {
   });
 
   it('adopts a failed import whose customer and card are already stamped but not locally persisted', () => {
-    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', source: 'alga_import' };
+    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: ACCOUNT, source: 'alga_import' };
     const customerWithStampedCard = customer('cus_1', {
       metadata: stamped,
       paymentMethods: [pm('pm_1', { metadata: stamped })],
@@ -86,7 +147,7 @@ describe('classifyImport', () => {
   });
 
   it('does not re-activate a card parked in requires_update', () => {
-    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1' };
+    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: ACCOUNT };
     const state = alga({
       mappings: [{ clientId: 'c1', billingProfileId: 'p1', customerId: 'cus_1' }],
       paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_1', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'requires_update' }],
@@ -191,7 +252,7 @@ describe('matchCustomers', () => {
     candidate('c8', 'p8', 'Dormant', { clientInactive: true }),
   ];
   const match = (customers: StripeCustomerSnapshot[], extra: Partial<Parameters<typeof matchCustomers>[0]> = {}) =>
-    matchCustomers({ tenantId: T, customers, candidates, mappings: [], ...extra });
+    matchCustomers({ tenantId: T, accountId: ACCOUNT, customers, candidates, mappings: [], ...extra });
   const bare = (id: string, name: string | null, email: string | null = null, extra: Partial<StripeCustomerSnapshot> = {}) =>
     customer(id, { name, email, paymentMethods: [], ...extra });
 
@@ -229,6 +290,15 @@ describe('matchCustomers', () => {
     expect(outcomes.cus_renamed).toEqual({ kind: 'match', matchedBy: 'earlier-import', clientId: 'c1', billingProfileId: 'p1' });
     // The weaker claim on the same profile gives way.
     expect(outcomes.cus_byname).toMatchObject({ kind: 'candidates', reason: 'multiple-customers' });
+  });
+
+  it('ignores a metadata match stamped for another account or tenant', () => {
+    const claim = { client_id: 'c2', billing_profile_id: 'p2' };
+    const outcomes = match([
+      bare('cus_account', 'Nobody', null, { metadata: { ...claim, tenant_id: T, stripe_account_id: 'acct_other' } }),
+      bare('cus_tenant', 'Nobody Else', null, { metadata: { ...claim, tenant_id: 'other', stripe_account_id: ACCOUNT } }),
+    ]);
+    expect(outcomes).toEqual({ cus_account: { kind: 'none' }, cus_tenant: { kind: 'none' } });
   });
 });
 
@@ -389,6 +459,17 @@ describe('browser and server verdicts', () => {
     expect(browser.methods.map((m) => [m.action, m.reason])).toEqual(server.methods.map((m) => [m.action, m.reason]));
     expect(browser.action).toBe(server.action);
     expect(browser.methods[0].reason).toBe(stored === mandate ? undefined : 'bank-authorization-update-required');
+  });
+
+  it('needs the account on both sides: redaction keeps the account stamp', () => {
+    const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: ACCOUNT };
+    const cardCustomer = [customer('cus_1', { metadata: stamped, paymentMethods: [pm('pm_1', { metadata: stamped })] })];
+    const rows = [row('r', 'c1', 'p1', 'cus_1')];
+    const server = classifyImport({ rows, customers: cardCustomer, alga: alga() }).rows[0];
+    const browser = classifyImport({ rows, customers: cardCustomer.map(redactCustomer), alga: redactAlgaState(alga()) }).rows[0];
+    expect(redactAlgaState(alga()).accountId).toBe(ACCOUNT);
+    expect(browser.needsCustomerStamp).toBe(false);
+    expect(verdict(browser)).toBe(verdict(server));
   });
 
   it('fingerprints a row by its verdict, not by the other rows of the review', () => {

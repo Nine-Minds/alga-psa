@@ -3878,7 +3878,8 @@
       "activeAttemptReservation": "Esta factura tiene un intento de cobro de AlgaPay en curso. Espere a que termine y se concilie antes de anularla.",
       "remoteAlreadySettled": "Esta factura ya se ha liquidado en AlgaPay. Concilie el pago antes de anularla.",
       "linkedRefundNote": "Esta nota de crédito registra una corrección de reembolso de AlgaPay. No se puede anular, eliminar, desfinalizar ni modificar.",
-      "linkedAdjustmentSource": "Esta factura tiene una corrección de reembolso de AlgaPay registrada o en curso. Anularla contaría el reembolso dos veces."
+      "linkedAdjustmentSource": "Esta factura tiene una corrección de reembolso de AlgaPay registrada o en curso. Anularla contaría el reembolso dos veces.",
+      "algaPayCreditInAccounting": "Esta factura usó crédito de AlgaPay que está, o puede estar, registrado en su sistema contable, por lo que no se puede anular solo en AlgaPSA. Anúlela en ambos sistemas: use la anulación normal, que devuelve el crédito en contabilidad. Si su sistema contable es Xero, anule después usted mismo la factura en Xero, una vez devuelto el crédito."
     },
     "reversePayment": {
       "permissionDenied": "Permiso denegado: para revertir pagos de facturas necesita el permiso de pago de facturas.",

@@ -476,7 +476,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
 
   it('T014 rechecks a revocation in flight before replacing SLA priority mappings', async () => {
     const target = { customerTenant: customer, relationshipId };
-    const manager = await actorFor(msp, [['co_management', 'manage']]);
+    const manager = await actorFor(msp, [['co_management', 'manage'], ['client', 'read'], ['ticket', 'read']]);
     const mspPriorities = [randomUUID(), randomUUID()];
     await db('priorities').insert(mspPriorities.map((id, index) => ({
       tenant: msp, priority_id: id, priority_name: `Mapping priority ${index}`, item_type: 'ticket', order_number: index + 1,
