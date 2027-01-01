@@ -22,6 +22,10 @@
       "status": "Statut",
       "priority": "Priorité",
       "dueDate": "Date d'échéance",
+      "client": "Client",
+      "assignee": "Assigné à",
+      "boardOrProject": "Tableau / projet",
+      "created": "Créé",
       "actions": "Actions"
     },
     "values": {
@@ -362,6 +366,7 @@
       "workflowTask": "Tâches de workflow"
     },
     "placeholders": {
+      "loadingOptions": "Chargement…",
       "search": "Rechercher des activités...",
       "searchBoards": "Rechercher des tableaux...",
       "searchStatuses": "Rechercher des statuts...",

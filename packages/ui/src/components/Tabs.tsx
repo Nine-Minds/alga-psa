@@ -55,7 +55,7 @@ export function TabsList({ children, className, ...props }: TabsListProps) {
   return (
     <div
       className={cn(
-        'flex border-b border-[rgb(var(--color-border-200))]',
+        'flex flex-wrap border-b border-[rgb(var(--color-border-200))]',
         className
       )}
       {...props}

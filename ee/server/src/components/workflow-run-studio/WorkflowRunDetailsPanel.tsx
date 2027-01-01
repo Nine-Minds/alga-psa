@@ -17,6 +17,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   cancelWorkflowRunAction,
   exportWorkflowAuditLogsAction,
@@ -696,7 +697,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.timestamp', { defaultValue: 'Timestamp' }),
       dataIndex: 'created_at',
-      width: '180px',
+      kind: 'date',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(log.created_at)}</div>
       ),
@@ -719,12 +720,12 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       kind: 'longText',
       sortable: false,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="min-w-[18rem] max-w-[28rem]">
+        <div>
           <div className="text-sm text-gray-800 break-words">{log.message}</div>
           {log.context_json && (
-            <pre className="mt-1 max-h-24 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-gray-900 text-gray-100 text-xs p-2">
+            <CodeBlock className="mt-1 max-h-24">
               {truncateJsonPreview(log.context_json, 2000).preview}
-            </pre>
+            </CodeBlock>
           )}
         </div>
       ),
@@ -732,25 +733,28 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.step', { defaultValue: 'Step' }),
       dataIndex: 'step_path',
+      kind: 'text',
       keep: 3,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
       ),
     },
     {
       title: t('runDetails.logs.columns.event', { defaultValue: 'Event' }),
       dataIndex: 'event_name',
+      kind: 'text',
       keep: 4,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
       ),
     },
     {
       title: t('runDetails.logs.columns.correlation', { defaultValue: 'Correlation' }),
       dataIndex: 'correlation_key',
+      kind: 'identifier',
       keep: 5,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
       ),
     },
   ], [emptyValueLabel, formatDateTime, formatWorkflowLogLevel, t]);
@@ -759,7 +763,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.timestamp', { defaultValue: 'Timestamp' }),
       dataIndex: 'timestamp',
-      width: '180px',
+      kind: 'date',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(record.timestamp)}</div>
       ),
@@ -767,6 +771,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.operation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
+      kind: 'text',
       keep: 1,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-700">{record.operation}</div>
@@ -775,6 +780,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_id',
+      kind: 'person',
       keep: 2,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => {
         if (!record.user_id) {
@@ -787,7 +793,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               <div className="font-medium text-gray-700">
                 {t('runDetails.audit.unknownUser', { defaultValue: 'Unknown user' })}
               </div>
-              <div className="font-mono text-[11px] text-gray-500 break-all">{record.user_id}</div>
+              <div className="font-identifier text-[11px] text-gray-500 break-all">{record.user_id}</div>
             </div>
           );
         }
@@ -802,13 +808,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'details',
+      kind: 'longText',
       keep: 3,
       sortable: false,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         record.details ? (
-          <pre className="max-h-24 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-gray-900 text-gray-100 text-xs p-2">
+          <CodeBlock className="max-h-24">
             {truncateJsonPreview(record.details, 2000).preview}
-          </pre>
+          </CodeBlock>
         ) : emptyValueLabel
       ),
     },
@@ -818,14 +825,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.stepPath', { defaultValue: 'Step path' }),
       dataIndex: 'step_path',
-      width: '260px',
+      kind: 'name',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
-        <div className="max-w-[18rem] break-all font-mono text-xs">{step.step_path}</div>
+        <div className="break-all font-identifier text-xs">{step.step_path}</div>
       ),
     },
     {
       title: t('runDetails.stepTimeline.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'definition_step_id',
+      kind: 'text',
       keep: 4,
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -847,15 +855,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.attempt', { defaultValue: 'Attempt' }),
       dataIndex: 'attempt',
+      kind: 'number',
       keep: 6,
-      width: '100px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => step.attempt,
     },
     {
       title: t('runDetails.stepTimeline.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'duration_ms',
+      kind: 'number',
       keep: 3,
-      width: '120px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => formatDurationMs(step.duration_ms),
     },
     {
@@ -881,12 +889,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.error', { defaultValue: 'Error' }),
       dataIndex: 'error_json',
+      kind: 'longText',
       keep: 2,
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => {
         const displayError = stepDisplayErrorsByPath.get(step.step_path);
         return (
-          <div className="max-w-[18rem] break-words text-xs text-destructive">
+          <div className="break-words text-xs text-destructive">
             {displayError?.message ?? emptyValueLabel}
           </div>
         );
@@ -1053,8 +1062,8 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     : false;
 
   return (
-    <div className="space-y-4 min-w-0 max-w-full">
-      <Card className="p-4 space-y-3">
+    <div className="space-y-block min-w-0 max-w-full">
+      <Card className="p-card space-y-block">
         <div className="min-w-0">
           <div className="min-w-0">
             <div className="text-sm text-gray-500">
@@ -1075,10 +1084,10 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               </div>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+          <div className="mt-block flex flex-wrap items-center justify-end gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-block">
             {canCancel && (
               <Button id="workflow-run-cancel" variant="outline" size="sm" onClick={() => setConfirmAction('cancel')}>
-                <StopCircle className="h-4 w-4 mr-2" />
+                <StopCircle className="h-4 w-4 mr-toolbar" />
                 {t('runDetails.actions.cancel', { defaultValue: 'Cancel' })}
               </Button>
             )}
@@ -1089,7 +1098,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             )}
             {canReplay && (
               <Button id="workflow-run-replay" variant="outline" size="sm" onClick={() => setConfirmAction('replay')}>
-                <Repeat className="h-4 w-4 mr-2" />
+                <Repeat className="h-4 w-4 mr-toolbar" />
                 {t('runDetails.actions.replay', { defaultValue: 'Replay' })}
               </Button>
             )}
@@ -1104,7 +1113,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         {isQueuedWithoutWorker && (
           <div
             id="workflow-run-queued-warning"
-            className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+            className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-950"
           >
             <div className="font-semibold">
               {t('runDetails.queuedWarning.title', { defaultValue: 'Queued — waiting for a workflow worker' })}
@@ -1118,7 +1127,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-block text-sm">
           <div>
             <div className="text-xs text-gray-500">
               {t('runDetails.summary.statusLabel', { defaultValue: 'Status' })}
@@ -1174,7 +1183,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               <div className="text-xs text-gray-500">
                 {t('runDetails.summary.cronLabel', { defaultValue: 'Cron' })}
               </div>
-              <div className="font-mono text-gray-800">{String(triggerMetadata.cron)}</div>
+              <div className="font-code text-gray-800">{String(triggerMetadata.cron)}</div>
             </div>
           )}
         </div>
@@ -1186,19 +1195,19 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
         )}
         {run?.event_type && (
-          <div className="text-xs text-gray-500 flex flex-wrap items-center gap-2">
+          <div className="text-xs text-gray-500 flex flex-wrap items-center gap-toolbar">
             <span>{t('runDetails.summary.eventTypeLabel', { defaultValue: 'Event type:' })}</span>
-            <span className="font-mono break-all">{run.event_type}</span>
+            <span className="font-identifier break-all">{run.event_type}</span>
           </div>
         )}
         {run?.source_payload_schema_ref && (
-          <div className="text-xs text-gray-500 flex flex-wrap items-center gap-2">
+          <div className="text-xs text-gray-500 flex flex-wrap items-center gap-toolbar">
             <span>
               {t('runDetails.summary.triggerPayloadSchemaLabel', {
                 defaultValue: 'Trigger payload schema:',
               })}
             </span>
-            <span className="font-mono break-all">{run.source_payload_schema_ref}</span>
+            <span className="font-identifier break-all">{run.source_payload_schema_ref}</span>
             {run.trigger_mapping_applied ? (
               <Badge variant="info" className="text-[10px]">
                 {t('runDetails.summary.mapped', { defaultValue: 'Mapped' })}
@@ -1211,13 +1220,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
         )}
         {runLaunchFailure && (
-          <div id="run-launch-failure" className="flex items-start gap-2 text-sm text-destructive" role="alert">
+          <div id="run-launch-failure" className="flex items-start gap-toolbar text-sm text-destructive" role="alert">
             <AlertTriangle className="h-4 w-4 mt-0.5" />
             <div>
               <div className="font-medium">{runLaunchFailure.title}</div>
               <div className="text-xs">{runLaunchFailure.description}</div>
               {runLaunchFailure.technicalDetail && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.summary.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {runLaunchFailure.technicalDetail}
                 </div>
@@ -1226,14 +1235,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
         )}
         {runDisplayError && !runLaunchFailure && (
-          <div className="flex items-start gap-2 text-sm text-destructive">
+          <div className="flex items-start gap-toolbar text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 mt-0.5" />
             <div>
               <div>
                 {runDisplayError.code && (
                   <Badge
                     id="run-error-code-badge"
-                    className="bg-destructive/10 text-destructive font-mono mr-2"
+                    className="bg-destructive/10 text-destructive font-identifier mr-2"
                   >
                     {runDisplayError.code}
                   </Badge>
@@ -1246,7 +1255,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 {runDisplayError.stepPath ? ` · ${runDisplayError.stepPath}` : ''}
               </div>
               {runDisplayError.technicalMessage && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.summary.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {runDisplayError.technicalMessage}
                 </div>
@@ -1256,8 +1265,8 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         )}
       </Card>
 
-      <Card className="p-4">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      <Card className="p-card">
+        <div className="mb-head flex flex-wrap items-start justify-between gap-toolbar">
           <div>
             <div className="text-sm font-semibold text-gray-800">
               {t('runDetails.stepTimeline.title', { defaultValue: 'Step timeline' })}
@@ -1281,7 +1290,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
         )}
         {!isLoading && filteredSteps.length === 0 && (
-          <div className="py-6 text-center text-sm text-gray-500">
+          <div className="py-empty text-center text-sm text-gray-500">
             {runLaunchFailure
               ? t('runDetails.stepTimeline.neverStarted', {
                   defaultValue: 'This run never reached the workflow engine, so no steps ran.',
@@ -1306,7 +1315,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       </Card>
 
       {selectedStep && (
-        <Card className="p-4 space-y-4">
+        <Card className="p-card space-y-block">
           <div>
             <div className="text-sm font-semibold text-gray-800">
               {t('runDetails.stepDetails.title', { defaultValue: 'Step details' })}
@@ -1314,7 +1323,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             <div className="text-xs text-gray-500">{selectedStep.step_path}</div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-block text-sm">
             <div>
               <div className="text-xs text-gray-500">
                 {t('runDetails.stepDetails.statusLabel', { defaultValue: 'Status' })}
@@ -1343,7 +1352,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-block text-sm">
             <div>
               <div className="text-xs text-gray-500">
                 {t('runDetails.stepDetails.durationLabel', { defaultValue: 'Duration' })}
@@ -1362,7 +1371,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   defaultValue: 'Definition step ID',
                 })}
               </div>
-              <div className="font-mono text-xs text-gray-700">{selectedStep.definition_step_id}</div>
+              <div className="font-identifier text-xs text-gray-700">{selectedStep.definition_step_id}</div>
             </div>
             <div>
               <div className="text-xs text-gray-500">
@@ -1375,7 +1384,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           </div>
 
           {selectedStepDisplayError && (
-            <Card className="p-3 border border-destructive/30 bg-destructive/10">
+            <Card className="p-tile border border-destructive/30 bg-destructive/10">
               <div className="text-xs font-semibold text-destructive">
                 {t('runDetails.stepDetails.errorTitle', { defaultValue: 'Error' })}
               </div>
@@ -1383,7 +1392,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 {selectedStepDisplayError.code && (
                   <Badge
                     id="step-error-code-badge"
-                    className="bg-destructive/10 text-destructive font-mono mr-2"
+                    className="bg-destructive/10 text-destructive font-identifier mr-2"
                   >
                     {selectedStepDisplayError.code}
                   </Badge>
@@ -1395,7 +1404,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   ?? t('runDetails.stepDetails.errorCategoryFallback', { defaultValue: 'Error' })} · {formatDateTime(selectedStepDisplayError.at ?? null)}
               </div>
               {selectedStepDisplayError.technicalMessage && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.stepDetails.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {selectedStepDisplayError.technicalMessage}
                 </div>
@@ -1408,9 +1417,9 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               <div className="text-sm font-medium text-gray-700">
                 {t('runDetails.waitHistory.title', { defaultValue: 'Wait history' })}
               </div>
-              <div className="mt-2 space-y-2">
+              <div className="mt-head space-y-board-card">
                 {stepWaits.map((wait) => (
-                  <Card key={wait.wait_id} className="p-3">
+                  <Card key={wait.wait_id} className="p-tile">
                     {(() => {
                       const waitPayload = (wait.payload as { filters?: unknown[]; mode?: string; dueAt?: string | null } | null | undefined) ?? null;
                       const eventFilterCount = Array.isArray(waitPayload?.filters) ? waitPayload!.filters!.length : 0;
@@ -1468,15 +1477,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               })}
             </div>
             {hasRedactions && (
-              <div className="text-xs text-amber-600 mt-1">
+              <div className="text-xs text-amber-600 mt-fact">
                 {t('runDetails.envelope.redactedNotice', {
                   defaultValue: 'Redacted values shown as {{marker}}.',
                   marker: REDACTION_MARKER,
                 })}
               </div>
             )}
-            <Tabs value={envelopeTab} onValueChange={setEnvelopeTab} className="mt-2">
-              <TabsList className="mb-2">
+            <Tabs value={envelopeTab} onValueChange={setEnvelopeTab} className="mt-head">
+              <TabsList className="mb-head">
                 <TabsTrigger value="payload">{t('runDetails.envelope.tabs.payload', { defaultValue: 'Payload' })}</TabsTrigger>
                 <TabsTrigger value="vars">{t('runDetails.envelope.tabs.vars', { defaultValue: 'Vars' })}</TabsTrigger>
                 <TabsTrigger value="meta">{t('runDetails.envelope.tabs.meta', { defaultValue: 'Meta' })}</TabsTrigger>
@@ -1484,29 +1493,19 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 <TabsTrigger value="raw">{t('runDetails.envelope.tabs.raw', { defaultValue: 'Raw' })}</TabsTrigger>
               </TabsList>
               <TabsContent value="payload">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
-                  {redactedSnapshot ? renderJson(envelopePayload) : noSnapshotLabel}
-                </pre>
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopePayload)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="vars">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
-                  {redactedSnapshot ? renderJson(envelopeVars) : noSnapshotLabel}
-                </pre>
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeVars)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="meta">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
-                  {redactedSnapshot ? renderJson(envelopeMeta) : noSnapshotLabel}
-                </pre>
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeMeta)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="error">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
-                  {redactedSnapshot ? renderJson(envelopeError) : noSnapshotLabel}
-                </pre>
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeError)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="raw">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
-                  {redactedSnapshot ? renderJson(redactedSnapshot) : noSnapshotLabel}
-                </pre>
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(redactedSnapshot)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
             </Tabs>
           </div>
@@ -1516,7 +1515,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               {t('runDetails.invocations.title', { defaultValue: 'Action invocations' })}
             </div>
             {hasRedactions && (
-              <div className="text-xs text-amber-600 mt-1">
+              <div className="text-xs text-amber-600 mt-fact">
                 {t('runDetails.invocations.redactedNotice', {
                   defaultValue: 'Redacted values shown as {{marker}}.',
                   marker: REDACTION_MARKER,
@@ -1524,7 +1523,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               </div>
             )}
             {stepInvocations.length === 0 && (
-              <div className="text-xs text-gray-500 mt-2">{noActionCallsLabel}</div>
+              <div className="text-xs text-gray-500 mt-fact">{noActionCallsLabel}</div>
             )}
             {stepInvocations.map((invocation) => {
               const inputSize = jsonSize(invocation.input_json);
@@ -1532,7 +1531,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               const inputPreview = truncateJsonPreview(maskSensitiveValues(invocation.input_json), 4000);
               const outputPreview = truncateJsonPreview(maskSensitiveValues(invocation.output_json), 4000);
               return (
-                <Card key={invocation.invocation_id} className="p-3 mt-3">
+                <Card key={invocation.invocation_id} className="p-tile mt-block">
                   <div className="flex items-center justify-between">
                     <div className="text-sm font-semibold text-gray-800">
                       {invocation.action_id}@{invocation.action_version}
@@ -1558,7 +1557,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                       {getWorkflowErrorCode(invocation.error_json) && (
                         <Badge
                           id={`invocation-error-code-${invocation.invocation_id}`}
-                          className="bg-destructive/10 text-destructive font-mono"
+                          className="bg-destructive/10 text-destructive font-identifier"
                         >
                           {getWorkflowErrorCode(invocation.error_json)}
                         </Badge>
@@ -1579,22 +1578,18 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                         : '',
                     })}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-block mt-block">
                     <div>
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.inputLabel', { defaultValue: 'Input' })}
                       </div>
-                      <pre className="mt-1 max-h-48 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-2">
-                        {invocation.input_json ? inputPreview.preview : emptyValueLabel}
-                      </pre>
+                      {invocation.input_json ? <CodeBlock className="mt-1 max-h-48">{inputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.outputLabel', { defaultValue: 'Output' })}
                       </div>
-                      <pre className="mt-1 max-h-48 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-2">
-                        {invocation.output_json ? outputPreview.preview : emptyValueLabel}
-                      </pre>
+                      {invocation.output_json ? <CodeBlock className="mt-1 max-h-48">{outputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                   </div>
                 </Card>
@@ -1620,14 +1615,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 </Button>
               }
             />
-            <div className="mt-4">
+            <div className="mt-block">
               {logLoading && logs.length === 0 && (
                 <div className="py-2 text-sm text-gray-500">
                   {t('runDetails.logs.loading', { defaultValue: 'Loading logs...' })}
                 </div>
               )}
               {!logLoading && logs.length === 0 && (
-                <div className="py-6 text-center text-sm text-gray-500">{noLogEntriesLabel}</div>
+                <div className="py-empty text-center text-sm text-gray-500">{noLogEntriesLabel}</div>
               )}
               {logs.length > 0 && (
                 <DataTable
@@ -1640,7 +1635,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 />
               )}
               {logCursor !== null && (
-                <div className="flex justify-center mt-3">
+                <div className="flex justify-center mt-block">
                   <Button
                     id="workflow-run-logs-load-more"
                     variant="outline"
@@ -1664,7 +1659,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   defaultValue: 'Administrative actions for this run.',
                 })}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="mt-head flex flex-wrap items-center gap-toolbar">
                 <Button
                   id="workflow-run-audit-export"
                   variant="outline"
@@ -1673,14 +1668,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export audit CSV' })}
                 </Button>
               </div>
-              <div className="mt-3">
+              <div className="mt-block">
                 {auditLoading && auditLogs.length === 0 && (
                   <div className="py-2 text-sm text-gray-500">
                     {t('runDetails.audit.loading', { defaultValue: 'Loading audit trail...' })}
                   </div>
                 )}
                 {!auditLoading && auditLogs.length === 0 && (
-                  <div className="py-6 text-center text-sm text-gray-500">{noAuditEntriesLabel}</div>
+                  <div className="py-empty text-center text-sm text-gray-500">{noAuditEntriesLabel}</div>
                 )}
                 {auditLogs.length > 0 && (
                   <DataTable
@@ -1693,7 +1688,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   />
                 )}
                 {auditCursor !== null && (
-                  <div className="flex justify-center mt-3">
+                  <div className="flex justify-center mt-block">
                     <Button
                       id="workflow-run-audit-load-more"
                       variant="outline"
@@ -1711,7 +1706,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       )}
 
       {!selectedStep && canAdmin && (
-        <Card className="p-4 space-y-4">
+        <Card className="p-card space-y-block">
           <div>
             <div className="text-sm font-medium text-gray-700">
               {t('runDetails.audit.title', { defaultValue: 'Audit trail' })}
@@ -1721,7 +1716,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 defaultValue: 'Administrative actions for this run.',
               })}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="mt-head flex flex-wrap items-center gap-toolbar">
               <Button
                 id="workflow-run-audit-export"
                 variant="outline"
@@ -1730,14 +1725,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export audit CSV' })}
               </Button>
             </div>
-            <div className="mt-3">
+            <div className="mt-block">
               {auditLoading && auditLogs.length === 0 && (
                 <div className="py-2 text-sm text-gray-500">
                   {t('runDetails.audit.loading', { defaultValue: 'Loading audit trail...' })}
                 </div>
               )}
               {!auditLoading && auditLogs.length === 0 && (
-                <div className="py-6 text-center text-sm text-gray-500">{noAuditEntriesLabel}</div>
+                <div className="py-empty text-center text-sm text-gray-500">{noAuditEntriesLabel}</div>
               )}
               {auditLogs.length > 0 && (
                 <DataTable
@@ -1750,7 +1745,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 />
               )}
               {auditCursor !== null && (
-                <div className="flex justify-center mt-3">
+                <div className="flex justify-center mt-block">
                   <Button
                     id="workflow-run-audit-load-more"
                     variant="outline"
@@ -1771,7 +1766,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         isOpen={confirmAction === 'cancel'}
         title={t('runDetails.dialogs.cancelTitle', { defaultValue: 'Cancel workflow run' })}
         message={(
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p>
               {t('runDetails.dialogs.cancelMessage', {
                 defaultValue: 'Cancel this workflow run? This cannot be undone.',
@@ -1797,7 +1792,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         isOpen={confirmAction === 'replay'}
         title={t('runDetails.dialogs.replayTitle', { defaultValue: 'Replay workflow run' })}
         message={(
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p>
               {t('runDetails.dialogs.replayMessage', {
                 defaultValue: 'Replay this run with a new payload.',
@@ -1818,7 +1813,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               value={replayPayload}
               onChange={(event) => setReplayPayload(event.target.value)}
               placeholder={'{"example": true}'}
-              className="font-mono text-xs"
+              className="font-code text-xs"
               rows={6}
             />
           </div>

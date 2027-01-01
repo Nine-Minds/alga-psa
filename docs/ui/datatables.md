@@ -350,9 +350,9 @@ const columns: ColumnDefinition<Contact>[] = [
 - `dataIndex` (required): Key in data object (string or string array for nested paths)
 - `sortable` (optional): Enable sorting for this column (default: true)
 - `render` (optional): Custom cell renderer function
-- `kind` (optional): What the column holds, such as `name`, `status`, `date` or `actions`. Sets how narrow and how wide the column may get and whether it takes spare room; see [Tables: column widths](design_guidelines.md#tables-column-widths)
+- `kind` (declare it on every column; lint checks it): What the column holds, such as `name`, `status`, `date` or `actions`. Sets how narrow and how wide the column may get and whether it takes spare room; see [Tables: column widths](design_guidelines.md#tables-column-widths)
 - `keep` (optional): Which columns stay when the table is too narrow; see [Tables: which columns stay](design_guidelines.md#tables-which-columns-stay)
-- `width` (optional): Column width (px or rem). Wins over the kind; set one only for a reason. A percent counts only when room is short; do not add one to a new column
+- `width` (optional): Column width (px or rem). Wins over the kind; only for row buttons that need more than 180 px, with the reason in a comment. No percent
 - `minWidth` (optional): Narrowest width (px or rem) when space is short, in place of the kind's own
 - `headerClassName` (optional): CSS class for the header cell
 - `cellClassName` (optional): CSS class for body cells
@@ -438,9 +438,9 @@ The `ColumnDefinition` type is a union of two variants:
 interface BaseColumnDefinition<T> {
   title: string | ReactNode;        // Column header text or ReactNode
   dataIndex: string | string[];     // Key in data object (or nested path)
-  kind?: ColumnKind;                // What the column holds; sets its width limits (default: 'text')
+  kind?: ColumnKind;                // What the column holds; sets its width limits; declare it on every column
   keep?: 'always' | number;         // Which columns stay when the table is too narrow
-  width?: string;                   // Column width (px, rem or %); wins over the kind
+  width?: string;                   // Column width (px or rem); wins over the kind, only for a reason
   minWidth?: string;                // Narrowest width (px or rem) when space is short
   headerClassName?: string;         // CSS class for the header cell
   cellClassName?: string;           // CSS class for body cells

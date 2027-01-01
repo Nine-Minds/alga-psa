@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Jak to działa",
+      "description": "Kiedy te wartości domyślne dotyczą zgłoszenia.",
       "items": {
         "providerReference": "• Każdy dostawca poczty może odwoływać się do jednej konfiguracji domyślnych wartości zgłoszeń",
         "requiredValues": "• Gdy wiadomość e-mail tworzy zgłoszenie, te domyślne wartości dostarczają wymagane pola",
@@ -669,6 +670,7 @@
       "create": "Tworzenie",
       "update": "Aktualizacja",
       "delete": "Usuwanie",
+      "create_task": "Tworzenie zadania",
       "approve": "Zatwierdzanie"
     },
     "portfolio": {

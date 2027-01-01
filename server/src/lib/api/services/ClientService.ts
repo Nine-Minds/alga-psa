@@ -5,6 +5,11 @@
 
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
+import {
   INVOICE_COPY_RECIPIENTS_TABLE,
   InvoiceCopyRecipientError,
   listInvoiceCopyRecipients,
@@ -855,6 +860,14 @@ export class ClientService extends BaseService<IClient> {
         const value = (normalized as Record<string, unknown>)[column];
         if (value !== undefined) updateData[column] = value;
       }
+      if (Object.prototype.hasOwnProperty.call(updateData, 'default_currency_code')) {
+        const rawCurrency = updateData.default_currency_code;
+        if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+          updateData.default_currency_code = normalizeBillingCurrencyCode(rawCurrency);
+        } else {
+          delete updateData.default_currency_code;
+        }
+      }
       if (normalized.properties !== undefined && normalized.properties !== null) {
         updateData.properties = { ...(before.properties ?? {}), ...normalized.properties };
       }
@@ -878,6 +891,23 @@ export class ClientService extends BaseService<IClient> {
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {
         throw error instanceof ClientSeatArrangementError ? new ConflictError(error.message) : error;
       });
+
+      const previousCurrencyCode = normalizeBillingCurrencyCode(before.default_currency_code);
+      const nextCurrencyCode = typeof updateData.default_currency_code === 'string'
+        ? updateData.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant: context.tenant,
+          clientId: id,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        }).catch((error: unknown) => {
+          throw error instanceof SystemManagedDefaultContractCurrencyConflictError
+            ? new ConflictError(error.message)
+            : error;
+        });
+      }
 
       // Update client
       const [client] = await db.table('clients')
@@ -1596,8 +1626,8 @@ export class ClientService extends BaseService<IClient> {
 
   /**
    * Scope, existence and permission checks, one transaction, and the shared rules' refusals as API
-   * errors. A body that carries a billing setting needs `billing:update` on top of the client
-   * permission the controller checks: `update()` refuses the same fields on the client itself.
+   * errors. Profiles are billing settings: every write needs `billing:update` on top of the client
+   * permission the controller checks.
    */
   private async withBillingProfileWrite<T>(
     clientId: string,
@@ -1613,8 +1643,8 @@ export class ClientService extends BaseService<IClient> {
           .where({ client_id: clientId })
           .first('client_id');
         if (!client) throw new NotFoundError('Client not found');
-        if (Object.keys(settings).length > 0 && !(await this.clientBillingWritable(context, trx))) {
-          throw new ForbiddenError('Permission denied: Cannot change billing profile settings without billing:update');
+        if (!(await this.clientBillingWritable(context, trx))) {
+          throw new ForbiddenError('Permission denied: Cannot manage billing profiles without billing:update');
         }
         return write(trx, settings);
       });

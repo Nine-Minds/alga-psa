@@ -63,11 +63,10 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
-import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
-import { ListColumnChooser } from '../ListColumnChooser';
-import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
+import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW, type ListColumnState } from '@alga-psa/list-views';
+import { CLIENT_LIST_COLUMNS } from '../../lib/clientListColumns';
 import {
   createClientListViewAdapter,
   DEFAULT_CLIENT_LIST_SORT,
@@ -163,7 +162,7 @@ interface ClientResultsProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   recordHref: (href: string) => string;
   openRecord: (href: string) => void;
-  tableColumns: ListColumnPreferences;
+  tableColumns: ListColumnState;
 }
 
 const ClientResults = memo(({
@@ -1008,7 +1007,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   // ── Named list views ──────────────────────────────────────────────────────
   // The list writes the address, `?view=` included, so a view and its filters go there in one step.
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
-  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CLIENT_LIST_COLUMNS, initial?.live));
+  const tableColumns = useListColumns(CLIENT_LIST_COLUMNS, initial?.live);
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -1020,8 +1019,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     sort: { by: sortBy, direction: sortDirection },
     pageSize: listPageSize ?? 10,
     columnSizing,
-    ...tableColumns,
-  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns]);
+    ...tableColumns.value,
+  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns.value]);
 
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
@@ -1037,7 +1036,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     );
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
-    setTableColumns(normalizeListColumns(CLIENT_LIST_COLUMNS, next));
+    tableColumns.onChange(next);
   };
 
   const listViews = useListViews({
@@ -1054,7 +1053,6 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   useEffect(() => {
     if (withoutDefault) writeViewParam(NO_LIST_VIEW);
   }, [withoutDefault]);
-  const viewPicker = keepSavedViewsInAddress(listViews, list);
 
   const confirmMultiDelete = async () => {
     try {
@@ -1510,18 +1508,11 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
             />
           )}
           end={
-            <>
-              {viewMode === 'list' && (
-                <ListColumnChooser
-                  id="clients-column-chooser"
-                  namespace="msp/clients"
-                  catalog={CLIENT_LIST_COLUMNS}
-                  columns={tableColumns}
-                  onChange={setTableColumns}
-                />
-              )}
-              <ListViewPicker id="clients-view-picker" controller={viewPicker} />
-            </>
+            <ListViewMenu
+              id="clients-view-picker"
+              controller={keepSavedViewsInAddress(listViews, list)}
+              columns={viewMode === 'list' ? tableColumns : undefined}
+            />
           }
         />
 
@@ -1606,7 +1597,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onColumnSizingChange={setColumnSizing}
         recordHref={list.recordHref}
         openRecord={list.openRecord}
-        tableColumns={tableColumns}
+        tableColumns={tableColumns.value}
       />
         </ListCard>
 
@@ -1624,7 +1615,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete selected clients' })}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {multiDeleteError ? (
               <div className="text-red-600">{multiDeleteError}</div>
             ) : multiDeleteResults ? (
@@ -1643,10 +1634,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
                 {/* Failed clients section */}
                 {multiDeleteResults.failedClients.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <Alert variant="warning">
                       <AlertDescription>
-                        <p className="font-semibold mb-2">
+                        <p className="font-semibold mb-head">
                           {t('clientsPage.multiDeleteFailedSummary', {
                             defaultValue: '{{count}} clients could not be deleted',
                             count: multiDeleteResults.failedClients.length,
@@ -1704,7 +1695,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           </div>
 
           <DialogFooter>
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button
                 variant="outline"
                 onClick={() => {

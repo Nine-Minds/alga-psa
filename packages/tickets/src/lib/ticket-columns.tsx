@@ -13,7 +13,6 @@ import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { ResponseStateBadge } from '@alga-psa/ui/components/tickets/ResponseStateBadge';
 import type { SlaTimerStatus } from '@alga-psa/types';
 import {
-  TICKET_COLUMNS,
   resolveTicketColumnOrder,
   resolveTicketColumnVisibility,
   ticketColumnKeep,
@@ -124,17 +123,6 @@ type TicketListSettings = {
   tagsInlineUnderTitle?: boolean;
 };
 
-/**
- * Kinds that are not reorderable. `fixed` (title) is the hero cell the row is
- * built around; `folded` columns are not standalone on screen at all; `tags`
- * renders inline under the title. Letting a stored order move any of them would
- * mean a saved view could express an arrangement the renderer cannot produce, so
- * they keep their existing special handling and the order applies to the rest.
- */
-const REORDERABLE_COLUMN_KEYS: ReadonlySet<string> = new Set(
-  TICKET_COLUMNS.filter((column) => column.kind === 'optional').map((column) => column.key)
-);
-
 type TicketingDisplaySettings = {
   showWeekday?: boolean;
   responseStateTrackingEnabled?: boolean;
@@ -182,7 +170,7 @@ interface CreateTicketColumnsOptions {
   /** Country date shape. Without it the Created column falls to the system default. */
   dateFormat?: CountryDateFormat;
   /**
-   * On-screen order for the reorderable (optional) columns, resolved through
+   * On-screen order of the columns, resolved through
    * resolveTicketColumnOrder. Absent means catalog declaration order — the
    * behaviour before board-level view configuration existed.
    */
@@ -253,7 +241,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
         const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
-          <div className="flex items-start gap-2 overflow-hidden">
+          <div className="flex items-start gap-toolbar overflow-hidden">
             {showBundleToggle && (
               <button
                 type="button"
@@ -273,7 +261,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               </button>
             )}
             <div className="flex flex-col gap-0.5 overflow-hidden">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-toolbar">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
                 prefetch={false}
@@ -301,7 +289,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                         e.stopPropagation();
                         onTicketClick(record.ticket_id as string);
                       }}
-                      className="shrink-0 font-mono text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-primary-600))]"
+                      className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-primary-600))]"
                     >
                       {record.ticket_number}
                     </Link>
@@ -425,7 +413,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           // All tickets now use the unified priority system with priority_name and priority_color.
           // Candidate #1 renders priority as a colored bar + label for at-a-glance scanning.
           return (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span
                 className="h-3.5 w-[3px] shrink-0 rounded-full"
                 style={{ backgroundColor: record.priority_color || '#94a3b8' }}
@@ -559,7 +547,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           const additionalCount = record.additional_agent_count || 0;
           const additionalAgents = record.additional_agents || [];
           return (
-            <span className="text-gray-700 flex items-center gap-2">
+            <span className="text-gray-700 flex items-center gap-toolbar">
               {value ? (
                 <UserAvatar
                   userId={record.assigned_to || value}
@@ -588,10 +576,10 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               {additionalCount > 0 && (
                 <Tooltip
                   content={
-                    <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
+                    <div className="text-xs space-y-fact">
+                      <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
-                        <div key={i} className="flex items-center gap-2">
+                        <div key={i} className="flex items-center gap-toolbar">
                           <UserAvatar
                             userId={agent.user_id}
                             userName={agent.name}
@@ -749,24 +737,9 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
-  // Apply the stored order to the reorderable columns only, leaving every other
-  // kind exactly where the builder put it. Sorting the whole array would let a
-  // stored order drag the title cell out of first position.
   if (columnOrder && columnOrder.length > 0) {
-    const rank = new Map<string, number>();
-    resolveTicketColumnOrder(columnOrder).forEach((key, index) => rank.set(key, index));
-
-    const reorderableSlots = columns
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => REORDERABLE_COLUMN_KEYS.has(entry.key));
-
-    const sorted = reorderableSlots
-      .map(({ entry }) => entry)
-      .sort((a, b) => (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER));
-
-    reorderableSlots.forEach(({ index }, position) => {
-      columns[index] = sorted[position];
-    });
+    const order: readonly string[] = resolveTicketColumnOrder(columnOrder);
+    columns.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
 
   return columns.map(({ key, col }) => ({ ...col, keep: ticketColumnKeep(key, columnOrder) }));

@@ -36,6 +36,7 @@ const actions = vi.hoisted(() => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuote: vi.fn(),
@@ -159,7 +160,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null })
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => null }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => React.createElement('div', null, children),
+  Alert: ({ children, id }: any) => React.createElement('div', { id }, children),
   AlertTitle: ({ children }: any) => React.createElement('div', null, children),
   AlertDescription: ({ children }: any) => React.createElement('div', null, children),
 }));
@@ -167,8 +168,8 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => React.createElement('div', null, children),
   DropdownMenuContent: ({ children }: any) => React.createElement('div', null, children),
-  DropdownMenuItem: ({ children, id, onClick }: any) =>
-    React.createElement('button', { type: 'button', id, onClick }, children),
+  DropdownMenuItem: ({ children, id, onSelect }: any) =>
+    React.createElement('button', { type: 'button', id, onClick: onSelect }, children),
   DropdownMenuTrigger: ({ children }: any) => React.createElement('div', null, children),
 }));
 
@@ -226,7 +227,9 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
   ConfirmationDialog: ({ id, isOpen }: any) =>
     (isOpen ? React.createElement('div', { id }) : null),
 }));
-vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () => ({
+vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', async (importOriginal) => ({
+  // Payload building and template seeding stay real.
+  ...(await importOriginal<typeof import('../../src/components/billing-dashboard/quotes/quoteLineItemDraft')>()),
   buildDraftLocalId: () => `local-${Math.random().toString(36).slice(2, 10)}`,
   createDraftQuoteItemFromQuoteItem: (item: any) => ({
     local_id: item.quote_item_id,
@@ -269,6 +272,8 @@ const template = {
       description: 'Managed Endpoint',
       quantity: 3,
       unit_price: 1200,
+      cost: null,
+      cost_currency: null,
       is_recurring: true,
       is_taxable: true,
       is_optional: false,
@@ -279,6 +284,8 @@ const template = {
       description: 'Onboarding',
       quantity: 1,
       unit_price: 5000,
+      cost: null,
+      cost_currency: null,
       is_recurring: false,
       is_taxable: true,
       is_optional: false,
@@ -328,6 +335,7 @@ describe('QuoteForm template instantiation', () => {
     actions.updateQuote.mockResolvedValue({ quote_id: 'quote-1' });
     actions.addQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
     actions.updateQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
+    actions.saveQuoteWithItems.mockResolvedValue({ quote_id: 'quote-1', quote_items: [] });
   });
 
   afterEach(() => {
@@ -357,6 +365,40 @@ describe('QuoteForm template instantiation', () => {
     renderForm({ quoteId: 'quote-1' });
     await screen.findByRole('link', { name: 'Open converted invoice' });
     expect(screen.queryByText('Convert to…')).toBeNull();
+  });
+
+  // Absent and null both mean the user cannot read the amount; 0 is an amount.
+  it.each([
+    ['absent', {}, {}, {}],
+    ['null', { total_price: null }, { amount: null, percentage: null, discount_type: null }, { contract_monthly_total: null }],
+    ['a visible 0', { total_price: 0 }, { amount: 0, percentage: null, discount_type: 'fixed' }, { contract_monthly_total: 0 }],
+  ])('shows conversion preview amounts that are %s', async (kind, lineMoney, discountMoney, totalMoney) => {
+    const line = (quote_item_id: string) => ({ quote_item_id, description: quote_item_id, quantity: 1, ...lineMoney });
+    actions.getQuote.mockResolvedValue({ ...editQuote, status: 'accepted', quote_items: [template.quote_items[1]] });
+    actions.getQuoteConversionPreview.mockResolvedValue({
+      sales_order_items: [line('order-line')], contract_items: [line('contract-line')], invoice_items: [line('invoice-line')],
+      excluded_items: [], existing_sales_order: null,
+      contract_discounts: [{
+        quote_item_id: 'discount', line_quote_item_id: 'contract-line', description: 'Carried', line_description: 'contract-line',
+        ...discountMoney,
+      }],
+      ...totalMoney,
+    });
+    renderForm({ quoteId: 'quote-1' });
+    fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
+
+    const discounts = await screen.findByTestId('quote-conversion-contract-discounts');
+    const amount = kind === 'a visible 0' ? '$0.00' : 'Hidden';
+    for (const id of ['order-line', 'contract-line', 'invoice-line']) {
+      const card = screen.getAllByText(id, { selector: 'div.font-medium' })[0].parentElement!;
+      expect(card.textContent).toContain(`Qty 1 · ${amount}`);
+    }
+    expect(discounts.textContent).toContain(kind === 'a visible 0' ? '• -$0.00' : '• Hidden');
+    expect(discounts.textContent).not.toContain('undefined');
+    expect(screen.getByTestId('quote-conversion-contract-monthly-total').textContent)
+      .toBe(`Monthly total after discounts: ${amount}`);
+    const dialogText = discounts.closest('section')!.parentElement!.textContent;
+    if (kind !== 'a visible 0') expect(dialogText).not.toContain('$0.00');
   });
 
   it('shows conversion errors while retaining the conversion dialog for retry', async () => {
@@ -458,13 +500,13 @@ describe('QuoteForm template instantiation', () => {
     await waitFor(() =>
       expect(screen.getByText('Title is required unless creating from template')).toBeTruthy(),
     );
-    expect(actions.updateQuote).not.toHaveBeenCalled();
+    expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
 
     fireEvent.change(titleInput, { target: { value: 'Edited title' } });
     fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
 
-    await waitFor(() => expect(actions.updateQuote).toHaveBeenCalledTimes(1));
-    const [, payload] = actions.updateQuote.mock.calls[0];
+    await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+    const [, { quote: payload }] = actions.saveQuoteWithItems.mock.calls[0];
     expect(payload).toMatchObject({ title: 'Edited title', template_id: 'layout-9' });
     expect(payload).not.toHaveProperty('source_template_id');
   });
@@ -873,12 +915,11 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
 
     // Request in flight, nothing returned yet: a placeholder, not a computed figure.
     await waitFor(() => expect(actions.calculateQuoteDraftTax).toHaveBeenCalled(), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total')?.textContent).toBe('—');
+    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
     expect(document.body.textContent).not.toContain('$1210.00');
 
     pending.resolve(engineResult);
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1135.00'));
-    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'));
     expect(document.body.textContent).toContain('$35.00');
     expect(document.body.textContent).not.toContain('$1210.00');
     expect(document.body.textContent).not.toContain('$110.00');
@@ -896,8 +937,8 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     actions.calculateQuoteDraftTax.mockResolvedValueOnce(engineResult);
     renderForm({ quoteId: 'quote-1' });
     await screen.findByLabelText('Title');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1135.00'), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total-error')).toBeNull();
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull();
 
     // Next engine call fails (the edit that triggers it is simulated by the line-items editor stub).
     arrange();
@@ -908,10 +949,9 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
       ]);
     });
 
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total-error')?.textContent).toContain('not current');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')?.textContent).toContain('could not be calculated');
     expect(document.body.textContent).toContain('could not be calculated and are hidden');
-    expect(document.getElementById('quote-form-header-total')?.textContent).toBe('—');
     expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
   });
 
@@ -932,7 +972,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     actions.calculateQuoteDraftTax.mockResolvedValueOnce(richResult);
     renderForm({ quoteId: 'quote-1' });
     await screen.findByLabelText('Title');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
 
     expect(document.body.textContent).toContain('Optional if selected');
     expect(document.body.textContent).toContain('$77.00');
@@ -950,7 +990,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
       });
     };
     await edit('new-1');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
 
     const text = document.body.textContent ?? '';
     expect(text).not.toContain('$77.00');
@@ -959,7 +999,6 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     expect(text).not.toContain('−$42.00');
     expect(document.getElementById('quote-tax-unresolved-note')).toBeNull();
     expect(hasUnresolvedRows()).toBe(false);
-    // The Alert stub drops ids, so assert the new sidebar copy on the page text.
     expect(text).toContain('Tax and totals could not be calculated and are hidden until the next successful update');
     expect(text).not.toContain('may be out of date');
     const discountRow = Array.from(document.querySelectorAll('dt'))
@@ -969,7 +1008,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     // A following successful call brings the figures back.
     actions.calculateQuoteDraftTax.mockResolvedValue(richResult);
     await edit('new-2');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull(), { timeout: 3000 });
     await waitFor(() => expect(document.body.textContent).toContain('−$42.00'));
     expect(document.body.textContent).toContain('$77.00');
     expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();

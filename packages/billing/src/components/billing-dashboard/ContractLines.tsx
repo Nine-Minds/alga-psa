@@ -276,22 +276,26 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.contractLineName', { defaultValue: 'Contract line name' }),
       dataIndex: 'contract_line_name',
+      kind: 'name',
     },
     {
       title: t('list.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      kind: 'text',
       keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
       title: t('list.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      kind: 'text',
       keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
       title: t('list.columns.isCustom', { defaultValue: 'Is custom' }),
       dataIndex: 'is_custom',
+      kind: 'status',
       keep: 3,
       render: (value) => value
         ? t('common.labels.yes', { defaultValue: 'Yes' })
@@ -300,6 +304,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_line_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
@@ -307,7 +312,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             <Button
               id="contract-line-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -346,6 +351,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_id',
+      kind: 'name',
       render: (value, record) => {
         const service = initialServices.find(s => s.service_id === value);
         return (
@@ -358,6 +364,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 1,
       render: (value, record) => (
           <NumericInput
@@ -376,6 +383,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       title: t('list.planServices.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       id: 'unit_of_measure',
       dataIndex: 'service_id',
+      kind: 'control',
       keep: 3,
       sortable: false,
       render: (value) => {
@@ -396,6 +404,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      kind: 'number',
       keep: 2,
       render: (value, record) => (
         <NumericInput
@@ -410,6 +419,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       title: t('list.planServices.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'service_id',
+      kind: 'actions',
       sortable: false,
       render: (value, record) => (
         <DropdownMenu>
@@ -417,7 +427,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             <Button
               id="plan-service-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -450,14 +460,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="space-y-field">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
         <Card>
-          <div className="p-4">
-            <h3 className="text-lg font-semibold mb-4">
+          <div className="p-card">
+            <h3 className="text-lg font-semibold mb-head">
               {t('list.heading', { defaultValue: 'Contract lines' })}
             </h3>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-head flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <ContractLineDialog
                 onPlanAdded={(newPlanId) => {
                   fetchContractLines().then(async () => {
@@ -499,13 +509,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
           </div>
         </Card>
         <Card>
-          <div className="p-4">
-            <h3 className="text-lg font-semibold mb-4">
+          <div className="p-card">
+            <h3 className="text-lg font-semibold mb-head">
               {t('list.planServices.heading', { defaultValue: 'Plan services' })}
             </h3>
             {selectedPlan ? (
               <>
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex justify-between items-center mb-head">
                   <h4>
                     {t('list.planServices.servicesFor', {
                       defaultValue: 'Services for {{name}}',
@@ -521,7 +531,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                     pagination={false}
                   />
                 </div>
-                <div className="flex space-x-2 mt-4">
+                <div className="flex space-x-toolbar mt-field">
                   <CustomSelect
                     options={availableServices.map((s): { value: string; label: string } => ({
                       value: s.service_id!,

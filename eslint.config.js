@@ -5,7 +5,7 @@ import tsParser from "@typescript-eslint/parser";
 import pluginReact from "eslint-plugin-react";
 import pluginReactHooks from "eslint-plugin-react-hooks";
 import customRules from "./eslint-plugin-custom-rules/index.js";
-import { UI_CHROME_EXEMPT, UI_CHROME_FILES, UI_CHROME_RULES } from "./eslint-plugin-custom-rules/ui-chrome-scope.js";
+import { UI_RULE_GROUPS } from "./eslint-plugin-custom-rules/ui-chrome-scope.js";
 import { fileURLToPath } from 'url';
 import path from 'path';
 // Ensure tsconfig resolution works regardless of process.cwd()
@@ -39,6 +39,14 @@ const ALGA_BARREL_RESTRICTED_PATHS = [
         message: `Import the specific component file (e.g. @alga-psa/${p}/components/<file>), not the feature /components barrel — it transitively pulls the package's /actions barrel into every route's manifest (dev OOM).`,
     })),
 ];
+
+// The platform's own Stripe credentials. Flat config replaces, rather than merges, a rule's
+// options when a later block matches the same file, so every block that sets
+// `no-restricted-imports` over tenant request paths has to carry this.
+const OPERATOR_STRIPE_CONFIG_PATTERNS = [{
+    group: ["**/operatorStripeConfig", "**/operatorStripeConfig.*"],
+    message: "Operator Stripe credentials are forbidden in tenant request paths."
+}];
 
 const TS_IGNORES = [
     "eslint-plugin-custom-rules/**/*",
@@ -228,16 +236,17 @@ export default [
             }
         }
     },
-    // Page chrome. For the ratchets, per-file ceilings in eslint-plugin-custom-rules/ui-chrome-baseline.json
-    // may fall, never rise; ui-raw-number-field has none. See docs/ui/design_guidelines.md#page-chrome.
-    {
-        files: UI_CHROME_FILES,
-        ignores: [...TS_IGNORES, ...UI_CHROME_EXEMPT],
+    // Page chrome and table columns. For the ratchets, per-file ceilings in
+    // eslint-plugin-custom-rules/ui-chrome-baseline.json may fall, never rise; the other rules have
+    // none. See docs/ui/design_guidelines.md#page-chrome and #tables-column-widths.
+    ...UI_RULE_GROUPS.map(({ files, ignores, rules }) => ({
+        files,
+        ignores: [...TS_IGNORES, ...ignores],
         plugins: {
             "custom-rules": customRules,
         },
-        rules: Object.fromEntries(UI_CHROME_RULES.map((rule) => [`custom-rules/${rule}`, "error"])),
-    },
+        rules: Object.fromEntries(rules.map((rule) => [`custom-rules/${rule}`, "error"])),
+    })),
     // Add plugin-specific configurations with warnings
     {
         ...pluginJs.configs.recommended,
@@ -304,6 +313,17 @@ export default [
             ]
         }
     },
+    {
+        files: [
+            "server/src/app/**/*.{js,mjs,cjs,ts,tsx}",
+            "server/src/lib/actions/**/*.{js,mjs,cjs,ts,tsx}",
+            "ee/server/src/lib/actions/**/*.{js,mjs,cjs,ts,tsx}"
+        ],
+        ignores: ["ee/server/src/lib/actions/applianceLicenseActions.ts"],
+        rules: {
+            "no-restricted-imports": ["error", { patterns: OPERATOR_STRIPE_CONFIG_PATTERNS }]
+        }
+    },
     // Server-action barrel guardrail (dev RSC server-reference-manifest bloat → OOM).
     // A `@alga-psa/<pkg>/actions` barrel (or a feature `/components` barrel, which pulls it)
     // drags every 'use server' file of the package into every route's server-reference
@@ -340,7 +360,8 @@ export default [
         ],
         ignores: ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
         rules: {
-            "no-restricted-imports": ["error", { paths: ALGA_BARREL_RESTRICTED_PATHS }],
+            // LEVERAGE: friction eslint-restricted-imports-replace — overlapping blocks must restate each other's restrictions.
+            "no-restricted-imports": ["error", { paths: ALGA_BARREL_RESTRICTED_PATHS, patterns: OPERATOR_STRIPE_CONFIG_PATTERNS }],
         },
     },
     // Configuration for test files

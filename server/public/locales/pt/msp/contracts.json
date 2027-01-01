@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Criar contrato",
-      "saveAsDraft": "Salvar como rascunho",
-      "updateContract": "Atualizar contrato"
+      "saveAsDraft": "Salvar como rascunho"
     },
     "documents": {
       "loading": "Carregando documentos..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Frequência de cobrança *",
       "billingFrequencyPlaceholder": "Selecione a frequência de cobrança",
-      "clientLabel": "Cliente *",
+      "clientLabel": "Cliente",
       "clientPlaceholder": "Selecione um cliente",
-      "contractNameLabel": "Nome do contrato *",
+      "contractNameLabel": "Nome do contrato",
       "contractNamePlaceholder": "por exemplo, serviços MSP padrão",
       "currencyHint": "A moeda é baseada na configuração de moeda padrão do cliente.",
-      "descriptionLabel": "Descrição (opcional)",
+      "descriptionLabel": "Descrição",
       "descriptionPlaceholder": "Adicione quaisquer notas adicionais sobre este contrato...",
       "endDateHint": "Deixe em branco para contratos em andamento que não tenham data de término fixa.",
-      "endDateLabel": "Data de término (opcional)",
+      "endDateLabel": "Data de término",
       "noticePeriodLabel": "Período de aviso (dias)",
       "renewalModePlaceholder": "Selecione o modo de renovação",
       "renewalSettingsDescription": "Configure o comportamento de renovação para esta atribuição de contrato de cliente.",
       "renewalSettingsTitle": "Configurações de renovação",
       "renewalTermLabel": "Prazo de renovação (meses)",
       "selectClientFirst": "Selecione um cliente primeiro",
-      "startDateLabel": "Data de início *",
+      "startDateLabel": "Data de início",
       "useTenantDefaultsDescription": "Aplique o modo de renovação no nível da organização e as configurações do período de aviso prévio.",
       "useTenantDefaultsLabel": "Usar padrões de renovação de locatário",
       "billingProfileLabel": "Perfil de faturação",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "As linhas selecionadas no calendário próprio do contrato ({{lineCount}}) mantêm a sua própria frequência."
     },
     "po": {
-      "amountLabel": "Valor do pedido de compra (opcional)",
-      "numberLabel": "Número do pedido de compra *",
+      "amountLabel": "Valor do pedido de compra",
+      "numberLabel": "Número do pedido de compra",
       "numberPlaceholder": "por exemplo, PO-2024-12345",
       "requirePurchaseOrder": "Exigir pedido de compra",
       "requirePurchaseOrderTooltip": "Quando ativado, as faturas não podem ser geradas para este contrato, a menos que um número de pedido de compra seja fornecido."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Todos os tipos",
       "empty": "Nenhuma predefinição de linha de contrato disponível. Você pode adicioná-los mais tarde.",
-      "heading": "Predefinições de linha de contrato (opcional)",
+      "heading": "Predefinições de linha de contrato",
       "headingTooltip": "Selecione predefinições de linha de contrato para copiar neste contrato. Você pode adicionar mais posteriormente.",
       "loading": "Carregando predefinições de linha de contrato...",
       "noMatches": "Nenhuma predefinição de linha de contrato corresponde à sua pesquisa.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Selecione o tipo"
     },
     "title": {
-      "create": "Criar contrato",
+      "create": "Novo contrato",
       "edit": "Editar contrato"
     },
     "validation": {
-      "billingFrequency": "Frequência de cobrança",
-      "client": "Cliente",
-      "contractName": "Nome do contrato",
+      "client": "Selecione um cliente.",
+      "contractName": "Insira um nome para o contrato.",
       "failedToSave": "Falha ao salvar o contrato",
-      "noticePeriodInvalid": "Os dias do período de aviso precisam ser um número inteiro não negativo",
-      "poNumberRequired": "Número do pedido de compra (obrigatório quando o pedido de compra está ativado)",
-      "renewalTermInvalid": "Os meses do prazo de renovação devem ser um número inteiro positivo para contratos de renovação automática",
-      "requiredFields": "Por favor preencha os campos obrigatórios:",
-      "startDate": "Data de início"
+      "noticePeriodInvalid": "Insira o período de aviso em dias inteiros, 0 ou mais.",
+      "poNumberRequired": "Insira o número do pedido de compra ou desative \"Exigir pedido de compra\".",
+      "renewalTermInvalid": "Insira o prazo de renovação em meses inteiros, 1 ou mais.",
+      "startDate": "Insira uma data de início.",
+      "endBeforeStart": "A data de término é anterior à data de início. Altere uma das duas."
+    },
+    "sections": {
+      "contract": "Contrato",
+      "contractDescription": "Para quem é o contrato e quanto tempo dura.",
+      "purchaseOrder": "Pedido de compra",
+      "purchaseOrderDescription": "Para um cliente que só paga com o número do pedido de compra.",
+      "lines": "Linhas de contrato",
+      "linesDescription": "O que este contrato fatura."
     }
   },
   "contractForm": {
@@ -2605,7 +2610,15 @@
       "title": "Atividade prevista",
       "useRecent": "Usar a média dos últimos 3 períodos de faturamento",
       "varyByPeriod": "Definir a atividade de cada fatura",
-      "zeroActivity": "Este serviço não contribui com nada até que a atividade prevista seja maior que zero."
+      "zeroActivity": "Este serviço não contribui com nada até que a atividade prevista seja maior que zero.",
+      "advanceTiming": "Antecipada",
+      "arrearsTiming": "Postecipada",
+      "entriesPerPeriod": "Lançamentos por período",
+      "afterHoursPercent": "% fora do horário",
+      "historyLoaded": "Atividade histórica carregada",
+      "invalidEntries": "Informe um número inteiro positivo.",
+      "invalidAfterHours": "Informe uma porcentagem de 0 a 100.",
+      "shapeHint": "A distribuição se aplica a todos os períodos. Campos vazios usam um único lançamento e a taxa de consumo normal do pacote."
     },
     "compare": {
       "added": "Adicionado",
@@ -2620,6 +2633,10 @@
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
       "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
       "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período e o total está incompleto. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingHourlyRate": "{{serviceName}} não tem taxa horária em {{currencyCode}}, por isso as suas horas são omitidas. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingUsageRate": "{{serviceName}} não tem tarifa de uso em {{currencyCode}}, por isso a sua atividade é omitida. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingProductPrice": "{{serviceName}} não tem preço de produto em {{currencyCode}}. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingLicensePrice": "{{serviceName}} não tem preço de licença em {{currencyCode}}. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {
@@ -2638,6 +2655,7 @@
       "clientRequired": "Selecione um cliente antes de simular.",
       "historyRequiresClient": "As premissas históricas exigem um cenário vinculado a um cliente real. Escolha um cliente para esta simulação e tente novamente.",
       "invalidReplayRange": "O intervalo de reprodução não é válido. Escolha um intervalo que termine depois de começar e abranja no máximo 120 períodos de faturamento.",
+      "invalidActivityShape": "O padrão de atividade não é válido. Use um número inteiro positivo de lançamentos por período e uma porcentagem fora do horário de 0 a 100.",
       "scenarioInvalid": "Este cenário não pode ser simulado porque sua configuração está incompleta. Recarregue a página e tente novamente.",
       "scenarioReferenceInvalid": "Este cenário se refere a algo que não está mais disponível, como uma linha de contrato, um serviço, uma alíquota de imposto ou um local do cliente. Recarregue a página para começar do contrato atual.",
       "horizonTooLong": "Uma simulação pode abranger no máximo {{maxPeriods}} períodos de faturamento completos. Escolha um horizonte mais curto.",
@@ -2855,7 +2873,22 @@
         "timing": "Momento",
         "minimum": "Mínimo",
         "maximum": "Máximo"
-      }
+      },
+      "editPool": "Editar pacote incluído",
+      "sharedPoolHint": "Estas condições se aplicam a todos os serviços deste pacote.",
+      "poolOveragePerHour": "Excedente por hora ({{currency}})",
+      "poolOveragePerUnit": "Excedente por unidade ({{currency}})",
+      "poolRollover": "Transferir o saldo não utilizado",
+      "applyPoolEdit": "Aplicar à simulação",
+      "poolEditChanged": "O pacote do serviço selecionado mudou. Abra o editor do pacote novamente.",
+      "poolEditUnavailable": "O pacote deste serviço não pode ser editado aqui. Verifique a configuração do pacote.",
+      "saveScenario": "Salvar cenário",
+      "reloadScenario": "Carregar cenário salvo",
+      "savedInTab": "Cenário salvo nesta guia.",
+      "saveFailed": "Este navegador não conseguiu salvar o cenário.",
+      "noSavedScenario": "Não há cenário salvo para este contrato nesta guia.",
+      "reloaded": "Cenário salvo carregado.",
+      "reloadFailed": "Este navegador não conseguiu carregar o cenário salvo."
     },
     "timeline": {
       "deltaDown": "−{{amount}} em relação ao contrato atual",

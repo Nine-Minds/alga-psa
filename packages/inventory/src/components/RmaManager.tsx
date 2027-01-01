@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -463,7 +463,7 @@ export function RmaManager({
       kind: 'identifier',
       render: (_: any, rec: IRmaCase) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', keep: 7, render: (v: any) => typeLabel(v) },
+    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', kind: 'text', keep: 7, render: (v: any) => typeLabel(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
@@ -471,10 +471,10 @@ export function RmaManager({
       keep: 1,
       render: (v: any, rec: IRmaCase) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{caseStatusLabel(rec)}</Badge>,
     },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 4, render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', keep: 5, render: (_: any, rec: IRmaCase) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', keep: 2, render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', keep: 8, render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 4, render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', kind: 'text', keep: 5, render: (_: any, rec: IRmaCase) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 2, render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', kind: 'identifier', keep: 8, render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.returnBy', 'Return by'),
       dataIndex: 'return_by',
@@ -510,11 +510,12 @@ export function RmaManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'rma_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '450px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`rma-open-detail-${rec.rma_id}`}
             variant="outline"
@@ -525,7 +526,7 @@ export function RmaManager({
           </Button>
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`receive-return-${rec.rma_id}`}
             variant="outline"
@@ -556,9 +557,9 @@ export function RmaManager({
       kind: 'identifier',
       render: (_: any, rec: DeadUnitOwedRow) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', keep: 5, render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', keep: 6, render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 1, render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', kind: 'text', keep: 5, render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 6, render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 1, render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
@@ -578,6 +579,7 @@ export function RmaManager({
     {
       title: t('rma.columns.daysRemaining', 'Days remaining'),
       dataIndex: 'days_remaining',
+      kind: 'number',
       keep: 4,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -629,7 +631,7 @@ export function RmaManager({
       </div>
 
       <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} title={t('rma.openRma', 'Open RMA')} id="rma-open-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-type"
             label={t('rma.fields.rmaType', 'RMA type')}
@@ -650,14 +652,14 @@ export function RmaManager({
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -667,7 +669,7 @@ export function RmaManager({
         title={t('rma.receiveReturn', 'Receive return')}
         id="rma-receive-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-receive-location"
             label={t('rma.fields.location', 'Location')}
@@ -677,14 +679,14 @@ export function RmaManager({
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
             onValueChange={(v: string) => setReceiveLocation(v)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-receive-cancel" variant="outline" onClick={() => setReceiveCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-receive-save" onClick={saveReceiveReturn} disabled={actioning}>
               {actioning ? t('rma.receiving', 'Receiving…') : t('rma.receiveReturn', 'Receive return')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -694,7 +696,7 @@ export function RmaManager({
         title={t('rma.sendToVendor', 'Send to vendor')}
         id="rma-vendor-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-vendor"
             label={t('rma.fields.vendor', 'Vendor')}
@@ -710,14 +712,14 @@ export function RmaManager({
             value={vendorRef}
             onChange={(e) => setVendorRef(e.target.value)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-vendor-cancel" variant="outline" onClick={() => setVendorCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-vendor-save" onClick={saveSendToVendor} disabled={actioning}>
               {actioning ? t('rma.sending', 'Sending…') : t('rma.sendToVendor', 'Send to vendor')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -742,8 +744,8 @@ export function RmaManager({
       >
         {rmaUnavailable && <RecordUnavailable id="rma-dialog-unavailable" />}
         {!rmaUnavailable && rmaDetail && isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               <div>
                 <div className="text-xs text-gray-500">{t('rma.columns.type', 'Type')}</div>
                 <div>{typeLabel(rmaDetail.rma_type)}</div>
@@ -774,8 +776,8 @@ export function RmaManager({
           </div>
         )}
         {!rmaUnavailable && rmaDetail && !isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               {([
                 [t('rma.columns.type', 'Type'), typeLabel(rmaDetail.rma_type)],
                 [t('common.status', 'Status'), caseStatusLabel(rmaDetail)],
@@ -800,7 +802,7 @@ export function RmaManager({
                 <div>{rmaDetail.reason}</div>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <DialogFooter>
               {rmaDetail.returned_unit_id && (
                 <Button id="rma-detail-view-unit" variant="outline" size="sm" onClick={() => router.push(recordPath('stock_unit', rmaDetail.returned_unit_id as string))}>
                   {t('rma.detail.viewUnit', 'View unit')}
@@ -821,7 +823,7 @@ export function RmaManager({
                   {t('rma.sendToVendor', 'Send to vendor')}
                 </Button>
               )}
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

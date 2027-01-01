@@ -296,6 +296,10 @@
         "title": "Ahora usa la edición gratuita",
         "description": "Su suscripción Pro ha finalizado. Sus datos se conservan y las funciones Pro se reactivan al volver a suscribirse.",
         "badge": "Edición gratuita"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "La licencia almacenada pertenece a otro registro",
+        "description": "Su prueba de Pro sigue activa hasta el {{date}}, pero la licencia almacenada no la reemplazará después. Active la licencia correcta antes de que termine la prueba para conservar Pro."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Su suscripción Pro ha finalizado — pago fallido.",
       "subscriptionEndedPaymentFailed": "Pro ha finalizado — pago fallido. Su dispositivo usa Essentials.",
       "resubscribeAt": "Vuelva a suscribirse en {{url}}.",
-      "resubscribeToRestore": "Vuelva a suscribirse para restaurar Pro."
+      "resubscribeToRestore": "Vuelva a suscribirse para restaurar Pro.",
+      "claimCodeTenantMismatch": "Este código de activación pertenece a otro registro, por lo que no se cambió nada en este dispositivo. En el portal de licencias, abra el registro de este dispositivo y emita allí un código de activación. Si Pro se compró con el otro registro, póngase en contacto con el soporte de Nine Minds para transferirlo.",
+      "installCodeNotActivation": "Este es un código de instalación, no un código de activación, por lo que no se activó nada. Después de comprar Pro, obtenga un código de activación en el portal de licencias e introdúzcalo aquí.",
+      "claimCodeSuperseded": "Este código de activación fue reemplazado por uno más reciente. Use el código más reciente del portal de licencias.",
+      "claimCodeInvalid": "Código de activación no válido. Compruebe el código e inténtelo de nuevo.",
+      "claimCodeExpired": "Este código de activación ha vencido. Solicite uno nuevo en el portal de licencias.",
+      "claimCodeConsumed": "Este código de activación ya se ha utilizado.",
+      "claimCodeLicenseUnusable": "El servicio de licencias devolvió una licencia que no se puede usar en este dispositivo, por lo que no se cambió nada. Póngase en contacto con el soporte de Nine Minds.",
+      "licenseServiceUnavailable": "El servicio de licencias no está disponible en este momento. Inténtelo de nuevo en unos minutos.",
+      "claimCodeRejected": "No se pudo completar el registro. Compruebe el código de activación e inténtelo de nuevo.",
+      "otherRegistrationEnded": "La suscripción Pro que finalizó pertenece a otro registro, no a este dispositivo.",
+      "trialNotAffected": "Su prueba de Pro no se ve afectada y sigue activa hasta el {{date}}.",
+      "activateCorrectLicense": "Active la licencia correcta para desbloquear las funciones de pago.",
+      "licenseServiceUnreachable": "Este dispositivo no pudo conectarse con el servicio de licencias. Compruebe la conexión a internet del dispositivo e inténtelo de nuevo."
     },
     "lapse": {
       "lapsedTitle": "Ahora usa la edición gratuita. Vuelva a suscribirse para restaurar Pro.",
@@ -979,6 +996,7 @@
       "noTasks": "Este proyecto no tiene tareas que pueda ver.",
       "assignment": "Asignación",
       "assignedTo": "Asignada a {{name}}",
+      "assignmentUnavailable": "Asignación no disponible",
       "assignedHidden": "Asignada (nombre oculto)",
       "assignConflict": "Esta tarea fue asignada o modificada por otra persona. Se ha recargado; inténtelo de nuevo si aún lo necesita.",
       "assignFailed": "No se pudo asignar esta tarea.",
@@ -1067,7 +1085,9 @@
         "capabilityUnavailable": "Esto no está disponible para su espacio de trabajo en este momento.",
         "notAvailable": "Este ticket ya no se comparte o ya no está disponible para usted.",
         "readOnly": "Este ticket es de solo lectura en este momento, por lo que no se puede realizar este cambio."
-      }
+      },
+      "sharingLocked": "Algunos campos no se pueden cambiar debido a la configuración de uso compartido de este espacio de trabajo.",
+      "sharingRefused": "Los cambios no se guardaron debido a la configuración de uso compartido de este espacio de trabajo."
     },
     "callout": {
       "title": "Hay tickets de clientes que le necesitan",

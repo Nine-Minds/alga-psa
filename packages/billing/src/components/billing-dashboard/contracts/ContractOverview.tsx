@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { getContractOverview } from '@alga-psa/billing/actions/contractActions';
@@ -145,13 +145,13 @@ const ContractLineCard: React.FC<{
         type="button"
         id={`contract-overview-line-toggle-${line.contract_line_id}`}
         onClick={onToggle}
-        className="flex-1 min-w-0 flex items-center justify-between p-3 hover:bg-muted transition-colors text-left"
+        className="flex-1 min-w-0 flex items-center justify-between p-card hover:bg-muted transition-colors text-left"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-block">
           {getTypeIcon(line.contract_line_type)}
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{line.contract_line_name}</div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
               <Badge variant={getTypeBadgeVariant(line.contract_line_type)} className="text-xs">
                 {formatContractLineType(line.display_kind ?? line.contract_line_type)}
               </Badge>
@@ -173,7 +173,7 @@ const ContractLineCard: React.FC<{
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {line.services.length > 0 && (
             <span className="text-sm text-muted-foreground">
               {formatServiceCountLabel(line.services.length)}
@@ -192,7 +192,7 @@ const ContractLineCard: React.FC<{
           id={`contract-overview-edit-line-${line.contract_line_id}`}
           aria-label={`${editLabel} ${line.contract_line_name}`}
           onClick={onEditLine}
-          className="flex items-center gap-1 mr-3 px-2 py-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-muted rounded"
+          className="flex items-center gap-label mr-toolbar px-2 py-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-muted rounded"
         >
           <Edit className="h-3.5 w-3.5" />
           {editLabel}
@@ -201,16 +201,16 @@ const ContractLineCard: React.FC<{
       </div>
 
       {isExpanded && line.services.length > 0 && (
-        <div className="border-t border-[rgb(var(--color-border-200))] bg-muted p-3">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{includedServicesLabel}</div>
-          <div className="space-y-2">
+        <div className="border-t border-[rgb(var(--color-border-200))] bg-muted p-card">
+          <div className="text-xs uppercase tracking-wide text-muted-foreground mb-head">{includedServicesLabel}</div>
+          <div className="space-y-head">
             {line.services.map((service) => (
               <div
                 key={service.service_id}
-                className="flex items-center justify-between bg-card rounded border border-[rgb(var(--color-border-100))] px-3 py-2"
+                className="flex items-center justify-between bg-card rounded border border-[rgb(var(--color-border-100))] px-card-x py-list-row"
               >
                 <span className="text-sm text-[rgb(var(--color-text-700))]">{service.service_name}</span>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap justify-end">
+                <div className="flex items-center gap-toolbar text-sm text-muted-foreground flex-wrap justify-end">
                   {/* The quantity source is named per billing intent: a
                       unit-priced fixed member is a recurring seat count billed
                       at a unit rate, a bundle member's quantity only allocates
@@ -270,7 +270,7 @@ const ContractLineCard: React.FC<{
                       {service.previouslyConfiguredQuantity != null &&
                         service.previouslyConfiguredQuantity > 0 && (
                           <span
-                            className="flex items-center gap-2 italic text-muted-foreground"
+                            className="flex items-center gap-toolbar italic text-muted-foreground"
                             data-testid={`usage-previously-configured-${service.service_id}`}
                           >
                             <span title={previouslyConfiguredQuantityLabel(service.previouslyConfiguredQuantity)}>
@@ -327,7 +327,7 @@ const ContractLineCard: React.FC<{
       )}
 
       {isExpanded && line.services.length === 0 && (
-        <div className="border-t border-[rgb(var(--color-border-200))] bg-muted p-3">
+        <div className="border-t border-[rgb(var(--color-border-200))] bg-muted p-card">
           <div className="text-sm text-muted-foreground italic">{noServicesConfiguredLabel}</div>
         </div>
       )}
@@ -481,30 +481,26 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
 
   if (isLoading) {
     return (
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-6 w-48" />
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+      <BentoTile id="contract-included-tile">
+        <div className="space-y-field">
+          <Skeleton className="h-5 w-48" />
+          <div className="grid gap-block sm:grid-cols-3">
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
           </div>
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
-        </CardContent>
-      </Card>
+        </div>
+      </BentoTile>
     );
   }
 
   if (error) {
     return (
-      <Card>
-        <CardContent className="py-6">
-          <div className="text-center text-muted-foreground">{error}</div>
-        </CardContent>
-      </Card>
+      <BentoTile id="contract-included-tile">
+        <p className="text-sm text-muted-foreground">{error}</p>
+      </BentoTile>
     );
   }
 
@@ -515,19 +511,17 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
   const hasVariableComponents = overview.hasHourlyServices || overview.hasUsageServices;
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base font-semibold flex items-center gap-2">
-          <Layers3 className="h-4 w-4 text-indigo-600" />
-          {t('contractOverview.title', { defaultValue: "What's included" })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <BentoTile
+      id="contract-included-tile"
+      icon={<Layers3 className="h-4 w-4" />}
+      title={t('contractOverview.title', { defaultValue: "What's included" })}
+    >
+      <div className="space-y-field">
         {/* Summary Stats */}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-block sm:grid-cols-3">
           {/* Estimated Value */}
-          <div className="bg-success/10 border border-success/30 rounded-lg p-3">
-            <div className="flex items-center gap-2 text-sm text-success mb-1">
+          <div className="bg-success/10 border border-success/30 rounded-lg p-card">
+            <div className="flex items-center gap-toolbar text-sm text-success mb-label">
               <Coins className="h-4 w-4" />
               <span>{t('contractOverview.stats.estimatedMonthlyValue', { defaultValue: 'Est. monthly value' })}</span>
             </div>
@@ -541,15 +535,15 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
               )}
             </div>
             {hasVariableComponents && overview.totalEstimatedMonthlyValue !== null && (
-              <div className="text-xs text-success mt-1">
+              <div className="text-xs text-success mt-help">
                 {t('contractOverview.stats.variableSuffix', { defaultValue: '+ variable (hourly/usage)' })}
               </div>
             )}
           </div>
 
           {/* Contract Lines */}
-          <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+          <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-card">
+            <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label">
               <Layers3 className="h-4 w-4" />
               <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
             </div>
@@ -569,7 +563,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                     onNavigateToLines();
                   }
                 }}
-                className="text-xs text-blue-600 hover:text-blue-800 mt-1"
+                className="text-xs text-blue-600 hover:text-blue-800 mt-help"
               >
                 {t('contractOverview.stats.viewDetails', { defaultValue: 'View details' })} →
               </button>
@@ -577,15 +571,15 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
           </div>
 
           {/* Services */}
-          <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+          <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-card">
+            <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label">
               <Package className="h-4 w-4" />
               <span>{t('contractOverview.stats.totalServices', { defaultValue: 'Total services' })}</span>
             </div>
             <div className="text-xl font-bold text-[rgb(var(--color-text-900))]">
               {overview.serviceCount}
             </div>
-            <div className="flex flex-wrap gap-1 mt-1">
+            <div className="flex flex-wrap gap-label mt-help">
               {overview.hasFixedServices && (
                 <Badge variant="info" className="text-xs">{formatContractLineType('Fixed')}</Badge>
               )}
@@ -606,7 +600,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
 
         {/* Contract Lines List */}
         {overview.contractLines.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <div className="text-sm font-medium text-[rgb(var(--color-text-700))] flex items-center justify-between">
               <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
               {overview.contractLines.length > 3 && (
@@ -627,7 +621,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                 </button>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-head">
               {overview.contractLines.map((line) => (
                 <ContractLineCard
                   key={line.contract_line_id}
@@ -661,12 +655,12 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="text-center py-6 bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
-            <Layers3 className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+          <div className="text-center p-empty bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
+            <Layers3 className="h-8 w-8 text-muted-foreground mx-auto mb-head" />
             <p className="text-muted-foreground font-medium">
               {t('contractOverview.lines.noContractLinesYet', { defaultValue: 'No contract lines yet' })}
             </p>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-help">
               {t('contractOverview.lines.noContractLinesDescription', {
                 defaultValue: "Add contract lines to define what's included in this contract",
               })}
@@ -675,7 +669,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToLines}
-                className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                className="mt-block text-sm text-blue-600 hover:text-blue-800 font-medium"
               >
                 {t('contractOverview.lines.addContractLines', { defaultValue: 'Add contract lines' })} →
               </button>
@@ -700,8 +694,8 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
             }}
           />
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </BentoTile>
   );
 };
 

@@ -288,6 +288,8 @@ async function applyRemoteDeliveryRecordInTx(
 /**
  * Outbox handler for `delivery.create` (`POST /v1/payment-requests/{id}/deliveries`).
  */
+class RepaymentDeliveryHeldError extends Error {}
+
 export function createAlgaPayDeliveryCreateHandler(
   deps: AlgaPayDeliveryHandlersDeps = {},
 ): AlgaPayCommandHandler {
@@ -349,7 +351,19 @@ export function createAlgaPayDeliveryCreateHandler(
         idempotencyKey: ctx.command.idempotency_key,
         checkRemoteFirst: ctx.command.attempt_count > 0,
         retryOnConfirmedNotFound: true,
+        verifyCollection: async () => {
+          // PSA reports acknowledge a completed local delivery.
+          if (payload.owner !== 'algapay' || payload.communication_type === 'receipt') return;
+          const latest = await ctx.store.findDelegationById(ctx.tenant, payload.delegation_id);
+          if (latest?.coordination_state?.repayment_hold_adjustment_id ||
+              (latest?.coordination_state?.repayment_manual_request_revision &&
+                payload.remote_request_id !== latest.remote_request_id)) throw new RepaymentDeliveryHeldError();
+        },
+      }).catch(error => {
+        if (error instanceof RepaymentDeliveryHeldError) return null;
+        throw error;
       });
+      if (!dispatched) return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
 
       await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
         await applyRemoteDeliveryRecordInTx(

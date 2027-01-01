@@ -169,10 +169,13 @@ describe('read-only full-transfer preflight', () => {
     const listed = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row('not-carried:records:tags'), { ...row('not-carried:details:tickets'), detail: 'due date' }] }), randomUUID());
     expect([...listed.notCarried].sort()).toEqual(['Tags: these records are not part of this export.', 'due date']);
     expect(listed.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
-    for (const invented of ['not-carried:records:invoices', 'not-carried:records:discounts', 'not-carried:details:invoices']) {
+    for (const invented of ['not-carried:records:invoices', 'not-carried:records:discounts', 'not-carried:details:financial_transactions']) {
       const refused = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row(invented)] }), randomUUID());
       expect(refused.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS'), invented).toBe(true);
     }
+    // Who assigned the invoice number stays behind by this build's own list (alga-2026-0002746).
+    const numbering = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row('not-carried:details:invoices')] }), randomUUID());
+    expect(numbering.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
   });
 
   it('still accepts a package from before document folders named their record', async () => {
@@ -198,7 +201,8 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.16.0' });
+    // One minor past what this build reads, so the case stays "newer" as the format grows.
+    const path = await pkg({ format_version: `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor + 1}.0` });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

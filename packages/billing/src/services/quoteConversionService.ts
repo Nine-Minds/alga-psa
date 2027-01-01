@@ -1,4 +1,6 @@
+import { resolveQuoteConversionLocationNames } from '@alga-psa/shared/lib/quotes/quoteConversionLocations';
 import { transitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { assertQuoteDecisionCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import type { Knex } from 'knex';
 import type {
   IContract,
@@ -17,12 +19,17 @@ import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { isPendingOptional, isQuoteItemIncluded } from '../lib/quoteItemInclusion';
 import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/taxSettings';
+import {
+  markInvoiceTaxPending,
+  providerQuoteLineTaxResolver,
+} from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { resolveQuoteConversionTax, type ResolvedRowTax } from '@alga-psa/shared/billingClients/quoteRowTax';
 import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
 import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates, resolveQuoteConversionInvoiceDate } from '../lib/billing/invoiceDueDate';
 import {
   allocatedOneTimeAmountFor,
   allocatedReductionForBase,
@@ -93,38 +100,6 @@ function toPreviewItem(
     location_id: item.location_id ?? null,
     location_name: locationName ?? null,
   };
-}
-
-async function resolveLocationNames(
-  knexOrTrx: Knex | Knex.Transaction | undefined,
-  tenant: string | undefined,
-  items: IQuoteItem[]
-): Promise<Map<string, string>> {
-  const locationIds = Array.from(
-    new Set(
-      items
-        .map((item) => item.location_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    )
-  );
-
-  if (locationIds.length === 0 || !knexOrTrx || !tenant) {
-    return new Map();
-  }
-
-  const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
-    .whereIn('location_id', locationIds)
-    .select('location_id', 'location_name', 'address_line1');
-
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    const name = row.location_name
-      ?? row.address_line1
-      ?? row.location_id;
-    map.set(row.location_id as string, name as string);
-  }
-
-  return map;
 }
 
 function toIntegerCents(value: unknown): number | null {
@@ -274,7 +249,7 @@ export async function buildQuoteConversionPreview(
   const recurringIds = new Set(recurringItems.map((item) => item.quote_item_id));
 
   const resolvedTenant = tenant ?? quote.tenant;
-  const locationNameMap = await resolveLocationNames(knexOrTrx, resolvedTenant, quoteItems);
+  const locationNameMap = await resolveQuoteConversionLocationNames(knexOrTrx, resolvedTenant, quote.client_id, quoteItems);
   const lookupName = (item: IQuoteItem): string | null => (
     item.location_id ? (locationNameMap.get(item.location_id) ?? null) : null
   );
@@ -506,13 +481,7 @@ async function convertQuoteToDraftContractRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to contracts');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to contracts');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id) {
     const existingContract = await Contract.getById(knexOrTrx, tenant, quote.converted_contract_id);
@@ -641,13 +610,7 @@ async function convertQuoteToDraftSalesOrderRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to sales orders');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to sales orders');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   await knexOrTrx('quotes')
     .where({ tenant, quote_id: quote.quote_id })
@@ -777,11 +740,6 @@ async function convertQuoteToDraftSalesOrderRecords(
   };
 }
 
-/** timestamptz columns come back from pg as Date at runtime despite the string typing. */
-function toIsoString(value: string | Date): string {
-  return value instanceof Date ? value.toISOString() : value;
-}
-
 /**
  * Refuse to bill a quote whose included one-time row has no tax rate: the
  * invoice engine would refuse the same line, and the quote's 0 is not a tax.
@@ -822,13 +780,7 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to invoices');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to invoices');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_invoice_id) {
     const db = tenantDb(knexOrTrx, tenant);
@@ -910,16 +862,12 @@ async function convertQuoteToDraftInvoiceRecords(
   // Header and charges bill the same profile, so resolve it once, before the
   // insert. A quote-converted charge has no contract line and no work item, so
   // the chain terminates immediately at the client default (F032). Terms
-  // resolve profile first, then client. invoice_date is a full timestamp;
-  // the due date is computed from its UTC calendar date.
-  const invoiceDate = toIsoString(quote.accepted_at || quote.quote_date || nowIso);
-  const billingTerms = await resolveInvoiceBillingTerms(
-    knexOrTrx,
-    tenant,
-    quote.client_id,
-    invoiceDate,
-  );
-  const quoteBillingProfileId = billingTerms.billingProfileId;
+  // resolve profile first, then client.
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
+    invoiceDate: await resolveQuoteConversionInvoiceDate(knexOrTrx, tenant, quote),
+    clientId: quote.client_id,
+  });
+  const quoteBillingProfileId = billingTerms!.billingProfileId;
   // A quote always estimates tax internally (quotes never reach the accounting
   // system), but the invoice it becomes must honour the client's effective tax
   // source like every other invoice path: the client decides, not the quote.
@@ -933,15 +881,22 @@ async function convertQuoteToDraftInvoiceRecords(
   );
   const taxIsExternal = clientTaxSource === 'external';
   const invoiceTaxSource = taxIsExternal ? 'pending_external' : 'internal';
+  // A provider invoice keeps none of the quote's tax: the provider calculates it.
+  const taxProviderStamp = await resolveTaxProviderStamp(knexOrTrx, tenant, quote.client_id, invoiceTaxSource);
+  const providerLineTax = taxProviderStamp.tax_provider
+    ? await providerQuoteLineTaxResolver(knexOrTrx, tenant, quoteItemsForInvoice)
+    : null;
+  const noLocalTax = taxIsExternal || providerLineTax !== null;
   await db.table('invoices').insert({
+    ...taxProviderStamp,
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
     invoice_date: invoiceDate,
-    ...invoiceTermSnapshot(billingTerms),
-    payment_method: billingTerms.paymentMethod,
-    billing_profile_id: billingTerms.billingProfileId,
+    ...invoiceTermSnapshot(billingTerms!),
+    payment_method: billingTerms!.paymentMethod,
+    billing_profile_id: billingTerms!.billingProfileId,
     subtotal: 0,
     tax: 0,
     total_amount: 0,
@@ -986,7 +941,7 @@ async function convertQuoteToDraftInvoiceRecords(
     const freshTax = !isDiscount && source.tax_unresolved === true
       ? freshRowTaxes.get(source.quote_item_id)
       : undefined;
-    const taxAmount = isDiscount || taxIsExternal
+    const taxAmount = isDiscount || noLocalTax
       ? 0
       : (freshTax ? freshTax.taxAmountIfIncluded : Number(source.tax_amount ?? 0));
     const unit = resolveUnitOfMeasure({ catalog: { code: source.unit_code, label: source.unit_of_measure }, fallback: 'C62' });
@@ -1007,10 +962,13 @@ async function convertQuoteToDraftInvoiceRecords(
       net_amount: netAmount,
       tax_amount: taxAmount,
       tax_region: source.tax_region ?? null,
-      tax_rate: isDiscount || taxIsExternal ? 0 : (freshTax ? freshTax.taxRate : (source.tax_rate ?? 0)),
+      tax_rate: isDiscount || noLocalTax ? 0 : (freshTax ? freshTax.taxRate : (source.tax_rate ?? 0)),
       total_price: netAmount + taxAmount,
       is_manual: true,
-      is_taxable: isDiscount ? false : (source.is_taxable ?? true),
+      is_taxable: isDiscount ? false : (providerLineTax?.(source).is_taxable ?? source.is_taxable ?? true),
+      ...(providerLineTax
+        ? { tax_treatment: isDiscount ? 'non_taxable' : providerLineTax(source).tax_treatment }
+        : {}),
       is_discount: isDiscount,
       discount_type: isDiscount ? null : (source.discount_type ?? null),
       discount_percentage: isDiscount ? null : (source.discount_percentage ?? null),
@@ -1063,6 +1021,12 @@ async function convertQuoteToDraftInvoiceRecords(
   }));
 
   await insertRowsUsingExistingColumns(knexOrTrx, tenant, 'invoice_charges', invoiceChargeRows);
+  if (taxProviderStamp.tax_provider) {
+    await markInvoiceTaxPending(knexOrTrx as Knex.Transaction, tenant, {
+      invoiceId,
+      provider: taxProviderStamp.tax_provider,
+    });
+  }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const invoiceTax = invoiceChargeRows.reduce((sum, row) => sum + Number(row.tax_amount), 0);
@@ -1122,9 +1086,7 @@ async function convertQuoteToDraftContractAndInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id || quote.converted_invoice_id) {
     throw new Error('Quote has already started conversion and cannot be converted to both again');

@@ -247,6 +247,12 @@ export interface ScenarioLine {
   origin_contract_line_id: string | null;
   /** Live activity status; omitted by older snapshots and scenario-added lines. */
   is_active?: boolean;
+  /**
+   * The saved line's own dates, which narrow its coverage inside the contract's;
+   * the end is exclusive. Absent for drafts, templates and added lines.
+   */
+  start_date?: ISO8601String | null;
+  end_date?: ISO8601String | null;
   contract_line_name: string;
   contract_line_type: "Fixed" | "Hourly" | "Usage";
   billing_frequency: string;
@@ -335,6 +341,10 @@ export type ScenarioClientBinding =
 export interface ScenarioAssumption {
   flat: number;
   overrides?: Record<number, number>;
+  /** Positive integer. Omit to treat the period as a single entry. */
+  entries_per_period?: number;
+  /** Share of worked minutes after hours. Omit for legacy pool burn. */
+  after_hours_percent?: number;
 }
 
 export interface SimulationHorizon {
@@ -772,6 +782,7 @@ export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_CLIENT_REQUIRED",
   "CONTRACT_SIMULATION_HISTORY_REQUIRES_CLIENT",
   "CONTRACT_SIMULATION_INVALID_REPLAY_RANGE",
+  "CONTRACT_SIMULATION_INVALID_ACTIVITY_SHAPE",
   "CONTRACT_SIMULATION_SCENARIO_INVALID",
   "CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID",
   /** The horizon is not a whole number of periods or exceeds MAX_SIMULATION_PERIODS. */

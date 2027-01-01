@@ -99,6 +99,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.name', 'Name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
           <Link
             id={`recurring-client-tab-open-${row.definition_id}`}
@@ -112,6 +113,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        kind: 'text',
         keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
@@ -119,6 +121,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.overrides', 'Overrides'),
         dataIndex: 'overrides',
+        kind: 'text',
         keep: 5,
         sortable: false,
         render: (_value, row) => {
@@ -149,6 +152,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.active', 'Active'),
         dataIndex: 'is_client_active',
+        kind: 'selection',
         keep: 4,
         sortable: false,
         render: (_value, row) => (
@@ -196,15 +200,15 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
   }, [t, i18n.language, permissions.update]);
 
   if (loading) {
-    return <p id="recurring-client-tab-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
+    return <p id="recurring-client-tab-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
   }
 
   return (
-    <div id="recurring-client-tab" className="space-y-4 p-4">
+    <div id="recurring-client-tab" className="space-y-field p-card">
       {error && <Alert id="recurring-client-tab-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {!error && permissions.update && (
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-toolbar">
           <div className="w-72">
             <CustomSelect
               id="recurring-client-tab-add-definition"

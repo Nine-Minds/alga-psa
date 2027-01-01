@@ -376,33 +376,27 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
-      width: '15%',
-      headerClassName: 'min-w-[11rem]',
-      cellClassName: 'min-w-[11rem] max-w-none',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
+      kind: 'text',
       keep: 7,
-      width: '12%',
-      headerClassName: 'min-w-[10rem]',
-      cellClassName: 'min-w-[10rem] max-w-none',
       render: (value: string | null) =>
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
       title: t('clientContracts.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       keep: 1,
-      width: '20%',
-      headerClassName: 'min-w-[13rem]',
-      cellClassName: 'min-w-[13rem] max-w-none',
       render: (value: string | null, record) => {
         const hasName = typeof value === 'string' && value.trim().length > 0;
         const isSystemManagedDefault = record.is_system_managed_default === true;
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span>{hasName ? value : t('contractsList.empty.dash', { defaultValue: '—' })}</span>
             {isSystemManagedDefault ? (
               <>
@@ -437,6 +431,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      kind: 'text',
       keep: 5,
       // The cadence the engine bills this contract on, which is what the
       // contract's own header shows: client-cadence lines follow the owning
@@ -470,6 +465,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       // DataTable keys columns by dataIndex; sharing 'contract_id' with the Actions
       // column made the Actions cell render this column's text instead of its menu.
       dataIndex: 'po_required',
+      kind: 'status',
       keep: 6,
       render: (_: string, record: IContractWithClient & { po_required?: boolean }) => (
         record.po_required
@@ -502,7 +498,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 <Button
                   id="contract-actions-menu"
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">
@@ -833,11 +829,13 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('clientContracts.upcoming.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       keep: 1,
       render: (value: string | null, record) =>
         typeof value === 'string' && value.trim().length > 0 ? value : record.contract_id,
@@ -858,12 +856,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.renewal', { defaultValue: 'Renewal' }),
       dataIndex: 'effective_renewal_mode',
+      kind: 'text',
       keep: 5,
       render: (_value: RenewalQueueRow['effective_renewal_mode'], record) => renderRenewalModeCell(record),
     },
     {
       title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
       dataIndex: 'created_draft_contract_id',
+      kind: 'text',
       keep: 6,
       render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
     },
@@ -903,6 +903,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'client_contract_id',
+      kind: 'actions',
       keep: 'always',
       render: (_value: string, row: RenewalQueueRow) => {
         const hasMarkRenewing = row.available_actions.includes('mark_renewing');
@@ -922,7 +923,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 id={`upcoming-renewals-row-actions-${row.client_contract_id}`}
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 data-testid="upcoming-renewals-row-actions-trigger"
                 disabled={isPending}
               >
@@ -1011,12 +1012,13 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
-      kind: 'name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('clientContracts.upcoming.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       keep: 1,
       render: (value: string | null, record) =>
         typeof value === 'string' && value.trim().length > 0 ? value : record.contract_id,
@@ -1031,18 +1033,21 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.lapsed.columns.daysSinceEnd', { defaultValue: 'Days since end' }),
       dataIndex: 'days_since_end',
+      kind: 'number',
       keep: 3,
       render: (value: number) => String(value),
     },
     {
       title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
       dataIndex: 'created_draft_contract_id',
+      kind: 'text',
       keep: 4,
       render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
     },
     {
       title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'client_contract_id',
+      kind: 'actions',
       keep: 'always',
         // Row buttons cannot end in "…": wide enough for them in every language.
         minWidth: '330px',
@@ -1173,7 +1178,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   id="quick-add-contract-button"
                   variant="outline"
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="mr-toolbar h-4 w-4" />
                   {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
                 </Button>
               }

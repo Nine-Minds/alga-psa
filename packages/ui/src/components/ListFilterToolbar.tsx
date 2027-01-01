@@ -6,7 +6,7 @@ import { useClientNames } from '../hooks/useClientNames';
 import type { ListToolbarController } from '../hooks/useListController';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
-import { LIST_SEARCH_MIN_WIDTH, LIST_SEARCH_WIDTH, listFiltersFit } from './listFilterFit';
+import { LIST_SEARCH_MIN_WIDTH, LIST_SEARCH_WIDTH, listFiltersFit, listFiltersWidth } from './listFilterFit';
 import { ListFilterCell, ListFilterWidth, type BoundListFilter } from './ListFilters';
 import {
   ListFilterChips,
@@ -63,12 +63,17 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
     const { inRow: before, rowWidth: widthBefore } = placed.current;
     // Something beside the filters grew, such as the number of selected rows: search gives way first.
     const searchGivesWay = before === true && rowWidth === widthBefore;
-    const fits = rowWidth === 0 ? before ?? true : listFiltersFit({
-      rowWidth,
-      searchWidth: !hasSearch ? 0 : searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
+    const parts = {
       gap: parseFloat(getComputedStyle(row).columnGap) || 0,
       parts: [startRef, afterSearchRef, filtersRef, resetRef, endRef].map((part) => part.current?.offsetWidth ?? 0),
+    };
+    const fits = rowWidth === 0 ? before ?? true : listFiltersFit({
+      ...parts,
+      rowWidth,
+      searchWidth: !hasSearch ? 0 : searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
     });
+    // A card that ends with its table keeps this much room for the row (useTableCard).
+    if (rowWidth > 0) row.dataset.rowWidth = String(Math.ceil(listFiltersWidth({ ...parts, searchWidth: hasSearch ? LIST_SEARCH_WIDTH : 0 })));
     placed.current = { inRow: fits, rowWidth };
     setInRow(fits);
   }, [hasSearch]);
@@ -101,14 +106,14 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
   const hasRow = hasSearch || filters.length > 0 || Boolean(start || afterSearch || end);
 
   return (
-    <div className={cn('space-y-head', className)}>
-      {hasRow && <ListToolbarRow ref={rowRef} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
+    <div className={cn('space-y-head', className)} data-list-toolbar={hasRow ? '' : undefined}>
+      {hasRow && <ListToolbarRow ref={rowRef} data-filters-in-row={!behindButton} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
         <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
         {search && (
           <ListToolbarSearchInput
             id={`${id}-search`}
             className="w-full text-ellipsis text-sm"
-            containerClassName={cn('list-filter-search flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
+            containerClassName={cn('list-filter-search flex-1 max-w-[460px]', behindButton ? 'min-w-[150px]' : 'min-w-[180px]')}
             placeholder={search.placeholder}
             aria-label={search.placeholder}
             value={search.draft}
@@ -138,7 +143,8 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
           // No control before it is known where it stands: some load their options once they are there.
           filters.length > 0 && <div className="min-h-control shrink-0">{inRow && <ListFilterRow density={density}>{cells}</ListFilterRow>}</div>
         )}
-        <div ref={resetRef} className="shrink-0">
+        {/* The filters are measured with Reset beside them. Behind the button it takes room only while it shows. */}
+        <div ref={resetRef} className={cn('shrink-0', behindButton && !controller.isFiltered && 'absolute start-0 top-0')}>
           <ListToolbarResetButton
             id={`${id}-reset`}
             active={controller.isFiltered}

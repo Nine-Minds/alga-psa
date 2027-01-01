@@ -134,6 +134,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.item', { defaultValue: 'Item' }),
       dataIndex: 'item_name',
+      kind: 'name',
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => {
         const name = row.item_name ?? itemKindLabel(row.item_kind);
@@ -169,6 +170,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.holder', { defaultValue: 'Holder' }),
       dataIndex: 'holder_name',
+      kind: 'person',
       keep: 1,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
@@ -186,6 +188,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 3,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => row.client_name ?? '',
@@ -212,7 +215,7 @@ export function CheckoutLedger() {
       kind: 'date',
       keep: 2,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <span>{formatExpectedCheckinDate(row.expected_checkin_at) ?? ''}</span>
           {row.is_overdue ? (
             <Badge id={`checkout-ledger-overdue-${row.checkout_id}`} variant="error">
@@ -253,12 +256,14 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source',
+      kind: 'text',
       keep: 8,
       render: (_v: unknown, row: CheckoutLedgerRow) => checkoutSourceLabel(t, row.source),
     },
     {
       title: t('checkoutLedger.columns.note', { defaultValue: 'Note' }),
       dataIndex: 'checkout_note',
+      kind: 'longText',
       keep: 7,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
@@ -327,7 +332,7 @@ export function CheckoutLedger() {
             disabled={isExporting || isLoading || Boolean(error)}
             label={exportLabel}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-toolbar h-4 w-4" />
             {exportLabel}
           </Button>
         }

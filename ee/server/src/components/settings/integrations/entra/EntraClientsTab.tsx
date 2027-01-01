@@ -367,7 +367,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'clientName',
-      minWidth: '200px',
+      kind: 'name',
       render: (_value, mapping) => {
         const isShared = isSharedManagedTenant(mapping.managedTenantId);
         const directorySubtitle =
@@ -448,10 +448,11 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
+      kind: 'actions',
       keep: 'always',
       // Wide enough for the buttons in every language. Their labels wrap, so measuring them on one
       // line would ask for more.
-      width: sharedDirectoryWrites ? '470px' : '390px',
+      minWidth: sharedDirectoryWrites ? '470px' : '390px',
       sortable: false,
       headerClassName: 'sr-only',
       render: (_value, mapping) => {

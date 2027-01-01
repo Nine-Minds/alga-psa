@@ -9,7 +9,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -322,7 +322,7 @@ export function StockLocationsManager({
         const address = formatLocationAddress(rec);
         return (
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="font-medium text-gray-900">{v}</span>
               {rec.is_default && (
                 <Badge variant="primary" size="sm">
@@ -338,6 +338,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
+      kind: 'text',
       keep: 3,
       render: (v: any, rec: IStockLocation) => (
         <div>
@@ -351,6 +352,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.stock', 'Stock'),
       dataIndex: 'item_type_count',
+      kind: 'status',
       keep: 1,
       render: (_: any, rec: IStockLocation) =>
         isLocationOccupied(rec) ? (
@@ -369,6 +371,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.assignedTo', 'Assigned to'),
       dataIndex: 'assigned_user_id',
+      kind: 'person',
       keep: 4,
       render: (_: any, rec: IStockLocation) => {
         const name = userDisplayName(users, rec.assigned_user_id);
@@ -389,12 +392,13 @@ export function StockLocationsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough in every language for the three-verb active
       // row (Edit · Set default · Deactivate).
       minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>
@@ -445,10 +449,10 @@ export function StockLocationsManager({
 
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
-    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2 },
-    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', keep: 1 },
+    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', kind: 'name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2 },
+    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', kind: 'number', keep: 1 },
   ];
 
   return (
@@ -530,7 +534,7 @@ export function StockLocationsManager({
         title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
         id="stock-location-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="stock-location-name"
             label={t('common.name', 'Name')}
@@ -555,7 +559,7 @@ export function StockLocationsManager({
             }}
           />
           {form.location_type === 'client_site' && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label
                 htmlFor="stock-location-client"
                 className="block text-sm font-medium text-[rgb(var(--color-text-700))]"
@@ -602,7 +606,7 @@ export function StockLocationsManager({
             value={form.address_line2}
             onChange={(e) => setForm({ ...form, address_line2: e.target.value })}
           />
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <div className="flex-1">
               <Input
                 id="stock-location-city"
@@ -636,14 +640,14 @@ export function StockLocationsManager({
               onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
             />
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="stock-location-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="stock-location-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : editing ? t('common:actions.saveChanges') : t('locations.create', 'Create')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -673,15 +677,15 @@ export function StockLocationsManager({
         title={stockTarget ? t('locations.stockAt', 'Stock at {{name}}', { name: stockTarget.name }) : t('locations.stockTitle', 'Stock')}
         id="location-stock-dialog"
       >
-        <div className="space-y-3 p-1" style={{ minWidth: 560 }}>
+        <div className="space-y-block" style={{ minWidth: 560 }}>
           {stockTarget && <p className="text-sm text-gray-500">{formatStockSummary(stockTarget)}</p>}
           {!stockLoading && stockRows.length > 0 && (
             <ListFilterToolbar controller={stock} />
           )}
           {stockLoading ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
           ) : stockRows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
           ) : (
             <DataTable id="location-stock-table" data={stock.rows} columns={stockColumns} {...stock.paging} />
           )}

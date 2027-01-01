@@ -35,7 +35,7 @@ const read = (over: Partial<CoManagedSharedProjectRead> = {}): CoManagedSharedPr
       reference: { revision: 3, isAssigned: true, assigneeName: 'Quinn', assignedToMe: true } },
     { taskId: 't2', taskName: 'Unassigned', phaseId: PH, statusMappingId: 'm1', dueDate: null, wbsCode: '1.2', orderKey: 'b', taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: null },
   ],
-  redactedFields: [], hiddenTaskFields: [],
+  redactedFields: [], hiddenTaskFields: [], assignmentAvailable: true,
   ...over,
 });
 
@@ -52,7 +52,7 @@ beforeEach(() => { nativeCalls.n = 0; });
 
 describe('shared project data source contract', () => {
   it('preserves assignment presence independently of masked names and reference existence', () => {
-    for (const isAssigned of [true, false]) {
+    for (const isAssigned of [true, false, null]) {
       const data = read();
       data.tasks[0].reference = { revision: 3, isAssigned, assigneeName: null, assignedToMe: null };
       expect(build(data).baselineOf('t1')).toMatchObject({ isAssigned, assigneeName: null, assignedToMe: false });
@@ -95,6 +95,20 @@ describe('shared project data source contract', () => {
     expect(await source.options.tree()).toEqual([]);
     expect(await source.phases.customStatusCounts(P)).toEqual({});
     expect(nativeCalls.n).toBe(0);
+  });
+
+  it('accepts projected structural nulls and prevents edits without a visible baseline', async () => {
+    const data = read();
+    Object.assign(data.tasks[0], { phaseId: null, wbsCode: null, orderKey: null, taskCreatedAt: null, taskUpdatedAt: null });
+    Object.assign(data.statuses[0], { name: null, displayOrder: null, color: null, icon: null, isVisible: null });
+    const { source, edit } = build(data);
+    expect(await source.tasks.get('t1')).toMatchObject({ phase_id: null, wbs_code: '', created_at: null, updated_at: null });
+    expect(((await source.tasks.forPhase(PH)) as any).tasks.map((task: any) => task.task_id)).toEqual(['t2']);
+    expect((await source.options.taskStatuses(P))[0]).toMatchObject({ project_status_mapping_id: 'm1', name: '', display_order: 0 });
+    expect(await source.editTask({ taskId: 't1', changes: { task_name: 'Changed' } })).toEqual({
+      ok: false, code: 'refused', refusedFields: ['task_name'],
+    });
+    expect(edit).not.toHaveBeenCalled();
   });
 
   it('screen behaviour: status drag admitted, everything structural frozen', () => {
@@ -182,19 +196,62 @@ describe('shared project editTask', () => {
     expect(edit).toHaveBeenLastCalledWith('t1', expect.objectContaining({ expectedRevision: 4, expectedTaskUpdatedAt: '2026-10-02T10:00:00.000Z' }));
   });
 
-  it('a task with no MSP reference is not editable', async () => {
-    const { source, edit } = build();
-    expect(await source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toEqual({ ok: false, code: 'not_found', message: 'Assign this task to edit it' });
+  it.each([true, null])('refuses edits with a hidden revision when assignment presence is %s', async isAssigned => {
+    const data = read();
+    data.tasks[0].reference = { revision: null, isAssigned, assigneeName: null, assignedToMe: null };
+    const { source, edit } = build(data);
+    const result = await source.editTask({ taskId: 't1', changes: { task_name: 'New title' } });
+    expect(result).toMatchObject({ ok: false, code: 'failed', message: 'This task cannot be edited.' });
+    expect(await source.tasks.updateStatus('t1', 'm2')).toEqual({ actionError: 'This task cannot be edited.' });
     expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('preserves the assignment prompt for a confirmed unassigned task', async () => {
+    const data = read();
+    data.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+    const { source, edit } = build(data);
+    expect(await source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toEqual({ ok: false, code: 'not_found', message: 'Assign this task to edit it' });
+    expect(await source.tasks.updateStatus('t2', 'm2')).toEqual({ actionError: 'Assign this task to edit it' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('does not prompt for an assignment the current policy would refuse', async () => {
+    const data = read({ assignmentAvailable: false });
+    data.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+    const { source, edit, assignmentAvailable } = build(data);
+    expect(assignmentAvailable()).toBe(false);
+    expect(await source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toEqual({ ok: false, code: 'failed', message: 'This task cannot be edited.' });
+    expect(await source.tasks.updateStatus('t2', 'm2')).toEqual({ actionError: 'This task cannot be edited.' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('follows the latest screen read for assignment availability after a refresh', async () => {
+    let available = false;
+    const data = () => {
+      const next = read({ assignmentAvailable: available });
+      next.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+      return next;
+    };
+    const handle = createCoManagedSharedProjectDataSource({ customerTenant: 'c1', relationshipId: 'r1', projectId: P, backHref: '/b',
+      load: async () => data(), edit: vi.fn() as never }, data());
+    for (const [next, message] of [[true, 'Assign this task to edit it'], [false, 'This task cannot be edited.']] as const) {
+      available = next;
+      expect(await handle.refresh()).toBe(true);
+      expect(handle.assignmentAvailable()).toBe(next);
+      expect(await handle.source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toMatchObject({ message });
+    }
   });
 
   it.each(['revision', 'customer_drift'] as const)('maps a %s conflict to the fresh task and adopts the fresh baseline', async reason => {
     const edit = vi.fn()
-      .mockResolvedValueOnce({ success: false, error: 'CONFLICT', reason, snapshot: { revision: 5, taskUpdatedAt: '2026-10-03T00:00:00.000Z', values: { task_name: 'Renamed' }, assignee: null } })
+      .mockResolvedValueOnce({ success: false, error: 'CONFLICT', reason, snapshot: { revision: 5, taskUpdatedAt: '2026-10-03T00:00:00.000Z', values: { task_name: 'Renamed' }, isAssigned: null, assignee: null, assignedToMe: null } })
       .mockResolvedValueOnce({ success: true, receipt: { revision: 6, taskUpdatedAt: '2026-10-04T00:00:00.000Z' } });
-    const { source } = build({}, edit);
+    const { source, baselineOf, assignmentAvailable } = build({ assignmentAvailable: false }, edit);
     const result = await source.editTask({ taskId: 't1', changes: { task_name: 'Mine' } });
     expect(result).toMatchObject({ ok: false, code: 'conflict', task: { task_name: 'Renamed' } });
+    expect(baselineOf('t1')).toEqual({ revision: 5, isAssigned: null, assigneeName: null, assignedToMe: false });
+    expect(assignmentAvailable()).toBe(false);
+    expect(await source.tasks.get('t1')).toMatchObject({ assigned_to_name: undefined });
     await source.editTask({ taskId: 't1', changes: { task_name: 'Retry' } });
     expect(edit).toHaveBeenLastCalledWith('t1', expect.objectContaining({ expectedRevision: 5, expectedTaskUpdatedAt: '2026-10-03T00:00:00.000Z' }));
   });
@@ -221,7 +278,9 @@ describe('shared project editTask', () => {
     const edit = vi.fn(async () => ({ success: true as const, receipt: { revision: 4, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));
     const { source } = build({}, edit);
     const task = await source.tasks.updateStatus('t1', 'm2', null, null);
-    expect(edit).toHaveBeenCalledWith('t1', expect.objectContaining({ expectedRevision: 3, patch: { project_status_mapping_id: 'm2' } }));
+    expect(edit).toHaveBeenCalledExactlyOnceWith('t1', expect.objectContaining({
+      expectedRevision: 3, expectedTaskUpdatedAt: '2026-10-01T10:00:00.000Z', patch: { project_status_mapping_id: 'm2' },
+    }));
     expect(task).toMatchObject({ project_status_mapping_id: 'm2' });
     expect(nativeCalls.n).toBe(0);
   });

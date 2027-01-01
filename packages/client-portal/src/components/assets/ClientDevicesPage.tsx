@@ -201,6 +201,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: Asset) => (
         <button
           type="button"
@@ -214,6 +215,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.type', 'Type'),
       dataIndex: 'asset_type',
+      kind: 'text',
       keep: 3,
       render: (value: Asset['asset_type']) => labelForType(value, t),
     },
@@ -238,6 +240,7 @@ export function ClientDevicesPage() {
       // AssetDetails, which says the same thing about the same row.
       title: t('assets.columns.assignedTo', 'Assigned to'),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 2,
       sortable: false,
       render: (value: string | null | undefined, record: Asset) =>
@@ -251,6 +254,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.location', 'Location'),
       dataIndex: 'location',
+      kind: 'text',
       keep: 4,
       render: (value?: string) => value || t('devices.notAvailable', 'N/A'),
     },
@@ -275,6 +279,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.actions', 'Actions'),
       dataIndex: 'asset_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
       render: (_value: string, record: Asset) => (
@@ -284,7 +289,7 @@ export function ClientDevicesPage() {
               id={`devices-row-actions-${record.asset_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('devices.rowActionsLabel', 'Row actions')}
             >
@@ -296,7 +301,7 @@ export function ClientDevicesPage() {
               id={`devices-create-ticket-${record.asset_id}`}
               onSelect={() => setTicketAsset(record)}
             >
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="mr-toolbar h-4 w-4" />
               {t('devices.createTicket', 'Add ticket')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -308,7 +313,7 @@ export function ClientDevicesPage() {
   if (error && !response) {
     return (
       <Card>
-        <CardContent className="text-center text-[rgb(var(--color-text-700))]">
+        <CardContent className="p-empty text-center text-[rgb(var(--color-text-700))]">
           {error}
         </CardContent>
       </Card>
@@ -412,7 +417,7 @@ export function ClientDevicesPage() {
           ) : loading && !response ? (
             <div className="space-y-head">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+                <Skeleton key={i} className="h-control w-full" />
               ))}
             </div>
           ) : (

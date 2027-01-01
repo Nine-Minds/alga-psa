@@ -1,11 +1,13 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import AssetDashboardClient from './AssetDashboardClient';
 import type { AssetListResponse, AssetQueryParams } from '@alga-psa/types';
+import { setListColumnShown } from '@alga-psa/list-views';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
 
 const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
@@ -62,11 +64,19 @@ vi.mock('../actions/assetStatisticsActions', () => ({
 vi.mock('../context/AssetCrossFeatureContext', () => ({
   useAssetCrossFeature: () => ({ renderQuickAddTicket: () => null }),
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: () => ({ isLoading: false, views: [] }),
   useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+const menu = vi.hoisted(() => ({}) as { columns: ListColumnsController });
+vi.mock('@alga-psa/list-views/components', () => ({
+  ListViewMenu: ({ columns }: { columns: ListColumnsController }) => {
+    menu.columns = columns;
+    return null;
+  },
+}));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -128,6 +138,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -319,11 +330,10 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
 
-    const toggle = document.getElementById('column-checkbox-import_source') as HTMLInputElement;
-    expect(toggle).not.toBeNull();
-    expect(toggle.checked).toBe(false);
+    const { catalog, value, onChange } = menu.columns;
+    expect(value.columnVisibility.import_source).toBe(false);
 
-    await userEvent.click(toggle);
+    act(() => onChange(setListColumnShown(catalog.columns, value, 'import_source', true)));
 
     const table = document.getElementById('asset-table')!;
     await waitFor(() => {

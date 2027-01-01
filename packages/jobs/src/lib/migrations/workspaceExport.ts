@@ -31,6 +31,10 @@ import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { DOCUMENT_AUDIENCE_ENTITIES, packagedAudience } from './apply/documentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { LAYOUT_CHOICES, builtInLayoutCodes } from './layoutChoices';
+import { contentFieldTravels, jsonDepth } from './contentLimits';
+import { packageQuoteSnapshots, unpackagedSnapshotReferences } from './quoteSnapshot';
+
+export { contentFieldTravels };
 
 export const workspaceId = (entity: string, id: unknown): string => {
   const prefix: Record<string, string> = { organizations: 'org-', contacts: 'contact-', locations: 'loc-', tickets: 'ticket-', ticket_comments: 'comment-', assets: 'asset-' };
@@ -268,7 +272,7 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
   services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
     'available_from_package_record_id', 'available_from', 'available_requested_active', 'sku', 'unit_code', 'cost_minor', 'cost_currency_code',
-    ...AMP_28_COLUMNS.services],
+    ...AMP_28_COLUMNS.services, 'provider_tax_code'],
   // The work-item kinds a transfer needs stay behind too.
   time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'work_item_kind', 'calendar_entry_package_record_id',
     'interaction_package_record_id', 'unresolved_reason', 'acknowledged_at', 'acknowledged_by_package_record_id'],
@@ -320,30 +324,6 @@ export function exactMinorUnits(value: unknown, entity: string, column: string):
 }
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-function jsonDepth(value: unknown): number {
-  if (Array.isArray(value)) return 1 + value.reduce<number>((deepest, item) => Math.max(deepest, jsonDepth(item)), 0);
-  if (value !== null && typeof value === 'object') {
-    return 1 + Object.values(value as Record<string, unknown>).reduce<number>((deepest, item) => Math.max(deepest, jsonDepth(item)), 0);
-  }
-  return 0;
-}
-
-/**
- * Whether an authored content value fits what the format carries. A field it
- * cannot carry is dropped from its record rather than failing the whole export:
- * one oversized editor document must not cost a tenant its transfer, and the
- * package declares what was left behind.
- */
-export function contentFieldTravels(value: string, json: boolean): boolean {
-  if (Buffer.byteLength(value, 'utf8') > AMP_LIMITS.contentBytes) return false;
-  if (!json) return true;
-  try {
-    return jsonDepth(JSON.parse(value)) <= AMP_LIMITS.contentJsonDepth;
-  } catch {
-    return false;
-  }
-}
 
 /** One native value as the format writes it. `name` is `entity.field`: what an exact amount is refused by. */
 export function exportedValue(field: WorkspaceField, value: unknown, columnType: string | undefined, name: string): string | number | null {
@@ -547,6 +527,8 @@ export async function exportWorkspaceRecords(
       for (const column of contentColumns) {
         const value = row[column];
         if (typeof value !== 'string' || fields[column]?.required) continue;
+        // The signed content leaves only with its hash and version; packageQuoteSnapshots applies the same limit to all four.
+        if (entity === 'quote_decisions' && column === 'snapshot_content') continue;
         if (contentFieldTravels(value, fields[column]?.kind === 'json')) continue;
         row[column] = null;
         oversizedContent += 1;
@@ -554,6 +536,13 @@ export async function exportWorkspaceRecords(
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    if (entity === 'quote_decisions') {
+      const withheld = await packageQuoteSnapshots(own, output[entity]);
+      if (withheld > 0) {
+        exclude('deferred', `${entity}: ${withheld} signed quote record(s) are damaged or exceed the content limit and cannot be carried intact.`,
+          { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: withheld, fields: 'signed_content' });
+      }
+    }
     for (const [column, count] of linksToNothing) logger.info('[tenant_export] links to deleted records were dropped', { entity, column, count });
     if (oversizedContent > 0) {
       exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
@@ -579,7 +568,8 @@ export async function exportWorkspaceRecords(
       native.forEach((row, position) => { output[entity][position].standard_name = names.get(String(row.standard_category_id)) ?? null; });
     }
     if (profile.includeBilling && entity === 'workspaces') {
-      Object.assign(output[entity][0] ?? {}, packagedTenantSettings(await own.table('tenant_settings').first('settings', 'ticket_display_settings'), workspaceId));
+      Object.assign(output[entity][0] ?? {}, packagedTenantSettings(
+        await own.table('tenant_settings').first('settings', 'ticket_display_settings', 'default_tax_provider', 'default_provider_tax_code'), workspaceId));
       const settings = await own.table('default_billing_settings').first('default_currency_code', 'credit_eligible_service_type_ids',
         ...tenantBillingDefaultFields, ...Object.keys(tenantBillingDefaultReferences));
       // Declarative tenant policy only. The tax source a client without an
@@ -766,6 +756,11 @@ export async function exportWorkspaceRecords(
   const remaining = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
   for (const linkEntity of Object.keys(links)) {
     output[linkEntity] = (output[linkEntity] ?? []).filter(row => remaining.get(String(row.target_type))?.has(String(row.target_id)));
+  }
+  const unpackaged = await unpackagedSnapshotReferences(own, output, workspaceId);
+  if (unpackaged > 0) {
+    exclude('deferred', `quote_decisions: signed quote content names ${unpackaged} record(s) that are not in this export.`,
+      { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'quote_decisions', count: unpackaged, fields: 'record_links' });
   }
   if (profile.includeBilling) nameFolderOwners(output, remaining, exclude);
 }

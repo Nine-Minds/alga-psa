@@ -88,6 +88,17 @@ describe('getClientAutopaySettings', () => {
 describe('getClientBillingProfileCardOnFile', () => {
   const input = { clientId: 'client-1', billingProfileId: 'profile-1' };
 
+  it('returns the status of the default card', async () => {
+    mocks.listPaymentMethods.mockResolvedValue([{
+      payment_method_id: 'card-a', type: 'credit_card', last4: '0341', exp_month: '12', exp_year: '2030',
+      is_default: true, status: 'requires_update',
+    }]);
+
+    await expect(getClientBillingProfileCardOnFile(input)).resolves.toMatchObject({
+      payment_method_id: 'card-a', status: 'requires_update',
+    });
+  });
+
   it('returns quietly when the payment methods table is missing', async () => {
     mocks.listPaymentMethods.mockRejectedValue(Object.assign(new Error('relation "payment_methods" does not exist'), { code: '42P01' }));
 

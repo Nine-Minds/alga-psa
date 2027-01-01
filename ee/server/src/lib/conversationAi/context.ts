@@ -170,6 +170,7 @@ export async function discoverConversationAiSources(trx: Knex.Transaction, desti
   if (!admission) return null;
   return (await eligibleConversations(admission)).map(row => ({
     conversationId: row.conversation_id, name: row.name,
+    audience: row.audience, createdAt: new Date(row.created_at).toISOString(),
   }));
 }
 

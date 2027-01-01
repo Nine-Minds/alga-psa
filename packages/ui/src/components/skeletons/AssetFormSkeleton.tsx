@@ -16,7 +16,7 @@ const AssetFormSkeleton = ({
   const { t } = useTranslation('msp/assets');
 
   return (
-    <div className="animate-pulse space-y-4">
+    <div className="animate-pulse space-y-field">
       {/* Header */}
       <Card>
         <CardHeader>
@@ -56,7 +56,7 @@ const AssetFormSkeleton = ({
         
         <CardContent className="space-y-3">
           {/* Basic Information */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
             <div className="space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center space-x-2">
@@ -124,7 +124,7 @@ const AssetFormSkeleton = ({
           </div>
           
           {/* Asset Categories and Tags */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
             <div className="space-y-3">
               <div className="h-5 skeleton-fill rounded w-20"></div>
               <div className="space-y-2">
@@ -151,7 +151,7 @@ const AssetFormSkeleton = ({
           </div>
           
           {/* Asset Status and Warranty */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
             <div className="space-y-2">
               <div className="h-4 skeleton-fill rounded w-16"></div>
               <div className="h-6 bg-success/15 rounded w-20 px-2 py-1">

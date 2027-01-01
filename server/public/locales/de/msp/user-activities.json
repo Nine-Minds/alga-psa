@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priorität",
       "dueDate": "Fälligkeitsdatum",
+      "client": "Kunde",
+      "assignee": "Zugewiesen an",
+      "boardOrProject": "Board / Projekt",
+      "created": "Erstellt",
       "actions": "Aktionen"
     },
     "values": {
@@ -362,6 +366,7 @@
       "workflowTask": "Workflow-Aufgaben"
     },
     "placeholders": {
+      "loadingOptions": "Wird geladen…",
       "search": "Aktivitäten suchen...",
       "searchBoards": "Boards suchen...",
       "searchStatuses": "Status suchen...",

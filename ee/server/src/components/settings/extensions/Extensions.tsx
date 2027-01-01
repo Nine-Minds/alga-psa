@@ -299,6 +299,7 @@ function ExtensionsTable({
     {
       title: t('list.colAuthor'),
       dataIndex: ['manifest','author'],
+      kind: 'text',
       keep: 2,
       render: (value) => {
         const label = typeof value === 'string' ? value : (value?.name ?? '—');
@@ -308,6 +309,7 @@ function ExtensionsTable({
     {
       title: t('list.colDomain'),
       dataIndex: 'id',
+      kind: 'text',
       keep: 3,
       render: (_v, extension) => (
         <div className="flex flex-col gap-label">
@@ -333,9 +335,11 @@ function ExtensionsTable({
       title: t('list.colActions'),
       id: 'extension_actions',
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '380px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       headerClassName: 'text-right sticky right-0 bg-card z-20',
       cellClassName: 'sticky right-0 bg-card z-10',
       render: (_v, extension) => (

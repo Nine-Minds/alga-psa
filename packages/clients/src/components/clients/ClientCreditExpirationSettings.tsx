@@ -173,19 +173,19 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-block">
       <div>
-        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditExpirationSettings.title', { defaultValue: 'Credit expiration settings' })}
         </div>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default-credit-expiration"
               checked={useDefault}
               onCheckedChange={handleUseDefaultChange}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="use-default-credit-expiration">{t('clientCreditExpirationSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientCreditExpirationSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for credit expiration' })}
@@ -194,14 +194,14 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="flex items-center space-x-2 mb-4">
+            <div className="flex items-center space-x-toolbar mb-field">
               <Switch
                 id="enable-credit-expiration"
                 checked={settings?.enableCreditExpiration ?? true}
                 onCheckedChange={handleEnableChange}
                 disabled={useDefault}
               />
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="enable-credit-expiration">{t('clientCreditExpirationSettings.enable', { defaultValue: 'Enable credit expiration' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('clientCreditExpirationSettings.enabledHelp', { defaultValue: 'When enabled, credits will expire after the specified period' })}
@@ -211,9 +211,9 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
 
             {settings?.enableCreditExpiration && (
               <>
-                <div className="space-y-2 mb-4">
+                <div className="space-y-label mb-field">
                   <Label htmlFor="expiration-days">{t('clientCreditExpirationSettings.expirationPeriodDays', { defaultValue: 'Expiration period (days)' })}</Label>
-                  <div className="flex space-x-2 items-start">
+                  <div className="flex space-x-toolbar items-start">
                     <NumericInput
                       id="expiration-days"
                       className="max-w-xs"
@@ -236,9 +236,9 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                   </p>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="notification-days">{t('clientCreditExpirationSettings.notificationDays', { defaultValue: 'Notification days' })}</Label>
-                  <div className="flex space-x-2 items-start">
+                  <div className="flex space-x-toolbar items-start">
                     <Input
                       id="notification-days"
                       value={notificationDays}

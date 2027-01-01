@@ -532,6 +532,20 @@ describe('BoardsSettings board type switch', () => {
     await waitFor(() => expect(getBoardTypeSwitchSummaryMock).toHaveBeenCalledWith('board-mixed', 'itil'));
   });
 
+  it('keeps the Community conversation policy control inert with rollout on', async () => {
+    useFeatureFlagMock.mockReturnValue({ enabled: true });
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+    ]);
+    await openEditor('board-own');
+    expandSection('inbound');
+    expect(screen.getByText('ticketing.boards.fields.inboundReplyReopen.enabledLabel')).toBeInTheDocument();
+    expect(screen.queryByText('ticketing.boards.fields.inboundReplyReopen.emailConversationsLabel')).toBeNull();
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(updateBoardMock).toHaveBeenCalled());
+    expect(updateBoardMock.mock.calls[0][1]).not.toHaveProperty('inbound_reply_reopen_email_conversations_enabled');
+  });
+
   it('T315: a board whose stored default priority is of the other family saves, badged, without its kinds', async () => {
     // The shape history leaves behind: an ITIL board holding one of the tenant's own priorities.
     getAllBoardsMock.mockResolvedValue([

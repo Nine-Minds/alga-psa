@@ -154,6 +154,7 @@
       "details": "Detalles",
       "status": "Estado",
       "agent": "Agente",
+      "agentStatus": "Estado del agente",
       "client": "Cliente",
       "location": "Ubicación",
       "actions": "Acciones",
@@ -204,7 +205,6 @@
       "status": "Estado",
       "type": "Tipo",
       "agent": "Agente",
-      "columns": "columnas",
       "client": {
         "loading": "Cargando clientes…",
         "placeholder": "Cliente"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Cualquier aceptación"
       }
-    },
-    "columns": {
-      "select": "seleccionar",
-      "name": "nombre",
-      "asset_tag": "etiqueta de activo",
-      "asset_type": "tipo de activo",
-      "details": "detalles",
-      "status": "estado",
-      "agent_status": "estado del agente",
-      "client_name": "nombre del cliente",
-      "location": "ubicación",
-      "actions": "acciones",
-      "import_source": "origen de importación",
-      "held_by": "En poder de",
-      "due": "Vence"
     },
     "print": {
       "title": "Activos",
@@ -498,7 +483,6 @@
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
       "createTicket": "Agregar ticket",
-      "menu": "Acciones",
       "refreshing": "Actualizando...",
       "refreshData": "Actualizar datos",
       "rebootDevice": "Reiniciar dispositivo",
@@ -2033,6 +2017,10 @@
       "shippedVendor": "Enviado al proveedor",
       "returnedTo": "Devuelto al cliente ({{counterparty}})",
       "returned": "Devuelto al cliente",
+      "sealed": "Sellado en {{box}}",
+      "unsealed": "Caja reabierta: {{box}}",
+      "installedAtClient": "Instalado en las instalaciones del cliente",
+      "aBox": "una caja de preparación",
       "updated": "Detalles de custodia actualizados",
       "fields": {
         "purpose": "finalidad",

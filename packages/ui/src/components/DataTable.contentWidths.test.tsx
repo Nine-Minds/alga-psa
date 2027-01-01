@@ -6,7 +6,7 @@ import { Card } from './Card';
 import { CustomTabs } from './CustomTabs';
 import { DataTable } from './DataTable';
 import { ListCard, ListCardBody, ListToolbarRow, ListToolbarSurface } from './ListToolbar';
-import { SettingsSection } from './SettingsSection';
+import { SettingsList, SettingsSection } from './SettingsSection';
 import { Tabs, TabsContent } from './Tabs';
 import type { ColumnDefinition } from '@alga-psa/types';
 
@@ -149,6 +149,18 @@ describe('DataTable content widths', () => {
     expect(document.querySelector('[data-card]')).toBeNull();
   });
 
+  it('ends the filter row of a settings list with its table', () => {
+    toolbar = 300;
+    render(
+      <SettingsSection title="Boards">
+        <SettingsList><ListToolbarRow><div data-testid="search" /></ListToolbarRow>{ui()}</SettingsList>
+      </SettingsSection>
+    );
+    expect(askedWidth(card())).toBe('700px');
+    expect(card().querySelector('[data-testid="search"]')).not.toBeNull();
+    expect(tableWidth()).toBe(700);
+  });
+
   it('keeps the card as wide as its toolbar row, and the columns fill it', () => {
     toolbar = 740;
     render(inList(ui()));
@@ -162,6 +174,32 @@ describe('DataTable content widths', () => {
     render(inList(ui()));
     expect(askedWidth(card())).toBe('');
     expect(tableWidth()).toBe(800);
+  });
+
+  const inFilteredList = (row: Record<string, string>) => (
+    <ListCard>
+      <ListToolbarSurface>
+        <ListToolbarRow {...row}>
+          <div data-testid="search" />
+          <div data-testid="search" style={{ position: 'absolute' }} />
+        </ListToolbarRow>
+      </ListToolbarSurface>
+      <ListCardBody>{ui()}</ListCardBody>
+    </ListCard>
+  );
+
+  it('keeps room for filters that went behind their button, and opens again when they need more', async () => {
+    toolbar = 300;
+    const { rerender } = render(inFilteredList({ 'data-row-width': '740' }));
+    expect(askedWidth(card())).toBe('740px');
+    await act(async () => { rerender(inFilteredList({ 'data-row-width': '760' })); });
+    expect(askedWidth(card())).toBe('760px');
+  });
+
+  it('counts what stands in the row when the filters fit nowhere, without the copy they are measured on', () => {
+    toolbar = 720;
+    render(inFilteredList({ 'data-row-width': '900' }));
+    expect(askedWidth(card())).toBe('720px');
   });
 
   it('leaves a card alone that its table fills', () => {

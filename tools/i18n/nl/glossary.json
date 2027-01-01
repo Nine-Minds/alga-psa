@@ -2218,6 +2218,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
       "Kit: {{kit}}",
       "[Product] {{name}}",
       "AlgaPay",
@@ -2274,6 +2276,7 @@
       "Antarctica",
       "Antivirus",
       "API",
+      "API & MCP",
       "App",
       "App ID",
       "App Store (iOS)",

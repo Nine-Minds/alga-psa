@@ -410,7 +410,7 @@ export function AnswerMappingSection({
         />
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value: unknown, record) => (
         <Checkbox
@@ -425,23 +425,27 @@ export function AnswerMappingSection({
     {
       title: t('editor.answerMapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string) => questionLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
       keep: 2,
       render: (value: string) => kindLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.field'),
       dataIndex: 'targetFieldKey',
+      kind: 'text',
       keep: 1,
       render: (value: string, record) => fieldLabel(record.destinationKind, value),
     },
     {
       title: t('editor.answerMapping.columns.selector'),
       dataIndex: 'ruleId',
+      kind: 'text',
       keep: 3,
       sortable: false,
       render: (_value: string, record) => selectorSummary(record),
@@ -451,6 +455,7 @@ export function AnswerMappingSection({
       // DataTable keys columns by dataIndex; a second 'ruleId' column would
       // collide with the selector column and render its cell instead.
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, record) => (
         <DropdownMenu>
@@ -491,13 +496,13 @@ export function AnswerMappingSection({
   })();
 
   return (
-    <Card id="service-request-editor-answer-mapping" className="p-4 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <Card id="service-request-editor-answer-mapping" className="p-card space-y-field">
+      <div className="flex flex-wrap items-start justify-between gap-toolbar">
         <div>
           <h2 className="text-lg font-semibold">{t('editor.answerMapping.title')}</h2>
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.answerMapping.description')}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <CreateButton
             id="service-request-answer-mapping-add-rule"
             variant="outline"
@@ -533,8 +538,8 @@ export function AnswerMappingSection({
           )}
 
           {form && (
-            <div className="rounded border p-3 bg-[rgb(var(--color-border-100))] space-y-3">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-field">
+              <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                 <CustomSelect
                   id="service-request-answer-mapping-question"
                   label={t('editor.answerMapping.fields.question')}
@@ -574,7 +579,7 @@ export function AnswerMappingSection({
               )}
 
               {form.destinationKind === 'asset' && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                   <CustomSelect
                     id="service-request-answer-mapping-asset-strategy"
                     label={t('editor.answerMapping.fields.assetStrategy')}
@@ -617,7 +622,7 @@ export function AnswerMappingSection({
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <Button
                   id="service-request-answer-mapping-save-rule"
                   variant="default"

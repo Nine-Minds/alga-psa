@@ -15,7 +15,7 @@ import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -192,7 +192,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
@@ -201,7 +201,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', keep: 1, minWidth: '200px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', kind: 'longText', keep: 1, sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -230,7 +230,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', keep: 2, minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', kind: 'status', keep: 2, sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -249,7 +249,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', kind: 'actions', keep: 'always', sortable: false,
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '430px',
       render: (_value, row) => (
@@ -299,26 +299,28 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <ListFilterToolbar
-        controller={list}
-        end={(counts?.review ?? 0) > 0 && (
-          <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
-            {t('integrations.salesbuildr.records.confirmAll')}
-          </Button>
-        )}
-      />
-      {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {!list.loading && !loadError && list.rows.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
-      )}
-      {list.rows.length > 0 && (
-        <DataTable
-          id={`salesbuildr-records-${entity}`}
-          columns={columns}
-          pagination
-          {...list.table}
+      <SettingsList>
+        <ListFilterToolbar
+          controller={list}
+          end={(counts?.review ?? 0) > 0 && (
+            <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
+              {t('integrations.salesbuildr.records.confirmAll')}
+            </Button>
+          )}
         />
-      )}
+        {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
+        {!list.loading && !loadError && list.rows.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
+        )}
+        {list.rows.length > 0 && (
+          <DataTable
+            id={`salesbuildr-records-${entity}`}
+            columns={columns}
+            pagination
+            {...list.table}
+          />
+        )}
+      </SettingsList>
       {review && (
         <SalesbuildrOpportunityConflictDialog
           linkId={review.linkId}
@@ -386,10 +388,10 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
       footer={<Button id="salesbuildr-relink-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.help')}</p>
           {error && <Alert variant="destructive" id="salesbuildr-relink-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <form className="flex gap-toolbar" onSubmit={(event) => { event.preventDefault(); void search(); }}>
             <Input
               id="salesbuildr-relink-query"
               containerClassName="flex-1"
@@ -402,9 +404,9 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
             </Button>
           </form>
           {results?.length === 0 && <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.noResults')}</p>}
-          <ul className="space-y-2">
+          <ul className="space-y-toolbar">
             {results?.map((result) => (
-              <li key={result.id} className="flex items-center justify-between gap-3">
+              <li key={result.id} className="flex items-center justify-between gap-toolbar">
                 <span>
                   {result.name}
                   {result.detail && <span className="ml-2 text-xs text-muted-foreground">{result.detail}</span>}

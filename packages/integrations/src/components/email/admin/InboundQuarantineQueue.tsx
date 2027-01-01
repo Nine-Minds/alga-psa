@@ -36,9 +36,15 @@ import {
 const DEFAULT_PAGE_SIZE = 25;
 
 // Conversation reasons stay out of the filter until the feature rolls out.
-const FILTER_REASONS = QUARANTINE_REASONS.filter(
-  (value) => value !== 'reply_to_named_conversation' && value !== 'conversation_reply_unserved',
-);
+const CONVERSATION_REASONS: ReadonlySet<string> = new Set([
+  'reply_to_named_conversation',
+  'conversation_reply_unserved',
+  'conversation_reply_evidence_invalid',
+  'conversation_reply_sender_unauthenticated',
+  'conversation_reply_identity_conflict',
+  'conversation_reply_follow_up_unavailable',
+]);
+const FILTER_REASONS = QUARANTINE_REASONS.filter((value) => !CONVERSATION_REASONS.has(value));
 
 export function InboundQuarantineQueue() {
   const { t } = useTranslation('msp/email-providers');
@@ -130,35 +136,31 @@ export function InboundQuarantineQueue() {
     }
   }, [refresh, t]);
 
-  // The minimum widths keep all eight columns on screen in a 1440 px window.
   const columns = useMemo((): ColumnDefinition<InboundQuarantineRow>[] => [
-    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', keep: 5, sortable: false, width: '180px', minWidth: '130px' },
-    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', keep: 1, sortable: false, width: '190px', minWidth: '140px' },
+    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', kind: 'text', keep: 5, sortable: false },
+    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', kind: 'text', keep: 1, sortable: false },
     {
       title: t('quarantine.columns.subject', { defaultValue: 'Subject' }),
       dataIndex: 'subject',
+      kind: 'name',
       keep: 'always',
       sortable: false,
-      width: '220px',
-      minWidth: '150px',
       render: (value: string) => value || t('quarantine.noSubject', { defaultValue: '(no subject)' }),
     },
     {
       title: t('quarantine.columns.reason', { defaultValue: 'Reason' }),
       dataIndex: 'reason',
+      kind: 'status',
       keep: 2,
       sortable: false,
-      width: '220px',
-      minWidth: '150px',
       render: (value: string) => <Badge variant="warning">{reasonLabel(value)}</Badge>,
     },
     {
       title: t('quarantine.columns.ticket', { defaultValue: 'Ticket' }),
       dataIndex: 'ticketNumber',
+      kind: 'identifier',
       keep: 6,
       sortable: false,
-      width: '100px',
-      minWidth: '90px',
       render: (_value: unknown, row: InboundQuarantineRow) => row.ticketId && row.ticketNumber
         ? <Link href={`/msp/tickets/${row.ticketId}`} className="text-[rgb(var(--color-primary-600))] hover:underline">{row.ticketNumber}</Link>
         : <span>—</span>,
@@ -166,19 +168,17 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.received', { defaultValue: 'Received' }),
       dataIndex: 'receivedAt',
+      kind: 'date',
       keep: 3,
       sortable: false,
-      width: '180px',
-      minWidth: '175px',
       render: (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('quarantine.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 4,
       sortable: false,
-      width: '110px',
-      minWidth: '100px',
       render: (value: string) => (
         <Badge variant={value === 'open' ? 'error' : 'secondary'}>{t(`quarantine.status.${value}`, { defaultValue: value })}</Badge>
       ),
@@ -186,9 +186,9 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      minWidth: '120px',
       render: (_value: unknown, row: InboundQuarantineRow) => row.status === 'open' ? (
         <Button
           id={`inbound-quarantine-dismiss-${row.id}`}

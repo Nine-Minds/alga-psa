@@ -252,7 +252,7 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
         </div>
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const key = keyOf(record);
@@ -290,13 +290,14 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
           </Link>
         ),
       },
-      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', keep: 1, render: (_value, record) => record.fields.title ?? unknown },
-      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', keep: 5, sortable: false, render: (_value, record) => record.workspaceName },
+      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', kind: 'name', keep: 1, render: (_value, record) => record.fields.title ?? unknown },
+      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', kind: 'text', keep: 5, sortable: false, render: (_value, record) => record.workspaceName },
       { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', kind: 'status', keep: 2, sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
       { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', kind: 'status', keep: 3, sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
       {
         title: t('coManaged.queue.columns.responsibility', 'Responsible organization'),
         dataIndex: 'responsibility',
+        kind: 'status',
         keep: 4,
         sortable: false,
         render: (_value, record) => (

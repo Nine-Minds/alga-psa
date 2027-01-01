@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Tasa impositiva predeterminada",
-      "tooltip": "Elija la tasa que heredarán los nuevos clientes, productos y servicios.",
-      "description": "Establezca la tasa asignada a nuevos clientes y elementos del catálogo. Los registros existentes no cambian.",
+      "description": "Elija la tasa que heredarán los nuevos clientes, productos y servicios. Los registros existentes no cambian.",
       "loading": "Cargando tasa predeterminada...",
       "empty": "Cree una tasa activa antes de elegir una predeterminada.",
       "invalid": "La tasa predeterminada ya no está activa o no es válida. Elija otra.",
@@ -239,9 +238,6 @@
         "none": "Sin valor predeterminado del inquilino"
       },
       "help": "Si no se establece, los nuevos elementos no serán imponibles y los clientes usarán la tasa activa más antigua si existe.",
-      "actions": {
-        "save": "Guardar valor predeterminado"
-      },
       "toast": {
         "saved": "Tasa predeterminada guardada."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Fuente de cálculo de impuestos",
-      "tooltip": "Elija si los impuestos son calculados por AlgaPSA o delegados a su sistema contable externo",
-      "description": "Configure cómo se calculan los montos de impuestos para las facturas.",
+      "description": "Elija si los impuestos de las facturas los calcula AlgaPSA o su sistema contable externo.",
       "fields": {
         "defaultMethod": {
           "label": "Método de cálculo de impuestos predeterminado"
@@ -308,10 +303,6 @@
         "warning": "Importante: las facturas de clientes que usan impuesto externo no se pueden finalizar hasta que su impuesto se haya importado de vuelta desde su sistema contable. Esto requiere una integración contable conectada (QuickBooks o Xero) y exportar primero la factura allí. Sin ello, estas facturas quedarán atascadas en Borrador: cambie una factura individual de vuelta a impuesto interno para finalizarla en Alga."
       },
       "loading": "Cargando configuración...",
-      "actions": {
-        "cancel": "Cancelar",
-        "save": "Guardar configuración"
-      },
       "toast": {
         "saved": "La configuración de la fuente de impuestos se guardó correctamente."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Regiones y tasas de impuestos",
+      "description": "Los lugares donde cobra impuestos y las tasas que se aplican en cada uno.",
       "loading": "Cargando regiones...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Tramos impositivos progresivos",
-      "tooltip": "Defina tramos impositivos progresivos donde se apliquen diferentes tasas a diferentes partes del monto. Cada tramo se aplica únicamente al monto dentro de su rango.",
+      "help": "Defina tramos impositivos progresivos donde se apliquen diferentes tasas a diferentes partes del monto. Cada tramo se aplica únicamente al monto dentro de su rango.",
       "loading": "Cargando soportes...",
       "empty": "No se han definido tramos impositivos. Agregue corchetes para utilizar impuestos progresivos.",
       "noLimit": "Sin límite",
@@ -437,7 +429,7 @@
       "issueOverlap": "Superposición entre corchetes en {{at}}",
       "preview": {
         "title": "Vista previa de cálculo",
-        "amount": "Cantidad:",
+        "amount": "Importe",
         "taxable": "{{amount}} sujeto a impuestos = {{tax}}",
         "totalTax": "Impuesto total:",
         "effective": "Efectivo: {{rate}}%"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Componentes tributarios",
-      "tooltip": "Los componentes se aplican en orden secuencial. Los componentes compuestos calculan el impuesto sobre el monto base más los impuestos anteriores.",
+      "help": "Los componentes se aplican en orden secuencial. Los componentes compuestos calculan el impuesto sobre el monto base más los impuestos anteriores.",
       "loading": "Cargando componentes...",
       "empty": "No hay componentes impositivos definidos. Agregue componentes para crear un impuesto compuesto.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Vacaciones fiscales",
       "titleWithName": "Vacaciones fiscales para {{name}}",
-      "tooltip": "Las vacaciones fiscales son períodos temporales en los que no se aplica este impuesto. Úselos para promociones, exenciones estacionales o vacaciones fiscales impuestas por el gobierno.",
+      "help": "Las vacaciones fiscales son períodos temporales en los que no se aplica este impuesto. Úselos para promociones, exenciones estacionales o vacaciones fiscales impuestas por el gobierno.",
       "loading": "Cargando vacaciones...",
       "empty": "No se han definido vacaciones fiscales. Agregue días festivos para eximir temporalmente este impuesto durante períodos específicos.",
       "summary": {
@@ -1517,6 +1509,8 @@
       "reset": "Empezar de nuevo",
       "default": "predeterminada",
       "done": "Importación finalizada",
+      "doneWithFailures": "Importación finalizada con errores. Correctos: {{succeeded}}. Fallidos: {{failed}}.",
+      "noneImported": "Error en la importación. No se importó ningún cliente. Fallidos: {{failed}}.",
       "methodAttest": "El cliente ha autorizado pagos recurrentes con este método de pago",
       "alreadyEnrolled": "Ya inscrito",
       "scaRisk": "Riesgo de SCA: no hay prueba de que se guardó para uso fuera de sesión",
@@ -1570,6 +1564,7 @@
         "duplicate-customer-in-input": "El mismo cliente de Stripe aparece en más de una fila",
         "duplicate-profile-in-input": "El mismo perfil de facturación aparece con más de un cliente de Stripe",
         "customer-claimed-by-other": "El cliente de Stripe ya está asignado a otro cliente o perfil de facturación",
+        "customer-import-in-progress": "Otra persona está importando este cliente de Stripe en este momento. Inténtelo de nuevo en unos instantes.",
         "customer-metadata-owned-by-other": "Los metadatos del cliente de Stripe indican otro inquilino, cliente o perfil de facturación",
         "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente",
         "client-not-found": "Cliente no encontrado",
@@ -1588,7 +1583,8 @@
       "warnings": {
         "no-payment-methods": "El cliente no tiene métodos de pago",
         "customer-currency-mismatch": "La moneda del cliente de Stripe difiere de la moneda de facturación",
-        "no-importable-method": "Ningún método de pago se puede importar"
+        "no-importable-method": "Ningún método de pago se puede importar",
+        "no-billing-email": "No se encontró ningún correo de facturación. Los enlaces de pago fallarán hasta que agregue uno."
       },
       "resultStatus": {
         "imported": "Importado",
@@ -1706,9 +1702,6 @@
       "paymentLinkExpiration": {
         "label": "Expiración del enlace de pago",
         "description": "Cuánto tiempo funciona el enlace de pago de los correos de factura (de 1 hora a 30 días). Cada clic abre un pago seguro nuevo mientras la factura siga sin pagar."
-      },
-      "actions": {
-        "save": "Guardar configuración"
       },
       "autopay": {
         "label": "Permitir el pago automático",

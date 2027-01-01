@@ -43,6 +43,9 @@ const TENANT_TABLES_EXPORT_ORDER: string[] = [
   'ticket_watchers',
   'ticket_materials',
   'comments',
+  'conversation_message_publications',
+  'email_conversation_follow_ups',
+  'email_conversation_inbound_receipts',
 
   // Time tracking
   'time_entries',

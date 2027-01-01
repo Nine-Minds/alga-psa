@@ -18,7 +18,6 @@ import {
   SortingFn,
   SortingState,
 } from '@tanstack/react-table';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { ColumnDefinition, DataTableProps } from '@alga-psa/types';
 import {
   ColumnLayoutContext,
@@ -34,7 +33,7 @@ import { applyColumnVisibilityAndOrder } from './dataTableColumnState';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { cn } from '../lib/utils';
 import Pagination from './Pagination';
-import { Button } from './Button';
+import { HiddenColumnsToggle, MIN_LABELLED_HEADER_WIDTH } from './HiddenColumnsToggle';
 import { Tooltip } from './Tooltip';
 import { useTranslation } from '../lib/i18n/client';
 import { useDataTablePageSizePreference } from './DataTablePreferences';
@@ -42,9 +41,6 @@ import { usePersistedTableState } from './usePersistedTableState';
 import { useColumnContentWidths } from './useColumnContentWidths';
 import { useTableCard } from './useTableCard';
 import '../styles/data-table.css';
-
-// A header cell narrower than this has no room for its label beside the hidden-columns button.
-const MIN_LABELLED_HEADER_WIDTH = 104;
 
 const NOT_RESIZING: ColumnSizingInfoState = {
   columnSizingStart: [],
@@ -250,7 +246,8 @@ const OverflowTooltip = ({ text, children, className }: OverflowTooltipProps) =>
   );
 };
 
-const OverflowTooltipSpan = ({ text, children, className }: OverflowTooltipProps) => {
+/** Text that shows its full wording in a tooltip only while it is cut off. */
+export const OverflowTooltipSpan = ({ text, children, className }: OverflowTooltipProps) => {
   const contentRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -545,10 +542,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     []
   );
 
-  // LEVERAGE: friction datatable-client-paging — half-controlled paging: the table keeps its own
-  // page/size state AND syncs from controlled props, and renders the items-per-page selector but
-  // delegates the size change back to the parent. So every client-side consumer must re-derive
-  // page/size state + a reset-to-page-1 handler just to use built-in pagination (see ~13 sites).
+  const callerHandlesPageSize = !!onItemsPerPageChange;
   const [{ pageIndex, pageSize: currentPageSize }, setPagination] = React.useState({
     pageIndex: currentPage - 1,
     pageSize,
@@ -614,20 +608,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // The hidden-columns button stands in the header row, and only while columns do not fit.
   const hiddenColumnCount = columnFit?.hiddenCount ?? 0;
   const hasColumnsToggle = hiddenColumnCount > 0;
-  const columnsStatus = !hasColumnsToggle
-    ? ''
-    : showAllColumns
-      ? t('dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')
-      : t('dataTable.columnsHidden', {
-        count: hiddenColumnCount,
-        defaultValue: hiddenColumnCount === 1
-          ? '{{count}} column hidden.'
-          : '{{count}} columns hidden.',
-      });
-  const ColumnsToggleArrow = showAllColumns ? ArrowLeft : ArrowRight;
-  const columnsToggleLabel = `${columnsStatus} ${showAllColumns
-    ? t('dataTable.showLess', 'Show less')
-    : t('dataTable.showAll', 'Show all')}`;
 
   // Memoize the initial column configuration to prevent loops
   const columnConfig = useMemo(() => {
@@ -689,7 +669,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     [columns, visibleColumnIds, columnLayout, columnFit]
   );
 
-  const callerHandlesPageSize = !!onItemsPerPageChange;
   const pageSizeChangedRef = useRef(false);
   const appliedSavedSizeRef = useRef(false);
 
@@ -746,13 +725,17 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
 
   // Update sorting state when props change (for manual sorting)
   React.useEffect(() => {
-    if (manualSorting && sortBy) {
+    if (!manualSorting) return;
+    if (sortBy) {
       setSorting([
         {
           id: sortBy,
           desc: sortDirection === 'desc'
         }
       ]);
+    } else {
+      // The caller went back to its own order.
+      setSorting(prev => (prev.length > 0 ? [] : prev));
     }
   }, [manualSorting, sortBy, sortDirection]);
 
@@ -936,30 +919,14 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       data-automation-id={id}
       ref={tableContainerRef}
     >
-        <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
-        {hasColumnsToggle && (
-          // One pixel shorter than the header row, so the line under the row stays whole.
-          // z-30: above the header cells a screen pins (z-20).
-          // `right`: while a column edge is dragged the table may end before its card does.
-          <div
-            className="absolute top-0 z-30 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]"
-            style={{ right: Math.max(0, frameWidth - tableWidth) }}
-          >
-            <Tooltip content={columnsToggleLabel}>
-              <Button
-                id={`${id ?? generatedTableId}-columns-toggle`}
-                variant="soft"
-                size="xs"
-                label={columnsToggleLabel}
-                aria-label={columnsToggleLabel}
-                onClick={() => setShowAllColumns(!showAllColumns)}
-              >
-                {`${showAllColumns ? '−' : '+'}${hiddenColumnCount}`}
-                <ColumnsToggleArrow className="ml-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-              </Button>
-            </Tooltip>
-          </div>
-        )}
+        <HiddenColumnsToggle
+          id={`${id ?? generatedTableId}-columns-toggle`}
+          hiddenCount={hiddenColumnCount}
+          showAll={showAllColumns}
+          onShowAllChange={setShowAllColumns}
+          // While a column edge is dragged the table may end before its card does.
+          style={{ right: Math.max(0, frameWidth - tableWidth) }}
+        />
         <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
           <table
             ref={tableRef}
@@ -1156,7 +1123,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                       data-automation-id={id ? `${id}-expanded-${rowId}` : undefined}
                     >
                       <td colSpan={visibleCellCount} className="p-0">
-                        <div className="border-l-2 border-[rgb(var(--color-primary-400))] px-4 py-3">
+                        <div className="border-l-2 border-[rgb(var(--color-primary-400))] px-tile-x py-tile-y">
                           {expanded}
                         </div>
                       </td>

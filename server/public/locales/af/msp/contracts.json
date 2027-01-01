@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Skep kontrak",
-      "saveAsDraft": "Stoor as konsep",
-      "updateContract": "Werk kontrak by"
+      "saveAsDraft": "Stoor as konsep"
     },
     "documents": {
       "loading": "Laai dokumente..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Faktureringsfrekwensie *",
       "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
-      "clientLabel": "Kliënt *",
+      "clientLabel": "Kliënt",
       "clientPlaceholder": "Kies kliënt",
-      "contractNameLabel": "Kontraknaam *",
+      "contractNameLabel": "Kontraknaam",
       "contractNamePlaceholder": "bv. Standaard-MSP-dienste",
       "currencyHint": "Die geldeenheid word deur die kliënt se verstekgeldeenheid bepaal.",
-      "descriptionLabel": "Beskrywing (opsioneel)",
+      "descriptionLabel": "Beskrywing",
       "descriptionPlaceholder": "Voeg bykomende notas oor hierdie kontrak by...",
       "endDateHint": "Laat leeg vir deurlopende kontrakte sonder ’n vaste einddatum.",
-      "endDateLabel": "Einddatum (opsioneel)",
+      "endDateLabel": "Einddatum",
       "noticePeriodLabel": "Kennisgewingstydperk (dae)",
       "renewalModePlaceholder": "Kies hernuwingsmetode",
       "renewalSettingsDescription": "Stel hernuwing vir hierdie kliëntkontraktoewysing op.",
       "renewalSettingsTitle": "Hernuwingsinstellings",
       "renewalTermLabel": "Hernuwingstermyn (maande)",
       "selectClientFirst": "Kies eers ’n kliënt",
-      "startDateLabel": "Begindatum *",
+      "startDateLabel": "Begindatum",
       "useTenantDefaultsDescription": "Pas die organisasie se instellings vir die hernuwingsmetode en kennisgewingstydperk toe.",
       "useTenantDefaultsLabel": "Gebruik die huurder se verstekinstellings vir hernuwing",
       "billingProfileLabel": "Faktureringsprofiel",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Die gekose reëls op die kontrak se eie skedule ({{lineCount}}) behou hul eie frekwensie."
     },
     "po": {
-      "amountLabel": "Aankoopbestelbedrag (opsioneel)",
-      "numberLabel": "Aankoopbestelnommer *",
+      "amountLabel": "Aankoopbestelbedrag",
+      "numberLabel": "Aankoopbestelnommer",
       "numberPlaceholder": "bv. PO-2024-12345",
       "requirePurchaseOrder": "Vereis aankoopbestelling",
       "requirePurchaseOrderTooltip": "As dit geaktiveer is, kan fakture vir hierdie kontrak slegs gegenereer word as ’n aankoopbestelnommer verskaf is."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Alle tipes",
       "empty": "Geen voorafinstellings vir kontrakreëls is beskikbaar nie. U kan dit later byvoeg.",
-      "heading": "Voorafinstellings vir kontrakreëls (opsioneel)",
+      "heading": "Voorafinstellings vir kontrakreëls",
       "headingTooltip": "Kies die voorafinstellings vir kontrakreëls wat u na hierdie kontrak wil kopieer. U kan later meer byvoeg.",
       "loading": "Laai voorafinstellings vir kontrakreëls...",
       "noMatches": "Geen voorafinstellings vir kontrakreëls stem met u soektog ooreen nie.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Kies tipe"
     },
     "title": {
-      "create": "Skep kontrak",
+      "create": "Nuwe kontrak",
       "edit": "Wysig kontrak"
     },
     "validation": {
-      "billingFrequency": "Faktureringsfrekwensie",
-      "client": "Kliënt",
-      "contractName": "Kontraknaam",
+      "client": "Kies ’n kliënt.",
+      "contractName": "Voer ’n kontraknaam in.",
       "failedToSave": "Die kontrak kon nie gestoor word nie.",
-      "noticePeriodInvalid": "Die aantal dae in die kennisgewingstydperk moet ’n heelgetal van nul of meer wees.",
-      "poNumberRequired": "Aankoopbestelnommer (vereis as aankoopbestellings geaktiveer is)",
-      "renewalTermInvalid": "Vir kontrakte wat outomaties hernu word, moet die aantal maande in die hernuwingstermyn ’n positiewe heelgetal wees.",
-      "requiredFields": "Vul die verpligte velde in:",
-      "startDate": "Begindatum"
+      "noticePeriodInvalid": "Voer die kennisgewingstydperk in heel dae in, 0 of meer.",
+      "poNumberRequired": "Voer ’n aankoopbestelnommer in of skakel \"Vereis aankoopbestelling\" af.",
+      "renewalTermInvalid": "Voer die hernuwingstermyn in heel maande in, 1 of meer.",
+      "startDate": "Voer ’n begindatum in.",
+      "endBeforeStart": "Die einddatum is voor die begindatum. Verander een van die twee."
+    },
+    "sections": {
+      "contract": "Kontrak",
+      "contractDescription": "Vir wie die kontrak is en hoe lank dit loop.",
+      "purchaseOrder": "Aankoopbestelling",
+      "purchaseOrderDescription": "Vir ’n kliënt wat slegs teen ’n aankoopbestelnommer betaal.",
+      "lines": "Kontrakreëls",
+      "linesDescription": "Waarvoor hierdie kontrak faktureer."
     }
   },
   "contractForm": {
@@ -2605,7 +2610,15 @@
       "prefillUnchanged": "Die waardes wat uit {{window}} gelaai is, stem met die huidige veronderstelde aktiwiteit ooreen.",
       "loadingHistory": "Laai vorige aktiwiteit…",
       "prefillChange": "Gelaaide waarde: {{before}} → {{after}} {{unit}} per dienstydperk",
-      "prefillOverrides": "Aantal tydperkwaardes wat gelaai is: {{count}}"
+      "prefillOverrides": "Aantal tydperkwaardes wat gelaai is: {{count}}",
+      "advanceTiming": "Vooruit",
+      "arrearsTiming": "Agterna",
+      "entriesPerPeriod": "Inskrywings per tydperk",
+      "afterHoursPercent": "% ná ure",
+      "historyLoaded": "Vorige aktiwiteit gelaai",
+      "invalidEntries": "Voer 'n positiewe heelgetal in.",
+      "invalidAfterHours": "Voer 'n persentasie van 0 tot 100 in.",
+      "shapeHint": "Die verdeling geld vir elke tydperk. Leë velde gebruik een inskrywing en die poel se gewone verbruikskoers."
     },
     "compare": {
       "added": "Bygevoeg",
@@ -2631,6 +2644,7 @@
       "clientRequired": "Kies ’n kliënt voordat u simuleer.",
       "historyRequiresClient": "Aannames op grond van vorige aktiwiteit vereis ’n scenario wat aan ’n werklike kliënt gekoppel is. Kies ’n kliënt vir hierdie simulasie en probeer dan weer.",
       "invalidReplayRange": "Die datumreeks vir die hersimulasie is ongeldig. Kies ’n reeks wat ná die begindatum eindig en hoogstens 120 faktureringstydperke dek.",
+      "invalidActivityShape": "Die aktiwiteitspatroon is ongeldig. Gebruik 'n positiewe heelgetal vir inskrywings per tydperk en 'n persentasie ná ure van 0 tot 100.",
       "scenarioInvalid": "Hierdie scenario kan nie gesimuleer word nie omdat die opstelling onvolledig is. Herlaai die bladsy en probeer weer.",
       "scenarioReferenceInvalid": "Hierdie scenario verwys na iets wat nie meer beskikbaar is nie, soos ’n kontrakreël, diens, belastingkoers of kliëntligging. Herlaai die bladsy om met die huidige kontrak te begin.",
       "horizonTooLong": "’n Simulasie kan hoogstens {{maxPeriods}} volle faktureringstydperke dek. Kies ’n korter tydperk.",
@@ -2644,6 +2658,10 @@
       "scheduleWithoutFixedFee": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. ’n Prysskedule vervang ’n vaste fooi en hierdie reël het geen vaste fooi nie. Die dienste word per eenheid gefaktureer of is produkte met individuele pryse.",
       "scheduleWithoutService": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. Die reël het geen diens waarteen die fooi gefaktureer kan word nie. Niks word dus teen dié tarief gefaktureer nie.",
       "missingPrice": "{{serviceName}} het geen prys in {{currencyCode}} vir die tydperk {{period}} nie en word dus daar weggelaat, sodat die totaal onvolledig is. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingHourlyRate": "{{serviceName}} het geen uurtarief in {{currencyCode}} nie, dus word die ure daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingUsageRate": "{{serviceName}} het geen verbruikstarief in {{currencyCode}} nie, dus word die aktiwiteit daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingProductPrice": "{{serviceName}} het geen produkprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingLicensePrice": "{{serviceName}} het geen lisensieprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {
@@ -2855,7 +2873,22 @@
         "timing": "Tydstip",
         "minimum": "Minimum",
         "maximum": "Maksimum"
-      }
+      },
+      "editPool": "Wysig ingeslote poel",
+      "sharedPoolHint": "Hierdie bepalings geld vir elke diens in hierdie poel.",
+      "poolOveragePerHour": "Oorskryding per uur ({{currency}})",
+      "poolOveragePerUnit": "Oorskryding per eenheid ({{currency}})",
+      "poolRollover": "Dra ongebruikte toelaag oor",
+      "applyPoolEdit": "Pas op simulasie toe",
+      "poolEditChanged": "Die gekose diens se poel het verander. Maak die poelredigeerder weer oop.",
+      "poolEditUnavailable": "Hierdie diens se poel kan nie hier gewysig word nie. Kontroleer die poel se opstelling.",
+      "saveScenario": "Stoor scenario",
+      "reloadScenario": "Laai gestoorde scenario",
+      "savedInTab": "Scenario in hierdie oortjie gestoor.",
+      "saveFailed": "Hierdie blaaier kon nie die scenario stoor nie.",
+      "noSavedScenario": "Daar is geen gestoorde scenario vir hierdie kontrak in hierdie oortjie nie.",
+      "reloaded": "Gestoorde scenario gelaai.",
+      "reloadFailed": "Hierdie blaaier kon nie die gestoorde scenario laai nie."
     },
     "timeline": {
       "deltaDown": "−{{amount}} teenoor huidige kontrak",

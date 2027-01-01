@@ -122,7 +122,8 @@ const lastSave = () => actions.saveTeamsBrandingSettings.mock.calls.at(-1)![0] a
 async function open() {
   const user = userEvent.setup();
   render(<TeamsIntegrationSettings />);
-  await waitFor(() => expect(byId('teams-branding-enabled')).toBeInTheDocument());
+  // The first test pays for the cold render, which can pass waitFor's 1s default on CI.
+  await waitFor(() => expect(byId('teams-branding-enabled')).toBeInTheDocument(), { timeout: 10_000 });
   return user;
 }
 

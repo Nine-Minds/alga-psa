@@ -368,7 +368,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     // The header is committed before the presets are copied, so the pre-write
     // choice cannot be asked while the client's cycle is still in flight.
     expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);');
-    expect(quickAdd).toContain('disabled={isSaveBlocked}');
+    expect(quickAdd).toContain('if (!startDate || isClientCycleUnknown) return;');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
     expect(customLine).toContain('pointerTarget="cadence-above"');
@@ -508,20 +508,13 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(update).toContain('isClientCadenceFrequencyNotAllowedError(error)');
   });
 
-  it('changing a client billing cycle states the non-scaling per-period effect', () => {
-    const source = read('../../clients/src/components/clients/ClientBillingSchedule.tsx');
-    expect(source).toContain('clientBillingSchedule.impact.perPeriodRates');
-    expect(source).toContain('Their rate does not scale');
+  it('injects billing period values into the shared dry run', () => {
     const preview = read('../../../shared/billingClients/clientCadenceScheduleRegeneration.ts');
-    expect(preview).toContain('clientCadenceLineCount');
-    expect(preview).toContain('await getClientCadenceRateImpact(trx,');
-    expect(preview).toContain('...rateImpact');
-    // The count and the example amount describe what the new cycle will CHARGE,
-    // so they read the engine's live lines, not every configured one. The
-    // frequency re-label keeps the unfiltered list on purpose.
+    expect(preview).toContain('await projectValues({');
+    expect(preview).toContain('proposedScheduleFor: scheduleFor,');
+    const action = read('../src/actions/billingScheduleActions.ts');
+    expect(action).toContain('projectClientCadenceLineValues(projection)');
     const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
-    expect(rule).toContain('const lines = await listLiveClientCadenceLinesForClient(conn, params);');
-    expect(rule).toContain('whereLiveClientCadenceRecurringLine(query.andWhere(\'cc.client_id\', params.clientId))');
     expect(rule).toContain('const lines = await listClientCadenceLinesForClient(trx, params);');
   });
 });

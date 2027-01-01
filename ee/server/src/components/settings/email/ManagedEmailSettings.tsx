@@ -695,7 +695,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                       />
                       <button
                         type="button"
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                        className="absolute inset-y-0 right-3 flex items-center"
                         onClick={() => setShowSmtpPassword(!showSmtpPassword)}
                       >
                         {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -803,10 +803,10 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                     </Button>
                   </SettingsRow>
                   {smtpTestResult && (
-                    <div className={`flex items-start gap-2 text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                    <div className={`flex items-start gap-toolbar text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
                       {smtpTestResult.success
-                        ? <CheckCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                        : <XCircle className="h-4 w-4 mt-0.5 shrink-0" />}
+                        ? <CheckCircle className="h-5 w-4 shrink-0" />
+                        : <XCircle className="h-5 w-4 shrink-0" />}
                       <span>{smtpTestResult.success ? smtpTestResult.message : smtpTestResult.error}</span>
                     </div>
                   )}
@@ -831,6 +831,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
       {emailSettings && (
         <SettingsSection
           title={t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
+          description={t('managed.outbound.diagnosticsDescription', 'Check the saved outbound settings step by step. You can also send a test message.')}
         >
           <Button
             id="open-outbound-diagnostics"

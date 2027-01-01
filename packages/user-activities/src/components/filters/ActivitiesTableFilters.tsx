@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useImperativeHandle, useMemo } from 'react';
 import {
   ActivityFilters as ActivityFiltersType,
   ActivityType,
@@ -10,9 +10,12 @@ import {
   ProjectWithPhases,
 } from "@alga-psa/types";
 
+import { keepSavedViewsInAddress } from '@alga-psa/list-views';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import {
-  clientFilter,
+  clientsFilter,
   customFilter,
   dateRangeFilter,
   multiSelectFilter,
@@ -20,6 +23,7 @@ import {
   tagsFilter,
   toggleFilter,
 } from "@alga-psa/ui/components/ListFilters";
+import { TagFilter } from "@alga-psa/ui/components/tags/TagFilter";
 import TreeSelect, { TreeSelectOption } from "@alga-psa/ui/components/TreeSelect";
 import { useClientPickerSearch } from "@alga-psa/ui/context";
 import { useListController } from "@alga-psa/ui/hooks/useListController";
@@ -27,12 +31,14 @@ import { dateToString } from "@alga-psa/ui/lib/dateInput";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { textListParam } from "@alga-psa/ui/lib/listAddress";
 import {
+  ACTIVITY_LIST_ADDRESS,
   activityFiltersFromAddress,
   applyActivityFilterValues,
   DEFAULT_ACTIVITY_FILTER_VALUES,
   LEFT_OUT,
   toActivityFilterValues,
 } from '../../lib/activityFilterValues';
+import type { ActivityListViews } from '../../hooks/useActivityListViews';
 import { DEFAULT_TABLE_TYPES } from '../constants';
 
 const PRIORITY_FILTERABLE_TYPES = new Set<string>([ActivityType.TICKET, ActivityType.PROJECT_TASK]);
@@ -46,12 +52,22 @@ interface ActivitiesTableFiltersProps {
   onAddress: (filters: ActivityFiltersType | null) => void;
   /** False for filters of this visit only ("View all"): they stay out of the page address. */
   inAddress: boolean;
+  /** The saved views, for a person who may use them. */
+  views?: ActivityListViews;
+  /** Given where the flat table is shown: the cards and the groups have no columns. */
+  columns?: ListColumnsController;
   priorities?: IPriority[];
   projects?: ProjectWithPhases[];
   boards?: Array<{ board_id?: string; board_name?: string }>;
   ticketStatuses?: IStatus[];
   ticketTags?: ITag[];
   projectTaskTags?: ITag[];
+  /**
+   * Per-list "not loaded yet" flags (from `useActivityFilterOptions`). A list that is loading keeps
+   * its control in the row, disabled and saying "Loading…"; a control hides only once its list has
+   * loaded empty. The flags a list has no control for (priorities) are ignored.
+   */
+  loading?: Partial<Record<'projects' | 'boards' | 'ticketStatuses' | 'ticketTags' | 'projectTaskTags', boolean>>;
 }
 
 // Deduplicate statuses by name, optionally scoped to a board
@@ -141,6 +157,34 @@ function treeFilter<const K extends string, T extends string>({ key, name, searc
   });
 }
 
+/**
+ * The place of a list control whose options have not arrived. Same key and value as the control
+ * it stands in for, so a saved or addressed choice survives the wait; the control is disabled and says `label`.
+ */
+function loadingFilter<const K extends string>({ key, name, label, control }: {
+  key: K;
+  name: string;
+  label: string;
+  control: 'tree' | 'tags';
+}) {
+  return customFilter({
+    ...textListParam,
+    key,
+    name,
+    defaultValue: [] as string[],
+    valueText: (value: string[]) => (value.length > 0 ? '…' : ''),
+    texts: [name, label],
+    render: ({ id }) => control === 'tags' ? (
+      <TagFilter id={id} disabled tags={[]} selectedTags={[]} onToggleTag={() => {}} onClearTags={() => {}}
+        triggerLabel={label} triggerClassName="w-full justify-start" />
+    ) : (
+      <div id={id}>
+        <TreeSelect<string> options={[]} value="" disabled placeholder={label} onValueChange={() => {}} />
+      </div>
+    ),
+  });
+}
+
 /** Tags by id. `tags` has one entry for every item with the tag; the picker shows each text once. */
 function tagIdsFilter<const K extends string>({ key, name, tags }: { key: K; name: string; tags: ITag[] }) {
   const byText = tagsFilter({ key, name, tags: [...new Map([...tags].reverse().map((tag) => [tag.tag_text, tag])).values()].reverse() });
@@ -162,14 +206,18 @@ export function ActivitiesTableFilters({
   onChange,
   onAddress,
   inAddress,
+  views,
+  columns,
   priorities = [],
   projects = [],
   boards = [],
   ticketStatuses = [],
   ticketTags = [],
   projectTaskTags = [],
+  loading = {},
 }: ActivitiesTableFiltersProps) {
   const { t } = useTranslation('msp/user-activities');
+  const loadingLabel = t('filters.placeholders.loadingOptions', { defaultValue: 'Loading…' });
   const values = useMemo(() => toActivityFilterValues(filters), [filters]);
 
   const hasTickets = values.types.includes(ActivityType.TICKET);
@@ -272,7 +320,7 @@ export function ActivitiesTableFilters({
           { value: ActivityType.WORKFLOW_TASK, label: t('filters.activityTypeOptions.workflowTask', { defaultValue: 'Workflow tasks' }) },
         ],
       }),
-      ...(searchClients ? [clientFilter({ key: 'clientId', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
+      ...(searchClients ? [clientsFilter({ key: 'clientIds', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
       ...(hasPriorityFilter ? [selectFilter({
         key: 'priorityId',
         name: t('filters.labels.priority', { defaultValue: 'Priority' }),
@@ -292,14 +340,20 @@ export function ActivitiesTableFilters({
           { value: 'all', label: t('filters.opportunityScopeOptions.all', { defaultValue: 'Deal steps assigned or owned' }) },
         ],
       })] : []),
-      ...(hasTickets && boardOptions.length > 0 ? [treeFilter({
+      ...(hasTickets && loading.boards ? [loadingFilter({
+        key: 'boards', name: t('filters.names.board', { defaultValue: 'Board' }), label: loadingLabel, control: 'tree',
+      })] : []),
+      ...(hasTickets && !loading.boards && boardOptions.length > 0 ? [treeFilter({
         key: 'boards',
         name: t('filters.names.board', { defaultValue: 'Board' }),
         searchPlaceholder: t('filters.placeholders.searchBoards', { defaultValue: 'Search boards...' }),
         options: boardOptions,
         text: boardText,
       })] : []),
-      ...(hasTickets && statusOptions.length > 0 ? [treeFilter({
+      ...(hasTickets && loading.ticketStatuses ? [loadingFilter({
+        key: 'ticketStatuses', name: t('filters.names.ticketStatus', { defaultValue: 'Ticket status' }), label: loadingLabel, control: 'tree',
+      })] : []),
+      ...(hasTickets && !loading.ticketStatuses && statusOptions.length > 0 ? [treeFilter({
         key: 'ticketStatuses',
         name: t('filters.names.ticketStatus', { defaultValue: 'Ticket status' }),
         searchPlaceholder: t('filters.placeholders.searchStatuses', { defaultValue: 'Search statuses...' }),
@@ -308,17 +362,26 @@ export function ActivitiesTableFilters({
         // Across boards a status stands for every status of its name.
         sameAs: (id) => (onlyBoard ? [id] : getStatusIdsByName(ticketStatuses, id)),
       })] : []),
-      ...(hasTickets && ticketTags.length > 0
+      ...(hasTickets && loading.ticketTags ? [loadingFilter({
+        key: 'ticketTags', name: t('filters.names.ticketTags', { defaultValue: 'Ticket tags' }), label: loadingLabel, control: 'tags',
+      })] : []),
+      ...(hasTickets && !loading.ticketTags && ticketTags.length > 0
         ? [tagIdsFilter({ key: 'ticketTags', name: t('filters.names.ticketTags', { defaultValue: 'Ticket tags' }), tags: ticketTags })]
         : []),
-      ...(hasProjectTasks && projects.length > 0 ? [treeFilter({
+      ...(hasProjectTasks && loading.projects ? [loadingFilter({
+        key: 'projects', name: t('filters.names.project', { defaultValue: 'Project' }), label: loadingLabel, control: 'tree',
+      })] : []),
+      ...(hasProjectTasks && !loading.projects && projects.length > 0 ? [treeFilter({
         key: 'projects',
         name: t('filters.names.project', { defaultValue: 'Project' }),
         searchPlaceholder: t('filters.placeholders.searchProjects', { defaultValue: 'Search projects...' }),
         options: projectOptions,
         text: projectText,
       })] : []),
-      ...(hasProjectTasks && projectTaskTags.length > 0
+      ...(hasProjectTasks && loading.projectTaskTags ? [loadingFilter({
+        key: 'taskTags', name: t('filters.names.taskTags', { defaultValue: 'Task tags' }), label: loadingLabel, control: 'tags',
+      })] : []),
+      ...(hasProjectTasks && !loading.projectTaskTags && projectTaskTags.length > 0
         ? [tagIdsFilter({ key: 'taskTags', name: t('filters.names.taskTags', { defaultValue: 'Task tags' }), tags: projectTaskTags })]
         : []),
       dateRangeFilter({ key: 'due', name: t('filters.labels.dueDate', { defaultValue: 'Due date' }) }),
@@ -348,8 +411,23 @@ export function ActivitiesTableFilters({
       // Read here, because the address may hold filters that are not in the row yet.
       onAddress: () => onAddress(activityFiltersFromAddress(new URLSearchParams(window.location.search))),
     },
-    address: inAddress ? {} : false,
+    preset: views && { values: views.appliedValues },
+    address: inAddress && (views?.isSettled ?? true) ? { upgrade: ACTIVITY_LIST_ADDRESS.upgrade } : false,
   });
 
-  return <ListFilterToolbar controller={list} className="mb-head border-b border-border pb-head" />;
+  useImperativeHandle(views?.row, () => list);
+
+  return (
+    <ListFilterToolbar
+      controller={list}
+      className="mb-head border-b border-border pb-head"
+      end={(views || columns) && (
+        <ListViewMenu
+          id="user-activities-view-picker"
+          controller={views && keepSavedViewsInAddress(views.controller, list)}
+          columns={columns}
+        />
+      )}
+    />
+  );
 }

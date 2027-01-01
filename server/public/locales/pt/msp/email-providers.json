@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Instruções de configuração",
+      "description": "O que preparar na Microsoft ou no Google antes de adicionar uma caixa de correio aqui.",
       "microsoft": {
         "title": "Configuração do Microsoft 365",
         "ownApp": "Traga seu próprio aplicativo da Microsoft — registre-o no Azure AD (Microsoft Entra ID), conceda permissões de email e conecte-o à sua caixa de correio do Microsoft 365.",
@@ -71,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Escolha seu provedor de e-mail",
-      "description": "Selecione o serviço de e-mail que deseja usar para processamento de e-mail de entrada. Você pode configurar vários provedores de e-mail por conta."
+      "title": "Escolha seu provedor de e-mail"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integração Google Workspace/Gmail",
-        "features": {
-          "accounts": "✓ Contas do Gmail e do Google Workspace",
-          "filtering": "✓ Filtragem de e-mail baseada em rótulos",
-          "processing": "✓ Processamento de e-mail em tempo real",
-          "authentication": "✓ Autenticação OAuth automática"
-        },
-        "action": "Configurar o Gmail"
+        "description": "Integração Google Workspace/Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integração Microsoft 365/Outlook",
-        "features": {
-          "accounts": "✓ Contas do Microsoft 365 e Outlook",
-          "filtering": "✓ Filtragem de e-mail baseada em pasta",
-          "processing": "✓ Processamento de e-mail em tempo real",
-          "authentication": "✓ Integração OAuth do Azure AD"
-        },
-        "action": "Configurar o Microsoft 365"
+        "description": "Integração Microsoft 365/Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integração personalizada de servidor IMAP",
-        "features": {
-          "accounts": "✓ Qualquer caixa de correio compatível com IMAP",
-          "filtering": "✓ Filtragem de e-mail baseada em pasta",
-          "authentication": "✓ OAuth2 ou autenticação por senha",
-          "listener": "✓ Ouvinte IDLE em tempo real"
-        },
-        "action": "Configurar o IMAP"
+        "description": "Integração personalizada de servidor IMAP"
       }
     },
+    "help": "Escolha o provedor que sua organização já usa. Se você usa o Google Workspace, escolha Gmail; se você usa Microsoft 365, escolha Microsoft 365. Você pode alterar isso mais tarde removendo e reconfigurando seu provedor de e-mail.",
     "actions": {
-      "cancel": "Cancelar"
-    },
-    "help": "Escolha o provedor que sua organização já usa. Se você usa o Google Workspace, escolha Gmail; se você usa Microsoft 365, escolha Microsoft 365. Você pode alterar isso mais tarde removendo e reconfigurando seu provedor de e-mail."
+      "setUp": "Configurar"
+    }
   },
   "wizard": {
     "title": {
@@ -278,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Conectar o Microsoft 365"
+        "sectionTitle": "Conectar o Microsoft 365",
+        "sectionDescription": "Entre com a Microsoft para dar ao AlgaPSA acesso a esta caixa de correio."
       },
       "validation": {
         "providerNameRequired": "O nome da configuração é obrigatório",
@@ -887,6 +867,7 @@
         "saved": "Caixa de correio de envio atualizada."
       },
       "diagnosticsButton": "Executar diagnóstico de e-mail de saída",
+      "diagnosticsDescription": "Verifique passo a passo as configurações de saída salvas. Você também pode enviar uma mensagem de teste.",
       "saveSettings": "Salvar configurações de saída",
       "discardChanges": "Descartar alterações",
       "unsaved": "Alterações não salvas",
@@ -1076,7 +1057,8 @@
         "order": "• As regras são executadas de cima para baixo em novos e-mails recebidos; a primeira regra de correspondência se aplica.",
         "replies": "• As respostas aos tickets existentes sempre se transformam em comentários — as regras nunca os afetam."
       },
-      "title": "Como funciona"
+      "title": "Como funciona",
+      "description": "O que as regras fazem com um e-mail e o que elas não alteram."
     },
     "loading": "Carregando regras de entrada...",
     "menu": {
@@ -1239,6 +1221,10 @@
       "reply_outside_sender_audience": "Resposta fora do público da notificação",
       "reply_to_named_conversation": "Resposta a uma conversa nomeada",
       "conversation_reply_unserved": "Processamento de respostas a conversas indisponível",
+      "conversation_reply_evidence_invalid": "Não foi possível associar com segurança a resposta a uma conversa",
+      "conversation_reply_sender_unauthenticated": "Remetente da resposta a uma conversa não autenticado",
+      "conversation_reply_identity_conflict": "A resposta a uma conversa está em conflito com uma mensagem já aceita",
+      "conversation_reply_follow_up_unavailable": "Ticket de acompanhamento indisponível",
       "co_managed_token_refused": "Link de resposta de cogestão recusado",
       "co_managed_token_unserved": "Conversa de cogestão não aceita aqui",
       "co_managed_sender_unauthenticated": "Remetente de cogestão não verificado"

@@ -40,6 +40,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useDeletionValidation } from '@alga-psa/auth/hooks/useDeletionValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -187,7 +188,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (value: string, record: IInteractionType) => (
         <div className="flex items-center space-x-2">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
@@ -198,9 +199,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
+      kind: 'number',
       keep: 1,
-      width: '10%',
-      minWidth: '110px',
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -208,9 +208,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
-      minWidth: '90px',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -341,7 +340,7 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.import.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-interaction-types"
               variant="outline"
@@ -363,7 +362,7 @@ const InteractionTypesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceTypes || availableReferenceTypes.length === 0 ? (
               <p className="text-muted-foreground">{t('interactions.types.dialog.import.empty')}</p>
             ) : (
@@ -373,7 +372,7 @@ const InteractionTypesSettings: React.FC = () => {
                 </p>
                 <div className="border rounded-md">
                   {/* Table Header */}
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8"></div> {/* Checkbox column */}
                     <div className="w-12"></div> {/* Icon column */}
                     <div className="flex-1">{t('interactions.types.table.name')}</div>
@@ -384,7 +383,7 @@ const InteractionTypesSettings: React.FC = () => {
                     {availableReferenceTypes.map((type) => (
                       <label 
                         key={type.type_id} 
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -426,7 +425,7 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.conflicts.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-resolve-conflicts"
               variant="outline"
@@ -447,17 +446,17 @@ const InteractionTypesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('interactions.types.dialog.conflicts.description')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.type_id;
                 const resolution = conflictResolutions[itemId] || { action: 'skip' };
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div>
                       <h4 className="font-medium">{conflict.referenceItem.type_name}</h4>
                       <p className="text-sm text-muted-foreground">
@@ -470,10 +469,10 @@ const InteractionTypesSettings: React.FC = () => {
                       </p>
                     </div>
                     
-                    <div className="space-y-2">
-                      <label className="flex items-center space-x-2">
-                        <input
-                          type="radio"
+                    <div className="space-y-field">
+                      <label className="flex items-center space-x-toolbar">
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'skip'}
                           onChange={() => setConflictResolutions({
@@ -484,9 +483,9 @@ const InteractionTypesSettings: React.FC = () => {
                         <span>{t('interactions.types.dialog.conflicts.skipItem')}</span>
                       </label>
 
-                      <label className="flex items-center space-x-2">
-                        <input
-                          type="radio"
+                      <label className="flex items-center space-x-toolbar">
+                        <Radio
+                          id={`conflict-${itemId}-rename`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'rename'}
                           onChange={() => setConflictResolutions({
@@ -509,9 +508,9 @@ const InteractionTypesSettings: React.FC = () => {
                       </label>
                       
                       {conflict.conflictType === 'order' && (
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'reorder'}
                             onChange={() => setConflictResolutions({

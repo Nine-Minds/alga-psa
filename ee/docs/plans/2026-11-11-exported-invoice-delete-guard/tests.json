@@ -1,0 +1,32 @@
+[
+  {
+    "id": "T001",
+    "description": "DB: deleteInvoiceWithKnex refuses an invoice with a xero mapping, and one with a delivered quickbooks_csv export line and no mapping, with the void-instead expected error; the invoice and its mapping remain",
+    "implemented": true,
+    "featureIds": ["F001", "F002"]
+  },
+  {
+    "id": "T002",
+    "description": "DB: deleteInvoiceWithKnex refuses an invoice held by a validating export batch, and still deletes a never-exported draft as before",
+    "implemented": true,
+    "featureIds": ["F001", "F002"]
+  },
+  {
+    "id": "T003",
+    "description": "Action: hardDeleteInvoice (as used by billing-cycle reversal) and deleteDraftInvoice return an action error, not a thrown error, for a xero-exported invoice",
+    "implemented": true,
+    "featureIds": ["F003"]
+  },
+  {
+    "id": "T004",
+    "description": "API: DELETE /api/v1/invoices/{id} returns a conflict for a xero-exported invoice",
+    "implemented": true,
+    "featureIds": ["F004"]
+  },
+  {
+    "id": "T005",
+    "description": "DB: voiding a xero-exported invoice succeeds locally and leaves its mapping row in place",
+    "implemented": true,
+    "featureIds": ["F001"]
+  }
+]

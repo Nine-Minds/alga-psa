@@ -77,6 +77,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.deal', 'Deal'),
       dataIndex: 'title',
+      kind: 'name',
       render: (_v, record) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{record.title}</div>
@@ -116,7 +117,7 @@ export function PipelineList({
       kind: 'status',
       keep: 1,
       render: (_v, record) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {record.status === 'won' ? (
             <Badge variant="success" size="sm">{t('opportunities.status.won', 'Won')}</Badge>
           ) : record.status === 'lost' ? (
@@ -137,6 +138,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.confidence', 'Confidence'),
       dataIndex: 'confidence',
+      kind: 'status',
       keep: 4,
       render: (v) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -169,10 +171,11 @@ export function PipelineList({
     {
       title: t('opportunities.list.nextAction', 'Next action'),
       dataIndex: 'next_action',
+      kind: 'longText',
       keep: 3,
       render: (_v, record) =>
         record.next_action ? (
-          <div className="max-w-52">
+          <div>
             <div className="truncate text-sm">{record.next_action}</div>
             {record.next_action_due ? (
               <div className="text-xs text-[rgb(var(--color-text-400))]">
@@ -189,6 +192,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.owner', 'Owner'),
       dataIndex: 'owner_name',
+      kind: 'person',
       keep: 6,
     },
   ];

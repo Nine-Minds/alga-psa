@@ -1,6 +1,6 @@
 import type { AssetListViewFilters } from '@alga-psa/list-views';
 import type { AssetQueryParams, CheckoutAcceptanceState, CheckoutHolderKind, ListViewSummary } from '@alga-psa/types';
-import { choiceParam, flagParam, textListParam, textParam, type ListParams, type ListState } from '@alga-psa/ui/lib/listAddress';
+import { choiceParam, flagParam, textListParam, textParam, type ListParam, type ListParams, type ListState } from '@alga-psa/ui/lib/listAddress';
 import { createAssetListViewAdapter, DEFAULT_ASSET_LIST_SORT, type AssetListLiveState } from './assetListViewAdapter';
 
 /** What the page and the asset list agree on, so that the server loads the rows the list then asks for. */
@@ -26,10 +26,18 @@ export const DEFAULT_ASSET_PAGE_SIZE = 10;
 
 const RMM_MANAGED = ['managed', 'unmanaged'];
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An id, or empty for none. Anything else in a link is ignored, so a bad link shows the unfiltered list rather than failing the query's validation. */
+export const guidParam: ListParam<string> = {
+  parse: ([raw]) => (raw === '' || GUID.test(raw) ? raw : undefined),
+  serialize: (value) => [value],
+};
+
 export const ASSET_LIST_PARAMS: ListParams<AssetListValues> = {
   sourceId: textParam,
   status: textListParam,
-  groupId: textParam,
+  groupId: guidParam,
   ownership: choiceParam(['', 'client', 'msp']),
   custody: choiceParam(['', 'yes', 'no']),
   holderKind: textParam as ListParams<AssetListValues>['holderKind'],
@@ -38,7 +46,7 @@ export const ASSET_LIST_PARAMS: ListParams<AssetListValues> = {
   audit: choiceParam(['', 'present', 'missing', 'never', 'stale90']),
   type: textListParam,
   agent: textListParam,
-  clientId: textParam,
+  clientId: guidParam,
 };
 
 export const NO_ASSET_FILTERS: AssetListValues = {
@@ -89,14 +97,14 @@ export function openAssetList(view: ListViewSummary<AssetListViewFilters> | null
 export function assetListQuery({ search, values, sort, page, pageSize }: Omit<ListState<unknown>, 'values'> & { values: Partial<AssetListValues> }): AssetQueryParams {
   const { sourceId, status, type, clientId, agent, groupId, ownership, custody, audit, holderKind, overdue, acceptance } = { ...NO_ASSET_FILTERS, ...values };
   const managed = agent.filter((value) => RMM_MANAGED.includes(value));
-  const agentStatus = agent.find((value) => !RMM_MANAGED.includes(value));
+  const agentStatuses = agent.filter((value) => !RMM_MANAGED.includes(value));
   return {
     search: search.trim() || undefined,
     source_id: sourceId.trim() || undefined,
-    status: status[0],
+    statuses: status.length > 0 ? status : undefined,
     asset_types: type.length > 0 ? type : undefined,
     client_id: clientId || undefined,
-    agent_status: agentStatus as AssetQueryParams['agent_status'],
+    agent_statuses: agentStatuses.length > 0 ? agentStatuses : undefined,
     rmm_managed: managed.length === 1 ? managed[0] === 'managed' : undefined,
     group_id: groupId || undefined,
     ownership: ownership || undefined,

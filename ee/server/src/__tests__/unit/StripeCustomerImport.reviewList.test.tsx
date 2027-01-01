@@ -3,8 +3,9 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StripeCustomerImport from '@ee/components/settings/billing/StripeCustomerImport';
-import type { AlgaState, MatchOutcome, StripeCustomerSnapshot } from '@ee/lib/payments/stripeImportClassifier';
-import { fillFromFile, initialOrder } from '@ee/components/settings/billing/stripeImportReviewModel';
+import type { AlgaState, MatchOutcome, RowPlan, RowTarget, StripeCustomerSnapshot } from '@ee/lib/payments/stripeImportClassifier';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
+import { fillFromFile, importOutcome, indexBillingEmailGaps, initialOrder, missingBillingEmail } from '@ee/components/settings/billing/stripeImportReviewModel';
 
 const mocks = vi.hoisted(() => ({
   getStripeImportReviewAction: vi.fn(),
@@ -13,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@ee/lib/actions/stripe-import-actions', () => mocks);
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
+vi.mock('react-hot-toast', () => ({ default: toast }));
 
 // Radix selects and the searching client picker are stood in for by native selects.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -33,7 +37,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 }));
 
 const ALGA: AlgaState = {
-  tenantId: 'tenant-1', now: new Date('2026-10-20T00:00:00Z'), supportedCurrencies: ['USD'], newClientCurrency: 'usd',
+  tenantId: 'tenant-1', accountId: 'acct_tenant', now: new Date('2026-10-20T00:00:00Z'), supportedCurrencies: ['USD'], newClientCurrency: 'usd',
   clients: [
     { clientId: 'client-acme', clientName: 'Acme', isInactive: false, currency: 'usd' },
     { clientId: 'client-globex', clientName: 'Globex', isInactive: false, currency: 'usd' },
@@ -56,8 +60,12 @@ const acmeCandidates: MatchOutcome = {
   candidates: [{ clientId: 'client-acme', billingProfileId: 'prof-hq' }, { clientId: 'client-acme', billingProfileId: 'prof-east' }],
 };
 
-function serve(customers: StripeCustomerSnapshot[], matches: Record<string, MatchOutcome>) {
-  mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers, matches, truncated: false, alga: ALGA } });
+const NO_GAPS: BillingEmailGaps = { billingProfileIds: [], clientIds: [] };
+const WARNING = 'No billing email found. Payment links will fail until you add one.';
+const warned = (id: string) => status(id)!.includes(WARNING);
+
+function serve(customers: StripeCustomerSnapshot[], matches: Record<string, MatchOutcome>, billingEmailGaps: BillingEmailGaps = NO_GAPS) {
+  mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers, matches, truncated: false, alga: ALGA, billingEmailGaps } });
   mocks.readStripeImportCustomersAction.mockImplementation(async ({ customerIds }: { customerIds: string[] }) => ({
     success: true,
     data: { customers: customerIds.map((id) => ({ customerId: id, snapshot: customers.find((c) => c.id === id) ?? null })) },
@@ -231,7 +239,7 @@ describe('StripeCustomerImport review list', () => {
     serve([withCard, customer('cus_other', 'Nobody')], {
       cus_linked: { kind: 'linked', clientId: 'client-globex', billingProfileId: 'prof-globex' }, cus_other: { kind: 'none' },
     });
-    mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers: [withCard, customer('cus_other', 'Nobody')], truncated: true, alga: state,
+    mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers: [withCard, customer('cus_other', 'Nobody')], truncated: true, alga: state, billingEmailGaps: NO_GAPS,
       matches: { cus_linked: { kind: 'linked', clientId: 'client-globex', billingProfileId: 'prof-globex' }, cus_other: { kind: 'none' } } } });
     mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { alga: state, results: [{
       rowId: 'cus_linked', customerId: 'cus_linked', status: 'unchanged', methodsImported: 0, enrollment: 'failed',
@@ -252,9 +260,194 @@ describe('StripeCustomerImport review list', () => {
     expect(report).toContain('Globex → Globex / Main');
     expect(report).toContain('Consent store offline');
     expect(report).toContain('Nobody: Not imported');
+    // Auto-pay was asked for and failed; the unsent customer is not counted.
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary').textContent).toContain('No customers were imported. Failed: 1.');
     // The list is still there to carry on with.
     await waitFor(() => expect(el('stripe-import-mode-cus_other').disabled).toBe(false));
     set('stripe-import-mode-cus_other', 'link');
+  });
+});
+
+describe('StripeCustomerImport summary after import', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  const result = (id: string, rowStatusValue: ImportRowResult['status'], extra: Partial<ImportRowResult> = {}): ImportRowResult => ({
+    rowId: id, customerId: id, status: rowStatusValue, methodsImported: 0, enrollment: 'not-requested',
+    customerName: null, clientName: null, profileName: null, ...extra,
+  });
+
+  async function importTwo(results: ImportRowResult[]) {
+    serve([customer('cus_a', 'First'), customer('cus_b', 'Second')], {
+      cus_a: { kind: 'match', matchedBy: 'name', clientId: 'client-globex', billingProfileId: 'prof-globex' },
+      cus_b: { kind: 'match', matchedBy: 'name', clientId: 'client-acme', billingProfileId: 'prof-hq' },
+    });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results, alga: ALGA } });
+    await open();
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(el('stripe-import-results')).not.toBeNull());
+    return el('stripe-import-results').closest<HTMLElement>('[role="alert"]')!;
+  }
+
+  it('reports success as before when every customer succeeded', async () => {
+    const alert = await importTwo([result('cus_a', 'imported'), result('cus_b', 'unchanged')]);
+    expect(toast.success).toHaveBeenCalledWith('Import finished');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary')).toBeNull();
+    expect(alert.className).not.toMatch(/border-(warning|destructive)/);
+  });
+
+  it('warns with both counts when some customers failed', async () => {
+    const alert = await importTwo([result('cus_a', 'imported'), result('cus_b', 'failed', { error: 'Card store offline' })]);
+    const message = 'Import finished with failures. Succeeded: 1. Failed: 1.';
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(message, { icon: '⚠️' });
+    expect(el('stripe-import-summary').textContent).toBe(message);
+    expect(alert.className).toContain('border-warning');
+    expect(el('stripe-import-results').textContent).toContain('Card store offline');
+  });
+
+  it('says nothing was imported when every customer failed', async () => {
+    const alert = await importTwo([result('cus_a', 'failed'), result('cus_b', 'changed')]);
+    const message = 'Import failed. No customers were imported. Failed: 2.';
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary').textContent).toBe(message);
+    expect(alert.className).toContain('border-destructive');
+    // Customers are still read again after a failed import.
+    await waitFor(() => expect(mocks.readStripeImportCustomersAction).toHaveBeenCalledTimes(2));
+  });
+
+  it.each<[string, ImportRowResult[], ReturnType<typeof importOutcome>]>([
+    ['nothing sent', [], { kind: 'succeeded', succeeded: 0, failed: 0 }],
+    ['imported', [result('a', 'imported')], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['unchanged', [result('a', 'unchanged')], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['enrolled', [result('a', 'imported', { enrollment: 'enrolled' })], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['already enrolled', [result('a', 'unchanged', { enrollment: 'already-enrolled' })], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['failed', [result('a', 'failed')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['changed', [result('a', 'changed')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['skipped', [result('a', 'skipped')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['imported, enrollment failed', [result('a', 'imported', { enrollment: 'failed' })], { kind: 'partial', succeeded: 0, failed: 1 }],
+    ['imported, not eligible', [result('a', 'imported', { enrollment: 'not-eligible' })], { kind: 'partial', succeeded: 0, failed: 1 }],
+    ['unchanged, enrollment failed', [result('a', 'unchanged', { enrollment: 'failed' })], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['one of each', [result('a', 'unchanged'), result('b', 'failed')], { kind: 'partial', succeeded: 1, failed: 1 }],
+  ])('counts %s', (_name, results, expected) => {
+    expect(importOutcome(results)).toEqual(expected);
+  });
+});
+
+describe('StripeCustomerImport missing billing email warning', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  const onGlobex: MatchOutcome = { kind: 'match', matchedBy: 'name', clientId: 'client-globex', billingProfileId: 'prof-globex' };
+
+  it('warns while Stripe is still being read', async () => {
+    serve([customer('cus_one', 'Globex')], { cus_one: onGlobex }, { billingProfileIds: ['prof-globex'], clientIds: ['client-globex'] });
+    mocks.readStripeImportCustomersAction.mockImplementation(() => new Promise(() => {}));
+    ({ container } = render(<StripeCustomerImport />));
+    fireEvent.click(button('stripe-import-open'));
+    await waitFor(() => expect(el('stripe-import-table')).not.toBeNull());
+    expect(status('cus_one')).toContain('Reading from Stripe');
+    expect(warned('cus_one')).toBe(true);
+  });
+
+  it('follows the choice without calling the server, and leaves the row importable', async () => {
+    serve([customer('cus_one', 'Solo')], { cus_one: onGlobex }, { billingProfileIds: ['prof-globex', 'prof-east'], clientIds: ['client-globex'] });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results: [], alga: ALGA } });
+    await open();
+    expect(warned('cus_one')).toBe(true);
+    expect(status('cus_one')).toContain('Ready');
+    const calls = serverCalls();
+
+    set('stripe-import-mode-cus_one', 'skip');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-mode-cus_one', 'link');
+    set('stripe-import-client-cus_one', 'client-acme');
+    // Headquarters has an email, so it depends on which profile is picked.
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-profile-cus_one', 'prof-east');
+    expect(warned('cus_one')).toBe(true);
+    set('stripe-import-profile-cus_one', 'prof-hq');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-mode-cus_one', 'create');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-client-email-cus_one', '  ');
+    expect(warned('cus_one')).toBe(true);
+    expect(serverCalls()).toEqual(calls);
+
+    expect(status('cus_one')).toContain('Ready');
+    expect(button('stripe-import-execute').disabled).toBe(false);
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(mocks.executeStripeImportAction).toHaveBeenCalledTimes(1));
+    expect(mocks.executeStripeImportAction.mock.calls[0][0].rows).toMatchObject([{ customerId: 'cus_one' }]);
+  });
+
+  it.each([
+    ['applies the gaps returned by the import', { billingEmailGaps: NO_GAPS }, false],
+    ['keeps the previous gaps when the import returns none', {}, true],
+  ])('%s', async (_name, returned, stillWarned) => {
+    serve([customer('cus_one', 'Globex'), customer('cus_two', 'Other')], { cus_one: onGlobex, cus_two: { kind: 'none' } },
+      { billingProfileIds: ['prof-globex'], clientIds: ['client-globex'] });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results: [], alga: ALGA, ...returned } });
+    await open();
+    set('stripe-import-mode-cus_two', 'link');
+    set('stripe-import-client-cus_two', 'client-globex');
+    expect(warned('cus_two')).toBe(true);
+
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(el('stripe-import-results')).not.toBeNull());
+    expect(warned('cus_two')).toBe(stillWarned);
+  });
+});
+
+describe('missingBillingEmail', () => {
+  const index = (gaps: Partial<BillingEmailGaps>) => indexBillingEmailGaps({ ...NO_GAPS, ...gaps }, [
+    ...ALGA.profiles,
+    { clientId: 'client-retired', billingProfileId: 'prof-retired', clientName: 'Retired', profileName: 'Old', isActive: false, currency: 'usd' },
+  ]);
+  const plan = (target: RowTarget, extra: Partial<RowPlan> = {}) => ({ target, ...extra }) as RowPlan;
+  const profile = (billingProfileId: string, clientId = 'client-acme') => plan({ kind: 'profile', clientId, billingProfileId });
+  const chosen = (clientId?: string) => plan({ kind: 'unset', clientId });
+  const newClient = (billingEmail: string, existingClientId?: string) => plan(
+    // The row's own field is not what is used: rows sharing a new client take the first row's email.
+    { kind: 'new-client', name: 'New', billingEmail: 'typed@on.row', profileName: '' },
+    { newClient: { name: 'New', billingEmail, primary: false }, existingClientId },
+  );
+
+  it('judges an existing profile by the profile, and a client without one by the client', () => {
+    expect(missingBillingEmail(profile('prof-east'), index({ billingProfileIds: ['prof-east'] }))).toBe(true);
+    expect(missingBillingEmail(profile('prof-hq'), index({ billingProfileIds: ['prof-east'], clientIds: ['client-acme'] }))).toBe(false);
+    expect(missingBillingEmail(profile(''), index({ clientIds: ['client-acme'] }))).toBe(true);
+    expect(missingBillingEmail(profile(''), index({}))).toBe(false);
+  });
+
+  it('judges a new profile by the client', () => {
+    const target = plan({ kind: 'new-profile', clientId: 'client-acme', profileName: 'West' });
+    expect(missingBillingEmail(target, index({ clientIds: ['client-acme'] }))).toBe(true);
+    expect(missingBillingEmail(target, index({ billingProfileIds: ['prof-hq', 'prof-east'] }))).toBe(false);
+  });
+
+  it('warns for a client with no profile picked only when every active profile is a gap', () => {
+    expect(missingBillingEmail(chosen('client-acme'), index({ billingProfileIds: ['prof-east'], clientIds: ['client-acme'] }))).toBe(false);
+    expect(missingBillingEmail(chosen('client-acme'), index({ billingProfileIds: ['prof-hq', 'prof-east'] }))).toBe(true);
+    expect(missingBillingEmail(chosen('client-retired'), index({ clientIds: ['client-retired'] }))).toBe(true);
+    expect(missingBillingEmail(chosen('client-retired'), index({}))).toBe(false);
+  });
+
+  it('warns for a new client only when its email is blank and the name is free', () => {
+    expect(missingBillingEmail(newClient(''), index({}))).toBe(true);
+    expect(missingBillingEmail(newClient('ap@new.test'), index({}))).toBe(false);
+    expect(missingBillingEmail(newClient('', 'client-acme'), index({}))).toBe(false);
+  });
+
+  it('never warns for a skipped row or before a client is chosen', () => {
+    const all = index({ billingProfileIds: ['prof-hq', 'prof-east'], clientIds: ['client-acme'] });
+    expect(missingBillingEmail(plan({ kind: 'skip' }), all)).toBe(false);
+    expect(missingBillingEmail(chosen(), all)).toBe(false);
+    expect(missingBillingEmail(chosen(''), all)).toBe(false);
   });
 });
 

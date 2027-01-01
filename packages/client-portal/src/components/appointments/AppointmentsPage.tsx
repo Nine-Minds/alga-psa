@@ -138,7 +138,7 @@ export default function AppointmentsPage() {
     }
 
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-block flex flex-wrap gap-toolbar">
         {artifacts.map((artifact) => {
           if (artifact.artifact_type === 'transcript' && !artifact.document_id) {
             return null;
@@ -161,9 +161,9 @@ export default function AppointmentsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                 )}
                 {label}
               </a>
@@ -178,7 +178,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.service'),
       dataIndex: 'service_name',
-      width: '25%',
+      kind: 'name',
       render: (value: string, record: AppointmentRequest) => (
         <div
           className="font-medium cursor-pointer hover:text-[rgb(var(--color-primary-600))]"
@@ -191,8 +191,8 @@ export default function AppointmentsPage() {
     {
       title: t('table.dateTime'),
       dataIndex: 'requested_date',
+      kind: 'date',
       keep: 1,
-      width: '20%',
       render: (value: unknown, record: AppointmentRequest) => {
         const dt = toBrowserDate(value, record.requested_time, record.requester_timezone);
         const display = dt
@@ -208,7 +208,7 @@ export default function AppointmentsPage() {
               <Calendar className="h-3 w-3" />
               {display}
             </div>
-            <div className="flex items-center gap-1 text-gray-600 mt-1">
+            <div className="flex items-center gap-1 text-gray-600 mt-fact">
               <Clock className="h-3 w-3" />
               {record.requested_duration} {t('table.minutes')}
             </div>
@@ -219,15 +219,15 @@ export default function AppointmentsPage() {
     {
       title: t('table.status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
-      width: '15%',
       render: (value: AppointmentRequest['status']) => getStatusBadge(value)
     },
     {
       title: t('table.technician'),
       dataIndex: 'preferred_assigned_user_name',
+      kind: 'person',
       keep: 3,
-      width: '20%',
       render: (value: string) => (
         <div className="text-sm">
           {value || <span className="text-gray-400">{t('table.notAssigned')}</span>}
@@ -237,8 +237,8 @@ export default function AppointmentsPage() {
     {
       title: t('table.actions'),
       dataIndex: 'appointment_request_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
       render: (value: string, record: AppointmentRequest) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -246,7 +246,7 @@ export default function AppointmentsPage() {
               id={`appointment-row-actions-${value}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('table.rowActionsLabel', 'Row actions')}
             >
@@ -258,7 +258,7 @@ export default function AppointmentsPage() {
               id={`view-appointment-${value}`}
               onSelect={() => setSelectedAppointment(record)}
             >
-              <Eye className="mr-2 h-4 w-4" />
+              <Eye className="mr-toolbar h-4 w-4" />
               {t('table.viewDetails')}
             </DropdownMenuItem>
             {record.status === 'pending' && (
@@ -270,7 +270,7 @@ export default function AppointmentsPage() {
                     setIsRequestModalOpen(true);
                   }}
                 >
-                  <Pencil className="mr-2 h-4 w-4" />
+                  <Pencil className="mr-toolbar h-4 w-4" />
                   {t('table.edit')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -278,7 +278,7 @@ export default function AppointmentsPage() {
                   onSelect={() => setAppointmentToCancel(value)}
                   className="text-[rgb(var(--color-text-700))]"
                 >
-                  <Trash2 className="mr-2 h-4 w-4" />
+                  <Trash2 className="mr-toolbar h-4 w-4" />
                   {t('table.cancel')}
                 </DropdownMenuItem>
               </>
@@ -293,7 +293,7 @@ export default function AppointmentsPage() {
     return (
       <div className="flex justify-center items-center min-h-[400px]">
         <Spinner size="sm" />
-        <span className="ml-3 text-gray-600">{tCommon('common.loading')}</span>
+        <span className="ml-block text-gray-600">{tCommon('common.loading')}</span>
       </div>
     );
   }
@@ -434,16 +434,16 @@ export default function AppointmentsPage() {
           className="max-w-2xl"
         >
           <DialogContent>
-            <div className="space-y-6">
+            <div className="space-y-block">
               {/* Status Banner */}
-              <div className={`p-4 rounded-lg ${
+              <div className={`p-tile rounded-lg ${
                 selectedAppointment.status === 'approved' ? 'bg-success/10 border border-success/30' :
                 selectedAppointment.status === 'declined' ? 'bg-destructive/10 border border-destructive/30' :
                 selectedAppointment.status === 'cancelled' ? 'bg-gray-50 border border-gray-200' :
                 'bg-warning/10 border border-warning/30'
               }`}>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {getStatusBadge(selectedAppointment.status)}
                     <span className="text-sm font-medium">
                       {selectedAppointment.status === 'approved' && t('details.statusApproved')}
@@ -454,25 +454,25 @@ export default function AppointmentsPage() {
                   </div>
                 </div>
                 {selectedAppointment.status === 'declined' && selectedAppointment.declined_reason && (
-                  <div className="mt-2 text-sm text-red-800">
+                  <div className="mt-fact text-sm text-red-800">
                     <strong>{t('details.reason')}:</strong> {selectedAppointment.declined_reason}
                   </div>
                 )}
               </div>
 
               {/* Appointment Details */}
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
+              <div className="space-y-block">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.reference')}
                     </div>
-                    <div className="text-sm font-mono text-gray-900">{selectedAppointment.appointment_request_id.slice(0, 8).toUpperCase()}</div>
+                    <div className="text-sm font-identifier text-gray-900">{selectedAppointment.appointment_request_id.slice(0, 8).toUpperCase()}</div>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -482,7 +482,7 @@ export default function AppointmentsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -503,14 +503,14 @@ export default function AppointmentsPage() {
                           : t('notAvailable', { defaultValue: 'N/A' });
                       })()}
                     </div>
-                    <div className="text-sm text-gray-600 mt-1">
+                    <div className="text-sm text-gray-600 mt-fact">
                       {selectedAppointment.requested_duration} {t('table.minutes')}
                     </div>
                   </div>
                 </div>
 
                 {selectedAppointment.online_meeting_url && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -520,9 +520,9 @@ export default function AppointmentsPage() {
                         id="join-teams-meeting-client-portal-list"
                         type="button"
                         onClick={() => window.open(selectedAppointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
-                        className="mt-2"
+                        className="mt-head"
                       >
-                        <ExternalLink className="h-4 w-4 mr-2" />
+                        <ExternalLink className="h-4 w-4 mr-toolbar" />
                         {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(
@@ -534,7 +534,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.preferred_assigned_user_name && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <User className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -548,7 +548,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.ticket_number && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -560,7 +560,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.description && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -573,7 +573,7 @@ export default function AppointmentsPage() {
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-gray-200">
+                <div className="pt-field border-t border-gray-200">
                   {selectedAppointment.created_at && (() => {
                     try {
                       const date = new Date(selectedAppointment.created_at);
@@ -604,7 +604,7 @@ export default function AppointmentsPage() {
               </div>
             </div>
 
-            <DialogFooter className="mt-6">
+            <DialogFooter>
               {(selectedAppointment.status === 'pending' || selectedAppointment.status === 'approved') && (
                 <Button
                   id="cancel-appointment-details-button"

@@ -117,7 +117,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
         mappingAtStamp.push(!!(await trx('client_payment_customers').where({ tenant, client_id: clientId }).first()));
         return original(...args);
       };
-      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, gateway);
+      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, gateway, 'acct_test');
 
       const input = [{ customerId: 'cus_import1', target: to(clientId, profileId) }];
       const { plan, submit } = await reviewed(svc, input);
@@ -135,6 +135,10 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
 
       const mapping = await trx('client_payment_customers').where({ tenant, client_id: clientId, billing_profile_id: profileId }).first();
       expect(mapping.external_customer_id).toBe('cus_import1');
+      expect(mapping.metadata).toMatchObject({ stripe_account_id: 'acct_test' });
+      expect(customers.cus_import1.metadata).toMatchObject({ stripe_account_id: 'acct_test' });
+      expect(customers.cus_import1.paymentMethods.filter((m) => m.id !== 'pm_bank').every((m) => m.metadata.stripe_account_id === 'acct_test')).toBe(true);
+      expect(customers.cus_import1.paymentMethods.find((m) => m.id === 'pm_bank')?.metadata).toEqual({});
       const methods = await trx('payment_methods').where({ tenant }).orderBy('external_payment_method_id');
       expect(methods).toHaveLength(2);
       expect(methods[0]).toMatchObject({
@@ -163,7 +167,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       const customers: Record<string, StripeCustomerSnapshot> = {
         cus_import2: { id: 'cus_import2', email: null, name: null, currency: 'eur', defaultPaymentMethodId: null, metadata: {}, paymentMethods: [card('pm_cccc3333', 100)] },
       };
-      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, fakeStripe(customers, []));
+      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, fakeStripe(customers, []), 'acct_test');
       const input = [{ customerId: 'cus_import2', target: to(clientId, profileId) }];
       const enroll = vi.fn().mockResolvedValue(undefined);
 
@@ -181,16 +185,59 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
     } finally { await trx.rollback(); }
   });
 
+  it('leaves conflicting cards and banks untouched even when an active local default already exists', async () => {
+    const trx = await db.transaction();
+    try {
+      const { tenant, clientId, profileId } = await seed(trx);
+      const existing = card('pm_existing', 200);
+      const customer: StripeCustomerSnapshot = {
+        id: 'cus_conflictCards', email: null, name: null, currency: null, defaultPaymentMethodId: existing.id,
+        metadata: {}, paymentMethods: [existing],
+      };
+      const writes: string[] = [];
+      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe({ [customer.id]: customer }, writes), 'acct_test');
+      const input = [{ customerId: customer.id, target: to(clientId, profileId), attested: true }];
+      expect((await run(svc, (await reviewed(svc, input)).submit))[0].methodsImported).toBe(1);
+      const defaultRow = await trx('payment_methods').where({ tenant, is_default: true }).first();
+
+      existing.metadata = { tenant_id: 'other' };
+      for (const field of ['client_id', 'billing_profile_id', 'stripe_account_id']) {
+        const conflicting = card(`pm_${field}`, 100);
+        conflicting.metadata[field] = 'other';
+        customer.paymentMethods.push(conflicting);
+      }
+      const foreignBank = bank(customer.id);
+      foreignBank.metadata = { tenant_id: tenant, stripe_account_id: 'acct_other' };
+      customer.paymentMethods.push(foreignBank, card('pm_unclaimed', 99));
+
+      writes.length = 0;
+      const again = await reviewed(svc, input);
+      expect(again.plan[0].methods.filter((method) => method.action === 'conflict')).toHaveLength(5);
+      expect(again.plan[0].enrollable).toBe(false);
+      const enroll = vi.fn();
+      const [result] = await run(svc, again.submit, { enroll });
+      expect(result).toMatchObject({ status: 'imported', methodsImported: 1, enrollment: 'not-eligible' });
+      expect(writes).toEqual(['pm:pm_unclaimed']);
+      expect(enroll).not.toHaveBeenCalled();
+      const methods = await trx('payment_methods').where({ tenant }).orderBy('external_payment_method_id');
+      expect(methods).toEqual([defaultRow, expect.objectContaining({ external_payment_method_id: 'pm_unclaimed', is_default: false })]);
+    } finally { await trx.rollback(); }
+  });
+
   it('getOrCreateCustomer reuses an imported cus_ instead of creating or listing customers', async () => {
     const trx = await db.transaction();
     try {
       const { tenant, clientId, profileId } = await seed(trx);
       connection.current = trx;
       const customers: Record<string, StripeCustomerSnapshot> = {
-        cus_import3: { id: 'cus_import3', email: 'a@x.test', name: 'A', currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [card('pm_dddd4444', 1)] },
+        cus_import3: { id: 'cus_import3', email: 'a@x.test', name: 'A', currency: null, defaultPaymentMethodId: null,
+          metadata: { tenant_id: tenant, stripe_account_id: 'acct_test' }, paymentMethods: [card('pm_dddd4444', 1)] },
       };
-      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, fakeStripe(customers, []));
-      await run(svc, (await reviewed(svc, [{ customerId: 'cus_import3', target: to(clientId, profileId) }])).submit);
+      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, fakeStripe(customers, []), 'acct_test');
+      const partial = await reviewed(svc, [{ customerId: 'cus_import3', target: to(clientId, profileId) }]);
+      expect(partial.plan[0].needsCustomerStamp).toBe(true);
+      await run(svc, partial.submit);
+      expect(customers.cus_import3.metadata).toMatchObject({ tenant_id: tenant, client_id: clientId, billing_profile_id: profileId, stripe_account_id: 'acct_test' });
 
       const stripe = {
         customers: {
@@ -200,6 +247,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       };
       const provider = new StripePaymentProvider(tenant);
       (provider as any).stripe = stripe;
+      (provider as any).config = { secretKey: 'sk_test_tenant', webhookSecret: '', publishableKey: 'pk_test', accountId: 'acct_test' };
       await expect(provider.getOrCreateCustomer(clientId, 'a@x.test', 'A', profileId)).resolves.toBe('cus_import3');
       expect(stripe.customers.create).not.toHaveBeenCalled();
       expect(stripe.customers.list).not.toHaveBeenCalled();
@@ -230,7 +278,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
           return out;
         },
       };
-      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, gateway);
+      const svc = new StripeCustomerImportService(tenant, trx as unknown as Knex, gateway, 'acct_test');
       const input = [{ customerId: 'cus_drift1', target: to(clientId, profileId) }];
 
       expect((await run(svc, (await reviewed(svc, input)).submit))[0].status).toBe('imported');
@@ -248,7 +296,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       const other = await seed(trx);
       customers.cus_drift2 = { id: 'cus_drift2', email: null, name: null, currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [] };
       landStamp = false;
-      const svc2 = new StripeCustomerImportService(other.tenant, trx as unknown as Knex, gateway);
+      const svc2 = new StripeCustomerImportService(other.tenant, trx as unknown as Knex, gateway, 'acct_test');
       const res = await run(svc2, (await reviewed(svc2, [{ customerId: 'cus_drift2', target: to(other.clientId, other.profileId) }])).submit);
       expect(res[0].status).toBe('failed');
       expect(res[0].error).toMatch(/did not persist/);
@@ -264,7 +312,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
         [id]: { id, email: null, name: null, currency: null, defaultPaymentMethodId: 'pm_achimport', metadata: {}, paymentMethods: [bank(id)] },
       };
       const events: string[] = [];
-      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe(customers, events));
+      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe(customers, events), 'acct_test');
       const rows = [{ customerId: id, target: to(clientId, profileId), attested: true }];
       const enroll = vi.fn(async () => undefined);
       const first = await reviewed(svc, rows);
@@ -297,7 +345,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       };
       const events: string[] = [];
       const gateway = fakeStripe(customers, events);
-      const svc = new StripeCustomerImportService(tenant, trx, gateway);
+      const svc = new StripeCustomerImportService(tenant, trx, gateway, 'acct_test');
       const { submit } = await reviewed(svc, [{ customerId: id, target: to(clientId, profileId), attested: true }]);
       const revoke = () => {
         method.bank!.evidence.authorization = null;
@@ -340,7 +388,7 @@ describe('Stripe import review list (server actions, DB integration)', () => {
     session.denied.clear();
     published.events.length = 0;
     const create = vi.spyOn(StripeCustomerImportService, 'create')
-      .mockImplementation(async (id) => new StripeCustomerImportService(id, trx as unknown as Knex, gateway));
+      .mockImplementation(async (id) => new StripeCustomerImportService(id, trx as unknown as Knex, gateway, 'acct_test'));
     try {
       await body({ trx, tenant, clientId, profileId, events, account, gateway });
     } finally {
@@ -393,6 +441,7 @@ describe('Stripe import review list (server actions, DB integration)', () => {
       const stripe = { customers: { retrieve: vi.fn(async () => ({ id: 'cus_new', metadata: account.cus_new.metadata })), update: vi.fn(), list: vi.fn(), create: vi.fn() } };
       const provider = new StripePaymentProvider(tenant);
       (provider as any).stripe = stripe;
+      (provider as any).config = { secretKey: 'sk_test_tenant', webhookSecret: '', publishableKey: 'pk_test', accountId: 'acct_test' };
       await expect(provider.getOrCreateCustomer(client.client_id, 'billing@initech.test', 'Initech')).resolves.toBe('cus_new');
       expect(stripe.customers.create).not.toHaveBeenCalled();
     });
@@ -599,6 +648,62 @@ describe('Stripe import review list (server actions, DB integration)', () => {
       expect(await executeStripeImportAction({ rows: submit })).toMatchObject({ success: false, error: expect.stringMatching(/Permission denied/) });
       expect(await getStripeImportReviewAction()).toMatchObject({ success: false });
       expect(await readStripeImportCustomersAction({ customerIds: ['cus_c'] })).toMatchObject({ success: false });
+    });
+  });
+
+  it('reports where there is no billing email, by id only', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ trx, tenant, clientId, profileId }) => {
+      const withEmail = randomUUID(); const bare = randomUUID(); const retired = randomUUID();
+      await trx('clients').insert([
+        { tenant, client_id: withEmail, client_name: 'Has Email', billing_email: 'ap@has.test' },
+        // No profiles at all.
+        { tenant, client_id: bare, client_name: 'Bare' },
+        { tenant, client_id: retired, client_name: 'Retired', billing_email: 'ap@retired.test' },
+      ]);
+      const [inherits, ownOnBare, ownOnEmail, inactive] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await trx('client_billing_profiles').insert([
+        { tenant, billing_profile_id: inherits, client_id: withEmail, name: 'Inherits', is_default: true },
+        { tenant, billing_profile_id: ownOnEmail, client_id: withEmail, name: 'Own', is_default: false, billing_email: 'own@has.test' },
+        { tenant, billing_profile_id: ownOnBare, client_id: clientId, name: 'Own', is_default: false, billing_email: 'own@acme.test' },
+        { tenant, billing_profile_id: inactive, client_id: retired, name: 'Old', is_default: true, is_active: false },
+      ]);
+
+      // Acme has no email of its own: its default profile is a gap, the profile with an email is not.
+      const gaps = (await getStripeImportReviewAction()).data!.billingEmailGaps;
+      expect(gaps.billingProfileIds).toEqual([profileId]);
+      expect([...gaps.clientIds].sort()).toEqual([clientId, bare].sort());
+      expect(JSON.stringify(gaps)).not.toContain('@');
+
+      // Every active profile has its own email, so the client itself still has to be looked at.
+      await trx('client_billing_profiles').where({ tenant, billing_profile_id: profileId }).update({ billing_email: 'default@acme.test' });
+      const after = (await getStripeImportReviewAction()).data!.billingEmailGaps;
+      expect(after.billingProfileIds).toEqual([]);
+      expect([...after.clientIds].sort()).toEqual([clientId, bare].sort());
+    });
+  });
+
+  it('does not treat a billing email edited after the review as a change, and returns fresh gaps', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ trx, tenant, clientId, profileId }) => {
+      const { review, submit } = await screen({ cus_a: to(clientId, profileId) });
+      expect(review.billingEmailGaps).toEqual({ billingProfileIds: [profileId], clientIds: [clientId] });
+      await trx('clients').where({ tenant, client_id: clientId }).update({ billing_email: 'ap@acme.test' });
+
+      const { data } = await executeStripeImportAction({ rows: submit });
+      expect(data!.results).toMatchObject([{ status: 'imported' }]);
+      expect(data!.billingEmailGaps).toEqual({ billingProfileIds: [], clientIds: [] });
+    });
+  });
+
+  it('still returns the import results when the billing email check fails afterwards', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ clientId, profileId }) => {
+      const { submit } = await screen({ cus_a: to(clientId, profileId) });
+      const check = vi.spyOn(StripeCustomerImportService.prototype, 'billingEmailGaps').mockRejectedValue(new Error('lookup failed'));
+      try {
+        const response = await executeStripeImportAction({ rows: submit });
+        expect(check).toHaveBeenCalled();
+        expect(response).toMatchObject({ success: true, data: { results: [{ status: 'imported' }] } });
+        expect(response.data!.billingEmailGaps).toBeUndefined();
+      } finally { check.mockRestore(); }
     });
   });
 

@@ -263,7 +263,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
     return (
       <div
         id="client-stock-pools-error"
-        className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 flex items-center justify-between gap-3"
+        className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile flex items-center justify-between gap-toolbar"
       >
         <p className="text-sm text-[rgb(var(--color-text-700))]">{loadError}</p>
         <Button id="client-stock-pools-retry" variant="outline" size="sm" onClick={() => void loadPools()}>
@@ -288,6 +288,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.product', 'Product'),
         dataIndex: 'service_name',
+        kind: 'name',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="min-w-0">
             <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -314,6 +315,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.location', 'Location'),
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 2,
         render: (value: string) => (
           <span className="text-sm text-[rgb(var(--color-text-700))]">{value}</span>
@@ -322,6 +324,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.onHand', 'On hand'),
         dataIndex: 'quantity_on_hand',
+        kind: 'number',
         keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -341,6 +344,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.checkedOut', 'Checked out'),
         dataIndex: 'checked_out',
+        kind: 'number',
         keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -357,6 +361,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       cols.push({
         title: t('common.actions', 'Actions'),
         dataIndex: 'service_id',
+        kind: 'actions',
         keep: 'always',
         headerClassName: 'text-right',
         render: (_: unknown, rec: ClientStockPoolItem) => (
@@ -383,12 +388,12 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       id="client-stock-pools-section"
       className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none"
     >
-      <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[rgb(var(--color-border-200))]">
+      <div className="flex items-center justify-between gap-toolbar px-tile-x py-list-row border-b border-[rgb(var(--color-border-200))]">
         <div>
           <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
             {t('stockPools.title', 'Spare-stock pools')}
           </h2>
-          <p className="text-xs text-[rgb(var(--color-text-500))] mt-0.5">
+          <p className="text-xs text-[rgb(var(--color-text-500))] mt-title">
             {t(
               'stockPools.subtitle',
               'Accessories, consumables, and components held at this client’s stock locations.',
@@ -398,7 +403,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       </div>
 
       {visibleRoles.length === 0 ? (
-        <div className="p-6">
+        <div className="p-card">
           <EmptyState
             title={t('stockPools.emptyTitle', 'No spare stock yet')}
             description={t(
@@ -413,7 +418,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             const rows = groupedItems[role];
             return (
               <div key={role} id={`client-stock-pool-group-${role}`}>
-                <div className="flex items-center gap-2 px-6 py-3 bg-[rgb(var(--color-background))]">
+                <div className="flex items-center gap-toolbar px-tile-x py-tile-y bg-[rgb(var(--color-background))]">
                   <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                     {roleGroupHeading(role)}
                   </h3>
@@ -438,7 +443,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           id="client-stock-pool-pending-requests"
           className="border-t border-[rgb(var(--color-border-200))]"
         >
-          <div className="px-6 py-3 bg-[rgb(var(--color-background))]">
+          <div className="px-tile-x py-tile-y bg-[rgb(var(--color-background))]">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('stockPools.pending.title', 'Pending requests')}
             </h3>
@@ -453,7 +458,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
                 <li
                   key={request.checkout_id}
                   id={`client-stock-pool-request-${request.checkout_id}`}
-                  className="flex items-center justify-between gap-3 px-6 py-3"
+                  className="flex items-center justify-between gap-toolbar px-card-x py-list-row"
                 >
                   <div className="min-w-0 text-sm">
                     <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -472,7 +477,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
                     </div>
                   </div>
                   {data.canManageStock ? (
-                    <div className="flex gap-2">
+                    <div className="flex gap-toolbar">
                       <Button
                         id={`client-stock-pool-approve-${request.checkout_id}`}
                         size="sm"
@@ -527,7 +532,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             },
           )}
           extraFields={
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <NumericInput
                 id="client-stock-pool-quantity"
                 label={t('common.quantity', 'Quantity')}

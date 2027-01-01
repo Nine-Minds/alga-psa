@@ -42,6 +42,8 @@ test('finds every form of switching a page-chrome rule off', () => {
     '// eslint-disable-next-line custom-rules/ui-list-filter',
     '/* eslint custom-rules/ui-raw-button: "off" */',
     '// eslint-disable-next-line custom-rules/ui-raw-number-field',
+    '{/* eslint-disable-next-line custom-rules/ui-error-text */}',
+    '// eslint-disable-next-line custom-rules/ui-table-column-kind',
     'const accept = "image/*"; // eslint-disable-line custom-rules/ui-raw-button',
   ]) {
     assert.equal(disablingComments(source).length, 1, source);
@@ -64,6 +66,11 @@ test('lowers counts and drops clean files without being asked', () => {
   const next = nextBaseline(current, { 'A.tsx': { 'ui-raw-button': 2 } });
   assert.equal(next.blocked, false);
   assert.deepEqual(next.baseline, { 'A.tsx': { 'ui-raw-button': 2 } });
+});
+
+test('counts the table column rule beside the page-chrome rules', () => {
+  const counts = { 'A.tsx': { 'ui-raw-button': 1, 'ui-table-column-fixed-width': 2 } };
+  assert.deepEqual(nextBaseline({}, counts, { allowRaise: true }).baseline, counts);
 });
 
 test('a rule without a ceiling never gets an entry', () => {

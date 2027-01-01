@@ -5,7 +5,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getConversationKind, type ConversationActor } from '@alga-psa/conversations/server';
+import { getConversationKind, missingInboundFileNames, type ConversationActor } from '@alga-psa/conversations/server';
 import { conversationFileUploadLimit } from '@alga-psa/conversations';
 import { aggregateReactions, type IAggregatedReaction } from '@alga-psa/types';
 import type { TicketConversationDetail, TicketConversationMessage } from './ticketConversations';
@@ -14,6 +14,8 @@ export interface TicketConversationFile {
   fileId: string;
   fileName: string;
   size: number;
+  /** A ticket document, served by the documents route. Absent for a protected conversation file. */
+  source?: 'document';
 }
 
 export interface TicketConversationViewMessage extends TicketConversationMessage {
@@ -21,6 +23,8 @@ export interface TicketConversationViewMessage extends TicketConversationMessage
   /** The viewer wrote it, which is what offers edit and delete. */
   isOwn?: boolean;
   files?: TicketConversationFile[];
+  /** Names of files that arrived with the message and could not be saved. */
+  missingFiles?: string[];
   reactions?: IAggregatedReaction[];
 }
 
@@ -118,6 +122,9 @@ export async function viewTicketConversation(
   const kind = conversation.kindRegistered ? getConversationKind(conversation.kind) : undefined;
   const files = await messageFiles(db, conversation.tenant,
     commentIds.map((commentId) => ({ commentId, conversationId: conversation.conversationId })));
+  const metadataRows: Array<{ comment_id: string; metadata: unknown }> = commentIds.length
+    ? await scoped.table('comments').whereIn('comment_id', commentIds).select('comment_id', 'metadata') : [];
+  const missing = new Map(metadataRows.map((row) => [row.comment_id, missingInboundFileNames(row.metadata)]));
   return {
     conversation,
     composer: kind?.composer ?? null,
@@ -129,6 +136,7 @@ export async function viewTicketConversation(
       authorName: message.user_id ? userNames[message.user_id] ?? null : null,
       isOwn: message.user_id === actor.userId,
       files: files.get(message.comment_id) ?? [],
+      missingFiles: missing.get(message.comment_id) ?? [],
       reactions: reactions[message.comment_id] ?? [],
     })),
   };

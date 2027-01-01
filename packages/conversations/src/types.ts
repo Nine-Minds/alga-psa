@@ -118,6 +118,8 @@ export interface ConversationDraftPayload {
 }
 
 export interface ConversationDraft {
+  /** Set on request for an untouched prepared plain-text revision. */
+  contentFormat?: 'plain-text';
   /** Zero means no row. The first save or discard creates revision one. */
   revision: number;
   /** Null after discard or publish, or before the first save. */

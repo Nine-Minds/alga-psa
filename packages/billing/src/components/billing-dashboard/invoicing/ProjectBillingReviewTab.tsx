@@ -336,6 +336,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.project', { defaultValue: 'Project' }),
       dataIndex: 'project_name',
+      kind: 'name',
       keep: 'always',
       render: (_, record) => (
         <Link
@@ -353,6 +354,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 2,
       // Explicit render (same value DataTable would derive): the ee/server
       // typecheck runs with strictNullChecks off, where the render-less
@@ -362,24 +364,28 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.description', { defaultValue: 'Description' }),
       dataIndex: ['entry', 'description'],
+      kind: 'longText',
       keep: 3,
       render: (_, record) => record.entry.description,
     },
     {
       title: t('projectBilling.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: ['entry', 'computed_amount'],
+      kind: 'number',
       keep: 1,
       render: (_, record) => money(record.entry.computed_amount, record.currency ?? undefined),
     },
     {
       title: t('projectBilling.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: ['entry', 'trigger_type'],
+      kind: 'text',
       keep: 5,
       render: (_, record) => triggerLabel(record),
     },
     {
       title: t('projectBilling.columns.daysWaiting', { defaultValue: 'Days waiting' }),
       dataIndex: 'days_waiting',
+      kind: 'number',
       keep: 4,
       render: (_, record) => record.days_waiting,
     },
@@ -387,9 +393,9 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
       title: t('projectBilling.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: ['entry', 'schedule_entry_id'],
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -397,7 +403,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               <Button
                 id={`project-billing-row-actions-${record.entry.schedule_entry_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 disabled={isBusy}
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
@@ -409,7 +415,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
                 <DropdownMenuItem
                   id={`project-billing-approve-${record.entry.schedule_entry_id}`}
                   onClick={() => handleApprove(record.entry.schedule_entry_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                 >
                   <CheckCircle className="h-4 w-4" />
                   {t('projectBilling.actions.approve', { defaultValue: 'Approve' })}
@@ -419,7 +425,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
                 <DropdownMenuItem
                   id={`project-billing-approve-invoice-${record.entry.schedule_entry_id}`}
                   onClick={() => handleApproveInvoiceNow(record.entry.schedule_entry_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                 >
                   <Receipt className="h-4 w-4" />
                   {t('projectBilling.actions.approveInvoiceNow', { defaultValue: 'Approve & invoice now' })}
@@ -428,7 +434,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               <DropdownMenuItem
                 id={`project-billing-hold-${record.entry.schedule_entry_id}`}
                 onClick={() => openHoldDialog([record.entry.schedule_entry_id])}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <PauseCircle className="h-4 w-4" />
                 {t('projectBilling.actions.hold', { defaultValue: 'Hold' })}
@@ -436,7 +442,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               <DropdownMenuItem
                 id={`project-billing-cancel-${record.entry.schedule_entry_id}`}
                 onClick={() => setCancelEntryId(record.entry.schedule_entry_id)}
-                className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
               >
                 <XCircle className="h-4 w-4" />
                 {t('projectBilling.actions.cancel', { defaultValue: 'Cancel' })}
@@ -449,7 +455,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
   ], [isBusy, money, rangeSelect, rows.length, selected.size, t, triggerLabel]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <div className="flex justify-between items-center">
         <p className="text-sm text-muted-foreground">
           {t('projectBilling.subtitle', {
@@ -488,14 +494,14 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('projectBilling.loading', { defaultValue: 'Loading project billing queue...' })}
               spinnerProps={{ size: 'md' }}
@@ -506,7 +512,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
         </Card>
       ) : rows.length === 0 ? (
         <Card>
-          <div className="p-8 text-center text-sm text-muted-foreground">
+          <div className="p-empty text-center text-sm text-muted-foreground">
             {t('projectBilling.empty', {
               defaultValue: 'Nothing is waiting for review. Ready milestones and deposits will appear here.',
             })}
@@ -556,7 +562,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('projectBilling.holdDialog.description', {
                 defaultValue: 'Holding returns the entry to pending until it is made ready again. A reason is required.',

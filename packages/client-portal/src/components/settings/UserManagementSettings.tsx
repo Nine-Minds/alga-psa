@@ -42,6 +42,7 @@ import { createClientUser, getClientPortalRoles, getClientUserRoles } from '../.
 import type { DeletionValidationResult, IUser, IPermission } from '@alga-psa/types';
 import type { IRole as SharedIRole } from '@shared/interfaces/user.interfaces';
 import { useDrawer } from "@alga-psa/ui";
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -49,6 +50,8 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
@@ -167,13 +170,19 @@ export function UserManagementSettings() {
 
     try {
       // 1. Create or find contact using the improved function
-      const { contact, isNew } = await createOrFindContactByEmail({
+      const found = await createOrFindContactByEmail({
         email: newUser.email,
         name: `${newUser.firstName} ${newUser.lastName}`,
         clientId,
         phone: '', // Add phone if available in newUser
         title: '' // Add title/role if available in newUser
       });
+      // A returned error is already user-safe (e.g. it names who holds the address when the caller may know).
+      if (isActionMessageError(found)) {
+        setError(found.actionError);
+        return;
+      }
+      const { contact } = found;
 
       // 2. Create user account
       const result = await createClientUser({
@@ -413,29 +422,25 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.firstName'),
       dataIndex: 'first_name',
-      width: '15%',
-      minWidth: '130px',
+      kind: 'person',
     },
     {
       title: tProfile('clientSettings.users.lastName'),
       dataIndex: 'last_name',
+      kind: 'person',
       keep: 1,
-      width: '15%',
-      minWidth: '130px',
     },
     {
       title: tProfile('clientSettings.users.email'),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      width: '20%',
-      minWidth: '210px',
     },
     {
       title: tProfile('clientSettings.users.phone'),
       dataIndex: 'phone',
+      kind: 'identifier',
       keep: 6,
-      width: '12%',
-      minWidth: '140px',
       render: (value, record) => (
         <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
@@ -443,9 +448,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.roles'),
       dataIndex: 'user_id',
+      kind: 'text',
       keep: 4,
-      width: '13%',
-      minWidth: '140px',
       render: (userId) => {
         const roles = userRoles[userId] || [];
         return (
@@ -460,9 +464,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
+      kind: 'date',
       keep: 5,
-      width: '15%',
-      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
@@ -485,9 +488,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.status'),
       dataIndex: 'is_inactive',
+      kind: 'status',
       keep: 3,
-      width: '10%',
-      minWidth: '100px',
       render: (value, record) => (
         <Badge variant={record.is_inactive ? 'error' : 'success'}>
           {record.is_inactive ? tProfile('clientSettings.users.inactive') : tProfile('clientSettings.users.active')}
@@ -498,9 +500,8 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.actions'),
       // LEVERAGE: friction datatable-column-id — DataTable derives column id solely from dataIndex; duplicate dataIndex silently aliases renderers
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '5%',
-      minWidth: '80px',
       render: (_, record) => (
         <div className="flex justify-center">
           <DropdownMenu>
@@ -662,7 +663,7 @@ export function UserManagementSettings() {
         className="max-w-lg"
         allowOverflow
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="cancel-user-deactivation-disposition"
               variant="ghost"
@@ -699,7 +700,7 @@ export function UserManagementSettings() {
             {tProfile('clientSettings.users.deactivate.openWorkPrompt', 'has open work. Choose what should happen before they are deactivated.')}
           </p>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-field space-y-field">
             {openWorkCounts && openWorkCounts.openTickets > 0 && (
               <DispositionBucket
                 bucket="tickets"
@@ -745,10 +746,10 @@ export function UserManagementSettings() {
                   }))}
                   placeholder={tProfile('clientSettings.users.deactivate.selectAssignee', 'Select an active internal user')}
                   disabled={activeAssignees.length === 0}
-                  className="mt-1"
+                  className="mt-label"
                 />
                 {activeAssignees.length === 0 && (
-                  <p className="mt-1 text-sm text-destructive">
+                  <p className="mt-help text-sm text-destructive">
                     {tProfile('clientSettings.users.deactivate.noAssignee', 'No active internal user is available for reassignment.')}
                   </p>
                 )}
@@ -756,12 +757,11 @@ export function UserManagementSettings() {
             )}
 
             <label
-              className="flex items-start gap-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
               htmlFor="confirm-user-deactivation-disposition-checkbox"
             >
-              <input
+              <Checkbox
                 id="confirm-user-deactivation-disposition-checkbox"
-                type="checkbox"
                 checked={dispositionConfirmed}
                 onChange={(event) =>
                   setDispositionConfirmed(event.target.checked)
@@ -813,30 +813,23 @@ function DispositionBucket({
       <legend className="px-1 text-sm font-medium text-[rgb(var(--color-text-900))]">
         {t("clientSettings.users.deactivate.openCount", { defaultValue: "{{count}} open {{label}}", count, label: label.toLowerCase() })}
       </legend>
-      <div className="mt-2 flex flex-wrap gap-4">
-        {(["reassign", "unassign", "archive"] as const).map((action) => (
-          <label
-            key={action}
-            className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-700))]"
-            htmlFor={`deactivation-${bucket}-${action}`}
-          >
-            <input
-              id={`deactivation-${bucket}-${action}`}
-              type="radio"
-              name={`deactivation-${bucket}`}
-              value={action}
-              checked={disposition.action === action}
-              disabled={action === "reassign" && disableReassign}
-              onChange={() => onChange(bucket, action)}
-            />
-            {action === "reassign"
-              ? t("clientSettings.users.deactivate.actions.reassign", { defaultValue: "Reassign" })
-              : action === "unassign"
-                ? t("clientSettings.users.deactivate.actions.unassign", { defaultValue: "Unassign" })
-                : t("clientSettings.users.deactivate.actions.archive", { defaultValue: "Archive" })}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        id={`deactivation-${bucket}`}
+        name={`deactivation-${bucket}`}
+        orientation="horizontal"
+        className="mt-head flex-wrap"
+        value={disposition.action}
+        onChange={(action) => onChange(bucket, action as OpenWorkDisposition["action"])}
+        options={[
+          {
+            value: "reassign",
+            label: t("clientSettings.users.deactivate.actions.reassign", { defaultValue: "Reassign" }),
+            disabled: disableReassign,
+          },
+          { value: "unassign", label: t("clientSettings.users.deactivate.actions.unassign", { defaultValue: "Unassign" }) },
+          { value: "archive", label: t("clientSettings.users.deactivate.actions.archive", { defaultValue: "Archive" }) },
+        ]}
+      />
     </fieldset>
   );
 }

@@ -118,33 +118,33 @@ export function RmmUserContactMappingPanel({
     {
       title: t('integrations.rmm.signedInUsers.columns.user', { defaultValue: 'Signed-in user' }),
       dataIndex: 'key',
-      minWidth: '160px',
+      kind: 'name',
       sortable: false,
       render: (_value, row) => (
-        <span className="font-mono text-sm" title={row.samples.join(', ')}>{row.rawUser}</span>
+        <span className="font-identifier text-sm" title={row.samples.join(', ')}>{row.rawUser}</span>
       ),
     },
     {
       title: t('integrations.rmm.signedInUsers.columns.devices', { defaultValue: 'Devices' }),
       dataIndex: 'deviceCount',
+      kind: 'number',
       keep: 3,
-      minWidth: '90px',
       sortable: false,
       render: (value: number) => <span className="text-sm">{value}</span>,
     },
     {
       title: t('integrations.rmm.signedInUsers.columns.method', { defaultValue: 'Matched by' }),
       dataIndex: 'method',
+      kind: 'text',
       keep: 2,
-      minWidth: '120px',
       sortable: false,
       render: (_value, row) => <span className="text-sm">{methodLabel(row.method)}</span>,
     },
     {
       title: t('integrations.rmm.signedInUsers.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contactId',
+      kind: 'control',
       keep: 1,
-      minWidth: '240px',
       sortable: false,
       render: (_value, row) => (
         <ContactPicker

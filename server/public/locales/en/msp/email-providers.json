@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Setup instructions",
+      "description": "What to prepare at Microsoft or Google before you add a mailbox here.",
       "microsoft": {
         "title": "Microsoft 365 setup",
         "ownApp": "Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.",
@@ -71,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Choose your email provider",
-      "description": "Select the email service you want to use for inbound email processing. You can configure multiple email providers per account."
+      "title": "Choose your email provider"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Google Workspace / Gmail integration",
-        "features": {
-          "accounts": "✓ Gmail and Google Workspace accounts",
-          "filtering": "✓ Label-based email filtering",
-          "processing": "✓ Real-time email processing",
-          "authentication": "✓ Automatic OAuth authentication"
-        },
-        "action": "Set up Gmail"
+        "description": "Google Workspace / Gmail integration"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Microsoft 365 / Outlook integration",
-        "features": {
-          "accounts": "✓ Microsoft 365 and Outlook accounts",
-          "filtering": "✓ Folder-based email filtering",
-          "processing": "✓ Real-time email processing",
-          "authentication": "✓ Azure AD OAuth integration"
-        },
-        "action": "Set up Microsoft 365"
+        "description": "Microsoft 365 / Outlook integration"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Custom IMAP server integration",
-        "features": {
-          "accounts": "✓ Any IMAP-compliant mailbox",
-          "filtering": "✓ Folder-based email filtering",
-          "authentication": "✓ OAuth2 or password authentication",
-          "listener": "✓ Real-time IDLE listener"
-        },
-        "action": "Set up IMAP"
+        "description": "Custom IMAP server integration"
       }
     },
+    "help": "Choose the provider your organization already uses. If you use Google Workspace, pick Gmail; if you use Microsoft 365, pick Microsoft 365. You can change this later by removing and reconfiguring your email provider.",
     "actions": {
-      "cancel": "Cancel"
-    },
-    "help": "Choose the provider your organization already uses. If you use Google Workspace, pick Gmail; if you use Microsoft 365, pick Microsoft 365. You can change this later by removing and reconfiguring your email provider."
+      "setUp": "Set up"
+    }
   },
   "wizard": {
     "title": {
@@ -278,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Connect Microsoft 365"
+        "sectionTitle": "Connect Microsoft 365",
+        "sectionDescription": "Sign in with Microsoft to give AlgaPSA access to this mailbox."
       },
       "validation": {
         "providerNameRequired": "Configuration name is required",
@@ -887,6 +867,7 @@
         "saved": "Outbound sending mailbox updated."
       },
       "diagnosticsButton": "Run outbound diagnostics",
+      "diagnosticsDescription": "Check the saved outbound settings step by step. You can also send a test message.",
       "saveSettings": "Save outbound settings",
       "discardChanges": "Discard changes",
       "unsaved": "Unsaved changes",
@@ -1076,7 +1057,8 @@
         "order": "• Rules run top to bottom on new inbound email; the first matching rule applies.",
         "replies": "• Replies to existing tickets always become comments — rules never touch them."
       },
-      "title": "How it works"
+      "title": "How it works",
+      "description": "What the rules do to an email, and what they leave alone."
     },
     "loading": "Loading inbound rules...",
     "menu": {
@@ -1239,6 +1221,10 @@
       "reply_outside_sender_audience": "Reply outside the notification audience",
       "reply_to_named_conversation": "Reply to a named conversation",
       "conversation_reply_unserved": "Conversation reply processing unavailable",
+      "conversation_reply_evidence_invalid": "Conversation reply could not be matched safely",
+      "conversation_reply_sender_unauthenticated": "Conversation reply sender not authenticated",
+      "conversation_reply_identity_conflict": "Conversation reply conflicts with an accepted message",
+      "conversation_reply_follow_up_unavailable": "Follow-up ticket unavailable",
       "co_managed_token_refused": "Co-managed reply link refused",
       "co_managed_token_unserved": "Co-managed thread not accepted here",
       "co_managed_sender_unauthenticated": "Co-managed sender not verified"

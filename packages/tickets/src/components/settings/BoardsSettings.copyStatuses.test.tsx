@@ -2,12 +2,36 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DataTablePreferencesProvider } from '@alga-psa/ui/components/DataTablePreferences';
 import BoardsSettings from './BoardsSettings';
 import { TICKET_COLUMNS } from '../../lib/ticketColumnCatalog';
 import { toast } from 'react-hot-toast';
+import { invalidateCapability, registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { registerFeatureFlagChecker } from '@alga-psa/core/features';
+
+const conversationField = 'inbound_reply_reopen_email_conversations_enabled';
+const conversationLabel = 'ticketing.boards.fields.inboundReplyReopen.emailConversationsLabel';
+const isPro = vi.hoisted(() => vi.fn(async () => false));
+const rollout = vi.fn(async () => false);
+
+// Load the real Enterprise control. The tickets Vitest config resolves @ee to
+// Community stubs, which the boardTypeSwitch suite exercises separately.
+vi.mock('@enterprise/components/settings/boards/EmailConversationReopenSetting', () =>
+  vi.importActual('../../../../../ee/server/src/components/settings/boards/EmailConversationReopenSetting')
+);
+vi.mock('@alga-psa/licensing', () => ({ isTicketConversationsProAvailable: isPro }));
+vi.mock('@alga-psa/auth', async (load) => ({
+  ...await load<typeof import('@alga-psa/auth')>(),
+  withAuth: (action: (...args: any[]) => unknown) => () =>
+    action({ user_type: 'internal' }, { tenant: 'tenant-board-editor' }),
+  hasPermission: async (_user: unknown, resource: string, action: string) => {
+    const [result] = await checkCurrentUserPermissionsMock([{ resource, action }]);
+    return result.granted;
+  },
+}));
+
 
 const getAllBoardsMock = vi.fn();
 const createBoardMock = vi.fn();
@@ -225,11 +249,14 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Switch', () => ({
-  Switch: ({ checked, onCheckedChange, id }: { checked?: boolean; onCheckedChange?: (checked: boolean) => void; id?: string }) => (
+  Switch: ({ onCheckedChange, ...props }: React.InputHTMLAttributes<HTMLInputElement> & {
+    onCheckedChange?: (checked: boolean) => void;
+  }) => (
     <input
-      data-testid={id}
+      {...props}
+      data-testid={props.id}
       type="checkbox"
-      checked={checked}
+      role="switch"
       onChange={(event) => onCheckedChange?.(event.target.checked)}
     />
   ),
@@ -333,6 +360,10 @@ describe('BoardsSettings ticket status copy flow', () => {
       },
     });
     vi.clearAllMocks();
+    rollout.mockResolvedValue(false);
+    isPro.mockResolvedValue(false);
+    registerFeatureFlagChecker(rollout);
+    invalidateCapability('ticket-conversations');
     checkCurrentUserPermissionsMock.mockImplementation(async (checks) =>
       checks.map((check) => ({ ...check, granted: true }))
     );
@@ -359,6 +390,114 @@ describe('BoardsSettings ticket status copy flow', () => {
     getSlaPoliciesMock.mockResolvedValue([]);
     getTeamsMock.mockResolvedValue([]);
     listSelectableSendersMock.mockResolvedValue({ effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Support' });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    registerCapabilityParticipation('ticket-conversations', null);
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('alga.core.featureFlagChecker')];
+    invalidateCapability('ticket-conversations');
+  });
+
+  const openSupportEditor = async () => {
+    await waitFor(() => expect(document.getElementById('board-row-board-source')).toBeTruthy());
+    fireEvent.click(document.getElementById('board-row-board-source')!);
+    await waitFor(() => expect(screen.getByTestId('save-board-button')).toBeEnabled());
+    expandSection('inbound');
+  };
+
+  it('defaults the admitted Pro switch to off on create and submits it when enabled', async () => {
+    rollout.mockResolvedValue(true);
+    isPro.mockResolvedValue(true);
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+    ]);
+    renderBoardsSettings();
+
+    await waitFor(() => expect(document.getElementById('board-row-board-source')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('add-board-button'));
+    fireEvent.change(screen.getByLabelText('ticketing.boards.fields.boardName.label'), { target: { value: 'Escalations' } });
+    fireEvent.change(screen.getByTestId('copy-ticket-statuses-select'), { target: { value: 'board-source' } });
+    expandSection('inbound');
+
+    const setting = await screen.findByRole('switch', { name: conversationLabel });
+    expect(setting).toHaveAttribute('id', conversationField);
+    expect(setting).not.toBeChecked();
+    expect(setting).toBeDisabled();
+    expect(setting).toHaveAccessibleDescription('ticketing.boards.fields.inboundReplyReopen.emailConversationsHelp');
+    fireEvent.click(screen.getByTestId('inbound_reply_reopen_enabled'));
+    expect(setting).toBeEnabled();
+    fireEvent.click(setting);
+    await waitFor(() => expect(screen.getByTestId('save-board-button')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(createBoardMock).toHaveBeenCalledWith(expect.objectContaining({ [conversationField]: true })));
+  });
+
+  it('loads the saved preference, keeps it when the master is off and saves explicit false', async () => {
+    rollout.mockResolvedValue(true);
+    isPro.mockResolvedValue(true);
+    let board = {
+      board_id: 'board-source', board_name: 'Support', is_inactive: false,
+      inbound_reply_reopen_enabled: true, [conversationField]: true,
+    };
+    getAllBoardsMock.mockImplementation(async () => [board]);
+    updateBoardMock.mockImplementation(async (_id, update) => {
+      board = { ...board, ...update };
+      return board;
+    });
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+    ]);
+    renderBoardsSettings();
+    await openSupportEditor();
+
+    const setting = await screen.findByRole('switch', { name: conversationLabel });
+    expect(setting).toBeChecked();
+    fireEvent.click(screen.getByTestId('inbound_reply_reopen_enabled'));
+    expect(setting).toBeDisabled();
+    expect(setting).toBeChecked();
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(updateBoardMock).toHaveBeenLastCalledWith('board-source', expect.objectContaining({
+      inbound_reply_reopen_enabled: false, [conversationField]: true,
+    })));
+    await waitFor(() => expect(getAllBoardsMock).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByTestId('cancel-board-dialog'));
+    await openSupportEditor();
+
+    const reopenedSetting = await screen.findByRole('switch', { name: conversationLabel });
+    expect(reopenedSetting).toBeChecked();
+    expect(reopenedSetting).toBeDisabled();
+    fireEvent.click(screen.getByTestId('inbound_reply_reopen_enabled'));
+    fireEvent.click(reopenedSetting);
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(updateBoardMock).toHaveBeenLastCalledWith('board-source', expect.objectContaining({
+      inbound_reply_reopen_enabled: true, [conversationField]: false,
+    })));
+    await waitFor(() => expect(getAllBoardsMock).toHaveBeenCalledTimes(3));
+    fireEvent.click(screen.getByTestId('cancel-board-dialog'));
+    await openSupportEditor();
+    expect(await screen.findByRole('switch', { name: conversationLabel })).not.toBeChecked();
+  });
+
+  it.each([
+    ['rollout off for a tenant with stored conversations', false, true, ''],
+    ['the kill switch is active', true, true, 'ticket-conversations:off'],
+    ['the tenant is below Pro', true, false, ''],
+  ])('omits the switch and the update field when %s', async (_scenario, flag, pro, forced) => {
+    rollout.mockResolvedValue(flag);
+    isPro.mockResolvedValue(pro);
+    vi.stubEnv('FORCE_CAPABILITIES', forced);
+    registerCapabilityParticipation('ticket-conversations', async ({ tenantIds }) => tenantIds);
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+    ]);
+    renderBoardsSettings();
+
+    await openSupportEditor();
+    expect(screen.queryByRole('switch', { name: conversationLabel })).toBeNull();
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(updateBoardMock).toHaveBeenCalled());
+    expect(updateBoardMock.mock.calls[0][1]).not.toHaveProperty(conversationField);
   });
 
   it('loads copied board statuses into the embedded editor and saves edited statuses', async () => {
@@ -465,7 +604,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     renderBoardsSettings();
     await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
     fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
-    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && column.defaultVisible).length;
+    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && !column.hiddenByDefault).length;
     expect(await screen.findByText(`ticketing.boards.appearance.summary.columns:${shown}`)).toBeTruthy();
   });
 

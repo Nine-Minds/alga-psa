@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Så fungerar det",
+      "description": "När de här standardvärdena gäller för ett ärende.",
       "items": {
         "providerReference": "• Varje e-postleverantör kan hänvisa till en konfiguration med standardinställningar för ärenden",
         "requiredValues": "• När ett e-postmeddelande skapar ett ärende anger dessa standardinställningar värden för obligatoriska fält",
@@ -669,6 +670,7 @@
       "create": "Skapa",
       "update": "Uppdatera",
       "delete": "Ta bort",
+      "create_task": "Skapa uppgift",
       "approve": "Godkänn"
     },
     "portfolio": {

@@ -4,10 +4,10 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
-import { getSubmissionStatusPresentation } from '../submissionStatusPresentation';
+import { getRequestStatusPresentation } from '../submissionStatusPresentation';
+import { useRequestDateTime } from './useRequestDateTime';
 
 export interface MyRequestsTableRow {
   submission_id: string;
@@ -16,6 +16,10 @@ export interface MyRequestsTableRow {
   submitted_at?: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
+  ticket_status_name?: string | null;
+  ticket_status_is_closed?: boolean | null;
+  ticket_updated_at?: string | null;
+  can_view_ticket_link?: boolean;
 }
 
 interface MyRequestsTableLabels {
@@ -30,6 +34,8 @@ interface MyRequestsTableLabels {
   /** Link text when a ticket exists but its number is unavailable. */
   viewTicket: string;
   unknownDate: string;
+  lastUpdated: string;
+  unknownTicketStatus: string;
   statuses: {
     pending: string;
     succeeded: string;
@@ -43,43 +49,48 @@ interface MyRequestsTableProps {
   labels: MyRequestsTableLabels;
 }
 
-// Module scope has no hook to read the locale from, so it is passed in rather
-// than omitted — omitting it silently means the browser's, not the app's.
-function formatDateTime(value: string, locale: string, unknownLabel: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return unknownLabel;
-  }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-}
-
 export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
-  const { locale } = useFormatters();
+  const formatDateTime = useRequestDateTime();
   const columns = useMemo<ColumnDefinition<MyRequestsTableRow>[]>(
     () => [
       {
         title: labels.request,
         dataIndex: 'request_name',
+        kind: 'name',
         render: (_value, row) => row.request_name ?? labels.unnamedRequest,
       },
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
+        kind: 'date',
         keep: 2,
-        render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
+        render: (value) => typeof value === 'string' ? formatDateTime(value, labels.unknownDate) : null,
       },
       {
         title: labels.status,
-        dataIndex: 'execution_status',
+        dataIndex: 'ticket_status_name',
+        kind: 'status',
         keep: 1,
-        render: (value) => {
-          const status = getSubmissionStatusPresentation(value as MyRequestsTableRow['execution_status'], labels.statuses);
+        sortable: false,
+        render: (_value, row) => {
+          const status = getRequestStatusPresentation(row, labels.statuses, labels.unknownTicketStatus);
           return status ? <Badge variant={status.tone}>{status.label}</Badge> : null;
+        },
+      },
+      {
+        title: labels.lastUpdated,
+        dataIndex: 'ticket_updated_at',
+        kind: 'date',
+        sortable: false,
+        render: (_value, row) => {
+          const updatedAt = row.ticket_updated_at ?? row.submitted_at;
+          return updatedAt ? formatDateTime(updatedAt, labels.unknownDate) : null;
         },
       },
       {
         title: labels.ticket,
         dataIndex: 'created_ticket_id',
+        kind: 'identifier',
         keep: 3,
         sortable: false,
         render: (_value, row) => {
@@ -87,6 +98,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
           if (row.created_ticket_id === null) {
             return <span className="text-[rgb(var(--color-text-500))]">{labels.noTicket}</span>;
           }
+          if (!row.can_view_ticket_link) return row.ticket_number ? <span>#{row.ticket_number}</span> : null;
           return (
             <ServiceRequestTicketLink
               ticketId={row.created_ticket_id}
@@ -99,6 +111,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.details,
         dataIndex: 'submission_id',
+        kind: 'actions',
         keep: 'always',
         sortable: false,
         render: (_value, row) => (
@@ -111,7 +124,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         ),
       },
     ],
-    [labels, locale]
+    [labels, formatDateTime]
   );
 
   return (

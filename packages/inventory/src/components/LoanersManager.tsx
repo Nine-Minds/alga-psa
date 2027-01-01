@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -395,28 +395,31 @@ export function LoanersManager({
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>
-            <span className="font-mono">{rec.serial_number}</span>
+            <span className="font-identifier">{rec.serial_number}</span>
             {rec.sku ? <span className="text-gray-500"> · {rec.sku}</span> : null}
           </div>
-          {rec.mac_address ? <div className="font-mono text-xs text-gray-500">{rec.mac_address}</div> : null}
+          {rec.mac_address ? <div className="font-identifier text-xs text-gray-500">{rec.mac_address}</div> : null}
         </div>
       ),
     },
     {
       title: t('loaners.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'text',
       keep: 3,
       render: (v: any) => (v ? <span>{v}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
       title: t('loaners.columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 5,
       render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
     },
@@ -477,6 +480,7 @@ export function LoanersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '360px',
@@ -572,7 +576,7 @@ export function LoanersManager({
 
       {/* Loan out */}
       <Dialog isOpen={loanOpen} onClose={() => setLoanOpen(false)} title={t('loaners.loanDialogTitle', 'Loan out a unit')} id="loaner-loan-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <AsyncSearchableSelect
             id="loaner-loan-unit"
             label={t('loaners.fields.unit', 'Unit')}
@@ -589,7 +593,7 @@ export function LoanersManager({
               setLoanUnitLabel(option?.label ?? '');
             }}
           />
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label className="block text-sm font-medium">{t('loaners.fields.client', 'Client')}</label>
             <ClientPicker
               id="loaner-loan-client"
@@ -606,7 +610,7 @@ export function LoanersManager({
             />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               <Label htmlFor="loaner-loan-contact">
                 {t('loaners.fields.contact', 'Contact (optional)')}
               </Label>
@@ -641,33 +645,32 @@ export function LoanersManager({
             />
           </div>
           <div>
-            <Label className="block mb-1" htmlFor="loaner-loan-due-at">
+            <Label className="block mb-label" htmlFor="loaner-loan-due-at">
               {t('loaners.fields.dueDate', 'Due date')}
             </Label>
             <DatePicker
               id="loaner-loan-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(loanDueAt)}
               onChange={(date) => setLoanDueAt(dateToString(date))}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="loaner-loan-cancel" variant="outline" onClick={() => setLoanOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-loan-save" onClick={submitLoan} disabled={loanSaving}>
               {loanSaving ? t('loaners.loaningOut', 'Loaning out…') : t('loaners.loanOut', 'Loan out')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
       {/* Return */}
       <Dialog isOpen={returnDialogOpen} onClose={() => setReturnUnit(null)} title={t('loaners.returnDialogTitle', 'Return loaner')} id="loaner-return-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <p className="text-sm text-gray-600">
             {t('loaners.returningTo', 'Returning {{serial}} to stock.', { serial: returnUnit?.serial_number ?? '' })}
           </p>
@@ -680,47 +683,46 @@ export function LoanersManager({
             options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
             onValueChange={(v: string) => setReturnLocationId(v)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="loaner-return-cancel" variant="outline" onClick={() => setReturnUnit(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-return-save" onClick={submitReturn} disabled={returnSaving}>
               {returnSaving ? t('loaners.returning', 'Returning…') : t('loaners.return', 'Return')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
       {/* Extend */}
       <Dialog isOpen={extendDialogOpen} onClose={() => setExtendUnit(null)} title={t('loaners.extendDialogTitle', 'Extend loan')} id="loaner-extend-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <p className="text-sm text-gray-600">
             {t('loaners.currentlyDue', 'Currently due: {{due}}', {
               due: fmtDueDate(extendUnit?.loan_due_at) ?? t('loaners.noDueDate', 'No due date'),
             })}
           </p>
           <div>
-            <Label className="block mb-1" htmlFor="loaner-extend-due-at">
+            <Label className="block mb-label" htmlFor="loaner-extend-due-at">
               {t('loaners.fields.dueDate', 'Due date')}
             </Label>
             <DatePicker
               id="loaner-extend-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(extendDueAt)}
               onChange={(date) => setExtendDueAt(dateToString(date))}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="loaner-extend-cancel" variant="outline" onClick={() => setExtendUnit(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-extend-save" onClick={submitExtend} disabled={extendSaving}>
               {extendSaving ? t('loaners.updatingDueDate', 'Updating…') : t('loaners.updateDueDate', 'Update due date')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 

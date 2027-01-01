@@ -9,6 +9,8 @@ import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
+import { FIELD_LABEL_CLASS, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 
 export interface SelectOption {
   value: string;
@@ -99,11 +101,11 @@ const CustomSelect = ({
   containerClassName,
   disabled = false,
   customStyles,
-  label,
+  label: ownLabel,
   id,
   "data-automation-type": dataAutomationType = 'select',
   "data-automation-id": dataAutomationId,
-  required = false,
+  required: ownRequired = false,
   allowClear = false,
   modal,
   showPlaceholderInDropdown = true,
@@ -119,6 +121,10 @@ const CustomSelect = ({
   // Generate a stable ID for this select instance
   const generatedId = useId();
   const selectId = id || generatedId;
+  const field = useFormFieldControl(selectId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required;
+  const labelId = field.labelId ?? `${selectId}-label`;
   
   // Ensure option values are unique to avoid duplicate keys in Radix lists
   const uniqueOptions = useMemo(() => {
@@ -238,15 +244,11 @@ const CustomSelect = ({
   const containerId = finalAutomationProps.id ? `${finalAutomationProps.id}-container` : undefined;
 
   return (
-    <div className={cn(label && 'mb-field', containerClassName)} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
-      {label && (
-        <label
-          id={`${selectId}-label`}
-          htmlFor={selectId}
-          className="block text-sm font-medium text-foreground mb-label"
-        >
+    <div className={cn(label && !field.inField && 'mb-field', field.inField && 'w-full', containerClassName)} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
+      {label && !field.inField && (
+        <label id={labelId} htmlFor={selectId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
+          {required && <RequiredMark />}
           {label}
-          {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       <RadixSelect.Root
@@ -312,7 +314,8 @@ const CustomSelect = ({
             overflow-hidden
           `, className, customStyles?.trigger)}
           aria-label={label ? undefined : resolvedPlaceholder}
-          aria-labelledby={label ? `${selectId}-label` : undefined}
+          aria-labelledby={label ? labelId : undefined}
+          {...field.aria}
           suppressHydrationWarning
           onPointerDown={(e) => {
             // Prevent click events from bubbling up to parent dialogs

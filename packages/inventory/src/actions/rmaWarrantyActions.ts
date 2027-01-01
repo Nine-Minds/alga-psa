@@ -13,7 +13,7 @@ import {
   receiveVendorReplacementCore, receiveVendorReplacementSchema, recordVendorCreditCore, recordVendorCreditSchema,
   recordVendorNonReturnChargeCore, recordVendorNonReturnChargeSchema,
   recordVendorRepairCore, recordVendorRepairSchema, requireWarrantyPerm, returnDeviceToClientCore, returnDeviceToClientSchema,
-  runWarrantyTransition, shipToVendorCore, resolveRmaReadScope, filterReadableRmaCases, listRmaEvents as listRmaEventRows, shipToVendorSchema, validationActionError, withWarrantyErrors, type WarrantyActionError,
+  runWarrantyTransition, shipToVendorCore, resolveRmaReadScope, readRmaCases, listRmaEvents as listRmaEventRows, shipToVendorSchema, validationActionError, withWarrantyErrors, type WarrantyActionError,
   WarrantyError,
 } from '../lib/rma';
 import { rmaCaseQuery } from '../lib/rmaCaseQuery';
@@ -101,9 +101,7 @@ export const listRmaCaseEvents = withAuth(async (user, { tenant }, rmaId: string
     if (!scope.allowed) return [];
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-      const row = await trx('rma_cases').where({ tenant, rma_id: rmaId }).select('rma_id', 'asset_id', 'client_id', 'returned_unit_id').first();
-      if (!row) return [];
-      const visible = await filterReadableRmaCases(trx, tenant, user, [row], scope);
+      const visible = await readRmaCases(trx, tenant, user, scope, (query) => query.andWhere({ 'r.rma_id': rmaId }));
       if (visible.length === 0) return [];
       const events = await listRmaEventRows(trx, tenant, rmaId);
       const actorIds = [...new Set(events.map((e) => e.actor_user_id).filter((id): id is string => !!id))];

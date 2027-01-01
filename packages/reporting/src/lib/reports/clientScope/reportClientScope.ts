@@ -5,8 +5,9 @@ import {
   type ClientReadScope,
 } from '@alga-psa/authorization/clientReadScope';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
-import type { AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { parseTableExpression } from '@alga-psa/db';
+import type { ReportScopeResource } from '../../../catalog/reportCatalog';
 import { classifyTableOwnership, createClientOwnershipAdapter } from './ownershipPredicate';
 import type { NarrowingAnchor } from './queryPlan';
 import { clientScopeOk, clientScopeRefused, type ClientScopeRefusal, type ClientScopeResult } from './refusal';
@@ -18,9 +19,11 @@ import { clientScopeOk, clientScopeRefused, type ClientScopeRefusal, type Client
  * the tenant, or no client rule for them) gets `narrowed: false`, and every method is then a no-op: the one
  * cached tenant probe is the only statement added, so a tenant that does not use bundles pays nothing.
  *
- * The scope answers "which clients may this subject read?" (the `client` resource's rules) and maps it onto
- * each table through that table's ownership declaration. A scope that cannot be resolved throws; it never reads
- * as unrestricted.
+ * The scope answers "which clients may this subject read?" and maps it onto each table through that table's
+ * ownership declaration. By default that is the `client` resource's rules; a caller may name more resources
+ * (billing reports add `billing`), and the answers are ANDed: the subject is narrowed if any resource narrows
+ * them, and a client is in scope only if every narrowing resource admits it. A scope that cannot be resolved
+ * throws; it never reads as unrestricted.
  */
 export interface ReportClientScope {
   readonly narrowed: boolean;
@@ -39,6 +42,8 @@ export interface ReportClientScope {
 export interface ResolveReportClientScopeInput {
   tenant: string;
   user: SubjectUserInput;
+  /** The resources whose bundle client rules limit this report (see `reportScopeResources`). */
+  resources?: readonly ReportScopeResource[];
   requestCache?: AuthorizationRequestCache;
 }
 
@@ -55,23 +60,32 @@ export async function resolveReportClientScope(
   conn: Knex | Knex.Transaction,
   input: ResolveReportClientScopeInput
 ): Promise<ReportClientScope> {
-  const readScope: ClientReadScope = await resolveClientReadScope(conn, {
-    tenant: input.tenant,
-    user: input.user,
-    resourceType: 'client',
-    createAdapter: () => NEUTRAL_ADAPTER,
-    requestCache: input.requestCache,
-  });
-  if (!readScope.narrowed) return UNNARROWED;
+  // Shared, so the tenant probe runs once however many resources are asked about.
+  const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
+  const narrowing: ClientReadScope[] = [];
+  // In turn, not in parallel: the probe is cached only once it has answered.
+  for (const resourceType of input.resources ?? ['client']) {
+    const readScope = await resolveClientReadScope(conn, {
+      tenant: input.tenant,
+      user: input.user,
+      resourceType,
+      createAdapter: () => NEUTRAL_ADAPTER,
+      requestCache,
+    });
+    if (readScope.narrowed) narrowing.push(readScope);
+  }
+  if (narrowing.length === 0) return UNNARROWED;
 
-  const userId = readScope.subject?.userId ?? null;
+  const userId = narrowing[0].subject?.userId ?? null;
 
   const applyOne = (builder: Knex.QueryBuilder, table: string, alias: string) => {
     const adapter = createClientOwnershipAdapter(table, alias, userId);
-    // Grouped, so the rule group the compiler adds is ANDed as a unit.
-    builder.andWhere(function narrowToScope(this: Knex.QueryBuilder) {
-      readScope.applyWith(this, adapter);
-    });
+    for (const readScope of narrowing) {
+      // Grouped, so the rule group the compiler adds is ANDed as a unit.
+      builder.andWhere(function narrowToScope(this: Knex.QueryBuilder) {
+        readScope.applyWith(this, adapter);
+      });
+    }
   };
 
   return {

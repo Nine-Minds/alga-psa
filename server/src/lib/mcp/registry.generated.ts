@@ -29923,7 +29923,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Delete invoice",
     "summary": "Delete invoice",
-    "description": "Deletes one invoice using ApiBaseController.delete().",
+    "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
     "tags": [
       "Invoices"
     ],
@@ -41787,6 +41787,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
         },
+        "inbound_reply_reopen_email_conversations_enabled": {
+          "type": "boolean",
+          "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
+        },
         "client_portal_visible": {
           "type": "boolean"
         },
@@ -43994,6 +43998,495 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ]
+  },
+  {
+    "id": "get-_api_v1_financial_tax_providersettings",
+    "method": "get",
+    "path": "/api/v1/financial/tax/provider-settings",
+    "displayName": "Get tax provider settings",
+    "summary": "Get tax provider settings",
+    "description": "The tenant default provider, default provider tax code and Avalara connection state. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Financial"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "default_tax_provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "avalara": {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "description": "False in the Community Edition."
+                },
+                "connected": {
+                  "type": "boolean",
+                  "description": "Credentials are stored. They are never returned."
+                },
+                "endpoint_overridden": {
+                  "type": "boolean",
+                  "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                }
+              },
+              "required": [
+                "available",
+                "connected",
+                "endpoint_overridden"
+              ]
+            }
+          },
+          "required": [
+            "default_tax_provider",
+            "default_provider_tax_code",
+            "avalara"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_financial_tax_providersettings",
+    "method": "put",
+    "path": "/api/v1/financial/tax/provider-settings",
+    "displayName": "Update tax provider settings",
+    "summary": "Update tax provider settings",
+    "description": "Changes only the settings sent. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Financial"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": true,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "default_tax_provider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provider for new invoices unless a client says otherwise, e.g. \"avalara\". null or \"none\" means no provider. Choosing a provider requires it to be connected."
+        },
+        "default_provider_tax_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provider tax code for services without one of their own. null or blank clears it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "default_tax_provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "avalara": {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "description": "False in the Community Edition."
+                },
+                "connected": {
+                  "type": "boolean",
+                  "description": "Credentials are stored. They are never returned."
+                },
+                "endpoint_overridden": {
+                  "type": "boolean",
+                  "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                }
+              },
+              "required": [
+                "available",
+                "connected",
+                "endpoint_overridden"
+              ]
+            }
+          },
+          "required": [
+            "default_tax_provider",
+            "default_provider_tax_code",
+            "avalara"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_clients_id_taxprovider",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/tax-provider",
+    "displayName": "Get client tax provider",
+    "summary": "Get client tax provider",
+    "description": "The client's own choice, and the provider that follows from the provider settings (effective). It does not take the invoice's tax source into account. An external tax source takes precedence on new invoices: for a client with external tax this can report avalara while a new invoice with that tax source gets no provider. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tax_provider_override": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null inherits the tenant default; \"none\" is an explicit \"no provider\"."
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "client_override",
+                    "tenant_default",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "provider_id",
+                "source"
+              ]
+            }
+          },
+          "required": [
+            "client_id",
+            "tax_provider_override",
+            "effective"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_taxprovider",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/tax-provider",
+    "displayName": "Set client tax provider",
+    "summary": "Set client tax provider",
+    "description": "Sets the client's override on its default billing profile. A client with no tax settings yet gets its default tax first; if the default tax rate cannot be used, answers 422 and saves nothing. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Clients"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "tax_provider_override": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null inherits the tenant default; \"none\" means explicitly no provider; otherwise a provider id such as \"avalara\"."
+        }
+      },
+      "required": [
+        "tax_provider_override"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tax_provider_override": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null inherits the tenant default; \"none\" is an explicit \"no provider\"."
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "client_override",
+                    "tenant_default",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "provider_id",
+                "source"
+              ]
+            }
+          },
+          "required": [
+            "client_id",
+            "tax_provider_override",
+            "effective"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_services_id_providertaxcode",
+    "method": "get",
+    "path": "/api/v1/services/{id}/provider-tax-code",
+    "displayName": "Get service provider tax code",
+    "summary": "Get service provider tax code",
+    "description": "The tax provider's code for this service. Requires service:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Services",
+      "Service Catalog"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Service UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "service_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "service_id",
+            "provider_tax_code"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_services_id_providertaxcode",
+    "method": "put",
+    "path": "/api/v1/services/{id}/provider-tax-code",
+    "displayName": "Set service provider tax code",
+    "summary": "Set service provider tax code",
+    "description": "Sets or clears the tax provider's code for this service. Requires service:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Services",
+      "Service Catalog"
+    ],
+    "rbacResource": "service",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Service UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "provider_tax_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The provider's tax code for this service. null or blank uses the tenant default code."
+        }
+      },
+      "required": [
+        "provider_tax_code"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "service_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "service_id",
+            "provider_tax_code"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
   },
   {
     "id": "get-_api_v1_products",
@@ -62803,7 +63296,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -63114,7 +63607,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -66543,7 +67036,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/external-links",
     "displayName": "Add Ticket External Link",
     "summary": "Add an external link to a ticket",
-    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record is rejected. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
     "tags": [
       "Work Management v1"
     ],
@@ -66597,7 +67090,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
         },
         "url": {
           "type": [
@@ -67202,7 +67696,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/by-external-link",
     "displayName": "Find Ticket By External Link",
     "summary": "Find a ticket by its external record",
-    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records. Returns 404 when no ticket carries the external record. Use this as the dedupe check before creating a ticket from an external source.",
+    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records and an optional realm for the site (Jira host, owner/repo). Returns 404 when no ticket carries the external record, and 409 ambiguous_external_link when realm is omitted and the record is linked to different tickets on different sites: repeat the call with realm instead of picking one. Use this as the dedupe check before creating a ticket from an external source.",
     "tags": [
       "Work Management v1"
     ],
@@ -67239,6 +67733,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "description": "Ticket-level external id, for comment-level records."
+        }
+      },
+      {
+        "name": "realm",
+        "in": "query",
+        "required": false,
+        "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+        "schema": {
+          "type": "string",
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
         }
       }
     ],
@@ -68941,14 +69445,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
         },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
-        },
         "internal_notes": {
           "type": [
             "string",
@@ -69921,7 +70417,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update().",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -70009,14 +70505,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
         },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
-        },
         "internal_notes": {
           "type": [
             "string",
@@ -70072,22 +70560,70 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
           "type": "object",
+          "properties": {
+            "tax_area_changes": {
+              "type": "object",
+              "properties": {
+                "changed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "from",
+                      "to"
+                    ]
+                  }
+                },
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tax_region": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "tax_region"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "changed",
+                "kept"
+              ],
+              "description": "Present only when client_id changed on a draft quote. changed: lines whose tax area was one of the old client's and was replaced. kept: lines whose own tax area was left as it was. To override either, update the line's tax_region; null means automatic. Values the caller may not see are null."
+            }
+          },
           "additionalProperties": {}
         }
       },
@@ -70315,7 +70851,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines. Needs billing:create, billing:read and billing:update.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -70697,6 +71233,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 50,
           "description": "Item kind, e.g. product or service. Falls back to the catalog value."
+        },
+        "catalog_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Product description printed under the line. Send it only to change it on a catalog-backed line (service_id set and unchanged); omitted means unchanged, and custom, discount and deleted-product lines ignore it. Writing the product's current catalog text resets the line to match the product."
         }
       },
       "required": [
@@ -70704,7 +71248,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "unit_price"
       ],
-      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is a server-captured snapshot and is ignored if sent."
+      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is described on its own field. The server derives catalog_description_edited; it is never accepted."
     },
     "responseBodySchema": {
       "type": "object",
@@ -70957,6 +71501,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 50,
           "description": "Item kind, e.g. product or service. Falls back to the catalog value."
+        },
+        "catalog_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Product description printed under the line. Send it only to change it on a catalog-backed line (service_id set and unchanged); omitted means unchanged, and custom, discount and deleted-product lines ignore it. Writing the product's current catalog text resets the line to match the product."
         }
       },
       "required": [
@@ -70964,7 +71516,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "unit_price"
       ],
-      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is a server-captured snapshot and is ignored if sent."
+      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is described on its own field. The server derives catalog_description_edited; it is never accepted."
     },
     "responseBodySchema": {
       "type": "object",
@@ -71289,7 +71841,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/resend",
     "displayName": "Resend quote",
     "summary": "Resend quote",
-    "description": "Resends quote via resend().",
+    "description": "Resends quote via resend(). Only a sent quote can be resent; any other status returns 409.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -75437,7 +75989,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/link",
     "displayName": "Link quote",
     "summary": "Link quote",
-    "description": "Links a same-client quote and applies quote lifecycle evidence.",
+    "description": "Links a same-client quote and applies quote lifecycle evidence. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -75489,7 +76041,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/unlink",
     "displayName": "Unlink quote",
     "summary": "Unlink quote",
-    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values.",
+    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -81505,6 +82057,431 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "additionalProperties": {}
     },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendors",
+    "method": "get",
+    "path": "/api/v1/inventory/vendors",
+    "displayName": "List vendors",
+    "summary": "List vendors",
+    "description": "Paginated; `search` matches the vendor name; inactive vendors are excluded unless include_inactive=true.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "include_inactive",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_vendors",
+    "method": "post",
+    "path": "/api/v1/inventory/vendors",
+    "displayName": "Create a vendor",
+    "summary": "Create a vendor",
+    "description": "Vendor names are unique per tenant after trimming and case-folding; a clash returns 409 naming the existing vendor.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "vendor_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contact_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "website": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "account_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "vendor_name"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendors_vendorid",
+    "method": "get",
+    "path": "/api/v1/inventory/vendors/{vendorId}",
+    "displayName": "Get a vendor",
+    "summary": "Get a vendor",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "put-_api_v1_inventory_vendors_vendorid",
+    "method": "put",
+    "path": "/api/v1/inventory/vendors/{vendorId}",
+    "displayName": "Update a vendor",
+    "summary": "Update a vendor",
+    "description": "Send is_active=true to reactivate a vendor. is_active=false deactivates it with the same rules as the deactivate route: an active vendor with open purchase orders (draft, open, partially received) returns 409, and an already-inactive vendor stays inactive.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "vendor_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contact_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "website": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "account_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "is_active": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_vendors_vendorid_deactivate",
+    "method": "post",
+    "path": "/api/v1/inventory/vendors/{vendorId}/deactivate",
+    "displayName": "Deactivate a vendor",
+    "summary": "Deactivate a vendor",
+    "description": "Idempotent: an already-inactive vendor is returned unchanged. An active vendor with open purchase orders (draft, open, partially received) returns 409.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendors_vendorid_products",
+    "method": "get",
+    "path": "/api/v1/inventory/vendors/{vendorId}/products",
+    "displayName": "List a vendor price list",
+    "summary": "List a vendor price list",
+    "description": "Price list entries with product name and SKU. unit_cost is in integer minor units of cost_currency.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "put-_api_v1_inventory_vendors_vendorid_products_serviceid",
+    "method": "put",
+    "path": "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}",
+    "displayName": "Create or update a vendor price list entry",
+    "summary": "Create or update a vendor price list entry",
+    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency takes the vendor's price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry's other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "serviceId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "vendor_sku": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "unit_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost_currency": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{3}$"
+        },
+        "lead_time_days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "is_preferred": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "delete-_api_v1_inventory_vendors_vendorid_products_serviceid",
+    "method": "delete",
+    "path": "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}",
+    "displayName": "Delete a vendor price list entry",
+    "summary": "Delete a vendor price list entry",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "serviceId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
     "responseBodySchema": {
       "type": "object",
       "properties": {

@@ -38,6 +38,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (result: unknown) => (
   isActionMessageError(result) || isActionPermissionError(result)
@@ -398,7 +399,7 @@ const ServiceCategoriesSettings: React.FC = () => {
           ? t('serviceCategories.dialog.editTitle', { defaultValue: 'Edit service category' })
           : t('serviceCategories.dialog.addTitle', { defaultValue: 'Add service category' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-service-category"
               variant="outline"
@@ -420,7 +421,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -462,7 +463,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                 value={formData.display_order}
                 onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('serviceCategories.fields.displayOrder.help', {
                   defaultValue: 'Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first.'
                 })}
@@ -481,7 +482,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         }}
         title={t('serviceCategories.import.title', { defaultValue: 'Import standard service categories' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import"
               variant="outline"
@@ -503,7 +504,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
               <p className="text-muted-foreground">
                 {t('serviceCategories.import.empty', {
@@ -518,7 +519,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                   })}
                 </p>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories"
@@ -540,7 +541,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                     {availableReferenceCategories.map((category) => (
                       <div
                         key={category.id}
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/30 border-b"
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -581,7 +582,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         }}
         title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-conflicts"
               variant="outline"
@@ -599,33 +600,33 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('serviceCategories.conflicts.description', {
                 defaultValue: 'The following items have conflicts. Choose how to resolve each:'
               })}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const referenceItem = conflict.referenceItem as IStandardServiceCategory;
                 const itemId = referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{referenceItem.category_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('serviceCategories.conflicts.nameExists', {
                             defaultValue: 'A category with this name already exists.'
                           })}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -635,9 +636,9 @@ const ServiceCategoriesSettings: React.FC = () => {
                             />
                             <span>{t('import.skipItem', { defaultValue: 'Skip this item' })}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -662,16 +663,16 @@ const ServiceCategoriesSettings: React.FC = () => {
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('serviceCategories.conflicts.orderInUse', {
                             defaultValue: 'Display order {{displayOrder}} is already in use.',
                             displayOrder: referenceItem.display_order
                           })}
                         </p>
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({

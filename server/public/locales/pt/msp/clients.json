@@ -915,6 +915,26 @@
     "reviewing": "Verificando impacto...",
     "confirmSave": "Confirme e salve",
     "reviewChanges": "Revise as alterações",
+    "financialImpact": {
+      "unavailable": "Indisponível",
+      "affected": "Linhas afetadas que seguem o ciclo do cliente",
+      "contractCadence": "Linhas inalteradas que seguem o ciclo do contrato",
+      "clientCadenceUnchanged": "Linhas inalteradas que seguem o ciclo do cliente",
+      "basis": "Cada cobrança recorrente é aplicada uma vez por período de serviço. As estimativas excluem impostos e ajustes de fatura.",
+      "line": "Linha do contrato",
+      "current": "Atual",
+      "proposed": "Proposto",
+      "perPeriod": "{{amount}} por período completo",
+      "perMonth": "{{amount}} efetivos por mês",
+      "unnamedLine": "Linha sem nome",
+      "block": "{{hours}} horas por período de serviço",
+      "rollover_one": "As horas não utilizadas permanecem disponíveis por mais {{count}} período de serviço. A frequência desse período muda de {{from}} para {{to}}.",
+      "rollover_other": "As horas não utilizadas permanecem disponíveis por mais {{count}} períodos de serviço. A frequência desses períodos muda de {{from}} para {{to}}.",
+      "decrease": "{{amount}} a menos por mês",
+      "increase": "{{amount}} a mais por mês",
+      "transition": "Período parcial (de {{start}} a {{end}}, sem incluir a data final) · {{amount}}",
+      "acknowledge": "Entendo que essa mudança de ciclo pode afetar cobranças recorrentes."
+      },
     "profileCycles": {
       "default": "O perfil de faturamento padrão é faturado no seu próprio ciclo ({{cycle}}). Este cronograma se aplica aos perfis de faturamento sem ciclo próprio.",
       "separate": "Os encargos na fatura do perfil de faturamento «{{name}}» seguem o ciclo desse perfil ({{cycle}}).",
@@ -1701,7 +1721,7 @@
       "transcriptPermissionDenied": "A Microsoft negou o acesso à transcrição. Peça ao administrador do Teams para verificar as permissões."
     },
     "quickAdd": {
-      "clientRequired": "Selecione um cliente para esta interação",
+      "clientRequired": "Selecione um cliente.",
       "contactPlaceholder": "Selecionar contato",
       "selectClientFirst": "Selecione primeiro um cliente",
       "teams": {
@@ -1731,7 +1751,7 @@
         "checkingCapability": "Verificando a disponibilidade de reuniões do Teams...",
         "createFailed": "Falha ao criar reunião do Teams",
         "createToggle": "Criar reunião do Teams",
-        "endRequired": "O horário de término é necessário para criar uma reunião do Teams",
+        "endRequired": "Insira uma hora de término. A reunião do Teams precisa dela.",
         "invitesDisabled": "Os convites por e-mail estão desativados nas configurações da integração do Teams: a Microsoft não notificará os participantes.",
         "invitesSummary": "A Microsoft enviará convites de calendário por e-mail para: {{recipients}}.",
         "invitesSummaryYou": "você (criador)",
@@ -1742,7 +1762,7 @@
           "not_configured": "A integração do Teams não foi configurada."
         },
         "scheduleSummary": "Uma entrada de agendamento será adicionada ao seu calendário do AlgaPSA.",
-        "startRequired": "A hora de início é necessária para criar uma reunião do Teams",
+        "startRequired": "Insira uma hora de início. A reunião do Teams precisa dela.",
         "unavailable": "A criação de reuniões do Teams não está disponível para este locatário."
       },
       "loadFailed": "Não foi possível carregar as opções de interação. Tente novamente.",
@@ -1759,24 +1779,16 @@
         "placeholder": "Selecionar usuário"
       },
       "endBeforeStart": "O horário de término deve ser igual ou posterior ao horário de início.",
-      "endBeforeStartShort": "O horário de término deve ser igual ou posterior ao horário de início",
       "rangeTooLong": "As interações não podem durar mais de 24 horas.",
       "reflectionLabel": "Adição rápida de interação",
-      "validationIntro": "Corrija os seguintes erros:",
-      "typeRequired": "Selecione um tipo de interação",
-      "titleRequired": "O título é obrigatório",
+      "typeRequired": "Selecione um tipo de interação.",
+      "titleRequired": "Insira um título.",
       "loadingEditor": "Carregando editor...",
       "dialog": {
-        "createTitle": "Adicionar nova interação",
+        "createTitle": "Nova interação",
         "editTitle": "Editar interação"
       },
       "actions": {
-        "cancel": "Cancelar",
-        "cancelHelper": "Cancelar a criação/edição desta interação",
-        "save": "Salvar interação",
-        "saveHelper": "Criar esta nova interação",
-        "update": "Atualizar interação",
-        "updateHelper": "Salvar as alterações desta interação",
         "close": "Fechar caixa de diálogo",
         "closeHelper": "Fechar a caixa de diálogo da interação"
       },
@@ -1788,9 +1800,9 @@
         },
         "title": {
           "label": "Título da interação",
-          "helper": "Insira um título descritivo para esta interação",
-          "placeholder": "Título"
+          "helper": "Insira um título descritivo para esta interação"
         },
+        "titleShort": "Título",
         "notes": {
           "label": "Notas da interação",
           "helper": "Adicione notas detalhadas sobre esta interação"
@@ -2138,6 +2150,7 @@
     "cardOnFileLabel": "Cartão guardado",
     "cardOnFileHint": "Os cartões guardados são geridos pelo cliente no portal do cliente.",
     "noCardOnFile": "Nenhum cartão guardado",
+    "cardOnFileStopped": "Não é possível cobrar neste cartão. O cliente precisa adicionar este cartão novamente ou usar outro no portal do cliente.",
     "cardType": {
       "card": "Cartão",
       "bankAccount": "Conta bancária"

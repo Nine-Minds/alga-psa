@@ -126,7 +126,6 @@
       "enableCompositeMessage": "To use tax components, mark this rate as composite when editing it."
     },
     "brackets": {
-      "intro": "Progressive tax brackets apply different rates to different portions of an amount.",
       "precedence": "When brackets are defined, they take precedence over the flat percentage rate."
     }
   },

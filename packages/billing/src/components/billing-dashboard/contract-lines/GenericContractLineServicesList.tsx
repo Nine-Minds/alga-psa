@@ -329,6 +329,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (value, record) => {
         // Check for bucket billing period mismatch
         const isBucket = record.configurationType === 'Bucket';
@@ -339,7 +340,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
           bucketConfig.billing_period !== contractLineBillingFrequency;
 
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span>{value}</span>
             {hasMismatch && (
               <Badge variant="warning" className="text-xs">
@@ -350,10 +351,11 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       }
     },
-    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name', keep: 4 }, // Changed title and dataIndex
+    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name', kind: 'text', keep: 4 }, // Changed title and dataIndex
     {
       title: t('services.generic.columns.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
       keep: 5,
       render: (value) => {
         const option = BILLING_METHOD_OPTIONS.find(opt => opt.value === value);
@@ -397,8 +399,8 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       },
     },
-    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', keep: 1, render: (value) => value ?? 1 }, // Default to 1 if null/undefined
-    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure', keep: 3 },
+    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', kind: 'number', keep: 1, render: (value) => value ?? 1 }, // Default to 1 if null/undefined
+    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure', kind: 'text', keep: 3 },
     {
       title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
@@ -408,7 +410,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         if (isTemplate && record.configurationType === 'Fixed' && record.typeConfig?.pricing_basis === 'unit') {
           const unitRate = record.typeConfig.base_rate;
           return (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-toolbar">
               <Badge variant="info">
                 {tCatalog('fixedConfig.pricingBasis.unit.label', { defaultValue: 'Recurring seats/units' })}
               </Badge>
@@ -445,7 +447,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             : t('services.generic.badges.standard', { defaultValue: 'Standard' });
         // custom_rate and the default_rate fallback are both stored in minor units
         return (
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-toolbar">
             <Badge variant={badgeVariant}>{badgeLabel}</Badge>
             {rate !== undefined && rate !== null
               ? money(Math.round(Number(rate)), contractCurrency)
@@ -457,6 +459,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
@@ -464,7 +467,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             <Button
               id={`generic-plan-service-actions-${value}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -479,7 +482,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                 id={`edit-generic-plan-service-${value}`}
                 onClick={() => handleEditService(record)}
               >
-                <Settings className="h-4 w-4 mr-2" />
+                <Settings className="h-4 w-4 mr-toolbar" />
                 {t('common.actions.configure', { defaultValue: 'Configure' })}
               </DropdownMenuItem>
             )}
@@ -537,19 +540,19 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     // Using div instead of Card
     <div>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
-        <div className="text-center py-4">
+        <div className="text-center py-empty">
           {t('services.generic.loadingServices', { defaultValue: 'Loading services...' })}
         </div>
       ) : (
         <>
-          <div className="mb-4">
+          <div className="mb-block">
             <DataTable
               id="generic-contract-line-services-table"
               data={planServices}
@@ -567,8 +570,8 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             )}
           </div>
 
-          <div className="mt-6 border-t pt-4">
-            <h4 className="text-md font-medium mb-2">
+          <div className="mt-block border-t pt-block">
+            <h4 className="text-md font-medium mb-title">
               {t('services.generic.addServicesHeading', {
                 defaultValue: 'Add services to contract line',
               })}
@@ -581,7 +584,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
               </p>
             ) : (
               <>
-                <div className="mb-3">
+                <div className="mb-block">
                   <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
                     {servicesAvailableToAdd.map(service => {
                       // Use service_type_name directly from the service object (fetched via updated getServices)
@@ -616,7 +619,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                       return (
                         <div
                           key={service.service_id}
-                          className={`flex items-center space-x-2 p-2 hover:bg-muted/50 rounded ${!hasResolvedRate ? 'bg-warning/10' : ''}`}
+                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/50 rounded ${!hasResolvedRate ? 'bg-warning/10' : ''}`}
                         >
                           <div>
                             <Checkbox
@@ -692,7 +695,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {t('services.generic.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,

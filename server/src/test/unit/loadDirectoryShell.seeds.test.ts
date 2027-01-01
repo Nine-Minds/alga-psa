@@ -10,7 +10,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@alga-psa/auth/actions/permission-actions', () => ({ checkAccountManagementPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions', () => ({ isExperimentalFeatureEnabled: vi.fn(async () => false) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: vi.fn(async () => ({ user_id: 'u1', user_type: 'internal', tenant: 't1', email: 'a@b.c' })),
+  getCurrentUser: vi.fn(async () => ({ user_id: 'u1', user_type: 'internal', tenant: 't1', email: 'a@b.c', roles: [{ role_name: 'Admin' }] })),
   getThemePreferenceAction: mocks.theme,
   getUserAvatarUrlAction: mocks.avatar,
   getUserPreferencesBatch: vi.fn(async () => ({})),
@@ -61,6 +61,13 @@ it('sends the bell only what it renders, and the banner only what it renders', a
   );
   expect(inbox).toMatchObject({ unread_count: 1, unread_high: 1 });
   expect(await shell.platformNotices).toEqual([{ notification_id: 'p1', banner_content: '<b>x</b>', variant: 'info' }]);
+});
+
+it('includes the settings admin flag without sending the role list', async () => {
+  const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
+  const identity = await shell.identity;
+  expect(identity?.isAdmin).toBe(true);
+  expect(identity).not.toHaveProperty('roles');
 });
 
 it('reads the license status once for both the sidebar flag and the banner seed', async () => {

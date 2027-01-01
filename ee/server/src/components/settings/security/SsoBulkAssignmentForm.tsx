@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import { useListController } from "@alga-psa/ui/hooks/useListController";
-import { SettingsField, SettingsPart, SettingsRow } from "@alga-psa/ui/components/SettingsSection";
+import { SettingsField, SettingsList, SettingsPart, SettingsRow } from "@alga-psa/ui/components/SettingsSection";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Tooltip } from "@alga-psa/ui/components/Tooltip";
 import Spinner from "@alga-psa/ui/components/Spinner";
@@ -351,9 +351,8 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
         />
       ),
       dataIndex: "checkbox",
+      kind: "selection",
       keep: 'always',
-      width: "5%",
-      minWidth: "48px",
       sortable: false,
       render: (_: unknown, record: SsoAssignableUser) => {
         const isChecked = selectedUserIds.has(record.userId);
@@ -380,9 +379,8 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.email"),
       dataIndex: "email",
+      kind: "name",
       keep: 'always',
-      width: "30%",
-      minWidth: "200px",
       render: (email: string | null, record: SsoAssignableUser) => (
         <div className="flex flex-col">
           <span className="font-medium text-foreground">{email || "—"}</span>
@@ -393,17 +391,15 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.name"),
       dataIndex: "displayName",
+      kind: "person",
       keep: 2,
-      width: "20%",
-      minWidth: "120px",
       render: (displayName: string | null) => displayName || "—",
     },
     {
       title: t("ssoBulk.form.table.status"),
       dataIndex: "inactive",
+      kind: "status",
       keep: 3,
-      width: "12%",
-      minWidth: "96px",
       render: (inactive: boolean) => (
         <div className="flex flex-wrap gap-2">
           {inactive ? (
@@ -417,9 +413,8 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.linkedProviders"),
       dataIndex: "linkedProviders",
+      kind: "tags",
       keep: 1,
-      width: "18%",
-      minWidth: "130px",
       sortable: false,
       render: (linkedProviders: string[], record: SsoAssignableUser) => {
         if (linkedProviders.length === 0) {
@@ -439,9 +434,8 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.lastLogin"),
       dataIndex: "lastLoginAt",
+      kind: "date",
       keep: 4,
-      width: "15%",
-      minWidth: "120px",
       render: (lastLoginAt: string | null) => formatDate(lastLoginAt),
     },
   ];
@@ -499,66 +493,68 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           />
         </SettingsField>
 
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <>
-              <span className="text-sm text-muted-foreground">
-                {selectionCount === 0
-                  ? t("ssoBulk.form.noneSelected")
-                  : t("ssoBulk.form.selected", { count: selectionCount })}
-              </span>
-              {selectionCount > 0 && (
-                <Button
-                  id="bulk-sso-clear-selection-button"
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearSelection}
-                >
-                  {t("ssoBulk.form.clearSelection")}
-                </Button>
-              )}
-            </>
-          )}
-        />
-
-        <ActionButtons
-          disableActions={disableActions}
-          disabledReason={disabledReason}
-          isPending={isPending}
-          lastMode={lastMode}
-          onPreview={handlePreview}
-          onExecute={handleExecute}
-          location="top"
-          mode={assignmentMode}
-        />
-
-        {tableError && (
-          <Alert variant="destructive">
-            <AlertDescription>{tableError}</AlertDescription>
-          </Alert>
-        )}
-
-        {tableLoading ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <Spinner size="sm" />
-            <p className="mt-4 text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
-          </div>
-        ) : users.length === 0 ? (
-          <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-            {list.isFiltered ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
-          </div>
-        ) : (
-          <DataTable
-            id="sso-bulk-users-table"
-            data={users}
-            columns={userTableColumns}
-            pagination={true}
-            totalItems={list.total}
-            {...list.paging}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <>
+                <span className="text-sm text-muted-foreground">
+                  {selectionCount === 0
+                    ? t("ssoBulk.form.noneSelected")
+                    : t("ssoBulk.form.selected", { count: selectionCount })}
+                </span>
+                {selectionCount > 0 && (
+                  <Button
+                    id="bulk-sso-clear-selection-button"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearSelection}
+                  >
+                    {t("ssoBulk.form.clearSelection")}
+                  </Button>
+                )}
+              </>
+            )}
           />
-        )}
+
+          <ActionButtons
+            disableActions={disableActions}
+            disabledReason={disabledReason}
+            isPending={isPending}
+            lastMode={lastMode}
+            onPreview={handlePreview}
+            onExecute={handleExecute}
+            location="top"
+            mode={assignmentMode}
+          />
+
+          {tableError && (
+            <Alert variant="destructive">
+              <AlertDescription>{tableError}</AlertDescription>
+            </Alert>
+          )}
+
+          {tableLoading ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <Spinner size="sm" />
+              <p className="mt-4 text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
+            </div>
+          ) : users.length === 0 ? (
+            <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
+              {list.isFiltered ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
+            </div>
+          ) : (
+            <DataTable
+              id="sso-bulk-users-table"
+              data={users}
+              columns={userTableColumns}
+              pagination={true}
+              totalItems={list.total}
+              {...list.paging}
+            />
+          )}
+        </SettingsList>
 
         <Alert variant="info">
           <AlertDescription>

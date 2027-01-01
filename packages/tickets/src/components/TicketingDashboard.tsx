@@ -94,12 +94,13 @@ import { useCapability, useRangeSelection } from '@alga-psa/ui/hooks';
 import type { TicketingDisplaySettings } from '../actions/ticketDisplaySettings';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { createTicketColumns, TICKET_COLUMNS } from '@alga-psa/tickets/lib';
+import { createTicketColumns, resolveTicketColumnOrder, resolveTicketColumnVisibility, TICKET_COLUMNS, TICKET_LIST_COLUMNS } from '@alga-psa/tickets/lib';
+import type { TicketListViewFilters } from '@alga-psa/list-views';
+import type { ListViewsController } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import BoardHeader from './BoardHeader';
-import TicketViewMenu from './TicketViewMenu';
 import {
   captureTicketViewSettings,
-  ticketViewDiffersFromSaved,
   TICKET_VIEW_DENSITY_DEFAULT,
   TICKET_VIEW_DENSITY_STEP,
   type ResolvedTicketViewSettings,
@@ -117,7 +118,8 @@ import {
 } from '../actions/ticketDisplaySettings';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import { ChangedSinceLoad } from '../lib/changedSinceLoad';
+import { ChangedSinceLoad, type ChangedKind } from '../lib/changedSinceLoad';
+import { buildFocusedListFilters, type TicketListFocus } from '../lib/ticketListFocus';
 import { handleTicketListChangeForDashboard } from '../lib/liveTicketChangeWiring';
 import { useTicketListChanges } from '../hooks/useTicketListChanges';
 import type { TicketListChange } from '../lib/listChangeFilters';
@@ -175,6 +177,10 @@ interface TicketingDashboardProps {
   loadedAt: number;
   loadedFilters: Partial<ITicketListFilters>;
   onRefreshListForChanges: () => Promise<boolean>;
+  /** Replace the list with just the tickets of one changed kind (a temporary overlay, not a filter edit). */
+  onFocusOnChanges?: (kind: ChangedKind, ticketIds: string[], capped?: boolean) => Promise<boolean>;
+  /** The overlay the rows on screen belong to; null when the full list is shown. */
+  focus?: TicketListFocus | null;
   initialBoards: IBoard[];
   initialStatuses: TicketStatusFilterOption[];
   initialPriorities: SelectOption[];
@@ -239,17 +245,11 @@ interface TicketingDashboardProps {
    */
   viewPresentation?: ResolvedTicketViewSettings;
   onViewPresentationChange?: (update: Partial<ResolvedTicketViewSettings>) => void;
-  /** The resolved baseline for the active tab, for the "differs from saved" dot. */
-  savedViewSettings?: TicketViewSettings | null;
   /** True when this tab has a stored document of its own (Reset has work to do). */
   hasStoredDefaultView?: boolean;
   onSavedViewChanged?: (boardId: string | null, saved: TicketViewSettings | null) => void;
-  /**
-   * Named-view picker, rendered beside the View menu (the container owns its state).
-   * It is given the search box's live text: the container's `searchQuery` lags it by
-   * the debounce and is empty during a smart search.
-   */
-  renderListViewPicker?: (searchText: string) => React.ReactNode;
+  /** The saved views of the list. The container owns their state. */
+  listViews?: ListViewsController<TicketListViewFilters>;
   /** Controlled column widths for the ticket table (named views capture and apply them). */
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
@@ -368,6 +368,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   loadedAt,
   loadedFilters,
   onRefreshListForChanges,
+  onFocusOnChanges,
+  focus = null,
   initialBoards,
   initialStatuses,
   initialPriorities,
@@ -407,10 +409,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   useAlgaDeskQuickAddForm = false,
   viewPresentation,
   onViewPresentationChange,
-  savedViewSettings,
   hasStoredDefaultView = false,
   onSavedViewChanged,
-  renderListViewPicker,
+  listViews,
   columnSizing,
   onColumnSizingChange,
   listCallout,
@@ -433,14 +434,29 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const recoveryRequestedRef = useRef(false);
   const recoverChangesRef = useRef<(() => void) | null>(null);
   const [, setChangeRevision] = useState(0);
+  // Change tracking always describes the *full* list. A focused load (the live-change overlay) shows other
+  // rows under other filters, so it must neither reload the tracker nor feed recovery.
+  const fullListRef = useRef({ tickets: initialTickets, loadedAt, filters: loadedFilters });
+  const acknowledgedFocusRef = useRef<TicketListFocus | null>(null);
   useLayoutEffect(() => {
+    if (focus) {
+      // Entering focus acknowledges only the tickets it shows (a capped focus leaves the rest tracked), as of the focused query's completion.
+      if (acknowledgedFocusRef.current !== focus) {
+        changeStateRef.current.acknowledge(focus.kind, focus.ticketIds, loadedAt);
+        acknowledgedFocusRef.current = focus;
+        setChangeRevision(value => value + 1);
+      }
+      return;
+    }
+    acknowledgedFocusRef.current = null;
+    fullListRef.current = { tickets: initialTickets, loadedAt, filters: loadedFilters };
     changeStateRef.current.load(initialTickets.flatMap(ticket => ticket.ticket_id ? [ticket.ticket_id] : []), loadedFilters, user?.user_id ?? '', loadedAt);
     setChangeRevision(value => value + 1);
-  }, [initialTickets, loadedAt, loadedFilters, user?.user_id]);
+  }, [initialTickets, loadedAt, loadedFilters, focus, user?.user_id]);
   const receiveTicketChange = useCallback((event: TicketListChange) => {
-    handleTicketListChangeForDashboard(event, changeStateRef.current, loadedFilters.searchQuery ?? '',
+    handleTicketListChangeForDashboard(event, changeStateRef.current, fullListRef.current.filters.searchQuery ?? '',
       () => setChangeRevision(value => value + 1), () => recoverChangesRef.current?.());
-  }, [loadedFilters.searchQuery]);
+  }, []);
   const recoverTicketChanges = useCallback(async (_outageStartedAt: number) => {
     if (recoveryRunningRef.current) {
       recoveryRequestedRef.current = true;
@@ -448,19 +464,21 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     }
     recoveryRunningRef.current = true;
     const requestedSnapshot = changeStateRef.current.getSnapshot();
+    const full = fullListRef.current;
     try {
       const result = await getTicketChangeCounts(
-        loadedFilters as ITicketListFilters,
-        initialTickets.flatMap(ticket => ticket.ticket_id ? [ticket.ticket_id] : []),
-        loadedAt,
+        full.filters as ITicketListFilters,
+        full.tickets.flatMap(ticket => ticket.ticket_id ? [ticket.ticket_id] : []),
+        full.loadedAt,
         boardTrackingSinceRef.current,
       );
       if (isActionMessageError(result) || isActionPermissionError(result)) return;
       changeStateRef.current.setFallbackSnapshot({
-        since: loadedAt, asOf: result.asOf,
+        since: full.loadedAt, asOf: result.asOf,
         newCount: result.newCount, updatedCount: result.updatedCount, boards: result.boards,
         boardLatestAt: result.boardLatestAt,
-        updatedTicketIds: initialTickets.flatMap((ticket, index) => result.loadedChanged[index] && ticket.ticket_id ? [ticket.ticket_id] : []),
+        newTicketIds: result.newTicketIds,
+        updatedTicketIds: full.tickets.flatMap((ticket, index) => result.loadedChanged[index] && ticket.ticket_id ? [ticket.ticket_id] : []),
       }, requestedSnapshot.generation);
       setChangeRevision(value => value + 1);
     } catch (error) {
@@ -472,20 +490,27 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         recoverChangesRef.current?.();
       }
     }
-  }, [loadedAt, loadedFilters, initialTickets]);
-  recoverChangesRef.current = () => { void recoverTicketChanges(loadedAt); };
+  }, []);
+  recoverChangesRef.current = () => { void recoverTicketChanges(fullListRef.current.loadedAt); };
   useTicketListChanges(user?.tenant, receiveTicketChange, {
     onUnavailable: recoverTicketChanges,
     onRecovered: recoverTicketChanges,
   });
   useEffect(() => {
-    if (changeStateRef.current.hasFallback()) void recoverTicketChanges(loadedAt);
-  }, [loadedAt, loadedFilters, recoverTicketChanges]);
+    if (!focus && changeStateRef.current.hasFallback()) void recoverTicketChanges(loadedAt);
+  }, [loadedAt, loadedFilters, focus, recoverTicketChanges]);
   const changeCounts = changeStateRef.current.getCounts();
   const changedBoardIds = changeStateRef.current.boards();
   const refreshChangedTickets = useCallback(async () => {
     await onRefreshListForChanges();
   }, [onRefreshListForChanges]);
+  const focusChangedTickets = useCallback(async (kind: ChangedKind) => {
+    const ids = changeStateRef.current.ticketIds(kind);
+    // Nothing identifiable to show (e.g. only a capped remainder is left): the full list is the answer.
+    if (!onFocusOnChanges || ids.length === 0) { await onRefreshListForChanges(); return; }
+    const counts = changeStateRef.current.getCounts();
+    await onFocusOnChanges(kind, ids, (kind === 'new' ? counts.newCount : counts.updatedCount) > ids.length);
+  }, [onFocusOnChanges, onRefreshListForChanges]);
   // The server offers the responsibility column, filter and seat views; the capability is the client's own kill
   // switch over them, so a closed capability shows none of the seat list UI whatever the payload carries.
   const { enabled: seatServed } = useCapability('co-managed-seat');
@@ -981,9 +1006,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     [boards, selectedBoard]
   );
 
-  // The live view, projected into the same shape as what is stored, so the
-  // "differs from saved" comparison is between like and like. Board scope and
-  // search are excluded by capture, so they can never make a view look dirty.
+  // What saving a default stores. Capture leaves out board scope and search.
   const liveViewSettings = useMemo<TicketViewSettings>(() => captureTicketViewSettings({
     filters: { ...filterValues, sortBy, sortDirection },
     columnVisibility: viewPresentation?.columnVisibility,
@@ -991,11 +1014,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     tagsInlineUnderTitle: viewPresentation?.tagsInlineUnderTitle,
     densityLevel: viewPresentation?.densityLevel,
   }), [filterValues, sortBy, sortDirection, viewPresentation]);
-
-  const viewIsDirty = useMemo(
-    () => ticketViewDiffersFromSaved(liveViewSettings, savedViewSettings),
-    [liveViewSettings, savedViewSettings]
-  );
 
   // Where a save goes depends on which tab is active: a board tab writes that
   // board's document, the All-tickets tab writes the tenant layer that already
@@ -1042,7 +1060,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         return;
       }
       onSavedViewChanged?.(selectedBoard, null);
-      toast.success(t('dashboard.viewMenu.reset', 'Reset to tenant default'));
+      toast.success(t('dashboard.viewMenu.reset', 'This board now uses the default for everyone'));
     } catch (error) {
       handleError(error, t('dashboard.viewMenu.resetFailed', 'Failed to reset the view'));
     } finally {
@@ -1158,7 +1176,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (!clientId) return;
 
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">
+      <div className="text-sm text-gray-600">
         {t('dashboard.drawer.loading', 'Loading...')}
       </div>,
       undefined,
@@ -1169,7 +1187,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       const client = await getClientById(clientId);
       if (!client) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">
+          <div className="text-sm text-gray-600">
             {t('dashboard.drawer.clientNotFound', 'Client not found.')}
           </div>
         );
@@ -1180,7 +1198,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         renderClientDetails
           ? renderClientDetails({ id: `${id}-client-details`, client })
           : (
-            <div className="p-4 text-sm text-gray-600">
+            <div className="text-sm text-gray-600">
               {t('dashboard.drawer.clientRendererMissing', 'Client details are unavailable in this context.')}
             </div>
           ),
@@ -1191,7 +1209,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       const message = e instanceof Error
         ? e.message
         : t('dashboard.drawer.clientLoadFailed', 'Failed to load client.');
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>);
+      replaceDrawer(<div className="text-sm text-red-600">{message}</div>);
     }
   }, [id, openDrawer, replaceDrawer, renderClientDetails, t]);
 
@@ -1199,7 +1217,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (!contactNameId) return;
 
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">
+      <div className="text-sm text-gray-600">
         {t('dashboard.drawer.loading', 'Loading...')}
       </div>,
       undefined,
@@ -1210,7 +1228,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       const contact = await getContactByContactNameId(contactNameId);
       if (!contact) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">
+          <div className="text-sm text-gray-600">
             {t('info.contactNotFound', 'Contact not found.')}
           </div>
         );
@@ -1230,7 +1248,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             userId: currentUser?.user_id,
           })
           : (
-            <div className="p-4 text-sm text-gray-600">
+            <div className="text-sm text-gray-600">
               {t('dashboard.drawer.contactRendererMissing', 'Contact details are unavailable in this context.')}
             </div>
           ),
@@ -1241,7 +1259,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       const message = e instanceof Error
         ? e.message
         : t('info.contactLoadFailed', 'Failed to load contact.');
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>);
+      replaceDrawer(<div className="text-sm text-red-600">{message}</div>);
     }
   }, [currentUser?.user_id, id, openDrawer, replaceDrawer, renderContactDetails, t]);
 
@@ -1456,7 +1474,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     setOffPageBoardById(prev => (Object.keys(prev).length === 0 ? prev : {}));
   }, []);
 
-  const exportFilters = useMemo((): ITicketListFilters => ({
+  const listFilters = useMemo((): ITicketListFilters => ({
     boardIds: selectedBoards.length > 0 ? selectedBoards : undefined,
     excludeBoardIds: excludedBoards.length > 0 ? excludedBoards : undefined,
     statusId: selectedStatus,
@@ -1487,9 +1505,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
   ]);
+  // Select-all-matching, bulk actions and export act on what is shown, so while the live-change overlay is
+  // up they use its request instead of the list's own filters.
+  const exportFilters = useMemo((): ITicketListFilters => (
+    focus ? buildFocusedListFilters(focus, { sortBy, sortDirection }) : listFilters
+  ), [focus, listFilters, sortBy, sortDirection]);
 
   // Smart search runs over the chips alone; the typed text is the Jev query.
-  const smartSearchFilters = useMemo((): ITicketListFilters => ({ ...exportFilters, searchQuery: '' }), [exportFilters]);
+  const smartSearchFilters = useMemo((): ITicketListFilters => ({ ...listFilters, searchQuery: '' }), [listFilters]);
   const smartSearchFiltersKey = useMemo(() => JSON.stringify(smartSearchFilters), [smartSearchFilters]);
   const smartSearchFiltersStale = smartSearch.active && smartSearch.filtersKey !== smartSearchFiltersKey;
 
@@ -1844,7 +1867,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       categories,
       categoryAliases,
       boards,
-      // The live view outranks the tenant document here: the View menu is
+      // The live view outranks the tenant document here: the view menu is
       // interaction state layered over the resolved board->tenant->catalog
       // result, so what the user just toggled must win over what was stored.
       displaySettings: viewPresentation
@@ -2248,7 +2271,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     return TICKET_COLUMNS.map((column) => {
       const dataIndexKey = column.dataIndex;
-      const label = t(column.titleKey, column.titleFallback);
+      const label = t(column.labelKey, column.label);
       const knownRenderer = renderByDataIndex[dataIndexKey];
 
       return {
@@ -2498,20 +2521,22 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
-          <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}
-            className="chip-primary mb-block w-full rounded-md px-3 py-2 text-left text-sm font-medium hover:underline disabled:opacity-60"
+          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-3 py-1 text-sm font-medium"
             aria-live="polite">
-            {changeCounts.newCount > 0 && changeCounts.updatedCount > 0
-              ? t(`live.both.${changeCounts.newCount === 1 ? 'oneNew' : 'manyNew'}.${changeCounts.updatedCount === 1 ? 'oneUpdated' : 'manyUpdated'}`,
-                  changeCounts.newCount === 1
-                    ? changeCounts.updatedCount === 1 ? '1 new ticket and 1 updated ticket' : '1 new ticket and {{updatedCount}} updated tickets'
-                    : changeCounts.updatedCount === 1 ? '{{newCount}} new tickets and 1 updated ticket' : '{{newCount}} new tickets and {{updatedCount}} updated tickets', changeCounts)
-              : changeCounts.newCount > 0
-                ? t(changeCounts.newCount === 1 ? 'live.newOne' : 'live.newMany',
-                    changeCounts.newCount === 1 ? '1 new ticket' : '{{count}} new tickets', { count: changeCounts.newCount })
-                : t(changeCounts.updatedCount === 1 ? 'live.updatedOne' : 'live.updatedMany',
-                    changeCounts.updatedCount === 1 ? '1 ticket updated' : '{{count}} tickets updated', { count: changeCounts.updatedCount })}
-          </button>
+            {changeCounts.newCount > 0 && (
+              <Button id="ticket-list-changes-new" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('new')} disabled={isLoadingMore}>
+                {t('live.newCount', { count: changeCounts.newCount, defaultValue: changeCounts.newCount === 1 ? '{{count}} new ticket' : '{{count}} new tickets' })}
+              </Button>
+            )}
+            {changeCounts.updatedCount > 0 && (
+              <Button id="ticket-list-changes-updated" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('updated')} disabled={isLoadingMore}>
+                {t('live.updatedCount', { count: changeCounts.updatedCount, defaultValue: changeCounts.updatedCount === 1 ? '{{count}} ticket updated' : '{{count}} tickets updated' })}
+              </Button>
+            )}
+            <Button id="ticket-list-changes-refresh" type="button" variant="link" size="xs" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}>
+              {t('live.refresh', 'Refresh list')}
+            </Button>
+          </div>
         )}
         {/* Gated on resolveActiveBoardId via selectedBoard rather than on a
             second board-selection derivation: the highlighted tab, the
@@ -2528,6 +2553,21 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         )}
         <ListToolbarSurface density={densityClasses}>
           <ReflectionContainer id={`${id}-filters`} label="Ticket DashboardFilters">
+            {focus && (
+              <div id="ticket-list-focus-notice" className="mb-block flex flex-wrap items-center gap-x-block gap-y-fact text-sm" role="status">
+                <span>
+                  {t(`live.${focus.kind === 'new' ? 'focusNew' : 'focusUpdated'}${focus.capped ? 'Capped' : ''}`, {
+                    count: totalCount,
+                    defaultValue: focus.capped
+                      ? (focus.kind === 'new' ? 'Showing the first {{count}} new tickets (more are not shown)' : 'Showing the first {{count}} updated tickets (more are not shown)')
+                      : (focus.kind === 'new' ? 'Showing {{count}} new tickets' : 'Showing {{count}} updated tickets'),
+                  })}
+                </span>
+                <Button id="ticket-list-focus-show-all" type="button" variant="link" size="xs" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}>
+                  {t('live.showAll', 'Show all tickets')}
+                </Button>
+              </div>
+            )}
             <ListFilterToolbar
               controller={{ ...list, reset: handleResetFilters }}
               density={densityClasses}
@@ -2545,7 +2585,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 </Button>
               )}
               end={<>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Label htmlFor={`${id}-bundle-view-toggle`} className={`${densityClasses.tagSize === 'sm' ? 'text-xs' : 'text-sm'} text-gray-600`}>
                     {t('dashboard.bundledToggle', 'Bundled')}
                   </Label>
@@ -2557,20 +2597,31 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   />
                 </div>
                 <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-                {renderListViewPicker?.(searchDraft)}
-                {viewPresentation && onViewPresentationChange && (
-                  <TicketViewMenu
-                    id={`${id}-view-menu`}
-                    view={viewPresentation}
-                    onChange={onViewPresentationChange}
-                    isDirty={viewIsDirty}
-                    canManageDefaults={canManageViewDefaults}
-                    scope={selectedBoard ? 'board' : 'tenant'}
-                    onSaveDefault={handleSaveDefaultView}
-                    onResetDefault={handleResetDefaultView}
-                    hasStoredDefault={hasStoredDefaultView}
-                    isSaving={isSavingView}
-                    t={t as (key: string, fallback: string) => string}
+                {listViews && viewPresentation && onViewPresentationChange && (
+                  <ListViewMenu
+                    id="tickets-view-picker"
+                    // The box's live text: the container's `searchQuery` lags it by the
+                    // debounce and is empty during a smart search.
+                    controller={{ ...listViews, currentSearch: searchDraft.trim() }}
+                    columns={{
+                      catalog: TICKET_LIST_COLUMNS,
+                      value: viewPresentation,
+                      onChange: (next) => onViewPresentationChange({
+                        columnVisibility: resolveTicketColumnVisibility(next?.columnVisibility),
+                        columnOrder: resolveTicketColumnOrder(next?.columnOrder),
+                      }),
+                    }}
+                    density={{ value: ticketListDensityLevel, onChange: handleTicketListDensityChange, step: TICKET_VIEW_DENSITY_STEP }}
+                    defaults={{
+                      source: selectedBoard && hasStoredDefaultView ? 'board' : 'everyone',
+                      manage: canManageViewDefaults ? {
+                        scope: selectedBoard ? 'board' : 'everyone',
+                        canReset: hasStoredDefaultView,
+                        isSaving: isSavingView,
+                        onSave: handleSaveDefaultView,
+                        onReset: handleResetDefaultView,
+                      } : undefined,
+                    }}
                   />
                 )}
               </>}
@@ -2777,7 +2828,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
       {(() => {
         const bulkMoveFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${id}-bulk-move-cancel`}
               variant="outline"
@@ -2810,10 +2861,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       >
         <DialogContent>
           {bulkMoveErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.move.failedItemsHeading', 'The following tickets could not be moved:')}</p>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-head space-y-fact">
                   {bulkMoveErrors.map(error => {
                     const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
                     const label = detail?.ticket_number || detail?.title || error.ticketId;
@@ -2828,20 +2879,20 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             </Alert>
           )}
           {destinationStatusError && (
-            <Alert variant="warning" className="mb-4">
+            <Alert variant="warning" className="mb-block">
               <AlertDescription>
                 {destinationStatusError}
               </AlertDescription>
             </Alert>
           )}
-          <div className="mb-4 space-y-1">
+          <div className="mb-block space-y-fact">
             <p className="text-gray-600">
               {t('bulk.move.description', 'Select a destination board and status, then confirm moving the selected tickets.')}
             </p>
           </div>
-          <div className="mb-4 space-y-3">
+          <div className="mb-block space-y-block">
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationBoard', 'Destination board')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationBoard', 'Destination board')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-board`}
                 value={selectedDestinationBoardId}
@@ -2857,7 +2908,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               />
             </div>
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationStatus', 'Destination status')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationStatus', 'Destination status')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-status`}
                 value={selectedDestinationStatusId}
@@ -2868,7 +2919,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               />
             </div>
           </div>
-          <div className="mb-4">
+          <div className="mb-block">
             <TicketNotificationSuppressionControl
               idPrefix={`${id}-bulk-move-notification-suppression`}
               value={bulkMoveNotificationSuppression}
@@ -2880,7 +2931,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-4 py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
@@ -2894,7 +2945,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-3 text-sm text-gray-500">
+              <div className="p-card text-sm text-gray-500">
                 {t('bulk.move.noTicketsSelected', 'No tickets selected.')}
               </div>
             )}
@@ -2906,7 +2957,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
       {(() => {
         const bulkDeleteFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${id}-bulk-delete-cancel`}
               variant="outline"
@@ -2940,10 +2991,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       >
         <DialogContent>
           {bulkDeleteErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.delete.failedItemsHeading', 'The following tickets could not be deleted:')}</p>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-head space-y-fact">
                   {bulkDeleteErrors.map(error => {
                     const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
                     const label = detail?.ticket_number || detail?.title || error.ticketId;
@@ -2965,11 +3016,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 : 'Are you sure you want to delete these {{count}} tickets? This action cannot be undone.',
             })}
           </p>
-          <div className="mt-4 max-h-60 overflow-y-auto rounded-md border border-gray-200">
+          <div className="mt-block max-h-60 overflow-y-auto rounded-md border border-gray-200">
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-4 py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
@@ -2983,7 +3034,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-3 text-sm text-gray-500">
+              <div className="p-card text-sm text-gray-500">
                 {t('bulk.delete.noTicketsSelected', 'No tickets selected.')}
               </div>
             )}

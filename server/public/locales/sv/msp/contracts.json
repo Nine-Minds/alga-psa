@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Skapa avtal",
-      "saveAsDraft": "Spara som utkast",
-      "updateContract": "Uppdatera avtal"
+      "saveAsDraft": "Spara som utkast"
     },
     "documents": {
       "loading": "Läser in dokument…"
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Faktureringsintervall *",
       "billingFrequencyPlaceholder": "Välj faktureringsintervall",
-      "clientLabel": "Kund *",
+      "clientLabel": "Kund",
       "clientPlaceholder": "Välj en kund",
-      "contractNameLabel": "Avtalsnamn *",
+      "contractNameLabel": "Avtalsnamn",
       "contractNamePlaceholder": "T.ex. MSP-standardtjänster",
       "currencyHint": "Valutan baseras på kundens standardvaluta.",
-      "descriptionLabel": "Beskrivning (valfri)",
+      "descriptionLabel": "Beskrivning",
       "descriptionPlaceholder": "Lägg till ytterligare anteckningar om avtalet…",
       "endDateHint": "Lämna tomt för löpande avtal utan fast slutdatum.",
-      "endDateLabel": "Slutdatum (valfritt)",
+      "endDateLabel": "Slutdatum",
       "noticePeriodLabel": "Uppsägningstid (dagar)",
       "renewalModePlaceholder": "Välj förnyelseläge",
       "renewalSettingsDescription": "Konfigurera förnyelse för den här kundavtalstilldelningen.",
       "renewalSettingsTitle": "Förnyelseinställningar",
       "renewalTermLabel": "Förnyelseperiod (månader)",
       "selectClientFirst": "Välj en kund först",
-      "startDateLabel": "Startdatum *",
+      "startDateLabel": "Startdatum",
       "useTenantDefaultsDescription": "Tillämpa organisationens inställningar för förnyelseläge och uppsägningstid.",
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse",
       "billingProfileLabel": "Faktureringsprofil",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Valda rader på avtalets eget schema ({{lineCount}}) behåller sin egen frekvens."
     },
     "po": {
-      "amountLabel": "Inköpsorderbelopp (valfritt)",
-      "numberLabel": "Inköpsordernummer *",
+      "amountLabel": "Inköpsorderbelopp",
+      "numberLabel": "Inköpsordernummer",
       "numberPlaceholder": "T.ex. PO-2024-12345",
       "requirePurchaseOrder": "Kräv inköpsorder",
       "requirePurchaseOrderTooltip": "När detta är aktiverat kan fakturor för avtalet inte skapas utan ett inköpsordernummer."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Alla typer",
       "empty": "Inga förinställningar för avtalsrader är tillgängliga. Du kan lägga till dem senare.",
-      "heading": "Förinställningar för avtalsrader (valfritt)",
+      "heading": "Förinställningar för avtalsrader",
       "headingTooltip": "Välj förinställningar för avtalsrader att kopiera till avtalet. Du kan lägga till fler senare.",
       "loading": "Läser in förinställningar för avtalsrader…",
       "noMatches": "Inga förinställningar för avtalsrader matchar din sökning.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Välj typ"
     },
     "title": {
-      "create": "Skapa avtal",
+      "create": "Nytt avtal",
       "edit": "Redigera avtal"
     },
     "validation": {
-      "billingFrequency": "Faktureringsintervall",
-      "client": "Kund",
-      "contractName": "Avtalsnamn",
+      "client": "Välj en kund.",
+      "contractName": "Ange ett avtalsnamn.",
       "failedToSave": "Det gick inte att spara avtalet",
-      "noticePeriodInvalid": "Uppsägningstiden i dagar måste vara ett heltal som är noll eller större",
-      "poNumberRequired": "Inköpsordernummer (krävs när inköpsorder är aktiverat)",
-      "renewalTermInvalid": "Förnyelseperioden i månader måste vara ett positivt heltal för avtal med automatisk förnyelse",
-      "requiredFields": "Fyll i de obligatoriska fälten:",
-      "startDate": "Startdatum"
+      "noticePeriodInvalid": "Ange uppsägningstiden i hela dagar, 0 eller fler.",
+      "poNumberRequired": "Ange ett inköpsordernummer eller stäng av \"Kräv inköpsorder\".",
+      "renewalTermInvalid": "Ange förnyelseperioden i hela månader, 1 eller fler.",
+      "startDate": "Ange ett startdatum.",
+      "endBeforeStart": "Slutdatumet är före startdatumet. Ändra ett av dem."
+    },
+    "sections": {
+      "contract": "Avtal",
+      "contractDescription": "Vem avtalet gäller för och hur länge det löper.",
+      "purchaseOrder": "Inköpsorder",
+      "purchaseOrderDescription": "För en kund som bara betalar mot ett inköpsordernummer.",
+      "lines": "Avtalsrader",
+      "linesDescription": "Vad som faktureras enligt avtalet."
     }
   },
   "contractForm": {
@@ -2605,7 +2610,15 @@
       "prefillUnchanged": "Inlästa värden från {{window}} matchar den nuvarande antagna aktiviteten.",
       "loadingHistory": "Läser in historisk aktivitet…",
       "prefillChange": "Inläst värde: {{before}} → {{after}} {{unit}} per tjänsteperiod",
-      "prefillOverrides": "Periodvärden har lästs in: {{count}}"
+      "prefillOverrides": "Periodvärden har lästs in: {{count}}",
+      "advanceTiming": "I förskott",
+      "arrearsTiming": "I efterskott",
+      "entriesPerPeriod": "Poster per period",
+      "afterHoursPercent": "% utanför kontorstid",
+      "historyLoaded": "Historisk aktivitet inläst",
+      "invalidEntries": "Ange ett positivt heltal.",
+      "invalidAfterHours": "Ange en procentsats från 0 till 100.",
+      "shapeHint": "Fördelningen gäller varje period. Tomma fält använder en post och pottens vanliga förbrukningstakt."
     },
     "compare": {
       "added": "Tillagd",
@@ -2631,6 +2644,7 @@
       "clientRequired": "Välj en kund innan du simulerar.",
       "historyRequiresClient": "Historiska antaganden kräver ett scenario som är knutet till en riktig kund. Välj en kund för den här simuleringen och försök igen.",
       "invalidReplayRange": "Uppspelningsintervallet är ogiltigt. Välj ett intervall som slutar efter att det börjar och omfattar högst 120 faktureringsperioder.",
+      "invalidActivityShape": "Aktivitetsmönstret är ogiltigt. Använd ett positivt heltal för poster per period och en procentsats utanför kontorstid från 0 till 100.",
       "scenarioInvalid": "Det här scenariot kan inte simuleras eftersom dess uppsättning är ofullständig. Ladda om sidan och försök igen.",
       "scenarioReferenceInvalid": "Det här scenariot hänvisar till något som inte längre är tillgängligt, till exempel en avtalsrad, tjänst, skattesats eller kundplats. Ladda om sidan för att utgå från det nuvarande avtalet.",
       "horizonTooLong": "En simulering kan omfatta högst {{maxPeriods}} hela faktureringsperioder. Välj en kortare horisont.",
@@ -2644,6 +2658,10 @@
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
       "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där, så totalen är ofullständig. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingHourlyRate": "{{serviceName}} saknar timtaxa i {{currencyCode}}, så dess timmar utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {
@@ -2855,7 +2873,22 @@
         "timing": "Tidpunkt",
         "minimum": "Minimum",
         "maximum": "Maximum"
-      }
+      },
+      "editPool": "Redigera ingående pott",
+      "sharedPoolHint": "Villkoren gäller alla tjänster i den här potten.",
+      "poolOveragePerHour": "Överförbrukning per timme ({{currency}})",
+      "poolOveragePerUnit": "Överförbrukning per enhet ({{currency}})",
+      "poolRollover": "För över outnyttjat saldo",
+      "applyPoolEdit": "Använd i simuleringen",
+      "poolEditChanged": "Den valda tjänstens pott har ändrats. Öppna pottredigeraren igen.",
+      "poolEditUnavailable": "Tjänstens pott kan inte redigeras här. Kontrollera pottens konfiguration.",
+      "saveScenario": "Spara scenario",
+      "reloadScenario": "Läs in sparat scenario",
+      "savedInTab": "Scenariot har sparats på den här fliken.",
+      "saveFailed": "Webbläsaren kunde inte spara scenariot.",
+      "noSavedScenario": "Det finns inget sparat scenario för det här avtalet på den här fliken.",
+      "reloaded": "Det sparade scenariot har lästs in.",
+      "reloadFailed": "Webbläsaren kunde inte läsa in det sparade scenariot."
     },
     "timeline": {
       "deltaDown": "−{{amount}} jämfört med nuvarande avtal",

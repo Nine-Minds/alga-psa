@@ -6,7 +6,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -49,6 +49,7 @@ import {
 import { isMicrosoftConsumerEnterpriseEdition } from '../../lib/microsoftConsumerVisibility';
 import { getMicrosoftConsumerSetupStatus } from '@alga-psa/integrations/actions';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 const IMAP_RESYNC_FAST_POLL_INTERVAL_MS = 5_000;
 const IMAP_RESYNC_FAST_POLL_DURATION_MS = 120_000;
@@ -440,16 +441,16 @@ function EmailProviderConfigurationContent({
   const openEditDrawer = (provider: PublicEmailProvider) => {
     openDrawer(
       (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-xl font-semibold">{t('configuration.editDrawer.title', {
+        <div className="space-y-block">
+          <DrawerHeader
+            title={t('configuration.editDrawer.title', {
               defaultValue: 'Edit email provider',
-            })}</h2>
-            <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
-              defaultValue: 'Update configuration for {{providerName}}',
-              providerName: provider.providerName,
-            })}</p>
-          </div>
+            })}
+          />
+          <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
+            defaultValue: 'Update configuration for {{providerName}}',
+            providerName: provider.providerName,
+          })}</p>
           {provider.providerType === 'microsoft' && (
             <MicrosoftProviderForm
               tenant={tenant}
@@ -482,7 +483,7 @@ function EmailProviderConfigurationContent({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
+      <div className="flex items-center justify-center p-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('configuration.loading', {
@@ -554,18 +555,18 @@ function EmailProviderConfigurationContent({
             </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.microsoft.title', {
-              defaultValue: 'Microsoft 365 setup',
-            })}</h4>
+        <SettingsSection
+          title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}
+          description={t('configuration.setup.description', { defaultValue: 'What to prepare at Microsoft or Google before you add a mailbox here.' })}
+        >
+          <SettingsPart title={t('configuration.setup.microsoft.title', { defaultValue: 'Microsoft 365 setup' })}>
             <p className="text-sm text-muted-foreground">
               {t('configuration.setup.microsoft.ownApp', {
                 defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
               })}
             </p>
             {isEnterpriseEdition && (
-              <div className="space-y-2 pt-1">
+              <>
                 <p className="text-sm text-muted-foreground">
                   {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
                 </p>
@@ -578,13 +579,10 @@ function EmailProviderConfigurationContent({
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
                 </Button>
-              </div>
+              </>
             )}
-          </div>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.gmail.title', {
-              defaultValue: 'Gmail setup',
-            })}</h4>
+          </SettingsPart>
+          <SettingsPart title={t('configuration.setup.gmail.title', { defaultValue: 'Gmail setup' })}>
             <p className="text-sm text-muted-foreground">
               {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
                 <>
@@ -618,7 +616,7 @@ function EmailProviderConfigurationContent({
                 </>
               )}
             </p>
-          </div>
+          </SettingsPart>
         </SettingsSection>
       </SettingsSections>
     );
@@ -634,8 +632,8 @@ function EmailProviderConfigurationContent({
   // A column at the left; in a narrow window it is a row above, so the fields keep their width.
   // The column grows to its longest word, so no language runs past its button.
   return (
-    <div className="flex flex-col gap-head lg:flex-row lg:gap-6">
-      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-4">
+    <div className="flex flex-col gap-head lg:flex-row lg:gap-block">
+      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-block">
         {sections.map(({ id, section, label }) => (
           <Button
             key={id}

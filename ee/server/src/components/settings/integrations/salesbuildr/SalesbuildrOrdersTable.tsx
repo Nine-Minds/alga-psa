@@ -112,7 +112,7 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
 
   const columns: ColumnDefinition<SalesbuildrOrderRow>[] = [
     {
-      title: t('integrations.salesbuildr.orders.columns.order'), dataIndex: 'number', sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.order'), dataIndex: 'number', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">
@@ -136,7 +136,7 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
       ),
     },
     {
-      title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', keep: 'always', sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', kind: 'actions', keep: 'always', sortable: false,
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '230px',
       render: (_value, row) => (

@@ -633,10 +633,10 @@ export function ContactPortalTab({
 
   if (!contact.client_id) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-toolbar">
               <Shield className="h-5 w-5" />
               {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
             </CardTitle>
@@ -660,10 +660,10 @@ export function ContactPortalTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             <Shield className="h-5 w-5" />
             {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
           </CardTitle>
@@ -671,13 +671,13 @@ export function ContactPortalTab({
             {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {/* User Status and Actions */}
           {!existingUser ? (
-            <div className="space-y-6">
+            <div className="space-y-field">
               {/* Portal Admin Setting - Only shows when no user exists */}
               {contact.contact_kind !== 'shared_mailbox' && <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
+                <div className="space-y-label">
                   <Label htmlFor="portal-admin" className="text-base">
                     {t('contactPortalTab.portalAdmin.label', { defaultValue: 'Portal administrator' })}
                   </Label>
@@ -693,9 +693,9 @@ export function ContactPortalTab({
                 />
               </div>}
 
-              {contact.contact_kind !== 'shared_mailbox' && <div className="border-t pt-6">
-                <div className="space-y-4">
-                <Alert className="mb-4">
+              {contact.contact_kind !== 'shared_mailbox' && <div className="border-t pt-block">
+                <div className="space-y-block">
+                <Alert className="mb-block">
                   <Info className="h-4 w-4" />
                   <AlertDescription>
                     {t('contactPortalTab.information', {
@@ -715,7 +715,7 @@ export function ContactPortalTab({
                     id="send-invite-button"
                     onClick={handleSendInvitation}
                     disabled={!currentUserPermissions.canInvite || isSendingInvitation}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     >
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
@@ -727,19 +727,19 @@ export function ContactPortalTab({
               </div>}
             </div>
           ) : contact.contact_kind === 'shared_mailbox' ? (
-            <div className="rounded-md border p-3 text-sm text-muted-foreground">
+            <div className="rounded-md border p-tile text-sm text-muted-foreground">
               <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>
             </div>
           ) : (
-            <div className="border-t pt-6">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="border-t pt-block">
+              <div className="space-y-field">
+                <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
                   <User className="h-4 w-4" />
                   <span>{t('contactPortalTab.activeAccess', { defaultValue: 'Portal access active' })}</span>
                 </div>
 
                 {/* Role Management */}
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal roles' })}</Label>
 
                   {/* Display current roles */}
@@ -789,7 +789,7 @@ export function ContactPortalTab({
                   </div>
 
                   {/* Add new role */}
-                  <div className="flex gap-2">
+                  <div className="flex gap-toolbar">
                     <CustomSelect
                       id="add-role"
                       value={selectedRoleId}
@@ -831,9 +831,9 @@ export function ContactPortalTab({
 
                 {/* Last Login Info */}
                 {existingUser.last_login_at && (
-                  <div className="p-3 rounded-lg border bg-gray-50">
+                  <div className="p-tile rounded-lg border bg-gray-50">
                     <Label className="text-sm font-medium">{t('contactPortalTab.lastLogin.label', { defaultValue: 'Last login' })}</Label>
-                    <div className="mt-1 space-y-1">
+                    <div className="mt-label space-y-fact">
                       <p className="text-sm text-muted-foreground">
                         {formatDate(existingUser.last_login_at)}
                       </p>
@@ -847,7 +847,7 @@ export function ContactPortalTab({
                 )}
 
                 {/* User Status */}
-                <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex items-center justify-between p-tile rounded-lg border">
                   <div>
                     <Label htmlFor="user-status">{t('contactPortalTab.userStatus.label', { defaultValue: 'User status' })}</Label>
                     <p className="text-sm text-muted-foreground">
@@ -913,8 +913,8 @@ export function ContactPortalTab({
             </div>
           )}
 
-          <div className="border-t pt-6">
-            <div className="space-y-4">
+          <div className="border-t pt-block">
+            <div className="space-y-field">
               <div>
                 <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Contact groups' })}</Label>
                 <p className="text-sm text-muted-foreground">
@@ -925,7 +925,7 @@ export function ContactPortalTab({
                 </p>
               </div>
               {visibilityGroups.length > 0 ? (
-                <div id="contact-portal-groups" className="space-y-2">
+                <div id="contact-portal-groups" className="space-y-fact">
                   {visibilityGroups.map((group) => (
                     <Checkbox
                       key={group.group_id}
@@ -967,9 +967,9 @@ export function ContactPortalTab({
           </div>
 
           {/* Invitation History */}
-          <div className="border-t pt-6">
-            <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
+          <div className="border-t pt-block">
+            <div className="space-y-block">
+                <div className="flex items-start justify-between gap-toolbar">
                   <div>
                   <h4 className="text-sm font-medium">{t('contactPortalTab.history.title', { defaultValue: 'Invitation history' })}</h4>
                   <p className="text-sm text-muted-foreground">
@@ -982,7 +982,7 @@ export function ContactPortalTab({
                   size="sm"
                   onClick={handleRefreshInvitationHistory}
                   disabled={isRefreshingInvitationHistory}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   >
                   <RefreshCw className={`h-4 w-4 ${isRefreshingInvitationHistory ? 'animate-spin' : ''}`} />
                   {isRefreshingInvitationHistory
@@ -992,11 +992,11 @@ export function ContactPortalTab({
               </div>
 
               {invitationHistory.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {invitationHistory.map((invitation) => (
-                    <div key={invitation.invitation_id} className="flex items-center justify-between p-3 border rounded-lg">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                    <div key={invitation.invitation_id} className="flex items-center justify-between p-tile border rounded-lg">
+                      <div className="space-y-fact">
+                        <div className="flex items-center gap-toolbar">
                           <span className="text-sm font-medium">{invitation.email}</span>
                           <Badge variant={getStatusBadgeVariant(invitation.status)} size="sm">
                             {t(`contactPortalTab.history.status.${invitation.status}`, {
@@ -1039,14 +1039,14 @@ export function ContactPortalTab({
                                 defaultValue: 'This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.',
                               })
                               : t('contactPortalTab.history.unusable.emailChanged', {
-                                defaultValue: 'This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact\'s current address.',
+                                defaultValue: 'This link expired because it was sent to a previous main email. Resend the invitation to send a new link to the current main email.',
                               })}
                           </div>
                         )}
                       </div>
 
                       {currentUserPermissions.canInvite && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           {(invitation.status === 'pending' || invitation.status === 'expired' || invitation.status === 'revoked') && (
                             <Button
                               id={`resend-invitation-${invitation.invitation_id}`}

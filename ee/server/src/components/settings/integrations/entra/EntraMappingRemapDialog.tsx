@@ -210,7 +210,7 @@ export function EntraMappingRemapDialog({
     (!requiresChoice || strategy !== null);
 
   const footer = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-toolbar">
       <Button
         id="entra-remap-dialog-cancel"
         type="button"
@@ -254,16 +254,16 @@ export function EntraMappingRemapDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-4">
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-sm">
+        <div className="space-y-field">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm">
             <p className="font-medium text-[rgb(var(--color-text-700))]">{clientDisplay}</p>
             <p className="text-xs text-muted-foreground">{directoryDisplay}</p>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-fact text-xs text-muted-foreground">
               {t('integrations.entra.sharedDirectory.remap.siblingNotice')}
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="entra-remap-target-client-picker">
               {t('integrations.entra.sharedDirectory.remap.targetClientLabel')}
             </Label>
@@ -300,7 +300,7 @@ export function EntraMappingRemapDialog({
           {inspecting ? (
             <div
               id="entra-remap-dialog-loading"
-              className="flex items-center gap-2 text-sm text-muted-foreground"
+              className="flex items-center gap-toolbar text-sm text-muted-foreground"
             >
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>{t('integrations.entra.sharedDirectory.remap.inspecting')}</span>
@@ -313,8 +313,8 @@ export function EntraMappingRemapDialog({
                 {t('integrations.entra.sharedDirectory.remap.noAffectedLinks')}
               </p>
             ) : (
-              <div className="space-y-3" id="entra-remap-affected-links">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-field" id="entra-remap-affected-links">
+                <div className="flex items-center justify-between gap-toolbar">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('integrations.entra.sharedDirectory.remap.affectedCount', {
                       count: affectedCount,
@@ -328,18 +328,18 @@ export function EntraMappingRemapDialog({
                 {hasPendingLinks ? (
                   <div
                     id="entra-remap-pending-warning"
-                    className="flex items-start gap-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-3 text-xs text-[rgb(var(--badge-warning-text))]"
+                    className="flex items-start gap-toolbar rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
                     <span>{t('integrations.entra.sharedDirectory.errors.pendingReconciliation')}</span>
                   </div>
                 ) : null}
 
-                <ul className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
+                <ul className="max-h-36 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
                   {affectedLinks.slice(0, MAX_VISIBLE_LINKS).map((link) => (
                     <li
                       key={link.linkId}
-                      className="flex items-center justify-between gap-2 rounded px-2 py-1"
+                      className="flex items-center justify-between gap-toolbar rounded px-2 py-1"
                     >
                       <div className="min-w-0">
                         <span className="font-medium text-[rgb(var(--color-text-700))]">
@@ -368,7 +368,7 @@ export function EntraMappingRemapDialog({
                   ) : null}
                 </ul>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{t('integrations.entra.sharedDirectory.remap.chooseStrategy')}</Label>
                   <RadioGroup
                     id="entra-remap-strategy"
@@ -413,7 +413,7 @@ export function EntraMappingRemapDialog({
           {ambiguousLinks.length > 0 ? (
             <div
               id="entra-remap-ambiguous-conflicts"
-              className="space-y-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-3 text-xs text-[rgb(var(--badge-warning-text))]"
+              className="space-y-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
             >
               <p className="font-semibold">
                 {t('integrations.entra.sharedDirectory.remap.ambiguousTitle', {
@@ -421,7 +421,7 @@ export function EntraMappingRemapDialog({
                 })}
               </p>
               <p>{t('integrations.entra.sharedDirectory.remap.ambiguousHint')}</p>
-              <ul className="space-y-2 pt-1">
+              <ul className="space-y-board-card pt-1">
                 {ambiguousLinks.map((item) => (
                   <li
                     key={item.linkId}
@@ -438,7 +438,7 @@ export function EntraMappingRemapDialog({
                         </span>
                       ) : null}
                     </p>
-                    <p className="mt-1 text-muted-foreground">
+                    <p className="mt-fact text-muted-foreground">
                       {t('integrations.entra.sharedDirectory.remap.ambiguousCandidates', {
                         candidates: item.candidates
                           .map((candidate) => {

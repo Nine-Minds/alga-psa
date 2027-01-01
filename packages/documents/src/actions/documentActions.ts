@@ -10,6 +10,7 @@ import {
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import type { DocumentReadOptions } from '@shared/lib/documentAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
 import { assertDocumentUploadAllowed } from '../lib/documentUploadAuthorization';
@@ -248,16 +249,19 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
   tenant: string,
   user: IUser,
   documents: T[],
-  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
-  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant), verifiedRecipientLifecycleAccess);
+  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant),
+    verifiedRecipientLifecycleAccess, undefined, options);
 }
 
 export async function getAuthorizedDocumentByFileId(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
-  fileId: string
+  fileId: string,
+  options?: DocumentReadOptions,
 ): Promise<IDocument | null> {
   const document = await tenantScopedTable(trx, 'documents', tenant)
     .modify(query => applyDocumentProductReadScope(query, trx, user))
@@ -268,7 +272,7 @@ export async function getAuthorizedDocumentByFileId(
     return null;
   }
 
-  const [authorizedDocument] = await authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument]);
+  const [authorizedDocument] = await authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument], undefined, options);
   return authorizedDocument ?? null;
 }
 
@@ -276,9 +280,11 @@ export async function getAuthorizedDocumentById(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
-  documentId: string
+  documentId: string,
+  options?: DocumentReadOptions,
 ): Promise<IDocument | null> {
-  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant));
+  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant),
+    undefined, options);
 }
 
 function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {
@@ -1681,9 +1687,10 @@ export const getDocumentPreviewUrl = withAuth(async (user, { tenant }, documentI
 
 // Download document
 export const downloadDocument = withAuth(async (user, { tenant }, documentIdOrFileId: string) => {
+    const options = { allowServiceRequestCommentAttachments: true };
     try {
         // Check permission for document reading/download
-        if (!await canReadDocument(user, documentIdOrFileId)) {
+        if (!await canReadDocument(user, documentIdOrFileId, options)) {
           return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
         }
 
@@ -1704,7 +1711,7 @@ export const downloadDocument = withAuth(async (user, { tenant }, documentIdOrFi
         }
 
         const [authorizedDocument] = await withTransaction(knex, async (trx: Knex.Transaction) =>
-          authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument])
+          authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument], undefined, options)
         );
         if (!authorizedDocument) {
           return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
