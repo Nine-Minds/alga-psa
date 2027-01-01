@@ -24,7 +24,7 @@ vi.mock('@alga-psa/billing/services', () => ({
   createPDFGenerationService: () => ({ generatePDF: m.generatePDF }),
 }));
 vi.mock('@alga-psa/client-portal/components', () => ({ PublicQuoteReview: () => null }));
-// Keep the real generator without loading the tenancy actions barrel.
+// Use the real generator so branding assertions exercise the actual CSS output.
 vi.mock('@alga-psa/tenancy', async () => {
   const actual = await vi.importActual<any>('@alga-psa/tenancy/lib/generateBrandingStyles');
   return { generateBrandingStyles: actual.generateBrandingStyles };
