@@ -34,6 +34,8 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { RecordsExportStatus } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
+import { useRecordsExport } from '@alga-psa/ui/components/recordsExport/useRecordsExport';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
   ListCard,
@@ -45,7 +47,7 @@ import {
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useCapability } from '@alga-psa/ui/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { exportCoManagedTicketQueueAction, getCoManagedTicketQueueAction } from '@/lib/actions/coManagedTicketQueueActions';
+import { getCoManagedTicketQueueAction } from '@/lib/actions/coManagedTicketQueueActions';
 import CoManagedTicketHandbackComposer, { type HandbackTarget } from './CoManagedTicketHandbackComposer';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
@@ -111,8 +113,8 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
   const { admitted } = useCapability('co-managed');
   const [workspaces, setWorkspaces] = useState<CoManagedTicketQueuePage['workspaces'] | null>(null);
   const [result, setResult] = useState<CoManagedTicketQueuePage | null>(null);
-  const [error, setError] = useState<'load' | 'export' | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const exportRun = useRecordsExport('co_managed_tickets');
   const [refresh, setRefresh] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const generation = useRef(0);
@@ -180,11 +182,11 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
   useEffect(() => {
     const current = ++generation.current;
     setResult(null);
-    setError(null);
+    setFailed(false);
     setSelectedKeys([]);
     void getCoManagedTicketQueueAction(JSON.parse(requestKey) as CoManagedTicketQueueRequest)
       .then(page => { if (generation.current === current) { setResult(page); setWorkspaces(page.workspaces); } })
-      .catch(() => { if (generation.current === current) setError('load'); });
+      .catch(() => { if (generation.current === current) setFailed(true); });
     return () => { generation.current += 1; };
   }, [requestKey, refresh]);
 
@@ -194,26 +196,10 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
     setPage(Math.max(1, Math.ceil(result.totalCount / result.pageSize)));
   }, [result, setPage]);
 
-  const exportTickets = useCallback(async () => {
-    if (exporting) return;
-    const current = generation.current;
+  const exportTickets = () => {
     const { page: _page, pageSize: _pageSize, ...filters } = request;
-    setExporting(true);
-    try {
-      const exported = await exportCoManagedTicketQueueAction(filters);
-      const url = URL.createObjectURL(new Blob([exported.csv], { type: 'text/csv;charset=utf-8' }));
-      const link = document.createElement('a');
-      link.id = `${idPrefix}-export-download`;
-      link.href = url;
-      link.download = exported.filename;
-      document.body.appendChild(link);
-      try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 0); }
-    } catch {
-      if (generation.current === current) setError('export');
-    } finally {
-      setExporting(false);
-    }
-  }, [exporting, idPrefix, request]);
+    void exportRun.start(filters);
+  };
 
   const returnTo = buildTicketListHref(scope, presentation, { includeClient: true });
   const detailHref = useCallback((item: CoManagedTicketQueueItem) =>
@@ -333,17 +319,18 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
         actions={(
           <ShareActionsMenu
             id={`${idPrefix}-share`}
-            disabled={!result || exporting}
+            disabled={!result}
             actions={[{
               id: `${idPrefix}-export`,
               icon: Download,
-              label: t(exporting ? 'coManaged.queue.exporting' : 'coManaged.queue.export', exporting ? 'Exporting…' : 'Export CSV'),
-              onSelect: () => { void exportTickets(); },
-              disabled: !result || exporting,
+              label: t('coManaged.queue.export', 'Export CSV'),
+              onSelect: exportTickets,
+              disabled: !result || exportRun.active || exportRun.starting,
             }]}
           />
         )}
       />
+      <RecordsExportStatus idPrefix={idPrefix} run={exportRun} className="mb-block" />
       <ViewSwitcher
         aria-label={t('coManaged.queue.view', 'View')}
         className="mb-head"
@@ -360,10 +347,10 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
           <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
-          {error ? (
+          {failed ? (
             <div role="alert" className="flex flex-wrap items-center gap-toolbar text-destructive">
-              <span>{t(error === 'export' ? 'coManaged.queue.exportError' : 'coManaged.queue.loadError')}</span>
-              <Button id={`${idPrefix}-retry`} type="button" variant="outline" size="sm" onClick={() => { setError(null); setRefresh(value => value + 1); }}>
+              <span>{t('coManaged.queue.loadError')}</span>
+              <Button id={`${idPrefix}-retry`} type="button" variant="outline" size="sm" onClick={() => { setFailed(false); setRefresh(value => value + 1); }}>
                 {t('coManaged.queue.retry', 'Retry')}
               </Button>
             </div>

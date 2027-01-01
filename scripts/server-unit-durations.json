@@ -3806,7 +3806,6 @@
   "server/src/test/unit/product/coManagedWorkSignalsProvider.test.tsx": 363,
   "server/src/test/unit/product/coManagedWorkspaceSurface.test.ts": 543,
   "server/src/test/unit/product/commentAudience.test.ts": 2692,
-  "server/src/test/unit/product/customerTicketsRows.test.ts": 264,
   "server/src/test/unit/product/hardcodedCurrency.contract.test.ts": 52620,
   "server/src/test/unit/product/portableRestoreCliDocumentedCommand.test.ts": 14257,
   "server/src/test/unit/product/portableRestoreOrchestration.test.ts": 8343,

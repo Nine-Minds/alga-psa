@@ -76,6 +76,12 @@ export async function register() {
     } catch (error) {
       console.error('Failed to register the ticket conversation file export reader:', error);
     }
+    try {
+      const { registerRecordsExportType } = await import('@alga-psa/jobs/lib/migrations/recordsExport/registry');
+      registerRecordsExportType((await import('@alga-psa/co-managed/ticketQueueExport')).coManagedTicketQueueExport);
+    } catch (error) {
+      console.error('Failed to register the co-managed ticket queue export:', error);
+    }
 
     try {
       const { initializeApp } = await import('./lib/initializeApp');

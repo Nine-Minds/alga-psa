@@ -8,7 +8,7 @@ const WS_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WS_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 const mocks = vi.hoisted(() => ({
-  replace: vi.fn(), push: vi.fn(), read: vi.fn(), exportCsv: vi.fn(), handback: vi.fn(), admitted: { value: true },
+  replace: vi.fn(), push: vi.fn(), read: vi.fn(), startExport: vi.fn(async () => true), handback: vi.fn(), admitted: { value: true },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -24,8 +24,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 vi.mock('@/lib/actions/coManagedTicketQueueActions', () => ({
   getCoManagedTicketQueueAction: (...a: any[]) => mocks.read(...a),
-  exportCoManagedTicketQueueAction: (...a: any[]) => mocks.exportCsv(...a),
   bulkHandBackCoManagedTicketsAction: (...a: any[]) => mocks.handback(...a),
+}));
+vi.mock('@alga-psa/ui/components/recordsExport/useRecordsExport', () => ({
+  useRecordsExport: (source: string) => ({ start: (params: any) => mocks.startExport(source, params), status: null, error: null, active: false, starting: false }),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _v, size: _s, ...rest }: any) => <button {...rest}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
@@ -227,16 +229,13 @@ describe('QualifiedTicketList: URL-derived filter and paging', () => {
 });
 
 describe('QualifiedTicketList: export', () => {
-  it('exports through the action with the same filters and no paging', async () => {
+  it('starts the background export with the same filters and no paging', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, true)]));
-    mocks.exportCsv.mockResolvedValue({ csv: 'a', filename: 'x.csv', rowCount: 1 });
-    (URL as any).createObjectURL = vi.fn(() => 'blob:x');
-    (URL as any).revokeObjectURL = vi.fn();
     open({ workspace: { tenant: WS_A }, searchQuery: 'vpn' });
     await screen.findByText('T-1');
     await act(async () => { fireEvent.click(document.getElementById('customer-tickets-export')!); });
-    await waitFor(() => expect(mocks.exportCsv).toHaveBeenCalled());
-    const request = mocks.exportCsv.mock.calls[0][0];
+    const [source, request] = mocks.startExport.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(source).toBe('co_managed_tickets');
     expect(request).toMatchObject({ view: 'working', workspaceTenant: WS_A, search: 'vpn', state: 'open' });
     expect(request).not.toHaveProperty('page');
     expect(request).not.toHaveProperty('pageSize');

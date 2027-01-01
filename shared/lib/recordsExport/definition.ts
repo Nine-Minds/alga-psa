@@ -54,6 +54,8 @@ export interface RecordsExportDefinition {
   formats: readonly RecordsExportFormat[];
   /** The export only runs while the session that started it is alive. */
   needsSession?: boolean;
+  /** For an export that cannot read its rows in batches: it reads one row more than this, and the job refuses the file. */
+  maxRows?: number;
   /** Checks and normalises what the caller asked for. Throws `RecordsExportRefusedError` for a request it cannot run. */
   parseParams(raw: unknown): Record<string, unknown>;
   /** Without extension. */

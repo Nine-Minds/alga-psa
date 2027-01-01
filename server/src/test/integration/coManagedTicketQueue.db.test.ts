@@ -30,7 +30,10 @@ import {
   type CoManagedSharedResource,
   type CoManagedTicketQueueRequest,
 } from '@alga-psa/co-managed';
+import { coManagedTicketQueueExport } from '@alga-psa/co-managed/ticketQueueExport';
+import { csvLine } from '@alga-psa/shared/lib/recordsExport/csv';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { openExport } from '../../../test-utils/recordsExportHarness';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -723,18 +726,17 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       } finally { await restore(); }
     });
 
-    it('the export action\'s CSV bytes omit A\'s redacted title and workspace name, and keep B\'s', async () => {
-      // The CSV is built by the server action (unparseCSV over the queue read), so assert at that level. Only the
-      // auth/capability/connection seams are replaced; the queue read, redaction SQL and CSV builder are real.
-      vi.doMock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: tech.userId, user_type: 'internal' }, { tenant: msp }, ...args) }));
-      vi.doMock('@alga-psa/core/capability/server', () => ({ requireCapabilityForAction: async () => undefined }));
-      vi.doMock('@alga-psa/db', async importOriginal => ({ ...(await importOriginal<any>()), createTenantKnex: async () => ({ knex: db }) }));
-      vi.doMock('../../lib/co-managed/browserActor', () => ({ coManagedBrowserActor: async () => tech }));
+    it('the exported CSV bytes omit A\'s redacted title and workspace name, and keep B\'s', async () => {
+      // What the background export puts into its file, under the technician's session.
+      vi.stubEnv('FORCE_CAPABILITIES', 'co-managed:on');
       const nameA = (await db('tenants').where({ tenant: A.tenant }).first('client_name')).client_name;
       const nameB = (await db('tenants').where({ tenant: B.tenant }).first('client_name')).client_name;
       try {
-        const { exportCoManagedTicketQueueAction } = await import('../../lib/actions/coManagedTicketQueueActions');
-        const exportCsv = () => (exportCoManagedTicketQueueAction as any)({ view: 'oversight', state: 'all', sort: 'number', direction: 'asc' }) as Promise<{ csv: string; rowCount: number }>;
+        const exportCsv = async () => {
+          const { headers: columns, rows } = await openExport(db, coManagedTicketQueueExport, { user_id: tech.userId, tenant: msp },
+            { view: 'oversight', state: 'all', sort: 'number', direction: 'asc' }, { sessionId: tech.sessionId });
+          return { rowCount: rows.length, csv: [columns, ...rows.map((row) => columns.map((column) => row[column]))].map(csvLine).join('\n') };
+        };
         // Oversight only lists A's board-scoped tickets, so derive the titles that can appear in the CSV from the unredacted queue.
         const shown = await all({ pageSize: 100 });
         const aShown = rowsOf(shown, A).map(item => item.fields.title as string), bShown = rowsOf(shown, B).map(item => item.fields.title as string);
@@ -757,7 +759,7 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
         expect(titleOnly.csv).not.toContain('redaction_mask');
         // Absent keys are blank cells, never the string "undefined"/"null".
         expect(titleOnly.csv).not.toMatch(/undefined|null/);
-        expect(titleOnly.csv.replace('\uFEFF', '').split(/\r?\n/)[0].split(',')).toContain('title');
+        expect(titleOnly.csv.split('\n')[0].split(',')).toContain('title');
         await redactFor(A, ['*']);
         const star = await exportCsv();
         expect(star.csv).not.toContain(nameA);
@@ -765,7 +767,7 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
         expect(star.csv).toContain('(redacted workspace)');
         expect(star.rowCount).toBe(control.rowCount);
       } finally {
-        vi.doUnmock('@alga-psa/auth'); vi.doUnmock('@alga-psa/core/capability/server'); vi.doUnmock('@alga-psa/db'); vi.doUnmock('../../lib/co-managed/browserActor');
+        vi.unstubAllEnvs();
         await restore();
       }
     }, 180_000);

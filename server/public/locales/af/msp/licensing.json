@@ -1124,8 +1124,6 @@
         "customer": "Kliënt se IT-span"
       },
       "export": "Voer CSV uit",
-      "exporting": "Word uitgevoer…",
-      "exportError": "Die ondersteuningskaartjies kon nie uitgevoer word nie. Verfris die tou en probeer weer.",
       "bulkHandback": {
         "title": "Gee ondersteuningskaartjies terug aan die kliënt se IT-span",
         "select": "Kies ondersteuningskaartjies op hierdie bladsy. Dieselfde gedeelde IT-nota word by elke gekose ondersteuningskaartjie gevoeg.",

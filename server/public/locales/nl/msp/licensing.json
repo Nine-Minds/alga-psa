@@ -1139,8 +1139,6 @@
         "customer": "IT-afdeling van de klant"
       },
       "export": "CSV exporteren",
-      "exporting": "Exporteren…",
-      "exportError": "Tickets konden niet worden geëxporteerd. Vernieuw de wachtrij en probeer het opnieuw.",
       "bulkHandback": {
         "title": "Tickets teruggeven aan de IT-afdeling van de klant",
         "select": "Selecteer tickets op deze pagina. Dezelfde gedeelde IT-notitie wordt aan elk geselecteerd ticket toegevoegd.",

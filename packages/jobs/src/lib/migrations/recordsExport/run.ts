@@ -82,7 +82,7 @@ export async function runRecordsExport(run: RecordsExportRun): Promise<{ rows: n
       const content = await definition.open({
         trx, knex, tenant, user, params, format, ...(apiKeyId ? { apiKeyId } : {}), ...(sessionId ? { sessionId } : {}),
       });
-      return writeRows(run, content, format, path);
+      return writeRows(run, content, format, path, Math.min(run.maxRows ?? WORKSPACE_EXPORT_ROWS_PER_ENTITY, definition.maxRows ?? Infinity));
     }, { isolationLevel: 'repeatable read', readOnly: true });
     await run.assertActive();
     await run.store({
@@ -94,9 +94,8 @@ export async function runRecordsExport(run: RecordsExportRun): Promise<{ rows: n
   }
 }
 
-async function writeRows(run: RecordsExportRun, content: RecordsExportContent, format: RecordsExportFormat, path: string): Promise<number> {
+async function writeRows(run: RecordsExportRun, content: RecordsExportContent, format: RecordsExportFormat, path: string, limit: number): Promise<number> {
   const source = run.record.exportKind!;
-  const limit = run.maxRows ?? WORKSPACE_EXPORT_ROWS_PER_ENTITY;
   const file = createWriteStream(path);
   // Listened to from the start: an error between two writes would otherwise end the process.
   const closed = finished(file);

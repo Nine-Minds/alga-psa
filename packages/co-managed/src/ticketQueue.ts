@@ -110,7 +110,8 @@ const responseStateAliases = ['response_state', 'tickets.response_state', 'value
 // assignments already use for the same value. `'*'`/`'fields'` hide it via isCoManagedReadFieldHidden.
 const workspaceNameAliases = expandCoManagedPolicyAliases(CO_MANAGED_ORGANIZATION_NAME_ALIASES);
 const REDACTED_WORKSPACE_LABEL = '(redacted workspace)';
-function snapshotRequest(input: CoManagedTicketQueueRequest): Required<Omit<CoManagedTicketQueueRequest, 'workspaceTenant' | 'clientId' | 'signal'>> & { workspaceTenant?: string; clientId?: string; signal?: CoManagedTicketQueueSignal } {
+/** Throws for a request the queue does not know. */
+export function snapshotCoManagedTicketQueueRequest(input: CoManagedTicketQueueRequest): Required<Omit<CoManagedTicketQueueRequest, 'workspaceTenant' | 'clientId' | 'signal'>> & { workspaceTenant?: string; clientId?: string; signal?: CoManagedTicketQueueSignal } {
   if (!input || !['working', 'oversight'].includes(input.view) ||
       (input.workspaceTenant !== undefined && !isCoManagedUuid(input.workspaceTenant)) ||
       (input.clientId !== undefined && !isCoManagedUuid(input.clientId)) ||
@@ -132,15 +133,15 @@ export async function getCoManagedTicketQueue(db: Knex, inputActor: CoManagedSes
   return readCoManagedTicketQueue(db, inputActor, input, true);
 }
 
-/** Export the complete filtered relation in one snapshot. Page controls are
+/** Export the complete filtered relation, up to `maxRows`, in one snapshot. Page controls are
  * deliberately absent: concatenating page reads can skip or duplicate tickets. */
-export async function exportCoManagedTicketQueue(db: Knex, actor: CoManagedSessionActor, input: Omit<CoManagedTicketQueueRequest, 'page' | 'pageSize'>): Promise<CoManagedTicketQueueItem[]> {
-  const result = await readCoManagedTicketQueue(db, actor, { ...input, page: 1, pageSize: 25 }, false);
+export async function exportCoManagedTicketQueue(db: Knex, actor: CoManagedSessionActor, input: Omit<CoManagedTicketQueueRequest, 'page' | 'pageSize'>, maxRows?: number): Promise<CoManagedTicketQueueItem[]> {
+  const result = await readCoManagedTicketQueue(db, actor, { ...input, page: 1, pageSize: 25 }, false, maxRows);
   return result.items;
 }
 
-async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionActor, input: CoManagedTicketQueueRequest, paginate: boolean): Promise<CoManagedTicketQueuePage> {
-  const actor = snapshotCoManagedSessionActor(inputActor), request = snapshotRequest(input);
+async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionActor, input: CoManagedTicketQueueRequest, paginate: boolean, maxRows?: number): Promise<CoManagedTicketQueuePage> {
+  const actor = snapshotCoManagedSessionActor(inputActor), request = snapshotCoManagedTicketQueueRequest(input);
   return withTransaction(db, async trx => {
     // LEVERAGE: pattern co-managed-read-admission — detail and federated query paths share trust/session locks but need distinct record projections.
     const home = tenantDb(trx, actor.tenant);
@@ -288,6 +289,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
     const sort = { updated: 'updated_at', created: 'entered_at', title: 'title', number: 'ticket_number' }[request.sort];
     const page = trx.from('filtered').select('*').orderBy(sort, request.direction, 'last').orderBy('tenant').orderBy('ticket_id');
     if (paginate) page.limit(request.pageSize).offset((request.page - 1) * request.pageSize);
+    else if (maxRows) page.limit(maxRows);
     // A single statement snapshot keeps rows and counts coherent during local ticket edits.
     const result = await trx.with('authorized', combined).with('scoped', scoped).with('filtered', filtered).with('page_rows', page)
       .select(trx.raw("COALESCE((SELECT json_agg(workspaces ORDER BY name, tenant) FROM (SELECT DISTINCT tenant, COALESCE(workspace_name, ?) AS name FROM scoped) workspaces), '[]'::json) AS workspaces", [REDACTED_WORKSPACE_LABEL]),

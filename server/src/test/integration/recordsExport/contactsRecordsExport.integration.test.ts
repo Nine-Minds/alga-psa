@@ -138,5 +138,6 @@ describe('contact list export', () => {
     });
     expect(record).toMatchObject({ state: 'completed', rowCounts: { contacts: 10500 } });
     expect(new Set(rows.map((row) => row.full_name)).size).toBe(10500);
+    await db('contacts').where({ tenant, client_id: id.bulk }).delete();
   }, 300_000);
 });

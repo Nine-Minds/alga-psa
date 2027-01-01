@@ -1139,8 +1139,6 @@
         "customer": "TI del cliente"
       },
       "export": "Exportar CSV",
-      "exporting": "Exportando…",
-      "exportError": "No se pudieron exportar los tickets. Actualice la cola e inténtelo de nuevo.",
       "bulkHandback": {
         "title": "Devolver tickets al equipo de TI del cliente",
         "select": "Seleccione tickets de esta página. Se añadirá la misma nota compartida de TI a cada ticket seleccionado.",

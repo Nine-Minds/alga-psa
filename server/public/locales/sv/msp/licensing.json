@@ -1139,8 +1139,6 @@
         "customer": "Kundens IT"
       },
       "export": "Exportera CSV",
-      "exporting": "Exporterar…",
-      "exportError": "Det gick inte att exportera ärenden. Uppdatera kön och försök igen.",
       "bulkHandback": {
         "title": "Återlämna ärenden till kundens IT",
         "select": "Välj ärenden från den här sidan. Samma delade IT-anteckning läggs till på varje markerat ärende.",
