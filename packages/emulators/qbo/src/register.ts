@@ -39,6 +39,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     description: 'Create a QBO Item (product/service catalog entry)',
     params: z.object({
       name: z.string(),
+      id: z.string().optional(),
       type: z.enum(['Service', 'NonInventory', 'Inventory', 'Category']),
       sku: z.string().optional(),
       description: z.string().optional(),
@@ -182,6 +183,18 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
   });
 
   reg.action({
+    name: 'void-payment',
+    description: 'A bookkeeper voiding a payment or credit application inside QBO (releases its allocations)',
+    params: z.object({ paymentId: z.string(), ...realmParam }),
+    run: async ({ realmId, paymentId }) => {
+      const { client } = core.simFor(realmId);
+      const payment = await client.read<{ SyncToken: string }>('Payment', paymentId);
+      if (!payment) throw new Error(`Payment ${paymentId} was not found`);
+      return client.voidPayment(paymentId, payment.SyncToken);
+    },
+  });
+
+  reg.action({
     name: 'configure',
     description:
       'Toggle company behavior: AutoApplyCredit, the AST tax adjustment, and Automated Sales Tax (pass a default TaxCode id to enable, null to disable)',
@@ -198,7 +211,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     name: 'entities',
     description: 'Read one entity type from one company file (per-realm state assertion)',
     params: z.object({
-      entityType: z.enum(['Customer', 'Invoice', 'CreditMemo', 'Payment', 'Item', 'TaxCode', 'TaxRate']),
+      entityType: z.enum(['Customer', 'Invoice', 'CreditMemo', 'Payment', 'RefundReceipt', 'Item', 'TaxCode', 'TaxRate']),
       ...realmParam,
     }),
     run: ({ realmId, entityType }) => core.simFor(realmId).entities(entityType),
@@ -233,6 +246,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     ['invoices', 'Invoice'],
     ['credit-memos', 'CreditMemo'],
     ['payments', 'Payment'],
+    ['refund-receipts', 'RefundReceipt'],
     ['items', 'Item'],
     ['tax-codes', 'TaxCode'],
     ['tax-rates', 'TaxRate'],

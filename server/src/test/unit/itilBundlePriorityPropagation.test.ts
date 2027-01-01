@@ -24,6 +24,9 @@ beforeEach(async () => {
     CREATE TABLE ticket_bundle_settings (tenant text, master_ticket_id text, mode text);
     CREATE TABLE ticket_bundle_status_propagations (tenant text, propagation_id text, master_ticket_id text, child_ticket_id text,
       action text, child_previous_status_id text, propagated_by text, propagated_at text, reverted_at text, reverted_by text);
+    CREATE TABLE ticket_audit_logs (audit_id text, tenant text, ticket_id text, event_type text, entity_type text, entity_id text,
+      actor_type text, actor_user_id text, actor_contact_id text, actor_display_name text, source text, changes text, details text,
+      occurred_at text, created_at text);
   `);
   await fixture.db('boards').insert([
     { tenant, board_id: 'itil', board_name: 'ITIL board', priority_type: 'itil' },

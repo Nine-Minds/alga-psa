@@ -60,3 +60,28 @@ Finance reviews record contradictory observations even if routing is incomplete.
 A complete failure snapshot can resolve the review only when its watermark
 covers the conflicting evidence. Older event-backed reviews recover the sequence
 from the scoped inbox when it is available.
+
+## S23 QuickBooks Online adjustment provider
+
+`packages/billing/src/adapters/accounting/qboAdjustmentAccounting.ts` implements `adjustmentAccounting` for QBO. F076 and F077 are proven through the S22 engine on migrated PostgreSQL with `qboSimulator`. F075 and T026 stay false: no QBO sandbox credentials or connected company were available, so no run against Intuit has happened.
+
+- Cash is a RefundReceipt from `depositAccountRef`, else the original Payment's account. Spendable value is an unapplied CreditMemo. A draw is a zero-total Payment. Its reversal voids that Payment and is recorded as `void:<paymentId>`, so the Payment keeps one owner and stays readable.
+- A void made by a person stays in review until the local draw is also reversed. It then counts as the restoration, because the books already hold that state.
+- Lookups query by `CustomerRef` and match `[alga-ref:<reference>]` in `PrivateNote`.
+- Voiding an invoice that drew refund credit: the queued `void_invoice` stays pending until every draw that reached QuickBooks has been restored there. A voided invoice mapping still identifies the invoice for those draws. A draw that was returned before anything was written books nothing.
+- "Void in AlgaPSA only" is refused while a draw on the invoice is, or may be, in QuickBooks or Xero and has no saved restoration there (`hasCreditDrawInAccounting`, which shares its walk over the draws with the sync void hold). It runs under the invoice row lock, and a failed check aborts the void. Draws that never reached a provider do not block. The normal void and the external void applier are unaffected.
+- The worker locks the drawing invoice before it records intent to apply a draw, so a void in flight either commits first and stops the write, or waits and then sees the intent.
+- A voided invoice still identifies itself to a draw that is, or may be, recorded against it (`drawReachedProvider`).
+- Repayment correction is `blocked / unsupported_accounting_step` (S24).
+- QBO cannot condition a Payment on memo or invoice SyncTokens. The provider re-reads both immediately before writing, uses `requestid` and relies on read-back. The window between the read and the write remains.
+- Inbound polling decides whether a self-applied zero-total Payment spends an AlgaPay credit from local records (the memo's marker in the change set, else the tenant and realm `algapay_adjustment_effect` mapping). It reads the CreditMemo from QuickBooks only while a spendable-credit operation for that realm has no mapping.
+
+Confirm in a sandbox before setting F075 or T026:
+
+- voiding a zero-total credit application releases both balances and prefixes `Voided`
+- voiding an invoice that still has a linked zero-total credit application Payment (a person can do this in QuickBooks): whether QuickBooks refuses, unlinks the Payment or leaves it applied; whether the CreditMemo reopens; whether the Payment can still be voided afterwards. The simulator assumes the link stays, the Payment can be voided, the memo reopens and the voided invoice keeps a zero balance. If QuickBooks unlinks without voiding, the restoration lookup reports a conflict and the operation stays in review
+- RefundReceipt, CreditMemo and Payment queries filter by `CustomerRef` and return voided payments
+- a supplied `TxnTaxDetail.TotalTax` is kept on RefundReceipt and CreditMemo, with and without Automated Sales Tax
+- the chosen clearing account types are accepted on a RefundReceipt
+- `requestid` replay behavior, including after a rejected request
+- with `AutoApplyCredit` on, whether creating the CreditMemo applies it to an open invoice

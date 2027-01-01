@@ -7,6 +7,7 @@ const repoRoot = resolve(__dirname, '../../..');
 const SCAN_ROOTS = [
   resolve(repoRoot, 'packages/billing/src'),
   resolve(repoRoot, 'server/src/lib/api'),
+  resolve(repoRoot, 'shared/workflow'),
 ];
 
 const ALLOWLIST_NO_RESOLVER = new Set([
@@ -45,8 +46,10 @@ describe('static guard: invoice creation paths must not use server UTC clock for
     INVOICE_INSERT_RE.test(readFileSync(filePath, 'utf8')),
   );
 
-  it('finds the expected invoice-creating files under packages/billing/src and server/src/lib/api', () => {
+  it('finds the expected invoice-creating files under the scan roots', () => {
     expect(invoiceCreatingFiles.length).toBeGreaterThanOrEqual(8);
+    expect(invoiceCreatingFiles.map((filePath) => relative(repoRoot, filePath)))
+      .toContain('shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts');
   });
 
   it('no invoice-creating file assigns Temporal.Now.plainDateISO() or new Date().toISOString() to invoice_date or due_date', () => {

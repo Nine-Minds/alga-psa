@@ -109,7 +109,8 @@ async function settlement(trx: Knex.Transaction, tenant: string, amount = 50000,
   });
   await db.table('algapay_connections').insert({
     tenant, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenant, status: 'ready',
-    grants: { granted: ['refunds:write'] }, capabilities: { enabled: { refunds: true }, writer_generation: 1 },
+    grants: { granted: ['refunds:write', 'payment_requests:read', 'payment_requests:write'] },
+    capabilities: { enabled: { refunds: true }, writer_generation: 1 },
   });
   await db.table('algapay_merchant_mappings').insert({
     tenant, mapping_id: mappingId, connection_id: connectionId, merchant_ref: mappingId, provider: 'algapay',
@@ -989,6 +990,22 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await rows()).toEqual(before);
     expectInert();
   });
+
+  it.each(['payment_requests:read', 'payment_requests:write'])(
+    'refuses a repayment, and only a repayment, without %s', async missing => {
+      const { tenant, source } = fixture;
+      const original = await request(quoteInput(fixture, 'repayment'));
+      await algapayTables(db, tenant).connections().where({ connection_id: source.connectionId }).update({
+        grants: { granted: ['refunds:write', 'payment_requests:read', 'payment_requests:write']
+          .filter(grant => grant !== missing) },
+      });
+      const before = await rows();
+      expect(await submitAlgaPayAdjustmentAction(original))
+        .toHaveProperty('messageKey', `${key}.missingRequestGrant`);
+      expect(await rows()).toEqual(before);
+      expect(await quoteAlgaPayAdjustmentAction(quoteInput(fixture))).not.toHaveProperty('messageKey');
+      expectInert();
+    });
 
   it('T004 enforces the settled payment and allocation limit even when the invoice has headroom', async () => {
     const { tenant } = fixture;

@@ -57,6 +57,7 @@ vi.mock('@alga-psa/ui/components/Tabs', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return { Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass };
 });
+vi.mock('@alga-psa/auth/actions', () => ({ checkCurrentUserPermission: vi.fn(async () => true) }));
 vi.mock('../contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('./BillingProfileContacts', () => ({ default: () => null }));
 vi.mock('./ClientAutopaySettings', () => ({ ClientAutopaySettings: () => null }));
