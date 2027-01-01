@@ -1,10 +1,13 @@
 import type { Knex } from 'knex';
+import { isClientUserType, type IUserWithRoles } from '@alga-psa/types';
+import { tenantDb } from '@alga-psa/db';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
   CLIENT_SCOPE_TEMPLATES,
   RequestLocalAuthorizationCache,
   builtinResolversRestrict,
+  bundleRulesRestrict,
   clientResolvers,
   closedBundlesNotNaming,
   compileBundleReadNarrowingSql,
@@ -19,11 +22,19 @@ import {
   type RelationshipSqlAdapter,
 } from '@alga-psa/authorization/kernel';
 import { resolveClientReadScope, type ClientReadScope } from '@alga-psa/authorization/clientReadScope';
+import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import {
+  createInteractionRelationshipSqlAdapter,
+  createProjectRelationshipSqlAdapter,
+} from '@alga-psa/authorization/clientScopeSqlAdapters';
+import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject/resolver';
 import { probeTenantAuthorizationScope } from '@alga-psa/authorization/subject/tenantScope';
+import { whereOwnClientlessScheduleEntry } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { projectReadableRecord, isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
+import { commercialEntriesOnly } from './timeApprovalScope';
 
 /**
  * Physical mapping the shared read-authorization SQL compiler needs for `time_entries`.
@@ -67,13 +78,15 @@ export function resolveTimeEntryReadScope(
   knex: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
-  alias: string = 'time_entries'
+  alias: string = 'time_entries',
+  requestCache?: AuthorizationRequestCache
 ): Promise<ClientReadScope> {
   return resolveClientReadScope(knex, {
     tenant,
     user,
     resourceType: 'time_entry',
     createAdapter: (subject) => createTimeEntryRelationshipSqlAdapter(subject.userId, alias),
+    requestCache,
   });
 }
 
@@ -325,4 +338,229 @@ export async function resolveFullTimeEntryReadScope(
     projectRows,
     authorizeRecord,
   };
+}
+
+function createScheduleEntryWorkItemAdapter(alias: string, tenant: string): RelationshipSqlAdapter {
+  return {
+    idColumn: `${alias}.entry_id`,
+    applyAssignedUsers(builder, userIds) {
+      const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
+      if (ids.length === 0) {
+        builder.whereRaw('1 = 0');
+        return;
+      }
+      builder.whereExists(function () {
+        this.select(this.client.raw('1'))
+          .from('schedule_entry_assignees as sea_te')
+          .whereRaw('sea_te.tenant = ??', [`${alias}.tenant`])
+          .whereRaw('sea_te.entry_id = ??', [`${alias}.entry_id`])
+          .whereIn('sea_te.user_id', ids);
+      });
+    },
+    applyClients: polymorphicClientsHook('schedule_entries', alias, undefined, tenant),
+  };
+}
+
+export interface TimeSheetEntryAuthorizationScope {
+  /** True when any time-entry or referenced work-item read policy restricts this viewer. */
+  restricted: boolean;
+  /** Apply the unified time-entry + referenced work-item read predicate to a `time_entries` query. */
+  apply(builder: Knex.QueryBuilder): Promise<void>;
+}
+
+/**
+ * Authorize a time sheet's `time_entries` AND their referenced work items (tickets, project tasks,
+ * interactions, ad-hoc entries) as ONE operation, so a denied entry and its work item's details are
+ * withheld together across `fetchWorkItemsForTimeSheet` and both `fetchTimeEntriesForTimeSheet` readers,
+ * which show it as an anonymous placeholder. This is a read scope only: submitting a sheet covers every entry.
+ *
+ * Preserves the zero-query fast path on tenants with no published bundle assignments and no
+ * built-in resolver subjects.
+ */
+export async function resolveTimeSheetEntryAuthorizationScope(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  options: {
+    alias?: string;
+    timeSheetId?: string;
+    requestCache?: RequestLocalAuthorizationCache;
+  } = {}
+): Promise<TimeSheetEntryAuthorizationScope> {
+  const alias = options.alias ?? 'time_entries';
+  const requestCache = options.requestCache ?? new RequestLocalAuthorizationCache();
+  const timeEntryScope = await resolveTimeEntryReadScope(knex, tenant, user, alias, requestCache);
+
+  const tenantScope = await probeTenantAuthorizationScope(knex, tenant, requestCache);
+  if (
+    !timeEntryScope.narrowed &&
+    !tenantScope.publishedAssignments &&
+    tenantScope.resolverSubjects === false &&
+    !isClientUserType(user.user_type)
+  ) {
+    return {
+      restricted: false,
+      apply: async () => undefined,
+    };
+  }
+
+  const [ticketScope, projectScope, interactionScope, scheduleScope] = await Promise.all([
+    createTicketReadScope(knex, tenant, user as IUserWithRoles, requestCache),
+    resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'project', action: 'read', requestCache }),
+    resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'interaction', action: 'read', requestCache }),
+    resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'schedule_entry', action: 'read', requestCache }),
+  ]);
+
+  const ticketRestricted =
+    bundleRulesRestrict(ticketScope.rules, 'ticket', 'read') ||
+    (ticketScope.subject !== null &&
+      builtinResolversRestrict({ subject: ticketScope.subject, resource: { type: 'ticket', action: 'read' } })) ||
+    ticketScope.contactVisibility !== undefined;
+
+  const restricted =
+    timeEntryScope.narrowed ||
+    ticketRestricted ||
+    Boolean(projectScope) ||
+    Boolean(interactionScope) ||
+    Boolean(scheduleScope);
+
+  if (!restricted) {
+    return {
+      restricted: false,
+      apply: async () => undefined,
+    };
+  }
+
+  // Pre-compute the readable ticket subquery once per request so multiple queries on the same
+  // timesheet (work items + entries) reuse the exact same narrowed set without repeating per-row fallbacks.
+  // Wrap the QueryBuilder in a non-thenable box so `async` does not execute the Knex query on return.
+  let cachedTicketSubquery: Promise<{ query: Knex.QueryBuilder }> | null = null;
+  const getReadableTicketSubquery = (): Promise<{ query: Knex.QueryBuilder }> => {
+    if (!cachedTicketSubquery) {
+      cachedTicketSubquery = (async () => {
+        const scopedDb = tenantDb(knex, tenant);
+        const ticketSub = scopedDb.table('tickets as t_authz');
+        if (options.timeSheetId) {
+          ticketSub.whereIn(
+            't_authz.ticket_id',
+            scopedDb
+              .table('time_entries as te_tk')
+              .where({ 'te_tk.time_sheet_id': options.timeSheetId, 'te_tk.work_item_type': 'ticket' })
+              .whereNotNull('te_tk.work_item_id')
+              .select('te_tk.work_item_id')
+          );
+        }
+        await narrowTicketQueryToReadable(knex, ticketScope, ticketSub, 't_authz');
+        return { query: ticketSub.select('t_authz.ticket_id') };
+      })();
+    }
+    return cachedTicketSubquery;
+  };
+
+  return {
+    restricted: true,
+    async apply(builder: Knex.QueryBuilder): Promise<void> {
+      timeEntryScope.apply(builder);
+
+      const scopedDb = tenantDb(knex, tenant);
+
+      if (ticketRestricted) {
+        const { query: readableTickets } = await getReadableTicketSubquery();
+        const clonedTickets = readableTickets.clone();
+        builder.andWhere(function narrowTicketEntries(this: Knex.QueryBuilder) {
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'ticket')
+            .orWhereIn(`${alias}.work_item_id`, clonedTickets);
+        });
+      }
+
+      if (projectScope) {
+        const readableTasks = scopedDb.table('project_tasks as pt_authz');
+        scopedDb.tenantJoin(readableTasks, 'project_phases as pp_authz', 'pt_authz.phase_id', 'pp_authz.phase_id');
+        scopedDb.tenantJoin(readableTasks, 'projects as p_authz', 'pp_authz.project_id', 'p_authz.project_id');
+        applyReadScope(readableTasks, projectScope, {
+          resourceType: 'project',
+          action: 'read',
+          adapter: createProjectRelationshipSqlAdapter('p_authz'),
+        });
+        readableTasks.select('pt_authz.task_id');
+        builder.andWhere(function narrowProjectTaskEntries(this: Knex.QueryBuilder) {
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'project_task')
+            .orWhereIn(`${alias}.work_item_id`, readableTasks);
+        });
+      }
+
+      if (interactionScope) {
+        const readableInteractions = scopedDb.table('interactions as i_authz');
+        applyReadScope(readableInteractions, interactionScope, {
+          resourceType: 'interaction',
+          action: 'read',
+          adapter: createInteractionRelationshipSqlAdapter('i_authz'),
+        });
+        readableInteractions.select('i_authz.interaction_id');
+        builder.andWhere(function narrowInteractionEntries(this: Knex.QueryBuilder) {
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'interaction')
+            .orWhereIn(`${alias}.work_item_id`, readableInteractions);
+        });
+      }
+
+      if (scheduleScope) {
+        const policyReadable = scopedDb.table('schedule_entries as se_policy');
+        applyReadScope(policyReadable, scheduleScope, {
+          resourceType: 'schedule_entry',
+          action: 'read',
+          adapter: createScheduleEntryWorkItemAdapter('se_policy', tenant),
+        });
+        // Selected once each: a where callback runs every time the query is compiled.
+        policyReadable.select('se_policy.entry_id');
+        // Own clientless entries stay readable whatever the schedule_entry policy says.
+        const readableAdHoc = scopedDb.table('schedule_entries as se_authz').where(function () {
+          whereOwnClientlessScheduleEntry(this, 'se_authz', scheduleScope.subject.userId);
+          this.orWhereIn('se_authz.entry_id', policyReadable);
+        });
+        readableAdHoc.select('se_authz.entry_id');
+        builder.andWhere(function narrowAdHocEntries(this: Knex.QueryBuilder) {
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNull(`${alias}.work_item_id`)
+            .orWhereNot(`${alias}.work_item_type`, 'ad_hoc')
+            .orWhereIn(`${alias}.work_item_id`, readableAdHoc);
+        });
+      }
+    },
+  };
+}
+
+/**
+ * The entries on a sheet that `apply` left out, so readers can show them as placeholders. Selects only
+ * what a placeholder may carry. `visibleEntryIds` are the ids the narrowed query returned; call this only
+ * when the scope is restricted. `commercialOnly` mirrors the reader's own rule, so entries it excludes on
+ * purpose stay absent.
+ */
+export async function fetchHiddenTimeSheetEntryRows(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  options: { timeSheetId: string; visibleEntryIds: string[]; commercialOnly: boolean }
+): Promise<any[]> {
+  const query = tenantDb(knex, tenant).table('time_entries').where('time_entries.time_sheet_id', options.timeSheetId);
+  if (options.commercialOnly) commercialEntriesOnly(query);
+  const rows: any[] = await query
+    .orderBy('time_entries.start_time', 'asc')
+    .select(
+      'time_entries.entry_id',
+      'time_entries.tenant',
+      'time_entries.user_id',
+      'time_entries.time_sheet_id',
+      'time_entries.start_time',
+      'time_entries.end_time',
+      'time_entries.work_date',
+      'time_entries.work_timezone',
+      'time_entries.billable_duration',
+      'time_entries.approval_status',
+      'time_entries.created_at',
+      'time_entries.updated_at'
+    );
+  const visible = new Set(options.visibleEntryIds);
+  return rows.filter((row) => !visible.has(row.entry_id));
 }

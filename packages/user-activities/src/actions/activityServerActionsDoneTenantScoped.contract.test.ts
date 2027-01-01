@@ -18,8 +18,8 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 describe('activity server mark done tenant-scoped query contract', () => {
   it('uses structural tenant scoping for ad-hoc assignee check and done updates', () => {
     const assigneeSection = sectionBetween(
-      'async function assertCanModifyAdHoc',
-      'export async function createAdHocActivityForApi'
+      'async function loadStoredAdHocEntry',
+      'async function loadAdHocEntryForViewer'
     );
     const doneSection = sectionBetween(
       'export async function setAdHocActivityDoneForApi',

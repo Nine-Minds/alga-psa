@@ -19,6 +19,13 @@ import { maskEntry, type CalendarAccess } from './calendarAccess';
  * already-projected view may carry no work item). A viewer whose policy does not restrict schedule entries costs
  * no query and gets the entries back unchanged.
  */
+/** Resolve a virtual recurrence occurrence id (`<masterId>_<isoOrDate>`) to its stored master entry id. */
+export function resolveMasterScheduleEntryId(entryId: string, originalEntryId?: string | null): string {
+  if (originalEntryId) return originalEntryId;
+  const underscore = entryId.indexOf('_');
+  return underscore > 0 ? entryId.slice(0, underscore) : entryId;
+}
+
 export async function maskEntriesOutsideReadScope(
   trx: Knex | Knex.Transaction,
   scope: ScheduleEntryReadScope,
@@ -28,7 +35,7 @@ export async function maskEntriesOutsideReadScope(
   if (!scope.restricted) return entries;
 
   // Already-busy entries carry no work item. A virtual recurrence occurrence is decided by its master row.
-  const sourceIdOf = (entry: IScheduleEntry) => entry.original_entry_id ?? entry.entry_id;
+  const sourceIdOf = (entry: IScheduleEntry) => resolveMasterScheduleEntryId(entry.entry_id, entry.original_entry_id);
   const unreadable = await unreadableScheduleEntryIds(
     trx,
     scope,
@@ -64,5 +71,6 @@ export async function canReadScheduleEntry(
 ): Promise<boolean> {
   const scope = await createScheduleEntryReadScope(trx, tenant, user);
   if (!scope.restricted) return true;
-  return !(await unreadableScheduleEntryIds(trx, scope, [entryId])).has(entryId);
+  const masterId = resolveMasterScheduleEntryId(entryId);
+  return !(await unreadableScheduleEntryIds(trx, scope, [masterId])).has(masterId);
 }

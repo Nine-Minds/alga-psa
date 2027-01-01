@@ -12,6 +12,7 @@ import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format } from 'date-fns';
 import { BillabilityPercentage, billabilityColorScheme, formatDuration, formatWorkItemType, formatTimeRange, getTimeEntryWorkDate } from './utils';
 import { TimeEntrySelectionRequest, TimeSheetListFocusFilter } from './types';
+import { isRestrictedWorkItemType } from '../../../../lib/restrictedTimeEntry';
 import { BillableLegend } from './BillableLegend';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TimeEntryChangeRequestIndicator } from './TimeEntryChangeRequestFeedback';
@@ -238,6 +239,8 @@ export function TimeSheetListView({
 
     const handleEntryClick = (flatEntry: FlattenedEntry) => {
         const { entry, workItem } = flatEntry;
+        // Placeholders for work the reader can't read don't open.
+        if (isRestrictedWorkItemType(workItem.type)) return;
         const dateStr = getTimeEntryWorkDate(entry);
 
         onCellClick({
@@ -490,6 +493,13 @@ export function TimeSheetListView({
                                                     <tbody className="divide-y divide-gray-100">
                                                         {group.entries.map((flatEntry, index) => {
                                                             const { entry, workItem, duration, billabilityPercentage } = flatEntry;
+                                                            // A placeholder for work the reader can't read is display only.
+                                                            const isRestricted = isRestrictedWorkItemType(workItem.type);
+                                                            const workItemLabel = isRestricted
+                                                                ? t('common.fallbacks.restrictedWork', { defaultValue: 'Restricted work' })
+                                                                : workItem.type === 'ticket'
+                                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
+                                                                    : workItem.name;
 
                                                             // Map to nearest billability tier
                                                             const billabilityTier = [0, 25, 50, 75, 100].reduce((prev, curr) =>
@@ -501,7 +511,7 @@ export function TimeSheetListView({
                                                             return (
                                                                 <tr
                                                                     key={`${entry.entry_id}-${index}`}
-                                                                    className="group bg-white hover:bg-gray-50 cursor-pointer"
+                                                                    className={`group bg-white ${isRestricted ? '' : 'hover:bg-gray-50 cursor-pointer'}`}
                                                                     onClick={() => handleEntryClick(flatEntry)}
                                                                     data-automation-id={`time-entry-row-${entry.entry_id}`}
                                                                 >
@@ -513,17 +523,11 @@ export function TimeSheetListView({
                                                                         <div className="flex items-center gap-toolbar">
                                                                             <span
                                                                                 className="text-sm text-gray-900 truncate"
-                                                                                title={workItem.type === 'ticket'
-                                                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
-                                                                                    : workItem.name
-                                                                                }
+                                                                                title={workItemLabel}
                                                                             >
-                                                                                {workItem.type === 'ticket'
-                                                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
-                                                                                    : workItem.name
-                                                                                }
+                                                                                {workItemLabel}
                                                                             </span>
-                                                                            <span className={`inline-flex shrink-0 items-center px-1.5 py-0.5 rounded text-xs font-medium ${
+                                                                            {!isRestricted && <span className={`inline-flex shrink-0 items-center px-1.5 py-0.5 rounded text-xs font-medium ${
                                                                                 workItem.type === 'ticket'
                                                                                     ? 'chip-primary'
                                                                                     : workItem.type === 'project_task'
@@ -533,7 +537,7 @@ export function TimeSheetListView({
                                                                                             : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
                                                                             }`}>
                                                                                 {formatWorkItemType(workItem.type)}
-                                                                            </span>
+                                                                            </span>}
                                                                         </div>
                                                                     </td>
 
@@ -576,7 +580,7 @@ export function TimeSheetListView({
 
                                                                     {/* Actions */}
                                                                     <td className="py-list-row px-3 text-right">
-                                                                        {isEditable && (
+                                                                        {isEditable && !isRestricted && (
                                                                             <div className="flex items-center justify-end gap-1">
                                                                                 {/* Copy entry - opens dialog with prefilled data */}
                                                                                 <Button

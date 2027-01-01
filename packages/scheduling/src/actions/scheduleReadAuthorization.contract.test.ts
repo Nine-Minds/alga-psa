@@ -11,6 +11,9 @@ const workItemActions = read('./workItemActions.ts');
 const ticketLookupActions = read('./ticketLookupActions.ts');
 const timeEntryWorkItemActions = read('./timeEntryWorkItemActions.ts');
 const readMask = read('../lib/scheduleEntryReadMask.ts');
+const readPipeline = read('../lib/scheduleReadPipeline.ts');
+const scheduleActivityActions = read('./scheduleActivityActions.ts');
+const scheduleActivityCore = read('./scheduleActivityCore.ts');
 const ticketNarrowing = read('../lib/ticketReadNarrowing.ts');
 const dispatchDashboard = read('../components/technician-dispatch/TechnicianDispatchDashboard.tsx');
 
@@ -38,6 +41,17 @@ describe('schedule reads mask work items the viewer may not read', () => {
     expect(body).toContain('maskEntriesOutsideReadScope(');
     expect(body).toContain('await createScheduleEntryReadScope(trx, tenant, user)');
     expect(body).toContain('delegatedViewAccess(user.user_id)');
+  });
+
+  it('the activity readers stay bounded and project every page for the viewer', () => {
+    expect(scheduleActivityCore).toContain('ScheduleEntry.getCalendarCandidates(');
+    expect(scheduleActivityCore).not.toContain('ScheduleEntry.getAll(');
+    expect(scheduleActivityCore).toContain('projectScheduleEntriesForViewer(');
+    expect(scheduleActivityCore).toContain('export async function projectActivityEntriesForViewer(');
+    expect(readPipeline).not.toContain('ScheduleEntry.getAll(');
+    expect(readPipeline).toContain('createScheduleEntryReadScope(');
+    expect(readPipeline).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(scheduleActivityActions).not.toContain('No caller-private masking');
   });
 
   it('the choke point reuses the busy representation and the authorization package decision', () => {

@@ -54,7 +54,8 @@
       "noDueDate": "Geen vervaldatum",
       "noServiceSelected": "Geen dienst geselecteerd",
       "noNotes": "Geen aantekeningen",
-      "noUserFound": "Geen gebruiker gevonden"
+      "noUserFound": "Geen gebruiker gevonden",
+      "restrictedWork": "Afgeschermd werk"
     },
     "units": {
       "hoursShort": "u",

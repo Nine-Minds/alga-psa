@@ -7,7 +7,14 @@ vi.mock('@alga-psa/db', async () => ({ tenantDb: (await import('../../../db/src/
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, hasPermission: async () => true }));
 vi.mock('@alga-psa/core', () => ({ isFeatureFlagEnabled: async () => false }));
-vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({ getScheduleActivityEntriesForUser: async () => [] }));
+vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({
+  getScheduleActivityEntriesForUser: async () => [],
+  getAdHocActivityEntriesForUser: async () => [],
+}));
+vi.mock('@alga-psa/authorization/ticketReadAuthorization', () => ({
+  createTicketReadScope: async () => ({}),
+  narrowTicketQueryToReadable: async () => undefined,
+}));
 vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({ fetchWorkflowTaskActivities: async () => [] }));
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async (_db: any, _tenant: string, viewer: any) => {
   state.viewer = viewer; return state.searchOrigins;

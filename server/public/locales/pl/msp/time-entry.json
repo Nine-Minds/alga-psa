@@ -54,7 +54,8 @@
       "noDueDate": "Brak terminu",
       "noServiceSelected": "Nie wybrano usługi",
       "noNotes": "Żadnych notatek",
-      "noUserFound": "Nie znaleziono użytkownika"
+      "noUserFound": "Nie znaleziono użytkownika",
+      "restrictedWork": "Praca z ograniczonym dostępem"
     },
     "units": {
       "hoursShort": "g",

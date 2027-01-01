@@ -22,6 +22,14 @@ vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', async (importOrigin
   ...await importOriginal<typeof import('@alga-psa/scheduling/actions/scheduleActivityCore')>(),
   getScheduleActivityEntriesPageForUser: mocks.schedulePage,
 }));
+// The viewer here is unrestricted: these tests are about paging and filtering, not record policy
+// (that is covered by the DB-backed authorization suites).
+vi.mock('@alga-psa/authorization/subject/tenantScope', () => ({
+  probeTenantAuthorizationScope: async () => ({ publishedAssignments: false, resolverSubjects: false }),
+}));
+vi.mock('../../../scheduling/src/lib/scheduleReadPipeline', () => ({
+  projectScheduleEntriesForViewer: async (_trx: unknown, _tenant: string, _viewer: unknown, entries: unknown[]) => entries,
+}));
 
 import {
   fetchMarketingActivities,

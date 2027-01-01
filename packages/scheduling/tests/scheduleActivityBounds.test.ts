@@ -22,6 +22,11 @@ vi.mock('@alga-psa/db', () => {
   }
   return { tenantDb: () => ({table, subquery: table, tenantJoin: (q: any) => q, tenantWhereColumn: () => {}}), createTenantKnex: async () => ({knex:{}}), withTransaction: async (_db: any, work: any) => work({ raw: () => ({}) }), };
 });
+// These tests are about bounds and continuation; viewer projection is covered by the DB-backed suites.
+vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
+vi.mock('../src/lib/scheduleReadPipeline', () => ({
+  projectScheduleEntriesForViewer: async (_trx: unknown, _tenant: string, _viewer: unknown, entries: unknown[]) => entries,
+}));
 import {getScheduleActivityEntriesForUser, getScheduleActivityEntriesPageForUser} from '../src/actions/scheduleActivityCore';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 it('rejects an oversized activity range before querying', async () => {

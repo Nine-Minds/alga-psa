@@ -54,7 +54,8 @@
       "noDueDate": "No due date",
       "noServiceSelected": "No service selected",
       "noNotes": "No notes",
-      "noUserFound": "No user found"
+      "noUserFound": "No user found",
+      "restrictedWork": "Restricted work"
     },
     "units": {
       "hoursShort": "h",

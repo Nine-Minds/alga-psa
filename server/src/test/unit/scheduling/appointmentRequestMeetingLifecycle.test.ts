@@ -200,11 +200,14 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
 
 vi.mock('@alga-psa/scheduling/actions/appointmentHelpers', () => ({
   getTenantSettings: vi.fn(async () => ({ contactEmail: 'help@example.test', contactPhone: '555' })),
-  generateICSLink: vi.fn(async () => 'https://example.test/calendar.ics'),
   getRequestNewAppointmentLink: vi.fn(async () => 'https://example.test/book'),
   getClientUserIdFromContact: vi.fn(async () => null),
   formatDate: vi.fn(async (value: string) => value),
   formatTime: vi.fn(async (value: string) => value),
+}));
+
+vi.mock('@alga-psa/scheduling/lib/appointmentIcsLink', () => ({
+  generateICSLink: vi.fn(async () => 'https://example.test/calendar.ics'),
 }));
 
 vi.mock('@alga-psa/scheduling/utils/icsGenerator', () => ({

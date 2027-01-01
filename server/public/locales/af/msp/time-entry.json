@@ -54,7 +54,8 @@
       "noDueDate": "Geen sperdatum",
       "noServiceSelected": "Geen diens gekies nie",
       "noNotes": "Geen notas",
-      "noUserFound": "Geen gebruiker gevind nie"
+      "noUserFound": "Geen gebruiker gevind nie",
+      "restrictedWork": "Beperkte werk"
     },
     "units": {
       "hoursShort": "h",

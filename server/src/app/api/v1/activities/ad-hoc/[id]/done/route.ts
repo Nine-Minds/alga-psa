@@ -3,8 +3,9 @@
  * POST /api/v1/activities/ad-hoc/[id]/done — mark an ad-hoc item done/undone.
  *
  * Body: { done: boolean }. `done=true` sets status='closed', `done=false` sets
- * status='scheduled'. Requires the caller to be an assignee, or hold
- * `user_schedule:update` / `user_schedule:read_all` (enforced inside the package core).
+ * status='scheduled'. Follows the schedule's own edit rules (enforced inside the package
+ * core): the sole assignee, a calendar editor, or a `user_schedule:update` holder. Private
+ * items can only be changed by their sole assignee.
  */
 
 import type { NextRequest } from 'next/server';
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const updated = await runWithActivityAuth(auth, async () => {
       await setAdHocActivityDoneForApi(user, tenant, id, body.done);
-      return getAdHocActivityAsActivityForApi(tenant, id);
+      return getAdHocActivityAsActivityForApi(user, tenant, id);
     });
 
     return createSuccessResponse(updated);

@@ -25,6 +25,7 @@ import {
 } from '../time-entry/time-sheet/TimeEntryChangeRequestFeedback';
 import { toast } from 'react-hot-toast';
 import { toastReturnedActionError } from '@alga-psa/ui/lib/errorHandling';
+import { isRestrictedWorkItemType } from '../../../lib/restrictedTimeEntry';
 
 const showReturnedActionError = toastReturnedActionError;
 
@@ -385,8 +386,11 @@ export function TimeSheetApproval({
     }
   };
 
+  const restrictedWorkLabel = t('common.fallbacks.restrictedWork', { defaultValue: 'Restricted work' });
+
   const formatWorkItem = (workItem?: IWorkItem) => {
     if (!workItem) return t('common.fallbacks.na', { defaultValue: 'N/A' });
+    if (isRestrictedWorkItemType(workItem.type)) return restrictedWorkLabel;
     return `${workItem.name} (${workItem.type})`;
   };
 
@@ -461,7 +465,9 @@ export function TimeSheetApproval({
           <div className="space-y-fact">
             {Object.entries(entriesByType).map(([type, hours]): React.JSX.Element => (
               <div key={type} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
-                <span className="text-sm text-[rgb(var(--color-text-700))]">{formatWorkItemType(type)}</span>
+                <span className="text-sm text-[rgb(var(--color-text-700))]">
+                  {isRestrictedWorkItemType(type) ? restrictedWorkLabel : formatWorkItemType(type)}
+                </span>
                 <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">{formatDuration(hours, t)}</span>
               </div>
             ))}
@@ -506,11 +512,14 @@ export function TimeSheetApproval({
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-100))]">
-              {entriesWithWorkItems.map((entry): React.JSX.Element => (
+              {entriesWithWorkItems.map((entry): React.JSX.Element => {
+                // A placeholder has no details to open and no per-entry actions; the sheet-level ones still apply.
+                const isRestricted = isRestrictedWorkItemType(entry.work_item_type);
+                return (
                 <React.Fragment key={entry.entry_id}>
                   <tr
-                    className="cursor-pointer hover:bg-[rgb(var(--color-border-100))] text-sm text-[rgb(var(--color-text-700))]"
-                    onClick={() => toggleEntryDetails(entry.entry_id as string)}
+                    className={`text-sm text-[rgb(var(--color-text-700))] ${isRestricted ? '' : 'cursor-pointer hover:bg-[rgb(var(--color-border-100))]'}`}
+                    onClick={isRestricted ? undefined : () => toggleEntryDetails(entry.entry_id as string)}
                   >
                     <td className="py-list-row pr-3">
                       {formatDate(parseISO(getTimeEntryWorkDate(entry)), { month: 'short', day: 'numeric' })}
@@ -530,7 +539,7 @@ export function TimeSheetApproval({
                       </div>
                     </td>
                     <td>
-                      <Button
+                      {!isRestricted && <Button
                         id={`toggle-details-${entry.entry_id}`}
                         variant="ghost"
                         onClick={(e) => {
@@ -546,7 +555,7 @@ export function TimeSheetApproval({
                         ) : (
                           <ChevronDown className="h-4 w-4" />
                         )}
-                      </Button>
+                      </Button>}
                     </td>
                   </tr>
                   {expandedEntryId === entry.entry_id && (
@@ -560,7 +569,8 @@ export function TimeSheetApproval({
                     </tr>
                   )}
                 </React.Fragment>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </CardContent>

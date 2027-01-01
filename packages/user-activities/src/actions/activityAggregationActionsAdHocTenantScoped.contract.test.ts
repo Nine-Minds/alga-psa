@@ -28,4 +28,10 @@ describe('activity aggregation ad-hoc helper tenant-scoped query contract', () =
     expect(section).not.toContain("knex('schedule_entry_assignees')");
     expect(section).not.toContain(".where('tenant', tenant)");
   });
+
+  it('projects the ad-hoc page for the viewer before it becomes activities', () => {
+    const page = sectionBetween('export async function fetchScheduleActivitiesPage', 'export async function fetchScheduleActivities(');
+    expect(page).toContain('projectActivityEntriesForViewer(');
+    expect(page.indexOf('projectActivityEntriesForViewer(')).toBeLessThan(page.indexOf('scheduleEntryToActivity(entry)), filters);\n    const filteredActivities'));
+  });
 });

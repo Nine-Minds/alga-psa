@@ -54,7 +54,8 @@
       "noDueDate": "Sem data de vencimento",
       "noServiceSelected": "Nenhum serviço selecionado",
       "noNotes": "Sem notas",
-      "noUserFound": "Nenhum usuário encontrado"
+      "noUserFound": "Nenhum usuário encontrado",
+      "restrictedWork": "Trabalho restrito"
     },
     "units": {
       "hoursShort": "h",

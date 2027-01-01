@@ -233,10 +233,13 @@ vi.mock('@alga-psa/scheduling/actions', async () => {
     formatDate: vi.fn((date: string) => Promise.resolve(date)),
     formatTime: vi.fn((time: string) => Promise.resolve(time)),
     getClientCompanyName: vi.fn(() => Promise.resolve('Test Client Company')),
-    generateICSLink: vi.fn(() => Promise.resolve('https://calendar.example.com/event.ics')),
     getRequestNewAppointmentLink: vi.fn(() => Promise.resolve('https://example.com/appointments'))
   };
 });
+
+vi.mock('@alga-psa/scheduling/lib/appointmentIcsLink', () => ({
+  generateICSLink: vi.fn(() => Promise.resolve('https://calendar.example.com/event.ics')),
+}));
 
 describe('Appointment Request Integration Tests', () => {
   const resetIntegrationMocks = () => {

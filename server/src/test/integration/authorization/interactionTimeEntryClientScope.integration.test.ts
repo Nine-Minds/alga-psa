@@ -62,6 +62,11 @@ import { fetchWorkItemsForTimeSheet } from '../../../../../packages/scheduling/s
 import { fetchTimeEntriesForTicket } from '../../../../../packages/scheduling/src/actions/timeEntryTicketActions';
 import { resolveTimeEntryReadScope } from '../../../../../packages/scheduling/src/lib/timeEntryAuthorizationSql';
 
+import {
+  RESTRICTED_WORK_ITEM_ID,
+  RESTRICTED_WORK_ITEM_TYPE,
+} from '../../../../../packages/scheduling/src/lib/restrictedTimeEntry';
+
 const isDenied = (result: unknown): boolean =>
   Boolean(result && typeof result === 'object' && ('permissionError' in result || 'actionError' in result));
 async function outcome<T>(run: () => Promise<T>): Promise<{ value: T } | { threw: string }> {
@@ -268,10 +273,19 @@ describe('T012: client-restricted users see only their interactions and time ent
       actAs(ids.narrowed);
       const want = inScopeForNarrowed().map((key) => entry[key]).sort();
 
-      const viaCrud = await fetchEntriesForSheetCrud(ids.sheetNarrowed) as any[];
-      expect(viaCrud.map((row) => row.entry_id).sort()).toEqual(want);
-      const viaSheet = await fetchEntriesForSheet(ids.sheetNarrowed) as any[];
-      expect(viaSheet.map((row) => row.entry_id).sort()).toEqual(want);
+      // Entries out of scope come back only as anonymous placeholders, so the sheet's hours stay whole.
+      for (const fetchSheet of [fetchEntriesForSheetCrud, fetchEntriesForSheet]) {
+        const rows = await fetchSheet(ids.sheetNarrowed) as any[];
+        const readable = rows.filter((row) => row.work_item_type !== RESTRICTED_WORK_ITEM_TYPE);
+        expect(readable.map((row) => row.entry_id).sort()).toEqual(want);
+        const placeholders = rows.filter((row) => row.work_item_type === RESTRICTED_WORK_ITEM_TYPE);
+        expect(placeholders).toHaveLength(allEntryIds().length - want.length);
+        for (const row of placeholders) {
+          expect(row.work_item_id).toBe(RESTRICTED_WORK_ITEM_ID);
+          expect(row.notes).toBe('');
+          expect(allEntryIds()).not.toContain(row.entry_id);
+        }
+      }
 
       // The work items the sheet lists are those of in-scope entries only.
       const workItems = await fetchWorkItemsForTimeSheet(ids.sheetNarrowed) as any[];

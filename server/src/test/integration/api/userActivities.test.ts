@@ -70,6 +70,7 @@ import {
   setAdHocActivityDoneForApi,
   deleteAdHocActivityForApi,
   getAdHocActivityForApi,
+  getAdHocActivityAsActivityForApi,
   fetchUserActivitiesForApi,
   fetchUserActivitiesGroupedForApi,
   getUserActivityGroupsForApi,
@@ -79,10 +80,22 @@ import {
   setDefaultActivityGroupForApi,
 } from '@alga-psa/user-activities/server/activity-actions';
 import { hasPermission, getCurrentUser } from '@alga-psa/auth';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 import { ActivityType } from '@alga-psa/types';
 import { getScheduleActivityEntriesForUser } from '@alga-psa/scheduling/actions/scheduleActivityCore';
 
+import { createUser } from '../../../../test-utils/testDataFactory';
 import { POST as createAdHocHandler } from '../../../app/api/v1/activities/ad-hoc/route';
+import {
+  PATCH as updateAdHocHandler,
+  DELETE as deleteAdHocHandler,
+} from '../../../app/api/v1/activities/ad-hoc/[id]/route';
+import { POST as doneAdHocHandler } from '../../../app/api/v1/activities/ad-hoc/[id]/done/route';
 import { GET as listActivitiesHandler } from '../../../app/api/v1/activities/route';
 import {
   POST as moveGroupItemHandler,
@@ -306,6 +319,173 @@ describe('User Activities v1 API — ad-hoc CRUD, list, and the API-key bridge',
 
     const row = await ctx.db('schedule_entries').where({ tenant: tenantId, entry_id: created.id }).first();
     expect(row).toBeTruthy(); // still present
+  });
+
+  // ── Record scope on by-id reads and writes ───────────────────────────────────
+
+  describe("a colleague's ad-hoc item follows calendar visibility and schedule mutation rules", () => {
+    const SECRET_TITLE = 'Colleague private title';
+    const SECRET_NOTES = 'Colleague private notes';
+    let colleague = '';
+
+    beforeEach(async () => {
+      colleague = await createUser(ctx.db, tenantId);
+    });
+
+    /** Schedule permissions the caller holds; every other permission stays granted. */
+    function grantSchedule(...actions: Array<'read' | 'update' | 'read_all'>) {
+      vi.mocked(hasPermission).mockImplementation(async (_user: any, resource: string, action: string) =>
+        resource !== 'user_schedule' || (actions as string[]).includes(action),
+      );
+    }
+
+    async function seedAdHoc(assignees: string[], overrides: Record<string, unknown> = {}): Promise<string> {
+      const [row] = await ctx.db('schedule_entries')
+        .insert({
+          tenant: tenantId,
+          title: SECRET_TITLE,
+          notes: SECRET_NOTES,
+          work_item_type: 'ad_hoc',
+          status: 'scheduled',
+          scheduled_start: new Date('2032-05-10T10:00:00.000Z'),
+          scheduled_end: new Date('2032-05-10T11:00:00.000Z'),
+          is_private: true,
+          ...overrides,
+        })
+        .returning('entry_id');
+      for (const assignee of assignees) {
+        await ctx.db('schedule_entry_assignees').insert({ tenant: tenantId, entry_id: row.entry_id, user_id: assignee });
+      }
+      return row.entry_id;
+    }
+
+    async function snapshot(entryId: string) {
+      return {
+        row: await ctx.db('schedule_entries').where({ tenant: tenantId, entry_id: entryId }).first(),
+        assignees: await ctx.db('schedule_entry_assignees')
+          .where({ tenant: tenantId, entry_id: entryId })
+          .pluck('user_id'),
+      };
+    }
+
+    async function expectWritesDenied(entryId: string) {
+      const before = await snapshot(entryId);
+      await expect(
+        updateAdHocActivityForApi(ctx.user, tenantId, entryId, { title: 'Hijacked', notes: 'Hijacked' }),
+      ).rejects.toThrow(/Permission denied/i);
+      await expect(setAdHocActivityDoneForApi(ctx.user, tenantId, entryId, true)).rejects.toThrow(/Permission denied/i);
+      await expect(deleteAdHocActivityForApi(ctx.user, tenantId, entryId)).rejects.toThrow(/Permission denied/i);
+      expect(await snapshot(entryId)).toEqual(before);
+    }
+
+    it('is not found, and cannot be changed, by a user with no schedule permissions', async () => {
+      const entryId = await seedAdHoc([colleague]);
+      grantSchedule();
+
+      await expect(getAdHocActivityForApi(ctx.user, tenantId, entryId)).rejects.toThrow(/not found/i);
+      await expect(getAdHocActivityAsActivityForApi(ctx.user, tenantId, entryId)).rejects.toThrow(/not found/i);
+      await expectWritesDenied(entryId);
+    });
+
+    it('reads as Busy, and cannot be changed, for a user_schedule:update holder when private', async () => {
+      const entryId = await seedAdHoc([colleague]);
+      grantSchedule('read', 'update');
+
+      const details = await getAdHocActivityForApi(ctx.user, tenantId, entryId);
+      const activity = await getAdHocActivityAsActivityForApi(ctx.user, tenantId, entryId);
+      expect(details.title).toBe('Busy');
+      expect(details.notes).toBeNull();
+      expect(activity.title).toBe('Busy');
+      expect(JSON.stringify([details, activity])).not.toContain('Colleague private');
+      await expectWritesDenied(entryId);
+    });
+
+    it('is readable but not writable with user_schedule:read_all alone', async () => {
+      const entryId = await seedAdHoc([colleague], { is_private: false });
+      grantSchedule('read', 'read_all');
+
+      expect((await getAdHocActivityForApi(ctx.user, tenantId, entryId)).title).toBe(SECRET_TITLE);
+      await expectWritesDenied(entryId);
+    });
+
+    it('does not let a user_schedule:update holder write without the user_schedule:read floor', async () => {
+      const entryId = await seedAdHoc([colleague], { is_private: false });
+      grantSchedule('update');
+
+      await expectWritesDenied(entryId);
+    });
+
+    it('lets a user_schedule:update holder edit, complete and delete a non-private item', async () => {
+      const entryId = await seedAdHoc([colleague], { is_private: false });
+      grantSchedule('read', 'update');
+
+      await updateAdHocActivityForApi(ctx.user, tenantId, entryId, { title: 'Managed' });
+      await setAdHocActivityDoneForApi(ctx.user, tenantId, entryId, true);
+      expect((await snapshot(entryId)).row).toMatchObject({ title: 'Managed', status: 'closed' });
+      await deleteAdHocActivityForApi(ctx.user, tenantId, entryId);
+      expect((await snapshot(entryId)).row).toBeUndefined();
+    });
+
+    it('applies the schedule_entry read policy on top of calendar visibility', async () => {
+      const entryId = await seedAdHoc([colleague], { is_private: false });
+      const bundle = await createAuthorizationBundle(ctx.db, {
+        tenant: tenantId, name: `AdHoc-${randomUUID()}`, actorUserId: userId,
+      });
+      const target = { tenant: tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: userId };
+      await upsertBundleRule(ctx.db, {
+        ...target, resourceType: 'schedule_entry', action: 'read', templateKey: 'assigned', config: {},
+      });
+      await publishBundleRevision(ctx.db as any, { ...target, baseline: 'open' });
+      await createBundleAssignment(ctx.db, {
+        tenant: tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: userId,
+      });
+      grantSchedule('read', 'update');
+
+      const details = await getAdHocActivityForApi(ctx.user, tenantId, entryId);
+      expect(details.title).toBe('Busy');
+      expect(details.notes).toBeNull();
+      await expectWritesDenied(entryId);
+    });
+
+    it('lets the sole assignee read, edit, complete and delete a private item with no times and no schedule permissions', async () => {
+      const entryId = await seedAdHoc([userId], { scheduled_start: null, scheduled_end: null });
+      grantSchedule();
+
+      expect(await getAdHocActivityForApi(ctx.user, tenantId, entryId)).toMatchObject({
+        title: SECRET_TITLE, notes: SECRET_NOTES, scheduled_start: null, assigned_user_ids: [userId],
+      });
+      await updateAdHocActivityForApi(ctx.user, tenantId, entryId, { title: 'Still mine' });
+      await setAdHocActivityDoneForApi(ctx.user, tenantId, entryId, true);
+      expect((await getAdHocActivityAsActivityForApi(ctx.user, tenantId, entryId)).title).toBe('Still mine');
+      expect((await snapshot(entryId)).row.status).toBe('closed');
+      await deleteAdHocActivityForApi(ctx.user, tenantId, entryId);
+      expect((await snapshot(entryId)).row).toBeUndefined();
+    });
+
+    it('answers 403 for a denied write and 404 for a missing item over REST', async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue({ ...ctx.user, tenant: tenantId } as any);
+      const entryId = await seedAdHoc([colleague]);
+      grantSchedule('read', 'update');
+      const params = (id: string) => ({ params: Promise.resolve({ id }) });
+      const url = (id: string) => `${origin}/api/v1/activities/ad-hoc/${id}`;
+      const calls = (id: string) => [
+        updateAdHocHandler(jsonRequest('PATCH', url(id), { title: 'Hijacked' }), params(id)),
+        doneAdHocHandler(jsonRequest('POST', `${url(id)}/done`, { done: true }), params(id)),
+        deleteAdHocHandler(jsonRequest('DELETE', url(id)), params(id)),
+      ];
+      const before = await snapshot(entryId);
+
+      for (const call of calls(entryId)) {
+        const res = await call;
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(await readJson(res))).not.toContain('Colleague private');
+      }
+      expect(await snapshot(entryId)).toEqual(before);
+
+      for (const call of calls(randomUUID())) {
+        expect((await call).status).toBe(404);
+      }
+    });
   });
 
   // ── Tenant scoping ───────────────────────────────────────────────────────────

@@ -3,8 +3,9 @@
  * PATCH  /api/v1/activities/ad-hoc/[id] — update title / notes / optional times.
  * DELETE /api/v1/activities/ad-hoc/[id] — permanently delete the ad-hoc item.
  *
- * Both require the caller to be an assignee, or hold `user_schedule:update` /
- * `user_schedule:read_all` (enforced inside the package core).
+ * Both follow the schedule's own edit rules (enforced inside the package core): the sole
+ * assignee, a calendar editor, or a `user_schedule:update` holder. Private items can only be
+ * changed by their sole assignee.
  */
 
 import type { NextRequest } from 'next/server';
@@ -31,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         scheduledStart: body.scheduledStart,
         scheduledEnd: body.scheduledEnd,
       });
-      return getAdHocActivityAsActivityForApi(tenant, id);
+      return getAdHocActivityAsActivityForApi(user, tenant, id);
     });
 
     return createSuccessResponse(updated);

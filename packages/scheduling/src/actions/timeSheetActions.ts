@@ -5,7 +5,12 @@ import { approveSubmittedTimeSheet, reverseApprovedTimeSheet, runTimeSheetTransi
 import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
 import { isSoleTimeApprover, TIME_SHEET_APPROVE_PERMISSION } from '../lib/soleTimeApprover';
 import { isSelfApprovalDeniedError, type SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
-import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import {
+  resolveTimeEntryReadScope,
+  resolveTimeSheetEntryAuthorizationScope,
+  fetchHiddenTimeSheetEntryRows,
+} from '../lib/timeEntryAuthorizationSql';
+import { buildRestrictedTimeEntry } from '../lib/restrictedTimeEntry';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
 import {
   ITimeEntry,
@@ -436,9 +441,12 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (user, { tenant }, ti
 
     await assertCanActOnBehalf(user, tenant, timeSheet.user_id, db);
 
-    const readScope = await resolveTimeEntryReadScope(db, tenant, user);
+    const entryAuthz = await resolveTimeSheetEntryAuthorizationScope(db, tenant, user, {
+      alias: 'time_entries',
+      timeSheetId,
+    });
     const timeEntriesQuery = scopedDb.table('time_entries');
-    readScope.apply(timeEntriesQuery);
+    await entryAuthz.apply(timeEntriesQuery);
     // Someone else reading a sheet (an approver or manager) sees its commercial entries only; the owner sees their own.
     if (timeSheet.user_id !== user.user_id) commercialEntriesOnly(timeEntriesQuery);
     const timeEntries: ITimeEntry[] = await timeEntriesQuery
@@ -477,7 +485,27 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (user, { tenant }, ti
       work_timezone: entry.work_timezone
     }));
 
-    return validateArray(timeEntryReadSchema, formattedEntries) as ITimeEntry[];
+    const readable = validateArray(timeEntryReadSchema, formattedEntries) as ITimeEntry[];
+    if (!entryAuthz.restricted) return readable;
+
+    // Entries this reader can't read still count on the sheet, so they come back as placeholders.
+    const hiddenRows = await fetchHiddenTimeSheetEntryRows(db, tenant, {
+      timeSheetId,
+      visibleEntryIds: timeEntries.map((entry) => entry.entry_id as string),
+      commercialOnly: timeSheet.user_id !== user.user_id,
+    });
+    const placeholders = hiddenRows.map((row, index) => buildRestrictedTimeEntry({
+      ...row,
+      start_time: formatISO(row.start_time),
+      end_time: formatISO(row.end_time),
+      created_at: formatISO(row.created_at),
+      updated_at: formatISO(row.updated_at),
+      work_date: row.work_date instanceof Date
+        ? row.work_date.toISOString().slice(0, 10)
+        : (typeof row.work_date === 'string' ? row.work_date.slice(0, 10) : undefined),
+    }, index) as unknown as ITimeEntry);
+
+    return [...readable, ...placeholders].sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
   } catch (error) {
     console.error('Error fetching time entries for time sheet:', error);
     const expected = timeSheetActionErrorFrom(error);

@@ -49,6 +49,18 @@
       "import": "./src/lib/calendarAccess.ts",
       "types": "./src/lib/calendarAccess.ts"
     },
+    "./lib/scheduleReadPipeline": {
+      "import": "./src/lib/scheduleReadPipeline.ts",
+      "types": "./src/lib/scheduleReadPipeline.ts"
+    },
+    "./lib/scheduleEntryReadMask": {
+      "import": "./src/lib/scheduleEntryReadMask.ts",
+      "types": "./src/lib/scheduleEntryReadMask.ts"
+    },
+    "./lib/scheduleMutationAuthorization": {
+      "import": "./src/lib/scheduleMutationAuthorization.ts",
+      "types": "./src/lib/scheduleMutationAuthorization.ts"
+    },
     "./lib/timeSheetApprovalTransition": {
       "import": "./src/lib/timeSheetApprovalTransition.ts",
       "types": "./src/lib/timeSheetApprovalTransition.ts"
@@ -100,6 +112,14 @@
     "./lib/appointmentApprovers": {
       "import": "./src/lib/appointmentApprovers.ts",
       "types": "./src/lib/appointmentApprovers.ts"
+    },
+    "./lib/appointmentIcsLink": {
+      "import": "./src/lib/appointmentIcsLink.ts",
+      "types": "./src/lib/appointmentIcsLink.ts"
+    },
+    "./lib/appointmentIcsSigning": {
+      "import": "./src/lib/appointmentIcsSigning.ts",
+      "types": "./src/lib/appointmentIcsSigning.ts"
     },
     "./schemas/appointmentSchemas": {
       "types": "./src/schemas/appointmentSchemas.ts",

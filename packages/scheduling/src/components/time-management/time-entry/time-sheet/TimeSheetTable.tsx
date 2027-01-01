@@ -10,6 +10,7 @@ import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format, isToday } from 'date-fns';
 import { BillabilityPercentage, billabilityColorScheme, formatDuration, formatWorkItemType, isTimeEntryOnWorkDate } from './utils';
+import { isRestrictedWorkItemType } from '../../../../lib/restrictedTimeEntry';
 import { BillableLegend } from './BillableLegend';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TimeEntrySelectionRequest, TimeSheetDateNavigatorState, TimeSheetQuickAddState } from './types';
@@ -404,24 +405,29 @@ export function TimeSheetTable({
                                 {workItems.map((workItem): React.JSX.Element => {
                                     const isLastWorkItemRow = !!lastWorkItemId && workItem.work_item_id === lastWorkItemId;
                                     const entries = groupedTimeEntries[workItem.work_item_id] || [];
+                                    // A placeholder for work the reader can't read is display only.
+                                    const isRestricted = isRestrictedWorkItemType(workItem.type);
+                                    const canEditRow = isEditable && !isRestricted;
                                     return (
                                         <tr
                                             key={workItem.work_item_id}
                                             className={isLastWorkItemRow ? '' : 'border-b border-gray-200'}
                                         >
                                     <td
-                                        className={`px-tile-x py-list-row text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 z-10 bg-white min-w-[160px] cursor-pointer hover:bg-gray-50 relative ${
+                                        className={`px-tile-x py-list-row text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 z-10 bg-white min-w-[160px] relative ${isRestricted ? '' : 'cursor-pointer hover:bg-gray-50'} ${
                                             isLastWorkItemRow ? '' : 'border-b border-gray-200'
                                         }`}
-                                        onClick={() => onWorkItemClick(workItem)}
+                                        onClick={isRestricted ? undefined : () => onWorkItemClick(workItem)}
                                         data-automation-id={`work-item-${workItem.work_item_id}`}
                                         data-automation-type="work-item-cell"
                                     >
                                         <div className="flex flex-col pr-6">
                                             <span className="break-words whitespace-normal text-sm">
-                                                {workItem.type === 'ticket'
-                                                    ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
-                                                    : workItem.name
+                                                {isRestricted
+                                                    ? t('common.fallbacks.restrictedWork', { defaultValue: 'Restricted work' })
+                                                    : workItem.type === 'ticket'
+                                                        ? `${workItem.ticket_number} - ${workItem.title || workItem.name}`
+                                                        : workItem.name
                                                 }
                                             </span>
                                             {workItem.type === 'project_task' && workItem.project_name && workItem.phase_name && (
@@ -436,7 +442,7 @@ export function TimeSheetTable({
                                                 </div>
                                             )}
                                             <div className="flex flex-wrap items-center gap-1 mt-fact">
-                                                <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                                                {!isRestricted && <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                                                     workItem.type === 'ticket'
                                                         ? 'chip-primary'
                                                         : workItem.type === 'project_task'
@@ -446,7 +452,7 @@ export function TimeSheetTable({
                                                                 : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
                                                 }`}>
                                                     {formatWorkItemType(workItem.type)}
-                                                </span>
+                                                </span>}
                                                 {workItem.type === 'ticket' && workItem.master_ticket_id && (
                                                     <span className="chip-primary inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium">
                                                         {workItem.master_ticket_number
@@ -456,7 +462,7 @@ export function TimeSheetTable({
                                                 )}
                                             </div>
                                         </div>
-                                        {isEditable && (
+                                        {canEditRow && (
                                             <Button
                                                 id={`delete-workitem-${workItem.work_item_id}`}
                                                 variant="icon"
@@ -504,9 +510,9 @@ export function TimeSheetTable({
                                             const isHovered = hoveredCell?.workItemId === workItem.work_item_id &&
                                                 hoveredCell?.date === dateKey;
                                             const isTodayDate = isToday(date);
-                                            const canOpenCell = isEditable || dayEntries.length > 0;
+                                            const canOpenCell = !isRestricted && (canEditRow || dayEntries.length > 0);
                                             const isQuickAddActive = activeQuickAddCellKey === cellKey;
-                                            const shouldShowQuickAddPreview = isEditable && dayEntries.length === 0 && !activeQuickAddCellKey && isHovered;
+                                            const shouldShowQuickAddPreview = canEditRow && dayEntries.length === 0 && !activeQuickAddCellKey && isHovered;
                                             const quickAddInputId = `timesheet-quick-input-${cellKey}`;
                                             const quickAddSaveId = `timesheet-quick-save-${cellKey}`;
                                             const quickAddCancelId = `timesheet-quick-cancel-${cellKey}`;
@@ -526,20 +532,20 @@ export function TimeSheetTable({
 	                                                    className={`px-3 py-list-row text-sm text-gray-500 border-r border-gray-200 transition-all relative h-20 ${
                                                             canOpenCell ? 'cursor-pointer' : 'cursor-default'
                                                         } ${
-	                                                        (isHovered || isQuickAddActive) && isEditable ? 'bg-gray-50' : ''
+	                                                        (isHovered || isQuickAddActive) && canEditRow ? 'bg-gray-50' : ''
 	                                                    } hover:bg-gray-50 ${isTodayDate ? 'bg-[rgb(var(--color-primary-50))]/30' : ''} ${
 	                                                        isLastWorkItemRow ? '' : 'border-b border-gray-200'
 	                                                    }`}
 	                                                    data-automation-id={`time-cell-${workItem.work_item_id}-${dateKey}`}
 	                                                    data-automation-type="time-entry-cell"
-	                                                    onMouseEnter={() => isEditable && setHoveredCell({
+	                                                    onMouseEnter={() => canEditRow && setHoveredCell({
 	                                                        workItemId: workItem.work_item_id,
 	                                                        date: dateKey
                                                     })}
                                                     onMouseLeave={() => setHoveredCell(null)}
                                                 >
                                                     <div className="relative h-full w-full">
-                                                        {isEditable && (
+                                                        {canEditRow && (
                                                             <button
                                                                 type="button"
                                                                 className={`absolute inset-0 transition-colors ${
@@ -559,7 +565,8 @@ export function TimeSheetTable({
 	                                                    {dayEntries.length > 0 ? (
 	                                                        <button
                                                                 type="button"
-                                                                className="absolute inset-2 z-10 flex items-center justify-center rounded-xl p-3 text-xs shadow-sm transition-transform hover:scale-[1.01]"
+                                                                disabled={isRestricted}
+                                                                className="absolute inset-2 z-10 flex items-center justify-center rounded-xl p-3 text-xs shadow-sm transition-transform hover:scale-[1.01] disabled:cursor-default disabled:hover:scale-100"
 	                                                            style={{
 	                                                                backgroundColor: colors.background,
 	                                                                borderColor: colors.border,

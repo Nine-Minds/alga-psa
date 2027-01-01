@@ -109,6 +109,14 @@ vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/scheduling/lib/calendarAccess', () => ({
   resolveCalendarAccess: async () => ({ viewerUserId: 'user-1' }),
   evaluateEntryAccess: () => ({ access: 'full', canEdit: true }),
+  canAssignUser: () => true,
+  assertEditableGroupCalendar: async () => undefined,
+}));
+
+vi.mock('@alga-psa/authorization/scheduleEntryReadAuthorization', () => ({
+  createScheduleEntryReadScope: async () => ({ restricted: false }),
+  unreadableScheduleEntryIds: async () => new Set(),
+  isScheduleEntryReadable: async () => true,
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: async () => undefined }));
