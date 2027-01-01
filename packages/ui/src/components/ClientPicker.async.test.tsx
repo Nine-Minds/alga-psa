@@ -288,14 +288,16 @@ describe('ClientPicker', () => {
     expect(searchClients).toHaveBeenCalledWith({ ids: [unavailable] });
     expect(screen.getByRole('combobox').textContent).toBe('Select client');
     open();
-    expect(await screen.findAllByRole('option')).toHaveLength(1);
-    expect(screen.getByRole('option').textContent).toContain(visible[0].client_name);
+    const list = within(screen.getByRole('listbox'));
+    const options = await list.findAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain(visible[0].client_name);
     fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: 'restricted' } });
     await screen.findByText('No clients found.');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0);
     expect(document.body.textContent).not.toContain(unavailable);
     fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: '' } });
-    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option'));
     await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain(visible[0].client_name));
   });
 

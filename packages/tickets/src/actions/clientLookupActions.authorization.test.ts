@@ -25,7 +25,7 @@ const searchClientsMock = vi.fn(async (_trx: any, _tenant: any, _user: any, para
   const term = (params.search ?? '').trim();
   const nameMatches = new Set(state.clientRows.filter(client => client.client_name.includes(term)).map(client => client.client_id));
   let clients = state.clientRows.filter((client) => state.permittedClientIds.has(client.client_id)
-    && (nameMatches.has(client.client_id) || client.notes?.includes(term)));
+    && (params.ids?.length ? params.ids.includes(client.client_id) : nameMatches.has(client.client_id) || client.notes?.includes(term)));
   if (scope?.filterClientIds) {
     const ids = await scope.filterClientIds(clients.map(client => client.client_id), {}, scope.includeNameMatches && term ? nameMatches : undefined);
     clients = clients.filter(client => ids.has(client.client_id));
