@@ -262,7 +262,6 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         quantity: product.quantity,
         configuration_custom_rate: product.custom_rate,
         price_rate: productCatalogRates[product.service_id]?.currency_rate,
-        default_rate: productCatalogRates[product.service_id]?.default_rate,
       },
     }));
   const hasUnavailableProductPrice = selectedProducts.some(({ member }) => !hasRecurringMemberRate(member));
@@ -272,9 +271,8 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   // contributes one billing period's amount on its own billing frequency; the
   // shared summary groups them by cadence and derives the monthly equivalent
   // with the same per-line normalization the stored value and the engine use.
-  // Products are priced by the shared resolver (the invoice engine's rate
-  // chain: product override, then the contract-currency catalog price, then
-  // the legacy default rate) — never a parallel copy of the rule here.
+  // The shared recurring resolver applies product overrides to the catalog
+  // rates already resolved for this contract's currency.
   // A cadence Prepaid Block line adds its block fee per period (billed in advance) on the line's
   // frequency, the same one the submission gives it.
   const recurringSummary = hasUnavailableProductPrice ? null : summarizeRecurringAmounts([

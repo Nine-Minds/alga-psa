@@ -1363,7 +1363,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         : serviceConfig.configuration.custom_rate,
       service_line_custom_rate: pricePolicy === 'catalog' ? null : serviceConfig.service_line_custom_rate,
       price_rate: lookup?.currency_rate,
-      default_rate: lookup?.default_rate,
     };
     if (!currencyCode) {
       return formatRate(null);

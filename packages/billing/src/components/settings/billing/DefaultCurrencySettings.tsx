@@ -1,6 +1,7 @@
 import React from 'react';
 import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import CurrencyPicker from "@alga-psa/ui/components/CurrencyPicker";
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -9,6 +10,7 @@ import type { BillingSettings } from "../../../actions/billingSettingsActions";
 import { useDefaultBillingSettings } from "./DefaultBillingSettingsProvider";
 
 const DefaultCurrencySettings = (): React.JSX.Element => {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   // One read for the whole General tab; on its own, this card still loads for itself.
   const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
@@ -39,6 +41,7 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
         return;
       }
       if (result.success) {
+        if (result.currencyCode !== result.previousCurrencyCode) notifyRates();
         setSettings((current) => ({ ...current, defaultCurrencyCode: value }));
         applySaved({ defaultCurrencyCode: value });
         if (

@@ -1,6 +1,6 @@
 'use server'
 
-import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
+import { advanceCatalogRateRevision, createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -480,6 +480,8 @@ export const updateDefaultBillingSettings = withAuth(async (
           default_time_entry_service_id: data.defaultTimeEntryServiceId ?? null,
         });
       }
+
+      if (currencyChanged) await advanceCatalogRateRevision(trx, tenant);
 
       return {
         previousCurrencyCode,

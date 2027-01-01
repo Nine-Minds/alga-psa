@@ -74,8 +74,8 @@ async function post(body: unknown): Promise<Outcome> {
 const get = (id: string) => serviceFor(ServiceCatalogService).getById(id, ctx());
 
 async function seedService(opts: {
-  defaultRate?: number;
-  prices?: Array<{ currency_code: string; rate: number; effective_date?: string; display_order?: number }>;
+  defaultRate?: number | null;
+  prices?: Array<{ currency_code: string; rate: number; effective_date?: string; display_order?: number; is_retired?: boolean; price_book_id?: string }>;
   itemKind?: 'service' | 'product';
   tenant?: string;
   sku?: string;
@@ -89,7 +89,7 @@ async function seedService(opts: {
     service_name: `Svc ${serviceId.slice(0, 8)}`,
     billing_method: kind === 'product' ? 'usage' : 'fixed',
     custom_service_type_id: serviceTypeId,
-    default_rate: opts.defaultRate ?? 10000,
+    default_rate: opts.defaultRate === undefined ? 10000 : opts.defaultRate,
     unit_of_measure: 'each',
     item_kind: kind,
     is_active: true,
@@ -104,6 +104,8 @@ async function seedService(opts: {
       rate: price.rate,
       effective_date: price.effective_date ?? '1970-01-01',
       display_order: price.display_order ?? 0,
+      is_retired: price.is_retired ?? false,
+      price_book_id: price.price_book_id ?? null,
     });
   }
   return serviceId;
@@ -144,6 +146,58 @@ describe('services REST API price writes (alga0002016)', () => {
   afterAll(async () => {
     await db?.destroy();
   }, HOOK_TIMEOUT);
+
+  it('agrees with the picker on effective, retired, unpublished, future, legacy and zero product prices', async () => {
+    const { getServiceCatalogRatesForCurrency, searchServiceCatalogForPicker } =
+      await import('@alga-psa/billing/actions/serviceActions');
+    const tenantCurrency = 'AUD';
+    const draftId = uuidv4();
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: draftId, name: 'Draft product prices', effective_date: PAST, status: 'draft',
+    });
+    const tomorrow = new Date();
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+    const latest = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 2200, effective_date: '2021-01-01' },
+      { currency_code: tenantCurrency, rate: 1100, effective_date: PAST },
+    ] });
+    const retired = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 1200, effective_date: PAST, is_retired: true },
+    ] });
+    const draft = await seedService({ itemKind: 'product', defaultRate: null, prices: [
+      { currency_code: tenantCurrency, rate: 1300, effective_date: PAST, price_book_id: draftId },
+    ] });
+    const future = await seedService({ itemKind: 'product', defaultRate: null, prices: [
+      { currency_code: tenantCurrency, rate: 1400, effective_date: tomorrowDate },
+    ] });
+    const legacy = await seedService({ itemKind: 'product', defaultRate: 1500 });
+    const foreignMirror = await seedService({ itemKind: 'product', defaultRate: 1600, prices: [
+      { currency_code: 'CAD', rate: 1600, effective_date: PAST },
+    ] });
+    const zero = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 0, effective_date: PAST },
+    ] });
+
+    const expected = {
+      [latest]: 2200, [retired]: null, [draft]: null, [future]: null, [legacy]: 1500, [foreignMirror]: null, [zero]: 0,
+    };
+    const ids = Object.keys(expected);
+    await table('default_billing_settings').insert({ tenant: tenantId, default_currency_code: tenantCurrency });
+    try {
+      for (const [currency, rates] of [
+        [tenantCurrency, expected], ['NZD', Object.fromEntries(ids.map((id) => [id, null]))],
+      ] as const) {
+        const picker = await searchServiceCatalogForPicker({ currency_code: currency, item_kinds: ['product'], limit: 100 });
+        if (!('items' in picker)) throw new Error('Picker failed to load the pricing fixtures');
+        expect(Object.fromEntries(picker.items.filter((item) => ids.includes(item.service_id))
+          .map((item) => [item.service_id, item.currency_rate]))).toEqual(rates);
+        expect(await getServiceCatalogRatesForCurrency(ids, currency)).toEqual(rates);
+      }
+    } finally {
+      await table('default_billing_settings').delete();
+    }
+  });
 
   it('commits and rolls back the atomic product save and revision together', async () => {
     const { updateServicePricing, updateService, removeServicePrice, getProductCatalogRateRevision } =

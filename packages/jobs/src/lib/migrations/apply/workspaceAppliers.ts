@@ -1,3 +1,4 @@
+import { getEffectiveTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -137,11 +138,13 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
       if (policy?.currency) {
+        const previousCurrency = await getEffectiveTenantDefaultCurrency(trx, context.tenant);
         const settings = { default_currency_code: policy.currency, ...policy.defaults };
         const insert = own.table('default_billing_settings').insert({ tenant: context.tenant, ...settings });
         // Setup may have saved these already. What names another record is restored once those records are.
         await (context.admittedBy ? insert.onConflict('tenant').merge({ ...settings, credit_eligible_service_type_ids: null,
           ...Object.fromEntries(Object.keys(tenantBillingDefaultReferences).map(column => [column, null])) }) : insert);
+        if (previousCurrency !== policy.currency) await advanceCatalogRateRevision(trx, context.tenant);
       }
       if (policy?.taxSource) {
         // Inherited tax policy, not a provider binding: a source that priced

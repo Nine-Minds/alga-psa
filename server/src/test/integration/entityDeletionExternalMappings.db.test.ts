@@ -4,7 +4,7 @@ import knexLib, { type Knex } from 'knex';
 import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthenticatedApiRequest } from '@/lib/api/middleware/apiMiddleware';
-import { BaseService, runWithTenant } from '@alga-psa/db';
+import { BaseService, readCatalogRateRevision, runWithTenant } from '@alga-psa/db';
 import { ApiBaseController } from '@/lib/api/controllers/ApiBaseController';
 import { DELETE as deleteServiceRoute } from '@/app/api/v1/services/[id]/route';
 import { DELETE as deleteProductRoute } from '@/app/api/v1/products/[id]/route';
@@ -272,7 +272,9 @@ describe('entity deletion external mapping cleanup', () => {
         FOR EACH ROW EXECUTE FUNCTION pg_temp.refuse_mapping_delete();
     `);
 
+    const revision = await readCatalogRateRevision(state.trx, state.tenant);
     await expect(deleteServiceWithValidation(state.trx, state.tenant, id)).rejects.toThrow('mapping cleanup failed');
+    expect(await readCatalogRateRevision(state.trx, state.tenant)).toBe(revision);
     expect(await item(id)).toBeDefined();
     expect(await mapping(mapped)).toBeDefined();
     expect(await table('service_request_definitions').first()).toMatchObject({
@@ -351,7 +353,12 @@ describe('entity deletion external mapping cleanup', () => {
       : deleteServiceRoute(request(id));
     const unused = await seedItem(kind);
     const unusedMapping = await seedMapping(unused);
+    const before = await readCatalogRateRevision(state.trx, state.tenant);
     expect((await remove(unused.toUpperCase())).status).toBe(204);
+    const after = String(BigInt(before) + 1n);
+    expect(await readCatalogRateRevision(state.trx, state.tenant)).toBe(after);
+    expect((await remove(unused)).status).toBe(404);
+    expect(await readCatalogRateRevision(state.trx, state.tenant)).toBe(after);
     expect(await item(unused)).toBeUndefined();
     expect(await mapping(unusedMapping)).toBeUndefined();
 
@@ -367,6 +374,7 @@ describe('entity deletion external mapping cleanup', () => {
     });
     const conflict = await remove(linked);
     expect(conflict.status).toBe(409);
+    expect(await readCatalogRateRevision(state.trx, state.tenant)).toBe(after);
     expect(await conflict.json()).toMatchObject({
       error: {
         code: 'CONFLICT',

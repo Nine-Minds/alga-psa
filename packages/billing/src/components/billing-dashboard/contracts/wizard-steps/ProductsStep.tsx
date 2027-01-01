@@ -67,7 +67,6 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
     // so the row is priced at once (the lookup still fetches cost).
     prime(item.service_id, priceStamp, {
       currency_rate: item.currency_rate ?? null,
-      default_rate: item.default_rate ?? null,
     });
     const next = [...data.product_services];
     next[index] = {
@@ -126,10 +125,9 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             const lookup = line.service_id ? catalogRates[line.service_id] : undefined;
             // undefined = not known yet (lookup in flight): claim nothing about the price meanwhile.
             const currencyRate: number | null | undefined = lookup?.currency_rate;
-            const legacyDefaultRate = lookup?.default_rate ?? null;
             const isMissingPrice = isProductMissingPrice(line, lookup);
             const effectiveUnitPrice =
-              line.custom_rate ?? (currencyRate != null && currencyRate > 0 ? currencyRate : null);
+              line.custom_rate ?? currencyRate ?? null;
             const showCost = canViewCost && lookup?.cost != null;
             const costCurrency = lookup?.cost_currency ?? null;
             const costInOtherCurrency = Boolean(costCurrency && costCurrency !== data.currency_code);
@@ -203,7 +201,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                         placeholder=""
                         containerClassName="w-40"
                       />
-                      {currencyRate != null && currencyRate > 0 ? (
+                      {currencyRate != null ? (
                         <div className="text-xs text-muted-foreground" data-testid={`product-catalog-price-${index}`}>
                           {t('wizardProducts.labels.catalogPriceInCurrency', {
                             defaultValue: 'Catalog price in {{currency}}:',
@@ -213,18 +211,10 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                         </div>
                       ) : isMissingPrice ? (
                         <div className="text-xs text-amber-700">
-                          {legacyDefaultRate !== null && legacyDefaultRate > 0
-                            ? t('wizardProducts.validation.noCurrencyPriceWithLegacyHint', {
-                                defaultValue:
-                                  'No {{currency}} price in the catalog. Legacy default rate: {{rate}}. Enter a unit price in {{currency}}.',
-                                currency: data.currency_code,
-                                rate: (legacyDefaultRate / 100).toFixed(2),
-                              })
-                            : t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
-                                defaultValue:
-                                  'No {{currency}} price in the catalog. Enter a unit price.',
-                                currency: data.currency_code,
-                              })}
+                          {t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
+                            defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',
+                            currency: data.currency_code,
+                          })}
                         </div>
                       ) : null}
                       {showCost ? (

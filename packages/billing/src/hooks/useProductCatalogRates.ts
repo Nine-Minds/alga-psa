@@ -13,7 +13,6 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 
 export interface ProductCatalogRates {
   currency_rate: number | null;
-  default_rate: number | null;
   cost: number | null;
   cost_currency: string | null;
 }
@@ -166,10 +165,10 @@ class CatalogRateCache {
   }
 
   prime(currency: string, serviceId: string, stamp: string,
-    rates: Pick<ProductCatalogRates, 'currency_rate' | 'default_rate'>) {
+    rates: Pick<ProductCatalogRates, 'currency_rate'>) {
     if (!this.listeners.size || this.revisionUnavailable) return;
     if (stamp !== this.pickerStamp(currency) || this.entries.get(currency)?.get(serviceId)?.complete) return;
-    if (rates.currency_rate == null || rates.currency_rate <= 0) return;
+    if (rates.currency_rate == null) return;
     this.entriesFor(currency).set(serviceId, { ...rates, cost: null, cost_currency: null, complete: false });
     this.publish();
   }
@@ -237,7 +236,6 @@ class CatalogRateCache {
       const extra = authorizedInfo?.items[id];
       entries.set(id, {
         currency_rate: rateMap[id] ?? null,
-        default_rate: extra?.default_rate ?? null,
         cost: canViewCost ? extra?.cost ?? null : null,
         cost_currency: canViewCost ? extra?.cost_currency ?? null : null,
         complete: Boolean(authorizedInfo) && (!costAllowed || canViewCost),
@@ -263,6 +261,7 @@ export function useProductCatalogRates(
   currencyCode: string | null | undefined,
   productIds: ReadonlyArray<string | null | undefined>,
 ) {
+  const currency = currencyCode?.trim().toUpperCase();
   const auth = useContext(SessionContext);
   const session = auth?.data;
   const tenant = session?.user?.tenant;
@@ -281,7 +280,7 @@ export function useProductCatalogRates(
   }, [identity, tenant, userId]);
 
   const [token] = useState(() => Symbol());
-  const activeCache = currencyCode ? cache : undefined;
+  const activeCache = currency ? cache : undefined;
   const subscribe = useMemo(() => activeCache
     ? (listener: () => void) => activeCache.subscribe(token, listener)
     : () => () => {}, [activeCache, token]);
@@ -301,26 +300,26 @@ export function useProductCatalogRates(
   }, [activeCache]);
 
   useEffect(() => {
-    if (activeCache && currencyCode && idsKey) activeCache.load(currencyCode, idsKey.split(','));
-  }, [activeCache, currencyCode, idsKey, generation, retryVersion]);
+    if (activeCache && currency && idsKey) activeCache.load(currency, idsKey.split(','));
+  }, [activeCache, currency, idsKey, generation, retryVersion]);
 
   const rates = useMemo(() => {
-    const entries = currencyCode ? activeCache?.entries.get(currencyCode) : undefined;
+    const entries = currency ? activeCache?.entries.get(currency) : undefined;
     const out: Record<string, ProductCatalogRates | undefined> = {};
     for (const id of idsKey.split(',')) {
       const entry = entries?.get(id);
       if (entry) out[id] = entry;
     }
     return out;
-  }, [activeCache, currencyCode, idsKey, version]);
+  }, [activeCache, currency, idsKey, version]);
 
   return {
     rates,
     canViewCost: activeCache?.canViewCost ?? false,
     isLoading: activeCache?.isLoading ?? false,
-    pickerStamp: currencyCode ? activeCache?.pickerStamp(currencyCode) : undefined,
-    prime: (serviceId: string, stamp: string | undefined, value: Pick<ProductCatalogRates, 'currency_rate' | 'default_rate'>) => {
-      if (currencyCode && stamp) activeCache?.prime(currencyCode, serviceId, stamp, value);
+    pickerStamp: currency ? activeCache?.pickerStamp(currency) : undefined,
+    prime: (serviceId: string, stamp: string | undefined, value: Pick<ProductCatalogRates, 'currency_rate'>) => {
+      if (currency && stamp) activeCache?.prime(currency, serviceId, stamp, value);
     },
   };
 }

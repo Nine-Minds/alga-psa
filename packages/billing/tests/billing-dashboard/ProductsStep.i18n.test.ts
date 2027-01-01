@@ -42,7 +42,6 @@ describe('ProductsStep i18n wiring contract', () => {
       'wizardProducts.labels.overrideUnitPriceOptional',
       'wizardProducts.labels.catalogPriceInCurrency',
       'wizardProducts.validation.noCurrencyPriceEnterUnitPrice',
-      'wizardProducts.validation.noCurrencyPriceWithLegacyHint',
       'wizardProducts.validation.productMissingPrice',
       'wizardProducts.actions.addProduct',
     ];

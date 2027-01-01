@@ -11,7 +11,6 @@ import type { ProductCatalogRates } from '../src/hooks/useProductCatalogRates';
 
 const makeRates = (overrides: Partial<ProductCatalogRates> = {}): ProductCatalogRates => ({
   currency_rate: null,
-  default_rate: null,
   cost: null,
   cost_currency: null,
   ...overrides,
@@ -39,12 +38,12 @@ describe('productPricingStatus', () => {
       ).toBe('override');
     });
 
-    it('classifies lines with a positive catalog currency_rate and no override as catalog', () => {
+    it('classifies lines with a catalog currency_rate including zero and no override as catalog', () => {
       expect(
         getProductPricingStatus({ service_id: 'svc-1', custom_rate: undefined }, makeRates({ currency_rate: 10000 })),
       ).toBe('catalog');
       expect(
-        getProductPricingStatus({ service_id: 'svc-1', custom_rate: null }, makeRates({ currency_rate: 1 })),
+        getProductPricingStatus({ service_id: 'svc-1', custom_rate: null }, makeRates({ currency_rate: 0 })),
       ).toBe('catalog');
     });
 
@@ -53,23 +52,11 @@ describe('productPricingStatus', () => {
       expect(getProductPricingStatus({ service_id: 'svc-1', custom_rate: null }, undefined)).toBe('unknown');
     });
 
-    it('classifies lines with a resolved null or non-positive currency_rate and no override as missing', () => {
+    it('classifies lines with a resolved null currency_rate and no override as missing', () => {
       expect(
         getProductPricingStatus(
           { service_id: 'svc-1', custom_rate: undefined },
-          makeRates({ currency_rate: null, default_rate: 9900 }),
-        ),
-      ).toBe('missing');
-      expect(
-        getProductPricingStatus(
-          { service_id: 'svc-1', custom_rate: null },
-          makeRates({ currency_rate: 0 }),
-        ),
-      ).toBe('missing');
-      expect(
-        getProductPricingStatus(
-          { service_id: 'svc-1' },
-          makeRates({ currency_rate: -100 }),
+          makeRates({ currency_rate: null }),
         ),
       ).toBe('missing');
     });
@@ -82,7 +69,7 @@ describe('productPricingStatus', () => {
       expect(isProductMissingPrice({ service_id: 'svc-1' }, makeRates({ currency_rate: 5000 }))).toBe(false);
       expect(isProductMissingPrice({ service_id: 'svc-1', custom_rate: 0 }, makeRates({ currency_rate: null }))).toBe(false);
       expect(isProductMissingPrice({ service_id: 'svc-1' }, makeRates({ currency_rate: null }))).toBe(true);
-      expect(isProductMissingPrice({ service_id: 'svc-1' }, makeRates({ currency_rate: 0 }))).toBe(true);
+      expect(isProductMissingPrice({ service_id: 'svc-1' }, makeRates({ currency_rate: 0 }))).toBe(false);
     });
   });
 
@@ -117,22 +104,22 @@ describe('productPricingStatus', () => {
       const rates: Record<string, ProductCatalogRates | undefined> = {
         'svc-catalog': makeRates({ currency_rate: 10000 }),
         'svc-missing-null': makeRates({ currency_rate: null }),
-        'svc-missing-zero': makeRates({ currency_rate: 0 }),
+        'svc-free': makeRates({ currency_rate: 0 }),
       };
 
       const unselectedLine = { service_id: '', service_name: '' };
       const catalogLine = { service_id: 'svc-catalog', service_name: 'Catalog' };
       const missingNullLine = { service_id: 'svc-missing-null', service_name: 'Missing Null' };
-      const missingZeroLine = { service_id: 'svc-missing-zero', service_name: 'Missing Zero' };
+      const freeLine = { service_id: 'svc-free', service_name: 'Free Product' };
       const unknownLine = { service_id: 'svc-unknown', service_name: 'Unknown' };
 
       const result = evaluateProductPricingLines(
-        [unselectedLine, catalogLine, missingNullLine, missingZeroLine, unknownLine],
+        [unselectedLine, catalogLine, missingNullLine, freeLine, unknownLine],
         rates,
       );
 
       expect(result.unselected).toEqual([unselectedLine]);
-      expect(result.missing).toEqual([missingNullLine, missingZeroLine]);
+      expect(result.missing).toEqual([missingNullLine]);
       expect(result.unknown).toEqual([unknownLine]);
 
       expect(hasBlockingProductLineIssues([unselectedLine], rates)).toBe(true);

@@ -132,7 +132,7 @@ describe('product catalog invalidation', () => {
     expect(reopened.result.current.rates.product).toBeUndefined();
     expect(reopened.result.current.canViewCost).toBe(false);
     act(() => reopened.result.current.prime('product', staleStamp, {
-      currency_rate: 100, default_rate: 100,
+      currency_rate: 100,
     }));
     expect(reopened.result.current.rates.product).toBeUndefined();
 
@@ -175,7 +175,7 @@ describe('product catalog invalidation', () => {
     await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(1));
     actions.cost.mockResolvedValue(cost(0, false));
     act(() => notifyCatalogRateChange('tenant-a', 'product'));
-    act(() => screen.result.current.prime('product', stamp, { currency_rate: 55, default_rate: 55 }));
+    act(() => screen.result.current.prime('product', stamp, { currency_rate: 55 }));
     expect(screen.result.current.rates.product).toBeUndefined();
     await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(2));
     await act(async () => old.resolve({ product: 12 }));

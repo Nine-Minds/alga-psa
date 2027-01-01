@@ -118,7 +118,7 @@ interface ServiceCatalogPickerProps {
   billingMethods?: BillingMethod[];
   itemKinds?: ItemKind[];
   isActive?: boolean;
-  /** When provided, the picker returns the currency-specific rate from service_prices alongside default_rate. */
+  /** When provided, the picker returns the effective rate for that currency. */
   currencyCode?: string;
   /** Shows the picture of products that have one. */
   showProductImages?: boolean;

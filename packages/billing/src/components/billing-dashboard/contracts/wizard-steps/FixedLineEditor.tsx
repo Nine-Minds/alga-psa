@@ -127,10 +127,14 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
     let cancelled = false;
     (async () => {
       try {
-        const rates = await getServiceCatalogRatesForCurrency(missingRateKey.split(','), contract.currency_code);
+        const resolved = await getServiceCatalogRatesForCurrency(missingRateKey.split(','), contract.currency_code);
         if (cancelled) return;
         // Denied (or failed) lookups leave the rows unpriced rather than prefilled.
-        if (isActionPermissionError(rates)) return;
+        if (isActionPermissionError(resolved)) return;
+        // Fixed per-unit services require a positive rate. Products may be free.
+        const rates = Object.fromEntries(Object.entries(resolved).map(([id, rate]) => [
+          id, rate != null && rate > 0 ? Math.round(rate) : null,
+        ]));
         setCatalogRates((prev) => ({ ...prev, ...rates }));
         // Apply against the line as it is now: only a still-unpriced per-unit
         // row on the same service is filled in.

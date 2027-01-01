@@ -161,7 +161,7 @@ describe('Review step total cadence', () => {
     expect(screen.queryByText('Loading product prices…')).not.toBeInTheDocument();
   });
 
-  it('withholds the entire estimate after a successful refresh removes a product price and restores it when the price returns', async () => {
+  it('withholds the entire estimate when a refresh leaves only an ineligible legacy default and restores it when the price returns', async () => {
     render(<ReviewContractStep data={build({
       billing_frequency: 'annually',
       fixed_lines: [fixedLine('monthly', 45000)],
@@ -173,14 +173,15 @@ describe('Review step total cadence', () => {
     expect(screen.getByText('about A$463.42 a month')).toBeInTheDocument();
 
     vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: null });
-    vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce({
+    const legacyCostPayload = {
       canViewCost: false,
-      items: { m365: { default_rate: null, cost: null, cost_currency: null } },
-    });
+      items: { m365: { default_rate: 16098, cost: null, cost_currency: null } },
+    };
+    vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce(legacyCostPayload);
     await act(async () => notifyCatalogRateChange('test-tenant', 'm365'));
 
     expect(catalog.current.isLoading).toBe(false);
-    expect(catalog.current.rates.m365).toMatchObject({ currency_rate: null, default_rate: null });
+    expect(catalog.current.rates.m365).toMatchObject({ currency_rate: null });
     expect(screen.getByRole('status')).toHaveTextContent('Product prices unavailable');
     expect(screen.queryByTestId('review-total-row-monthly')).not.toBeInTheDocument();
     expect(screen.queryByTestId('review-total-row-annually')).not.toBeInTheDocument();
@@ -195,14 +196,12 @@ describe('Review step total cadence', () => {
   });
 
   it.each([
-    { description: 'a zero override with no catalog rates', customRate: 0, defaultRate: null, estimate: 'A$0.00' },
-    { description: 'the default rate when the currency rate is missing', customRate: undefined, defaultRate: 21000, estimate: 'A$210.00' },
-  ])('uses $description', async ({ customRate, defaultRate, estimate }) => {
-    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: null });
-    vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce({
-      canViewCost: false,
-      items: { m365: { default_rate: defaultRate, cost: null, cost_currency: null } },
-    });
+    { description: 'a zero override with no catalog rate', customRate: 0, rate: null, estimate: 'A$0.00' },
+    { description: 'a manual override with a catalog rate', customRate: 2500, rate: 21000, estimate: 'A$25.00' },
+    { description: 'an eligible legacy rate resolved by the lookup', customRate: undefined, rate: 21000, estimate: 'A$210.00' },
+    { description: 'an explicit zero catalog rate', customRate: undefined, rate: 0, estimate: 'A$0.00' },
+  ])('uses $description', async ({ customRate, rate, estimate }) => {
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: rate });
     await act(async () => {
       render(<ReviewContractStep data={build({
         product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365', custom_rate: customRate }],

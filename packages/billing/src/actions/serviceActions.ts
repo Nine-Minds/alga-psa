@@ -39,12 +39,9 @@ import {
   type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
-import {
-  latestEffectivePriceRowsIncludingRetiredByCurrency,
-  priceBookCreatedCatalogItemIds,
-  primaryCurrencyFromEffectiveRows,
-} from '../lib/catalog/publishedPriceBookRows';
+import { activateDuePriceBookItems } from '../lib/catalog/priceBooks';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { resolveCurrentCatalogRates } from '../lib/catalog/currentCatalogRates';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
@@ -194,7 +191,7 @@ export interface CatalogPickerSearchOptions {
   is_active?: boolean;
   item_kinds?: Array<'service' | 'product'>;
   billing_methods?: Array<'fixed' | 'hourly' | 'usage'>;
-  /** When provided, includes the currency-specific rate from service_prices (if available). */
+  /** When provided, includes the effective catalog rate for this currency (if available). */
   currency_code?: string;
   /** Adds `image_document_id` to products that have a picture the caller may read. */
   include_images?: boolean;
@@ -205,7 +202,7 @@ export type CatalogPickerItem = Pick<
   'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'unit_code' | 'item_kind' | 'sku' | 'description' | 'product_category' | 'tax_rate_id'
 > & {
   default_rate: number;
-  /** Rate from service_prices for the requested currency (null when no currency-specific price exists). */
+  /** Effective catalog rate for the requested currency, or null when unavailable. */
   currency_rate?: number | null;
   /** True when the service has at least one row in service_prices (i.e. uses multi-currency pricing). */
   has_currency_prices?: boolean;
@@ -304,54 +301,24 @@ export const searchServiceCatalogForPicker = withAuth(async (
       for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
     }
 
-    if (!options.currency_code || rows.length === 0) {
+    const currencyCode = options.currency_code?.trim().toUpperCase();
+    if (!currencyCode || rows.length === 0) {
       return { items: rows.map(costPolicy.project), totalCount };
     }
 
-    // Pricebook rows are effective-dated, while the catalog contains all
-    // future schedules in the same table. Resolve a single current row per
-    // currency before shaping picker items so each selected product exactly
-    // matches QuoteItem.create's quote-currency lookup and retirement rules.
-    const currencyCode = options.currency_code.trim().toUpperCase();
-    const today = todayCalendarDate();
     const serviceIds = rows.map((row) => row.service_id);
-    const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
-      getEffectiveTenantDefaultCurrency(trx, tenant),
-      facade.table('service_prices')
+    const [rates, currencyPriceIds] = await Promise.all([
+      resolveCurrentCatalogRates(trx, tenant, rows, currencyCode),
+      publishedServicePriceRows(trx, tenant)
         .whereIn('service_id', serviceIds)
-        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
-        .distinct('service_id')
-        .select('service_id'),
-      facade.table('service_prices')
-        .whereIn('service_id', serviceIds)
-        .where('effective_date', '<=', today)
-        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
-        .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
-      priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
+        .distinct('service_id'),
     ]);
-    const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
-    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
-    const items = rows.map((item) => {
-      const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
-        { rate: number | string; is_retired?: boolean | null } | undefined;
-      const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
-      let currencyRate: number | null = exact && !exact.is_retired ? Number(exact.rate) : null;
-
-      // The untagged legacy mirror is applicable only in tenant currency and
-      // only when no effective primary row assigns it to another currency.
-      if (!exact && currencyCode === tenantCurrency
-        && (!primaryCurrency || primaryCurrency === currencyCode)
-        && !importedItemIds.has(String(item.service_id))
-        && item.default_rate != null) {
-        currencyRate = Number(item.default_rate);
-      }
-
-      return {
-        ...item,
-        currency_rate: currencyRate,
-        has_currency_prices: hasCurrencyPrices.has(item.service_id),
-      };
-    });
+    const hasCurrencyPrices = new Set(currencyPriceIds.map((row) => row.service_id));
+    const items = rows.map((item) => ({
+      ...item,
+      currency_rate: rates[item.service_id],
+      has_currency_prices: hasCurrencyPrices.has(item.service_id),
+    }));
 
     return {
       items: items.map(costPolicy.project),
@@ -380,38 +347,33 @@ export const getServiceCatalogRatesForCurrency = withAuth(async (
   const result: Record<string, number | null> = Object.fromEntries(
     uniqueServiceIds.map((serviceId) => [serviceId, null])
   );
-  if (uniqueServiceIds.length === 0 || !currencyCode) {
+  const normalizedCurrency = currencyCode?.trim().toUpperCase();
+  if (uniqueServiceIds.length === 0 || !normalizedCurrency) {
     return result;
   }
 
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const rows = await tenantDb(trx, tenant)
-      .table('service_prices')
+    const items = await tenantDb(trx, tenant)
+      .table('service_catalog')
       .whereIn('service_id', uniqueServiceIds)
-      .where('currency_code', currencyCode)
-      .select('service_id', trx.raw('CAST(rate AS FLOAT) as rate')) as Array<{ service_id: string; rate: number | null }>;
-
-    for (const row of rows) {
-      result[row.service_id] = row.rate != null && row.rate > 0 ? Math.round(row.rate) : null;
-    }
-    return result;
+      .select<{ service_id: string; default_rate: string | number | null }[]>('service_id', 'default_rate');
+    const rates = await resolveCurrentCatalogRates(trx, tenant, items, normalizedCurrency);
+    return { ...result, ...rates };
   });
 });
 
 export const getProductCatalogRateRevision = withAuth(async (user, { tenant }) => {
   if (!await hasCommercialReadPermission(user)) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
   const { knex } = await createTenantKnex();
-  const [revision, canViewCost] = await Promise.all([
+  const [revision, costPolicy] = await Promise.all([
     readCatalogRateRevision(knex, tenant),
-    hasPermission(user, 'service', 'update'),
+    catalogCostPolicyForUser(user),
   ]);
-  return { tenant, userId: user.user_id, revision, canViewCost };
+  return { tenant, userId: user.user_id, revision, canViewCost: costPolicy.canViewCost };
 });
 
 export interface ProductCatalogCostInfo {
-  /** Legacy currency-untagged catalog default rate (minor units). */
-  default_rate: number | null;
   /** Catalog cost (minor units). Always null unless the caller may see cost. */
   cost: number | null;
   /** ISO 4217 currency of `cost`. Always null unless the caller may see cost. */
@@ -425,7 +387,7 @@ export interface ProductCatalogCostInfoResult {
 }
 
 /**
- * Legacy default rate plus (permission gated) cost for catalog items. Companion
+ * Permission-gated cost for catalog items. Companion
  * to getServiceCatalogRatesForCurrency; both are read by useProductCatalogRates.
  * Cost is withheld server-side so it never reaches a caller who may not see it.
  */
@@ -450,15 +412,13 @@ export const getServiceCatalogCostInfo = withAuth(async (
       .whereIn('service_id', uniqueServiceIds)
       .select(
         'service_id',
-        trx.raw('CAST(default_rate AS FLOAT) as default_rate'),
         trx.raw('CAST(cost AS FLOAT) as cost'),
         'cost_currency'
-      ) as Array<{ service_id: string; default_rate: number | null; cost: number | null; cost_currency: string | null }>;
+      ) as Array<{ service_id: string; cost: number | null; cost_currency: string | null }>;
 
     const items: Record<string, ProductCatalogCostInfo> = {};
     for (const row of rows) {
       items[row.service_id] = costPolicy.project({
-        default_rate: row.default_rate != null ? Math.round(row.default_rate) : null,
         cost: row.cost != null ? Math.round(row.cost) : null,
         cost_currency: row.cost_currency ?? null,
       });

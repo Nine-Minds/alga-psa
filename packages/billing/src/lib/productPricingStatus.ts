@@ -20,8 +20,8 @@ export interface ProductPricingLine {
  * - `unselected`: no product chosen yet (handled by the product-selection check).
  * - `override`: an explicit unit price override is set (`0` is a valid `$0.00` override).
  * - `unknown`: catalog lookup is still in flight or failed (`lookup === undefined`) with no override.
- * - `catalog`: catalog has a positive price in the contract currency.
- * - `missing`: lookup resolved without a positive price in the contract currency and no override.
+ * - `catalog`: catalog has an applicable price in the contract currency.
+ * - `missing`: lookup resolved without an applicable price in the contract currency and no override.
  */
 export function getProductPricingStatus(
   line: ProductPricingLine,
@@ -36,7 +36,7 @@ export function getProductPricingStatus(
   if (lookup === undefined) {
     return 'unknown';
   }
-  if (lookup.currency_rate != null && lookup.currency_rate > 0) {
+  if (lookup.currency_rate != null) {
     return 'catalog';
   }
   return 'missing';

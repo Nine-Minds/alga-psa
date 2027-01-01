@@ -203,13 +203,13 @@ describe('ProductsStep pricing', () => {
     expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
   });
 
-  it('treats a non-positive catalog price (0) with no override as missing and shows both hint and alert', async () => {
+  it('displays an explicit zero catalog price without asking for an override', async () => {
     actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-b': 0 });
     render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
 
-    await waitFor(() => expect(screen.getByText(NO_DEFAULT)).not.toBeNull());
-    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
-    expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
+    expect((await screen.findByTestId('product-catalog-price-0')).textContent).toBe('Catalog price in NZD: NZD 0.00');
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
+    expect(screen.queryByText(NO_DEFAULT)).toBeNull();
   });
 
   it('keeps each remaining row on its own price when the first of three products is removed', async () => {
