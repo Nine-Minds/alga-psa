@@ -1101,12 +1101,21 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     }
   }, 30000);
 
-  async function withClientOneRestriction(resources: ('ticket' | 'client')[], check: (bundleId: string) => Promise<void>) {
+  function withClientOneRestriction(resources: ('ticket' | 'client')[], check: (bundleId: string) => Promise<void>) {
+    return withRestriction(resources, 'selected_clients', { selectedClientIds: [fx.c1] }, check);
+  }
+
+  async function withRestriction(
+    resources: ('ticket' | 'client')[],
+    template_key: 'selected_clients' | 'selected_boards',
+    config: Record<string, string[]>,
+    check: (bundleId: string) => Promise<void>,
+  ) {
     const tenant = fx.tenantId;
     const bundle_id = uuidv4();
     const revision_id = uuidv4();
     await db('authorization_bundles').insert({
-      tenant, bundle_id, bundle_key: `drilldown-client-scope-${bundle_id}`, name: 'Client One tickets',
+      tenant, bundle_id, bundle_key: `drilldown-scope-${bundle_id}`, name: `Restricted tickets ${bundle_id}`,
       is_system: false, status: 'active',
     });
     await db('authorization_bundle_revisions').insert({
@@ -1114,8 +1123,8 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     });
     await db('authorization_bundles').where({ tenant, bundle_id }).update({ published_revision_id: revision_id });
     await db('authorization_bundle_rules').insert(resources.map(resource_type => ({
-      tenant, bundle_id, revision_id, resource_type, action: 'read', template_key: 'selected_clients',
-      effect: 'narrow', config: JSON.stringify({ selectedClientIds: [fx.c1] }), position: 0,
+      tenant, bundle_id, revision_id, resource_type, action: 'read', template_key,
+      effect: 'narrow', config: JSON.stringify(config), position: 0,
     })));
     await db('authorization_bundle_assignments').insert({
       tenant, bundle_id, target_type: 'user', target_id: fx.actorId, status: 'active',
@@ -1130,6 +1139,63 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       await db('authorization_bundles').where({ tenant, bundle_id }).del();
     }
   }
+
+  it.each([
+    {
+      reader: 'client-restricted', template: 'selected_clients' as const,
+      config: (): Record<string, string[]> => ({ selectedClientIds: [fx.c1] }),
+      // T2 is readable by neither: it belongs to the other client.
+      readable: ['CH1', 'T1', 'T3'] as TicketName[],
+      open: ['CH1', 'T1', 'T3'] as TicketName[], unassigned: ['CH1', 'T3'] as TicketName[], high: ['CH1', 'T1', 'T3'] as TicketName[],
+    },
+    {
+      reader: 'board-restricted', template: 'selected_boards' as const,
+      config: (): Record<string, string[]> => ({ selectedBoardIds: [fx.b1] }),
+      readable: ['CH1', 'CH2', 'M', 'T1', 'T2', 'T5'] as TicketName[],
+      open: ['CH1', 'CH2', 'M', 'T1', 'T5'] as TicketName[], unassigned: ['CH1', 'CH2', 'M', 'T5'] as TicketName[],
+      high: ['CH1', 'CH2', 'M', 'T1', 'T5'] as TicketName[],
+    },
+  ])('a $reader user’s strip counts and report links equal the exact tickets they open', async scope => {
+    await withRestriction(['ticket'], scope.template, scope.config(), async () => {
+      const ids = (expected: TicketName[]) => expected.map(name => fx.ticketIds[name]).sort();
+      const rowIds = (result: { tickets: Array<{ ticket_id: string }> }) => result.tickets.map(row => row.ticket_id).sort();
+
+      // The list the SQL form narrows is the set the per-ticket decision allows.
+      const { authorizeTicketRecordAccess } = await import('@alga-psa/authorization/ticketRecordAuthorization');
+      const decided: TicketName[] = [];
+      for (const name of TICKET_NAMES) {
+        await db.transaction(trx => authorizeTicketRecordAccess({
+          trx, tenant: fx.tenantId, user: authMocks.user, ticketId: fx.ticketIds[name], action: 'read',
+        })).then(() => decided.push(name), error => {
+          if (error.name !== 'TicketRecordAccessDeniedError') throw error;
+        });
+      }
+      expect(decided.sort()).toEqual([...scope.readable].sort());
+      expect(rowIds(await list({ ...base, bundleView: 'individual' }))).toEqual(ids(scope.readable));
+
+      // Stats strip: the number, then the list that clicking it opens.
+      const strip = await optimized.getTicketsForList({ ...base, bundleView: 'individual' }, 1, 30, true);
+      if (!('tickets' in strip)) throw new Error(JSON.stringify(strip));
+      for (const key of ['open', 'unassigned'] as const) {
+        expect(strip.stats?.counts[key]).toBe(scope[key].length);
+        const opened = await list({ ...base, bundleView: 'individual', quickStat: { key, asOf: strip.stats!.asOf } });
+        expect(opened.totalCount).toBe(scope[key].length);
+        expect(rowIds(opened)).toEqual(ids(scope[key]));
+      }
+
+      // Report link: the bucket's number, then the list behind its href.
+      const { getTicketWorkloadReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+      const report = await getTicketWorkloadReport();
+      if (!('byPriority' in report)) throw new Error(JSON.stringify(report));
+      const high = report.byPriority.find(bucket => bucket.label === 'High')!;
+      expect(high.count).toBe(scope.high.length);
+      const opened = await drill(high.href!);
+      expect(opened.totalCount).toBe(high.count);
+      expect(rowIds(opened)).toEqual(ids(scope.high));
+      expect(report.summary.open).toBe(scope.open.length);
+      expect(rowIds(await drill(report.summaryLinks!.open!))).toEqual(ids(scope.open));
+    });
+  }, 30000);
 
   it('enforces a published ticket and client restriction in counts and drill-down rows', async () => {
     await withClientOneRestriction(['ticket', 'client'], async bundle_id => {

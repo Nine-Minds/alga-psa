@@ -1704,6 +1704,9 @@ async function resolveTicketFilterCodecContext(
   return { nowIso, timeZone, userId: user.user_id, assignedToMeBypass, ticketTagIdsByText };
 }
 
+/** The list's clock: the one the due-date codec reads, at the precision a quick stat's `asOf` requires. */
+const currentInstantIso = () => Temporal.Now.instant().toString({ smallestUnit: 'millisecond' });
+
 /**
  * Build the base filtered query for the ticket list.
  * Returns a Knex query builder with all JOINs and WHERE clauses applied,
@@ -1716,7 +1719,7 @@ async function buildTicketListBaseQuery(
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
   listViews: readonly TicketListViewDefinition[] = [],
-  nowIso = new Date().toISOString(),
+  nowIso = currentInstantIso(),
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -1833,7 +1836,7 @@ async function openReadableTicketList(
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
-  nowIso = new Date().toISOString(),
+  nowIso = currentInstantIso(),
 ) {
   const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
   if (validatedFilters.quickStat && hasTicketReadFieldRestrictions(authorizationContext)) {
@@ -2624,7 +2627,7 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const nowIso = new Date().toISOString();
+    const nowIso = currentInstantIso();
     const asOf = validatedFilters.quickStat?.asOf ?? nowIso;
     const list = await openReadableTicketList(trx, tenant, user, validatedFilters, nowIso);
     const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = list;
