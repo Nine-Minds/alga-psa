@@ -1,6 +1,7 @@
 // Run after the worker builds. Load exactly the boot module the process calls,
 // without starting its queues, health endpoint or Temporal connection.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -45,18 +46,25 @@ if (community) {
 console.log(`Email conversation boot verified in plain Node (${runtime})`);
 
 // The mail processes also register the reply acknowledgment check; Temporal reads no inbound mail.
-if (runtime !== 'temporal') {
-  const deciderKey = Symbol.for('alga-psa.inbound-email.reply-acknowledgement-decider');
+const deciderName = 'alga-psa.inbound-email.reply-acknowledgement-decider';
+if (runtime.startsWith('standalone')) {
+  // Load it as `npm run unified-inbound-email-consumer` does: `tsImport` applies no path aliases under ee/.
+  const probe = `const boot = await import('./src/bin/inboundReplyAckBoot.ts');
+    await boot.registerInboundReplyAckAtBoot();
+    process.stdout.write('decider:' + typeof globalThis[Symbol.for('${deciderName}')]?.decide);
+    process.exit(0);`;
+  const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', probe], {
+    cwd: fileURLToPath(new URL('../server/', import.meta.url)),
+    env: { ...process.env, TSX_TSCONFIG_PATH: 'tsconfig.json' },
+    encoding: 'utf8',
+  });
+  assert.match(output, community ? /decider:undefined/ : /decider:function/);
+} else if (runtime !== 'temporal') {
+  const deciderKey = Symbol.for(deciderName);
   const ackEntry = 'services/email-service/src/inboundReplyAckBoot.js';
   assert.equal(globalThis[deciderKey], undefined);
   let ackBoot;
-  if (runtime.startsWith('standalone')) {
-    const { tsImport } = await import('tsx/esm/api');
-    ackBoot = await tsImport('../server/src/bin/inboundReplyAckBoot.ts', {
-      parentURL: import.meta.url,
-      tsconfig: fileURLToPath(new URL('../server/tsconfig.json', import.meta.url)),
-    });
-  } else if (community) {
+  if (community) {
     const source = await readFile(new URL(ackEntry, dist));
     ackBoot = await import(`data:text/javascript;base64,${source.toString('base64')}`);
   } else {
@@ -73,5 +81,5 @@ if (runtime !== 'temporal') {
     });
     assert.equal(result.reason, 'message_not_candidate');
   }
-  console.log(`Inbound reply acknowledgment boot verified in plain Node (${runtime})`);
 }
+if (runtime !== 'temporal') console.log(`Inbound reply acknowledgment boot verified in plain Node (${runtime})`);
