@@ -31,8 +31,10 @@ export default function EmailMessageStatus({ id, ticketId, conversationId, comme
   const label = () => {
     if (state.status === 'unknown') return t(state.closed ? 'navigator.email.status.closed' : 'navigator.email.status.unknown');
     if (state.status === 'queued') return t(state.held ? 'navigator.email.status.held' : 'navigator.email.status.queued');
-    if (state.status === 'failed' && state.failureCode) {
-      return t('navigator.email.status.failedBecause', { reason: t(`navigator.email.reasons.${state.failureCode}`) });
+    if (state.status === 'failed') {
+      const reason = state.failureCode ? t(`navigator.email.reasons.${state.failureCode}`) : '';
+      if (state.duplicateRisk) return `${t('navigator.email.status.failedAfterUnknown')} ${reason}`.trim();
+      if (reason) return t('navigator.email.status.failedBecause', { reason });
     }
     return t(`navigator.email.status.${state.status}`);
   };
@@ -48,7 +50,7 @@ export default function EmailMessageStatus({ id, ticketId, conversationId, comme
     setError(null);
     try {
       const response = decision.kind === 'retry'
-        ? await retryEmailSend(decision.state.operationId, decision.state.status === 'unknown')
+        ? await retryEmailSend(decision.state.operationId, decision.state.duplicateRisk)
         : await closeEmailSend(decision.state.operationId);
       if (response.ok === false) {
         setError(emailErrorKey(response.code));
@@ -106,7 +108,7 @@ export default function EmailMessageStatus({ id, ticketId, conversationId, comme
           <DialogContent>
             <div className="space-y-field">
               {!retrying && <p className="text-sm">{t('navigator.email.closeMessage')}</p>}
-              {retrying && decision.state.status === 'unknown' && (
+              {retrying && decision.state.duplicateRisk && (
                 <Alert variant="destructive">
                   <AlertDescription>{t('navigator.email.duplicateWarning')}</AlertDescription>
                 </Alert>

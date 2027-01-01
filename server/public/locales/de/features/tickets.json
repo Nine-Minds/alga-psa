@@ -3755,7 +3755,8 @@
         "failed": "E-Mail nicht gesendet",
         "failedBecause": "E-Mail nicht gesendet. {{reason}}",
         "unknown": "Zustellung unbekannt. Die E-Mail wurde möglicherweise zugestellt.",
-        "closed": "Zustellung unbekannt. Die E-Mail wurde möglicherweise zugestellt. Als nicht erneut zu senden markiert."
+        "closed": "Zustellung unbekannt. Die E-Mail wurde möglicherweise zugestellt. Als nicht erneut zu senden markiert.",
+        "failedAfterUnknown": "Der letzte Versuch ist fehlgeschlagen. Ein früherer Versuch wurde möglicherweise zugestellt."
       },
       "reasons": {
         "tenant_suspended": "Der Versand ist für Ihre Organisation gesperrt.",
@@ -3768,9 +3769,9 @@
       },
       "retry": "Erneut senden",
       "retryTitle": "Diese E-Mail erneut senden?",
-      "duplicateWarning": "Der erste Versuch wurde möglicherweise zugestellt. Die Empfänger erhalten diese E-Mail unter Umständen zweimal.",
+      "duplicateWarning": "Ein früherer Versuch wurde möglicherweise zugestellt. Die Empfänger erhalten diese E-Mail unter Umständen zweimal.",
       "close": "Nicht erneut senden",
-      "closeTitle": "Diese E-Mail ungesendet lassen?",
+      "closeTitle": "Diese E-Mail nicht erneut senden?",
       "closeMessage": "Die Nachricht bleibt als unbekannt markiert. Spätere E-Mails dieser Unterhaltung werden dann gesendet.",
       "decisionFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
       "errors": {

@@ -30,6 +30,8 @@ export interface EmailConversationSendState {
   canRetry: boolean;
   /** This reader may close an unknown outcome without sending again, releasing later emails. */
   canClose: boolean;
+  /** This attempt or an earlier one has an unknown outcome: sending again may deliver twice. */
+  duplicateRisk: boolean;
   envelope?: EmailConversationEnvelope;
 }
 
@@ -53,7 +55,11 @@ export async function readEmailConversationSendStates(
     .where({ conversation_id: conversation.conversationId }).whereNotNull('comment_id')
     .orderBy('attempt').orderBy('operation_id');
   const latest = new Map<string, Operation>();
-  for (const operation of operations) latest.set(operation.comment_id!, operation);
+  const mayHaveArrived = new Set<string>();
+  for (const operation of operations) {
+    latest.set(operation.comment_id!, operation);
+    if (operation.outcome_unknown) mayHaveArrived.add(operation.comment_id!);
+  }
   const blocked = [...latest.values()].some(undecided);
   return [...latest.values()].map((operation) => {
     const canRetry = conversation.canPost && retryable(operation);
@@ -66,6 +72,7 @@ export async function readEmailConversationSendStates(
       closed: operation.outcome_unknown && operation.state === 'failed',
       canRetry,
       canClose: conversation.canPost && undecided(operation),
+      duplicateRisk: mayHaveArrived.has(operation.comment_id!),
       ...(canRetry && { envelope: operation.reviewed_envelope }),
     };
   });
@@ -105,7 +112,11 @@ export async function retryEmailConversationSend(
     // Someone already decided about the attempt the caller saw.
     if (latest.operation_id !== operationId) return { operationId: latest.operation_id };
     if (!retryable(latest)) throw new EmailConversationError('EMAIL_SEND_NOT_RETRYABLE');
-    if (latest.outcome_unknown && !acceptDuplicate) throw new EmailConversationError('EMAIL_DUPLICATE_WARNING_REQUIRED');
+    // An earlier attempt may have arrived even when the latest one definitely did not.
+    const mayHaveArrived = await operations()
+      .where({ conversation_id: latest.conversation_id, comment_id: latest.comment_id, outcome_unknown: true })
+      .first('operation_id');
+    if (mayHaveArrived && !acceptDuplicate) throw new EmailConversationError('EMAIL_DUPLICATE_WARNING_REQUIRED');
     const message = await tenantDb(trx, actor.tenant).table('comments')
       .where({ comment_id: latest.comment_id }).whereNull('deleted_at').forShare().first('comment_id');
     if (!message) throw new ConversationError('CONVERSATION_NOT_FOUND');

@@ -3905,7 +3905,8 @@
         "failed": "E-mail niet verzonden",
         "failedBecause": "E-mail niet verzonden. {{reason}}",
         "unknown": "Aflevering onbekend. De e-mail is mogelijk afgeleverd.",
-        "closed": "Aflevering onbekend. De e-mail is mogelijk afgeleverd. Gemarkeerd als niet opnieuw te verzenden."
+        "closed": "Aflevering onbekend. De e-mail is mogelijk afgeleverd. Gemarkeerd als niet opnieuw te verzenden.",
+        "failedAfterUnknown": "De laatste poging is mislukt. Een eerdere poging is mogelijk afgeleverd."
       },
       "reasons": {
         "tenant_suspended": "Verzenden is opgeschort voor uw organisatie.",
@@ -3918,9 +3919,9 @@
       },
       "retry": "Opnieuw verzenden",
       "retryTitle": "Deze e-mail opnieuw verzenden?",
-      "duplicateWarning": "De eerste poging is mogelijk afgeleverd. Ontvangers kunnen deze e-mail twee keer krijgen.",
+      "duplicateWarning": "Een eerdere poging is mogelijk afgeleverd. Ontvangers kunnen deze e-mail twee keer krijgen.",
       "close": "Niet opnieuw verzenden",
-      "closeTitle": "Deze e-mail niet verzonden laten?",
+      "closeTitle": "Deze e-mail niet opnieuw verzenden?",
       "closeMessage": "Het bericht blijft als onbekend gemarkeerd. Latere e-mails in dit gesprek worden dan verzonden.",
       "decisionFailed": "Uw beslissing kon niet worden vastgelegd. Probeer het opnieuw.",
       "errors": {

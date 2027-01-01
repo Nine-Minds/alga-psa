@@ -11,7 +11,7 @@ import {
 import { EMPTY_CONVERSATION_EDITOR_CONTENT } from '@alga-psa/conversations';
 import {
   assertPublishableSource, assertConversationFilePath, CONVERSATION_FILE_MAX_COUNT, CONVERSATION_FILE_OWNER_TYPE,
-  ConversationFileError, prepareConversationFilePublication, resolveReadableFile, sha256Hex,
+  ConversationFileError, lockPreparedSharedCopies, prepareConversationFilePublication, resolveReadableFile, sha256Hex,
   type ConversationFileRow, type ConversationFileStorage, type ConversationFileSummary,
 } from '@alga-psa/conversations/files';
 import { EmailConversationError } from './errors';
@@ -171,11 +171,14 @@ const fileOwner = (conversationId: string) => ({
   ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: conversationId, conversationId,
 });
 
+type LockedDraft = Awaited<ReturnType<typeof lockConversationDraftRevision>>;
+
 async function resolveEnvelope(
   trx: Knex.Transaction, actor: ConversationActor, conversationId: string,
   channel: Pick<EmailConversationEnvelope, 'mailboxId' | 'transport' | 'microsoftProviderId' | 'from' | 'subject'>,
-  draft: ConversationDraftPayload, storage: ConversationFileStorage,
+  locked: LockedDraft, storage: ConversationFileStorage,
 ): Promise<EmailConversationEnvelope> {
+  const draft = locked.payload;
   const parsed = recipients.safeParse(draft.extensionFields[EMAIL_RECIPIENTS_DRAFT_FIELD]);
   if (!parsed.success || Object.keys(draft.extensionFields).some((name) => name !== EMAIL_RECIPIENTS_DRAFT_FIELD)) {
     throw new EmailConversationError('EMAIL_RECIPIENTS_INVALID');
@@ -189,9 +192,14 @@ async function resolveEnvelope(
     throw new EmailConversationError('EMAIL_BODY_INVALID');
   }
 
+  // A share's copies stay unreadable until they are published, so they are read under the
+  // authority that publishes them. Uploads are read as their author reads them.
+  const shared = new Map((locked.shared
+    ? await lockPreparedSharedCopies(trx, actor, locked.shared.operationId, locked.shared.fileIds)
+    : []).map((row) => [row.file_id, row]));
   const files: ConversationFileSummary[] = [];
   for (const id of fileIdsOf(draft)) {
-    const row = await resolveReadableFile(trx, actor, id, { lock: true });
+    const row = shared.get(id) ?? await resolveReadableFile(trx, actor, id, { lock: true });
     assertPublishableSource(fileOwner(conversationId), row);
     files.push(await readFileSummary(row, storage));
   }
@@ -220,8 +228,9 @@ export async function prepareEmailConversationSend(
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
-    const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
-    return fileIdsOf(payload);
+    const { payload, attachmentIds } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
+    fileIdsOf(payload);
+    return attachmentIds;
   });
   const staged = fileIds.length
     ? await prepareConversationFilePublication(db, actor, fileOwner(conversationId), operationId, fileIds, storage)
@@ -232,10 +241,11 @@ export async function prepareEmailConversationSend(
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
-    const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
-    const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, payload, storage);
+    const draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
+    const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, draft, storage);
     const stagedFiles = staged?.manifest ?? [];
-    if (envelope.files.length !== stagedFiles.length || envelope.files.some((file, index) => {
+    const attachments = envelope.files.filter(({ fileId }) => draft.attachmentIds.includes(fileId));
+    if (attachments.length !== stagedFiles.length || attachments.some((file, index) => {
       const stagedFile = stagedFiles[index];
       return file.fileId !== stagedFile.sourceFileId || file.contentHash !== stagedFile.contentHash ||
         file.fileName !== stagedFile.fileName || file.size !== stagedFile.size;
@@ -311,12 +321,12 @@ export async function confirmEmailConversationSend(
     if (sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name ||
         transport !== reviewed.transport || microsoftProviderId !== reviewed.microsoftProviderId) return supersede();
 
-    let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
+    let draft: LockedDraft;
     let publication: ConversationMessagePublication;
     try {
       draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, current.draft_revision);
       const identity = { ...channel, from: sender.from, transport, microsoftProviderId };
-      const envelope = await resolveEnvelope(trx, actor, conversationId, identity, draft.payload, storage);
+      const envelope = await resolveEnvelope(trx, actor, conversationId, identity, draft, storage);
       if (hashEmailConversationEnvelope(envelope) !== envelopeHash ||
           hashEmailConversationEnvelope(current.reviewed_envelope) !== envelopeHash) return supersede();
 
@@ -338,14 +348,14 @@ export async function confirmEmailConversationSend(
           // file publication. Content failures reach supersede before this check.
           await validateMailboxReadiness(writeTrx, actor.tenant, sender, 'configuration');
         },
-      });
+      }, draft.shared);
     } catch (error) {
       if (requiresNewReview(error)) return supersede();
       throw error;
     }
     // Copy verification can wait on storage. Check authority again before committing any writes.
     await requireStaff(trx, actor, owner, conversationId);
-    await draft.consume();
+    await draft.consume(publication.commentId);
     await operation().update({
       state: 'pending', comment_id: publication.commentId, thread_id: publication.threadId, updated_at: new Date(),
     });

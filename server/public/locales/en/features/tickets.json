@@ -3905,7 +3905,8 @@
         "failed": "Email not sent",
         "failedBecause": "Email not sent. {{reason}}",
         "unknown": "Delivery unknown. The email may have been delivered.",
-        "closed": "Delivery unknown. The email may have been delivered. Marked as not to be sent again."
+        "closed": "Delivery unknown. The email may have been delivered. Marked as not to be sent again.",
+        "failedAfterUnknown": "The latest attempt failed. An earlier attempt may have been delivered."
       },
       "reasons": {
         "tenant_suspended": "Sending is suspended for your organization.",
@@ -3918,9 +3919,9 @@
       },
       "retry": "Send again",
       "retryTitle": "Send this email again?",
-      "duplicateWarning": "The first attempt may have been delivered. Recipients may get this email twice.",
+      "duplicateWarning": "An earlier attempt may have been delivered. Recipients may get this email twice.",
       "close": "Don't send again",
-      "closeTitle": "Leave this email unsent?",
+      "closeTitle": "Don’t send this email again?",
       "closeMessage": "The message stays marked as unknown. Later emails in this conversation will then be sent.",
       "decisionFailed": "Could not record your decision. Try again.",
       "errors": {

@@ -3933,7 +3933,8 @@
         "failed": "Wiadomość niewysłana",
         "failedBecause": "Wiadomość niewysłana. {{reason}}",
         "unknown": "Stan doręczenia nieznany. Wiadomość mogła zostać doręczona.",
-        "closed": "Stan doręczenia nieznany. Wiadomość mogła zostać doręczona. Oznaczono, aby nie wysyłać jej ponownie."
+        "closed": "Stan doręczenia nieznany. Wiadomość mogła zostać doręczona. Oznaczono, aby nie wysyłać jej ponownie.",
+        "failedAfterUnknown": "Ostatnia próba nie powiodła się. Wcześniejsza próba mogła zostać doręczona."
       },
       "reasons": {
         "tenant_suspended": "Wysyłanie jest zawieszone dla Twojej organizacji.",
@@ -3946,9 +3947,9 @@
       },
       "retry": "Wyślij ponownie",
       "retryTitle": "Wysłać tę wiadomość ponownie?",
-      "duplicateWarning": "Pierwsza próba mogła zostać doręczona. Odbiorcy mogą otrzymać tę wiadomość dwa razy.",
+      "duplicateWarning": "Wcześniejsza próba mogła zostać doręczona. Odbiorcy mogą otrzymać tę wiadomość dwa razy.",
       "close": "Nie wysyłaj ponownie",
-      "closeTitle": "Pozostawić tę wiadomość niewysłaną?",
+      "closeTitle": "Nie wysyłać tej wiadomości ponownie?",
       "closeMessage": "Wiadomość pozostanie oznaczona jako nieznana. Kolejne wiadomości w tej konwersacji zostaną wtedy wysłane.",
       "decisionFailed": "Nie udało się zapisać decyzji. Spróbuj ponownie.",
       "errors": {

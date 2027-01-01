@@ -394,7 +394,11 @@ the first tenant; until then the capability stays closed.
   files, and autosaves. Review shows the envelope the server will send; Send confirms it. Each sent
   message shows queued, sending, sent, failed or unknown. A technician decides whether to send a
   failed or unknown email again (an unknown one first warns of a duplicate), or not to resend an
-  unknown one so that later emails stop waiting. Nothing retries by itself. Seat technicians read
+  unknown one so that later emails stop waiting. The duplicate warning stays for as long as any
+  attempt of a message has an unknown outcome, even after a later attempt definitely failed. Nothing
+  retries by itself. An email conversation is a Share destination while the flag is on: the prepared
+  text and copied files are reviewed and sent like any other draft, and the sent message records
+  where they came from, visible to those who can read the source. Seat technicians read
   Shared IT email conversations with no composer, decisions, Mark done or share destination.
   Community has none of these screens. With the flag off, stored email conversations are still read,
   written, sent and retried; creating one is closed. Below the Pro tier they are read-only.

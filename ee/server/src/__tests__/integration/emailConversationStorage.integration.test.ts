@@ -17,7 +17,7 @@ import {
   prepareConversationMessageFiles, prepareConversationShare, publishConversationMessage, reconcileConversationMessageEvents, setConversationStatus, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
 } from '@alga-psa/conversations/server';
 import {
-  CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, publicationCopyId, readConversationFile,
+  CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, lockPreparedSharedCopies, publicationCopyId, readConversationFile,
   uploadConversationFile, type ConversationFileStorage,
 } from '@alga-psa/conversations/files';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
@@ -2613,17 +2613,23 @@ describe('S25 inbound email conversations', () => {
     await f.save(draft.revision, {
       ...draft.payload!, extensionFields: { ...draft.payload!.extensionFields, ...f.payload.extensionFields },
     });
-    expect((await f.prepare(draft.revision + 1)).envelope.bodyText).toBe('Shared finding');
+    const review = await f.prepare(draft.revision + 1);
+    expect(review.envelope.bodyText).toBe('Shared finding');
+    const sent = await f.confirm(review);
+    expect(await f.table('conversation_lineage')).toEqual([expect.objectContaining({
+      destination_comment_id: (sent as { commentId: string }).commentId, destination_conversation_id: f.conversationId,
+      source_comment_id: source.commentId, source_conversation_id: internal.conversationId, file_operation_id: null,
+    })]);
   });
 
-  it('S27 refuses to review a shared file copy, keeping the draft (not yet sendable by email)', async () => {
+  it('S27 sends shared files with an upload, records their origin, and retries with the same files', async () => {
     const f = await sendFixture();
     const internal = await createConversation(app, f.actor, f.owner, {
       kind: 'internal', name: 'Notes', audience: 'organization_private', creationOperationId: randomUUID(),
     });
     const file = await uploadConversationFile(app, f.actor, {
       ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: internal.conversationId, conversationId: internal.conversationId,
-    }, { fileId: randomUUID(), fileName: 'shared.txt', mimeType: 'text/plain', content: Buffer.from('shared') }, f.storage);
+    }, { fileId: randomUUID(), fileName: 'shared.txt', mimeType: 'text/plain', content: Buffer.from('shared bytes') }, f.storage);
     const post = {
       operationId: randomUUID(), fileIds: [file.fileId],
       content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'With a file', styles: {} }] }]),
@@ -2631,15 +2637,96 @@ describe('S25 inbound email conversations', () => {
     await prepareConversationMessageFiles(app, f.actor, f.owner, internal.conversationId, post, f.storage);
     const source = await publishConversationMessage(app, f.actor, f.owner, internal.conversationId, post, null);
     await prepareConversationShare(app, f.actor, f.owner, {
-      sourceCommentId: source.commentId, destinationConversationId: f.conversationId,
-      expectedRevision: 0,
+      sourceCommentId: source.commentId, destinationConversationId: f.conversationId, expectedRevision: 0,
       selectedFileIds: (await listConversationShareFiles(app, f.actor, f.owner, source.commentId)).map(({ fileId }) => fileId),
     }, f.storage);
     const draft = await f.getDraft();
-    await f.save(draft.revision, { ...draft.payload!, extensionFields: f.payload.extensionFields });
-    await expect(f.prepare(draft.revision + 1)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
-    expect(await f.draft().first()).toMatchObject({ content: 'With a file', revision: draft.revision + 1 });
-    expect(await f.table(operations)).toEqual([]);
+    const [copyId] = draft.payload!.selectedFileIds;
+    const upload = await f.upload();
+    await f.save(draft.revision, {
+      ...draft.payload!, selectedFileIds: [copyId, upload.fileId], extensionFields: f.payload.extensionFields,
+    });
+    const revision = draft.revision + 1;
+    const review = await f.prepare(revision);
+    const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+    expect(review.envelope.files).toEqual([
+      { fileId: copyId, fileName: 'shared.txt', mimeType: 'text/plain', size: 12, contentHash: sha('shared bytes') },
+      { fileId: upload.fileId, fileName: 'vendor.txt', mimeType: 'text/plain', size: 14, contentHash: sha('reviewed bytes') },
+    ]);
+
+    // Only the sharer may read the private copy.
+    await expect(db.transaction(async (trx) => {
+      const { operation_id } = await tenantDb(trx, f.tenant).table('conversation_file_publications')
+        .where({ status: 'prepared', conversation_id: f.conversationId }).whereRaw("manifest::text like '%sharedSnapshot%'")
+        .first('operation_id');
+      return lockPreparedSharedCopies(trx, { tenant: f.tenant, userId: randomUUID() }, operation_id, [copyId]);
+    })).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+
+    const { storage_path } = await f.table('conversation_files').where({ file_id: copyId }).first('storage_path');
+    f.objects.set(storage_path, Buffer.from('edited bytes'));
+    expect(await f.confirm(review)).toEqual({ status: 'new_review_required' });
+    expect(await f.table('comments').where({ note: 'With a file' })).toEqual([]);
+    expect(await f.table('conversation_lineage')).toEqual([]);
+    expect(await f.draft().first()).toMatchObject({ revision, content: 'With a file' });
+    f.objects.set(storage_path, Buffer.from('shared bytes'));
+
+    const rejecting = await startSmtpCapture('127.0.0.1', 'reject');
+    const accepting = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, rejecting);
+      const first = await confirmed(f);
+      expect(await f.table('conversation_lineage')).toEqual([expect.objectContaining({
+        destination_comment_id: first.commentId, destination_conversation_id: f.conversationId,
+        source_comment_id: source.commentId, source_conversation_id: internal.conversationId,
+        file_operation_id: expect.any(String),
+      })]);
+      expect(await deliver(f, first.operationId)).toMatchObject({ status: 'failed', code: 'transport_rejected' });
+      await f.transport('smtp', true, accepting);
+      const next = await retryEmailConversationSend(app, f.actor, { operationId: first.operationId });
+      expect(await deliver(f, next.operationId)).toMatchObject({ status: 'sent' });
+      for (const relay of [rejecting, accepting]) {
+        expect(relay.messages).toHaveLength(1);
+        expect(relay.messages[0].parsed.attachments.map(({ filename, content }) => [filename, content.toString()]))
+          .toEqual([['shared.txt', 'shared bytes'], ['vendor.txt', 'reviewed bytes']]);
+      }
+      const conversation = await getConversation(app, f.actor, f.owner, f.conversationId);
+      const messages = await f.table('comments').where({ comment_id: first.commentId }).select('*');
+      const view = await viewTicketConversation(app, f.actor, { conversation, messages });
+      expect(view.messages[0].files.map(({ fileName }) => fileName).sort()).toEqual(['shared.txt', 'vendor.txt']);
+    } finally {
+      await rejecting.close();
+      await accepting.close();
+    }
+  });
+
+  it('S27 still warns of a duplicate when the attempt after an unknown one definitely failed', async () => {
+    const f = await sendFixture();
+    const dropping = await startSmtpCapture('127.0.0.1', 'disconnect');
+    const rejecting = await startSmtpCapture('127.0.0.1', 'reject');
+    const accepting = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, dropping);
+      await f.save();
+      const first = await confirmed(f);
+      expect(await deliver(f, first.operationId)).toEqual({ status: 'unknown' });
+      await f.transport('smtp', true, rejecting);
+      const second = await retryEmailConversationSend(app, f.actor, { operationId: first.operationId, acceptDuplicate: true });
+      expect(await deliver(f, second.operationId)).toMatchObject({ status: 'failed' });
+      expect(await states(f)).toEqual([expect.objectContaining({
+        operationId: second.operationId, status: 'failed', duplicateRisk: true, canRetry: true, canClose: false,
+      })]);
+      await expect(retryEmailConversationSend(app, f.actor, { operationId: second.operationId }))
+        .rejects.toMatchObject({ code: 'EMAIL_DUPLICATE_WARNING_REQUIRED' });
+      expect(await f.table(operations)).toHaveLength(2);
+      await f.transport('smtp', true, accepting);
+      const third = await retryEmailConversationSend(app, f.actor, { operationId: second.operationId, acceptDuplicate: true });
+      expect(await deliver(f, third.operationId)).toMatchObject({ status: 'sent' });
+      expect(accepting.messages).toHaveLength(1);
+    } finally {
+      await dropping.close();
+      await rejecting.close();
+      await accepting.close();
+    }
   });
 
   it('settles conflicting concurrent claims even when they name different channels', async () => {

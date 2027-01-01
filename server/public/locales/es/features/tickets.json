@@ -3907,7 +3907,8 @@
         "failed": "Correo no enviado",
         "failedBecause": "Correo no enviado. {{reason}}",
         "unknown": "Entrega desconocida. Es posible que el correo se haya entregado.",
-        "closed": "Entrega desconocida. Es posible que el correo se haya entregado. Marcado para no volver a enviarse."
+        "closed": "Entrega desconocida. Es posible que el correo se haya entregado. Marcado para no volver a enviarse.",
+        "failedAfterUnknown": "El último intento falló. Es posible que un intento anterior se haya entregado."
       },
       "reasons": {
         "tenant_suspended": "El envío está suspendido para su organización.",
@@ -3920,9 +3921,9 @@
       },
       "retry": "Enviar de nuevo",
       "retryTitle": "¿Enviar este correo de nuevo?",
-      "duplicateWarning": "Es posible que el primer intento se haya entregado. Los destinatarios podrían recibir este correo dos veces.",
+      "duplicateWarning": "Es posible que un intento anterior se haya entregado. Los destinatarios podrían recibir este correo dos veces.",
       "close": "No volver a enviar",
-      "closeTitle": "¿Dejar este correo sin enviar?",
+      "closeTitle": "¿No volver a enviar este correo?",
       "closeMessage": "El mensaje seguirá marcado como desconocido. Después se enviarán los correos posteriores de esta conversación.",
       "decisionFailed": "No se pudo registrar su decisión. Inténtelo de nuevo.",
       "errors": {

@@ -3905,7 +3905,8 @@
         "failed": "E-pos nie gestuur nie",
         "failedBecause": "E-pos nie gestuur nie. {{reason}}",
         "unknown": "Aflewering onbekend. Die e-pos is moontlik afgelewer.",
-        "closed": "Aflewering onbekend. Die e-pos is moontlik afgelewer. Gemerk om nie weer gestuur te word nie."
+        "closed": "Aflewering onbekend. Die e-pos is moontlik afgelewer. Gemerk om nie weer gestuur te word nie.",
+        "failedAfterUnknown": "Die jongste poging het misluk. ’n Vroeër poging is moontlik afgelewer."
       },
       "reasons": {
         "tenant_suspended": "Versending is vir u organisasie opgeskort.",
@@ -3918,9 +3919,9 @@
       },
       "retry": "Stuur weer",
       "retryTitle": "Stuur hierdie e-pos weer?",
-      "duplicateWarning": "Die eerste poging is moontlik afgelewer. Ontvangers kan hierdie e-pos twee keer kry.",
+      "duplicateWarning": "’n Vroeër poging is moontlik afgelewer. Ontvangers kan hierdie e-pos twee keer kry.",
       "close": "Moenie weer stuur nie",
-      "closeTitle": "Los hierdie e-pos ongestuur?",
+      "closeTitle": "Moenie hierdie e-pos weer stuur nie?",
       "closeMessage": "Die boodskap bly as onbekend gemerk. Latere e-posse in hierdie gesprek sal dan gestuur word.",
       "decisionFailed": "U besluit kon nie aangeteken word nie. Probeer weer.",
       "errors": {

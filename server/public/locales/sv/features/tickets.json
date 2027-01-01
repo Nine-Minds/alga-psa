@@ -3755,7 +3755,8 @@
         "failed": "E-post inte skickad",
         "failedBecause": "E-post inte skickad. {{reason}}",
         "unknown": "Okänd leverans. E-postmeddelandet kan ha levererats.",
-        "closed": "Okänd leverans. E-postmeddelandet kan ha levererats. Markerat att inte skickas igen."
+        "closed": "Okänd leverans. E-postmeddelandet kan ha levererats. Markerat att inte skickas igen.",
+        "failedAfterUnknown": "Det senaste försöket misslyckades. Ett tidigare försök kan ha levererats."
       },
       "reasons": {
         "tenant_suspended": "Utskick är avstängt för din organisation.",
@@ -3768,9 +3769,9 @@
       },
       "retry": "Skicka igen",
       "retryTitle": "Skicka detta e-postmeddelande igen?",
-      "duplicateWarning": "Det första försöket kan ha levererats. Mottagarna kan få meddelandet två gånger.",
+      "duplicateWarning": "Ett tidigare försök kan ha levererats. Mottagarna kan få meddelandet två gånger.",
       "close": "Skicka inte igen",
-      "closeTitle": "Lämna meddelandet oskickat?",
+      "closeTitle": "Vill du inte skicka meddelandet igen?",
       "closeMessage": "Meddelandet förblir markerat som okänt. Senare e-postmeddelanden i konversationen skickas därefter.",
       "decisionFailed": "Det gick inte att registrera ditt beslut. Försök igen.",
       "errors": {

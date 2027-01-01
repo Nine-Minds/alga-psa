@@ -299,6 +299,33 @@ describe('email composer', () => {
     expect(email.prepareEmailSend).toHaveBeenCalledOnce();
   });
 
+  it('re-reads the conversation when a review with an unknown answer is dismissed', async () => {
+    const view = await composer();
+    view.type('Maybe sent');
+    email.prepareEmailSend.mockResolvedValue(ok(review));
+    // The server accepted it, consuming the draft, and the answer never arrived.
+    email.sendReviewedEmail.mockImplementation(async () => {
+      view.store.payload = null;
+      view.store.revision += 1;
+      throw new Error('lost');
+    });
+    fireEvent.click(reviewButton());
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+    await screen.findByText(/it will not be sent twice/);
+    expect(view.onMessagesChanged).not.toHaveBeenCalled();
+    const reads = email.getEmailSendStates.mock.calls.length;
+    email.getEmailConversationComposer.mockResolvedValue(context({ defaults: { to: ['later@example.test'], cc: [] } }));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(view.onMessagesChanged).toHaveBeenCalled());
+    expect(email.getEmailSendStates.mock.calls.length).toBeGreaterThan(reads);
+    expect(await screen.findByRole('textbox', { name: 'Message' })).toHaveValue('');
+    // Nothing is pinned to the consumed draft: the next message takes the current suggestion.
+    view.receive('the-sent-message');
+    await waitFor(() => expect(chips('to')).toEqual(['later@example.test']));
+  });
+
   it('shows the refusal in words', async () => {
     const view = await composer();
     view.type('Body');
@@ -311,7 +338,7 @@ describe('email composer', () => {
 describe('send state on a message', () => {
   const state = (over: object) => ({
     commentId: 'comment', operationId: 'attempt-1', status: 'sent' as const, failureCode: null, held: false, closed: false,
-    canRetry: false, canClose: false, ...over,
+    canRetry: false, canClose: false, duplicateRisk: false, ...over,
   });
   const status = async (over: object, readOnly?: boolean) => {
     email.getEmailSendStates.mockResolvedValue(ok([state(over)]));
@@ -334,12 +361,26 @@ describe('send state on a message', () => {
 
   it('warns about a duplicate before retrying an unknown send', async () => {
     email.retryEmailSend.mockResolvedValue(ok({ operationId: 'attempt-2' }));
-    await status({ status: 'unknown', canRetry: true, canClose: true, envelope: review.envelope });
+    await status({ status: 'unknown', duplicateRisk: true, canRetry: true, canClose: true, envelope: review.envelope });
     expect(email.retryEmailSend).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/may get this email twice/)).toBeVisible();
     expect(within(dialog).getByText('Server subject')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(email.retryEmailSend).toHaveBeenCalledWith('attempt-1', true));
+  });
+
+  it('keeps warning when the latest attempt failed but an earlier one may have been delivered', async () => {
+    email.retryEmailSend.mockResolvedValue(ok({ operationId: 'attempt-3' }));
+    const shown = await status({
+      status: 'failed', failureCode: 'transport_rejected', duplicateRisk: true, canRetry: true, envelope: review.envelope,
+    });
+    expect(shown).toHaveTextContent(
+      'The latest attempt failed. An earlier attempt may have been delivered. The mail service refused it.');
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/may get this email twice/)).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send again' }));
     await waitFor(() => expect(email.retryEmailSend).toHaveBeenCalledWith('attempt-1', true));
   });
@@ -358,7 +399,8 @@ describe('send state on a message', () => {
     email.closeEmailSend.mockResolvedValue(ok(null as never));
     await status({ status: 'unknown', canRetry: true, canClose: true, envelope: review.envelope });
     fireEvent.click(screen.getByRole('button', { name: "Don't send again" }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Don't send again" }));
+    const dialog = screen.getByRole('dialog', { name: 'Don’t send this email again?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: "Don't send again" }));
     await waitFor(() => expect(email.closeEmailSend).toHaveBeenCalledWith('attempt-1'));
     expect(email.retryEmailSend).not.toHaveBeenCalled();
   });

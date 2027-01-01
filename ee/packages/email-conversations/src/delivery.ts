@@ -55,12 +55,20 @@ async function setUnknown(db: Knex, tenant: string, operationId?: string) {
 }
 
 async function loadAttachments(db: Knex, tenant: string, operation: Operation, storage: ConversationFileStorage) {
+  const scoped = tenantDb(db, tenant);
+  // Files that arrived with a share were published under the share's own operation, as the very
+  // copies that were reviewed. The message's lineage names it.
+  const share = await scoped.table('conversation_lineage')
+    .where({ destination_comment_id: operation.comment_id }).first<{ file_operation_id: string | null }>('file_operation_id');
+  const sharedIds = new Set<string>(share?.file_operation_id ? await scoped.table('conversation_files')
+    .where({ publication_operation_id: share.file_operation_id }).pluck('file_id') : []);
   return Promise.all(operation.reviewed_envelope.files.map(async (file) => {
+    const shared = sharedIds.has(file.fileId);
     // A retry sends the files its message was published with, under the first attempt's operation.
-    const publishedBy = operation.published_operation_id ?? operation.operation_id;
-    const id = publicationCopyId(tenant, file.fileId, publishedBy);
+    const publishedBy = shared ? share!.file_operation_id! : operation.published_operation_id ?? operation.operation_id;
+    const id = shared ? file.fileId : publicationCopyId(tenant, file.fileId, publishedBy);
     const row = await db.transaction((trx) => resolveReadableFile(trx, { tenant, userId: operation.author_id }, id));
-    if (row.publication_operation_id !== publishedBy || row.source_file_id !== file.fileId ||
+    if (row.publication_operation_id !== publishedBy || (!shared && row.source_file_id !== file.fileId) ||
         row.owner_type !== CONVERSATION_FILE_OWNER_TYPE || row.owner_id !== operation.conversation_id ||
         row.conversation_id !== operation.conversation_id || row.file_name !== file.fileName || row.mime_type !== file.mimeType ||
         row.content_hash !== file.contentHash || Number(row.file_size) !== file.size) {

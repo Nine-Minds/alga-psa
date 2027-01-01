@@ -3907,7 +3907,8 @@
         "failed": "E-mail não enviado",
         "failedBecause": "E-mail não enviado. {{reason}}",
         "unknown": "Entrega desconhecida. O e-mail pode ter sido entregue.",
-        "closed": "Entrega desconhecida. O e-mail pode ter sido entregue. Marcado para não ser enviado novamente."
+        "closed": "Entrega desconhecida. O e-mail pode ter sido entregue. Marcado para não ser enviado novamente.",
+        "failedAfterUnknown": "A última tentativa falhou. Uma tentativa anterior pode ter sido entregue."
       },
       "reasons": {
         "tenant_suspended": "O envio está suspenso para sua organização.",
@@ -3920,9 +3921,9 @@
       },
       "retry": "Enviar novamente",
       "retryTitle": "Enviar este e-mail novamente?",
-      "duplicateWarning": "A primeira tentativa pode ter sido entregue. Os destinatários podem receber este e-mail duas vezes.",
+      "duplicateWarning": "Uma tentativa anterior pode ter sido entregue. Os destinatários podem receber este e-mail duas vezes.",
       "close": "Não enviar novamente",
-      "closeTitle": "Deixar este e-mail sem enviar?",
+      "closeTitle": "Não enviar este e-mail novamente?",
       "closeMessage": "A mensagem continua marcada como desconhecida. Os e-mails seguintes desta conversa serão então enviados.",
       "decisionFailed": "Não foi possível registrar sua decisão. Tente novamente.",
       "errors": {

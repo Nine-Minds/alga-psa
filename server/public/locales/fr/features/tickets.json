@@ -3907,7 +3907,8 @@
         "failed": "E-mail non envoyé",
         "failedBecause": "E-mail non envoyé. {{reason}}",
         "unknown": "Remise inconnue. L’e-mail a peut-être été remis.",
-        "closed": "Remise inconnue. L’e-mail a peut-être été remis. Marqué comme à ne pas renvoyer."
+        "closed": "Remise inconnue. L’e-mail a peut-être été remis. Marqué comme à ne pas renvoyer.",
+        "failedAfterUnknown": "La dernière tentative a échoué. Une tentative précédente a peut-être abouti."
       },
       "reasons": {
         "tenant_suspended": "L’envoi est suspendu pour votre organisation.",
@@ -3920,9 +3921,9 @@
       },
       "retry": "Renvoyer",
       "retryTitle": "Renvoyer cet e-mail ?",
-      "duplicateWarning": "La première tentative a peut-être abouti. Les destinataires pourraient recevoir cet e-mail deux fois.",
+      "duplicateWarning": "Une tentative précédente a peut-être abouti. Les destinataires pourraient recevoir cet e-mail deux fois.",
       "close": "Ne pas renvoyer",
-      "closeTitle": "Laisser cet e-mail non envoyé ?",
+      "closeTitle": "Ne pas renvoyer cet e-mail ?",
       "closeMessage": "Le message reste marqué comme inconnu. Les e-mails suivants de cette conversation seront alors envoyés.",
       "decisionFailed": "Impossible d’enregistrer votre décision. Réessayez.",
       "errors": {

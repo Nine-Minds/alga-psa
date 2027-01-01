@@ -166,9 +166,20 @@ const EmailConversationComposer = forwardRef<ConversationComposerHandle, Convers
       if (inFlight.current) return;
       setReview(null);
       setError(null);
-      // A send that may have been accepted has consumed the draft on the server.
-      if (unconfirmed.current) void session.load();
+      if (unconfirmed.current) void rereadAfterUnconfirmed();
       unconfirmed.current = false;
+    };
+
+    /** A send whose answer was lost may have been accepted: then the draft is gone and a message exists. */
+    const rereadAfterUnconfirmed = async () => {
+      await session.load();
+      const { phase, content, fileIds, extensionFields } = session.getState();
+      if (phase === 'ready' && !content && fileIds.length === 0 && !extensionFields[RECIPIENTS]) {
+        edited.current = false;
+        pinned.current = false;
+      }
+      sends.refresh();
+      onMessagesChanged();
     };
 
     const send = async () => {
