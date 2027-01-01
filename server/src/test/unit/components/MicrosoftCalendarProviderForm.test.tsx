@@ -200,11 +200,24 @@ describe('MicrosoftCalendarProviderForm', () => {
     expect(document.getElementById('microsoft-calendar-scopes')).not.toBeNull();
   });
 
-  const consentFailure = () => act(() => {
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'pending_admin_consent', errorDescription: 'x' },
-    }));
-  });
+  // Only a message from the popup this form opened, at this origin, is trusted: open the
+  // authorization popup first, then post the failure from it.
+  const consentFailure = async () => {
+    const popup = { focus: vi.fn(), closed: false };
+    const previousOpen = window.open;
+    Object.defineProperty(window, 'open', { configurable: true, value: vi.fn().mockReturnValue(popup) });
+    await userEvent.click(document.getElementById('microsoft-authorize-button')!);
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    Object.defineProperty(window, 'open', { configurable: true, value: previousOpen });
+    act(() => {
+      const event = new MessageEvent('message', {
+        origin: window.location.origin,
+        data: { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'pending_admin_consent', errorDescription: 'x' },
+      });
+      Object.defineProperty(event, 'source', { value: popup });
+      window.dispatchEvent(event);
+    });
+  };
 
   it('T010: admin-approval error shows the message and the consent link to a user who can manage provider settings', async () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
@@ -213,7 +226,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     Object.defineProperty(window, 'open', { configurable: true, value: open });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     await userEvent.click(document.getElementById('microsoft-calendar-admin-consent-approve')!);
@@ -228,7 +241,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     Object.defineProperty(window, 'open', { configurable: true, value: open });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     await userEvent.click(document.getElementById('microsoft-calendar-admin-consent-approve')!);
@@ -246,7 +259,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: false });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     expect(document.getElementById('microsoft-calendar-admin-consent-approve')).toBeNull();
@@ -258,7 +271,7 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    consentFailure();
+    await consentFailure();
 
     await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
     expect(document.getElementById('microsoft-calendar-admin-consent-approve')).toBeNull();

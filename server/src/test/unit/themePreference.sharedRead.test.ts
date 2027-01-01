@@ -29,7 +29,7 @@ it('the theme read and the batch read share one preference query per request', a
   ]);
   const { getUserPreferencesBatch } = await import('../../../../packages/user-composition/src/actions/userQueryActions');
   const { getThemePreferenceAction } = await import('../../../../packages/user-composition/src/actions/themeActions');
-  await expect(getUserPreferencesBatch('u1', ['keyboard_shortcuts'])).resolves.toEqual({ keyboard_shortcuts: { a: 1 } });
+  await expect(getUserPreferencesBatch(['keyboard_shortcuts'])).resolves.toEqual({ keyboard_shortcuts: { a: 1 } });
   await expect(getThemePreferenceAction()).resolves.toBe('dark');
   expect(mocks.getAll).toHaveBeenCalledTimes(1);
 });

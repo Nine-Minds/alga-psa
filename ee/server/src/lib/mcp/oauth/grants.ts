@@ -175,11 +175,11 @@ export async function consumeAuthCode(params: {
   // Atomic claim (mechanism C): only one concurrent exchange gets the row back. A loser means the code
   // was redeemed between our read and now, i.e. a replay: follow the replay policy and revoke the grant.
   const claimed = await claimSingleUse(
-    knex('mcp_oauth_auth_codes').where({ code_hash: codeHash }),
+    knex('mcp_oauth_auth_codes').where({ tenant: row.tenant, code_hash: codeHash }),
     { now: knex.fn.now() },
   );
   if (!claimed) {
-    await revokeGrantById(knex, row.grant_id);
+    await revokeGrantById(knex, row.tenant, row.grant_id);
     throw new OAuthGrantError('invalid_grant', 'Authorization code already used.');
   }
 
