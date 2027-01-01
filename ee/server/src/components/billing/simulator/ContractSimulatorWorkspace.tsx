@@ -59,6 +59,7 @@ import AssumptionsPanel, {
 import SimulationTimeline from "./SimulationTimeline";
 import SimulatedInvoiceDetail from "./SimulatedInvoiceDetail";
 import ChargeExplanationPanel from "./ChargeExplanationPanel";
+import { buildBaselineScenario } from "../../../lib/billing/simulator/baselineScenario";
 import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
 import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
 import { BillingTermsSection } from "@alga-psa/billing/components/billing-dashboard/contracts/BillingTermsSection";
@@ -592,15 +593,11 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     try {
       const horizon = { ...working.horizon, period_count: horizonCount };
       const scenarioForRun: ContractScenario = { ...working, horizon };
-      const baselineScenario: ContractScenario = {
-        ...structuredClone(pristine),
-        horizon,
-      };
 
       const [scenarioOutcome, baselineOutcome] = await Promise.all([
         runContractSimulation(scenarioForRun),
         compareEnabled
-          ? runContractSimulation(baselineScenario)
+          ? runContractSimulation(buildBaselineScenario(pristine, scenarioForRun))
           : Promise.resolve(null),
       ]);
 

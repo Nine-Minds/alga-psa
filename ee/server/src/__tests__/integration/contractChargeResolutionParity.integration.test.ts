@@ -41,6 +41,8 @@ import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
 import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
 import { createClientContractFromWizard } from "@alga-psa/billing/actions/contractWizardActions";
 import { updateLineOwnedPool } from "@ee/lib/billing/simulator/scenarioPools";
+import { buildBaselineScenario } from "@ee/lib/billing/simulator/baselineScenario";
+import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
 import { loadRecentAverageAssumptions, loadReplayAssumptions } from "@ee/lib/billing/simulator/activityAssumptions";
 import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
 import { loadClientInvoiceSchedule } from "@ee/lib/billing/simulator/clientInvoiceSchedule";
@@ -306,6 +308,89 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
       .where({ tenant: context.tenantId, bucket_id: pool.pool_id })
       .first("total_minutes");
     expect(Number(persisted?.total_minutes)).toBe(600);
+  }, 120_000);
+
+  it("compares a pool grown from 10h to 20h with the current contract under the same 14h of work", async () => {
+    const contract = await seedParityContract(context, {
+      hourlyMinutes: [840],
+      usageQuantities: [],
+      pool: { totalMinutes: 600, overageRate: 15_000, shape: "pool-only" },
+    });
+    const pristine = structuredClone(contract.scenario);
+    pristine.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 3 };
+    const scenario = structuredClone(pristine);
+    const line = scenario.lines.find(({ key }) => key === contract.hourlyLineId)!;
+    scenario.lines = scenario.lines.map((entry) => entry === line
+      ? updateLineOwnedPool(line, contract.hourlyServiceId, line.pools![0].pool_id, {
+          total_minutes: 1200,
+          overage_rate: line.pools![0].overage_rate,
+          allow_rollover: line.pools![0].allow_rollover,
+        })!
+      : entry);
+    scenario.assumptions[assumptionKey(line.key, contract.hourlyServiceId)] = { flat: 14 };
+
+    const [current, changed] = await Promise.all([
+      simulateContractScenario(context.db, context.tenantId, buildBaselineScenario(pristine, scenario)),
+      simulateContractScenario(context.db, context.tenantId, scenario),
+    ]);
+
+    // 4 overage hours at $150 before 10% tax, in each period that bills work.
+    const comparison = compareSimulations(current, changed)!;
+    expect(comparison.periods.map((period) => period.total_delta)).toEqual([0, -66_000, -66_000]);
+    expect(comparison.periods[1].lines).toEqual([
+      expect.objectContaining({ charge_type: "bucket", kind: "removed", delta: -66_000 }),
+    ]);
+  }, 120_000);
+
+  it("bills a shaped, resized weighted pool on a line starting mid-period, and nothing once the line is removed from billing", async () => {
+    const scheduleId = uuidv4();
+    await context.db("business_hours_schedules").insert({
+      tenant: context.tenantId,
+      schedule_id: scheduleId,
+      schedule_name: "Weekdays",
+      timezone: "America/New_York",
+      is_default: false,
+      is_24x7: false,
+    });
+    const contract = await seedParityContract(context, {
+      hourlyMinutes: [60],
+      usageQuantities: [],
+      pool: {
+        totalMinutes: 600,
+        overageRate: 15_000,
+        burn: 2,
+        afterHours: { multiplier: 3, scheduleId },
+        shape: "pool-only",
+      },
+    });
+    const scenario = structuredClone(contract.scenario);
+    const line = scenario.lines.find(({ key }) => key === contract.hourlyLineId)!;
+    const resized = updateLineOwnedPool(line, contract.hourlyServiceId, line.pools![0].pool_id, {
+      total_minutes: 1200,
+      overage_rate: 15_000,
+      allow_rollover: false,
+    })!;
+    resized.start_date = "2025-01-25T00:00:00Z";
+    scenario.lines = scenario.lines.map((entry) => entry === line ? resized : entry);
+    scenario.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 3 };
+    scenario.assumptions[assumptionKey(line.key, contract.hourlyServiceId)] = {
+      flat: 14,
+      entries_per_period: 2,
+      after_hours_percent: 50,
+    };
+    const poolNets = async () => {
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      return result.periods.map((period) => period.lines
+        .filter((entry) => entry.service_id === contract.hourlyServiceId)
+        .map((entry) => [entry.charge_type, entry.net_amount]));
+    };
+
+    // 7h at 2x and 7h at max(2, 3) = 35 weighted hours, 15 over 20. A part
+    // period keeps the whole allowance, as bucket usage records do.
+    expect(await poolNets()).toEqual([[], [["bucket", 225_000]], [["bucket", 225_000]]]);
+
+    resized.is_active = false;
+    expect(await poolNets()).toEqual([[], [], []]);
   }, 120_000);
 
   // RED at a62fafbcb5: the simulator only prices Bucket-typed configurations. Flip to `it` when the scenario source lands.

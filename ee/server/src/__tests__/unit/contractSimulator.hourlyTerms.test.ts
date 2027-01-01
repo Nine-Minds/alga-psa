@@ -30,6 +30,7 @@ import {
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
 import { aggregateActivityAssumptions } from "@ee/lib/billing/simulator/activityAssumptions";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
 
 const SERVICE_ID = "svc-remote-support";
 const LINE_KEY = "line-hourly";
@@ -302,6 +303,16 @@ describe("simulated hourly minimum / rounding", () => {
     expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes)).toEqual([135, 135, 135, 120]);
   });
 
+  it("prices every split entry at an edited contract rate", async () => {
+    const service = hourlyService({ minimum: 15, roundUp: 15 });
+    if (service.configuration.configuration_type === "Hourly") service.configuration.hourly_rate = 20_000;
+    const { charges } = await simulatedHourlyCharge(
+      scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15, services: [service] }),
+      { flat: 100 / 60, entries_per_period: 2 },
+    );
+    expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[20_000, 20_000], [20_000, 20_000]]);
+  });
+
   it("applies minimums per nonempty split when the requested count exceeds worked minutes", async () => {
     const line = scenarioLine({ minimum_billable_time: 15, round_up_to_nearest: 0 });
     const { charges } = await simulatedHourlyCharge(line, { flat: 2.5 / 60, entries_per_period: 10 });
@@ -356,6 +367,40 @@ describe("simulated hourly minimum / rounding", () => {
       billedShape(engineHourlyCharge({ minimum: null, roundUp: null }, { minimum: 30, roundUp: 10 })),
     );
   });
+});
+
+it("resizes a usage pool beside an edited usage rate, and ignores an hourly activity shape", async () => {
+  const usage = member("usage", SERVICE_ID, "Backup", 200);
+  applyScenarioUsageRate(usage, 500);
+  const line = scenarioLine({
+    contract_line_type: "Usage",
+    services: [usage],
+    pools: [{
+      pool_id: "pool-1",
+      pool_name: "Included units",
+      covers_all_services: false,
+      total_minutes: 20,
+      billing_period: "monthly",
+      overage_rate: 900,
+      allow_rollover: false,
+      after_hours_multiplier: 3,
+      business_hours_schedule_id: "hours",
+      members: [{ service_id: SERVICE_ID, burn_multiplier: 1 }],
+    }],
+  });
+  const scenario = scenarioFor(line);
+  scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = {
+    flat: 14,
+    entries_per_period: 4,
+    after_hours_percent: 100,
+  };
+  const source = chargeSource(line, [], 0, scenario);
+  const [pool] = await source.pools();
+  const state = await source.poolPeriodState(pool, TIMING);
+  expect(state.periods[0]).toMatchObject({ minutesUsed: 14, overageMinutes: 0 });
+  const supplied = await source.usage(TIMING);
+  const { charges } = calculateNormalizedContractCharge(supplied!.facts, "simulate", supplied!.taxContext);
+  expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[500, 7_000]]);
 });
 
 /** A member with a rate, or with none anywhere when `rate` is null. */
