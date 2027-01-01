@@ -34,6 +34,7 @@ import { resolvePortalInvitationValidityDays } from '../lib/portalInvitationVali
 import {
   classifyPortalInvitationState,
   invitationRefusedAtUseTime,
+  invitationRevokedForMainEmailChange,
   invitationStateHaving,
   LATEST_INVITATION_EXPIRES_AT_SQL,
   LATEST_INVITATION_STATE_SQL,
@@ -1029,17 +1030,7 @@ async function sendPortalInvitationForContact(
   return { outcome: result.success ? 'sent' : 'failed', email: contact.email, result };
 }
 
-/**
- * Everything the state rule in portalInvitationStateQuery reads about a
- * contact: every invitation it ever had (alias `pi`) and every additional
- * address it can receive at (alias `cea`).
- *
- * The classification needs the LATEST invitation, so the join cannot pre-filter
- * to the unused ones — a newer revoked or accepted invitation is exactly what
- * makes an older lapsed row irrelevant. The addresses travel with it because a
- * link mailed to an address the MSP later kept as an additional one still
- * reaches the contact, and the state expression says so.
- */
+/** Keep all invitation rows so a newer accepted or revoked row supersedes older links. */
 function joinContactInvitationState(
   scopedDb: ReturnType<typeof tenantDb>,
   query: Knex.QueryBuilder
@@ -1047,13 +1038,6 @@ function joinContactInvitationState(
   scopedDb.tenantJoin(query, 'portal_invitations as pi', 'pi.contact_id', 'c.contact_name_id', {
     type: 'left',
   });
-  scopedDb.tenantJoin(
-    query,
-    'contact_additional_email_addresses as cea',
-    'cea.contact_name_id',
-    'c.contact_name_id',
-    { type: 'left' }
-  );
 }
 
 /** Narrows a grouped contact query to the asked-for invitation states. */
@@ -1863,24 +1847,22 @@ export const getPortalInvitations = withAuth(async (
       let unusableReason: InvitationUseTimeRefusal | undefined;
 
       if (invitation.used_at) {
-        status = invitation.metadata?.revoked ? 'revoked' : 'used';
+        if (index === 0 && invitationRevokedForMainEmailChange(invitation.metadata)) {
+          status = 'expired';
+          unusableReason = 'email_changed';
+        } else {
+          status = invitation.metadata?.revoked ? 'revoked' : 'used';
+        }
       } else if (index > 0) {
         // A newer row supersedes this token, whether that row is pending,
         // expired, used or explicitly revoked. verifyToken applies the same rule.
         status = 'revoked';
-      } else if (new Date(invitation.expires_at) < new Date()) {
+      } else if (new Date(invitation.expires_at) <= new Date()) {
         status = 'expired';
       } else {
-        // The expiry is not the only thing that kills a link: verifyToken also
-        // refuses a deactivated contact and an address the contact no longer
-        // has, and with a multi-day validity such a row sits here looking
-        // perfectly live. Reporting it as pending with a future expiry would
-        // tell the MSP there is nothing to do about a link that cannot be
-        // opened, while the client's contact list already calls it expired.
-        // Same rule, one row at a time.
         unusableReason = invitationRefusedAtUseTime({
           contactInactive: invitation.contact_inactive,
-          contactEmails: invitation.contact_emails,
+          contactEmail: invitation.contact_email,
           invitationEmail: invitation.email,
         }) ?? undefined;
         if (unusableReason) {
@@ -1899,7 +1881,7 @@ export const getPortalInvitations = withAuth(async (
         email: invitation.email,
         created_at: invitation.created_at.toISOString(),
         expires_at: invitation.expires_at.toISOString(),
-        used_at: invitation.used_at?.toISOString(),
+        used_at: status === 'expired' ? undefined : invitation.used_at?.toISOString(),
         last_sent_at: typeof lastSentAt === 'string' ? lastSentAt : undefined,
         resend_count: resendCount > 0 ? resendCount : undefined,
         status,

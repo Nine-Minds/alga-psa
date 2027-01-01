@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
-import { completePortalSetup } from '@alga-psa/portal-shared/actions/portalInvitationActions';
+import { getTenantContext, runWithTenant } from '@alga-psa/db';
+import { sendPortalInvitationEmail } from '@alga-psa/email';
+import {
+  completePortalSetup, getPortalInvitations, getPortalInvitationStatesForClient,
+  sendBulkPortalInvitations, sendPortalInvitation, verifyPortalToken,
+} from '@alga-psa/portal-shared/actions/portalInvitationActions';
 import { PortalInvitationService } from '@alga-psa/portal-shared/services/PortalInvitationService';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -17,6 +22,40 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     createTenantKnex: async () => ({ knex: db, tenant: actual.getTenantContext() }),
   };
 });
+
+// Inject staff identity and email delivery while exercising the real invitation
+// actions and all of their PostgreSQL reads, writes and transactions.
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/auth')>(),
+  withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) =>
+    fn({ user_type: 'internal' }, { tenant: getTenantContext() }, ...args),
+  hasPermission: async () => true,
+  checkPortalInvitationLimit: async () => ({ success: true }),
+}));
+
+vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/user-composition/actions')>(),
+  getCurrentUser: async () => ({ user_id: 'test-staff' }),
+}));
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ apply: () => undefined }),
+    permits: async () => true,
+  }),
+}));
+
+vi.mock('@alga-psa/email', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/email')>(),
+  TenantEmailService: { getInstance: () => ({ isConfigured: async () => true }) },
+  sendPortalInvitationEmail: vi.fn(),
+}));
+
+vi.mock('@alga-psa/tenancy/server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/tenancy/server')>(),
+  getTenantPortalBaseUrl: async () => 'https://portal.example.test',
+  resolveTenantAppBase: async () => ({ source: 'tenant' }),
+}));
 
 const originalEmail = 'original@example.test';
 const newEmail = 'replacement@example.test';
@@ -82,7 +121,10 @@ describeDb('portal invitation completion', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ recreate: false });
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
   afterAll(async () => { await db?.destroy(); });
 
   it.each([false, true])('rejects an invitation issued to a removed address (existing user: %s)', async (existingUser) => {
@@ -95,6 +137,31 @@ describeDb('portal invitation completion', () => {
     await expect(completePortalSetup(token, password)).resolves.toMatchObject(invalidInvitation);
     expect(await contact.users()).toEqual(before);
     expect(await invitation(token)).toMatchObject({ metadata: { revoked: true, revoked_reason: 'email_changed' } });
+  });
+
+  it.each([false, true])('refuses the former main email retained as additional (existing account: %s)', async (existingUser) => {
+    const contact = await fixture({ existingUser });
+    const token = await invite(contact.tenant, contact.contactId, originalEmail);
+    const before = await contact.users();
+    expect(before).toHaveLength(existingUser ? 1 : 0);
+    await expect(verifyPortalToken(token)).resolves.toMatchObject({ success: true, contact: { email: originalEmail } });
+
+    const edited = await contact.update({
+      email: newEmail,
+      additional_email_addresses: [{ email_address: originalEmail, canonical_type: 'other' }],
+    });
+    expect(edited.email).toBe(newEmail);
+    expect(edited.additional_email_addresses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ email_address: originalEmail }),
+    ]));
+    await expect(verifyPortalToken(token)).resolves.toMatchObject(invalidInvitation);
+    await expect(completePortalSetup(token, password)).resolves.toMatchObject(invalidInvitation);
+    expect(await contact.users()).toEqual(before);
+    expect(await invitation(token)).toMatchObject({
+      email: originalEmail,
+      used_at: expect.any(Date),
+      metadata: { revoked: true, revoked_reason: 'email_changed' },
+    });
   });
 
   it.each([false, true])('rechecks the address after preliminary verification (existing user: %s)', async (existingUser) => {
@@ -116,7 +183,7 @@ describeDb('portal invitation completion', () => {
     expect(await invitation(token)).toMatchObject({ used_at: null });
   });
 
-  it('waits for an in-flight contact edit before authorizing completion', async () => {
+  it('waits for an in-flight contact edit that keeps the former main email', async () => {
     const contact = await fixture({ existingUser: true });
     const token = await invite(contact.tenant, contact.contactId);
     const before = await contact.users();
@@ -128,6 +195,12 @@ describeDb('portal invitation completion', () => {
       await db.transaction(async (trx) => {
         const { rows: [{ pid }] } = await trx.raw('select pg_backend_pid() as pid');
         await trx('contacts').where({ tenant: contact.tenant, contact_name_id: contact.contactId }).update({ email: newEmail });
+        await trx('contact_additional_email_addresses').insert({
+          tenant: contact.tenant,
+          contact_name_id: contact.contactId,
+          email_address: originalEmail,
+          canonical_type: 'other',
+        });
         gate.release();
 
         // Keep the edit uncommitted until Postgres reports that the other
@@ -135,8 +208,8 @@ describeDb('portal invitation completion', () => {
         const deadline = Date.now() + 5_000;
         while (Date.now() < deadline) {
           const { rows } = await db.raw(
-            'select pid from pg_stat_activity where ? = any(pg_blocking_pids(pid))',
-            [pid]
+            'select pid from pg_stat_activity where ? = any(pg_blocking_pids(pid)) and query ilike ?',
+            [pid, '%contacts%for update%']
           );
           if (rows.length > 0) return;
           await new Promise((resolve) => setTimeout(resolve, 20));
@@ -150,6 +223,83 @@ describeDb('portal invitation completion', () => {
 
     await expect(completion).resolves.toMatchObject(invalidInvitation);
     expect(await contact.users()).toEqual(before);
+  });
+
+  it('resends an expired invitation to the current main email and completes only with the new link', async () => {
+    const contact = await fixture();
+    const { tenant, contactId, clientId } = contact;
+    await db('tenant_companies').insert({ tenant, client_id: clientId, is_default: true });
+
+    await runWithTenant(tenant, async () => {
+      const original = await sendPortalInvitation(contactId);
+      expect(original).toMatchObject({ success: true });
+      const originalRow = await db('portal_invitations').where({ tenant, invitation_id: original.invitationId }).first();
+      expect(originalRow.email).toBe(originalEmail);
+      expect(sendPortalInvitationEmail).toHaveBeenLastCalledWith(expect.objectContaining({ email: originalEmail }));
+
+      await contact.update({
+        email: newEmail,
+        additional_email_addresses: [{ email_address: originalEmail, canonical_type: 'other' }],
+      });
+      await expect(getPortalInvitationStatesForClient(clientId)).resolves.toMatchObject([
+        { contactId, state: 'expired' },
+      ]);
+      await expect(getPortalInvitations(contactId)).resolves.toMatchObject([
+        { email: originalEmail, status: 'expired', unusable_reason: 'email_changed' },
+      ]);
+
+      const resend = await sendBulkPortalInvitations({ clientId, invitationStates: ['expired'] });
+      expect(resend).toMatchObject({ success: true, sent: 1 });
+      expect(sendPortalInvitationEmail).toHaveBeenCalledTimes(2);
+      expect(sendPortalInvitationEmail).toHaveBeenLastCalledWith(expect.objectContaining({ email: newEmail }));
+      const outbound = vi.mocked(sendPortalInvitationEmail).mock.lastCall![0];
+      const newToken = new URL(outbound.portalLink).searchParams.get('token')!;
+      expect(newToken).not.toBe(originalRow.token);
+      expect(await invitation(newToken)).toMatchObject({ email: newEmail, used_at: null });
+
+      await expect(completePortalSetup(originalRow.token, password)).resolves.toMatchObject(invalidInvitation);
+      expect(await contact.users()).toEqual([]);
+      await expect(completePortalSetup(newToken, password)).resolves.toMatchObject({ success: true });
+      expect(await contact.users()).toMatchObject([{ email: newEmail }]);
+      await expect(completePortalSetup(originalRow.token, password)).resolves.toMatchObject(invalidInvitation);
+    });
+  });
+
+  it('agrees on legacy invitation eligibility across setup, the contact list and Portal tab', async () => {
+    const { tenant, contactId, clientId, update } = await fixture();
+    await update({
+      email: newEmail,
+      additional_email_addresses: [{ email_address: originalEmail, canonical_type: 'other' }],
+    });
+    const token = await invite(tenant, contactId, '\tOriginal@Example.Test ');
+    await runWithTenant(tenant, async () => {
+      await expect(verifyPortalToken(token)).resolves.toMatchObject(invalidInvitation);
+      await expect(getPortalInvitationStatesForClient(clientId)).resolves.toMatchObject([
+        { contactId, state: 'expired' },
+      ]);
+      await expect(getPortalInvitations(contactId)).resolves.toMatchObject([{ status: 'expired' }]);
+
+      const currentToken = await invite(tenant, contactId, '\tReplacement@Example.Test ');
+      await expect(verifyPortalToken(currentToken)).resolves.toMatchObject({ success: true });
+      await expect(getPortalInvitationStatesForClient(clientId)).resolves.toMatchObject([
+        { contactId, state: 'pending' },
+      ]);
+      await expect(getPortalInvitations(contactId)).resolves.toMatchObject([{ status: 'pending' }, { status: 'revoked' }]);
+    });
+  });
+
+  it('keeps a main-email invitation usable after adding and removing an unrelated address', async () => {
+    const contact = await fixture();
+    const token = await invite(contact.tenant, contact.contactId);
+
+    await contact.update({
+      additional_email_addresses: [{ email_address: 'other@example.test', canonical_type: 'other' }],
+    });
+    await expect(PortalInvitationService.verifyToken(token)).resolves.toMatchObject({ valid: true });
+
+    await contact.update({ additional_email_addresses: [] });
+    expect(await invitation(token)).toMatchObject({ used_at: null });
+    await expect(completePortalSetup(token, password)).resolves.toMatchObject({ success: true });
   });
 
   it('allows only one of two completions that both passed preliminary verification', async () => {
@@ -219,7 +369,7 @@ describeDb('portal invitation completion', () => {
     await expect(completePortalSetup(token, password)).resolves.toMatchObject({ success: true });
   });
 
-  it('revokes only pending invitations for removed addresses in the updated contact', async () => {
+  it('revokes only pending invitations that differ from the updated contact’s main email', async () => {
     const contact = await fixture();
     const otherTenant = await createTenant(db);
     const otherClient = await createClient(db, otherTenant);
@@ -236,11 +386,12 @@ describeDb('portal invitation completion', () => {
     const removedTokens = await Promise.all([
       invite(contact.tenant, contact.contactId, ' ORIGINAL@EXAMPLE.TEST '),
       invite(contact.tenant, contact.contactId, alias),
+      invite(contact.tenant, contact.contactId, keptEmail),
     ]);
     const expired = await invite(contact.tenant, contact.contactId);
     await db('portal_invitations').where({ token: expired }).update({ expires_at: db.raw("now() - interval '1 day'") });
     const preservedTokens = await Promise.all([
-      invite(contact.tenant, contact.contactId, keptEmail),
+      invite(contact.tenant, contact.contactId, newEmail),
       invite(contact.tenant, otherContact),
       invite(otherTenant, contact.contactId),
     ]);
@@ -263,7 +414,7 @@ describeDb('portal invitation completion', () => {
     const contact = await fixture({ existingUser });
     const token = await invite(contact.tenant, contact.contactId, ' ORIGINAL@EXAMPLE.TEST ');
     const previousHash = (await contact.users().first())?.hashed_password;
-    await contact.update({ email: 'Original@Example.Test' });
+    await contact.update({ email: ' \tOriginal@Example.Test  ' });
     expect(await invitation(token)).toMatchObject({ used_at: null });
 
     await expect(completePortalSetup(token, password)).resolves.toMatchObject({ success: true });

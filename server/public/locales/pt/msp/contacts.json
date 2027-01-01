@@ -407,7 +407,7 @@
       "resendCount_other": "reenviado {{count}} vezes",
       "unusable": {
         "contactInactive": "Este contato está inativo, portanto o link não pode ser usado. Reative o contato e depois envie um novo convite.",
-        "emailChanged": "Este convite foi enviado para um endereço que o contato já não tem, portanto o link não funciona mais. Reenvie o convite para que um novo link chegue ao endereço atual do contato."
+        "emailChanged": "Este link expirou porque foi enviado para um endereço de e-mail principal anterior. Reenvie o convite para enviar um novo link ao endereço de e-mail principal atual."
       }
     },
     "actions": {

@@ -96,13 +96,11 @@ describe('portal invitation action helper tenant-scoped query contract', () => {
 
     // …and every contact address the state expression judges a link against,
     // tenant-scoped like the invitations themselves. Without this join the
-    // expression's `cea` alias would not exist and the read would fail.
+    // expression's `pi` alias is needed for the latest invitation.
     const joinHelper = sectionBetween(
       'function joinContactInvitationState',
       '/** Narrows a grouped contact query'
     );
     expect(joinHelper).toContain("scopedDb.tenantJoin(query, 'portal_invitations as pi'");
-    expect(joinHelper).toContain("'contact_additional_email_addresses as cea',");
-    expect(joinHelper).toContain("'cea.contact_name_id',");
   });
 });

@@ -19,6 +19,7 @@ type InvitationRow = {
   used_at?: string | null;
   /** The address it was mailed to; defaults to the contact's current one. */
   email?: string;
+  metadata?: { revoked: boolean; revoked_reason: string };
 };
 
 type ContactRow = {
@@ -27,8 +28,6 @@ type ContactRow = {
   full_name: string;
   email: string | null;
   is_inactive?: boolean | null;
-  /** Addresses the MSP kept on the contact besides its primary one. */
-  additionalEmails?: string[];
   /** Every invitation the contact ever had, newest or oldest first — no matter. */
   invitations?: InvitationRow[];
 };
@@ -47,25 +46,16 @@ const closedInvitation = (createdAt: string, expiresAt = PENDING_EXPIRES_AT): In
 const latestInvitationOf = (invitations: InvitationRow[] | undefined): InvitationRow | undefined =>
   [...(invitations ?? [])].sort((left, right) => right.created_at.localeCompare(left.created_at))[0];
 
-/**
- * What Postgres would answer for the state expression: the LATEST invitation
- * row decides, and a latest row that was used or revoked leaves nothing
- * outstanding however many lapsed rows sit under it. An invitation mailed to an
- * address that is none of the contact's — neither its primary nor one it kept
- * as an additional address — is expired, not pending: verifyToken refuses that
- * link, and a resend is what repairs it.
- */
 function latestInvitationState(
-  contact: Pick<ContactRow, 'email' | 'additionalEmails' | 'invitations'>
+  contact: Pick<ContactRow, 'email' | 'invitations'>
 ): 'none' | 'pending' | 'expired' {
   const latest = latestInvitationOf(contact.invitations);
   if (!latest) return 'none';
-  if (latest.used_at) return 'none';
+  if (latest.used_at) return latest.metadata?.revoked_reason === 'email_changed' ? 'expired' : 'none';
   if (new Date(latest.expires_at).getTime() <= Date.now()) return 'expired';
   const normalize = (value: string | null | undefined) => value?.trim().toLowerCase() || null;
   const mailedTo = normalize(latest.email ?? contact.email);
-  const contactAddresses = [contact.email, ...(contact.additionalEmails ?? [])].map(normalize);
-  return mailedTo && contactAddresses.includes(mailedTo) ? 'pending' : 'expired';
+  return mailedTo && normalize(contact.email) === mailedTo ? 'pending' : 'expired';
 }
 
 function latestInvitationExpiresAt(invitations: InvitationRow[] | undefined): string | null {
@@ -864,19 +854,18 @@ describe('getPortalInvitationStatesForClient', () => {
     ]);
   });
 
-  it('leaves a link in an address the contact kept as pending', async () => {
+  it('shows an invitation revoked by a main-email change as expired', async () => {
     state.contacts = [
       {
         contact_name_id: 'contact-renamed',
         client_id: 'client-a',
         full_name: 'Renamed',
         email: 'new.address@acme.test',
-        // The MSP corrected the primary address and kept the old one on the
-        // contact. That mailbox is still theirs — it is how inbound email is
-        // matched to them — so the link in it still opens and the rollout has
-        // nothing to chase here.
-        additionalEmails: ['old.address@acme.test'],
-        invitations: [{ ...pendingInvitation('2026-01-01T00:00:00.000Z'), email: 'old.address@acme.test' }],
+        invitations: [{
+          ...closedInvitation('2026-01-01T00:00:00.000Z'),
+          email: 'old.address@acme.test',
+          metadata: { revoked: true, revoked_reason: 'email_changed' },
+        }],
       },
     ];
 
@@ -885,8 +874,8 @@ describe('getPortalInvitationStatesForClient', () => {
     await expect(getPortalInvitationStatesForClient('client-a')).resolves.toEqual([
       {
         contactId: 'contact-renamed',
-        state: 'pending',
-        expiresAt: PENDING_EXPIRES_AT,
+        state: 'expired',
+        expiresAt: null,
         emailConflict: false,
         contactInactive: false,
       },

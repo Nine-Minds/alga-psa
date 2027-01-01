@@ -1180,7 +1180,7 @@ export class ContactModel {
 
     if (updateData.email?.trim()) {
       const normalizedEmail = updateData.email.trim().toLowerCase();
-      if (normalizedEmail !== existingContact.email?.toLowerCase()) {
+      if (normalizedEmail !== normalizeEmailAddress(existingContact.email ?? '')) {
         primaryEmailChanged = true;
         const incomingRowsOmitted = updateData.additional_email_addresses === undefined;
         const incomingAdditionalRows = updateData.additional_email_addresses ?? [];
@@ -1362,12 +1362,6 @@ export class ContactModel {
       }
     }
 
-    const previousAdditionalEmails = updateData.additional_email_addresses !== undefined
-      ? await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
-        .where({ contact_name_id: contactId })
-        .pluck<string[]>('email_address')
-      : [];
-
     // Rewriting the additional addresses replaces every row, so the ones invoice copies point at
     // are read before and matched up again after.
     const addressesUsedByInvoiceCopies = updateData.additional_email_addresses !== undefined
@@ -1427,24 +1421,15 @@ export class ContactModel {
       throw new Error('SYSTEM_ERROR: Failed to load contact after update');
     }
 
-    const remainingEmails = new Set(
-      [hydratedContact.email, ...(hydratedContact.additional_email_addresses ?? []).map(({ email_address }) => email_address)]
-        .map((email) => normalizeEmailAddress(email ?? ''))
-    );
-    const removedEmails = new Set(
-      [existingContact.email, ...previousAdditionalEmails]
-        .map((email) => normalizeEmailAddress(email ?? ''))
-        .filter((email) => email && !remainingEmails.has(email))
-    );
-
-    if (removedEmails.size > 0) {
+    if (primaryEmailChanged) {
+      const mainEmail = normalizeEmailAddress(hydratedContact.email ?? '');
       const pendingInvitations = () => tenantScopedTable(trx, 'portal_invitations', tenant)
         .where({ contact_id: contactId, used_at: null })
         .where('expires_at', '>', trx.raw('statement_timestamp()'));
       const pending: Array<{ invitation_id: string; email: string | null }> = await pendingInvitations()
         .select('invitation_id', 'email');
       const revokedIds = pending
-        .filter(({ email }) => removedEmails.has(normalizeEmailAddress(email ?? '')))
+        .filter(({ email }) => normalizeEmailAddress(email ?? '') !== mainEmail)
         .map(({ invitation_id }) => invitation_id);
       if (revokedIds.length > 0) {
         await pendingInvitations().whereIn('invitation_id', revokedIds).update({
