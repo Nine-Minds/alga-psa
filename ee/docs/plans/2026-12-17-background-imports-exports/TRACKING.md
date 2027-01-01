@@ -296,6 +296,11 @@ each figure includes that 10 ms:
 | REST assets, CSV | 50,031 | 29.1 | 141, 445 MB | 14.7 ms | 22.9 ms |
 | REST assets, JSON | 50,031 | 24.8 | 193, 426 MB | 15.1 ms | 19.9 ms |
 
+**Community, under pg-boss itself.** A separate test run exported the tickets list through a real pg-boss queue: 50,000 rows in 5.08
+seconds. The file held every ticket of the database once. The heap grew by 78 MB and resident memory by 23 MB.
+
+**Citus.** All 12 tests of the export engine suite pass on Citus.
+
 **Co-managed queue,** measured before it was converted. Memory grows with the queue, which is why it has a limit:
 
 | Tickets | Seconds | Heap | Resident memory |
@@ -312,5 +317,4 @@ and no Next.js module in them.
 - The lists in a browser: this card had no running app. The spec is `records-export-lists.playwright.test.ts`. It covers all five
   lists and the Exports screen, and still has to run in both editions. Its records and the columns it compares were checked
   against a database without a browser.
-- Citus. The new suites are in `citus-runtime-inventory.mjs`. The migration drops and creates an index on a distributed table.
-- A large export under pg-boss itself.
+- The suites of the single lists, the download and the REST exports on Citus. They are in `citus-runtime-inventory.mjs`.
