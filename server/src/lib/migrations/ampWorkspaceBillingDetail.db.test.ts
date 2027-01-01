@@ -139,7 +139,7 @@ async function seed(tenant: string): Promise<Ids> {
   // Prepaid hours granted without an invoice or a contract line, partly used.
   await insert('hour_blocks', { block_id: id.block, client_id: id.client, service_id: id.service, total_minutes: 600, remaining_minutes: 540, hourly_rate: 9000, purchase_amount: 90000, currency_code: 'USD', status: 'active',
     purchased_at: '2026-09-01T00:00:00Z', expiration_date: '2027-03-01', source_type: 'grant', notes: 'Goodwill hours' });
-  await insert('hour_block_time_allocations', { block_id: id.block, time_entry_id: id.time, minutes: 60 });
+  await insert('hour_block_time_allocations', { block_id: id.block, time_entry_id: id.time, minutes: 60, prepaid_contract_line_id: id.line });
   await insert('hour_block_service_scopes', { block_id: id.block, service_id: id.service });
   await insert('hour_block_service_scopes', { block_id: id.block, service_id: id.otherService });
   await insert('hour_block_audit', { block_id: id.block, type: 'grant', reason: 'Goodwill', metadata: { source_invoice_id: id.invoice, previous_remaining_minutes: 600 } });
@@ -217,7 +217,7 @@ describe('billing details of a full transfer', () => {
     // Prepaid hours: the balance, what may draw on it, and what already did.
     const block = await own('hour_blocks').first();
     expect(block).toMatchObject({ client_id: client.client_id, service_id: service.service_id, contract_line_id: null, total_minutes: 600, remaining_minutes: 540, hourly_rate: 9000, status: 'active', source_type: 'grant' });
-    expect(await own('hour_block_time_allocations').first()).toMatchObject({ block_id: block.block_id, time_entry_id: time.entry_id, minutes: 60 });
+    expect(await own('hour_block_time_allocations').first()).toMatchObject({ block_id: block.block_id, time_entry_id: time.entry_id, minutes: 60, prepaid_contract_line_id: line.contract_line_id });
     expect((await own('hour_block_service_scopes').where({ block_id: block.block_id })).map(row => row.service_id).sort()).toEqual([service.service_id, otherService.service_id].sort());
     expect((await own('hour_block_audit').first()).metadata).toEqual({ source_invoice_id: invoice.invoice_id, previous_remaining_minutes: 600 });
 
@@ -246,7 +246,7 @@ describe('billing details of a full transfer', () => {
     const quoteItem = await own('quote_items').where({ description: 'Support' }).first(), decision = await own('quote_decisions').first();
     expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', catalog_description: 'On-site', catalog_description_edited: true, tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
     expect(await own('quote_items').where({ description: 'Setup' }).first()).toMatchObject({ catalog_description: 'Per the catalog', catalog_description_edited: false });
-    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.17.0');
+    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.18.0');
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 
@@ -285,13 +285,15 @@ describe('billing details of a full transfer', () => {
   it('restores a package that lacks the quote line flag with every line not edited', async () => {
     const source = randomUUID();
     await seed(source);
-    // Nothing was edited, so the package is stamped before 2.17 and has no such column.
+    // Nothing was edited and no draw names a funding line, so the package is stamped before 2.17 and has neither column.
     await db('quote_items').where({ tenant: source }).update({ catalog_description_edited: false });
+    await db('hour_block_time_allocations').where({ tenant: source }).update({ prepaid_contract_line_id: null });
     const { path } = await exportPackage(source, 'before-2-17');
     const reader = new AmpSqliteReader(path);
     try {
-      expect(String(reader.manifestRows()[0].format_version)).not.toBe('2.17.0');
+      expect(['2.17.0', '2.18.0']).not.toContain(String(reader.manifestRows()[0].format_version));
       expect(reader.columnNames('quote_items')).not.toContain('catalog_description_edited');
+      expect(reader.columnNames('hour_block_allocations')).not.toContain('prepaid_contract_line_package_record_id');
     } finally { reader.close(); }
     const { target } = await transfer(path);
     const own = (table: string) => db(table).where({ tenant: target });
@@ -300,6 +302,7 @@ describe('billing details of a full transfer', () => {
     expect(lines).toHaveLength(2);
     expect(lines.map(line => line.catalog_description_edited)).toEqual([false, false]);
     expect(lines.map(line => line.catalog_description).sort()).toEqual(['On-site', 'Per the catalog']);
+    expect((await own('hour_block_time_allocations').first()).prepaid_contract_line_id).toBeNull();
   }, 180_000);
 
   it('transfers the history ordinary billing work leaves behind', async () => {

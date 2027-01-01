@@ -1545,6 +1545,7 @@ export const WORKSPACE_MAPPING = {
     block_package_record_id: 'block_id',
     time_package_record_id: 'time_entry_id',
     minutes: 'minutes',
+    prepaid_contract_line_package_record_id: 'prepaid_contract_line_id',
   } },
   hour_block_services: { table: 'hour_block_service_scopes', key: 'block_id', identity: ['block_id', 'service_id'], columns: {
     block_package_record_id: 'block_id',

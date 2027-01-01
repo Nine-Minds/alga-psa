@@ -2291,7 +2291,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "block_package_record_id": "hour_blocks-example",
       "time_package_record_id": "time_records-example",
-      "minutes": 1
+      "minutes": 1,
+      "prepaid_contract_line_package_record_id": null
     }
   ],
   "hour_block_services": [
