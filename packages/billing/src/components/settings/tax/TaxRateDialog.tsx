@@ -213,7 +213,7 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <DatePicker
                 id="tax-rate-start-date-field"
                 label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
-                placeholder={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
+                required
                 clearable
                 value={dateFromString(draft.start_date || '')}
                 onChange={(date) => update({ start_date: dateToString(date) })}
@@ -227,7 +227,6 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <DatePicker
                 id="tax-rate-end-date-field"
                 label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
-                placeholder={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(draft.end_date || '')}

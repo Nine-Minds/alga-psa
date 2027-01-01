@@ -67,6 +67,7 @@ import {
 } from '../actions/documentBlockContentActions';
 import { getProductImage, setProductImage, type ProductImageState } from '../actions/productImageActions';
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
+import { getDocumentPermissions, type DocumentPermissions } from '../actions/documentPermissionActions';
 import { DocumentEditor, type DocumentEditorController } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
 
@@ -93,8 +94,6 @@ const DOCUMENT_LIST_PAGE_SIZE_SETTING = 'documents_list_page_size';
 
 type DocumentsNamespace = 'common' | 'features/documents';
 type CollabConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
-type ProseMirrorDoc = { type: 'doc'; content: Record<string, unknown>[] };
-type DocumentContent = PartialBlock[] | ProseMirrorDoc;
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -199,10 +198,14 @@ const Documents = ({
   const [documentName, setDocumentName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingContent, setIsLoadingContent] = useState(false);
-  const [currentContent, setCurrentContent] = useState<DocumentContent>(DEFAULT_BLOCKS);
+  // The stored body in whatever format it was saved; null when it could not be loaded.
+  const [currentContent, setCurrentContent] = useState<unknown>(DEFAULT_BLOCKS);
   const [hasContentChanged, setHasContentChanged] = useState(false);
   const editorRef = useRef<BlockNoteEditor | null>(null);
   const [isEditModeInDrawer, setIsEditModeInDrawer] = useState(false);
+  // What the server says about the open document; null until it has answered.
+  const [documentPermissions, setDocumentPermissions] = useState<DocumentPermissions | null>(null);
+  const [isStartingEdit, setIsStartingEdit] = useState(false);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [editedDocumentId, setEditedDocumentId] = useState<string | null>(null);
   const [refreshTimestamp, setRefreshTimestamp] = useState<number>(0);
@@ -294,6 +297,9 @@ const Documents = ({
     return null;
   });
   const [selectedDocumentsForMove, setSelectedDocumentsForMove] = useState<Set<string>>(new Set());
+  // Answers that arrive after the drawer was closed or moved on to another document are ignored.
+  const openDocumentRef = useRef<IDocument | null>(null);
+  openDocumentRef.current = isDrawerOpen ? selectedDocument : null;
   const isEditingDocument = Boolean(!isCreatingNew && selectedDocument && isEditModeInDrawer);
   const isCollaborativeEdit = Boolean(isEditingDocument && !isFallbackMode);
 
@@ -1028,6 +1034,31 @@ const Documents = ({
     }
   };
 
+  // Every save ends in the reading view of what was stored; only Close dismisses the drawer.
+  const showSavedDocument = async (saved: IDocument, savedName: string) => {
+    preCreatedDocIdRef.current = null;
+    // Trigger preview refresh for the edited document
+    setEditedDocumentId(saved.document_id);
+    setRefreshTimestamp(Date.now());
+    // Refetch so renamed documents update their card title
+    await finalizeDrawerSave();
+
+    if (openDocumentRef.current?.document_id !== saved.document_id) return;
+    setShowUnsavedChangesDialog(false);
+    setDrawerError(null);
+    setHasContentChanged(false);
+    setFallbackHasUnsavedChanges(false);
+    setFallbackContent(null);
+    setIsFallbackMode(false);
+    setIsCreatingNew(false);
+    setIsEditModeInDrawer(false);
+    setNewDocumentName('');
+    setDocumentName(savedName);
+    // A new object, so the stored text and the permissions are read again.
+    setIsLoadingContent(true);
+    setSelectedDocument({ ...saved, document_name: savedName });
+  };
+
   const handleSaveChanges = async () => {
     try {
       if (!selectedDocument) return;
@@ -1055,15 +1086,7 @@ const Documents = ({
         return;
       }
 
-      // Trigger preview refresh for the edited document
-      setEditedDocumentId(selectedDocument.document_id);
-      setRefreshTimestamp(Date.now());
-
-      // Refetch so renamed documents update their card title
-      await finalizeDrawerSave();
-
-      setHasContentChanged(false);
-      setIsDrawerOpen(false);
+      await showSavedDocument(selectedDocument, documentName);
     } catch (error) {
       console.error('Error saving document:', error);
       setDrawerError(
@@ -1119,20 +1142,7 @@ const Documents = ({
         }
       }
 
-      preCreatedDocIdRef.current = null;
-      setEditedDocumentId(selectedDocument.document_id);
-      setRefreshTimestamp(Date.now());
-      await finalizeDrawerSave();
-
-      setIsDrawerOpen(false);
-      setDrawerError(null);
-      setHasContentChanged(false);
-      setFallbackHasUnsavedChanges(false);
-      setFallbackContent(null);
-      setIsFallbackMode(false);
-      setIsCreatingNew(false);
-      setIsEditModeInDrawer(false);
-      setSelectedDocument(null);
+      await showSavedDocument(selectedDocument, finalName);
     } catch (error) {
       console.error('Error saving document snapshot:', error);
       setDrawerError(
@@ -1181,20 +1191,7 @@ const Documents = ({
         }
       }
 
-      preCreatedDocIdRef.current = null;
-      setEditedDocumentId(selectedDocument.document_id);
-      setRefreshTimestamp(Date.now());
-      await finalizeDrawerSave();
-
-      setIsDrawerOpen(false);
-      setDrawerError(null);
-      setHasContentChanged(false);
-      setFallbackHasUnsavedChanges(false);
-      setFallbackContent(null);
-      setIsFallbackMode(false);
-      setIsCreatingNew(false);
-      setIsEditModeInDrawer(false);
-      setSelectedDocument(null);
+      await showSavedDocument(selectedDocument, finalName);
     } catch (error) {
       console.error('Error saving fallback document content:', error);
       setDrawerError(
@@ -1207,44 +1204,82 @@ const Documents = ({
 
   // Load document content when selected
   useEffect(() => {
+    if (!selectedDocument?.document_id) return;
+    let cancelled = false;
+
     const loadContent = async () => {
-      if (selectedDocument?.document_id) {
-        setIsLoadingContent(true);
-        try {
-          const content = await getBlockContent(selectedDocument.document_id);
-          if (isDocumentActionError(content)) {
-            setError(getErrorMessage(content));
-            setCurrentContent(DEFAULT_BLOCKS);
-          } else if (content && content.block_data) {
-            try {
-              const parsedContent = typeof content.block_data === 'string'
-                ? JSON.parse(content.block_data)
-                : content.block_data;
-              setCurrentContent(parsedContent);
-            } catch (error) {
-              console.error('Error parsing content:', error);
-              setCurrentContent(DEFAULT_BLOCKS);
-            }
-          } else {
-            setCurrentContent(DEFAULT_BLOCKS);
-          }
-        } catch (error) {
-          console.error('Error loading document content:', error);
-          setError(
-            tDoc('messages.loadContentFailed', 'Failed to load document content')
-          );
-          setCurrentContent(DEFAULT_BLOCKS);
-        } finally {
-          setIsLoadingContent(false);
+      setIsLoadingContent(true);
+      try {
+        const content = await getBlockContent(selectedDocument.document_id);
+        if (cancelled) return;
+        if (isDocumentActionError(content)) {
+          setDrawerError(getErrorMessage(content));
+          setCurrentContent(null);
+        } else {
+          setCurrentContent(content?.block_data ?? DEFAULT_BLOCKS);
         }
+      } catch (error) {
+        if (cancelled) return;
+        console.error('Error loading document content:', error);
+        setDrawerError(
+          tDoc('messages.loadContentFailed', 'Failed to load document content')
+        );
+        setCurrentContent(null);
+      } finally {
+        if (!cancelled) setIsLoadingContent(false);
       }
     };
 
-    if (selectedDocument) {
-      loadContent();
-    }
+    void loadContent();
+    return () => {
+      cancelled = true;
+      setIsLoadingContent(false);
+    };
   }, [selectedDocument]);
 
+  // Ask the server whether this document may be edited. A new document is already being written.
+  useEffect(() => {
+    setDocumentPermissions(null);
+    if (!selectedDocument?.document_id || isCreatingNew || readOnly) return;
+    let cancelled = false;
+
+    getDocumentPermissions(selectedDocument.document_id)
+      .then((permissions) => {
+        if (!cancelled) setDocumentPermissions(permissions);
+      })
+      .catch((permissionsError) => {
+        console.error('[Documents] Failed to load document permissions:', permissionsError);
+        if (!cancelled) setDocumentPermissions({ canEdit: false });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDocument, isCreatingNew, readOnly]);
+
+  const canEditOpenDocument = !readOnly && documentPermissions?.canEdit === true;
+
+  // Permissions may have changed while the document was being read, so ask again before the live editor connects.
+  const handleStartEditing = async () => {
+    const document = selectedDocument;
+    if (!document) return;
+    setDrawerError(null);
+    setIsStartingEdit(true);
+    try {
+      const permissions = await getDocumentPermissions(document.document_id);
+      if (openDocumentRef.current !== document) return;
+      setDocumentPermissions(permissions);
+      if (permissions.canEdit) {
+        setIsEditModeInDrawer(true);
+      } else {
+        setDrawerError(permissions.message ?? null);
+      }
+    } catch (error) {
+      handleError(error, tDoc('messages.openFailed', 'Failed to open document'));
+    } finally {
+      setIsStartingEdit(false);
+    }
+  };
 
   const gridColumnsClass = gridColumns === 4
     ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
@@ -1256,15 +1291,15 @@ const Documents = ({
   const moveHandlersRef = useRef<Map<string, () => void>>(new Map());
 
   const handleDocumentClick = async (document: IDocument) => {
-    // For in-app documents (no file_id), open in drawer/editor
+    // For in-app documents (no file_id), open in the drawer for reading
     if (!document.file_id) {
       setShowPreviewModal(false);
       setSelectedDocument(document);
       setDocumentName(document.document_name);
       setIsCreatingNew(false);
       setHasContentChanged(false);
-      const isEditableContentDoc = (document.type_name === 'text/plain' || document.type_name === 'text/markdown' || !document.type_name);
-      setIsEditModeInDrawer(isEditableContentDoc);
+      setDrawerError(null);
+      setIsEditModeInDrawer(false);
       setIsDrawerOpen(true);
       return;
     }
@@ -1289,10 +1324,15 @@ const Documents = ({
     }
   };
 
+  // The handlers outlive the rows they were made for, so they open the row as it is listed now.
+  const documentsToDisplayRef = useRef(documentsToDisplay);
+  documentsToDisplayRef.current = documentsToDisplay;
   const getOrCreateClickHandler = (document: IDocument) => {
     const key = document.document_id;
     if (!clickHandlersRef.current.has(key)) {
-      clickHandlersRef.current.set(key, () => handleDocumentClick(document));
+      clickHandlersRef.current.set(key, () => handleDocumentClick(
+        documentsToDisplayRef.current.find((item) => item.document_id === key) ?? document
+      ));
     }
     return clickHandlersRef.current.get(key)!;
   };
@@ -1489,6 +1529,8 @@ const Documents = ({
       && !isCreatingNew
       && documentName === selectedDocument?.document_name);
 
+  const isReading = !isCreatingNew && !isEditModeInDrawer;
+
   const renderDrawerBody = () => (
     <div className="flex flex-col h-full">
       <DrawerHeader
@@ -1570,10 +1612,11 @@ const Documents = ({
                 </Button>
               </>
             )}
-            {!isCreatingNew && !isEditModeInDrawer && selectedDocument && (
+            {isReading && selectedDocument && canEditOpenDocument && (
               <Button
                 id={`${id}-edit-document-btn`}
-                onClick={() => setIsEditModeInDrawer(true)}
+                onClick={handleStartEditing}
+                disabled={isStartingEdit}
                 variant="outline"
                 size="sm"
               >
@@ -1591,14 +1634,18 @@ const Documents = ({
             <AlertDescription>{drawerError}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-block relative p-0.5">
-          <Input
-            id={`${id}-document-name`}
-            type="text"
-            placeholder={tDoc('untitledDocument', 'Untitled document')}
-            value={isCreatingNew ? newDocumentName : documentName}
-            onChange={(e) => {
-              if (isCreatingNew || isEditModeInDrawer) {
+        {isReading ? (
+          <h3 id={`${id}-document-title`} className="mb-block text-lg font-semibold break-words">
+            {documentName || tDoc('untitledDocument', 'Untitled document')}
+          </h3>
+        ) : (
+          <div className="mb-block relative p-0.5">
+            <Input
+              id={`${id}-document-name`}
+              type="text"
+              placeholder={tDoc('untitledDocument', 'Untitled document')}
+              value={isCreatingNew ? newDocumentName : documentName}
+              onChange={(e) => {
                 if (isCreatingNew) {
                   setNewDocumentName(e.target.value);
                   setDocumentName(e.target.value);
@@ -1606,12 +1653,10 @@ const Documents = ({
                 } else {
                   setDocumentName(e.target.value);
                 }
-              }
-            }}
-            readOnly={!isCreatingNew && !isEditModeInDrawer}
-            className={(!isCreatingNew && !isEditModeInDrawer) ? "bg-gray-100 cursor-default" : ""}
-          />
-        </div>
+              }}
+            />
+          </div>
+        )}
 
         {selectedDocument && !isCreatingNew && (
           <DocumentCredentialsSection documentId={selectedDocument.document_id} />
@@ -1661,7 +1706,7 @@ const Documents = ({
                 />
               )
             ) : selectedDocument ? (
-              <DocumentViewer content={currentContent} />
+              currentContent !== null && <DocumentViewer content={currentContent} />
             ) : (
               <div className="flex justify-center items-center h-full text-gray-500">
                 {tDoc('selectOrCreate', 'Select a document or create a new one.')}
@@ -1671,7 +1716,11 @@ const Documents = ({
         </div>
 
         <DrawerFooter>
-          {isCreatingNew || isEditModeInDrawer ? (
+          {isReading ? (
+            <Button id={`${id}-close-btn`} onClick={handleDrawerClose} variant="outline">
+              {tDoc('actions.close', 'Close')}
+            </Button>
+          ) : (
             <FormActions
               id={id}
               cancelId={`${id}-cancel-btn`}
@@ -1682,10 +1731,6 @@ const Documents = ({
               onCancel={handleDrawerClose}
               onSave={getSaveHandler()}
             />
-          ) : (
-            <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
-              {tDoc('actions.cancel', 'Cancel')}
-            </Button>
           )}
         </DrawerFooter>
       </div>
@@ -1747,17 +1792,18 @@ const Documents = ({
           drawerVariant="document"
         >
           {renderDrawerBody()}
+          {/* Inside the drawer: the page around it may be a dialog, which would keep this one behind the drawer. */}
+          <ConfirmationDialog
+            id={`${id}-unsaved-changes-dialog`}
+            isOpen={showUnsavedChangesDialog}
+            onClose={() => setShowUnsavedChangesDialog(false)}
+            onConfirm={executeDrawerClose}
+            title={tDoc('unsavedChanges.title', 'Unsaved changes')}
+            message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
+            confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
+            cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
+          />
         </Drawer>
-        <ConfirmationDialog
-          id={`${id}-unsaved-changes-dialog`}
-          isOpen={showUnsavedChangesDialog}
-          onClose={() => setShowUnsavedChangesDialog(false)}
-          onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
-          message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
-          confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
-          cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
-        />
       </>
     );
   }

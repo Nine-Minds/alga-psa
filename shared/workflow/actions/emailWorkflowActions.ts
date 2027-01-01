@@ -16,6 +16,7 @@ import { normalizeEmailAddress } from '../../lib/email/addressUtils';
 import { audienceIsInternal, type CommentAudience } from '../../lib/commentAudience';
 import { type ContentAudienceReader } from '../../lib/contentAudience';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
+import { findInternalUserByEmail } from '../../lib/email/internalUserByEmail';
 import { ContactModel } from '../../models/contactModel';
 import { createClientWithDefaults } from '../../models/clientCreation';
 import { buildContactCreatedPayload } from '../streams/domainEventBuilders/contactEventBuilders';
@@ -225,17 +226,7 @@ export async function findContactByEmail(
 
   const contact = await withAdminTransaction(async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
-      const internalUser = await db.table('users')
-        .select(
-          'user_id',
-          'first_name',
-          'last_name',
-          'email'
-        )
-        .where({ user_type: 'internal' })
-        .andWhereRaw('lower(email) = ?', [normalizedEmail])
-        .orderBy('created_at', 'asc')
-        .first();
+      const internalUser = await findInternalUserByEmail(db, normalizedEmail);
 
       if (internalUser) {
         const displayName = `${internalUser.first_name || ''} ${internalUser.last_name || ''}`.trim();
