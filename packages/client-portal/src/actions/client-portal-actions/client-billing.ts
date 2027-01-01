@@ -27,7 +27,7 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteDecisionSnapshot, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import {
   isEnterpriseMarketplaceBuild,
   isMarketplaceCoreFlagEnabled,
@@ -60,6 +60,8 @@ import { selectJobArtifactFileId } from './jobArtifact';
 import {
   projectClientQuoteDetail,
   projectClientQuoteListItem,
+  projectClientQuoteSnapshot,
+  projectClientQuoteSnapshotLocations,
   type ClientQuoteDetail,
   type ClientQuoteListItem,
 } from './clientQuoteProjection';
@@ -546,6 +548,21 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   }
 });
 
+function loadClientQuoteSnapshot(trx: Knex.Transaction, tenant: string, quote: IQuote) {
+  // Sent quotes still support live optional-item selection. A missing snapshot on
+  // a historical decision explicitly keeps the legacy view. Invalid snapshots throw.
+  return quote.status === 'sent' ? null : loadQuoteDecisionSnapshot(trx, tenant, quote.quote_id);
+}
+
+async function projectClientDecidedQuote(trx: Knex.Transaction, tenant: string, quote: IQuote) {
+  const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
+  return snapshot?.kind === 'snapshot'
+    ? projectClientQuoteSnapshot(
+        quote, snapshot.content.view, snapshot.content.pdf.viewModel.line_items, snapshot.rejectionReason,
+      )
+    : projectClientQuoteDetail(quote);
+}
+
 export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
@@ -605,7 +622,7 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         });
       }
 
-      return projectClientQuoteDetail(updatedQuote);
+      return projectClientDecidedQuote(trx, tenant, updatedQuote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -627,11 +644,16 @@ export const getClientQuoteImages = withAuth(async (
   quoteId: string
 ): Promise<ClientBillingActionResult<Record<string, string>>> => {
   const knex = await getConnection(tenant);
-  const quote = await withTransaction(knex, (trx: Knex.Transaction) => getAuthorizedClientQuote(trx, user, tenant, quoteId));
-  if (isClientBillingActionError(quote)) {
-    return quote;
-  }
-  return loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []);
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId);
+    if (isClientBillingActionError(quote)) {
+      return quote;
+    }
+    const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
+    return snapshot?.kind === 'snapshot'
+      ? snapshot.content.images
+      : loadQuoteLineThumbnails(trx, tenant, quote.quote_items ?? []);
+  });
 });
 
 export const acceptClientQuote = withAuth(async (
@@ -655,7 +677,7 @@ export const acceptClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return projectClientQuoteDetail(result.quote);
+      return projectClientDecidedQuote(trx, tenant, result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -693,7 +715,7 @@ export const rejectClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return projectClientQuoteDetail(result.quote);
+      return projectClientDecidedQuote(trx, tenant, result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -1470,6 +1492,10 @@ export const getLocationsForClientQuote = withAuth(async (
     const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId);
     if (isClientBillingActionError(quote)) {
       return quote;
+    }
+    const snapshot = await loadClientQuoteSnapshot(trx, tenant, quote);
+    if (snapshot?.kind === 'snapshot') {
+      return projectClientQuoteSnapshotLocations(snapshot.content.view.locations);
     }
     if (!quote.client_id) return [];
 

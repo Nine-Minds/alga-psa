@@ -19,6 +19,8 @@ import {
 
 const state = vi.hoisted(() => ({
   db: null as any, tenant: '', userId: '', flagOn: true, permitted: true, userType: 'internal',
+  /** Read narrowing applied to a quote once it is converted. */
+  convertedQuoteRead: null as null | { selectedClientIds?: string[]; redactedFields?: string[] },
 }));
 
 vi.mock('../../../lib/eventBus/publishers', async (importOriginal) => ({
@@ -41,6 +43,25 @@ vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
   hasPermission: async () => state.permitted,
 }));
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>();
+  return {
+    ...actual,
+    resolveBundleNarrowingRulesForEvaluation: async (
+      ...args: Parameters<typeof actual.resolveBundleNarrowingRulesForEvaluation>
+    ) => {
+      const { resource, record } = args[1];
+      const rule = state.convertedQuoteRead;
+      if (!rule || resource.action !== 'read' || record?.status !== 'converted') {
+        return actual.resolveBundleNarrowingRulesForEvaluation(...args);
+      }
+      return [{
+        id: 'converted-quote', resource: resource.type, action: resource.action, templateKey: 'selected_clients',
+        selectedClientIds: [record.clientId as string], ...rule,
+      }] as Awaited<ReturnType<typeof actual.resolveBundleNarrowingRulesForEvaluation>>;
+    },
+  };
+});
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: state.db, tenant: state.tenant }),
@@ -59,7 +80,7 @@ import { generateInvoiceForNormalizedSelectionInputs } from '@alga-psa/billing/a
 import Invoice from '@alga-psa/billing/models/invoice';
 import { generateManualInvoice, updateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
 import { addManualItemsToInvoice } from '@alga-psa/billing/actions/invoiceModification';
-import { convertQuoteToInvoice } from '@alga-psa/billing/actions/quoteActions';
+import { convertQuoteToBoth, convertQuoteToInvoice } from '@alga-psa/billing/actions/quoteActions';
 import { validateInvoiceFinalizationInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import {
   moveDraftInvoiceToTaxProvider,
@@ -257,7 +278,7 @@ beforeEach(async () => {
   calls = [];
   hold = null;
   explode = false;
-  Object.assign(state, { flagOn: true, permitted: true, userType: 'internal' });
+  Object.assign(state, { flagOn: true, permitted: true, userType: 'internal', convertedQuoteRead: null });
   fake.setFault(null);
 });
 
@@ -577,6 +598,47 @@ describe('quote conversion', () => {
     expect(Number(result.invoice.tax)).toBe(1000);
     expect(result.invoice.invoice_charges.map((charge: any) => Number(charge.tax_amount))).toEqual([1000]);
     expect(calls).toHaveLength(1);
+  });
+
+  /** The accepted quote plus a monthly item, which becomes the contract. */
+  async function mixedQuote(clientId: string) {
+    const quoteId = await acceptedQuote(clientId);
+    await db('quote_items').insert({
+      tenant, quote_item_id: uuidv4(), quote_id: quoteId, service_id: ratedService, description: 'Monthly',
+      quantity: 1, unit_price: 20000, total_price: 20000, net_amount: 20000, tax_amount: 1600, tax_rate: 8,
+      tax_region: 'US-NY', billing_method: 'fixed', is_recurring: true, billing_frequency: 'monthly',
+    });
+    return quoteId;
+  }
+
+  it('returns the provider\'s tax from a conversion to both a contract and an invoice', async () => {
+    const { clientId } = await insertClient();
+
+    const result = await convertQuoteToBoth(await mixedQuote(clientId)) as any;
+
+    expect(result.contract.contract_id).toBeTruthy();
+    expect(Number(result.invoice.tax)).toBe(1000);
+    expect(result.invoice.invoice_charges.map((charge: any) => Number(charge.tax_amount))).toEqual([1000]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['redacted', { redactedFields: ['quotes.description'] }],
+    ['denied', { selectedClientIds: [uuidv4()] }],
+  ])('returns no invoice data when the converted quote\'s read is %s, and still taxes it', async (_access, rule) => {
+    for (const [convert, quote] of [[convertQuoteToInvoice, acceptedQuote], [convertQuoteToBoth, mixedQuote]] as const) {
+      const { clientId } = await insertClient();
+      const quoteId = await quote(clientId);
+      state.convertedQuoteRead = rule;
+      calls = [];
+
+      expect(await convert(quoteId)).toEqual({ converted: true });
+
+      expect(calls).toHaveLength(1);
+      const { converted_invoice_id: invoiceId } = await db('quotes').where({ tenant, quote_id: quoteId }).first();
+      const after = await saved(invoiceId);
+      expect([after.header, after.document.status]).toEqual([[1000, 11000], 'calculated']);
+    }
   });
 
   it('calculates a workflow conversion where a calculator is registered, and queues it elsewhere', async () => {

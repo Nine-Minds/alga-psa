@@ -468,7 +468,7 @@ export const getServiceCatalogDescriptions = withAuth(async (
   { tenant },
   serviceIds: string[]
 ): Promise<Record<string, string | null> | ActionPermissionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (user.user_type === 'client' || !await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
   }
 
