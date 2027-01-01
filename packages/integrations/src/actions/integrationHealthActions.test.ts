@@ -371,6 +371,7 @@ describe('getIntegrationHealthAlerts', () => {
       },
     ];
 
+    const getIntegrationHealthAlerts = await loadAction();
     const alerts = await getIntegrationHealthAlerts();
 
     expect(alerts.map((alert) => alert.reason)).toEqual([
