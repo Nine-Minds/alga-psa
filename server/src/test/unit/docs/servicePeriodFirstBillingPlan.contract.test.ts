@@ -201,6 +201,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga0002302: the repair cutover reads the billing period's service period start to decide
+  // whether a repaired contract line service configuration is in effect.
+  'shared/billingClients/repairCutover.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
   // engine can settle prorated coverage.
   'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',

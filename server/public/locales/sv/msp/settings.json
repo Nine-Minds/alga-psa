@@ -2963,6 +2963,7 @@
         "billing_layout": "vald layout",
         "contract_template": "ursprunglig avtalsmall",
         "refund_origin": "länk till onlineåterbetalningen",
+        "contract_line_repair": "hur en reparerad avtalsrad faktureras",
         "tax_provider": "uppgifter om den externa tjänsten för skatteberäkning",
         "prepaid_origin": "länk till köpet av förbetalda timmar",
         "pricing_snapshot": "sparad prisberäkning",

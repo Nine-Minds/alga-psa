@@ -2963,6 +2963,7 @@
         "billing_layout": "gekose uitleg",
         "contract_template": "oorspronklike kontraksjabloon",
         "refund_origin": "skakel na die aanlyn terugbetaling",
+        "contract_line_repair": "hoe ’n herstelde kontraklyn gefaktureer word",
         "tax_provider": "besonderhede van die eksterne diens vir belastingberekening",
         "prepaid_origin": "skakel na die aankoop van voorafbetaalde ure",
         "pricing_snapshot": "gestoorde prysberekening",

@@ -169,7 +169,7 @@ describe('read-only full-transfer preflight', () => {
     const listed = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row('not-carried:records:tags'), { ...row('not-carried:details:tickets'), detail: 'due date' }] }), randomUUID());
     expect([...listed.notCarried].sort()).toEqual(['Tags: these records are not part of this export.', 'due date']);
     expect(listed.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
-    for (const invented of ['not-carried:records:invoices', 'not-carried:records:discounts', 'not-carried:details:invoices']) {
+    for (const invented of ['not-carried:records:invoices', 'not-carried:records:discounts', 'not-carried:details:discounts']) {
       const refused = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row(invented)] }), randomUUID());
       expect(refused.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS'), invented).toBe(true);
     }

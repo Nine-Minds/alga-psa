@@ -113,7 +113,7 @@ export ALGA_REVIEW_2302_postgres_password="$DB_PASSWORD_ADMIN"
 export ALGA_REVIEW_2302_db_password_server="$DB_PASSWORD_SERVER"
 export POSTGRES_PASSWORD="$DB_PASSWORD_ADMIN"
 docker run --detach --rm --name line-review-pg-2302 -p 127.0.0.1:5472:5432 \
-  -e POSTGRES_PASSWORD pgvector/pgvector:0.8.7-pg15-bookworm
+  -e POSTGRES_PASSWORD "$(node scripts/lib/pinned-images.mjs pgvector)"
 trap 'docker stop line-review-pg-2302 &gt;/dev/null' EXIT
 docker run --detach --rm --name line-review-citus-2302 -p 127.0.0.1:5473:5432 \
   -e POSTGRES_PASSWORD citusdata/citus:12.1.6

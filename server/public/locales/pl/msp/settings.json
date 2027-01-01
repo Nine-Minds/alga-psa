@@ -2969,6 +2969,7 @@
         "billing_layout": "wybrany układ",
         "contract_template": "źródłowy szablon umowy",
         "refund_origin": "powiązanie ze zwrotem online",
+        "contract_line_repair": "sposób rozliczania naprawionej pozycji umowy",
         "tax_provider": "dane zewnętrznej usługi obliczania podatku",
         "prepaid_origin": "powiązanie z zakupem godzin przedpłaconych",
         "pricing_snapshot": "zapisane wyliczenie ceny",

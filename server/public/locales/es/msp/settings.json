@@ -2963,6 +2963,7 @@
         "billing_layout": "diseño elegido",
         "contract_template": "plantilla de contrato de origen",
         "refund_origin": "vínculo con el reembolso en línea",
+        "contract_line_repair": "cómo se factura una línea de contrato reparada",
         "tax_provider": "datos del servicio externo de cálculo de impuestos",
         "prepaid_origin": "vínculo con la compra de horas prepagadas",
         "pricing_snapshot": "cálculo de precio guardado",

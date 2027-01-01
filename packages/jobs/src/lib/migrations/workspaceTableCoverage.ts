@@ -114,6 +114,12 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
   refund_origin_leg_id: 'refund_origin',
+  // Contract line repair. Losing any of these changes what the restored line bills, so a tenant that
+  // holds one is declared rather than restored with the column's default.
+  usage_pool_only: 'contract_line_repair',
+  bucket_membership_only: 'contract_line_repair',
+  repair_effective_from: 'contract_line_repair',
+  hourly_rate_explicit_zero: 'contract_line_repair',
 };
 
 /** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */

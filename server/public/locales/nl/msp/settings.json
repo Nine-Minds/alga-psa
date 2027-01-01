@@ -2963,6 +2963,7 @@
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
         "refund_origin": "koppeling met de online terugbetaling",
+        "contract_line_repair": "hoe een hersteld contractonderdeel wordt gefactureerd",
         "tax_provider": "gegevens van de externe dienst voor belastingberekening",
         "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
         "pricing_snapshot": "opgeslagen prijsberekening",

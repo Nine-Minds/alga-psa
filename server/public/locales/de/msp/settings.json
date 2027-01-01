@@ -2963,6 +2963,7 @@
         "billing_layout": "gewähltes Layout",
         "contract_template": "ursprüngliche Vertragsvorlage",
         "refund_origin": "Verknüpfung mit der Online-Erstattung",
+        "contract_line_repair": "wie eine reparierte Vertragsposition abgerechnet wird",
         "tax_provider": "Angaben zum externen Steuerberechnungsdienst",
         "prepaid_origin": "Verknüpfung mit dem Kauf des Stundenkontingents",
         "pricing_snapshot": "gespeicherte Preisberechnung",
