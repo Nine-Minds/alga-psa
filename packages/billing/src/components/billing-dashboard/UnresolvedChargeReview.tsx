@@ -108,8 +108,8 @@ export function UnresolvedChargeReview({
   const ambiguousCount = rows.filter((row) => row.reason !== 'no_match').length;
 
   return (
-    <Card className="p-6">
-      <div className="mb-3">
+    <Card className="p-card">
+      <div className="mb-block">
         <h3 className="text-lg font-semibold">
           {t('unresolvedReview.title', { defaultValue: 'Items without a contract line' })}
         </h3>
@@ -122,7 +122,7 @@ export function UnresolvedChargeReview({
       </div>
 
       {/* F142 — the caveat, stated where the decision is made. */}
-      <Alert className="mb-4">
+      <Alert className="mb-block">
         <Info className="h-4 w-4" />
         <AlertDescription>
           {t('unresolvedReview.catalogPricingCaveat', {
@@ -133,7 +133,7 @@ export function UnresolvedChargeReview({
       </Alert>
 
       {ambiguousCount > 0 && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
             {t('unresolvedReview.ambiguousBlocked', {
@@ -150,10 +150,10 @@ export function UnresolvedChargeReview({
           const isUncovered = row.reason === 'no_match';
           const isBusy = busyRecordId === row.recordId;
           return (
-            <li key={`${row.kind}:${row.recordId}`} className="py-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <li key={`${row.kind}:${row.recordId}`} className="py-list-row">
+              <div className="flex flex-wrap items-start justify-between gap-toolbar">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span className="font-medium">
                       {row.serviceName ??
                         t('unresolvedReview.unknownService', { defaultValue: 'Unknown service' })}
@@ -187,7 +187,7 @@ export function UnresolvedChargeReview({
                         })}
                     {row.workDate ? ` · ${row.workDate.slice(0, 10)}` : ''}
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-fact text-xs text-gray-500">
                     {isUncovered
                       ? t('unresolvedReview.uncoveredExplanation', {
                           defaultValue:
@@ -201,7 +201,7 @@ export function UnresolvedChargeReview({
                 </div>
 
                 {!isUncovered && (
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-toolbar">
                     <CustomSelect
                       id={`assign-line-${row.recordId}`}
                       value=""

@@ -32,6 +32,13 @@ export const RECORD_GUARD_KEYS = [
    * unrestricted or names one of them. A restricted record whose client list is unknown is refused.
    */
   'client_scope_in_scope',
+  /** The record's audience is `shared_it` or `requester`: the two a co-managed seat technician may read. */
+  'shared_audience',
+  /**
+   * Every ticket the record is attached to is one the rule's client and boards admit, AND every project task it is
+   * attached to belongs to one of the rule's shared projects (`selectedProjectIds`). Attached to neither is fine.
+   */
+  'attached_parents_in_scope',
 ] as const;
 
 export type RecordGuardKey = (typeof RECORD_GUARD_KEYS)[number];
@@ -43,10 +50,23 @@ export function isRecordGuardKey(value: unknown): value is RecordGuardKey {
 /** The audiences a seat technician and other external readers may see. */
 export const EXTERNAL_AUDIENCES = ['client', 'public'] as const;
 
+/**
+ * The content audiences a co-managed seat technician may read (`shared_audience`). The third audience,
+ * `organization_private`, is the MSP's own and is never in this list.
+ */
+export const SHARED_AUDIENCES = ['shared_it', 'requester'] as const;
+
 /** What a guard needs from the rule that carries it. */
 export interface RecordGuardRule {
   selectedClientIds?: string[];
   selectedBoardIds?: string[];
+  /** The projects shared with the reader; read by `attached_parents_in_scope`. Absent means none are shared. */
+  selectedProjectIds?: string[];
+}
+
+/** A project task a record is attached to, as the kernel's record carries it (`record.attachedProjectTasks`). */
+export interface AttachedProjectTaskRef {
+  projectId: string | null;
 }
 
 /** A ticket a record is attached to, as the kernel's record carries it (`record.attachedTickets`). */
@@ -85,6 +105,15 @@ function attachedTickets(record: AuthorizationRecord): AttachedTicketRef[] | nul
   });
 }
 
+function attachedProjectTasks(record: AuthorizationRecord): AttachedProjectTaskRef[] | null {
+  const value = record.attachedProjectTasks;
+  if (!Array.isArray(value)) return null;
+  return value.map((task) => {
+    const candidate = (typeof task === 'object' && task !== null ? task : {}) as Record<string, unknown>;
+    return { projectId: typeof candidate.projectId === 'string' && candidate.projectId.length > 0 ? candidate.projectId : null };
+  });
+}
+
 function ticketInScope(ticket: AttachedTicketRef, scope: TicketScope): boolean {
   return Boolean(ticket.clientId && ticket.boardId &&
     scope.clientIds.includes(ticket.clientId) && scope.boardIds.includes(ticket.boardId));
@@ -105,6 +134,14 @@ function applyAttachedTickets(
     return;
   }
   ctx.adapter.applyAttachedTickets(builder, scopeOf(rule), quantifier);
+}
+
+function applyAttachedProjectTasks(builder: Knex.QueryBuilder, rule: RecordGuardRule, ctx: RelationshipSqlContext): void {
+  if (!ctx.adapter.applyAttachedProjectTasks) {
+    deny(builder);
+    return;
+  }
+  ctx.adapter.applyAttachedProjectTasks(builder, rule.selectedProjectIds ?? []);
 }
 
 /**
@@ -138,6 +175,41 @@ const RECORD_GUARDS: Record<RecordGuardKey, RecordGuardDef> = {
       return tickets.every((ticket) => ticketInScope(ticket, scope));
     },
     compileSql: (builder, rule, ctx) => applyAttachedTickets(builder, rule, ctx, 'every'),
+  },
+  shared_audience: {
+    // `audienceColumn` / `record.audience` are one attribute per resource, in that resource's own vocabulary:
+    // a knowledge base article says client/public/internal, a document says shared_it/requester/organization_private.
+    // A guard accepts only the values it names, so pointing the wrong guard at a resource fails closed
+    // (`external_audience_only` on a document matches no row; `shared_audience` on an article matches none).
+    matches: (_rule, record) =>
+      typeof record.audience === 'string' && (SHARED_AUDIENCES as readonly string[]).includes(record.audience),
+    compileSql: (builder, _rule, ctx) => {
+      if (!ctx.adapter.audienceColumn) {
+        deny(builder);
+        return;
+      }
+      builder.whereIn(ctx.adapter.audienceColumn, [...SHARED_AUDIENCES]);
+    },
+  },
+  attached_parents_in_scope: {
+    matches: (rule, record) => {
+      const tickets = attachedTickets(record);
+      const tasks = attachedProjectTasks(record);
+      if (!tickets || !tasks) return false;
+      const scope = scopeOf(rule);
+      const projectIds = rule.selectedProjectIds ?? [];
+      return tickets.every((ticket) => ticketInScope(ticket, scope)) &&
+        tasks.every((task) => task.projectId !== null && projectIds.includes(task.projectId));
+    },
+    compileSql: (builder, rule, ctx) => {
+      // Both halves are NOT EXISTS ("every"); an absent hook denies the whole guard rather than skipping a half.
+      if (!ctx.adapter.applyAttachedTickets || !ctx.adapter.applyAttachedProjectTasks) {
+        deny(builder);
+        return;
+      }
+      applyAttachedTickets(builder, rule, ctx, 'every');
+      applyAttachedProjectTasks(builder, rule, ctx);
+    },
   },
   client_scope_in_scope: {
     matches: (rule, record) => {

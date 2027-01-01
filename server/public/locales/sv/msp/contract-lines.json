@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Antal"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/timme",
       "minimumBillableTimeHelp": "T.ex. 15 minuter – kortare tidposter avrundas uppåt till denna tid",
       "minimumBillableTimeLabel": "Minsta debiterbara tid (minuter)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Rekommendera timpott",
       "roundUpToNearestHelp": "T.ex. 15 minuter – tidposter avrundas uppåt till närmaste intervall",
       "roundUpToNearestLabel": "Avrunda uppåt till närmaste (minuter)",
@@ -343,10 +341,6 @@
         "overageRatePerUnit": "Taxa för överförbrukning per {{unit}}",
         "totalInBucket": "Totalt antal {{units}} i potten"
       },
-      "placeholders": {
-        "overageRate": "Ange taxa för överförbrukning",
-        "totalHours": "Ange totalt antal timmar"
-      },
       "tooltips": {
         "allowRollover": "Om detta är markerat kan oanvända {{units}} från en period användas i nästa.",
         "overageRatePerUnit": "Taxan som debiteras för varje {{unit}} som används utöver den inkluderade mängden. (t.ex. $)",
@@ -383,7 +377,6 @@
         "roundUpToNearest": "Tidposter avrundas uppåt till närmaste angivna minutintervall (t.ex. 15 minuter). Ange 1 eller 0 för att inaktivera avrundning."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Lägg till ny taxa",
         "heading": "Taxor per användartyp",
         "options": {
           "administrator": "Administratör",
@@ -445,7 +438,6 @@
         "unitOfMeasure": "Måttenhet"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Välj enhet"
       },
       "requiredFieldHint": "Anger ett obligatoriskt fält.",
@@ -455,11 +447,18 @@
         "unitOfMeasure": "T.ex. GB, användare, dator."
       },
       "catalogUnitPrecedence": "Katalogens enhet har företräde framför enheten i förbrukningskonfigurationen."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Ange ett antal som är noll eller större.",
+      "blankUnitRate": "Lämna styckpriset tomt för att använda katalogpriset i kundens valuta.",
+      "priceRemovalTitle": "Ta bort priser i andra valutor?",
+      "priceRemovalMessage": "Om du ändrar hur den här tjänsten prissätts tas dess sparade priser bort i: {{currencies}}.",
+      "priceRemovalConfirm": "Ta bort priser och spara"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Lägg till avtalsrad"
+      "addContractLine": "Ny avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Lägg till förinställning för avtalsrad"
+      "addContractLinePreset": "Ny förinställning för avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",
@@ -519,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Sök förinställningar för avtalsrader",
       "type": {
-        "allTypes": "Alla typer",
-        "selectTypePlaceholder": "Välj typ"
+        "allTypes": "Alla typer"
       }
     },
-    "heading": "Förinställningar för avtalsrader",
     "loading": "Läser in förinställningar för avtalsrader",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Avtalsradsförinställningen har raderats"
@@ -590,7 +587,6 @@
         "heading": "Grunduppgifter för avtalsradsförinställning",
         "minimumBillableTimeHelp": "T.ex. 15 minuter – kortare tidposter avrundas uppåt till denna tid",
         "minimumBillableTimeLabel": "Minsta debiterbara tid (minuter)",
-        "minutesPlaceholder": "T.ex. 15",
         "nameLabel": "Namn på avtalsradsförinställning *",
         "namePlaceholder": "T.ex. support på löpande räkning",
         "roundUpToNearestHelp": "T.ex. 15 minuter – tidposter avrundas uppåt till närmaste intervall",
@@ -726,7 +722,6 @@
       },
       "loadingServices": "Läser in tjänster…",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Ange taxa",
         "metadata": "Tjänstetyp: {{type}} | Metod: {{method}}",
         "noCurrencyPrice": "Inget pris i {{currency}}",
         "rateDetail": "Taxa: {{amount}} {{symbol}}",
@@ -820,9 +815,10 @@
       "missingField": "Ett obligatoriskt fält för avtalsraden saknas.",
       "missingFieldNamed": "Ett obligatoriskt fält för avtalsraden saknas: {{field}}.",
       "advanceTimingNotAllowed": "Fakturering i förskott är bara tillgänglig för fasta avtalsrader. Timbaserade rader och användningsrader faktureras alltid i efterskott, efter att arbetet har utförts.",
-      "clientCadenceFrequencyNotAllowed": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}}-period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}}-period eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
-      "clientCadenceFrequencyUnsupported": "En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
+      "bundledServiceRateNotAllowed": "”{{service}}” ingår i ett paket med fast avgift och kan därför inte ha ett eget anpassat pris. Priset för ett paket anges på avtalsraden. På en befintlig rad anger du det i tjänstens fält ”Enhetstaxa”.",
+      "clientCadenceFrequencyNotAllowed": "Den här radens faktureringscykel är {{cycle}}, så dess pris debiteras en gång per {{cycle}}-period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}}-period eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: En frekvens på {{frequency}} kan inte faktureras här: den här radens faktureringscykel är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra den faktureringscykeln.",
+      "clientCadenceFrequencyUnsupported": "En frekvens på {{frequency}} kan inte faktureras här: den här radens faktureringscykel är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra den faktureringscykeln.",
       "versionConflict": "Den här avtalsraden har ändrats av någon annan sedan du började redigera. Ladda om den och gör om din ändring."
     },
     "templateLine": {
@@ -847,7 +843,12 @@
       "notAllowed": "Ett av tjänstens värden är inte tillåtet. Granska formuläret och försök igen.",
       "addedOnce": "En tjänst kan bara läggas till en gång vid samma redigering av en avtalsrad.",
       "removedOnce": "En tjänst kan bara tas bort en gång vid samma redigering av en avtalsrad.",
-      "addedAndRemoved": "Samma tjänst kan inte läggas till och tas bort vid samma redigering av en avtalsrad."
+      "addedAndRemoved": "Samma tjänst kan inte läggas till och tas bort vid samma redigering av en avtalsrad.",
+      "unitQuantityInvalid": "Antalet för ”{{service}}” måste vara noll eller större.",
+      "unitQuantityNotWhole": "Det återkommande antalet för ”{{service}}” måste vara ett heltal.",
+      "unitRateInvalid": "Ange ett giltigt styckpris för ”{{service}}”.",
+      "pricingBasisInvalid": "Välj paketpris eller återkommande enhetsprissättning.",
+      "unitRateZero": "Ange ett pris över noll för ”{{service}}”, eller lämna fältet tomt för att använda katalogpriset."
     },
     "configuration": {
       "unavailable": "Den valda tjänstekonfigurationen är inte längre tillgänglig. Ladda om sidan och försök igen.",

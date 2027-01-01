@@ -9,6 +9,7 @@ vi.mock('@alga-psa/scheduling/lib/contractLineDisambiguation', () => ({
 }));
 vi.mock('@alga-psa/scheduling/actions/clientInteractionLookupActions', () => ({ getSchedulingClientById: async () => ({}) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue || '' }),
   useFormatters: () => ({ formatDate: (value: Date | string) => new Date(value).toISOString().slice(0, 10) }),
 }));

@@ -13,7 +13,9 @@ import { registerServiceRequestsV1Routes } from './routes/serviceRequestsV1';
 import { registerChatRoutes } from './routes/chat';
 import { registerClientContactRoutes } from './routes/clientsContacts';
 import { registerClientBillingProfileRoutes } from './routes/clientsBillingProfiles';
+import { registerContactGroupRoutes } from './routes/contactGroups';
 import { registerClientInvoiceCopyRecipientRoutes } from './routes/clientsInvoiceCopyRecipients';
+import { registerTaxProviderRoutes } from './routes/taxProvider';
 import { registerPortalInvitationRoutes } from './routes/portalInvitations';
 import { registerContractLineRoutes } from './routes/contractLines';
 import { registerDocumentRoutes } from './routes/documents';
@@ -72,6 +74,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerChatRoutes(registry);
   registerClientContactRoutes(registry);
   registerClientBillingProfileRoutes(registry);
+  registerContactGroupRoutes(registry);
   registerClientInvoiceCopyRecipientRoutes(registry);
   registerPortalInvitationRoutes(registry);
   registerContractLineRoutes(registry);
@@ -95,6 +98,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerSearchRoutes(registry);
   registerServiceCategoryRoutes(registry, components);
   registerServiceRoutes(registry, components);
+  registerTaxProviderRoutes(registry, components);
   registerProductRoutes(registry, components);
   registerServiceTypeRoutes(registry, components);
   registerWebhookRoutes(registry);

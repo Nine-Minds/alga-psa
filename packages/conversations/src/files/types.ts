@@ -25,6 +25,7 @@ export interface ConversationFileSummary {
 
 export interface PublicationManifestEntry {
   fileId: string; sourceFileId: string; fileName: string; contentHash: string; size: number;
+  sharedSnapshot?: true;
 }
 export type ConversationFilePublicationStatus = 'prepared' | 'published' | 'abandoned';
 export interface ConversationFilePublicationReceipt {

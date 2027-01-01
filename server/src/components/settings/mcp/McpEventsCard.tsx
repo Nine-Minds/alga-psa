@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getWebhookStatsSnapshot } from '@/lib/actions/webhookActions';
 import { getEditionGateResponse } from '@/lib/editionGating/client';
@@ -16,13 +15,8 @@ const SUBSCRIPTIONS_PATH = '/msp/security-settings?tab=webhooks&owner=mcp';
 /** The workspace switch for MCP event subscriptions. Shows nothing to anyone who may not change it. */
 export default function McpEventsCard({
   onEditionGate,
-  subscriptionsVersion = 0,
-  onSubscriptionsChanged,
 }: {
   onEditionGate?: (response: EditionGateResponseBody) => void;
-  /** Recounts the subscriptions when it changes. */
-  subscriptionsVersion?: number;
-  onSubscriptionsChanged?: () => void;
 }) {
   const { t } = useTranslation('msp/settings');
   // Null until known, and for good when the user is not an admin.
@@ -59,16 +53,15 @@ export default function McpEventsCard({
       });
   }, [request, t]);
 
-  const isAdmin = enabled !== null;
   useEffect(() => {
-    if (!isAdmin) return;
+    if (enabled === null) return;
     getWebhookStatsSnapshot('mcp')
       .then((stats) => setActiveCount('active' in stats ? stats.active : null))
       .catch((e) => {
         console.error('Failed to count MCP subscriptions:', e);
         setActiveCount(null);
       });
-  }, [isAdmin, subscriptionsVersion]);
+  }, [enabled]);
 
   const save = async (next: boolean) => {
     setBusy(true);
@@ -76,7 +69,6 @@ export default function McpEventsCard({
     try {
       const saved = await request({ method: 'PUT', body: JSON.stringify({ enabled: next }) });
       setEnabled(saved);
-      onSubscriptionsChanged?.();
     } catch (e) {
       console.error('Failed to change the MCP events switch:', e);
       setError(t('mcpServer.events.errors.save'));
@@ -86,40 +78,35 @@ export default function McpEventsCard({
     }
   };
 
+  const isAdmin = enabled !== null;
   if (!isAdmin && !error) return null;
 
   return (
-    <Card id="mcp-events-card">
-      <CardHeader>
-        <CardTitle>{t('mcpServer.events.title')}</CardTitle>
-        <CardDescription>{t('mcpServer.events.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && <p className="mb-3 text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
-        {isAdmin && (
-          <div className="space-y-3">
-            <Switch
-              id="mcp-events-switch"
-              label={t('mcpServer.events.switch')}
-              checked={enabled}
-              disabled={busy}
-              onCheckedChange={(on) => (on ? void save(true) : setConfirmingOff(true))}
-            />
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              {activeCount !== null && (
-                <span id="mcp-events-active-count">{t('mcpServer.events.active', { total: activeCount })}</span>
-              )}
-              <Link
-                id="mcp-events-view-subscriptions"
-                href={SUBSCRIPTIONS_PATH}
-                className="text-[rgb(var(--color-primary-600))] hover:underline"
-              >
-                {t('mcpServer.events.view')}
-              </Link>
-            </div>
+    <SettingsSection id="mcp-events-card" title={t('mcpServer.events.title')} description={t('mcpServer.events.description')}>
+      {error && <p className="text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
+      {isAdmin && (
+        <>
+          <SettingsSwitchField
+            id="mcp-events-switch"
+            label={t('mcpServer.events.switch')}
+            checked={enabled}
+            disabled={busy}
+            onCheckedChange={(on) => (on ? void save(true) : setConfirmingOff(true))}
+          />
+          <div className="flex flex-wrap items-center gap-toolbar text-sm">
+            {activeCount !== null && (
+              <span id="mcp-events-active-count">{t('mcpServer.events.active', { total: activeCount })}</span>
+            )}
+            <Link
+              id="mcp-events-view-subscriptions"
+              href={SUBSCRIPTIONS_PATH}
+              className="text-[rgb(var(--color-primary-600))] hover:underline"
+            >
+              {t('mcpServer.events.view')}
+            </Link>
           </div>
-        )}
-      </CardContent>
+        </>
+      )}
       <ConfirmationDialog
         id="mcp-events-disable-confirm"
         isOpen={confirmingOff}
@@ -130,6 +117,6 @@ export default function McpEventsCard({
         confirmLabel={t('mcpServer.events.disableDialog.confirm')}
         isConfirming={busy}
       />
-    </Card>
+    </SettingsSection>
   );
 }

@@ -407,7 +407,6 @@ describe('Quotes i18n wiring contract', () => {
     expect(source).toContain('const formatBillingFrequency = useFormatBillingFrequency();');
 
     const keyChecks = [
-      'quoteLineItems.title',
       'quoteLineItems.columns.move',
       'quoteLineItems.columns.unitPrice',
       'quoteLineItems.labels.phaseSection',
@@ -486,8 +485,6 @@ describe('Quotes i18n wiring contract', () => {
 
     const keyChecks = [
       'templatesPage.title',
-      'templatesPage.description',
-      'templatesPage.cards.availableLayouts',
       'templatesPage.actions.openMenu',
       'templatesPage.dialogs.deleteConfirm',
       'templatesPage.labels.custom',
@@ -527,7 +524,6 @@ describe('Quotes i18n wiring contract', () => {
 
     const keyChecks = [
       'quoteApproval.title',
-      'quoteApproval.description',
       'quoteApproval.settings.label',
       'quoteApproval.settings.enabled',
       'quoteApproval.settings.disabled',

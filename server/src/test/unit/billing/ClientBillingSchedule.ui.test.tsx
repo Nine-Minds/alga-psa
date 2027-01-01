@@ -225,6 +225,27 @@ vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   createNextBillingCycleAsync: (...args: any[]) => mockCreateNextBillingCycle(...args),
 }));
 
+const mockGetClientBillingProfileCycles = vi.fn(async (..._args: any[]): Promise<unknown> => []);
+vi.mock('../../../../../packages/clients/src/actions/clientBillingProfileActions', () => ({
+  getClientBillingProfileCycles: (...args: any[]) => mockGetClientBillingProfileCycles(...args),
+}));
+
+const profileCycle = (name: string, isDefault: boolean, billingCycle: string) => ({
+  billingProfileId: name, name, isDefault, billingCycle,
+}) as any;
+
+const byAutomationId = (id: string) => document.querySelector(`[data-automation-id="${id}"]`);
+const scheduleText = () => byAutomationId('client-billing-schedule-description')?.textContent;
+
+const openEditDialog = async () => {
+  await waitFor(() => expect(screen.getByText('Edit schedule')).toBeTruthy());
+  fireEvent.click(screen.getByText('Edit schedule'));
+  await waitFor(() => expect(screen.getByText('Review changes')).toBeTruthy());
+};
+
+const CLIENT_SCHEDULE_TEXT =
+  'Recurring charges invoice on this schedule. Contract-anniversary charges bill on their own dates.';
+
 describe('ClientBillingSchedule', () => {
   // These mocks live at module scope and the lane shuffles test order, so each
   // test starts from no recorded calls (implementations are kept).
@@ -400,5 +421,70 @@ describe('ClientBillingSchedule', () => {
     expect((await screen.findByRole<HTMLInputElement>('checkbox')).checked).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm & save' }).disabled).toBe(true);
     expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text when no billing profile bills on another cycle', async () => {
+    render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[profileCycle('Main', true, 'monthly')]} />,
+    );
+    await openEditDialog();
+
+    expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT);
+    expect(byAutomationId('client-billing-preview-profile-cycles')).toBeNull();
+    expect(screen.getByText(/This preview is for client-cadence windows only/)).toBeTruthy();
+    expect(mockGetClientBillingProfileCycles).not.toHaveBeenCalled();
+  });
+
+  it('says that the default profile bills on its own cycle, on the panel and beside the preview', async () => {
+    mockGetClientBillingProfileCycles.mockResolvedValueOnce([
+      profileCycle('Main', true, 'quarterly'), profileCycle('North', false, 'annually'),
+    ]);
+    render(<ClientBillingSchedule clientId="client-1" />);
+    await openEditDialog();
+
+    const note = 'The default billing profile bills on its own cycle (quarterly). '
+      + 'This schedule applies to billing profiles without their own cycle. '
+      + 'Charges on the invoice of billing profile "North" follow that profile\'s cycle (annually). '
+      + 'Contract-anniversary charges bill on their own dates.';
+    expect(scheduleText()).toBe(note);
+    expect(byAutomationId('client-billing-preview-profile-cycles')?.textContent).toBe(note);
+    // The panel still shows and edits the client's own schedule.
+    expect(screen.getByText('Monthly (day 1)')).toBeTruthy();
+    expect((document.getElementById('client-billing-cycle-type') as HTMLSelectElement).value).toBe('monthly');
+    expect(screen.queryByText(/This preview is for client-cadence windows only/)).toBeNull();
+  });
+
+  it('names a separately billing profile on another cycle and keeps the schedule for the rest', async () => {
+    render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[profileCycle('North', false, 'quarterly')]} />,
+    );
+    await openEditDialog();
+
+    const note = 'Charges on the invoice of billing profile "North" follow that profile\'s cycle (quarterly). '
+      + 'Other recurring charges invoice on this schedule. '
+      + 'Contract-anniversary charges bill on their own dates.';
+    expect(scheduleText()).toBe(note);
+    expect(byAutomationId('client-billing-preview-profile-cycles')?.textContent).toBe(note);
+  });
+
+  it('follows a change of the billing profiles without dropping an unsaved schedule', async () => {
+    const { rerender } = render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={0} />,
+    );
+    await openEditDialog();
+    expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT);
+    const daySelect = () => document.getElementById('client-billing-anchor-day-of-month') as HTMLSelectElement;
+    fireEvent.change(daySelect(), { target: { value: '10' } });
+
+    mockGetClientBillingProfileCycles.mockResolvedValueOnce([profileCycle('Main', true, 'quarterly')]);
+    rerender(<ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={1} />);
+
+    await waitFor(() => expect(scheduleText()).toContain('bills on its own cycle (quarterly)'));
+    expect(mockGetClientBillingProfileCycles).toHaveBeenCalledTimes(1);
+    expect(daySelect().value).toBe('10');
+    expect(mockGetClientBillingCycleAnchor).toHaveBeenCalledTimes(1);
+
+    rerender(<ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={2} />);
+    await waitFor(() => expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT));
   });
 });

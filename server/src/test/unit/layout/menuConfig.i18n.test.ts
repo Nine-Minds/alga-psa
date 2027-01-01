@@ -152,6 +152,7 @@ describe('menuConfig i18n metadata', () => {
       'settings.tabs.secrets',
       'settings.tabs.importExport',
       'settings.tabs.integrations',
+      'settings.tabs.mcpServer',
       'settings.tabs.extensions',
       'settings.tabs.experimentalFeatures',
     ]);

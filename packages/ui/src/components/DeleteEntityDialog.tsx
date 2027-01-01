@@ -165,48 +165,46 @@ export const DeleteEntityDialog = ({
       <DialogContent>
         {dialogBody}
         <DialogFooter>
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            id={`${id || 'delete-entity-dialog'}-cancel`}
+            disabled={isDeleting}
+          >
+            {t('actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          {!isValidating && !canDelete && primaryAlternative && onAlternativeAction && (
             <Button
-              variant="outline"
-              onClick={onClose}
-              id={`${id || 'delete-entity-dialog'}-cancel`}
+              onClick={() => onAlternativeAction(primaryAlternative.action)}
+              id={`${id || 'delete-entity-dialog'}-alt-primary`}
               disabled={isDeleting}
             >
-              {t('actions.cancel', { defaultValue: 'Cancel' })}
+              {isDeleting ? <Spinner size="button" variant="inverted" /> : primaryAlternative.label}
             </Button>
-            {!isValidating && !canDelete && primaryAlternative && onAlternativeAction && (
+          )}
+          {!isValidating && !canDelete && secondaryAlternatives.length > 0 && (
+            secondaryAlternatives.map((alternative) => (
               <Button
-                onClick={() => onAlternativeAction(primaryAlternative.action)}
-                id={`${id || 'delete-entity-dialog'}-alt-primary`}
+                key={alternative.action}
+                variant="outline"
+                onClick={() => onAlternativeAction?.(alternative.action)}
+                id={`${id || 'delete-entity-dialog'}-alt-${alternative.action}`}
                 disabled={isDeleting}
               >
-                {isDeleting ? <Spinner size="button" variant="inverted" /> : primaryAlternative.label}
+                {isDeleting ? <Spinner size="button" /> : alternative.label}
               </Button>
-            )}
-            {!isValidating && !canDelete && secondaryAlternatives.length > 0 && (
-              secondaryAlternatives.map((alternative) => (
-                <Button
-                  key={alternative.action}
-                  variant="outline"
-                  onClick={() => onAlternativeAction?.(alternative.action)}
-                  id={`${id || 'delete-entity-dialog'}-alt-${alternative.action}`}
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? <Spinner size="button" /> : alternative.label}
-                </Button>
-              ))
-            )}
-            {!isValidating && canDelete && (
-              <Button
-                variant="destructive"
-                onClick={onConfirmDelete}
-                id={`${id || 'delete-entity-dialog'}-confirm`}
-                disabled={isDeleting}
-              >
-                {isDeleting ? <Spinner size="button" variant="inverted" /> : confirmLabel}
-              </Button>
-            )}
-          </div>
+            ))
+          )}
+          {!isValidating && canDelete && (
+            <Button
+              variant="destructive"
+              onClick={onConfirmDelete}
+              id={`${id || 'delete-entity-dialog'}-confirm`}
+              disabled={isDeleting}
+            >
+              {isDeleting ? <Spinner size="button" variant="inverted" /> : confirmLabel}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

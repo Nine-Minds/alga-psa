@@ -74,6 +74,18 @@ vi.mock('@/lib/portal-domains/portalDomainSeen', () => ({
   recordPortalDomainSeen: recordPortalDomainSeenMock,
 }));
 
+// The visited host, and the custom domains registered to a tenant.
+vi.mock('next/headers.js', () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers({ host: 'algapsa.com' }),
+}));
+vi.mock('@alga-psa/auth/lib/portalDomainTenant', () => ({
+  resolveActivePortalDomain: async (host: string, accept: (record: { tenant: string }) => boolean) => {
+    const record = { tenant: 'tenant-1' };
+    return host === 'support.acme.test' && accept(record) ? record : null;
+  },
+}));
+
 const { default: ClientPortalSignInPage } = await import('server/src/app/auth/client-portal/signin/page');
 
 describe('ClientPortalSignInPage', () => {
@@ -138,6 +150,23 @@ describe('ClientPortalSignInPage', () => {
     await ClientPortalSignInPage({ searchParams: Promise.resolve({ callbackUrl: '/client-portal/tickets' }) });
 
     expect(redirectMock).toHaveBeenCalledWith('/client-portal/tickets');
+  });
+
+  it.each([
+    ['https://support.acme.test/client-portal/tickets', 'https://support.acme.test/client-portal/tickets'],
+    ['https://unregistered.test/client-portal/tickets', '/client-portal/dashboard'],
+    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
+  ])('sends an authenticated client user with callback %s to %s', async (callbackUrl, expected) => {
+    isRevokedMock.mockResolvedValue(false);
+    getSessionMock.mockResolvedValue({
+      user: { id: 'user-2', user_type: 'client', tenant: 'tenant-1' },
+      session_id: 'session-1',
+    });
+
+    await ClientPortalSignInPage({ searchParams: Promise.resolve({ callbackUrl }) });
+
+    expect(redirectMock).toHaveBeenCalledTimes(1);
+    expect(redirectMock).toHaveBeenCalledWith(expected);
   });
 
   it('renders a portal switch prompt for authenticated MSP users', async () => {

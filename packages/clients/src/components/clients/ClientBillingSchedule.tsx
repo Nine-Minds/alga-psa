@@ -10,13 +10,16 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Info } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { BillingCycleType } from '@alga-psa/types';
 // Import the constant from its specific client-safe module, not the
 // '@alga-psa/shared/billingClients' barrel: the barrel `export *`s server-only
 // data-access modules (which import @alga-psa/db -> knex/secrets), which would
 // pull the server chain into this client component's browser bundle.
 import { CLIENT_CADENCE_SCHEDULE_CONTEXT } from '@alga-psa/shared/billingClients/clientCadenceScheduleContext';
+import { cadenceNamesMatch } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import type { ProfileOwnCycle } from '@alga-psa/shared/billingClients/billingProfileCadence';
+import { getClientBillingProfileCycles } from '../../actions/clientBillingProfileActions';
 import {
   createNextBillingCycleAsync,
   getClientBillingCycleAnchorAsync,
@@ -85,9 +88,13 @@ export function ClientBillingSchedule(props: {
   clientId: string;
   /** Preloaded by the billing-setup bundle; absent = fetch. */
   initialConfig?: Awaited<ReturnType<typeof getClientBillingCycleAnchorAsync>>;
+  /** Likewise preloaded; read again whenever `profilesVersion` changes. */
+  initialProfileCycles?: ProfileOwnCycle[];
+  profilesVersion?: number;
 }): React.JSX.Element {
-  const { clientId } = props;
+  const { clientId, profilesVersion = 0 } = props;
   const initialConfigRef = React.useRef(props.initialConfig);
+  const initialProfileCyclesRef = React.useRef(props.initialProfileCycles);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -110,6 +117,7 @@ export function ClientBillingSchedule(props: {
   const previewRequestIdRef = useRef(0);
   const bootstrapPreviewRequestIdRef = useRef(0);
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
+  const [profileCycles, setProfileCycles] = useState<ProfileOwnCycle[]>(props.initialProfileCycles ?? []);
 
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
@@ -192,6 +200,29 @@ export function ClientBillingSchedule(props: {
     }
   }, [anchorDraft, billingCycle, t]);
 
+  // Replaces the sentence that recurring charges invoice on this schedule while
+  // a billing profile bills its own invoice on another cycle.
+  const describeProfileCycles = (): string | null => {
+    const otherCycles = profileCycles.filter((profile) => !cadenceNamesMatch(profile.billingCycle, billingCycle));
+    if (otherCycles.length === 0) return null;
+    const sentences = otherCycles.map((profile) => profile.isDefault
+      ? t('clientBillingSchedule.profileCycles.default', {
+          defaultValue: 'The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.',
+          cycle: formatCycleName(profile.billingCycle).toLowerCase()
+        })
+      : t('clientBillingSchedule.profileCycles.separate', {
+          defaultValue: 'Charges on the invoice of billing profile "{{name}}" follow that profile\'s cycle ({{cycle}}).',
+          name: profile.name,
+          cycle: formatCycleName(profile.billingCycle).toLowerCase()
+        }));
+    if (!otherCycles.some((profile) => profile.isDefault)) {
+      sentences.push(t('clientBillingSchedule.profileCycles.others', { defaultValue: 'Other recurring charges invoice on this schedule.' }));
+    }
+    sentences.push(t('clientBillingSchedule.profileCycles.contractAnniversary', { defaultValue: 'Contract-anniversary charges bill on their own dates.' }));
+    return sentences.join(' ');
+  };
+  const profileCycleNote = describeProfileCycles();
+
   const loadFromServer = async (): Promise<void> => {
     setLoading(true);
     try {
@@ -217,6 +248,28 @@ export function ClientBillingSchedule(props: {
     void loadFromServer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
+
+  // Apart from loadFromServer, which would reset a schedule being edited.
+  useEffect(() => {
+    let cancelled = false;
+    const loadError = () => t('clientBillingSchedule.loadError', { defaultValue: 'Failed to load billing schedule' });
+    void consumeInitial(initialProfileCyclesRef, () => getClientBillingProfileCycles(clientId))
+      .then((result) => {
+        if (cancelled) return;
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          handleError(result, loadError());
+          return;
+        }
+        setProfileCycles(result);
+      })
+      .catch((e) => {
+        if (!cancelled) handleError(e, loadError());
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, profilesVersion]);
 
   useEffect(() => {
     if (!dialogOpen) return;
@@ -409,15 +462,15 @@ export function ClientBillingSchedule(props: {
   };
 
   return (
-    <div className="mt-8 border-t pt-6" data-automation-id="client-billing-schedule-section">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="mt-field border-t pt-block" data-automation-id="client-billing-schedule-section">
+      <div className="flex items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           <h3 className="text-lg font-semibold">{t('clientBillingSchedule.title', { defaultValue: 'Billing schedule' })}</h3>
           <Tooltip content={cadenceContext.changeScopeDescription}>
             <Info className="h-4 w-4 text-gray-500" />
           </Tooltip>
         </div>
-	        <div className="flex items-center gap-2">
+	        <div className="flex items-center gap-toolbar">
 	          <Button
 	            id="client-billing-create-next-cycle"
 	            type="button"
@@ -445,11 +498,11 @@ export function ClientBillingSchedule(props: {
 	        </div>
 	      </div>
 
-      <div className="mt-2 text-sm text-gray-600">
+      <div className="mt-help text-sm text-gray-600">
         {loading ? t('clientBillingSchedule.currentScheduleLoading', { defaultValue: 'Loading current schedule...' }) : scheduleSummary}
       </div>
-      <div className="mt-1 text-sm text-gray-500">
-        {cadenceContext.scheduleDescription}
+      <div className="mt-fact text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
+        {profileCycleNote ?? cadenceContext.scheduleDescription}
       </div>
 
       <Dialog
@@ -459,7 +512,7 @@ export function ClientBillingSchedule(props: {
         id="client-billing-schedule-dialog"
         disableFocusTrap
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="client-billing-schedule-close"
               type="button"
@@ -487,7 +540,7 @@ export function ClientBillingSchedule(props: {
           </div>
         }
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <div className="text-sm text-gray-600">
             {t('clientBillingSchedule.billingPeriodsSemantics', {
               defaultValue: 'Billing periods use [start, end) semantics. The end date is the start of the next period.'
@@ -496,13 +549,13 @@ export function ClientBillingSchedule(props: {
 
           {cadenceImpact ? (
             <div
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-sm"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm"
               data-automation-id="client-billing-cadence-impact"
             >
               <div className="font-medium">
                 {t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
               </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-gray-700">
+              <ul className="mt-fact list-disc space-y-0.5 pl-5 text-gray-700">
                 <li>
                   {t('clientBillingSchedule.impact.periods', {
                     count: cadenceImpact.unbilledPeriodsToRegenerate,
@@ -542,7 +595,7 @@ export function ClientBillingSchedule(props: {
               )}
             </div>
           ) : null}
-          <div className="space-y-2">
+          <div className="space-y-label">
             <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
@@ -554,7 +607,7 @@ export function ClientBillingSchedule(props: {
           </div>
 
           {(billingCycle === 'monthly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
               <CustomSelect
                 id="client-billing-anchor-day-of-month"
@@ -567,7 +620,7 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'weekly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.weekday', { defaultValue: 'Weekday' })}</div>
               <CustomSelect
                 id="client-billing-anchor-weekday"
@@ -585,7 +638,6 @@ export function ClientBillingSchedule(props: {
               <DatePicker
                 id="client-billing-anchor-reference-date"
                 label={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
-                placeholder={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(anchorDraft.referenceDate ?? '')}
@@ -596,8 +648,8 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'quarterly' || billingCycle === 'semi-annually' || billingCycle === 'annually') && (
-            <div className="space-y-3">
-              <div className="space-y-2">
+            <div className="space-y-block">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.startMonth', { defaultValue: 'Start month' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-start-month"
@@ -607,7 +659,7 @@ export function ClientBillingSchedule(props: {
                   placeholder={t('clientBillingSchedule.selectMonth', { defaultValue: 'Select month...' })}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-day-of-month"
@@ -620,12 +672,11 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2 border-t pt-3">
+          <div className="space-y-2 border-t pt-field">
             <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
               label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}
@@ -635,7 +686,7 @@ export function ClientBillingSchedule(props: {
               {t('clientBillingSchedule.historyStartHelp', { defaultValue: 'If set, historical client billing cycles are generated from the containing billing-cycle boundary through today.' })}
             </div>
             {bootstrapPreview ? (
-              <div className="space-y-1 text-xs">
+              <div className="space-y-fact text-xs">
                 <div className="text-gray-700">
                   {t('clientBillingSchedule.normalizedHistoryBoundary', {
                     defaultValue: 'Normalized history boundary: {{date}}',
@@ -667,12 +718,18 @@ export function ClientBillingSchedule(props: {
           </div>
 
           <div className="pt-2 border-t">
-            <div className="text-sm font-medium mb-2">{cadenceContext.previewHeading}</div>
-            <div className="mb-2 text-sm text-gray-600">{cadenceContext.previewDescription}</div>
+            <div className="text-sm font-medium mb-fact">{cadenceContext.previewHeading}</div>
+            {profileCycleNote ? (
+              <div className="mb-head text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
+                {profileCycleNote}
+              </div>
+            ) : (
+              <div className="mb-head text-sm text-gray-600">{cadenceContext.previewDescription}</div>
+            )}
             {preview ? (
-              <div className="space-y-1 text-sm text-gray-700">
+              <div className="space-y-fact text-sm text-gray-700">
                 {preview.map((p, idx) => (
-                  <div key={idx} className="font-mono">
+                  <div key={idx} data-automation-id="client-billing-preview-period" className="tabular-nums">
                     {p.periodStartDate.slice(0, 10)} → {p.periodEndDate.slice(0, 10)}
                   </div>
                 ))}

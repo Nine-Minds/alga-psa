@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -81,7 +81,7 @@ export function EditOpportunityDialog({
       onClose={onClose}
       title={t('opportunities.editDialog.title', 'Edit opportunity')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="opportunity-edit-title"
           label={t('opportunities.createDialog.dealTitle', 'Title')}
@@ -105,7 +105,7 @@ export function EditOpportunityDialog({
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setNextAction(event.target.value)}
           required
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-field">
           <DatePicker
             id="opportunity-edit-next-due"
             label={t('opportunities.createDialog.due', 'Due')}
@@ -121,17 +121,18 @@ export function EditOpportunityDialog({
             clearable
           />
         </div>
-        <FormActions
-          id="opportunity-edit"
-          saveId="opportunity-edit-submit"
-          mode="edit"
-          isSaving={saving}
-          saveDisabled={!valid}
-          onCancel={onClose}
-          onSave={submit}
-          size="sm"
-          className="pt-1"
-        />
+        <DialogFooter>
+          <FormActions
+            id="opportunity-edit"
+            saveId="opportunity-edit-submit"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={!valid}
+            onCancel={onClose}
+            onSave={submit}
+            size="sm"
+          />
+        </DialogFooter>
       </div>
     </Dialog>
   );

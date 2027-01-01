@@ -5,6 +5,8 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { IDocument } from '@alga-psa/types';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
+import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import { DocumentsTile } from './DocumentsTile';
 
 vi.mock('next-auth/react', () => ({
@@ -25,8 +27,9 @@ vi.mock('./../TicketDocumentsSection', () => ({
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({
-    renderDocuments: ({ documentToOpen, onDocumentClosed }: any) => (
-      <div role="dialog" aria-label={documentToOpen.document_name} data-document-id={documentToOpen.document_id}>
+    renderDocuments: ({ documentToOpen, onDocumentClosed, readOnly }: any) => (
+      <div role="dialog" aria-label={documentToOpen.document_name} data-document-id={documentToOpen.document_id}
+        data-read-only={String(readOnly)}>
         <button onClick={onDocumentClosed}>Close viewer</button>
       </div>
     ),
@@ -84,6 +87,17 @@ describe('DocumentsTile grid document cells', () => {
     expect(screen.queryByRole('dialog', { name: 'Runbook' })).not.toBeInTheDocument();
     fireEvent.click(internalDocument);
     expect(screen.getByRole('dialog', { name: 'Runbook' })).toBeInTheDocument();
+  });
+
+  it.each([true, false])('tells the viewer whether the ticket screen is read-only (%s)', (readOnly) => {
+    const dataSource = { ...nativeTicketDataSource, screen: { ...nativeTicketDataSource.screen, readOnly } };
+    render(
+      <TicketDataSourceProvider dataSource={dataSource}>
+        <DocumentsTile id="docs" ticketId="t1" documents={documents} onDocumentCreated={noop} />
+      </TicketDataSourceProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Runbook/ }));
+    expect(screen.getByRole('dialog', { name: 'Runbook' })).toHaveAttribute('data-read-only', String(readOnly));
   });
 
   it('honours a host resolver for file-backed documents only', () => {

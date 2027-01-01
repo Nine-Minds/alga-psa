@@ -11,6 +11,7 @@ import type { BasicFormField, FormAppearanceKey } from '@alga-psa/forms';
 
 import type { FormBuilderDocument } from './formBuilderState';
 import type { FormPaletteEntry } from './formBuilderPalette';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 
 /** What the author may do to one element. Absent means "everything". */
 export interface FormElementConstraints {
@@ -52,6 +53,8 @@ export interface FormBuilderHost {
   storageNamespace: string;
   /** Where the back arrow goes. */
   backHref: string;
+  /** Names that destination in the tooltip of the back control. */
+  backTo: BackToKey;
   /** Writes the whole schema. Throwing shows the message to the author. */
   persist: (document: FormBuilderDocument) => Promise<void>;
   /** Omitted by a host with nothing to publish. */

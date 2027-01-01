@@ -4,9 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { Target, X } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -37,7 +38,7 @@ function FunnelStrip({ funnel }: { funnel: IMarketingCampaignFunnel }): React.Re
     { key: 'suggestions_accepted', label: t('marketing.campaigns.funnel.suggestionsAccepted', 'Accepted'), value: funnel.suggestions_accepted },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-block sm:grid-cols-4 lg:grid-cols-7">
       {stats.map((stat) => (
         <div
           key={stat.key}
@@ -99,6 +100,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -106,21 +108,31 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (value: IMarketingCampaign['status']) => <CampaignStatusBadge status={value} />,
     },
     {
       title: t('marketing.campaigns.columns.startDate', 'Start'),
       dataIndex: 'start_date',
+      kind: 'date',
+      keep: 2,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.endDate', 'End'),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 3,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.actions', 'Actions'),
       dataIndex: 'campaign_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '190px',
       sortable: false,
       render: (_value: string, record: IMarketingCampaign) => (
         <div className="flex items-center gap-1.5">
@@ -151,22 +163,19 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.campaigns.title', 'Campaigns')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-campaigns-new"
             type="button"
-            size="sm"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
             }}
-          >
-            {t('marketing.campaigns.new', 'New campaign')}
-          </Button>
+            label={t('marketing.campaigns.new', 'New campaign')}
+          />
         }
       />
 
@@ -179,7 +188,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
             'Campaigns group posts, content, forms, and sequences so you can see the funnel in one place.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-campaigns-empty-new"
               type="button"
               size="sm"
@@ -187,17 +196,16 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.campaigns.new', 'New campaign')}
-            </Button>
+              label={t('marketing.campaigns.new', 'New campaign')}
+            />
           }
         />
       ) : (
         <>
           <DataTable data={items} columns={columns} pagination={false} />
           {selected && (
-            <div className="mt-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-              <div className="mb-3 flex items-center gap-2">
+            <div className="mt-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+              <div className="mb-head flex items-center gap-toolbar">
                 <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">{selected.name}</span>
                 <CampaignStatusBadge status={selected.status} />
                 <Button
@@ -212,7 +220,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                 </Button>
               </div>
               {selected.goal && (
-                <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{selected.goal}</p>
+                <p className="mb-head text-sm text-[rgb(var(--color-text-500))]">{selected.goal}</p>
               )}
               {funnel ? (
                 <FunnelStrip funnel={funnel} />
@@ -223,9 +231,9 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
               )}
 
               {/* Campaign contents: posts, sequences, forms (N17). */}
-              <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
-                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+              <div className="mt-block grid grid-cols-1 gap-block lg:grid-cols-3">
+                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-tile">
+                  <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                     {t('marketing.campaigns.detail.posts', 'Posts')}
                   </div>
                   {campaignPosts.length === 0 ? (
@@ -233,9 +241,9 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                       {t('marketing.campaigns.detail.noPosts', 'No posts in this campaign.')}
                     </p>
                   ) : (
-                    <ul className="space-y-1.5">
+                    <ul className="space-y-label">
                       {campaignPosts.slice(0, 8).map((item) => (
-                        <li key={item.target_id} className="flex items-center gap-2 text-sm">
+                        <li key={item.target_id} className="flex items-center gap-toolbar text-sm">
                           <span className="min-w-0 truncate text-[rgb(var(--color-text-700))]">
                             {item.content_title}
                           </span>
@@ -248,8 +256,8 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                     </ul>
                   )}
                 </div>
-                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-tile">
+                  <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                     {t('marketing.campaigns.detail.sequences', 'Sequences')}
                   </div>
                   {campaignSequences.length === 0 ? (
@@ -257,9 +265,9 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                       {t('marketing.campaigns.detail.noSequences', 'No sequences linked to this campaign.')}
                     </p>
                   ) : (
-                    <ul className="space-y-1.5">
+                    <ul className="space-y-label">
                       {campaignSequences.map((sequence) => (
-                        <li key={sequence.sequence_id} className="flex items-center gap-2 text-sm">
+                        <li key={sequence.sequence_id} className="flex items-center gap-toolbar text-sm">
                           <span className="min-w-0 truncate text-[rgb(var(--color-text-700))]">{sequence.name}</span>
                           <span className="ml-auto flex-shrink-0">
                             <SequenceStatusBadge status={sequence.status} />
@@ -269,8 +277,8 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                     </ul>
                   )}
                 </div>
-                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                <div className="rounded-md border border-[rgb(var(--color-border-100))] p-tile">
+                  <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                     {t('marketing.campaigns.detail.forms', 'Capture forms')}
                   </div>
                   {campaignForms.length === 0 ? (
@@ -278,9 +286,9 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                       {t('marketing.campaigns.detail.noForms', 'No forms attributed to this campaign.')}
                     </p>
                   ) : (
-                    <ul className="space-y-1.5">
+                    <ul className="space-y-label">
                       {campaignForms.map((form) => (
-                        <li key={form.form_id} className="flex items-center gap-2 text-sm">
+                        <li key={form.form_id} className="flex items-center gap-toolbar text-sm">
                           <span className="min-w-0 truncate text-[rgb(var(--color-text-700))]">{form.name}</span>
                           <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
                             /{form.slug}
@@ -302,6 +310,6 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
         onClose={() => setDialogOpen(false)}
         onCompleted={() => router.refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

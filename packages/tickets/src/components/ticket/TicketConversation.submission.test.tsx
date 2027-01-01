@@ -3,12 +3,20 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import TicketConversation from './TicketConversation';
 
 type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
 
 vi.mock('next/dynamic', () => ({
-  default: () => () => null,
+  default: () => ({ initialContent, onContentChange }: {
+    initialContent?: Array<{ content?: Array<{ text: string }> }>;
+    onContentChange: (blocks: unknown[]) => void;
+  }) => (
+    <textarea aria-label="Native editor"
+      defaultValue={initialContent?.map((block) => block.content?.map(({ text }) => text).join('')).join('\n')}
+      onChange={(event) => onContentChange([{ type: 'paragraph', content: [{ type: 'text', text: event.target.value }] }])} />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -31,6 +39,15 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
       onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
       {...props}
     />
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
+  DateTimePicker: ({ id, value, onChange }: {
+    id: string; value?: Date; onChange: (date: Date) => void;
+  }) => (
+    <input id={id} value={value?.toISOString() ?? ''}
+      onChange={(event) => onChange(new Date(event.target.value))} />
   ),
 }));
 
@@ -76,7 +93,14 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: () => null,
+  ConfirmationDialog: ({ isOpen, title, onConfirm, onClose }: {
+    isOpen: boolean; title: string; onConfirm: () => void; onClose: () => void;
+  }) => isOpen ? (
+    <div role="dialog" aria-label={title}>
+      <button type="button" onClick={onClose}>Keep typed text</button>
+      <button type="button" onClick={onConfirm}>Replace typed text</button>
+    </div>
+  ) : null,
 }));
 
 vi.mock('@alga-psa/ui/components/UserAvatar', () => ({
@@ -210,6 +234,151 @@ describe('TicketConversation comment submission', () => {
       configurable: true,
     });
     vi.clearAllMocks();
+  });
+
+  it.each([0, 1])('consumes only the successful Entry submission with %s selected files', async (fileCount) => {
+    const consume = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>()
+      .mockResolvedValueOnce(false)
+      .mockImplementationOnce(async (...args) => { args[8]?.('published-id'); return true; });
+    const { container } = renderConversation({
+      prefill: { content: 'A prepared\nanswer', fileCount, revision: 2, onPublished: (commentId) => consume(2, commentId) },
+      onAddNewComment,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('A prepared\nanswer');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(consume).not.toHaveBeenCalled();
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(container.querySelector('#ticket-conversation-add-comment-btn')).not.toBeDisabled());
+    expect(consume).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('A prepared\nanswer');
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(consume).toHaveBeenCalledExactlyOnceWith(2, 'published-id'));
+    expect(onAddNewComment).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([1, 0, undefined])('schedules the Entry editor text with prepared file count %s', async (fileCount) => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>().mockResolvedValue(true);
+    const { container } = renderConversation({
+      prefill: fileCount === undefined ? undefined : { content: 'Prepared answer', fileCount, revision: 2, onPublished },
+      onAddNewComment,
+    });
+    if (fileCount === undefined) {
+      fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    }
+    const editor = screen.getByRole('textbox', { name: 'Native editor' });
+    const notice = () => container.querySelector('#ticket-conversation-prepared-draft-files');
+    const toggle = () => fireEvent.click(container.querySelector('#ticket-conversation-schedule-toggle')!);
+    fireEvent.change(editor, { target: { value: 'Text to schedule' } });
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.scheduledFiles');
+    else expect(notice()).toBeNull();
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('Text to schedule');
+    const submit = container.querySelector('#ticket-conversation-add-comment-btn')!;
+    expect(submit).toBeDisabled();
+    fireEvent.change(container.querySelector('#ticket-conversation-scheduled-publish-at')!, {
+      target: { value: '2099-08-23T13:30:00.000Z' },
+    });
+    fireEvent.click(submit);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][4]).toEqual({
+      publishAt: '2099-08-23T13:30:00.000Z', timeZone: expect.any(String),
+    });
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(onPublished).not.toHaveBeenCalled();
+    if (fileCount !== undefined) expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
+  });
+
+  it.each([
+    ['other', 'Enter', { ctrlKey: true }],
+    ['other', 's', { ctrlKey: true }],
+    ['mac', 'Enter', { metaKey: true }],
+    ['mac', 's', { metaKey: true }],
+  ] as const)('validates the Entry schedule before submitting with the %s %s shortcut', async (platform, key, modifiers) => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>()
+      .mockImplementation(async (...args) => { args[8]?.('published-id'); return true; });
+    const { container } = render(
+      <KeyboardShortcutsProvider platform={platform}>
+        <TicketConversation {...defaultProps} onAddNewComment={onAddNewComment}
+          prefill={{ content: 'Prepared answer', fileCount: 1, revision: 2, onPublished }} />
+      </KeyboardShortcutsProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    fireEvent.click(container.querySelector('#ticket-conversation-schedule-toggle')!);
+    const editor = screen.getByRole('textbox', { name: 'Native editor' });
+    const picker = container.querySelector('#ticket-conversation-scheduled-publish-at')!;
+    const submit = container.querySelector('#ticket-conversation-add-comment-btn')!;
+    const pressShortcut = () => fireEvent.keyDown(editor, { key, code: key === 's' ? 'KeyS' : 'Enter', ...modifiers });
+
+    expect(submit).toBeDisabled();
+    pressShortcut();
+    expect(onAddNewComment).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: '2000-08-23T13:30:00.000Z' } });
+    expect(submit).toBeDisabled();
+    pressShortcut();
+    expect(onAddNewComment).not.toHaveBeenCalled();
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(editor).toHaveValue('Prepared answer');
+
+    fireEvent.change(picker, { target: { value: '2099-08-23T13:30:00.000Z' } });
+    expect(submit).toBeEnabled();
+    // The selected time can expire while the composer sits open without a render.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-08-23T13:30:01.000Z'));
+    try {
+      pressShortcut();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(onAddNewComment).not.toHaveBeenCalled();
+
+    pressShortcut();
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(onAddNewComment).toHaveBeenCalledTimes(1);
+    expect(onAddNewComment.mock.calls[0][4]).toEqual({
+      publishAt: '2099-08-23T13:30:00.000Z', timeZone: expect.any(String),
+    });
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
+  });
+
+  it('keeps exactly the typed Entry text on cancellation and only replaces it after confirmation', async () => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>().mockResolvedValue(true);
+    const { container } = renderConversation({
+      prefill: { content: 'Prepared', fileCount: 0, revision: 2, onPublished },
+      onAddNewComment,
+    });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    const editor = () => screen.getByRole('textbox', { name: 'Native editor' });
+    const insert = () => fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    fireEvent.change(editor(), { target: { value: '  typed  ' } });
+    insert();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep typed text' }));
+    expect(editor()).toHaveValue('  typed  ');
+    insert();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace typed text' }));
+    expect(editor()).toHaveValue('Prepared');
+    fireEvent.click(container.querySelector('#ticket-conversation-cancel-comment-btn')!);
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Native editor' })).not.toBeInTheDocument());
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.change(editor(), { target: { value: 'Unrelated' } });
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalled());
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    expect(onPublished).not.toHaveBeenCalled();
   });
 
   it('submits once and stays pending until the save settles when the host tracks no submission state', async () => {

@@ -117,18 +117,18 @@ export function ConfigurationTypeSelector({
   if (showCards) {
     return (
       <div className={className}>
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-block mb-block">
           {CONFIGURATION_TYPES.map((type) => (
             <Card
               key={type}
-              className={`p-4 cursor-pointer transition-all hover:shadow-md ${
+              className={`p-card cursor-pointer transition-all hover:shadow-md ${
                 value === type
                   ? 'border-2 border-blue-500 bg-blue-50'
                   : 'border border-[rgb(var(--color-border-200))]'
               }`}
               onClick={() => !disabled && handleTypeChange(type)}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-toolbar">
                 <div className="flex-shrink-0">
                   {CONFIGURATION_TYPE_ICONS[type]}
                 </div>
@@ -196,7 +196,7 @@ export function ConfigurationTypeSelector({
         disabled={disabled}
       />
       {showDescriptions && value && (
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-muted-foreground mt-help">
           {configurationTypeDescriptions[value]}
         </p>
       )}

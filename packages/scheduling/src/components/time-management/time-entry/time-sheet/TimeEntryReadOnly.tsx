@@ -31,7 +31,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
 
   return (
     <div
-      className="cursor-pointer rounded border p-4 transition-colors hover:bg-gray-50"
+      className="cursor-pointer rounded border p-tile transition-colors hover:bg-gray-50"
       onClick={handleOpenEntry}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -43,12 +43,12 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
       tabIndex={0}
     >
       {entry?.change_requests?.length ? (
-        <div className="mb-3">
+        <div className="mb-block">
           <TimeEntryChangeRequestIndicator changeRequests={entry.change_requests} showLabel />
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 md:grid md:grid-cols-[9.5rem_8.5rem_minmax(0,1fr)_auto] md:items-center md:gap-4">
-        <div className="flex items-center gap-2 text-sm text-gray-900 md:min-w-0">
+      <div className="flex flex-col gap-block md:grid md:grid-cols-[9.5rem_8.5rem_minmax(0,1fr)_auto] md:items-center md:gap-block">
+        <div className="flex items-center gap-toolbar text-sm text-gray-900 md:min-w-0">
           <Clock className="h-4 w-4 shrink-0 text-gray-400" />
           <span className="font-medium tabular-nums">
             {entry?.start_time && formatTimeForInput(parseISO(entry.start_time))} - {entry?.end_time && formatTimeForInput(parseISO(entry.end_time))}
@@ -69,7 +69,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:justify-self-end">
+        <div className="flex items-center gap-toolbar md:justify-self-end">
           {!isEditable && (
             <Button
               id={`${id}-view-entry-${index}-btn`}
@@ -79,7 +79,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
             }}
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-control w-control p-0"
               title={t('timeEntryReadOnly.viewEntryDetails', { defaultValue: 'View entry details' })}
             >
               <Eye className="h-4 w-4" />
@@ -95,7 +95,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
               }}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
             >
               <Pencil className="h-4 w-4" />
             </Button>
@@ -107,7 +107,7 @@ const TimeEntryReadOnly = memo(function TimeEntryReadOnly({
               }}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0 text-red-500 hover:text-red-600"
+              className="h-control w-control p-0 text-red-500 hover:text-red-600"
             >
               <Trash2 className="h-4 w-4" />
             </Button>

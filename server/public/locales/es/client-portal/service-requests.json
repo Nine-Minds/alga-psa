@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Mis solicitudes",
     "browseServices": "Explorar servicios",
-    "empty": "Aún no has enviado ninguna solicitud de servicio.",
+    "empty": "No hay solicitudes de servicio para mostrar.",
+    "unnamedRequest": "Solicitud sin nombre",
     "columns": {
       "request": "Solicitud",
       "submitted": "Enviada",
@@ -91,7 +92,13 @@
     "title": "Sus solicitudes"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, enviada el {{date}}"
+    "summary": "{{requestName}}, enviada el {{date}}",
+    "failedTitle": "Solicitud recibida, pero no procesada",
+    "failedBody": "Su solicitud se recibió y se guardó, pero no se pudo procesar automáticamente. No la envíe de nuevo. Póngase en contacto con su proveedor de servicios.",
+    "pendingTitle": "Solicitud recibida",
+    "pendingBody": "Su solicitud se recibió y todavía se está procesando.",
+    "cancelledTitle": "Solicitud cancelada",
+    "cancelledBody": "Esta solicitud se canceló y no se está procesando. Póngase en contacto con su proveedor de servicios si tiene preguntas."
   },
   "ticketReference": {
     "label": "Ticket",

@@ -31,6 +31,8 @@ export interface BuiltinResolverRule {
   constraints?: ScopeConstraint[];
   selectedClientIds?: string[];
   selectedBoardIds?: string[];
+  /** Projects shared with the reader; read by the `attached_parents_in_scope` record guard. */
+  selectedProjectIds?: string[];
   selectedRecordIds?: string[];
 }
 

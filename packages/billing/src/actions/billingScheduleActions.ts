@@ -25,6 +25,7 @@ import {
   previewClientCadenceScheduleChange,
   type ClientCadenceChangePreview,
 } from '@alga-psa/shared/billingClients';
+import { profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 
 import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
 
@@ -69,12 +70,17 @@ export const getClientBillingScheduleSummaries = withAuth(async (
     const db = tenantDb(trx, tenant);
     const query = db.table('clients as c');
     db.tenantJoin(query, 'client_billing_settings as s', 's.client_id', 'c.client_id', { type: 'left' });
+    db.tenantJoin(query, 'client_billing_profiles as p', 'p.client_id', 'c.client_id', {
+      type: 'left',
+      on: (join) => join.andOn('p.is_default', '=', trx.raw('true')),
+    });
 
     return await query
       .whereIn('c.client_id', clientIds)
       .select({
         client_id: 'c.client_id',
         billing_cycle: 'c.billing_cycle',
+        profile_billing_cycle: 'p.billing_cycle',
         billing_cycle_anchor_day_of_month: 's.billing_cycle_anchor_day_of_month',
         billing_cycle_anchor_month_of_year: 's.billing_cycle_anchor_month_of_year',
         billing_cycle_anchor_day_of_week: 's.billing_cycle_anchor_day_of_week',
@@ -84,7 +90,9 @@ export const getClientBillingScheduleSummaries = withAuth(async (
 
   const summaries: Record<string, ClientBillingScheduleConfig> = {};
   for (const row of rows) {
-    const billingCycle = (row.billing_cycle ?? 'monthly') as BillingCycleType;
+    // The default profile's own cycle is the one the client's invoices follow.
+    const billingCycle = profileBillingCycle(row.profile_billing_cycle)
+      ?? ((row.billing_cycle ?? 'monthly') as BillingCycleType);
     summaries[row.client_id] = {
       billingCycle,
       anchor: normalizeAnchorSettingsForCycle(billingCycle, {

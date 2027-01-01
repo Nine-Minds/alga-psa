@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
-import { commentAudienceSql, resolveCommentAudience, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { mainStreamThreadSql, commentAudienceSql, resolveCommentAudience, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { withCoManagedCustomerTicket } from './customerWork';
 import { snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -77,7 +77,8 @@ export async function mutateCoManagedTicketComment(db: Knex, inputActor: CoManag
         if (previous.request_hash !== hash) throw new CoManagedCommentMutationError('COMMENT_MUTATION_OPERATION_CONFLICT');
         await assertWriteAuthority(trx); return result(previous.applied_at_exact);
       }
-      const thread = await owner.table('comment_threads').where({ thread_id: request.comment.threadId, ticket_id: resource.id }).forUpdate().first();
+      const thread = await owner.table('comment_threads').where({ thread_id: request.comment.threadId, ticket_id: resource.id })
+        .whereRaw('?', [mainStreamThreadSql(trx, 'comment_threads')]).forUpdate().first();
       if (!thread) throw new CoManagedSharedWorkError();
       const audience = resolveCommentAudience(thread);
       const query = owner.table('comments as c').where({ 'c.comment_id': request.comment.commentId, 'c.thread_id': thread.thread_id, 'c.ticket_id': resource.id });

@@ -203,6 +203,30 @@ The same content digest may have more than one owner row.
 | `size` | yes | Expanded byte size, at most 100 MiB |
 | `media_type` / `file_name` | no | Descriptive source metadata; neither is used to form a path |
 
+An attachment of an invoice whose key is `invoice-pdf-rendered:<invoice id>` is a PDF that was rendered for the export
+because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file
+name says so. The key `invoice-pdf-stored:<invoice id>` is a stored PDF that has no document, as before August 2026: the
+same bytes as its file record. Both belong to the invoice itself; any other stored PDF belongs to its document.
+
+## protected_files
+
+AMP 2.14. A published file of a named ticket conversation, written by the tenant owner's export only.
+The binary is stored like an attachment's. No record of the package owns it (see the
+[spec](spec.md#protected-files)).
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `package_record_id` | yes | `protected-file:<file_id>` |
+| `file_id` | yes | The file's identity at the source |
+| `conversation_id` | yes | The conversation it was published to; the conversation is not in the package |
+| `audience` | yes | `organization_private` or `shared_it` |
+| `ticket_source_record_id` | yes | The ticket, by its source identity |
+| `ticket_package_record_id` | no | The ticket record, when the package holds it |
+| `message_source_record_id` | no | The message that published the file; the message is not in the package |
+| `file_name` / `media_type` | yes | Descriptive source metadata; neither is used to form a path |
+| `sha256` | yes | Lowercase digest of the expanded file bytes |
+| `size` | yes | Expanded byte size, at most 100 MiB |
+
 ## exclusions
 
 An explicit declaration of content that could not or should not be exported.
@@ -214,6 +238,13 @@ This table is distinct from `package_diagnostics`.
 | `entity_type` / `entity_package_record_id` | no | Related entity when known |
 | `reason` | yes | `msp_private`, `commercial`, `secret`, `deferred`, or `attachment_unreadable` |
 | `detail` | yes | Human-readable explanation |
+
+An export with files makes two kinds of statements about invoice PDFs, with fixed ids:
+
+- `invoice-pdfs-rendered` (`deferred`): for how many finalized invoices and credit notes no stored PDF could be
+  confirmed as the issued one, so that one was rendered for the export, and when
+- `invoice-pdf-missing:<invoice id>` (`attachment_unreadable`): a finalized invoice or credit note without a PDF, one
+  statement each. The record itself travels
 
 ## Workspace entities (AMP 2)
 
@@ -246,7 +277,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `appointments` | `organization_package_record_id`, `contact_package_record_id`, `ticket_package_record_id`, `calendar_entry_package_record_id`, `date`, `time`, `duration_minutes`, `state`, `description`, `requester_name`, `requester_email`, `timezone`, `service_package_record_id` |
 | `meetings` | `title`, `starts_at`, `ends_at`, `state`, `provider`, `appointment_package_record_id`, `interaction_package_record_id`, `calendar_entry_package_record_id` |
 | `document_types` | `name`, `icon` |
-| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id` |
+| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id`, `audience` (2.15) |
 | `document_revisions` | `document_package_record_id`, `revision`, `active`, `author_package_record_id` |
 | `document_text` | `document_package_record_id`, `body`, `author_package_record_id` |
 | `document_blocks` | `document_package_record_id`, `revision_package_record_id`, `blocks` |
@@ -272,7 +303,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `time_change_requests` | `sheet_package_record_id`, `time_record_package_record_id`, `author_package_record_id`, `body`, `handled_at` |
 | `availability` | `kind`, `person_package_record_id`, `weekday`, `starts_at`, `ends_at`, `available`, `buffer_before`, `buffer_after` |
 | `availability_exceptions` | `person_package_record_id`, `date`, `available`, `reason` |
-| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id` |
+| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id`, `audience` (2.15) |
 | `knowledge_reviewers` | `article_package_record_id`, `person_package_record_id`, `state`, `notes`, `assigned_at`, `reviewed_at` |
 | `knowledge_templates` | `name`, `description`, `kind`, `body`, `default` |
 | `files` | `name`, `media_type`, `size`, `uploader_package_record_id` |
@@ -521,7 +552,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -545,7 +576,7 @@ Further fields on entities described above:
 | `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
-| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -830,6 +861,219 @@ and consent to analytics are not among them. `checklist_rules.applies_when` may 
 service request, which AMP has no entity for; that condition is declared.
 
 JSON fields hold package references instead of identities.
+
+### Contract templates and line presets (AMP 2.11)
+
+A tenant-owner export carries these, and a full transfer or a tenant import restores them. The
+co-managed export has none of them. Ordinary partial imports report them as carried, not applied.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `contract_templates` | `contract_templates` | `name`, `description`, `billing_frequency`, `state`, `currency_code`, `guidance` |
+| `contract_template_lines` | `contract_template_lines` | `template_package_record_id`, `category_package_record_id`, `shared_line_package_record_id`, `name`, `description`, `billing_frequency`, `line_kind`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `position`, `custom_rate`, `billing_timing`, `cadence_owner`, `invoice_line_description`, `invoice_line_subtitle` |
+| `contract_template_line_terms` | `contract_template_line_terms` | `template_line_package_record_id`, `billing_frequency`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `billing_timing` |
+| `contract_template_line_services` | `contract_template_line_services` | `template_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate`, `notes`, `position` |
+| `contract_template_service_configs` | `contract_template_line_service_configuration` | `template_line_package_record_id`, `service_package_record_id`, `configuration_kind`, `custom_rate`, `quantity` |
+| `contract_template_service_fixed_configs` | `contract_template_line_service_fixed_config` | `config_package_record_id`, `base_rate`, `pricing_basis` |
+| `contract_template_service_hourly_configs` | `contract_template_line_service_hourly_config` | `config_package_record_id`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `hourly_rate` |
+| `contract_template_service_usage_configs` | `contract_template_line_service_usage_config` | `config_package_record_id`, `unit_of_measure`, `unit_code`, `tiered`, `base_rate`, `minimum_usage` |
+| `contract_template_service_bucket_configs` | `contract_template_line_service_bucket_config` | `config_package_record_id`, `total_minutes`, `period`, `overage_rate`, `rollover` |
+| `contract_template_line_fixed_configs` | `contract_template_line_fixed_config` | `template_line_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_template_buckets` | `contract_template_line_buckets` | `template_line_package_record_id`, `calendar_package_record_id`, `name`, `total_minutes`, `overage_rate`, `rollover`, `period`, `after_hours_multiplier`, `covers_all_services` |
+| `contract_template_bucket_services` | `contract_template_line_bucket_services` | `bucket_package_record_id`, `service_package_record_id`, `template_line_package_record_id`, `burn_multiplier` |
+| `contract_template_prepaid_blocks` | `contract_template_line_prepaid_blocks` | `template_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `contract_template_service_defaults` | `contract_template_line_defaults` | `template_line_package_record_id`, `service_package_record_id`, `line_kind`, `tax_behavior`, `details` |
+| `contract_template_legacy_services` | `contract_template_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `notes`, `position` |
+| `contract_template_price_schedules` | `contract_template_pricing_schedules` | `template_package_record_id`, `effective_date`, `ends_on`, `duration_value`, `duration_unit`, `custom_rate_minor`, `notes`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_price_sets` | `contract_template_price_sets` | `template_package_record_id`, `currency_code`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_prices` | `contract_template_prices` | `template_package_record_id`, `currency_code`, `template_line_package_record_id`, `slot_kind`, `service_package_record_id`, `bucket_package_record_id`, `rate_minor` |
+| `contract_template_discount_copies` | `contract_template_discount_copies` | `client_contract_package_record_id`, `discount_key`, `discount_package_record_id` |
+| `contract_line_presets` | `contract_line_presets` | `name`, `billing_frequency`, `category`, `line_kind`, `hourly_rate`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `cadence_owner`, `billing_timing` |
+| `contract_line_preset_services` | `contract_line_preset_services` | `preset_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor`, `unit_of_measure`, `unit_code`, `pricing_basis`, `bucket_total_minutes`, `bucket_overage_rate_minor`, `bucket_rollover` |
+| `contract_line_preset_fixed_configs` | `contract_line_preset_fixed_config` | `preset_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_line_preset_prepaid_blocks` | `contract_line_preset_prepaid_blocks` | `preset_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+
+2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
+The link of a contract whose template was deleted is left out.
+
+2.11 also adds `tax_unresolved` to `quote_items`. It marks a taxable row whose tax could not be resolved. Keep it, because invoice conversion recomputes that row's tax instead of trusting the stored figure.
+
+Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
+of the native column. Fields that end in `_minor` are in minor units. A template line has the
+currency of its template, and a price in a price set the one it names. A preset names no currency,
+so neither do its amounts: they are in the currency of the contract it is used for.
+
+`contract_template_lines.shared_line_package_record_id` is the contract line that was made together
+with the template line. The product knows that the two belong together only because they have one
+identity, so a consumer gives them one again.
+
+A price set holds the amounts of a template in one more currency. `slot_kind` says which amount a
+`contract_template_prices` row stands for: `line_base_rate`, `line_overtime_rate`, `member_rate`,
+`member_overtime_rate`, `bucket_overage_rate` or `legacy_bucket_overage_rate`, of the line, service or
+bucket the row names. The product finds the amount by a key made of these identities. The key does not
+travel; a consumer makes it again. A price that does not agree with its own key at the source is
+left out and declared. A price of a deleted service or bucket is left out without a statement.
+
+`contract_templates.guidance` holds what the contract wizard shows and proposes, with package
+references instead of identities. A default discount in it can be for a line or a service that was
+deleted. It then names the identity `00000000-0000-0000-0000-000000000000`, which no record has:
+without a value the discount would look like one that was never filled in.
+
+`contract_template_discount_copies` says which discount of a contract was made from which default
+discount, by the `template_discount_key` the guidance gives it. Without it, the product would give the contract
+the same discount a second time.
+
+### Marketplace pricing (AMP 2.12)
+
+A tenant-owner export of an Enterprise workspace carries these, and a full transfer or a tenant import
+restores them. The co-managed export has none of them. An installation may not have these record types at
+all (`AMP_OPTIONAL_DOMAIN_TABLES`). It then restores everything else and says how many of these records it
+left in the package. Ordinary partial imports report them as carried, not applied.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `marketplace_supplier_offers` | `marketplace_supplier_offers` | `key`, `name`, `supplier_package_record_id`, `service_package_record_id`, `account_scope`, `namespace`, `vendor_sku`, `billing_term`, `commitment_term`, `unit`, `currency_code`, `state`, `cost_authority`, `resolver_package_record_id`, `resolver_name`, `resolved_at`, `resolution_note`, `replayed_at`, `metadata` |
+| `marketplace_offer_costs` | `marketplace_offer_costs` | `offer_package_record_id`, `source_kind`, `finality`, `entry_kind`, `unit`, `currency_code`, `unit_cost`, `quantity_text`, `total_amount`, `effective_start`, `effective_end`, `effective_date_basis`, `observed_at`, `statement_period_start`, `statement_period_end`, `obligation_key`, `evidence_ref`, `source_revision`, `content_fingerprint`, `attributor_package_record_id`, `attributor_name`, `attribution_note`, `state`, `superseding_cost_package_record_id`, `metadata` |
+| `marketplace_pricing_policies` | `marketplace_pricing_policies` | `key`, `name`, `description`, `state`, `author_package_record_id`, `author_name`, `metadata` |
+| `marketplace_pricing_policy_versions` | `marketplace_pricing_policy_versions` | `policy_package_record_id`, `version_number`, `pricing_mode`, `rate`, `fixed_unit_price`, `fixed_unit_rate_minor`, `currency_code`, `unit`, `cost_authority`, `repricing_timing`, `auto_apply`, `effective_start`, `effective_end`, `author_package_record_id`, `author_name`, `metadata` |
+| `marketplace_pricing_assignments` | `marketplace_pricing_policy_assignments` | `scope`, `service_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `configuration_package_record_id`, `override_mode`, `policy_package_record_id`, `fixed_unit_price`, `fixed_unit_rate_minor`, `fixed_currency_code`, `fixed_unit`, `offer_package_record_id`, `offer_link`, `cost_authority`, `repricing_timing`, `effective_start`, `effective_end`, `state`, `assigner_package_record_id`, `assigner_name`, `note`, `metadata` |
+| `marketplace_pricing_decisions` | `marketplace_pricing_decisions` | `fingerprint`, `scope`, `service_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `configuration_package_record_id`, `assignment_package_record_id`, `policy_package_record_id`, `policy_version_package_record_id`, `policy_version_number`, `precedence_source`, `pricing_mode`, `rate`, `repricing_timing`, `effective_date`, `evaluated_at`, `offer_package_record_id`, `cost_package_record_id`, `cost_source_kind`, `cost_finality`, `cost_evidence_ref`, `cost_content_fingerprint`, `cost_effective_start`, `cost_observed_at`, `unit_cost`, `unit`, `currency_code`, `computed_unit_price`, `sell_unit_rate_minor`, `currency_fraction_digits`, `payload` |
+| `marketplace_pricing_publications` | `marketplace_pricing_publications` | `fingerprint`, `decision_package_record_id`, `decision_fingerprint`, `scope`, `target_kind`, `service_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `configuration_package_record_id`, `assignment_package_record_id`, `policy_package_record_id`, `policy_version_package_record_id`, `policy_version_number`, `authorization_mode`, `authorizer_package_record_id`, `authorizer_name`, `preview_token`, `effective_date`, `currency_code`, `sell_unit_rate_minor`, `preserved_quantity`, `price_policy`, `service_price_package_record_id`, `default_rate_updated`, `pricing_revision_package_record_id`, `revision_version`, `state`, `impact`, `metadata`, `published_at` |
+| `marketplace_quantity_links` | `marketplace_contract_item_bindings` | `client_contract_package_record_id`, `contract_line_package_record_id`, `service_package_record_id`, `configuration_package_record_id`, `offer_package_record_id`, `offer_link`, `subscription_link`, `cost_authority`, `quantity_authority`, `measure`, `unit`, `stale_after_ms`, `effective_start`, `effective_end`, `state`, `binder_package_record_id`, `binder_name`, `note`, `metadata` |
+| `marketplace_pricing_review_issues` | `marketplace_pricing_review_issues` | `fingerprint`, `code`, `state`, `scope`, `service_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `configuration_package_record_id`, `assignment_package_record_id`, `policy_package_record_id`, `policy_version_package_record_id`, `decision_package_record_id`, `offer_package_record_id`, `cost_package_record_id`, `effective_date`, `currency_code`, `conflict_kind`, `conflicting_price_book_package_record_id`, `conflicting_service_price_package_record_id`, `conflicting_pricing_revision_package_record_id`, `conflicting_policy_version_package_record_id`, `conflicting_assignment_package_record_id`, `conflicting_client_contract_package_record_id`, `conflicting_contract_package_record_id`, `conflicting_offer_package_record_id`, `conflicting_cost_package_record_id`, `conflicting_invoice_package_record_id`, `conflict_reference`, `summary`, `guidance`, `details`, `occurrence_count`, `first_detected_at`, `last_detected_at`, `resolved_at`, `resolver_package_record_id`, `resolver_name`, `resolution_note` |
+| `marketplace_reconciliation_issues` | `marketplace_reconciliation_issues` | `fingerprint`, `quantity_link_package_record_id`, `organization_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `service_package_record_id`, `configuration_package_record_id`, `offer_package_record_id`, `provider_key`, `period_start`, `period_end`, `measure`, `unit`, `code`, `severity`, `scope`, `summary`, `details`, `evidence_refs`, `provenance`, `last_good_evidence`, `affects_quantity`, `affects_charge`, `blocks_billing`, `state`, `first_occurred_at`, `opened_at`, `last_occurred_at`, `occurrence_count`, `reopen_count`, `resolved_at`, `resolver_package_record_id`, `resolver_name`, `resolution_kind`, `resolution_reason` |
+| `marketplace_reconciliation_issue_events` | `marketplace_reconciliation_issue_history` | `issue_package_record_id`, `position`, `kind`, `from_state`, `to_state`, `opens`, `actor_package_record_id`, `actor_name`, `reason`, `resolution_kind`, `evidence_refs`, `details`, `occurred_at` |
+| `marketplace_invoice_evidence` | `marketplace_invoice_evidence_snapshots` | `invoice_package_record_id`, `organization_package_record_id`, `invoice_number`, `invoice_state`, `state`, `currency_code`, `currency_fraction_digits`, `billing_period_start`, `billing_period_end`, `subtotal_minor`, `tax_minor`, `total_minor`, `version_token`, `source_version`, `policy_version`, `draft_state_version`, `contract_revision_version`, `quantity_links`, `segment_count`, `captured_at`, `capturer_package_record_id`, `capturer_name`, `finalized_at`, `finalizer_package_record_id`, `finalizer_name` |
+| `marketplace_invoice_evidence_segments` | `marketplace_invoice_evidence_snapshot_segments` | `evidence_package_record_id`, `invoice_package_record_id`, `position`, `kind`, `starts_on`, `ends_on`, `quantity_text`, `prior_quantity`, `quantity_delta`, `service_package_record_id`, `product_name`, `product_sku`, `unit`, `description`, `organization_package_record_id`, `client_contract_package_record_id`, `contract_line_package_record_id`, `configuration_package_record_id`, `quantity_link_package_record_id`, `quantity_authority`, `measure`, `charge_package_record_id`, `detail_package_record_id`, `adjustment_package_record_id`, `adjustment_segment_package_record_id`, `sell_currency_code`, `sell_unit_rate_minor`, `sell_unit_rate`, `net_minor`, `tax_minor`, `pricing_mode`, `precedence_source`, `policy_package_record_id`, `policy_version_package_record_id`, `policy_version_number`, `rate`, `repricing_timing`, `decision_package_record_id`, `publication_package_record_id`, `pricing_revision_package_record_id`, `assignment_revision_package_record_id`, `revision_version`, `segment_key`, `evidence_refs`, `offer_package_record_id`, `cost_package_record_id`, `cost_source_kind`, `cost_finality`, `cost_currency_code`, `cost_unit_rate`, `cost_total_amount`, `cost_effective_start`, `cost_observed_at`, `margin_minor`, `margin_rate`, `margin_status`, `prorated`, `covered_days`, `period_days`, `proration_factor`, `proration_basis` |
+| `marketplace_renewal_rules` | `marketplace_renewal_window_rules` | `scope`, `offer_package_record_id`, `service_package_record_id`, `lead_days`, `timezone`, `trigger_time`, `state`, `name`, `description`, `metadata` |
+
+Prices, costs, rates and quantities with decimals travel as decimal text, exactly as they were. Fields that
+end in `_minor` are in minor units of the currency the row or its parent names. Version tokens and the
+fingerprints of calculations, published prices and issues are hashes the source made. A consumer keeps them as text and
+does not compute them again.
+
+The fingerprint of a cost is no hash. It is plain text the product composes from the offer, the currency, the
+price, the dates and, for a typed-in cost, who entered it. The product recognizes a cost by it when the same price
+list is applied again. Such texts are the `key` of an offer, `evidence_ref` and `content_fingerprint` of a cost, and
+`cost_evidence_ref` and `cost_content_fingerprint` of a calculation. An id in them that belongs to an offer, a
+supplier or a person travels as its package id (`marketplace_supplier_offers:<id>`). A consumer puts its own id
+there, and keeps the bare id when the record did not come across.
+
+What a connected provider reported is not in the package: its offers, their costs, its subscriptions and the
+quantities it counted. It comes back when the provider is connected again. `marketplace_supplier_offers`
+and `marketplace_offer_costs` hold only what was typed in or came from a file.
+
+`offer_link` and `subscription_link` name an object of a provider that a rule needs. Each is a JSON object
+with `provider_key`, `account_scope`, `namespace`, `family`, `external_id` and `display_name`, and for an
+offer also `vendor_sku`. These are the names the provider uses. The object holds no identity of the source
+workspace, no setting of the connection and nothing about its credentials. A consumer must not switch on a rule with
+such a link before it has found the object: a quantity link without its costs holds charges back from invoices.
+
+`"implied": true` in an `offer_link` says that the rule itself names no such offer. It calculates from the one its product
+is linked to, and needs no offer set on it once the product is linked again. An `offer_link` stands in place of
+`offer_package_record_id`. It stands beside it only when the offer is in the package but its costs are the provider's.
+
+History that only mentions such an offer, subscription or cost, such as a closed issue or a line of invoice
+evidence, travels with that field empty. What the record says about it in words and numbers stays, for
+example `cost_unit_rate`, `cost_source_kind` and `evidence_refs`. The same goes for a line of invoice
+evidence whose service, client, contract or quantity link is gone.
+
+`marketplace_pricing_review_issues.conflict_kind` says what was in the way. Of the `conflicting_*` references
+at most one is set. `conflict_reference` holds the value when it is a day or a plain word and not a record.
+Only closed issues and the evidence of finalized invoices are in a package.
+
+### Audit log (AMP 2.13)
+
+A tenant-owner export carries the audit log of recorded changes. The co-managed export has none of it.
+
+| `audit_entries` field | Meaning |
+| --- | --- |
+| `occurred_at` | When it happened, to the microsecond |
+| `operation` | What was done, as the source wrote it, for example `invoice_finalized` |
+| `record_type`, `record_source_id` | The kind of record and its id, as the source stored them. Always kept, also when the record is gone |
+| `record_entity`, `record_package_record_id` | The AMP table of that kind of record, when there is one, and the record itself, when it is in the package |
+| `actor_source_id`, `actor_name`, `actor_package_record_id` | The user id as stored, the name at the time of the export, and the person, when in the package. The name is empty when the user was deleted, and all three are when nobody but the system acted |
+| `changes`, `details` | What changed and the circumstances, as JSON. Only reviewed fields are in them |
+
+Ids inside `changes` and `details` stay the ids of the source. They match the `source_record_id` of other records in
+the package. The entries are in no particular order: sort them by `occurred_at`.
+
+### Audience of documents and folders (AMP 2.15)
+
+`audience` on `documents` and `document_folders` says who may read the record: `requester` (clients too), `shared_it`
+(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
+write it for `shared_it` only, because `client_visible` says the rest.
+
+### Quote line description edited (AMP 2.17)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `quote_items` | `catalog_description_edited` | boolean | `false` | The line's description text was edited for this quote and differs from the product's text |
+
+A package in which no line is edited declares an earlier version and has no such column, in the package and in
+the CSV bundle. A package without the column restores every line with `false`.
+
+### Tax provider settings (AMP 2.16)
+
+The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
+earlier version and has none of the columns, in the package and in the CSV bundle.
+
+| Entity | Fields | Meaning |
+| --- | --- | --- |
+| `workspaces` | `default_tax_provider`, `default_provider_tax_code` | The workspace's provider and its default tax code for services. Absent means none |
+| `client_tax_settings` | `tax_provider` | The client's own choice. Absent inherits the workspace default; `none` is no provider |
+| `invoices` | `tax_provider` | The provider that owns this invoice's tax |
+| `services` | `provider_tax_code` | The provider's tax code of the service. The co-managed export leaves it out |
+
+Only the tenant-owner export writes `workspaces`, `client_tax_settings` and `invoices` settings. The provider's documents,
+queued operations and line results are not carried, and the export declares them as left out when there are any. An
+invoice can therefore arrive with a `tax_provider` and no document record.
+
+An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
+it changed is named in `changes`.
+
+The exporter works from an allow-list of operations and of their fields (`auditEntryPolicy.ts`). An operation that is
+not on it is held back.
+
+| `record_type` | Operations that travel |
+| --- | --- |
+| `invoices` | `invoice_finalized`, `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
+| `transactions` | `transaction_created`, `bulk_transaction_operation` |
+| `credit_tracking` | `credit_expiration`, `credit_expiration_update`, `credit_manual_expiration`, `credit_transfer`, `bulk_credit_operation` |
+| `client_contracts` | `contract_auto_renewal_extension` |
+| `clients` | `UPDATE` of the tax-exempt status |
+| `service_prices` | `service_price.price_book_row_detached`, `service_price.price_book_row_retired` |
+| `accounting_integrations` | Voids, payment reversals, exports, sync runs, mappings, connecting and disconnecting. Not: saved credentials |
+| `tenant_external_entity_mappings` | `CREATE`, `UPDATE`, `UNLINK` |
+| `tenant_settings` | `LOGIN_POLICY_CHANGED`, `TWO_FACTOR_ENROLLED_BY_POLICY` |
+| `scim_connections` | Connection created, switched on or off, users linked and unlinked. Not: token changes |
+| `algapay_invoice_delegations`, `algapay_reconciliation_discrepancies`, `algapay_command_outbox` | Withdrawals, renewals, reconciliations, resolved discrepancies and refund requests |
+| `workflow_runs` | `workflow_action:clients.create`, `.update`, `.archive`, `.delete`, `.duplicate` and `workflow_action:crm.convert_quote` |
+
+Up to three statements in `exclusions` have fixed ids. They say how many entries were held back, by group:
+
+- `audit-entries-withheld:security` (`secret`): the credential vault, passwords and sign-in, keys and connections,
+  event subscriptions of AI agents, payment methods, and downloads of import files
+- `audit-entries-withheld:other` (`deferred`): the rest of the workflow log, service request processing, board
+  notification rules, expired portal invitations, lookups in the accounting system, work shared with another
+  organization, and any operation nobody has reviewed yet
+- `audit-entries-withheld:details` (`deferred`): entries that travel without some of their fields
+
+A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
+an entry that travels.
+
+### Signed quote content (AMP 2.18)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
 
 ### Price book, cadence and work item fields
 
