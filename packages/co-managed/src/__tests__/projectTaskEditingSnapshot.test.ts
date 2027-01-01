@@ -13,6 +13,13 @@ describe('projectCoManagedTaskSnapshot', () => {
     expect(snapshot).toMatchObject({ revision: 8, values: { task_name: 'Replace core switch' }, assignee: { kind: 'user', name: null } });
     expect(JSON.stringify(snapshot)).not.toContain('QA Tester');
   });
+  it('retains a permitted name without inferring assignment presence or kind', () => {
+    expect(projectCoManagedTaskSnapshot(reference, task, ['has_assignment'])).toMatchObject({
+      isAssigned: null,
+      assignee: { kind: null, name: 'QA Tester' },
+    });
+  });
+
   it('keeps a genuinely unassigned task unassigned', () => {
     expect(projectCoManagedTaskSnapshot({ ...reference, hasAssignment: false, assigneeKind: null, assigneeName: null }, task, ['assignee_name']).assignee).toBeNull();
   });

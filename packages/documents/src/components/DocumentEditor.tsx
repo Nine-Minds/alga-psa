@@ -3,14 +3,10 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
-import Underline from '@tiptap/extension-underline';
-import { TableKit } from '@tiptap/extension-table';
 import { Emoticon } from '@alga-psa/ui/editor';
 import { marked } from 'marked';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
-import { EditorImage } from '../lib/editorImageExtension';
+import { createDocumentContentExtensions } from '../lib/documentContentExtensions';
 import {
   editorImageUploadMessage,
   extractImageFiles,
@@ -18,14 +14,7 @@ import {
   isEditorImageFile,
   uploadEditorImage,
 } from '../lib/editorImageUpload';
-import {
-  detectBlockContentFormat,
-  blockNoteJsonToProsemirrorJson,
-  parseBlockContent,
-  normalizeProsemirrorJson,
-  isRawMarkdownInProsemirror,
-  convertRawMarkdownProsemirror,
-} from '../lib/blockContentFormat';
+import { losesStoredContent, resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
@@ -40,16 +29,49 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EditorToolbar } from './EditorToolbar';
 import styles from './DocumentEditor.module.css';
 
+/**
+ * Lets a host that hides the built-in Save button (hideSaveButton) save through
+ * the editor itself, so the editor's own unsaved-changes registration stays true
+ * to what is actually persisted.
+ */
+export interface DocumentEditorController {
+  /**
+   * Persists the current content. On success clears the unsaved-changes state
+   * (unless the user kept typing while the save was in flight); on failure
+   * rejects and leaves it set. Resolves with the JSON that was written.
+   */
+  save: () => Promise<string>;
+  /**
+   * True when the user has edited the body since it was loaded or last saved.
+   * Read at call time, so it reflects edits made while a save was in flight.
+   */
+  hasUnsavedChanges: () => boolean;
+  /**
+   * False when the initial content failed to load or parse. The editor then
+   * shows an empty/partial body that must not be written over the stored one.
+   */
+  loadedCleanly: () => boolean;
+}
+
+class DocumentContentSaveError extends Error {}
+
 interface DocumentEditorProps {
   documentId: string;
   userId: string;
   placeholder?: string;
   editorRef?: React.MutableRefObject<Editor | null>;
+  /** Receives a controller for saving from outside (see DocumentEditorController). */
+  controllerRef?: React.MutableRefObject<DocumentEditorController | null>;
   onContentChange?: (content: Record<string, any>) => void;
   onUnsavedChangesChange?: (hasUnsavedChanges: boolean) => void;
   hideSaveButton?: boolean;
   /** Pre-loaded block_data. When provided (even as null), skips the getBlockContent fetch. */
   initialContent?: unknown;
+  /**
+   * Set when this editor replaces one the user was typing in: takes focus at
+   * this place once the content is shown. Read on mount only.
+   */
+  initialSelection?: { from: number; to: number } | null;
   /** Names inline image uploads after the article they were pasted into. */
   imageNamePrefix?: string;
 }
@@ -62,10 +84,12 @@ export function DocumentEditor({
   userId,
   placeholder,
   editorRef,
+  controllerRef,
   onContentChange,
   onUnsavedChangesChange,
   hideSaveButton = false,
   initialContent,
+  initialSelection,
   imageNamePrefix,
 }: DocumentEditorProps) {
   const { t } = useTranslation('features/documents');
@@ -75,6 +99,12 @@ export function DocumentEditor({
   const [editorReady, setEditorReady] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const contentLoadedRef = useRef(false);
+  // Bumped on every tracked edit, so a save only clears the unsaved state when
+  // nothing changed between taking the snapshot and the server confirming it.
+  const editRevisionRef = useRef(0);
+  // Synchronous mirrors of hasUnsavedChanges / load outcome for the controller.
+  const hasUnsavedChangesRef = useRef(false);
+  const loadFailedRef = useRef(false);
 
   // Register unsaved changes for navigation protection
   useRegisterUnsavedChanges(`document-editor-${documentId}`, hasUnsavedChanges);
@@ -100,19 +130,7 @@ export function DocumentEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
-      TableKit.configure({ table: { resizable: true } }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-        HTMLAttributes: {
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      }),
-      Underline,
-      EditorImage,
+      ...createDocumentContentExtensions({ linkOpenOnClick: false, tableResizable: true }),
       Emoticon,
     ],
     content: '<p></p>',
@@ -176,6 +194,8 @@ export function DocumentEditor({
     onUpdate: () => {
       // Only track changes after initial content has been loaded
       if (contentLoadedRef.current) {
+        editRevisionRef.current += 1;
+        hasUnsavedChangesRef.current = true;
         setHasUnsavedChanges(true);
         onUnsavedChangesChange?.(true);
         if (editor) {
@@ -191,6 +211,8 @@ export function DocumentEditor({
     const loadContent = async () => {
       try {
         contentLoadedRef.current = false;
+        loadFailedRef.current = false;
+        hasUnsavedChangesRef.current = false;
         setHasUnsavedChanges(false);
         setIsLoading(true);
 
@@ -201,6 +223,7 @@ export function DocumentEditor({
         } else {
           const content = await getBlockContent(documentId);
           if (isDocumentActionError(content)) {
+            loadFailedRef.current = true;
             setError(getErrorMessage(content));
             blockData = null;
           } else {
@@ -210,26 +233,22 @@ export function DocumentEditor({
 
         if (blockData) {
           try {
-            const format = detectBlockContentFormat(blockData);
-            let parsedContent: unknown;
-            if (format === 'blocknote') {
-              parsedContent = blockNoteJsonToProsemirrorJson(blockData);
-            } else {
-              parsedContent = normalizeProsemirrorJson(parseBlockContent(blockData));
-              if (isRawMarkdownInProsemirror(parsedContent)) {
-                parsedContent = convertRawMarkdownProsemirror(parsedContent);
-              }
-            }
-            if (editor && !editor.isDestroyed) {
-              editor.commands.setContent(parsedContent as Parameters<typeof editor.commands.setContent>[0]);
+            const stored = resolveStoredDocumentContent(blockData);
+            // Showing a blank or partial body here would let Save write it over the stored one.
+            if (losesStoredContent(stored)) throw new Error(`Stored document content is ${stored.status}`);
+            const { doc } = stored;
+            if (doc && editor && !editor.isDestroyed) {
+              editor.commands.setContent(doc);
             }
           } catch (parseError) {
             console.error('Error parsing content:', parseError);
+            loadFailedRef.current = true;
             setError(t('messages.parseContentFailed', { defaultValue: 'Failed to parse document content' }));
           }
         }
       } catch (err) {
         console.error('Failed to load document content:', err);
+        loadFailedRef.current = true;
         setError(t('messages.loadContentFailed', { defaultValue: 'Failed to load document content' }));
       } finally {
         setIsLoading(false);
@@ -243,32 +262,74 @@ export function DocumentEditor({
     }
   }, [documentId, editor]);
 
+  // Without this, keys typed after the swap go nowhere. Synchronous, because
+  // TipTap's focus command waits for an animation frame. Skipped when the user
+  // has moved to another field in the meantime.
+  const pendingSelectionRef = useRef(initialSelection);
+  useEffect(() => {
+    const selection = pendingSelectionRef.current;
+    if (!selection || isLoading || !editorReady || !editor || editor.isDestroyed) return;
+    pendingSelectionRef.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    editor.commands.setTextSelection(selection);
+    editor.view.focus();
+  }, [editor, editorReady, isLoading]);
+
+  // Persist the current content. Throws on failure; clears the unsaved state on
+  // success. Shared by the built-in Save button and DocumentEditorController.
+  const onUnsavedChangesChangeRef = useRef(onUnsavedChangesChange);
+  onUnsavedChangesChangeRef.current = onUnsavedChangesChange;
+  const persistContent = useCallback(async () => {
+    if (!editor || editor.isDestroyed) {
+      throw new DocumentContentSaveError('Editor is not ready');
+    }
+    const revision = editRevisionRef.current;
+    const written = JSON.stringify(editor.getJSON());
+    const result = await updateBlockContent(documentId, {
+      block_data: written,
+      user_id: userId,
+    });
+    if (isDocumentActionError(result)) {
+      throw new DocumentContentSaveError(getErrorMessage(result));
+    }
+    if (editRevisionRef.current === revision) {
+      hasUnsavedChangesRef.current = false;
+      setHasUnsavedChanges(false);
+      onUnsavedChangesChangeRef.current?.(false);
+    }
+    return written;
+  }, [editor, documentId, userId]);
+
   // Save the document content
   const handleSave = async () => {
     if (!editor || editor.isDestroyed) return;
 
     try {
       setIsSaving(true);
-      // Get the current editor content as JSON
-      const content = editor.getJSON();
-
-      const result = await updateBlockContent(documentId, {
-        block_data: JSON.stringify(content),
-        user_id: userId
-      });
-      if (isDocumentActionError(result)) {
-        setError(getErrorMessage(result));
+      await persistContent();
+    } catch (err) {
+      if (err instanceof DocumentContentSaveError) {
+        setError(err.message);
         return;
       }
-      setHasUnsavedChanges(false);
-      onUnsavedChangesChange?.(false);
-    } catch (err) {
       console.error('Failed to save document:', err);
       setError(t('messages.saveFailed', { defaultValue: 'Failed to save document' }));
     } finally {
       setIsSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (!controllerRef) return;
+    controllerRef.current = {
+      save: persistContent,
+      hasUnsavedChanges: () => hasUnsavedChangesRef.current,
+      loadedCleanly: () => !loadFailedRef.current,
+    };
+    return () => {
+      controllerRef.current = null;
+    };
+  }, [controllerRef, persistContent]);
 
   useEffect(() => {
     if (!editorRef) return;

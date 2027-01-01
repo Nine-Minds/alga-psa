@@ -409,4 +409,30 @@ describe('XeroAdapter.fetchChanges', () => {
     const removed = result.changes.find((c) => c.externalId === 'creditnote:cn-2:inv-9');
     expect(removed?.deleted).toBe(true);
   });
+
+  it('emits a deletion for a recorded allocation that Xero still lists as deleted', async () => {
+    tenantDbMock.mockReturnValue({
+      table: () => makeTenantQueryBuilder([{
+        external_entity_id: 'creditnote:cn-1:alloc:alloc-1',
+        metadata: { xero_credit_note_id: 'cn-1' }
+      }])
+    });
+    xeroListChangedCreditNotes.mockResolvedValueOnce({
+      records: [{
+        CreditNoteID: 'cn-1',
+        CreditNoteNumber: 'CN-0001',
+        Status: 'AUTHORISED',
+        Total: 25,
+        UpdatedDateUTC: '/Date(1700000002000+0000)/',
+        Allocations: [{ AllocationID: 'alloc-1', Amount: 25, Invoice: { InvoiceID: 'inv-1' }, IsDeleted: true }]
+      }],
+      hasMore: false
+    });
+
+    const adapter = await XeroAdapter.create();
+    const result = await adapter.fetchChanges('tenant-x', '2026-01-01T00:00:00Z', 'conn-1');
+
+    const allocation = result.changes.filter((c) => c.externalId === 'creditnote:cn-1:alloc:alloc-1');
+    expect(allocation).toEqual([expect.objectContaining({ entityType: 'Payment', deleted: true })]);
+  });
 });

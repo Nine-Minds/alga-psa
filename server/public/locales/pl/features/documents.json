@@ -64,6 +64,7 @@
     "moveDocumentFailed": "Nie udało się przenieść dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
     "saveFailed": "Nie udało się zapisać dokumentu",
+    "contentNotSyncedYet": "Ostatnie zmiany nie zostały jeszcze zapisane. Spróbuj ponownie po przywróceniu połączenia.",
     "loadContentFailed": "Nie udało się wczytać treści dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
     "bulkDeleteFailed": "Nie udało się usunąć części dokumentów",
@@ -345,7 +346,8 @@
     "edit": "Edytuj",
     "upload": "Prześlij",
     "closePreview": "Zamknij podgląd",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "close": "Zamknij"
   },
   "card": {
     "noDate": "Brak daty",
@@ -364,6 +366,7 @@
     "connection": {
       "connected": "Połączono",
       "connecting": "Łączenie",
+      "reconnecting": "Ponowne łączenie",
       "disconnected": "Rozłączono",
       "restoreFailed": "Nie udało się przywrócić wspólnej edycji. Sprawdź połączenie i dostęp do dokumentu, a następnie wczytaj edytor ponownie."
     },
@@ -392,6 +395,11 @@
       "notAnImage": "Do edytora można wstawiać tylko pliki obrazów",
       "noSession": "Zaloguj się ponownie, aby przesyłać obrazy"
     }
+  },
+  "viewer": {
+    "empty": "Ten dokument jest pusty.",
+    "degraded": "Niektórych części tego dokumentu nie można wyświetlić. Pokazano tekst, który udało się odczytać.",
+    "unreadable": "Nie można wyświetlić tego dokumentu. Tekst, który udało się odczytać, znajduje się poniżej."
   },
   "form": {
     "errorsHeading": "Popraw następujące błędy:",

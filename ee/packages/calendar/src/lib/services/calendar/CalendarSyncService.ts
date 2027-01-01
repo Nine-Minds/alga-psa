@@ -28,6 +28,7 @@ import {
   convertRecurrenceLinesToPattern,
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
+import { getMicrosoftCalendarCategoryConsentWarning, MicrosoftCalendarRefreshError } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
 import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted, rezoneScheduleRecurrence } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { ResolvedScheduleWeekStart, ScheduleWeekStartMappingSnapshot } from '@alga-psa/shared/utils/scheduleWeekStart';
@@ -75,6 +76,7 @@ function pickAllowedConflictMergeFields(mergeData?: Partial<IScheduleEntry>): Pa
  * with code ErrorItemNotFound.
  */
 function isProviderEventGone(error: any): boolean {
+  if (error instanceof MicrosoftCalendarRefreshError) return false;
   return error?.status === 404 || error?.status === 410
     || error?.code === 404 || error?.code === 410
     || error?.code === 'ErrorItemNotFound';
@@ -2051,7 +2053,8 @@ export class CalendarSyncService {
         result = await this.syncScheduleEntryToExternal(entry.entry_id, mapping.calendar_provider_id, true);
       }
       if (result.success) {
-        await this.markProviderConnected(provider.id);
+        // The sync creates its own adapter and may have resolved the category warning.
+        await this.markProviderConnected(provider.id, undefined, provider.provider_type === 'microsoft' ? tenant : undefined);
       }
       return result;
     } catch (error: any) {
@@ -2100,14 +2103,17 @@ export class CalendarSyncService {
         };
       }
 
-      const result = await withTransaction(knex, async (trx) => {
+      let adapter: BaseCalendarAdapter | undefined;
+      const refreshFailure = await withTransaction(knex, async (trx) => {
+        let externalRefreshFailure: MicrosoftCalendarRefreshError | undefined;
         // Delete from external calendar (unless already deleted externally)
         if (!skipExternalDelete) {
           try {
-            const adapter = await this.createAdapter(provider);
+            adapter = await this.createAdapter(provider);
             await adapter.connect();
             await adapter.deleteEvent(mapping.external_event_id);
           } catch (error: any) {
+            if (error instanceof MicrosoftCalendarRefreshError) externalRefreshFailure = error;
             console.warn(`Failed to delete external event ${mapping.external_event_id}:`, error.message);
             // Continue with local deletion even if external deletion fails
           }
@@ -2121,12 +2127,14 @@ export class CalendarSyncService {
           .where('id', mapping.id)
           .del();
 
-        return { success: true };
+        return externalRefreshFailure;
       });
-      if (result.success) {
-        await this.markProviderConnected(provider.id);
+      if (refreshFailure) {
+        await this.markProviderError(provider.id, refreshFailure.message);
+      } else if (!skipExternalDelete || provider.provider_type !== 'microsoft') {
+        await this.markProviderConnected(provider.id, adapter);
       }
-      return result;
+      return { success: true };
     } catch (error: any) {
       console.error(`Failed to delete schedule entry ${entryId}:`, error);
       return {
@@ -2435,12 +2443,21 @@ export class CalendarSyncService {
     };
   }
 
-  private async markProviderConnected(providerId: string, adapter?: BaseCalendarAdapter): Promise<void> {
+  private async markProviderConnected(
+    providerId: string,
+    adapter?: BaseCalendarAdapter,
+    tenantForStoredWarning?: string
+  ): Promise<void> {
     try {
+      const warning = tenantForStoredWarning
+        ? getMicrosoftCalendarCategoryConsentWarning(
+            (await this.providerService.getProvider(providerId, tenantForStoredWarning, { includeSecrets: false }))?.error_message
+          )
+        : adapter instanceof MicrosoftCalendarAdapter ? adapter.getProviderStatusWarning() : undefined;
       await this.providerService.updateProviderStatus(providerId, {
         status: 'connected',
         lastSyncAt: new Date().toISOString(),
-        errorMessage: adapter instanceof MicrosoftCalendarAdapter ? adapter.getProviderStatusWarning() ?? null : null
+        errorMessage: warning ?? null
       });
     } catch (statusError) {
       console.warn('[CalendarSyncService] Failed to update provider status to connected', {

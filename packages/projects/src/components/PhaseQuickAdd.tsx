@@ -13,6 +13,7 @@ import { getServices } from '../actions/serviceCatalogActions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface PhaseQuickAddProps {
   projectId: string;
@@ -76,6 +77,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         handleError(newPhase);
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       onPhaseAdded(newPhase);
       onClose();
     } catch (error) {
@@ -143,7 +145,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
+                    label={t('startDate', 'Start date')}
                     clearable={true}
                   />
                 </div>
@@ -152,7 +154,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
-                    placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
+                    label={t('endDate', 'End date')}
                     clearable={true}
                   />
                 </div>

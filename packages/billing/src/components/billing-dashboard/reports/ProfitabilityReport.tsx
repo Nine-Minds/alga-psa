@@ -581,7 +581,6 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             <DatePicker
               id="profitability-start-date"
               label={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
-              placeholder={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.startDate)}
@@ -593,7 +592,6 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             <DatePicker
               id="profitability-end-date"
               label={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
-              placeholder={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.endDate)}

@@ -18,11 +18,13 @@ interface FakeDb {
   table: (name: string) => any;
   comments: Map<string, string>;
   tickets: Map<string, string>;
+  ticketPatches: Array<Record<string, unknown>>;
 }
 
 function createFakeDb(): FakeDb {
   const comments = new Map<string, string>();
   const tickets = new Map<string, string>();
+  const ticketPatches: Array<Record<string, unknown>> = [];
 
   const table = (name: string) => ({
     where: (clause: Record<string, string>) => ({
@@ -43,6 +45,7 @@ function createFakeDb(): FakeDb {
           return 1;
         }
         if (name === 'tickets') {
+          ticketPatches.push(patch);
           tickets.set(clause.ticket_id, patch.attributes);
           return 1;
         }
@@ -51,7 +54,7 @@ function createFakeDb(): FakeDb {
     }),
   });
 
-  return { table, comments, tickets };
+  return { table, comments, tickets, ticketPatches };
 }
 
 const CID_HTML = '<p>Hello</p><img src="cid:smoke-logo" alt="Smoke logo" />';
@@ -181,6 +184,11 @@ describe('inboundEmbeddedImageUrlRewrite', () => {
     });
 
     expect(db.comments.get('comment-1')).toContain('/api/documents/view/file-1');
+    // Swapping cid: links for served URLs is bookkeeping: no stamp on the ticket.
+    for (const patch of db.ticketPatches) {
+      expect(patch).not.toHaveProperty('updated_at');
+      expect(patch).not.toHaveProperty('updated_by');
+    }
     const attributes = JSON.parse(db.tickets.get('ticket-1')!);
     expect(attributes.description).toContain('/api/documents/view/file-1');
     expect(attributes.watch_list).toEqual([]);

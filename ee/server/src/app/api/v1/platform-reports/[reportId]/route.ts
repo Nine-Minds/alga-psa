@@ -184,11 +184,11 @@ export async function POST(
     if (method === 'PUT') {
       // Remove __method from body before passing to update logic
       const { __method, ...updateData } = body;
-      return handlePut(request, context, updateData);
+      return await handlePut(request, context, updateData);
     }
 
     if (method === 'DELETE') {
-      return handleDelete(request, context);
+      return await handleDelete(request, context);
     }
 
     // No __method specified - treat as invalid request

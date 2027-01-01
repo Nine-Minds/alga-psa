@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Die dokument kon nie geskuif word nie.",
     "createFailed": "Die dokument kon nie geskep word nie.",
     "saveFailed": "Die dokument kon nie gestoor word nie.",
+    "contentNotSyncedYet": "U jongste veranderings is nog nie gestoor nie. Probeer weer sodra die verbinding herstel is.",
     "loadContentFailed": "Die dokumentinhoud kon nie gelaai word nie.",
     "downloadFailed": "Die dokument kon nie afgelaai word nie.",
     "bulkDeleteFailed": "Sommige dokumente kon nie geskrap word nie.",
@@ -331,7 +332,8 @@
     "print": "Druk",
     "edit": "Wysig",
     "upload": "Laai op",
-    "closePreview": "Sluit voorskou"
+    "closePreview": "Sluit voorskou",
+    "close": "Sluit"
   },
   "card": {
     "noDate": "Geen datum",
@@ -350,6 +352,7 @@
     "connection": {
       "connected": "Gekoppel",
       "connecting": "Besig om te koppel",
+      "reconnecting": "Herkonnekteer",
       "disconnected": "Ontkoppel",
       "restoreFailed": "Kon nie gesamentlike redigering herstel nie. Gaan u verbinding en dokumenttoegang na en herlaai dan die redigeerder."
     },
@@ -378,6 +381,11 @@
       "notAnImage": "Slegs prentlêers kan in die redigeerder ingevoeg word.",
       "noSession": "Meld weer aan om afbeeldings op te laai."
     }
+  },
+  "viewer": {
+    "empty": "Hierdie dokument is leeg.",
+    "degraded": "Sommige dele van hierdie dokument kan nie vertoon word nie. Die teks wat gelees kon word, word gewys.",
+    "unreadable": "Hierdie dokument kan nie vertoon word nie. Teks wat gelees kon word, word hieronder gewys."
   },
   "form": {
     "errorsHeading": "Stel die volgende foute reg:",

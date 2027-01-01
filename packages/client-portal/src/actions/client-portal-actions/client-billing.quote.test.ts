@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let currentUser: any;
@@ -15,6 +16,7 @@ let tenantScopeLog: Array<{ tenant: string; table: string }> = [];
 const getConnectionMock = vi.fn();
 const withTransactionMock = vi.fn();
 const listByClientMock = vi.fn();
+const loadQuoteLineThumbnailsMock = vi.fn(async () => ({ 'item-required': 'live-image' }));
 const getByIdMock = vi.fn();
 const updateQuoteMock = vi.fn();
 const createQuoteActivityMock = vi.fn();
@@ -75,9 +77,22 @@ vi.mock('../../../../billing/src/services/quoteCalculationService', () => ({
   recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
 }));
 
+// PDF composition is exercised against the real template and storage in the DB suites.
+vi.mock('../../../../billing/src/lib/quote-template-ast/templateSelection', () => ({
+  resolveQuoteTemplateAst: async () => ({ templateAst: { type: 'document', children: [] } }),
+}));
+vi.mock('../../../../billing/src/lib/adapters/quoteAdapters', () => ({
+  mapLoadedQuoteToViewModel: async () => ({ line_items: [] }),
+}));
+
+// Decision snapshots reach storage only for line pictures, which these cases do not have.
+vi.mock('@alga-psa/storage', () => ({ StorageProviderFactory: {}, toJpegCopy: vi.fn() }));
+
 vi.mock('@alga-psa/billing/services', async () => ({
   // Real decision service + portal access rule; only the collaborators below are doubles.
   ...(await import('../../../../billing/src/services/quoteDecisionService')),
+  loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
+  loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
   recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
   resolveQuoteItemTaxesIfIncluded: async () =>
     new Map([
@@ -220,9 +235,16 @@ function buildTrx() {
 
       if (table === 'quote_decisions') {
         return {
+          where: ({ quote_id }: { quote_id: string }) => ({
+            orderBy() { return this; },
+            first: async () => quoteDecisionInsertLog.findLast((row) => row.quote_id === quote_id),
+          }),
           insert: vi.fn((row: Record<string, unknown>) => ({
             returning: vi.fn(async () => {
-              quoteDecisionInsertLog.push(row);
+              quoteDecisionInsertLog.push({
+                ...row,
+                snapshot_content: typeof row.snapshot_content === 'string' ? JSON.parse(row.snapshot_content) : row.snapshot_content,
+              });
               return [{ decision_id: `decision-${quoteDecisionInsertLog.length}` }];
             }),
           })),
@@ -691,6 +713,8 @@ describe('client quote billing actions', () => {
     const generateAndStore = vi.fn(async () => ({ file_id: 'new-pdf-file' }));
     vi.doMock('@alga-psa/billing/services', async () => ({
       ...(await import('../../../../billing/src/services/quoteDecisionService')),
+      loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
+      loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
       recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
       resolveQuoteItemTaxesIfIncluded: async () =>
         new Map([
@@ -732,6 +756,8 @@ describe('client quote billing actions', () => {
     // to avoid breaking other tests that depend on the same mock
     vi.doMock('@alga-psa/billing/services', async () => ({
       ...(await import('../../../../billing/src/services/quoteDecisionService')),
+      loadQuoteDecisionSnapshot: (await import('../../../../billing/src/services/quoteDecisionSnapshots')).loadQuoteDecisionSnapshot,
+      loadQuoteLineThumbnails: loadQuoteLineThumbnailsMock,
       recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
       resolveQuoteItemTaxesIfIncluded: async () =>
         new Map([
@@ -773,6 +799,69 @@ describe('client quote billing actions', () => {
     const result = await downloadClientQuotePdf('quote-1');
 
     expect(result).toEqual({ permissionError: 'Unauthorized', messageKey: 'client-portal:errors.access.unauthorized' });
+  });
+
+  describe('decided quote reads', () => {
+    async function storeSnapshot(status: 'accepted' | 'rejected' | 'converted' = 'accepted') {
+      const { canonicalJson } = await import('@alga-psa/billing/services/publicQuoteView');
+      Object.assign(quoteStore['quote-1'], { status, title: 'Edited live title', tax: 999, viewed_at: '2026-12-01' });
+      const snapshot_content = {
+        view: {
+          quote: { title: 'Signed title', status: status === 'converted' ? 'accepted' : status, tax: 125 },
+          items: [{
+            description: 'Signed line', quantity: 1, unit_price: 1000, total_price: 1000,
+            publicRef: 'item-0', locationRef: 'location-0', cost: 777,
+          }],
+          locations: [{ publicRef: 'location-0', address_line1: 'Signed address' }],
+        },
+        images: { 'item-0': 'data:image/jpeg;base64,c25hcHNob3Q=' },
+        pdf: { viewModel: { line_items: [{ is_recurring: true }] }, internal_notes: 'hidden snapshot document metadata' },
+      };
+      quoteDecisionInsertLog.push({
+        quote_id: 'quote-1', snapshot_id: 'snapshot-1', snapshot_version: 1,
+        decision: status === 'rejected' ? 'rejected' : 'accepted',
+        comment: status === 'rejected' ? 'Decision-time reason' : null,
+        snapshot_content,
+        snapshot_hash: createHash('sha256').update(canonicalJson(snapshot_content)).digest('hex'),
+      });
+      return snapshot_content;
+    }
+
+    it.each(['accepted', 'rejected', 'converted'] as const)('returns the stored %s content and pictures', async (status) => {
+      const snapshot = await storeSnapshot(status);
+      const { getClientQuoteById, getClientQuoteImages } = await import('./client-billing');
+      const detail = await getClientQuoteById('quote-1');
+      expect(detail).toEqual({
+        quote_id: 'quote-1', title: 'Signed title', status, tax: 125,
+        rejection_reason: status === 'rejected' ? 'Decision-time reason' : null,
+        quote_items: [{
+          quote_item_id: 'item-0', location_id: 'location-0', description: 'Signed line',
+          quantity: 1, unit_price: 1000, total_price: 1000, is_recurring: true,
+        }],
+        snapshotLocations: [{ location_id: 'location-0', address_line1: 'Signed address' }],
+      });
+      expect(await getClientQuoteImages('quote-1')).toEqual(snapshot.images);
+    });
+
+    it('rejects a corrupt snapshot for both actions after checking the client', async () => {
+      await storeSnapshot();
+      quoteDecisionInsertLog[0].snapshot_hash = 'invalid';
+      const { getClientQuoteById, getClientQuoteImages } = await import('./client-billing');
+      for (const read of [getClientQuoteById, getClientQuoteImages]) {
+        await expect(read('quote-1')).rejects.toThrow('Quote decision snapshot is invalid');
+        clientIdForCurrentUser = 'another-client';
+        await expect(read('quote-1')).resolves.toHaveProperty('actionError');
+        clientIdForCurrentUser = 'client-1';
+      }
+    });
+
+    it.each(['sent', 'accepted'])('keeps live details and images for %s quotes without a snapshot', async (status) => {
+      quoteStore['quote-1'].status = status;
+      if (status === 'accepted') quoteDecisionInsertLog.push({ quote_id: 'quote-1', snapshot_id: null });
+      const { getClientQuoteById, getClientQuoteImages } = await import('./client-billing');
+      expect(await getClientQuoteById('quote-1')).toMatchObject({ status, title: 'Managed Services Proposal' });
+      expect(await getClientQuoteImages('quote-1')).toEqual({ 'item-required': 'live-image' });
+    });
   });
 
   describe('internal data stays on the server', () => {
@@ -825,7 +914,7 @@ describe('client quote billing actions', () => {
       expectNothingInternal(payload);
       expect(payload).toMatchObject({ quote_id: 'quote-1', quote_number: 'Q-0001', client_notes: 'For the client' });
       const { CLIENT_QUOTE_DETAIL_FIELDS, CLIENT_QUOTE_ITEM_FIELDS } = await import('./clientQuoteProjection');
-      const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items'];
+      const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items', 'snapshotLocations'];
       expect(Object.keys(payload).filter((key) => !allowed.includes(key))).toEqual([]);
       for (const item of payload.quote_items) {
         expect(Object.keys(item).filter((key) => !(CLIENT_QUOTE_ITEM_FIELDS as readonly string[]).includes(key))).toEqual([]);

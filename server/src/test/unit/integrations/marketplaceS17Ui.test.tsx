@@ -3,12 +3,13 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CurrencyFormatProvider } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { getErrorMessage, isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import MarketplacePriceBookPreviewPanel, {
   MarketplaceMonetaryDestinationsBanner,
 } from '@ee/components/marketplace/MarketplacePriceBookPreviewPanel';
+import ContractItemMarketplacePanel from '@ee/components/marketplace/ContractItemMarketplacePanel';
 import * as ceSpreadsheetStub from '@alga-psa/ee-stubs/lib/integrations/marketplace/spreadsheetImportService';
 import * as ceCatalogActionsStub from '@alga-psa/ee-stubs/lib/actions/marketplace/marketplaceCatalogActions';
 import * as ceClientActionsStub from '@alga-psa/ee-stubs/lib/actions/marketplace/marketplaceClientAndContractActions';
@@ -21,6 +22,15 @@ import CeClientAllocationsStub from '@alga-psa/ee-stubs/components/marketplace/C
 import CeContractItemStub from '@alga-psa/ee-stubs/components/marketplace/ContractItemMarketplacePanel';
 
 const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const contractActions = vi.hoisted(() => ({ load: vi.fn(), saveBinding: vi.fn(), preview: vi.fn() }));
+vi.mock('@ee/lib/actions/marketplace/marketplaceClientAndContractActions', () => ({
+  getContractItemMarketplaceContextAction: contractActions.load,
+  saveContractItemBindingAction: contractActions.saveBinding,
+  previewContractItemImpactAction: contractActions.preview,
+  saveContractItemPricingControlAction: vi.fn(),
+  applyContractItemImpactAction: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();
@@ -130,6 +140,55 @@ describe('S17 UI components: monetary destinations, non-USD currency, and zero r
   it('MarketplaceMonetaryDestinationsBanner returns null when destinations list is empty', () => {
     const { container } = render(<MarketplaceMonetaryDestinationsBanner destinations={[]} />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('dates of a contract item', () => {
+  const typeDay = (id: string, text: string) => {
+    const field = document.getElementById(id)!;
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.blur(field);
+  };
+
+  it('saves the picked days as yyyy-MM-dd, an emptied end as null, and an emptied period as the default', async () => {
+    contractActions.load.mockResolvedValue({
+      clientContractId: 'client-contract', contractLineId: 'line', serviceId: 'service', configId: null,
+      productName: 'Suite', unitOfMeasure: 'seat', currencyCode: 'USD',
+      defaultNextPeriodStart: '2026-10-01', defaultNextPeriodEnd: '2026-11-01', renewalDate: null,
+      activeBinding: {
+        bindingId: 'binding', quantityAuthority: 'cost_only', subjectMappingId: null, subjectLabel: null,
+        supplierOfferId: null, supplierOfferLabel: null, costAuthorityPolicy: null, measure: 'assigned_seats',
+        unitOfMeasure: 'seat', staleAfterMs: null, status: 'active',
+        effectiveStart: '2026-09-01T00:00:00.000Z', effectiveEnd: '2027-08-31T00:00:00.000Z',
+      },
+      pricingControl: {
+        mode: 'inherit_product', precedenceSource: 'none', activeContractAssignmentId: null, policyId: null,
+        policyName: null, inheritedProductPolicyName: null, fixedUnitPrice: null, fixedCurrencyCode: null,
+        supplierOfferId: null, costAuthorityPolicy: null, repricingTimingOverride: null,
+      },
+      availableSubjectMappings: [], availableSupplierOffers: [], availablePolicies: [],
+    });
+    contractActions.saveBinding.mockResolvedValue({});
+    contractActions.preview.mockResolvedValue({ actionError: 'No preview' });
+    render(<ContractItemMarketplacePanel clientContractId="client-contract" contractLineId="line" serviceId="service" />);
+
+    await waitFor(() => expect(document.getElementById('contract-binding-start-line-service')).toBeTruthy());
+    expect((document.getElementById('contract-binding-start-line-service') as HTMLInputElement).value).toBe('09/01/2026');
+    expect((document.getElementById('contract-binding-end-line-service') as HTMLInputElement).value).toBe('08/31/2027');
+
+    typeDay('contract-preview-start-line-service', '10/15/2026');
+    typeDay('contract-preview-end-line-service', '');
+    fireEvent.click(document.getElementById('contract-marketplace-preview-btn-line-service')!);
+    await waitFor(() => expect(contractActions.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ servicePeriodStart: '2026-10-15', servicePeriodEnd: '2026-11-01' }),
+    ));
+
+    typeDay('contract-binding-start-line-service', '09/15/2026');
+    typeDay('contract-binding-end-line-service', '');
+    fireEvent.click(document.getElementById('contract-binding-save-line-service')!);
+    await waitFor(() => expect(contractActions.saveBinding).toHaveBeenCalledWith(
+      expect.objectContaining({ effectiveStart: '2026-09-15', effectiveEnd: null }),
+    ));
   });
 });
 

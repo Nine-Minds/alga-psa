@@ -1,5 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCalendarDateTime } from '@alga-psa/core';
+import {
+  getMicrosoftCalendarCategoryConsentWarning,
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+  MicrosoftCalendarRefreshError,
+  normalizeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 
 /**
  * Regression tests for the recurring-import defect: a Google series marked
@@ -20,6 +26,7 @@ const adapterState = vi.hoisted(() => ({
   events: new Map<string, any>(),
   getEventCalls: [] as string[],
   deleteEventCalls: [] as string[],
+  resolveCategoryWarningOnUpdate: false,
 }));
 
 const providerState = vi.hoisted(() => ({
@@ -108,8 +115,12 @@ function table(name: string) {
   return fakeQuery(() => db.tables[name], (next) => { db.tables[name] = next; });
 }
 
+const createTestTenantKnex = async () => ({ knex: (name: string) => table(name), tenant: 'tenant-1' });
+
+vi.mock('../../../lib/db', () => ({ createTenantKnex: createTestTenantKnex }));
+vi.mock('@/lib/eventBus/publishers', () => ({ publishEvent: async () => undefined }));
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: async () => ({ knex: (name: string) => table(name), tenant: 'tenant-1' }),
+  createTenantKnex: createTestTenantKnex,
   runWithTenant: async (_tenant: string, callback: () => Promise<any>) => callback(),
   withTransaction: async (knex: any, callback: (trx: any) => Promise<any>) => callback(knex),
   tenantDb: (_conn: any, _tenant: string) => ({ table }),
@@ -135,15 +146,26 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: async (
 vi.mock('@alga-psa/workflow-streams', () => ({ buildScheduleEntryUpdatedPayload: (input: any) => input }));
 vi.mock('@alga-psa/ee-calendar/lib/eventBus/publishers', () => ({ publishEvent: async () => undefined }));
 
+class FakeCalendarProviderService {
+  async getProvider() {
+    return { ...providerState.provider };
+  }
+
+  async updateProviderStatus(providerId: string, status: { status: string; errorMessage: string | null }) {
+    providerState.statusUpdates.push({ providerId, status });
+    providerState.provider.connection_status = status.status;
+    providerState.provider.error_message = status.errorMessage;
+  }
+}
+
 vi.mock('@alga-psa/ee-calendar/lib/services/calendar/CalendarProviderService', () => ({
-  CalendarProviderService: class {
-    async getProvider() {
-      return providerState.provider;
-    }
-    async updateProviderStatus(providerId: string, status: any) {
-      providerState.statusUpdates.push({ providerId, status });
-    }
-  },
+  CalendarProviderService: FakeCalendarProviderService,
+}));
+vi.mock('@alga-psa/integrations/services/calendar/CalendarProviderService', () => ({
+  CalendarProviderService: FakeCalendarProviderService,
+}));
+vi.mock('../../../services/CalendarProviderService', () => ({
+  CalendarProviderService: FakeCalendarProviderService,
 }));
 
 const fakeAdapter = {
@@ -167,8 +189,42 @@ const fakeAdapter = {
 vi.mock('@alga-psa/ee-calendar/lib/services/calendar/providers/GoogleCalendarAdapter', () => ({
   GoogleCalendarAdapter: class { constructor() { return fakeAdapter as any; } },
 }));
+class FakeMicrosoftCalendarAdapter {
+  private warning: string | undefined;
+
+  constructor(config: { error_message?: string }) {
+    this.warning = getMicrosoftCalendarCategoryConsentWarning(config.error_message);
+  }
+
+  connect = () => fakeAdapter.connect();
+  getEvent = (id: string) => fakeAdapter.getEvent(id);
+  deleteEvent = (id: string) => fakeAdapter.deleteEvent(id);
+
+  async updateEvent(id: string, event: unknown) {
+    const updated = await fakeAdapter.updateEvent(id, event);
+    if (adapterState.resolveCategoryWarningOnUpdate) this.warning = undefined;
+    return { ...updated, id };
+  }
+
+  getProviderStatusWarning() {
+    return this.warning;
+  }
+}
+
 vi.mock('@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter', () => ({
-  MicrosoftCalendarAdapter: class { constructor() { return fakeAdapter as any; } },
+  MicrosoftCalendarAdapter: FakeMicrosoftCalendarAdapter,
+}));
+vi.mock('@alga-psa/integrations/services/calendar/providers/MicrosoftCalendarAdapter', () => ({
+  MicrosoftCalendarAdapter: FakeMicrosoftCalendarAdapter,
+}));
+vi.mock('../../../services/calendar/providers/MicrosoftCalendarAdapter', () => ({
+  MicrosoftCalendarAdapter: FakeMicrosoftCalendarAdapter,
+}));
+vi.mock('@alga-psa/integrations/services/calendar/providers/GoogleCalendarAdapter', () => ({
+  GoogleCalendarAdapter: class { constructor() { return fakeAdapter as any; } },
+}));
+vi.mock('../../../services/calendar/providers/GoogleCalendarAdapter', () => ({
+  GoogleCalendarAdapter: class { constructor() { return fakeAdapter as any; } },
 }));
 
 /**
@@ -182,8 +238,8 @@ vi.mock('@alga-psa/shared/models/scheduleEntry', () => {
 
   const model = {
     parseRecurrencePattern,
-    get: async (_knex: any, _tenant: string, entryId: string) => {
-      const entry = db.entries.get(entryId);
+    get: async (_knex: any, tenantOrEntryId: string, entryId?: string) => {
+      const entry = db.entries.get(entryId ?? tenantOrEntryId);
       return entry ? structuredClone(entry) : undefined;
     },
     create: async (_knex: any, tenant: string, data: any, options: any) => {
@@ -230,7 +286,10 @@ vi.mock('@alga-psa/shared/models/scheduleEntry', () => {
       db.entries.set(masterId, updated);
       return structuredClone(updated);
     },
-    delete: async (_knex: any, _tenant: string, entryId: string) => db.entries.delete(entryId),
+    delete: async (knexOrEntryId: unknown, _tenantOrDeleteType: string, entryId?: string) => {
+      const id = typeof knexOrEntryId === 'string' ? knexOrEntryId : entryId;
+      return id ? db.entries.delete(id) : false;
+    },
   };
 
   return { default: model, ScheduleEntry: model };
@@ -370,6 +429,7 @@ describe('CalendarSyncService recurring import', () => {
     adapterState.events = new Map();
     adapterState.getEventCalls = [];
     adapterState.deleteEventCalls = [];
+    adapterState.resolveCategoryWarningOnUpdate = false;
     providerState.statusUpdates = [];
     providerState.provider = {
       id: 'provider-1',
@@ -878,6 +938,138 @@ describe('CalendarSyncService recurring import', () => {
     expect(db.entries.has('legacy-entry')).toBe(false);
     expect(mappings()).toHaveLength(0);
     expect(adapterState.deleteEventCalls).toEqual([]);
+  });
+
+  describe('Microsoft event deletion', () => {
+    const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+    const mapping = {
+      id: 'mapping-1', tenant: 'tenant-1', calendar_provider_id: 'provider-1',
+      schedule_entry_id: 'entry-1', external_event_id: 'external-1',
+    };
+
+    beforeEach(() => {
+      providerState.provider.provider_type = 'microsoft';
+      providerState.provider.error_message = warning;
+      db.tables.calendar_event_mappings = [{ ...mapping }];
+      db.entries.set('entry-1', { entry_id: 'entry-1' });
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([404, 410])('keeps the mapping when Microsoft token refresh returns HTTP %i', async status => {
+      const failure = new MicrosoftCalendarRefreshError(normalizeMicrosoftOAuthFailure('refresh', null, { status }));
+      vi.spyOn(fakeAdapter, 'connect').mockRejectedValueOnce(failure);
+      const service = await newSyncService();
+
+      await expect(service.removeProviderCopy('entry-1', 'provider-1')).rejects.toBe(failure);
+      expect(mappings()).toEqual([mapping]);
+      expect(db.entries.has('entry-1')).toBe(true);
+      expect(adapterState.deleteEventCalls).toEqual([]);
+    });
+
+    it('cleans up the mapping when Graph confirms the event is gone', async () => {
+      const graphError = Object.assign(new Error('Event not found'), { status: 404, code: 'ErrorItemNotFound' });
+      const deleteEvent = vi.spyOn(fakeAdapter, 'deleteEvent').mockRejectedValueOnce(graphError);
+      const service = await newSyncService();
+
+      await service.removeProviderCopy('entry-1', 'provider-1');
+      expect(deleteEvent).toHaveBeenCalledWith('external-1');
+      expect(mappings()).toEqual([]);
+      expect(db.entries.has('entry-1')).toBe(true);
+    });
+
+    it.each(['connect', 'deleteEvent'] as const)('keeps refresh guidance after local deletion when %s fails', async method => {
+      const failure = new MicrosoftCalendarRefreshError(
+        normalizeMicrosoftOAuthFailure('refresh', { error_codes: [7000222] }, { status: 404 }),
+        true
+      );
+      vi.spyOn(fakeAdapter, method).mockRejectedValueOnce(failure);
+      const service = await newSyncService();
+
+      expect(await service.deleteScheduleEntry('entry-1', 'provider-1')).toEqual({ success: true });
+      expect(db.entries.has('entry-1')).toBe(false);
+      expect(mappings()).toEqual([]);
+      expect(providerState.statusUpdates).toEqual([{
+        providerId: 'provider-1',
+        status: {
+          status: 'error',
+          errorMessage: expect.stringMatching(/^aadsts_7000222_expired_secret: .*Create a new secret/),
+        },
+      }]);
+      expect(providerState.statusUpdates[0].status.errorMessage).toContain(warning);
+    });
+  });
+
+  describe.each([
+    { name: 'server', load: () => import('../../../services/calendar/CalendarSyncService') },
+    { name: 'integrations', load: () => import('@alga-psa/integrations/services/calendar/CalendarSyncService') },
+    { name: 'enterprise', load: () => import('@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService') },
+  ])('$name Microsoft calendar recovery', ({ load }) => {
+    const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+
+    function seedRefreshFailure(hasWarning: boolean) {
+      const failure = new MicrosoftCalendarRefreshError(
+        normalizeMicrosoftOAuthFailure('refresh', { error_codes: [7000222] }, { status: 401 }),
+        hasWarning
+      );
+      Object.assign(providerState.provider, {
+        provider_type: 'microsoft', connection_status: 'error', error_message: failure.message,
+      });
+    }
+
+    beforeEach(() => {
+      db.tables.calendar_event_mappings = [{
+        id: 'mapping-1', tenant: 'tenant-1', calendar_provider_id: 'provider-1',
+        schedule_entry_id: 'entry-1', external_event_id: 'external-1', sync_status: 'conflict',
+      }];
+      db.entries.set('entry-1', {
+        entry_id: 'entry-1', tenant: 'tenant-1', title: 'Meeting', assigned_user_ids: [],
+        scheduled_start: new Date('2027-01-02T14:00:00Z'),
+        scheduled_end: new Date('2027-01-02T15:00:00Z'),
+        updated_at: new Date('2027-01-01T14:00:00Z'),
+      });
+    });
+
+    it.each([true, false])('clears refresh guidance after deleting the external event (warning: %s)', async hasWarning => {
+      seedRefreshFailure(hasWarning);
+      const { CalendarSyncService } = await load();
+      expect(await new CalendarSyncService().deleteScheduleEntry('entry-1', 'provider-1')).toEqual({ success: true });
+      expect(adapterState.deleteEventCalls).toEqual(['external-1']);
+      expect(db.entries.has('entry-1')).toBe(false);
+      expect(mappings()).toHaveLength(0);
+      expect(providerState.provider).toMatchObject({
+        connection_status: 'connected', error_message: hasWarning ? warning : null,
+      });
+    });
+
+    it('preserves refresh guidance when only the local entry is deleted', async () => {
+      seedRefreshFailure(true);
+      const priorMessage = providerState.provider.error_message;
+      const { CalendarSyncService } = await load();
+      expect(await new CalendarSyncService().deleteScheduleEntry('entry-1', 'provider-1', 'all', true))
+        .toEqual({ success: true });
+      expect(adapterState.deleteEventCalls).toEqual([]);
+      expect(db.entries.has('entry-1')).toBe(false);
+      expect(mappings()).toHaveLength(0);
+      expect(providerState.provider).toMatchObject({ connection_status: 'error', error_message: priorMessage });
+    });
+
+    it.each([
+      { hasWarning: true, resolvesWarning: false },
+      { hasWarning: false, resolvesWarning: false },
+      { hasWarning: true, resolvesWarning: true },
+    ])('clears refresh guidance on conflict resolution ($hasWarning / $resolvesWarning)', async ({ hasWarning, resolvesWarning }) => {
+      seedRefreshFailure(hasWarning);
+      adapterState.resolveCategoryWarningOnUpdate = resolvesWarning;
+      const { CalendarSyncService } = await load();
+      expect(await new CalendarSyncService().resolveConflict('mapping-1', 'alga')).toMatchObject({
+        success: true, mapping: { sync_status: 'synced' }, externalEventId: 'external-1',
+      });
+      expect(providerState.provider).toMatchObject({
+        connection_status: 'connected', error_message: hasWarning && !resolvesWarning ? warning : null,
+      });
+    });
   });
 
   it('changes nothing in the external calendar while the tenant is suspended', async () => {

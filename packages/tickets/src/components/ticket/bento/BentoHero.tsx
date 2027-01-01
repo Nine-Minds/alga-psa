@@ -92,7 +92,7 @@ interface BentoHeroProps {
   /** Batch avatar loaders threaded to the assignee picker. */
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
-  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
+  onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<unknown> | void;
   /**
    * Coalesced multi-field save. Hero edits are buffered as a pending diff and
    * flushed here on explicit Save as ONE combined update (one server write +
@@ -1171,7 +1171,6 @@ export function BentoHero({
                 onChange={handleDueDateChange}
                 placeholder={t('bento.hero.noDueDate', 'No due date')}
                 disabled={isFrozen('due_date')}
-                collapsible
               />
             ))}
           </HeroField>

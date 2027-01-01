@@ -141,7 +141,10 @@ export async function sweepTenantDurableWork(tenant: string, limit: number = 10)
   const artifactRows = await findDueArtifacts(db, { tenant, limit });
   for (const row of artifactRows) {
     if (row.status === 'retryable_failed' && row.attempt_count >= maxAttempts) {
-      await deadletterArtifact(db, row);
+      if (await deadletterArtifact(db, row)) {
+        const { abandonConversationReplyFile } = await import('./inboundEmailArtifactWorker');
+        await abandonConversationReplyFile(db, row);
+      }
       continue;
     }
     try {

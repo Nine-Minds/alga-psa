@@ -23620,6 +23620,9 @@
           "inbound_reply_reopen_enabled": {
             "type": "boolean"
           },
+          "inbound_reply_reopen_email_conversations_enabled": {
+            "type": "boolean"
+          },
           "inbound_reply_reopen_cutoff_hours": {
             "type": "integer"
           },
@@ -23746,6 +23749,10 @@
             "type": "boolean",
             "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
           },
+          "inbound_reply_reopen_email_conversations_enabled": {
+            "type": "boolean",
+            "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
+          },
           "client_portal_visible": {
             "type": "boolean"
           },
@@ -23808,6 +23815,10 @@
           "enable_live_ticket_timer": {
             "type": "boolean",
             "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
+          },
+          "inbound_reply_reopen_email_conversations_enabled": {
+            "type": "boolean",
+            "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
           },
           "client_portal_visible": {
             "type": "boolean"
@@ -39300,14 +39311,6 @@
             "maxLength": 255,
             "description": "Heading for the one-time section on the rendered quote."
           },
-          "opportunity_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "Opportunity this quote belongs to."
-          },
           "internal_notes": {
             "type": [
               "string",
@@ -39459,14 +39462,6 @@
             ],
             "maxLength": 255,
             "description": "Heading for the one-time section on the rendered quote."
-          },
-          "opportunity_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "Opportunity this quote belongs to."
           },
           "internal_notes": {
             "type": [
@@ -46124,7 +46119,7 @@
         ],
         "responses": {
           "200": {
-            "description": "HTML popup callback page. The embedded postMessage payload reports success, provider=microsoft, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.",
+            "description": "HTML popup callback page. The embedded postMessage payload reports the Microsoft mailbox connection result, with the token expiry on success or guidance on failure.",
             "content": {
               "text/html": {
                 "schema": {
@@ -95093,7 +95088,7 @@
       },
       "delete": {
         "summary": "Delete invoice",
-        "description": "Deletes one invoice using ApiBaseController.delete().",
+        "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
         "tags": [
           "Invoices"
         ],
@@ -95172,6 +95167,16 @@
           },
           "404": {
             "description": "Invoice not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion blocked because the invoice is exported, an export is in progress, or another invoice rule prevents deletion. The response includes the refusal message.",
             "content": {
               "application/json": {
                 "schema": {
@@ -152796,7 +152801,7 @@
       },
       "put": {
         "summary": "Update ticket",
-        "description": "Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
+        "description": "Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller's access is refused with 403. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
         "tags": [
           "Work Management v1"
         ],
@@ -173724,7 +173729,7 @@
       },
       "put": {
         "summary": "Update quote",
-        "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
+        "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -174500,7 +174505,7 @@
     "/api/v1/quotes/{id}/convert": {
       "post": {
         "summary": "Convert quote",
-        "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
+        "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines. Needs billing:create, billing:read and billing:update.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -176049,7 +176054,7 @@
     "/api/v1/quotes/{id}/resend": {
       "post": {
         "summary": "Resend quote",
-        "description": "Resends quote via resend().",
+        "description": "Resends quote via resend(). Only a sent quote can be resent; any other status returns 409.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -182893,7 +182898,7 @@
     "/api/v1/opportunities/{id}/quotes/{quoteId}/link": {
       "post": {
         "summary": "Link quote",
-        "description": "Links a same-client quote and applies quote lifecycle evidence.",
+        "description": "Links a same-client quote and applies quote lifecycle evidence. Needs opportunities:update and billing:update.",
         "tags": [
           "Opportunities v1"
         ],
@@ -183054,7 +183059,7 @@
     "/api/v1/opportunities/{id}/quotes/{quoteId}/unlink": {
       "post": {
         "summary": "Unlink quote",
-        "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values.",
+        "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values. Needs opportunities:update and billing:update.",
         "tags": [
           "Opportunities v1"
         ],
@@ -195610,7 +195615,7 @@
     "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}": {
       "put": {
         "summary": "Create or update a vendor price list entry",
-        "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency uses the tenant default currency, and its other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
+        "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency takes the vendor's price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry's other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
         "tags": [
           "Inventory v1"
         ],

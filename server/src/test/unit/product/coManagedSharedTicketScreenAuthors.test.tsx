@@ -4,7 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SharedTicketScreen from '../../../components/co-managed/SharedTicketScreen';
 
-const mocks = vi.hoisted(() => ({ readConversation: vi.fn(), writeComment: vi.fn() }));
+const mocks = vi.hoisted(() => ({ readConversation: vi.fn(), writeComment: vi.fn(), save: vi.fn() }));
+vi.mock('@/lib/actions/coManagedTicketEditActions', () => ({
+  saveSharedTicketEditAction: (...args: any[]) => mocks.save(...args),
+  checkSharedTicketClosureAction: vi.fn(),
+}));
 vi.mock('@/lib/actions/coManagedTicketConversationActions', () => ({
   getCoManagedTicketConversationScreenAction: (...args: any[]) => mocks.readConversation(...args),
 }));
@@ -16,6 +20,12 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDetailsContainer', async () =
   const { useTicketDataSource } = await import('@alga-psa/tickets/components/ticket/TicketDataSourceContext');
   return { default: function TicketDetailsContainer({ ticketData }: any) {
     const source = useTicketDataSource();
+    const [saveResult, setSaveResult] = React.useState('');
+    const save = async () => {
+      try {
+        setSaveResult(JSON.stringify(await source.ticket.updateTicketWithCache(ticketData.ticket.ticket_id, { title: 'Renamed' })));
+      } catch (error: any) { setSaveResult(`thrown ${error.code}`); }
+    };
     const author = (comment: any) => comment.user_id
       ? ticketData.userMap[comment.user_id]?.first_name ?? 'Unknown user'
       : comment.actor_display_name ?? 'Unknown user';
@@ -25,6 +35,8 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDetailsContainer', async () =
       React.createElement('button', { onClick: () => source.comments.addTicketCommentWithCacheForCurrentUser(
         ticketData.ticket.ticket_id, 'A Shared IT reply', false, undefined, undefined, undefined, undefined, undefined, 'shared_it',
       ) }, 'Post Shared IT reply'),
+      React.createElement('button', { onClick: save }, 'Save title'),
+      React.createElement('output', null, saveResult),
     );
   } };
 });
@@ -80,5 +92,47 @@ describe('shared ticket author refresh', () => {
     expect(mocks.writeComment).toHaveBeenCalledTimes(1);
     expect(mocks.readConversation).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Unknown user')).toBeNull();
+  });
+});
+
+describe('shared ticket sharing limits', () => {
+  const sharingNote = "Some fields can't be changed because of this workspace's sharing settings.";
+  const refusal = "Your changes weren't saved because of this workspace's sharing settings.";
+  const details = (editor: Record<string, unknown>) => ({
+    ...initialDetails, editor: { editableFields: ['title'], baselines: { title: 'Shared ticket' }, ...editor },
+  });
+  const show = async (editor: Record<string, unknown>) => {
+    render(<SharedTicketScreen resource={resource} initialDetails={details(editor)} backHref="/msp/tickets/customer" />);
+    await screen.findByRole('button', { name: 'Save title' });
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.readConversation.mockResolvedValue(conversationPage([]));
+  });
+  afterEach(cleanup);
+
+  it('says once, outside either ticket layout, that sharing settings lock some fields', async () => {
+    await show({ sharingRestricted: true });
+    expect(screen.getAllByText(sharingNote)).toHaveLength(1);
+    expect(screen.getByRole('note').id).toBe('co-managed-shared-ticket-sharing-note');
+  });
+
+  it('adds no note without the signal, including for a user who cannot edit at all', async () => {
+    await show({});
+    expect(screen.queryByRole('note')).toBeNull();
+    cleanup();
+    await show({ editableFields: [], baselines: {} });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it.each([
+    ['sharingRestricted', JSON.stringify({ actionError: refusal })],
+    ['forbidden', 'thrown forbidden'],
+  ])('answers a save refused as %s', async (code, shown) => {
+    mocks.save.mockResolvedValue({ ok: false, code });
+    await show({});
+    fireEvent.click(screen.getByRole('button', { name: 'Save title' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(shown));
   });
 });

@@ -26,6 +26,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE } from '../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ApplyTemplateDialogProps {
   open: boolean;
@@ -193,6 +194,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
+
       toast({
         title: t('common:actions.create', 'Create'),
         description: t('templates.apply.createdSuccess', 'Project created from template successfully')
@@ -352,7 +355,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               id="apply-template-start-date"
               value={startDate}
               onChange={setStartDate}
-              placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
+              label={t('templates.apply.startDateLabel', 'Start date (optional)')}
               clearable
             />
           </div>
