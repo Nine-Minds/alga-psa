@@ -117,7 +117,9 @@ describe('bucket usage narrows on the assignment, not the contract owner', () =>
 
     expect(roots).toEqual(['client_contracts as cc']);
     // `clientKeyed: { column: 'client_id' }` on client_contracts, resolved through the real manifest.
-    expect(predicates).toEqual([{ clientColumn: 'cc.client_id', applyAssignedUsers: expect.any(Function) }]);
+    // Applied once for the `client` rules and once for the `billing` rules.
+    const onAssignment = { clientColumn: 'cc.client_id', applyAssignedUsers: expect.any(Function) };
+    expect(predicates).toEqual([onAssignment, onAssignment]);
   });
 
   it('does not narrow on contracts.owner_client_id, which a shared pool leaves NULL', async () => {
