@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 import { validate as isUuid } from 'uuid';
 import { tenantDb, type AdjustmentAccountingConnections, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import type { AccountingExternalChange, AdjustmentAccountingRemoteRecord, AdjustmentAccountingStep } from '@alga-psa/types';
@@ -91,7 +92,11 @@ export function referenceStep(reference: string, application: boolean): Adjustme
 
 export type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
 type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
-export type DeliveryWork = AdjustmentSyncWork & { linkedCreditNoteId?: string };
+export type DeliveryWork = AdjustmentSyncWork & {
+  linkedCreditNoteId?: string;
+  /** Draws returned locally before anything reached the provider. */
+  netted?: { effectId: string; restorationId: string }[];
+};
 type DeliveryPlan = Omit<AdjustmentSyncPlan, 'work'> & { work: DeliveryWork[] };
 
 const waiting = (reason: string): Readiness => ({ state: 'waiting', reason });
@@ -121,6 +126,7 @@ export function destinationRealms(scope: AdjustmentSyncScope, organisation: stri
 
 function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms: string[]) {
   const db = tenantDb(scope.knex, scope.tenantId);
+  // A voided document still identifies what was already written against it.
   return async (entityType: string, id: string, includeVoided = false) => {
     const rows = await db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
       .where({ alga_entity_type: entityType, alga_entity_id: id });
@@ -284,8 +290,80 @@ async function noteMapping(
   return { id: note.id ?? correction?.id, conflict: false };
 }
 
+/**
+ * Whether a draw is in the provider, or may be: a saved step, a mapping, or a
+ * write that was started and never resolved.
+ */
+export async function drawReachedProvider(conn: Knex, tenant: string, operationId: string, effectId: string) {
+  const db = tenantDb(conn, tenant);
+  return Boolean(
+    await db.table('algapay_accounting_steps').where({ op_id: operationId, effect_id: effectId }).first('reference') ||
+    await db.table('algapay_accounting_evidence').where({ op_id: operationId, kind: 'write_started' })
+      .whereRaw("evidence->>'effectId' = ?", [effectId]).first('event_id') ||
+    await db.table('tenant_external_entity_mappings')
+      .whereIn('alga_entity_type', [adjustmentStepMappings.credit_application, adjustmentStepMappings.credit_restoration])
+      .where({ alga_entity_id: effectId }).first('id'));
+}
+
+function creditRestorations(conn: Knex, tenant: string, invoiceId: string, transactionId: string) {
+  return tenantDb(conn, tenant).table('transactions')
+    .where({ type: 'credit_adjustment', status: 'completed', invoice_id: invoiceId })
+    .whereRaw("metadata ->> 'reversal_of' = ?", [transactionId]);
+}
+
+/**
+ * The credit draws on an invoice that are, or may be, recorded in a provider and
+ * have no saved restoration there, whether or not Alga has reversed them. Without
+ * a destination this covers every connection the tenant has delivered to.
+ */
+async function* drawsHeldByProvider(
+  conn: Knex, tenant: string, invoiceId: string,
+  destination?: { adapter_type: string; target_realm: string },
+) {
+  const db = tenantDb(conn, tenant);
+  const draws = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .where({ effect_kind: 'credit_application' })
+    .whereIn('credit_allocation_id', db.table('credit_allocations').where({ invoice_id: invoiceId }).select('allocation_id'));
+  for (const draw of draws) {
+    const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+      .where({ leg_id: draw.leg_id, effect_kind: 'credit_issuance' }).first();
+    const owner = issuance && await db.table<AccountingSyncOperation>('accounting_sync_operations').where({
+      ...destination, algapay_effect_id: issuance.effect_id, operation: 'algapay_spendable_credit',
+    }).first();
+    if (!owner) continue;
+    const restored = await db.table('algapay_accounting_steps')
+      .where({ op_id: owner.op_id, effect_id: draw.effect_id, step: 'credit_restoration' }).first('reference');
+    if (restored || !await drawReachedProvider(conn, tenant, owner.op_id, draw.effect_id)) continue;
+    yield { draw, owner };
+  }
+}
+
+/**
+ * Whether unlinking the invoice would strand credit a provider still holds
+ * against it. Only a normal void can return that credit.
+ */
+export async function hasCreditDrawInAccounting(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  return !(await drawsHeldByProvider(conn, tenant, invoiceId).next()).done;
+}
+
+/**
+ * Voiding an invoice first would leave its credit applied against a voided
+ * document, so the provider void waits until every returned draw that reached
+ * the provider has been restored there. Draws that never did cannot block it.
+ */
+export async function findInvoiceVoidHold(scope: AdjustmentSyncScope, invoiceId: string): Promise<string | undefined> {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const destination = { adapter_type: scope.adapterType, target_realm: scope.targetRealm };
+  for await (const { draw, owner } of drawsHeldByProvider(scope.knex, scope.tenantId, invoiceId, destination)) {
+    if (!await creditRestorations(scope.knex, scope.tenantId, invoiceId, draw.transaction_id).first('transaction_id')) continue;
+    const row = await db.table('algapay_accounting_reconciliations').where({ op_id: owner.op_id }).first('state', 'reason');
+    return 'Waiting for the AlgaPay credit drawn on this invoice to be returned in accounting before voiding it' +
+      (row?.state === 'review' || row?.state === 'blocked' ? ` (${row.state}: ${row.reason})` : '');
+  }
+}
+
 async function creditWork(
-  scope: AdjustmentSyncScope, operation: AccountingSyncOperation, parent: AdjustmentSyncWork,
+  scope: AdjustmentSyncScope, operation: AccountingSyncOperation, parent: DeliveryWork,
   findMapping: FindMapping | undefined, includeCompleted: boolean, note: Awaited<ReturnType<typeof noteMapping>>,
 ): Promise<AdjustmentSyncWork[]> {
   const db = tenantDb(scope.knex, scope.tenantId);
@@ -307,14 +385,22 @@ async function creditWork(
     const targetInvoiceId = allocation?.invoice_id as string | undefined;
     const invoice = targetInvoiceId ? await db.table('invoices').where({ invoice_id: targetInvoiceId })
       .first('client_id', 'currency_code', 'billing_profile_id', 'status') : undefined;
+    const restorations = targetInvoiceId
+      ? await creditRestorations(scope.knex, scope.tenantId, targetInvoiceId, effect.transaction_id) : [];
+    const reached = await drawReachedProvider(scope.knex, scope.tenantId, operation.op_id, effect.effect_id);
+    // Drawn and returned with the invoice voided before either was written:
+    // there is nothing to book, and no invoice left to book it against.
+    if (!reached && invoice?.status === 'cancelled' && restorations.length === 1) {
+      (parent.netted ??= []).push({ effectId: effect.effect_id, restorationId: restorations[0].transaction_id as string });
+      continue;
+    }
     const [applied, restored] = await Promise.all([
       findMapping?.('algapay_credit_application', effect.effect_id),
       findMapping?.('algapay_credit_restoration', effect.effect_id),
     ]);
-    // Voiding the invoice voids its mapping. A draw already recorded against
-    // that invoice still needs the identity to be restored and verified.
-    const target = targetInvoiceId
-      ? await findMapping?.('invoice', targetInvoiceId, Boolean(applied?.id) && invoice?.status === 'cancelled') : undefined;
+    // A voided invoice still identifies itself to a draw that is, or may be,
+    // recorded against it: that draw has yet to be restored and verified.
+    const target = targetInvoiceId ? await findMapping?.('invoice', targetInvoiceId, reached) : undefined;
     const amountMinor = Number(effect.amount_minor);
     const hasEvidence = invoice && invoice.client_id === operation.payload?.clientId &&
       invoice.currency_code === operation.payload?.currency &&
@@ -340,10 +426,7 @@ async function creditWork(
         ? blocked('credit_application_mapping_requires_resolution') : current),
     });
 
-    if (!targetInvoiceId) continue;
-    const [restoration, ...extra] = await db.table('transactions')
-      .where({ type: 'credit_adjustment', status: 'completed', invoice_id: targetInvoiceId })
-      .whereRaw("metadata ->> 'reversal_of' = ?", [effect.transaction_id]);
+    const [restoration, ...extra] = restorations;
     if (!restoration) continue;
     if (restored?.id && !includeCompleted) continue;
     const draws = restoration.metadata?.restored_credits;

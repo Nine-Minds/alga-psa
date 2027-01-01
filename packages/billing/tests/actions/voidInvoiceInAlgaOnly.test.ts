@@ -124,6 +124,7 @@ const enqueueInvoiceVoid = vi.hoisted(() => vi.fn(async () => undefined));
 const notifyInvoiceTerminalStatus = vi.hoisted(() => vi.fn(async () => undefined));
 const signalAutopayInvoiceSettled = vi.hoisted(() => vi.fn(async () => undefined));
 const findInvoiceExportInProgress = vi.hoisted(() => vi.fn(async () => false));
+const hasAdjustmentCreditInAccounting = vi.hoisted(() => vi.fn(async () => false));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(actor.user, { tenant: 'tenant-1' }, ...args),
@@ -144,6 +145,7 @@ vi.mock('../../src/services/accountingSync/accountingSyncSettings', () => ({
 }));
 vi.mock('../../src/services/accountingSync/invoiceExportGuards', () => ({ findInvoiceExportInProgress }));
 vi.mock('../../src/services/autopayBridge', () => ({ signalAutopayInvoiceSettled }));
+vi.mock('../../src/services/accountingSync/algapayAccounting', () => ({ hasAdjustmentCreditInAccounting }));
 // Out of scope for an unpaid standard invoice; the void body's own collaborators.
 vi.mock('../../src/services/prepaidBlockLifecycleService', () => ({
   voidHourBlocksForVoidedInvoice: vi.fn(async () => ({ ok: true })),
@@ -254,6 +256,8 @@ describe('voidInvoiceInAlgaOnly', () => {
     writeAccountingAudit.mockClear();
     findInvoiceExportInProgress.mockClear();
     findInvoiceExportInProgress.mockResolvedValue(false);
+    hasAdjustmentCreditInAccounting.mockReset();
+    hasAdjustmentCreditInAccounting.mockResolvedValue(false);
     actor.user = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' };
   });
 
@@ -387,6 +391,31 @@ describe('voidInvoiceInAlgaOnly', () => {
     const voided: any = await voidInvoiceInAlgaOnly(INVOICE, 'Test invoice');
     expect(voided.error).toContain('already voided');
     expect(enqueueInvoiceVoid).not.toHaveBeenCalled();
+  });
+
+  it('refuses while AlgaPay credit on the invoice is held by accounting', async () => {
+    hasAdjustmentCreditInAccounting.mockResolvedValue(true);
+
+    const result: any = await voidInvoiceInAlgaOnly(INVOICE, 'Test invoice');
+
+    expect(result).toMatchObject({
+      success: false, messageKey: 'msp/invoicing:errors.void.algaPayCreditInAccounting',
+    });
+    expect(hasAdjustmentCreditInAccounting).toHaveBeenCalledWith(knexStub, 'tenant-1', INVOICE);
+    expect(invoice().status).toBe('sent');
+    expect(mappingById('map-inv-1')!.deleted_at).toBeNull();
+    expect(opById('op-export')).toMatchObject({ status: 'pending' });
+    expect(transactions()).toEqual([]);
+  });
+
+  it('does not void when the AlgaPay credit check fails', async () => {
+    hasAdjustmentCreditInAccounting.mockRejectedValue(new Error('database unavailable'));
+
+    await expect(voidInvoiceInAlgaOnly(INVOICE, 'Test invoice')).rejects.toThrow('database unavailable');
+
+    expect(invoice().status).toBe('sent');
+    expect(mappingById('map-inv-1')!.deleted_at).toBeNull();
+    expect(transactions()).toEqual([]);
   });
 
   it('waits for an accounting export that is already being prepared', async () => {

@@ -587,7 +587,7 @@ export async function generateCalendarMonthEndCloseInvoices(params: {
       // scheduled run (which treats "already done" as a benign no-op) the
       // manual close surfaces it so the operator knows nothing was generated.
       if (isRecurringBillingRunActionError(invoice)) {
-        return localizeActionError(invoice);
+        return await localizeActionError(invoice);
       }
       if (invoice) {
         invoicesCreated += 1;
