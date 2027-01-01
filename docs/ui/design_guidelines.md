@@ -168,6 +168,16 @@ A screen that replaces the whole shell, such as the acceptance of a co-managed a
 **Rows of controls.** Buttons beside each other, a picker with its button, and a switch or checkbox
 with its label all take `toolbar`. `field` is for fields that each have a label of their own.
 
+**Room for an icon, marker or button is not a step.** Do not place it absolutely and pad the text to
+make room: no step is as wide as an icon, so the two meet. Put both in one flex row with `gap-toolbar`,
+as `SearchPalette` and `AssetTimeline` do.
+
+**The ground of an icon** has the same step on all four sides: `p-toolbar` (8), or `p-field` (12) when it
+stands over a message. `p-inset` is for text; round an icon it makes an oval.
+
+**Glyphs that read as one thing** stand `title` (2) apart: the stars of a rating, the dots of a day in
+a calendar, the segments of one switch inside their track.
+
 **Full height.** A view that scrolls inside itself (folder view, task list, layout designer) ends
 where the page ends. Let it grow with flex, or measure the room with `useFitToAvailableHeight` from
 `@alga-psa/ui/hooks/useFitToAvailableHeight`. Never subtract a guessed number from `100vh`. A

@@ -825,7 +825,7 @@ data on a screen. The rules and values are in
 | Tables 2 | Column widths and how spare space is shared | Implemented |
 | Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
 | Others | Every remaining page, dialog, wizard and drawer on the named steps; one frame for overlays; the 33 record pages left | Implemented. The calendars were left alone on purpose |
-| Last sweep | No hand-set size on a shared control, no raw distance outside the calendars and drawings, no page edge of its own; lint errors for all three; the route sweep | Implemented. The sweep of the running app is still to be done, see [After the last sweep](#after-the-last-sweep) |
+| Last sweep | No hand-set size on a shared control, no raw distance outside the calendars and drawings, no page edge of its own; lint errors for all three; the route sweep | Implemented. What the route sweep found is under [After the last sweep](#after-the-last-sweep) |
 
 ### Chosen values
 
@@ -977,7 +977,7 @@ elements in 401 files, and the shared controls themselves on 57.
 | `ui-settings-spacing` | The same in settings groups | 819 | 0, no baseline |
 | `ui-record-spacing` | The same on record pages | 435 | 0, no baseline |
 | `ui-list-spacing` | The same on list pages | 387 | 0, no baseline |
-| `ui-raw-button` | `<button>` | 573 | 450 |
+| `ui-raw-button` | `<button>` | 573 | 447 |
 
 **Raw distances by package**, all five rules together:
 
@@ -1025,12 +1025,68 @@ at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badge
 that touched stand 8 px apart. Cards of different heights leave no holes. In 25 files the action of a card
 stands at the right end of its heading, where it stood centred under it.
 
-**The sweep.** `tools/ui-sweep/measure-routes.mjs` opens every route and measures it in the browser. It has
-not run on the app yet: this card had no running app or seeded database. Its measures were checked against
-the shared controls of the UI kit samples, drawn in a browser on their own: no defects at 1440 and 390 px,
-and every defect built in on purpose was found. The pairs of touching controls that can be read from the
-source are fixed. Before the series closes, run it once as [its README](../../tools/ui-sweep/README.md)
-says and put the result here.
+**The sweep.** `tools/ui-sweep/measure-routes.mjs` opens every route of the running app and measures it
+([README](../../tools/ui-sweep/README.md)). It ran on 2026-12-31 and 2027-01-01 against a seeded database
+of its own: 232 routes, and at 1440 px also every tab, every view of a side menu and every "New" and "Add"
+button on them, 367 more views.
+
+| Run | Routes measured | Defects at the end |
+|---|---|---|
+| 1440 px, light, with tabs and "New" and "Add" | 230 | 0 |
+| 1440 px, dark | 230 | 0 |
+| 1024 px, light | 230 | 0 |
+| 390 px, light, side menu closed | 230 | 0 |
+
+The two routes without a measure, `/msp/co-management/customer-tickets/[relationshipId]/[ticketId]` and
+`/msp/co-management/tasks/[customerTenant]/[relationshipId]/[taskId]`, only send the visitor on, and need a
+second company to do so.
+
+Pages that differed, all fixed:
+
+| Page | What differed | Value | Now |
+|---|---|---|---|
+| Client portal, every page | User menu beside the theme switch | 32 and 34 high | 34 |
+| Ticket page | Title and action of seven tiles | 2 apart | 8 |
+| Ticket page | Previous and next beside the back control | 24 and 34 high | 34 |
+| Contact | "View all" and the plus in three tiles | 4 apart | 8 |
+| Project template | Density buttons | 6 apart | 8 |
+| Every list with pages | Page buttons | 6 apart | 8 |
+| Extensions list | A link that looks like a button, in a table cell | 24 and 34 high | 34 |
+| Project task | Order of the comments beside "Add comment" | 24 and 34 high | 34 |
+| Maintenance | List and Calendar | 0 apart, drawn by hand | `ViewSwitcher` |
+| Asset types, interaction types: new type | Categories of the icon picker | 4 apart | 8 |
+| New asset | Client beside location | 4 px lower | One line |
+| New purchase order, sales order, license | A date beside a field | 6 px higher | One line: `Label` has the line height of every other label |
+| New sales order | Button that removes a line | 8 px lower, 7 apart | One line, 8 apart |
+| Ticket template | Notes of one line beside a field | 36 and 34 high | 34 |
+| Settings, billing and inventory side menus | "Back to main" | 4 px further in | In line with the entries |
+
+Looking at the pictures and at each old padding that made room for something found more, where a step was
+narrower than what stood there, or not as square:
+
+| Where | What happened | Now |
+|---|---|---|
+| Search in the side menu, asset timeline, pricing schedule, time sheet | The icon, marker or button stood over the text | In one flex row with it |
+| Invoice in the portal, task lists | Rows of a bundle and of a status lost their indent | `indent` |
+| Unit history | The dots stood beside their line | On it |
+| 30 round or square grounds of an icon (surveys, billing overview, sign-in, knowledge base) | 12 at the sides and 8 above: an oval | 8 or 12 on all sides |
+| Document preview of a portal task | Two round buttons touched | 8 apart |
+| Survey answer, maintenance calendar | Stars and dots spread out, the stars over three rows | 2 apart |
+| Quote approvals | The settings above the list stood on the edge of the card: a class of the page replaced the padding of `ListToolbarSurface` | The card's padding; the shared part keeps its own |
+| First steps on the dashboard | The state of a step stood in the middle | At the right |
+| Portal billing at 390 px | A long quote title made the tiles wider than the window | Cut off |
+
+Left, and listed by the tool under "Kept on purpose":
+
+| Page | What | Why |
+|---|---|---|
+| `/msp/schedule` | Buttons 4 apart in the list of people | [Visible mismatches left](#visible-mismatches-left) |
+| `/msp/technician-dispatch` | Day buttons touch; the sort button is 2 px higher than the search | The same |
+| `/msp/test/ui-kit` | Different heights beside each other | It shows every size |
+
+**Browser pass.** Pictures of every route at 1440 px in the dark, at 1024 px and at 390 px in light, and of
+most at 1440 px in light; about 90 were looked at, with at least one of every area. The public quote page is
+light in both themes. At 390 px the MSP app has room for a page only when the side menu is closed, as before this card.
 
 ### Settings screens and tabs
 
