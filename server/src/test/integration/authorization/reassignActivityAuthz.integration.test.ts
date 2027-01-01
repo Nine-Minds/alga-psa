@@ -17,14 +17,21 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
-import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope } from '@alga-psa/co-managed';
-import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import {
+  CO_MANAGED_SEAT_ROLE_GRANTS,
+  createCoManagedSeatArrangement,
+  setCoManagedSeatBoardScope,
+  setCoManagedSeatProjectShared,
+} from '@alga-psa/co-managed';
+import { CO_MANAGED_SEAT_RESOLVER_ID, coManagedSeatResolver } from '@alga-psa/co-managed/seatAuthority';
+import { registerBuiltinRuleResolver } from '@alga-psa/authorization/kernel';
 import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
 import { registerCapabilityParticipation } from '@alga-psa/core/capability';
 
 const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));
 const liveUpdate = vi.hoisted(() => vi.fn(async () => undefined));
 const revalidate = vi.hoisted(() => vi.fn());
+const taskEvent = vi.hoisted(() => vi.fn(async (_event: any) => undefined));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -42,8 +49,8 @@ vi.mock('next/cache', () => ({ revalidatePath: revalidate, revalidateTag: vi.fn(
 vi.mock('@alga-psa/event-bus/ticket-live-updates', () => ({ publishTicketUpdate: liveUpdate }));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
-  publishEvent: vi.fn(async () => undefined),
-  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishEvent: taskEvent,
+  publishWorkflowEvent: taskEvent,
   publishStoredWorkflowEvent: vi.fn(async () => undefined),
 }));
 
@@ -63,7 +70,7 @@ const TASK = ActivityType.PROJECT_TASK;
 const HOOK_TIMEOUT = 900_000;
 
 type Who =
-  | 'admin' | 'noUpdate' | 'restricted' | 'readOnly' | 'portal' | 'seatTech'
+  | 'admin' | 'noUpdate' | 'restricted' | 'readOnly' | 'portal' | 'seatTech' | 'seatMember' | 'seatPeer'
   | 'agent' | 'agentTwo' | 'inactive' | 'service' | 'noRole';
 
 describe('Activities writers authorize the record they change (real kernel, real DB)', () => {
@@ -200,6 +207,51 @@ describe('Activities writers authorize the record they change (real kernel, real
     }
   }
 
+  /** A project of the portal user's own client, shared with the seat arrangement, with two task statuses. */
+  const writable = {
+    projectId: uuidv4(), phaseId: uuidv4(), todo: uuidv4(), doing: uuidv4(), high: uuidv4(), low: uuidv4(),
+  };
+
+  async function seedWritableProject() {
+    const projectStatus = await db('statuses').where({ tenant, item_type: 'project' }).first('status_id');
+    const doingStatus = uuidv4();
+    await db('statuses').insert({
+      tenant, status_id: doingStatus, name: 'Doing', status_type: 'project_task', item_type: 'project_task',
+      is_closed: false, order_number: 2, created_by: users.admin,
+    });
+    const todoStatus = await db('statuses').where({ tenant, item_type: 'project_task', name: 'To Do' }).first('status_id');
+    await db('projects').insert({
+      tenant, project_id: writable.projectId, client_id: ids.client, project_name: `Writable ${mark}`, wbs_code: '9',
+      project_number: `P-W-${mark}`, status: projectStatus.status_id, assigned_to: users.agent, is_inactive: false,
+    });
+    await db('project_phases').insert({
+      tenant, phase_id: writable.phaseId, project_id: writable.projectId, phase_name: 'Phase', wbs_code: '9.1',
+      status: 'active', order_number: 1, order_key: 'a0',
+    });
+    await db('project_status_mappings').insert([
+      [writable.todo, todoStatus.status_id, 1], [writable.doing, doingStatus, 2],
+    ].map(([mappingId, statusId, order]) => ({
+      tenant, project_status_mapping_id: mappingId, project_id: writable.projectId, status_id: statusId,
+      is_standard: false, display_order: order, is_visible: true,
+    })));
+    await db('priorities').insert([
+      { tenant, priority_id: writable.high, priority_name: 'Task High', item_type: 'project_task', color: '#EF4444', order_number: 30, created_by: users.admin },
+      { tenant, priority_id: writable.low, priority_name: 'Task Low', item_type: 'project_task', color: '#22C55E', order_number: 40, created_by: users.admin },
+    ]);
+  }
+
+  let taskSequence = 0;
+  async function seedTask(): Promise<string> {
+    const taskId = uuidv4();
+    taskSequence += 1;
+    await db('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: writable.phaseId, project_status_mapping_id: writable.todo, task_name: 'Task',
+      wbs_code: `9.1.${taskSequence}`, order_key: `a${uuidv4().replace(/[^1-9]/g, '')}1`, priority_id: writable.high,
+      assigned_to: users.agent, updated_at: new Date('2020-01-01T00:00:00Z'),
+    });
+    return taskId;
+  }
+
   async function seedSeatTechnician() {
     registerCapabilityParticipation('co-managed-seat', ({ tenantIds }) => coManagedSeatParticipants(tenantIds, db));
     process.env.CAPABILITY_CACHE_TTL_MS = '0';
@@ -209,16 +261,22 @@ describe('Activities writers authorize the record they change (real kernel, real
       verified_at: new Date(Date.now() - day), valid_until: new Date(Date.now() + 365 * day),
     });
     const arrangement = await createCoManagedSeatArrangement(db, {
-      sponsorTenant: tenant, clientId: ids.client, operationId: uuidv4(), seats: 2,
+      sponsorTenant: tenant, clientId: ids.client, operationId: uuidv4(), seats: 4,
+    });
+    await setCoManagedSeatProjectShared(db, {
+      sponsorTenant: tenant, arrangementId: arrangement.arrangement_id, projectId: writable.projectId, shared: true,
     });
     await setCoManagedSeatBoardScope(db, {
       sponsorTenant: tenant, arrangementId: arrangement.arrangement_id, boards: [{ boardId: ids.board, canCreate: true }],
     });
+    registerBuiltinRuleResolver(coManagedSeatResolver);
     await db.transaction(async (trx) => {
-      await retainBuiltinResolverSubject(trx, { tenant, userId: users.seatTech }, CO_MANAGED_SEAT_RESOLVER_ID);
-      await trx('co_managed_seat_assignments').insert({
-        tenant, assignment_id: uuidv4(), arrangement_id: arrangement.arrangement_id, user_id: users.seatTech, state: 'active',
-      });
+      for (const who of ['seatTech', 'seatMember', 'seatPeer'] as const) {
+        await retainBuiltinResolverSubject(trx, { tenant, userId: users[who] }, CO_MANAGED_SEAT_RESOLVER_ID);
+        await trx('co_managed_seat_assignments').insert({
+          tenant, assignment_id: uuidv4(), arrangement_id: arrangement.arrangement_id, user_id: users[who], state: 'active',
+        });
+      }
     });
   }
 
@@ -231,7 +289,7 @@ describe('Activities writers authorize the record they change (real kernel, real
     ref.tenant = tenant;
     await admitServiceUsers();
 
-    for (const who of ['admin', 'noUpdate', 'restricted', 'readOnly', 'seatTech', 'agent', 'agentTwo', 'noRole'] as const) {
+    for (const who of ['admin', 'noUpdate', 'restricted', 'readOnly', 'seatTech', 'seatMember', 'seatPeer', 'agent', 'agentTwo', 'noRole'] as const) {
       users[who] = await createUser(db, tenant, { first_name: who, last_name: 'Tester' });
     }
     users.inactive = await createUser(db, tenant, { first_name: 'inactive', is_inactive: true });
@@ -253,12 +311,15 @@ describe('Activities writers authorize the record they change (real kernel, real
 
     await grant(['admin', 'restricted', 'readOnly', 'seatTech'], ['ticket:read', 'ticket:update', 'project:read', 'project:update']);
     await grant(['noUpdate'], ['ticket:read']);
-    await grant(['portal'], ['ticket:read', 'ticket:update'], true);
+    await grant(['portal'], ['ticket:read', 'ticket:update', 'project:read', 'project:update'], true);
+    // The seat role as shipped: project_task:update, and no project:update.
+    await grant(['seatMember', 'seatPeer'], [...CO_MANAGED_SEAT_ROLE_GRANTS]);
 
     await bundle('own-or-assigned', users.restricted, [['ticket', 'read'], ['ticket', 'update'], ['project', 'read']]);
     await bundle('update-own-only', users.readOnly, [['ticket', 'update']]);
 
     await seedProjects();
+    await seedWritableProject();
     await seedSeatTechnician();
 
     // A ticket of another tenant, for the cross-tenant case.
@@ -486,6 +547,68 @@ describe('Activities writers authorize the record they change (real kernel, real
       as('admin');
       await expectUnsupported(row, ActivityType.TIME_ENTRY, () => updateActivityStatus(row.id, ActivityType.TIME_ENTRY, 'APPROVED'));
       expect((await stored(row)).approval_status).toBe('DRAFT');
+    });
+  });
+
+  describe('project task writes', () => {
+    const taskRow = (taskId: string) => db('project_tasks').where({ tenant, task_id: taskId }).first();
+    const taskDenied = { message: 'Permission denied: Cannot update project' };
+
+    const statusByName = { name: 'updateActivityStatus', run: (id: string) => updateActivityStatus(id, TASK, 'Doing'), stored: () => ({ project_status_mapping_id: writable.doing }) };
+    const statusById = { name: 'updateActivityStatusById', run: (id: string) => updateActivityStatusById(id, TASK, writable.doing), stored: () => ({ project_status_mapping_id: writable.doing }) };
+    const priorityByName = { name: 'updateActivityPriority', run: (id: string) => updateActivityPriority(id, TASK, 'Task Low'), stored: () => ({ priority_id: writable.low }) };
+    const priorityById = { name: 'updateActivityPriorityById', run: (id: string) => updateActivityPriorityById(id, TASK, writable.low), stored: () => ({ priority_id: writable.low }) };
+    const reassign = (to: Who) => ({ name: 'reassignActivity', run: (id: string) => reassignActivity(id, TASK, users[to]), stored: () => ({ assigned_to: users[to] }) });
+    const taskWriters = [statusByName, statusById, priorityByName, priorityById, reassign('agentTwo')];
+
+    async function expectTaskRefused(taskId: string, run: () => Promise<unknown>) {
+      const before = await taskRow(taskId);
+      taskEvent.mockClear();
+      await expect(run()).rejects.toMatchObject(taskDenied);
+      expect(await taskRow(taskId)).toEqual(before);
+      expect(taskEvent).not.toHaveBeenCalled();
+      expect(revalidate).not.toHaveBeenCalled();
+    }
+
+    async function expectStored(taskId: string, who: Who, writer: { run: (id: string) => Promise<unknown>; stored: () => Record<string, unknown> }) {
+      taskEvent.mockClear();
+      as(who);
+      await expect(writer.run(taskId)).resolves.toBe(true);
+      expect(await taskRow(taskId)).toMatchObject(writer.stored());
+      expect(taskEvent).toHaveBeenCalled();
+    }
+
+    it.each(taskWriters)('T1: refuses a client portal user on their own client\'s project through $name', async ({ run }) => {
+      const taskId = await seedTask();
+      as('portal');
+      await expectTaskRefused(taskId, () => run(taskId));
+    });
+
+    it.each([
+      { name: 'updateActivityStatus', run: (id: string) => updateActivityStatus(id, TASK, 'No such status') },
+      { name: 'updateActivityPriority', run: (id: string) => updateActivityPriority(id, TASK, 'No such priority') },
+    ])('T2: refuses the portal user before $name looks the name up', async ({ run }) => {
+      const taskId = await seedTask();
+      as('portal');
+      await expectTaskRefused(taskId, () => run(taskId));
+    });
+
+    it.each(taskWriters)('T3: stores the change an MSP user with project:update makes through $name', async (writer) => {
+      await expectStored(await seedTask(), 'admin', writer);
+    });
+
+    it.each([statusByName, statusById, reassign('seatPeer')])(
+      'T4: lets a seat technician without project:update use $name on a shared project',
+      async (writer) => {
+        expect(CO_MANAGED_SEAT_ROLE_GRANTS).not.toContain('project:update');
+        await expectStored(await seedTask(), 'seatMember', writer);
+      },
+    );
+
+    it.each([priorityByName, priorityById])('T5: still refuses that seat technician through $name', async ({ run }) => {
+      const taskId = await seedTask();
+      as('seatMember');
+      await expectTaskRefused(taskId, () => run(taskId));
     });
   });
 

@@ -3,7 +3,8 @@
 import {
   ActivityType,
   Activity,
-  type IUserWithRoles
+  type IUserWithRoles,
+  isMspPrincipalUserType
 } from "@alga-psa/types";
 import { createTenantKnex, tenantDb } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth";
@@ -30,6 +31,14 @@ function formatLiveUpdateDisplayName(user: any): string {
 
 // Schedule entries, time entries and workflow tasks each have their own access or approval rules,
 // which these actions do not apply. They change none of them and refuse those types as unsupported.
+
+/**
+ * Project task writes here are for MSP staff, as ticket writes are. Each action asks before it looks anything up.
+ * The project board's own actions and the checks they share with this file are not affected.
+ */
+function assertStaffTaskWrite(user: { user_type?: string | null }): void {
+  if (!isMspPrincipalUserType(user.user_type)) throw new Error('Permission denied: Cannot update project');
+}
 
 /** Priority and assignee edits, under the same checks as the project board. */
 async function editProjectTask(
@@ -68,6 +77,7 @@ export const updateActivityStatus = withAuth(async (
 
       switch (activityType) {
         case ActivityType.PROJECT_TASK:
+          assertStaffTaskWrite(user);
           // The name counts only among the statuses this task can have.
           const statusOption = (await loadProjectTaskStatusOptions(trx, tenant, activityId))
             .find((option) => option.name === newStatus);
@@ -179,6 +189,7 @@ export const updateActivityStatusById = withAuth(async (
         }
 
         case ActivityType.PROJECT_TASK:
+          assertStaffTaskWrite(user);
           await assertTaskEditAllowed(trx, tenant, user as IUserWithRoles, activityId, { project_status_mapping_id: statusId });
           return await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
             taskId: activityId,
@@ -476,6 +487,7 @@ export const updateActivityPriority = withAuth(async (
           break;
 
         case ActivityType.PROJECT_TASK:
+          assertStaffTaskWrite(user);
           // For project tasks, we need to get the priority ID
           const projectTaskPriority = await tenantScopedTable("priorities")
             .where("priority_name", newPriority)
@@ -552,6 +564,7 @@ export const updateActivityPriorityById = withAuth(async (
           break;
 
         case ActivityType.PROJECT_TASK:
+          assertStaffTaskWrite(user);
           await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: priorityId });
           break;
 
@@ -603,6 +616,7 @@ export const reassignActivity = withAuth(async (
     await withTransaction(db, async (trx: Knex.Transaction) => {
       switch (activityType) {
         case ActivityType.PROJECT_TASK:
+          assertStaffTaskWrite(user);
           await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { assigned_to: newAssigneeId });
           break;
 
