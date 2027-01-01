@@ -290,16 +290,18 @@ export function ContactBentoLayout({
     setPortalSummary(initialPortalSummary);
   }, [initialPortalSummary]);
 
-  const handleInvitationChanged = async () => {
-    onChangesSaved?.();
-    // Full server-rendered contact pages cannot supply a refresh callback.
-    // Refresh our own tile and hero as well as notifying the quick-view opener.
+  const refreshPortalSummary = async () => {
     try {
       const summary = await getContactPortalSummary(contact.contact_name_id);
       if (!isReturnedActionError(summary)) setPortalSummary(summary);
     } catch (error) {
       console.error('Failed to refresh contact portal summary:', error);
     }
+  };
+
+  const handleInvitationChanged = async () => {
+    onChangesSaved?.();
+    await refreshPortalSummary();
   };
 
   // The interactions tile owns its refresh after edits. Full-page callers can
@@ -461,6 +463,9 @@ export function ContactBentoLayout({
           closeDrawer();
           onChangesSaved?.();
           void onContactUpdated?.();
+          if (updated.email?.trim().toLowerCase() !== contact.email?.trim().toLowerCase()) {
+            void refreshPortalSummary();
+          }
         }}
         onCancel={closeDrawer}
       />,

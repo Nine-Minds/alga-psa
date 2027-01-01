@@ -1619,8 +1619,8 @@ export class ClientService extends BaseService<IClient> {
 
   /**
    * One transaction holding the tenant billing lock and then update on the client, permission checks,
-   * and the shared rules' refusals as API errors. A body that carries a billing setting needs `billing:update` on top of the client
-   * permission the controller checks: `update()` refuses the same fields on the client itself.
+   * and the shared rules' refusals as API errors. Profiles are billing settings: every write needs
+   * `billing:update` on top of the client permission the controller checks.
    */
   private async withBillingProfileWrite<T>(
     clientId: string,
@@ -1633,8 +1633,8 @@ export class ClientService extends BaseService<IClient> {
       return await withTransaction(knex, async (trx) => {
         await lockTenantBilling(trx, context.tenant);
         await this.authorizeClientWrite(trx, clientId, context);
-        if (Object.keys(settings).length > 0 && !(await this.clientBillingWritable(context, trx))) {
-          throw new ForbiddenError('Permission denied: Cannot change billing profile settings without billing:update');
+        if (!(await this.clientBillingWritable(context, trx))) {
+          throw new ForbiddenError('Permission denied: Cannot manage billing profiles without billing:update');
         }
         return write(trx, settings);
       });

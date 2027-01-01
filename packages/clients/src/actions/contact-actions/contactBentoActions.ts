@@ -7,7 +7,7 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
-import { invitationRefusedAtUseTime } from '@alga-psa/portal-shared/lib/portalInvitationStateQuery';
+import { invitationRefusedAtUseTime, invitationRevokedForMainEmailChange } from '@alga-psa/portal-shared/lib/portalInvitationStateQuery';
 
 export interface ContactTicketSummaryRow {
   ticket_id: string;
@@ -53,11 +53,8 @@ export interface ContactPortalSummary {
    */
   invitedAt: string | null;
   /**
-   * The standing of that latest invitation. Lapsed invitations are retained, so
-   * "there is a row" no longer means "an invitation is outstanding"; `expired`
-   * also covers a link the setup page refuses (deactivated contact, or an
-   * address the contact no longer has), by the same rule the client's contact
-   * list classifies on.
+   * The state of the latest invitation. Expired includes lapsed links and
+   * links refused because the contact is inactive or the main email changed.
    */
   invitationState: 'none' | 'pending' | 'expired';
 }
@@ -268,7 +265,7 @@ export const getContactPortalSummary = withAuth(async (
 
   return withTransaction(knex, async (trx) => {
     await assertContactReadable(trx, tenant, user as IUserWithRoles, contactId);
-    const [portalUser, latestInvitation, contactRow, additionalAddresses] = await Promise.all([
+    const [portalUser, latestInvitation, contactRow] = await Promise.all([
       scopedTable(trx, tenant, 'users')
         .where({ contact_id: contactId, user_type: 'client' })
         .select('is_inactive', 'last_login_at')
@@ -283,34 +280,22 @@ export const getContactPortalSummary = withAuth(async (
         .where({ contact_name_id: contactId })
         .select('email', 'is_inactive')
         .first(),
-      // An invitation mailed to an address the MSP later kept as an additional
-      // one still reaches this contact, so the tile judges the link against
-      // every address they can receive at — the rule verifyToken applies.
-      scopedTable(trx, tenant, 'contact_additional_email_addresses')
-        .where({ contact_name_id: contactId })
-        .select('email_address'),
     ]);
 
-    // Lapsed invitations are kept for the MSP's "who never used theirs?" view,
-    // so the tile has to say which of them is still outstanding instead of
-    // reading "Invitation sent" for ever. A used or revoked latest row means
-    // there is nothing outstanding (revoking stamps used_at).
-    const invitationState: ContactPortalSummary['invitationState'] = !latestInvitation
-      ? 'none'
-      : latestInvitation.used_at
-        ? 'none'
-        : new Date(latestInvitation.expires_at) < new Date()
-          ? 'expired'
-          : invitationRefusedAtUseTime({
-            contactInactive: contactRow?.is_inactive,
-            contactEmails: [
-              contactRow?.email,
-              ...(additionalAddresses ?? []).map((row: { email_address: string | null }) => row.email_address),
-            ],
-            invitationEmail: latestInvitation.email,
-          })
-            ? 'expired'
-            : 'pending';
+    let invitationState: ContactPortalSummary['invitationState'] = 'none';
+    if (latestInvitation?.used_at) {
+      if (invitationRevokedForMainEmailChange(latestInvitation.metadata)) {
+        invitationState = 'expired';
+      }
+    } else if (latestInvitation) {
+      const unusable = new Date(latestInvitation.expires_at) <= new Date()
+        || invitationRefusedAtUseTime({
+          contactInactive: contactRow?.is_inactive,
+          contactEmail: contactRow?.email,
+          invitationEmail: latestInvitation.email,
+        });
+      invitationState = unusable ? 'expired' : 'pending';
+    }
 
     // A resend renews the row it reuses, so created_at alone would keep
     // reporting the first attempt long after the contact was chased up.

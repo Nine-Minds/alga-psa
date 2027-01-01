@@ -71,6 +71,6 @@ describe('portal invitation send flow tenant-scoped query contract', () => {
     expect(source).toContain('isSharedMailboxContact(trx, tenant, contactId)');
     expect(source).toContain('assertContactIsNotSharedMailbox(trx, tenant, targetUser.contact_id)');
     expect(source).toContain("contact.contact_kind === 'shared_mailbox'");
-    expect(source).toContain('isSharedMailboxContact(knex, tenant, contact.contact_name_id)');
+    expect(source).toContain('isSharedMailboxContact(trx, tenant, contact.contact_name_id)');
   });
 });

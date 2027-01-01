@@ -107,7 +107,7 @@ describe('a requester from another client (integration)', () => {
   it('applies the rest of an unattended update and keeps the current requester', async () => {
     const { ticket_id } = await create({ contact_id: f.contactId }, 'refuse');
     await db.transaction((trx) => TicketModel.updateTicket(
-      ticket_id, { title: 'Renamed by webhook', contact_name_id: f.foreignContactId }, f.tenant, trx,
+      ticket_id, { title: 'Renamed by webhook', contact_name_id: f.foreignContactId }, f.tenant, trx, TEST_ACTIVITY,
       { boardFieldPolicy: 'fallback' },
     ));
     expect(await stored(ticket_id)).toMatchObject({ title: 'Renamed by webhook', contact_name_id: f.contactId });
@@ -124,3 +124,5 @@ describe('a requester from another client (integration)', () => {
     expect(await stored(ticket_id)).toMatchObject({ contact_name_id: f.contactId });
   });
 });
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

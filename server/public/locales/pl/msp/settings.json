@@ -757,6 +757,8 @@
           "portalSelectable": "Użytkownicy portalu klienta mogą wybrać ten status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Stosuj zasady ponownego otwierania do rozmów e-mail",
+          "emailConversationsHelp": "Działa tylko wtedy, gdy włączono ponowne otwieranie zamkniętych zgłoszeń po otrzymaniu odpowiedzi.",
           "enabledLabel": "Otwórz ponownie zamknięte zgłoszenia przy przychodzących odpowiedziach",
           "enabledHelp": "Dotyczy odpowiedzi w wątkach dopasowanych do już zamkniętych zgłoszeń na tej tablicy.",
           "cutoffHoursLabel": "Próg ponownego otwarcia (godziny)",

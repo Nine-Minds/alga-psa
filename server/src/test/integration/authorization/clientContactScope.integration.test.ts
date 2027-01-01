@@ -95,6 +95,7 @@ import { getContactPortalSummary, getContactRelatedWork, getContactStats } from 
 import { createClientLocation, updateClientLocation, deleteClientLocation, setDefaultClientLocation }
   from '../../../../../packages/clients/src/actions/clientLocationActions';
 import { mergeClientIntoParent } from '../../../../../packages/clients/src/actions/clientMergeActions';
+import { setClientTemplateAsync, updateClientBillingScheduleAsync } from '../../../../../packages/clients/src/lib/billingHelpers';
 import { createClientRowImporter } from '../../../../../packages/clients/src/lib/recordsImport/clientRowImporter';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
@@ -866,6 +867,16 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       const plainLocation = await createClientLocation(plain.client_id, { ...input, client_id: plain.client_id } as any);
       expect(plainLocation).toMatchObject({ client_id: plain.client_id });
       expect(await deleteClientLocation((plainLocation as { location_id: string }).location_id)).toBeUndefined();
+    });
+
+    it('T004 denies the client billing schedule and invoice template writes outside scope', async () => {
+      asUser(restrictedId);
+      const before = await db('clients').where({ tenant, client_id: clients.c }).first();
+      const schedule = { billingCycle: 'quarterly' as const, anchor: { dayOfMonth: 1, monthOfYear: 1 } };
+      await expect(setClientTemplateAsync(clients.c, null)).rejects.toThrow(/not found/i);
+      await expect(updateClientBillingScheduleAsync({ clientId: clients.c, ...schedule })).rejects.toThrow(/not found/i);
+      expect(await db('clients').where({ tenant, client_id: clients.c }).first()).toEqual(before);
+      await expect(setClientTemplateAsync(clients.a, null)).resolves.toBeUndefined();
     });
 
     it('T006 refuses Client Pulse before sending any section query', async () => {

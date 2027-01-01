@@ -407,7 +407,7 @@
       "resendCount_other": "sent again {{count}} times",
       "unusable": {
         "contactInactive": "This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.",
-        "emailChanged": "This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact's current address."
+        "emailChanged": "This link expired because it was sent to a previous main email. Resend the invitation to send a new link to the current main email."
       }
     },
     "actions": {

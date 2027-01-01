@@ -148,6 +148,12 @@ export async function deleteContactCascade(
   contactId: string,
   options: DeleteContactCascadeOptions = {}
 ): Promise<number> {
+  // Lock the contact before deleting its invitations, matching completion and issuance.
+  const contactRecord = await tenantScopedTable(trx, 'contacts', tenant)
+    .where({ contact_name_id: contactId })
+    .forUpdate()
+    .first('notes_document_id');
+
   await options.deleteTags?.(trx, contactId);
 
   // Child records owned by the contact
@@ -164,11 +170,6 @@ export async function deleteContactCascade(
   await tenantScopedTable(trx, 'rmm_organization_mappings', tenant)
     .where({ default_contact_id: contactId })
     .update({ default_contact_id: null, updated_at: new Date().toISOString() });
-
-  const contactRecord = await tenantScopedTable(trx, 'contacts', tenant)
-    .where({ contact_name_id: contactId })
-    .select('notes_document_id')
-    .first();
 
   if (contactRecord?.notes_document_id) {
     await tenantScopedTable(trx, 'document_block_content', tenant)
@@ -1164,9 +1165,11 @@ export class ContactModel {
       primary_email_custom_type?: string | null;
     };
     updateData.client_id = canonicalUuid(updateData.client_id);
-    const target = tenantScopedTable(trx, 'contacts', tenant).where('contact_name_id', contactId);
-    if (updateData.client_id !== undefined) target.forUpdate();
-    const existingContact = await target.first<ContactRecord>();
+    const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
+      .where('contact_name_id', contactId)
+      // Serialize address edits with invitation issuance and completion.
+      .forUpdate()
+      .first<ContactRecord>();
 
     if (!existingContact) {
       throw new Error('NOT_FOUND: Contact not found');
@@ -1183,7 +1186,7 @@ export class ContactModel {
 
     if (updateData.email?.trim()) {
       const normalizedEmail = updateData.email.trim().toLowerCase();
-      if (normalizedEmail !== existingContact.email?.toLowerCase()) {
+      if (normalizedEmail !== normalizeEmailAddress(existingContact.email ?? '')) {
         primaryEmailChanged = true;
         const incomingRowsOmitted = updateData.additional_email_addresses === undefined;
         const incomingAdditionalRows = updateData.additional_email_addresses ?? [];
@@ -1421,6 +1424,28 @@ export class ContactModel {
     const hydratedContact = await this.getContactById(contactId, tenant, trx);
     if (!hydratedContact) {
       throw new Error('SYSTEM_ERROR: Failed to load contact after update');
+    }
+
+    if (primaryEmailChanged) {
+      const mainEmail = normalizeEmailAddress(hydratedContact.email ?? '');
+      const pendingInvitations = () => tenantScopedTable(trx, 'portal_invitations', tenant)
+        .where({ contact_id: contactId, used_at: null })
+        .where('expires_at', '>', trx.raw('statement_timestamp()'));
+      const pending: Array<{ invitation_id: string; email: string | null }> = await pendingInvitations()
+        .select('invitation_id', 'email');
+      const revokedIds = pending
+        .filter(({ email }) => normalizeEmailAddress(email ?? '') !== mainEmail)
+        .map(({ invitation_id }) => invitation_id);
+      if (revokedIds.length > 0) {
+        await pendingInvitations().whereIn('invitation_id', revokedIds).update({
+          used_at: trx.raw('statement_timestamp()'),
+          metadata: trx.raw("coalesce(metadata, '{}'::jsonb) || ?::jsonb", [JSON.stringify({
+            revoked: true,
+            revoked_at: new Date().toISOString(),
+            revoked_reason: 'email_changed',
+          })]),
+        });
+      }
     }
 
     return { ...hydratedContact, removedLocationCount, removedGroups } as IContact;
