@@ -12,7 +12,9 @@
  */
 
 import Stripe from 'stripe';
-import { Knex } from 'knex';
+import { stripeWebhookSecretName } from '@alga-psa/types';
+import { StripeTenantUnconfiguredError, verifyStripeReconciliationConfiguration, verifyStripeTenantConfiguration } from './stripeTenantAccount';
+export { StripeTenantAccountMismatchError } from './stripeTenantAccount';
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -20,7 +22,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import { evaluateStripeAch, stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
-import type { StripeCustomerSnapshot, StripePaymentMethodSnapshot } from './stripeImportClassifier';
+import { ownershipOf, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot } from './stripeImportClassifier';
 import { StripeAchSubmissionRejected } from './stripeAchPolicy';
 import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError, StripeAutopayPreparationError } from './stripeAutopayParams';
@@ -52,62 +54,14 @@ export class StripeCheckoutRejectedError extends Error {
  * Configuration for the Stripe payment provider.
  */
 interface StripePaymentConfig {
-  secretKey: string;
   webhookSecret: string;
   publishableKey: string;
+  accountId: string;
 }
 
-/**
- * Gets Stripe configuration from tenant-specific settings or environment.
- */
-async function getStripePaymentConfig(tenantId: string, includeDisabled = false): Promise<StripePaymentConfig | null> {
-  const knex = await getConnection();
-  const secretProvider = await getSecretProviderInstance();
-
-  // First check for tenant-specific configuration
-  const config = await tenantDb(knex, tenantId).table<IPaymentProviderConfig>('payment_provider_configs')
-    .where({
-      tenant: tenantId,
-      provider_type: 'stripe',
-      ...(!includeDisabled ? { is_enabled: true } : {}),
-    })
-    .first();
-
-  if (config?.credentials_vault_path) {
-    // Use tenant-specific credentials from vault
-    const secretKey = await secretProvider.getTenantSecret(tenantId, 'stripe_payment_secret_key');
-    const publishableKey = config.configuration?.publishable_key as string;
-
-    if (secretKey && publishableKey) {
-      // Webhook secret is optional - only needed for verifying incoming webhooks
-      const webhookSecret = await secretProvider.getTenantSecret(tenantId, 'stripe_payment_webhook_secret') || '';
-      return { secretKey, webhookSecret, publishableKey };
-    }
-    if (includeDisabled) return null;
-  }
-
-  // Fall back to global/environment configuration
-  let secretKey = await secretProvider.getAppSecret('stripe_secret_key');
-  if (!secretKey && process.env.STRIPE_SECRET_KEY) {
-    secretKey = process.env.STRIPE_SECRET_KEY;
-  }
-
-  let webhookSecret = await secretProvider.getAppSecret('stripe_payment_webhook_secret');
-  // Fall back to the main webhook secret if payment-specific not set
-  if (!webhookSecret) {
-    webhookSecret = await secretProvider.getAppSecret('stripe_webhook_secret');
-  }
-
-  let publishableKey = await secretProvider.getAppSecret('stripe_publishable_key');
-  if (!publishableKey && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
-    publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-  }
-
-  if (!secretKey || !webhookSecret || !publishableKey) {
-    return null;
-  }
-
-  return { secretKey, webhookSecret, publishableKey };
+export class StripeTenantAccountUnboundError extends Error {
+  readonly code = 'stripe-import/account-unbound';
+  constructor() { super('stripe-import/account-unbound'); this.name = 'StripeTenantAccountUnboundError'; }
 }
 
 export class StripePaymentProvider implements PaymentProvider {
@@ -129,49 +83,16 @@ export class StripePaymentProvider implements PaymentProvider {
   private async initialize(): Promise<void> {
     if (this.stripe) return;
 
-    this.config = await getStripePaymentConfig(this.tenantId);
-    if (!this.config) {
-      throw new Error('Stripe payment configuration not found for tenant');
-    }
-
-    this.stripe = this.createClient(this.config.secretKey);
-  }
-
-  private createClient(secretKey: string): Stripe {
-    const clientOptions: Stripe.StripeConfig = {
-      apiVersion: '2024-12-18.acacia' as any,
-      typescript: true,
-    };
-
-    // Test-only endpoint override: an explicit STRIPE_API_BASE_URL points the
-    // Stripe SDK at a local emulator. With the variable absent, construction is
-    // byte-for-byte equivalent to the production path and uses Stripe's normal
-    // API endpoint.
-    const apiBaseUrl = process.env.STRIPE_API_BASE_URL;
-    if (apiBaseUrl) {
-      let parsed: URL;
-      try {
-        parsed = new URL(apiBaseUrl);
-      } catch {
-        throw new Error(`Invalid STRIPE_API_BASE_URL: ${apiBaseUrl}`);
-      }
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error(`Invalid STRIPE_API_BASE_URL protocol: ${parsed.protocol}`);
-      }
-      clientOptions.host = parsed.hostname;
-      if (parsed.port) {
-        clientOptions.port = Number(parsed.port);
-      }
-      clientOptions.protocol = parsed.protocol === 'https:' ? 'https' : 'http';
-      logger.info('[StripePaymentProvider] Using STRIPE_API_BASE_URL override', {
-        tenantId: this.tenantId,
-        host: parsed.hostname,
-        port: parsed.port,
-        protocol: clientOptions.protocol,
-      });
-    }
-
-    return new Stripe(secretKey, clientOptions);
+    const knex = await getConnection();
+    const row = await tenantDb(knex, this.tenantId).table<IPaymentProviderConfig>('payment_provider_configs')
+      .where({ tenant: this.tenantId, provider_type: 'stripe', is_enabled: true }).first();
+    if (!row) throw new StripeTenantUnconfiguredError();
+    const { stripe, accountId } = await verifyStripeTenantConfiguration(knex, this.tenantId, row);
+    const secretProvider = await getSecretProviderInstance();
+    const webhookSecretName = stripeWebhookSecretName(row);
+    const webhookSecret = webhookSecretName ? await secretProvider.getTenantSecret(this.tenantId, webhookSecretName) : null;
+    this.config = { accountId, publishableKey: String(row.configuration.publishable_key), webhookSecret: webhookSecret || '' };
+    this.stripe = stripe;
   }
 
   /**
@@ -195,15 +116,10 @@ export class StripePaymentProvider implements PaymentProvider {
     return this.stripe;
   }
 
-  /**
-   * Gets the webhook secret, initializing if needed.
-   */
-  private async getWebhookSecret(): Promise<string> {
+  async getVerifiedAccountId(): Promise<string> {
     await this.ensureInitialized();
-    if (!this.config?.webhookSecret) {
-      throw new Error('Stripe webhook secret not configured');
-    }
-    return this.config.webhookSecret;
+    if (!this.config?.accountId) throw new StripeTenantAccountUnboundError();
+    return this.config.accountId;
   }
 
   capabilities(): PaymentProviderCapabilities {
@@ -239,6 +155,38 @@ export class StripePaymentProvider implements PaymentProvider {
     if (pm.type !== 'card' || !pm.card || typeof pm.customer !== 'string') throw new Error('Saved payment method is not an attached card');
     return { externalPaymentMethodId: pm.id, externalCustomerId: pm.customer, brand: pm.card.brand, last4: pm.card.last4,
       expMonth: pm.card.exp_month, expYear: pm.card.exp_year, fingerprint: pm.card.fingerprint ?? null };
+  }
+
+  /**
+   * How Stripe shows a saved card or bank account against one billing profile: 'attached' to its
+   * mapped customer, 'unattached' (a bank account awaiting verification), or 'refused'. A request
+   * that fails throws, because it says nothing about who owns the method.
+   */
+  async savedPaymentMethodStanding(
+    paymentMethodId: string, customerId: string, clientId: string, billingProfileId: string,
+  ): Promise<'attached' | 'unattached' | 'refused'> {
+    const stripe = await this.getStripe();
+    const accountId = await this.getVerifiedAccountId();
+    let method: Stripe.PaymentMethod;
+    try {
+      method = await stripe.paymentMethods.retrieve(paymentMethodId);
+    } catch (error) {
+      if ((error as Stripe.errors.StripeError).code === 'resource_missing') return 'refused';
+      throw error;
+    }
+    const supported = (method.type === 'card' && method.card) || (method.type === 'us_bank_account' && method.us_bank_account);
+    if (!supported || ownershipOf(method.metadata ?? {}, this.tenantId, accountId, clientId, billingProfileId) === 'claimed-by-other') {
+      return 'refused';
+    }
+    const holder = stripeObjectId(method.customer);
+    if (holder === customerId) return 'attached';
+    return !holder && method.type === 'us_bank_account' ? 'unattached' : 'refused';
+  }
+
+  async assertSavedPaymentMethodOwnership(paymentMethodId: string, customerId: string, clientId: string, billingProfileId: string): Promise<void> {
+    if (await this.savedPaymentMethodStanding(paymentMethodId, customerId, clientId, billingProfileId) !== 'attached') {
+      throw new Error('Selected payment method is not chargeable for this billing profile');
+    }
   }
 
   async readBankSetup(customerId: string, externalId: string, setup: Stripe.SetupIntent) {
@@ -280,11 +228,20 @@ export class StripePaymentProvider implements PaymentProvider {
     if (this.stripe) return Promise.resolve(this.stripe);
     // The tenant can disable new collections before existing debits settle.
     // Use retained credentials only for these provider reads.
-    this.reconciliationStripe ??= getStripePaymentConfig(this.tenantId, true).then((config) => {
-      if (!config) throw new Error('Restore the Stripe connection to reconcile the submitted bank debit');
-      return this.createClient(config.secretKey);
-    });
+    this.reconciliationStripe ??= this.createReconciliationStripe();
     return this.reconciliationStripe;
+  }
+
+  private async createReconciliationStripe(): Promise<Stripe> {
+    const knex = await getConnection();
+    const row = await tenantDb(knex, this.tenantId).table<IPaymentProviderConfig>('payment_provider_configs')
+      .where({ tenant: this.tenantId, provider_type: 'stripe' }).first();
+    try {
+      return (await verifyStripeReconciliationConfiguration(knex, this.tenantId, row)).stripe;
+    } catch (error) {
+      if (!(error instanceof StripeTenantUnconfiguredError)) throw error;
+      throw new Error('Restore the Stripe connection to reconcile the submitted bank debit', { cause: error });
+    }
   }
 
   async getAutopayIntent(id: string): Promise<Stripe.PaymentIntent> {
@@ -473,13 +430,15 @@ export class StripePaymentProvider implements PaymentProvider {
       // Verify the customer still exists in Stripe
       try {
         const customer = await stripe.customers.retrieve(existingMapping.external_customer_id);
-        if (!('deleted' in customer) && customer.metadata?.tenant_id === this.tenantId && customer.metadata?.client_id === clientId &&
+        if (!('deleted' in customer) && customer.metadata?.tenant_id === this.tenantId &&
+            (customer.metadata?.stripe_account_id === undefined || customer.metadata.stripe_account_id === this.config?.accountId) &&
+            customer.metadata?.client_id === clientId &&
             (customer.metadata?.billing_profile_id === billingProfileId || (!customer.metadata?.billing_profile_id && existingMapping.billing_profile_id === billingProfileId))) {
-          // Legacy default-profile customer mappings predate the profile metadata key.
-          // The migrated local mapping is the authority for that one backfilled profile.
-          if (!customer.metadata?.billing_profile_id) {
+          // Legacy mappings may omit account/profile stamps; this provider is already confined to its verified account.
+          if (!customer.metadata?.billing_profile_id || customer.metadata?.stripe_account_id === undefined) {
             await stripe.customers.update(existingMapping.external_customer_id, { metadata: {
               ...customer.metadata, tenant_id: this.tenantId, client_id: clientId, billing_profile_id: billingProfileId,
+              stripe_account_id: this.config?.accountId ?? '',
             } });
           }
           return existingMapping.external_customer_id;
@@ -500,7 +459,8 @@ export class StripePaymentProvider implements PaymentProvider {
     });
     const matchedCustomer = existingCustomers.data.find((customer) =>
       (customer as any).deleted !== true && customer.metadata?.tenant_id === this.tenantId &&
-      customer.metadata?.client_id === clientId && customer.metadata?.billing_profile_id === billingProfileId
+      customer.metadata?.stripe_account_id === this.config?.accountId && customer.metadata?.client_id === clientId &&
+      customer.metadata?.billing_profile_id === billingProfileId
     );
 
     const createCustomer = async () => {
@@ -512,6 +472,7 @@ export class StripePaymentProvider implements PaymentProvider {
           tenant_id: this.tenantId,
           client_id: clientId,
           billing_profile_id: billingProfileId,
+          stripe_account_id: this.config?.accountId ?? '',
           source: 'alga_psa_invoice_payment',
         },
       });
@@ -548,7 +509,7 @@ export class StripePaymentProvider implements PaymentProvider {
           provider_type: 'stripe',
           external_customer_id: customerId,
           email,
-          metadata: { name },
+          metadata: { name, stripe_account_id: this.config?.accountId ?? '' },
           updated_at: trx.fn.now(),
         } as any)
         .onConflict(['tenant', 'client_id', 'billing_profile_id', 'provider_type'])
@@ -732,11 +693,7 @@ export class StripePaymentProvider implements PaymentProvider {
       // Stripe's constructEvent throws if signature is invalid
       Stripe.webhooks.constructEvent(payload, signature, this.config.webhookSecret);
       return true;
-    } catch (error) {
-      logger.warn('[StripePaymentProvider] Webhook signature verification failed', {
-        tenantId: this.tenantId,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
+    } catch {
       return false;
     }
   }
