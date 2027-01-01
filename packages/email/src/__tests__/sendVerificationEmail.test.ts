@@ -16,7 +16,7 @@ vi.mock('../emailLocaleResolver', () => ({
   getUserInfoForEmail: async () => null,
   resolveEmailLocale: async () => 'en',
 }));
-vi.mock('../TenantEmailService', () => ({ TenantEmailService: { sendEmail } }));
+vi.mock('../TenantEmailService', () => ({ TenantEmailService: { getInstance: () => ({ sendEmail }) } }));
 
 import { sendVerificationEmail } from '../sendVerificationEmail';
 
@@ -38,17 +38,16 @@ describe('sendVerificationEmail', () => {
   const params = { tenant: 'test-tenant', email: 'recipient@example.invalid', token: 'fixture', registrationId: 'fixture' };
 
   it('supplies the client name to the real database renderer', async () => {
-    sendEmail.mockImplementation(async ({ templateProcessor, ...options }) => {
-      expect(options.locale).toBe('en');
-      expect(await templateProcessor.process(options)).toEqual({
+    sendEmail.mockResolvedValue({ success: true });
+    await expect(sendVerificationEmail(params)).resolves.toBe(true);
+    expect(sendEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      locale: 'en',
+      renderedTemplate: {
         subject: 'Verify your email for Example & Co',
         html: '<p>Example &amp; Co</p>',
         text: 'Example & Co',
-      });
-      return { success: true };
-    });
-    await expect(sendVerificationEmail(params)).resolves.toBe(true);
-    expect(sendEmail).toHaveBeenCalledOnce();
+      },
+    }));
   });
 
   it('returns false on delivery failure', async () => {

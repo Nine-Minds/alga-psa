@@ -28,8 +28,8 @@ export function renderEmailTemplate(
 ): string {
   try {
     const render = Handlebars.compile(content, { noEscape });
-    // The preflight discards rendered output, including anything the log helper emits.
-    return render(data, quiet ? { helpers: { log: () => undefined } } : undefined);
+    // Email templates must never write their data to the console.
+    return render(data, { helpers: { log: () => undefined } });
   } catch (error) {
     if (quiet) throw new EmailTemplateRenderError(templateName, field);
 

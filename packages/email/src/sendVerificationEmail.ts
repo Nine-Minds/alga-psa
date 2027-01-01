@@ -49,16 +49,18 @@ export async function sendVerificationEmail({
         currentYear: new Date().getFullYear()
       };
 
-      // Create database template processor
+      // Resolve the finished fields before the tenant service can queue the message.
       const templateProcessor = new DatabaseTemplateProcessor(knex, 'email-verification');
-
-      // Use TenantEmailService to send the email
-      const result = await TenantEmailService.sendEmail({
+      const renderedTemplate = await templateProcessor.process({
+        templateData,
+        tenantId: tenant,
+        locale: recipientLocale,
+      });
+      const result = await TenantEmailService.getInstance(tenant).sendEmail({
         mailClass: 'account',
         tenantId: tenant,
         to: email,
-        templateProcessor,
-        templateData,
+        renderedTemplate,
         locale: recipientLocale
       });
 

@@ -87,9 +87,9 @@ describe('sendPasswordResetEmail provider fallback boundary', () => {
   });
 
   it('renders the English database template without calling the explicit system fallback', async () => {
-    const tenantSendEmail = vi.fn(async ({ templateProcessor, ...options }) => {
-      expect(options.locale).toBe('en');
-      await expect(templateProcessor.process(options)).resolves.toEqual({
+    const tenantSendEmail = vi.fn(async ({ renderedTemplate, locale }) => {
+      expect(locale).toBe('en');
+      expect(renderedTemplate).toEqual({
         subject: 'Reset for AlgaPSA',
         html: '<p>Test User</p>',
         text: baseParams.resetLink,
@@ -107,7 +107,7 @@ describe('sendPasswordResetEmail provider fallback boundary', () => {
   });
 
   it('calls a distinct system fallback once and accepts its success after a tenant failure', async () => {
-    const tenantSendEmail = vi.fn(async () =>
+    const tenantSendEmail = vi.fn(async (_params: Parameters<TenantEmailService['sendEmail']>[0]) =>
       sendResult({ providerId: 'tenant-smtp', providerType: 'smtp', error: 'tenant smtp down' })
     );
     mockedGetInstance.mockReturnValue({ sendEmail: tenantSendEmail } as any);
@@ -121,6 +121,7 @@ describe('sendPasswordResetEmail provider fallback boundary', () => {
     expect(tenantSendEmail).toHaveBeenCalledTimes(1);
     expect(mockedGetSystemEmailService).toHaveBeenCalledTimes(1);
     expect(systemSendEmail).toHaveBeenCalledTimes(1);
+    expect(systemSendEmail.mock.calls[0][0]).toBe(tenantSendEmail.mock.calls[0][0]);
   });
 
   it('does not retry a failure already returned by the system-email-provider', async () => {

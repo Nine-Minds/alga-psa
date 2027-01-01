@@ -1,5 +1,30 @@
 # Email template delivery repair
 
+## Authentication delivery and logging
+
+Password reset and verification resolve their database templates before handing a message to the tenant service. A render failure still throws from the password-reset sender and returns `false` from the verification sender. The delayed queue stores finished subject, HTML and text as plain fields. The retry consumer and the password-reset system fallback use those same fields, including any literal braces introduced by a template value.
+
+The email renderer overrides Handlebars' `log` helper for each invocation. Normal failures still warn with the template name, field and safe location. Quiet preflight still suppresses application warnings.
+
+On starting revision `62941192cb425a157fb803a92ef1742b9ef7a372`, the focused suite failed 10 of 13 cases. Both senders reported success for all six malformed fields when rate limited with a ready queue. Both valid rate-limited messages reached the queue before rendering. Ordinary rendering emitted template-controlled output on both the successful path and the invocation that later failed. The immediate-send controls and quiet preflight passed.
+
+All 13 focused cases pass with the repair. The six malformed cases identify the template and field with zero enqueues or provider deliveries. The valid controls deliver through the tenant service and drain the real queue through its JSON storage boundary. They check three Handlebars calls per message, one per field, and verify that literal Handlebars syntax in a value survives delivery. A runtime helper failure leaves the readable diagnostic and keeps the synthetic value out of console output and application logs.
+
+| Fresh run | Passed | Skipped |
+| --- | ---: | ---: |
+| Email workspace, including the 13 new cases | 700 | 0 |
+| Notifications workspace | 234 | 0 |
+| Server email units, including 23 uniform-subject and three retry-audience tests | 92 | 0 |
+| Migrated survey integration, including both real sender branches | 7 | 0 |
+| Standalone stored-template scanner tests | 3 | 0 |
+| Loopback SMTP harness | 1 | 0 |
+
+All listed runs finished without failures. The email workspace defaults exclude the database-only suites. The email and notifications builds and typechecks, the Temporal packaging contract, and the full server typecheck with a 12 GiB Node heap passed. The standalone scanner checked 731 templates and 2,193 fields with zero invalid fields on the migrated disposable database. Scan the target database before rollout.
+
+The fresh loopback SMTP capture contains two deliveries. The real verification sender produced `Verify your email for Example & Co`. Its HTML introduction ended with `for <strong>Example &amp; Co</strong>.` and its text ended with `for Example & Co.`. Calling the tenant service with the same database processor and omitting the client name produced `Verify your email`, with both introductions ending at `to activate your account.`. Neither capture contained literal template tags. The evidence excludes recipients and verification URLs.
+
+The survey video, screenshots and related downloads in the [static review guide](http://100.117.103.107:8787/index.html) are historical. The guide links to the fresh automated verification and redacted SMTP capture. Reviewers can retrieve the QA login with `node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa` and keep its output private.
+
 ## Worker image and notification mocks
 
 The candidate image in run 53156302812 imported `@alga-psa/marketing/lib/posts` from GitHub's merge revision `15bbc6c6fe9a6218036724e1540a9136bc7d1e04`. The import reached `/app/packages/email/dist/index.js`, where Node failed to resolve Handlebars. The Temporal production stages link `/app/packages/node_modules` to the worker's dependency directory. The worker now declares the same Handlebars range as the email package. Both worker Docker targets already guard the marketing imports during the build. [Failed candidate image](https://github.com/Nine-Minds/alga-psa/actions/runs/53156302812/job/164606873582)
@@ -8,7 +33,7 @@ The CE and EE server runtime images install the root dependencies, which include
 
 Event delivery imports the shared renderer from the email package's renderer entry point. Tests can stub the root email delivery exports while the sender still invokes real Handlebars. The delimiter suite also exposes the real renderer in its email mock. The asset and co-managed SLA suites already use partial mocks. The inbound reply journey stubs the provider and the seat reply journey spies on the real service.
 
-## Fresh verification
+## Verification of the prior worker and notification repair
 
 | Run | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |

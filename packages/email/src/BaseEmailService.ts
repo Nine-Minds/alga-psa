@@ -91,6 +91,8 @@ export interface BaseEmailParams {
   replyTo?: string | EmailAddress;
   templateProcessor?: ITemplateProcessor;
   templateData?: Record<string, any>;
+  /** Finished template fields. These survive delayed queue serialization unchanged. */
+  renderedTemplate?: EmailTemplateContent;
   headers?: Record<string, string>;
   providerId?: string;
   userId?: string;  // For per-user rate limiting (optional)
@@ -714,8 +716,9 @@ export abstract class BaseEmailService {
       let html: string;
       let text: string | undefined;
 
-      // Process template if processor is provided
-      if (params.templateProcessor) {
+      if (params.renderedTemplate) {
+        ({ subject, html, text } = params.renderedTemplate);
+      } else if (params.templateProcessor) {
         const templateContent = await params.templateProcessor.process({
           templateData: params.templateData,
           tenantId: params.tenantId,

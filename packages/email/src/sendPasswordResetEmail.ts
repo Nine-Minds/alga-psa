@@ -26,7 +26,7 @@ export async function sendPasswordResetEmail({
   supportEmail,
   clientName
 }: SendPasswordResetEmailParams): Promise<boolean> {
-  logger.info('[sendPasswordResetEmail] Starting email send', { email, tenant });
+  logger.info('[sendPasswordResetEmail] Starting email send', { tenant });
 
   try {
     return await runWithTenant(tenant, async () => {
@@ -44,7 +44,6 @@ export async function sendPasswordResetEmail({
 
       logger.info('[sendPasswordResetEmail] Resolved locale for password reset email:', {
         locale: recipientLocale,
-        email,
         userId: recipientInfo.userId,
         userType: recipientInfo.userType
       });
@@ -60,15 +59,19 @@ export async function sendPasswordResetEmail({
         currentYear: new Date().getFullYear()
       };
 
-      // Create database template processor to get the template from tenant DB
+      // Resolve the finished fields before the tenant service can queue the message.
       logger.info('[sendPasswordResetEmail] Creating template processor for password-reset template');
       const templateProcessor = new DatabaseTemplateProcessor(knex, 'password-reset');
+      const renderedTemplate = await templateProcessor.process({
+        templateData,
+        tenantId: tenant,
+        locale: recipientLocale,
+      });
 
       const emailParams = {
         mailClass: 'account' as const,
         to: email,
-        templateProcessor,
-        templateData,
+        renderedTemplate,
         locale: recipientLocale, // Pass resolved locale
         tenantId: tenant,
         userId: recipientInfo.userId,
