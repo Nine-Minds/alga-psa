@@ -75,7 +75,17 @@ export interface AdjustmentAccountingCreditApplicationEvidence extends Adjustmen
 export interface AdjustmentAccountingProvider {
   /** Opt into the second cash step only when the destination requires a note followed by a refund. */
   cashNoteRefund: boolean;
-  supportsStep(step: AdjustmentAccountingStep): boolean;
+  /**
+   * One step name can cover several operations (cash, spendable credit and
+   * repayment are all corrections). Pass the request to decide per operation.
+   */
+  supportsStep(step: AdjustmentAccountingStep, request?: AdjustmentAccountingStepRequest): boolean;
+  /**
+   * Name a missing or invalid destination prerequisite, such as an item or
+   * account mapping, before any write intent is recorded. The step stays
+   * blocked and is checked again on a later cycle.
+   */
+  writeBlocker?(request: AdjustmentAccountingStepRequest): Promise<string | undefined>;
   lookup(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingLookup>;
   /**
    * Read current credit, invoice and allocation evidence from the bound

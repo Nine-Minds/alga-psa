@@ -169,3 +169,34 @@ it.each([429, 503])('surfaces HTTP%s once without refreshing credentials and rec
   expect(state.secrets.get(`${tenant}:qbo_credentials`)).toBe(original);
   expect(state.writes).toBe(0);
 });
+
+it('replays a repeated requestid and voids a payment through the real client', async () => {
+  const [customer] = await service.query<{ Id: string }>(
+    "SELECT * FROM Customer WHERE DisplayName = 'Recovery Customer'",
+  );
+  const sale = await service.create<any>('Invoice', {
+    CustomerRef: { value: customer.Id },
+    Line: [{ DetailType: 'SalesItemLineDetail', Amount: 50, SalesItemLineDetail: { ItemRef: { value: '1' } } }],
+  });
+  const refund = {
+    CustomerRef: { value: customer.Id }, DepositToAccountRef: { value: '4' },
+    Line: [{ DetailType: 'SalesItemLineDetail', Amount: 10, SalesItemLineDetail: { ItemRef: { value: '1' } } }],
+  };
+  const first = await service.create<any>('RefundReceipt', refund, 'ap-same-key');
+  const repeated = await service.create<any>('RefundReceipt', refund, 'ap-same-key');
+  expect(repeated.Id).toBe(first.Id);
+
+  const payment = await service.create<any>('Payment', {
+    CustomerRef: { value: customer.Id }, TotalAmt: 50,
+    Line: [{ Amount: 50, LinkedTxn: [{ TxnId: sale.Id, TxnType: 'Invoice' }] }],
+  });
+  const voided = await service.voidPayment(payment.Id, payment.SyncToken);
+  expect(voided).toMatchObject({ Id: payment.Id, TotalAmt: 0, PrivateNote: 'Voided', Line: [] });
+  expect(await service.read<any>('Invoice', sale.Id)).toMatchObject({ Balance: 50 });
+  await expect(service.voidPayment(payment.Id, payment.SyncToken)).rejects.toMatchObject({ code: 'QBO_STALE_OBJECT' });
+
+  const posts = (await journal()).filter((request: any) => request.method === 'POST' && request.path.includes(`/company/${realm}/`));
+  expect(posts.map((request: any) => request.path)).toEqual(expect.arrayContaining([
+    expect.stringContaining('refundreceipt'), expect.stringContaining('payment'),
+  ]));
+});

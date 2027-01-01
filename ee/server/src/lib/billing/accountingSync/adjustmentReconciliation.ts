@@ -830,7 +830,14 @@ async function deliverStep(
     }
     const hold = await absentWriteHold(knex, op.op_id, request);
     if (hold) return { state: 'review', reason: hold };
-    if (!provider.supportsStep(request.step)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
+    if (!provider.supportsStep(request.step, request)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
+    let blocker: string | undefined;
+    try {
+      blocker = await provider.writeBlocker?.(request);
+    } catch {
+      blocker = 'accounting_prerequisite_unavailable';
+    }
+    if (blocker) return { state: 'blocked', reason: blocker };
     // Stable-reference lookup must come first. A completed application may
     // already have consumed this balance, so recover its mapping directly.
     let creditEvidence: AdjustmentAccountingCreditApplicationEvidence | undefined;
@@ -1560,7 +1567,7 @@ async function resolveOwnershipDisputes(
     const absent: (AdjustmentAccountingLookup & { kind: 'absent' })[] = [];
     const correction = proof.work.find(step => step.step === 'correction');
     for (const step of proof.outstanding) {
-      if (!provider.supportsStep(step.step)) return { valid: false, evidence };
+      if (!provider.supportsStep(step.step, requestFor(owner, binding, step))) return { valid: false, evidence };
       if (step.state !== 'ready') {
         const dependency = await waitingAbsencePrerequisite(scope.knex, owner, step);
         if (!dependency || !absent.some(checked =>

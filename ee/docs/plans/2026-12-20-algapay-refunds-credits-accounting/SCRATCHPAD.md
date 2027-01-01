@@ -47,3 +47,22 @@ TEST_DB_PORT=5432 REQUIRE_DB=1 npx vitest run --root server \
 ```
 
 The test creates a disposable database and runs the billing migrations before inserting legacy fixtures. It applies the ledger migration, checks the $100 cash and $50 credit split and its posting keys, then rolls back the ledger migration and compares the legacy rows again. For Citus, use `TEST_DB_BACKEND=citus` and point `TEST_MIGRATIONS_DIR` at the combined CE and EE migration directory as in the Citus smoke workflow.
+
+## S23 QuickBooks Online adjustment provider
+
+`packages/billing/src/adapters/accounting/qboAdjustmentAccounting.ts` implements `adjustmentAccounting` for QBO. F076 and F077 are proven through the S22 engine on migrated PostgreSQL with `qboSimulator`. F075 and T026 stay false: no QBO sandbox credentials or connected company were available, so no run against Intuit has happened.
+
+- Cash is a RefundReceipt from `depositAccountRef`, else the original Payment's account. Spendable value is an unapplied CreditMemo. A draw is a zero-total Payment. Its reversal voids that Payment and is recorded as `void:<paymentId>`, so the Payment keeps one owner and stays readable.
+- A void made by a person stays in review until the local draw is also reversed. It then counts as the restoration, because the books already hold that state.
+- Lookups query by `CustomerRef` and match `[alga-ref:<reference>]` in `PrivateNote`.
+- Repayment correction is `blocked / unsupported_accounting_step` (S24).
+- QBO cannot condition a Payment on memo or invoice SyncTokens. The provider re-reads both immediately before writing, uses `requestid` and relies on read-back. The window between the read and the write remains.
+
+Confirm in a sandbox before setting F075 or T026:
+
+- voiding a zero-total credit application releases both balances and prefixes `Voided`
+- RefundReceipt, CreditMemo and Payment queries filter by `CustomerRef` and return voided payments
+- a supplied `TxnTaxDetail.TotalTax` is kept on RefundReceipt and CreditMemo, with and without Automated Sales Tax
+- the chosen clearing account types are accepted on a RefundReceipt
+- `requestid` replay behavior, including after a rejected request
+- with `AutoApplyCredit` on, whether creating the CreditMemo applies it to an open invoice
