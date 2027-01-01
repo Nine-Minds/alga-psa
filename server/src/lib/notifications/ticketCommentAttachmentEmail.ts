@@ -1,3 +1,4 @@
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb, runWithTenant, withTransaction } from '@alga-psa/db';
@@ -8,7 +9,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
-import { listAudienceCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { listAudienceCommentAttachments, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { resolveContactBoardRestriction } from '@shared/models/contactGroupMembership';
 import { providerAttachmentBudget } from './providerAttachmentBudget';
 import { resolveCommentEmailAudience, type CommentEmailAudienceDecision } from './ticketCommentEmailAudience';
@@ -49,7 +50,7 @@ async function recipientMeetsClientFilePolicy(db: Knex, tenant: string, ticketId
   if (!ticket) return false;
   const users = await scoped.table('users').whereRaw('lower(email) = ?', [recipient.trim().toLowerCase()]);
   for (const user of users) {
-    if (!user.is_inactive && await canAccessAttachmentTicket(db, tenant, user.user_id, ticketId)) return true;
+    if (!user.is_inactive && await canReadTicket(db, tenant, user.user_id, ticketId)) return true;
   }
   // Existing accounts must satisfy their current access policy, even if the
   // same mailbox also belongs to a guest contact or default client location.
@@ -84,7 +85,7 @@ export async function authorizedRecipientCommentDocument(db: Knex, tenant: strin
     const users = await scoped.table('users').whereRaw('lower(email) = ?', [recipient.trim().toLowerCase()]);
     // An existing disabled/restricted account cannot fall through to guest access.
     for (const user of users) {
-      if (user.is_inactive || !await canAccessAttachmentTicket(trx, tenant, user.user_id, ticketId) ||
+      if (user.is_inactive || !await canReadTicket(trx, tenant, user.user_id, ticketId) ||
         !await hasPermission({ ...user, tenant }, 'document', 'read', trx)) continue;
       if (user.user_type === 'client' && !document.is_client_visible) continue;
       const [allowed] = await authorizeAndRedactDocuments(trx, tenant, { ...user, clientId: user.user_type === 'client' ? ticket.client_id : undefined }, [document]);

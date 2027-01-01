@@ -102,6 +102,8 @@ export interface AlgaPaymentMethodState {
 
 export interface AlgaState {
   tenantId: string;
+  /** The tenant's verified Stripe account. Both runs of the classifier need the same value. */
+  accountId: string;
   clients: AlgaClientState[];
   profiles: AlgaProfileState[];
   mappings: Array<{ clientId: string; billingProfileId: string; customerId: string }>;
@@ -134,6 +136,7 @@ export type RowReason =
   | 'duplicate-profile-in-input'
   | 'duplicate-profile-name-in-input'
   | 'customer-claimed-by-other'
+  | 'customer-import-in-progress'
   | 'customer-metadata-owned-by-other'
   | 'profile-mapped-to-other-customer'
   | 'client-name-required'
@@ -216,22 +219,25 @@ export interface ImportPlan {
 
 const CUSTOMER_ID = /^cus_[A-Za-z0-9]+$/;
 
-export function importMetadata(tenantId: string, clientId: string, billingProfileId: string): Record<string, string> {
-  return { tenant_id: tenantId, client_id: clientId, billing_profile_id: billingProfileId, source: 'alga_import' };
+export function importMetadata(tenantId: string, clientId: string, billingProfileId: string, accountId: string): Record<string, string> {
+  return { tenant_id: tenantId, client_id: clientId, billing_profile_id: billingProfileId, stripe_account_id: accountId, source: 'alga_import' };
 }
 
-/** Metadata that `getOrCreateCustomer` requires to reuse a customer (source is informational only). */
-function metadataMatches(metadata: Record<string, string>, tenantId: string, clientId: string, billingProfileId: string): boolean {
-  return metadata.tenant_id === tenantId && metadata.client_id === clientId && metadata.billing_profile_id === billingProfileId;
+/** Metadata that needs no new stamp (source is informational only). */
+function metadataMatches(metadata: Record<string, string>, tenantId: string, accountId: string, clientId: string, billingProfileId: string): boolean {
+  return metadata.tenant_id === tenantId && metadata.stripe_account_id === accountId &&
+    metadata.client_id === clientId && metadata.billing_profile_id === billingProfileId;
 }
 
-function metadataClaimedByOther(metadata: Record<string, string>, tenantId: string, clientId: string, billingProfileId: string): boolean {
-  const any = metadata.tenant_id || metadata.client_id || metadata.billing_profile_id;
-  return !!any && !metadataMatches(metadata, tenantId, clientId, billingProfileId) &&
-    // A customer with only partially stamped metadata that doesn't contradict us is adoptable.
-    ((!!metadata.tenant_id && metadata.tenant_id !== tenantId) ||
-      (!!metadata.client_id && metadata.client_id !== clientId) ||
-      (!!metadata.billing_profile_id && metadata.billing_profile_id !== billingProfileId));
+export type OwnershipOf = 'owned' | 'unclaimed' | 'claimed-by-other';
+
+export function ownershipOf(metadata: Record<string, string>, tenantId: string, accountId: string, clientId?: string, billingProfileId?: string): OwnershipOf {
+  if (metadata.stripe_account_id !== undefined && metadata.stripe_account_id !== accountId) return 'claimed-by-other';
+  if (metadata.tenant_id && metadata.tenant_id !== tenantId) return 'claimed-by-other';
+  if (clientId && metadata.client_id && metadata.client_id !== clientId) return 'claimed-by-other';
+  if (billingProfileId && metadata.billing_profile_id && metadata.billing_profile_id !== billingProfileId) return 'claimed-by-other';
+  if (metadata.tenant_id === tenantId && metadata.stripe_account_id === accountId && !!accountId) return 'owned';
+  return 'unclaimed';
 }
 
 function isExpired(card: { expMonth: number; expYear: number }, now: Date): boolean {
@@ -342,7 +348,7 @@ function customerBlock(
   const { clientId, billingProfileId } = destination;
   if (alga.mappings.some((mapping) => mapping.customerId === customerId &&
     (mapping.clientId !== clientId || mapping.billingProfileId !== billingProfileId))) return 'customer-claimed-by-other';
-  if (metadataClaimedByOther(customer.metadata, alga.tenantId, clientId, billingProfileId)) return 'customer-metadata-owned-by-other';
+  if (ownershipOf(customer.metadata, alga.tenantId, alga.accountId, clientId, billingProfileId) === 'claimed-by-other') return 'customer-metadata-owned-by-other';
   return undefined;
 }
 
@@ -478,7 +484,7 @@ function rowFacts(
   const methods: MethodPlan[] = [];
   const sorted = [...customer.paymentMethods].sort((a, b) => b.created - a.created || byCodeUnit(a.id, b.id));
   for (const method of sorted) {
-    const stamped = metadataMatches(method.metadata, alga.tenantId, at.clientId, at.billingProfileId);
+    const stamped = metadataMatches(method.metadata, alga.tenantId, alga.accountId, at.clientId, at.billingProfileId);
     const bank = method.type === 'us_bank_account' ? method.bank : undefined;
     const common = {
       externalPaymentMethodId: method.id, type: method.type,
@@ -495,7 +501,7 @@ function rowFacts(
     const existing = index.methodByExternal.get(method.id);
     const differentOwner = existing && (existing.clientId !== at.clientId || existing.billingProfileId !== at.billingProfileId);
     if ((differentOwner && (bank || !existing.isDeleted))
-      || (bank && metadataClaimedByOther(method.metadata, alga.tenantId, at.clientId, at.billingProfileId))) {
+      || ownershipOf(method.metadata, alga.tenantId, alga.accountId, at.clientId, at.billingProfileId) === 'claimed-by-other') {
       methods.push({ ...common, action: 'conflict', reason: 'method-claimed-elsewhere' });
       continue;
     }
@@ -537,14 +543,15 @@ function rowFacts(
       preferred.setAsDefault = true;
     }
   }
+  // The local default is enrollable only when the verified account still shows it, unclaimed by anyone else.
   const existingDefaultUsable = existingDefault?.status === 'active'
-    && (existingDefault.type !== 'bank_account' || candidates.some((method) => method.externalPaymentMethodId === existingDefault.externalPaymentMethodId));
+    && candidates.some((method) => method.externalPaymentMethodId === existingDefault.externalPaymentMethodId);
   const enrollmentExternalPaymentMethodId = defaultExternalId ?? (existingDefaultUsable ? existingDefault.externalPaymentMethodId : null);
 
   if (customer.paymentMethods.length === 0) warnings.push('no-payment-methods');
   else if (methods.every((method) => method.action === 'skip' || method.action === 'conflict')) warnings.push('no-importable-method');
 
-  const needsCustomerStamp = !metadataMatches(customer.metadata, alga.tenantId, at.clientId, at.billingProfileId);
+  const needsCustomerStamp = !metadataMatches(customer.metadata, alga.tenantId, alga.accountId, at.clientId, at.billingProfileId);
   const needsMapping = !profileMapping;
   const pendingMethods = methods.some((method) => method.action === 'import' || (method.action === 'already-imported' && method.needsMetadataStamp));
   const pending = needsCustomerStamp || needsMapping || pendingMethods || defaultExternalId !== null;
@@ -649,6 +656,7 @@ const normalizeName = (value: string | null | undefined) =>
  */
 export function matchCustomers(input: {
   tenantId: string;
+  accountId: string;
   customers: StripeCustomerSnapshot[];
   candidates: MatchCandidate[];
   mappings: AlgaState['mappings'];
@@ -682,7 +690,9 @@ export function matchCustomers(input: {
       continue;
     }
     const { tenant_id: tenant, client_id: clientId, billing_profile_id: profileId } = customer.metadata;
-    const stamped = tenant === input.tenantId && clientId && profileId ? byProfile.get(profileKey(clientId, profileId)) : undefined;
+    // A stamp written under another tenant or account is never evidence for a match.
+    const ours = tenant === input.tenantId && ownershipOf(customer.metadata, input.tenantId, input.accountId) !== 'claimed-by-other';
+    const stamped = ours && clientId && profileId ? byProfile.get(profileKey(clientId, profileId)) : undefined;
     if (stamped) { outcomes[customer.id] = judge([stamped], 'metadata'); continue; }
     const earlier = pending.get(customer.id);
     const created = earlier ? byProfile.get(profileKey(earlier.clientId, earlier.billingProfileId)) : undefined;

@@ -67,12 +67,12 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
             common.catalog[key] ?? options.defaultValue ?? key
         : t,
   })),
-  formatDate: (date: Date) => date.toISOString(),
 }));
 
 vi.mock(
   'server/src/app/client-portal/request-services/my-requests/actions',
   () => ({
+    getMyServiceRequestLinkedTicketAction: async () => null,
     getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
       getMyServiceRequestSubmissionDetailActionMock(...args),
   })

@@ -4,6 +4,7 @@
  */
 const ACTION_ALIASES: Record<string, readonly string[]> = {
   delete: ['update'],
+  create_task: ['update'],
 };
 
 export function matchRulesForAction<T extends { resource: string; action: string }>(
@@ -21,12 +22,14 @@ export function matchRulesForAction<T extends { resource: string; action: string
 /**
  * Actions that are only permitted on a record the subject may also perform
  * another action on. Changing or removing a record presupposes being able to
- * see it, so `update` and `delete` each require `read`. The kernel evaluates
- * the subject's record rules for every prerequisite before the action itself.
+ * see it. Creating a task likewise presupposes access to its existing parent
+ * project. The kernel checks the prerequisite's record rules before the
+ * requested action, without checking prerequisite RBAC.
  */
 const ACTION_PREREQUISITES: Record<string, readonly string[]> = {
   update: ['read'],
   delete: ['read'],
+  create_task: ['read'],
 };
 
 export function prerequisiteActionsFor(action: string): readonly string[] {
