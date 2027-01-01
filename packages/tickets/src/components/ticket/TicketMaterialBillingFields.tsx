@@ -99,7 +99,7 @@ export default function TicketMaterialBillingFields({
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="space-y-label">
         <CustomSelect
           id={`${id}-billing-mode-select`}
           label={t('materials.billingMode', 'Billing mode')}
@@ -110,7 +110,7 @@ export default function TicketMaterialBillingFields({
         />
       </div>
       {covered && (
-        <div className="space-y-2">
+        <div className="space-y-label">
           <CustomSelect
             id={`${id}-contract-select`}
             label={t('materials.contract', 'Contract')}
