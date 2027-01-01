@@ -308,6 +308,7 @@ function CredentialsTile({
         // min-h matters: nested dialogs (attach picker, create form) render
         // confined to this panel's bounds, so a short manager would squeeze
         // them into an unusable sliver.
+        width="ordinary"
         className="min-h-[28rem]"
       >
         {/* Reset the bento variant: inside the dialog the full entity screen

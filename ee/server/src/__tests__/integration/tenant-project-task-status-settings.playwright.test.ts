@@ -113,7 +113,7 @@ test.describe('Tenant Task Status Library Management', () => {
 
     // Verify dialog is open
     await expect(page.locator('#status-form-dialog')).toBeVisible();
-    await expect(page.locator('text=Create status')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'New status' })).toBeVisible();
 
     // Enter status name
     await page.locator('#status-name').fill('Code Review');
