@@ -431,3 +431,5 @@ The 22 unit failures also occur on plain `origin/main` at `c2dc8273fa` (same 22)
 Several opt-in files exceed the 120-second hook limit on this host; they ran with `--hookTimeout=900000`. `ampWorkspaceTaxProvider.db.test.ts` needs its own database and was not run.
 
 Billing build, billing typecheck (10,000 MiB) and server typecheck (14,000 MiB) passed. The static guards passed except `guard:no-bidi-control-chars`, which needs PCRE2 that this host's ripgrep lacks; a scan of the changed files found none. `guard:temporal-readiness:fast` fails only in its two Helm test files because `helm` is not installed. Not run: docker parity and built-output workflow guards, and a production build.
+
+Main moved to `73354aa0a3` while the lanes ran. It was not merged a second time. Its one conflict was two insertions at the top of the service-period inventory set, so this branch's entry moved further down; a trial merge is then clean. The lanes above were not rerun against that tip.
