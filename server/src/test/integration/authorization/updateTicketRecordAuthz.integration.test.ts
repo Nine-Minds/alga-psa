@@ -80,6 +80,8 @@ let db: Knex;
 let fixture: CloseRulesFixture;
 let adminUserId: string;
 let otherClientId: string;
+/** The fixture that owns `otherClientId` and `otherBoardId`. */
+let otherFixture: CloseRulesFixture;
 /** A second board; bundles narrowed to it exclude every fixture-board ticket. */
 let otherBoardId: string;
 
@@ -98,17 +100,33 @@ async function createUser(): Promise<any> {
   return { user_id: userId, tenant: dbRef.tenant, user_type: 'internal', roles: [] };
 }
 
-/** Publishes a `selected_boards` bundle limiting `actions` to `boardId`, assigned to the user. */
-async function narrowToBoard(userId: string, boardId: string, actions: Array<'read' | 'update'>): Promise<void> {
+/** Publishes a bundle holding one rule per action and assigns it to the user. */
+async function narrow(
+  userId: string,
+  rule: { resourceType: 'ticket' | 'client'; templateKey: 'selected_boards' | 'selected_clients'; config: Record<string, string[]> },
+  actions: Array<'read' | 'update'>,
+): Promise<void> {
   const created = await createAuthorizationBundle(db, { tenant: dbRef.tenant, name: `Bundle-${randomUUID()}`, actorUserId: adminUserId });
   for (const action of actions) {
     await upsertBundleRule(db, {
-      tenant: dbRef.tenant, bundleId: created.bundleId, revisionId: created.revisionId, resourceType: 'ticket', action,
-      templateKey: 'selected_boards', config: { selectedBoardIds: [boardId] }, actorUserId: adminUserId,
+      tenant: dbRef.tenant, bundleId: created.bundleId, revisionId: created.revisionId, ...rule, action, actorUserId: adminUserId,
     });
   }
   await publishBundleRevision(db as any, { tenant: dbRef.tenant, bundleId: created.bundleId, revisionId: created.revisionId, actorUserId: adminUserId });
   await createBundleAssignment(db, { tenant: dbRef.tenant, bundleId: created.bundleId, targetType: 'user', targetId: userId, actorUserId: adminUserId });
+}
+
+/** Limits the user's ticket `actions` to `boardId`. */
+async function narrowToBoard(userId: string, boardId: string, actions: Array<'read' | 'update'>): Promise<void> {
+  await narrow(userId, { resourceType: 'ticket', templateKey: 'selected_boards', config: { selectedBoardIds: [boardId] } }, actions);
+}
+
+async function insertContactGroup(clientId: string): Promise<string> {
+  const groupId = randomUUID();
+  await table('client_portal_visibility_groups').insert({
+    tenant: dbRef.tenant, group_id: groupId, client_id: clientId, name: `Group-${groupId.slice(0, 8)}`,
+  });
+  return groupId;
 }
 
 /** A user whose read and update rules both exclude the fixture board. */
@@ -173,9 +191,9 @@ beforeAll(async () => {
   dbRef.tenant = admin.tenant;
   adminUserId = admin.user_id;
   fixture = await createCloseRulesFixture(db, admin.tenant, admin.user_id);
-  const other = await createCloseRulesFixture(db, admin.tenant, admin.user_id);
-  otherClientId = other.clientId;
-  otherBoardId = other.boardId;
+  otherFixture = await createCloseRulesFixture(db, admin.tenant, admin.user_id);
+  otherClientId = otherFixture.clientId;
+  otherBoardId = otherFixture.boardId;
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
@@ -261,6 +279,38 @@ describe('updateTicket record-level authorization', () => {
         expect(row.title === 'Parity').toBe(allowed);
       }
     }
+  }, TEST_TIMEOUT);
+
+  // The destination is inside the user's scope, so only the check of the stored ticket can refuse this. The
+  // destination client itself is not checked by this action.
+  it('refuses moving a ticket of a client outside scope into a client inside it', async () => {
+    const user = await createUser();
+    await narrow(user.user_id, {
+      resourceType: 'ticket', templateKey: 'selected_clients', config: { selectedClientIds: [otherClientId] },
+    }, ['read', 'update']);
+    const ticketId = await insertTicket(db, fixture);
+    await expectRefused(user, ticketId, { client_id: otherClientId, contact_name_id: null, location_id: null });
+    await expectSaved(user, await insertTicket(db, otherFixture));
+  }, TEST_TIMEOUT);
+
+  // The group belongs to the client the write moves the ticket to, so the group-belongs-to-client validation
+  // accepts the pair and only the user's client scope can refuse it. No ticket rule narrows this user.
+  it('refuses a contact group of a client outside the user\'s client scope', async () => {
+    const user = await createUser();
+    await narrow(user.user_id, {
+      resourceType: 'client', templateKey: 'selected_clients', config: { selectedClientIds: [fixture.clientId] },
+    }, ['read']);
+    const ticketId = await insertTicket(db, fixture);
+    await expectRefused(
+      user,
+      ticketId,
+      { client_id: otherClientId, contact_name_id: null, location_id: null, contact_group_id: await insertContactGroup(otherClientId) },
+      expect.objectContaining({ messageKey: 'features/tickets:errors.action.contactGroupUnavailable' }),
+    );
+
+    const ownGroupId = await insertContactGroup(fixture.clientId);
+    expect(await as(user, () => updateTicket(ticketId, { contact_group_id: ownGroupId }))).toBe('success');
+    expect(await table('tickets').where({ ticket_id: ticketId }).first('contact_group_id')).toEqual({ contact_group_id: ownGroupId });
   }, TEST_TIMEOUT);
 
   // Quick Add follows a create with a description update when images were pasted. No exemption:

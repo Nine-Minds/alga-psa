@@ -1587,8 +1587,9 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       }
 
       // Record-level check on the locked row, before any other validation or write: coarse ticket:update does not
-      // apply the bundle narrowing that can exclude this ticket. For a subject a built-in resolver governs (a
-      // co-managed seat technician) the ticket as the write leaves it must also be one they can work.
+      // apply the bundle narrowing that can exclude this ticket. A contact group the write sets must also be in the
+      // subject's client scope. For a subject a built-in resolver governs (a co-managed seat technician) the ticket
+      // as the write leaves it must also be one they can work.
       // The billing profile is judged as it will be stored: a falsey value clears it (null), exactly as the
       // normalisation below writes it, so an empty or undefined key cannot slip past the billing gate.
       await authorizeTicketRecordAccess({
