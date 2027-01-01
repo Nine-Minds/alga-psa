@@ -2336,8 +2336,10 @@ describe('S25 inbound email conversations', () => {
     expect(await f.table(receipts)).toHaveLength(0);
   });
 
-  describe('S31 closed-ticket policy for conversation replies', () => {
+  describe('T026 closed-ticket policy for conversation replies', () => {
     const boardSwitch = 'inbound_reply_reopen_email_conversations_enabled';
+    const followUps = 'email_conversation_follow_ups';
+    const held = { outcome: 'quarantined', reason: 'conversation_reply_follow_up_unavailable' };
     const hour = 3_600_000;
 
     async function closedWorld(board: Record<string, unknown> = {}) {
@@ -2357,6 +2359,13 @@ describe('S25 inbound email conversations', () => {
       const close = (closedAt = new Date(Date.now() - hour)) => f.table('tickets').where({ ticket_id: f.ticketId })
         .update({ board_id: boardId, status_id: closedStatusId, is_closed: true, closed_at: closedAt });
       await close();
+      const priorityId = randomUUID();
+      await f.table('priorities').insert({
+        tenant: f.tenant, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket',
+        order_number: 10, created_by: f.actor.userId,
+      });
+      await f.table('tickets').where({ ticket_id: f.ticketId })
+        .update({ priority_id: priorityId, entered_by: f.actor.userId });
       const ticket = () => f.table('tickets').where({ ticket_id: f.ticketId })
         .first('status_id', 'is_closed', 'closed_at', 'updated_by');
       const reopenings = () => f.table('ticket_audit_logs').where({ ticket_id: f.ticketId, event_type: 'TICKET_REOPENED' });
@@ -2369,13 +2378,13 @@ describe('S25 inbound email conversations', () => {
         expect(await ticket()).toEqual({ status_id: openStatusId, is_closed: false, closed_at: null, updated_by: updatedBy });
         expect(await reopenings()).toHaveLength(1);
       };
-      const assertLanded = async (messageId: string, conversationId = f.a.conversationId) => {
+      const assertLanded = async (messageId: string, conversationId = f.a.conversationId, ticketId = f.ticketId) => {
         const receipt = await f.table(receipts).where({ message_id: messageId }).first();
         expect(receipt).toMatchObject({ conversation_id: conversationId, publication_id: expect.any(String) });
         const publication = await f.table('conversation_message_publications')
           .where({ operation_id: receipt.publication_id }).first();
         expect(await f.table('comments').where({ comment_id: publication.comment_id }).first('ticket_id'))
-          .toEqual({ ticket_id: f.ticketId });
+          .toEqual({ ticket_id: ticketId });
       };
       return { ...f, boardId, openStatusId, close, ticket, reopenings, attempts, assertClosed, assertReopened, assertLanded };
     }
@@ -2435,6 +2444,7 @@ describe('S25 inbound email conversations', () => {
       ['the sender is the receiving mailbox', {}, { from: 'support@example.test' }],
     ])('keeps the reply and leaves the ticket closed when %s', async (_label, board, draft) => {
       const f = await closedWorld({ ...board, inbound_reply_ai_ack_suppression_enabled: true });
+      if (Object.keys(board).length || draft.from) await f.close(new Date(Date.now() - 48 * hour));
       for (const [path, conversation] of [['legacy', f.a], ['durable', f.b]] as const) {
         const msg = await message(f, { ...draft, token: conversation.token });
         await deliver(f, path, msg);
@@ -2443,17 +2453,196 @@ describe('S25 inbound email conversations', () => {
       await f.assertClosed();
       expect(f.attempts()).toBe(0);
       expect(harness.acknowledge).not.toHaveBeenCalled();
+      expect(await f.table(followUps)).toHaveLength(0);
     });
 
-    it('keeps the reply and leaves the ticket closed past the cutoff, without a new ticket', async () => {
+    it('keeps the reply in its conversation when the ticket is already open', async () => {
+      const f = await closedWorld();
+      await f.table('tickets').where({ ticket_id: f.ticketId })
+        .update({ status_id: f.openStatusId, is_closed: false, closed_at: null });
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'durable', msg);
+      await f.assertLanded(msg.id);
+      expect(await f.reopenings()).toHaveLength(0);
+      expect(await f.table(followUps)).toHaveLength(0);
+      expect(f.attempts()).toBe(0);
+    });
+
+    it.each(['legacy', 'durable'] as const)('creates a private follow-up on the %s path and reuses it', async (path) => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      const history = await message(f, { token: f.a.token, from: f.address, text: 'Earlier private message' });
+      await deliver(f, 'legacy', history);
+      const storage: ConversationFileStorage = {
+        upload: async () => {}, download: async () => Buffer.from('earlier file'), delete: async () => {},
+      };
+      const priorFile = await uploadConversationFile(app, f.actor, {
+        ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: f.a.conversationId, conversationId: f.a.conversationId,
+      }, { fileId: randomUUID(), fileName: 'prior.txt', mimeType: 'text/plain', content: Buffer.from('earlier file') }, storage);
+      await saveConversationDraft(app, f.actor, f.owner, f.a.conversationId, {
+        expectedRevision: 0, payload: {
+          content: 'Prior draft', parentCommentId: null, selectedFileIds: [priorFile.fileId], extensionFields: {},
+        },
+      });
+      const oldWatcher = 'prior-watcher@example.test';
+      await f.table('ticket_watchers').insert({ tenant: f.tenant, ticket_id: f.ticketId, email: oldWatcher });
+      await f.table('tickets').where({ ticket_id: f.ticketId })
+        .update({ attributes: JSON.stringify({ watch_list: [oldWatcher], description: 'Prior ticket description' }) });
+      await f.table(channels).where({ conversation_id: f.a.conversationId }).update({
+        root_message_id: `<${f.a.issued}>`, reference_chain: [`<${f.a.issued}>`, `<${history.id}>`],
+      });
+      await f.close(new Date(Date.now() - 48 * hour));
+      const original = await f.table('tickets').where({ ticket_id: f.ticketId }).first();
+      const sourceChannel = await f.table(channels).where({ conversation_id: f.a.conversationId }).first();
+      registerFeatureFlagChecker(async () => false);
+      invalidateCapability('ticket-conversations');
+
+      const first = await message(f, { token: f.a.token, text: 'PRIVATE-LATE-REPLY' });
+      const firstInbox = await deliver(f, path, first);
+      const link = await f.table(followUps).first();
+      expect(link).toMatchObject({ source_ticket_id: f.ticketId, source_conversation_id: f.a.conversationId });
+      const ticketId = link.destination_ticket_id;
+      const conversationId = link.destination_conversation_id;
+      await f.assertLanded(first.id, conversationId, ticketId);
+      const ticket = await f.table('tickets').where({ ticket_id: ticketId }).first();
+      expect(ticket).toMatchObject({
+        title: 'Email conversation follow-up', board_id: f.boardId, client_id: f.clientId,
+        status_id: f.openStatusId, is_closed: false, closed_at: null, email_metadata: null,
+      });
+      expect(ticket.ticket_number).not.toBe(original.ticket_number);
+      expect(JSON.stringify(ticket)).not.toMatch(/PRIVATE-LATE-REPLY|Prior ticket description|prior-watcher|Vendor follow-up/);
+      expect(await f.table('conversations').where({ conversation_id: conversationId }).first()).toMatchObject({
+        kind: 'email', owner_id: ticketId, audience: 'organization_private', name: 'Vendor', status: 'open',
+      });
+
+      const second = await message(f, { references: [f.a.issued] });
+      const continuation = await message(f, { references: [f.a.issued, first.id] });
+      const parentOnly = await message(f, { inReplyTo: continuation.id });
+      await deliver(f, path === 'legacy' ? 'durable' : 'legacy', second);
+      await deliver(f, 'durable', continuation);
+      await deliver(f, 'legacy', parentOnly);
+      for (const msg of [second, continuation, parentOnly]) await f.assertLanded(msg.id, conversationId, ticketId);
+
+      if (firstInbox) expect(await dispatch(f, firstInbox.inbox_id)).toMatchObject(enabled);
+      expect(await processInboundEmailInApp(first.input)).toEqual(enabled);
+      const changed = await message(f, { id: first.id, token: f.a.token, text: 'Different digest' });
+      expect(await processInboundEmailInApp(changed.input)).toMatchObject({
+        outcome: 'quarantined', reason: 'conversation_reply_identity_conflict',
+      });
+      const conflict = await message(f, { references: [f.b.issued, first.id] });
+      expect(await processInboundEmailInApp(conflict.input)).toMatchObject(invalid);
+
+      expect(await f.table(followUps)).toEqual([link]);
+      expect(await f.table('tickets')).toHaveLength(2);
+      expect(await f.table('conversations')).toHaveLength(3);
+      expect(await f.table(receipts).where({ conversation_id: conversationId })).toHaveLength(4);
+      expect(await f.table('comments').where({ ticket_id: ticketId })).toHaveLength(4);
+      expect(await f.table('comment_threads').where({ ticket_id: ticketId }).whereNull('conversation_id')).toHaveLength(0);
+      expect(await f.table('conversation_message_events').where({ conversation_id: conversationId })).toHaveLength(4);
+      expect(await f.table(channels).where({ conversation_id: conversationId }).first()).toMatchObject({
+        mailbox_id: f.sender.mailboxId, subject: sourceChannel.subject, root_message_id: sourceChannel.root_message_id,
+        reference_chain: [...sourceChannel.reference_chain, ...[first, second, continuation, parentOnly].map(({ id }) => `<${id}>`)],
+        revision: 5,
+      });
+      expect(await f.table(correspondents).where({ conversation_id: conversationId }).select('email_address'))
+        .toEqual([{ email_address: 'colleague@vendor.example.test' }]);
+      expect(await f.table('tickets').where({ ticket_id: f.ticketId }).first()).toEqual(original);
+      expect(await f.table(channels).where({ conversation_id: f.a.conversationId }).first()).toEqual(sourceChannel);
+      expect(await f.table('comments').where({ ticket_id: f.ticketId })).toHaveLength(1);
+      for (const table of ['conversation_drafts', 'conversation_participants', 'conversation_files']) {
+        expect(await f.table(table).where({ conversation_id: conversationId })).toHaveLength(0);
+        expect(await f.table(table).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
+      }
+      expect(await f.table('ticket_watchers').select('ticket_id', 'email')).toEqual([{ ticket_id: f.ticketId, email: oldWatcher }]);
+      expect(await f.table('contacts')).toHaveLength(0);
+      expect(await f.table('users')).toHaveLength(1);
+      expect(await f.table('inbound_email_outbox')).toHaveLength(0);
+      expect(harness.acknowledge).not.toHaveBeenCalled();
+      expect(f.attempts()).toBe(0);
+      await f.assertClosed();
+    });
+
+    it('reuses the first follow-up under concurrent legacy and durable delivery, scoped to the source conversation', async () => {
       const f = await closedWorld();
       await f.close(new Date(Date.now() - 48 * hour));
-      const msg = await message(f, { token: f.a.token });
-      await deliver(f, 'legacy', msg);
-      await f.assertLanded(msg.id);
-      await f.assertClosed();
-      expect(await f.table('tickets')).toHaveLength(1);
+      const first = await message(f, { token: f.a.token });
+      const second = await message(f, { token: f.a.token, headers: ['Auto-Submitted: auto-replied'] });
+      const other = await message(f, { token: f.b.token });
+      await Promise.all([deliver(f, 'legacy', first), deliver(f, 'durable', second), deliver(f, 'legacy', other)]);
+      const links = await f.table(followUps);
+      expect(links).toHaveLength(2);
+      expect(await f.table('tickets')).toHaveLength(3);
+      for (const [msg, source] of [[first, f.a], [second, f.a], [other, f.b]] as const) {
+        const link = links.find((row) => row.source_conversation_id === source.conversationId)!;
+        await f.assertLanded(msg.id, link.destination_conversation_id, link.destination_ticket_id);
+      }
+      expect(await f.table('comments')).toHaveLength(3);
+      expect(await f.table('conversations')).toHaveLength(4);
       expect(f.attempts()).toBe(0);
+      await f.assertClosed();
+    });
+
+    it('holds a late source reply when the recorded destination channel is gone', async () => {
+      const f = await closedWorld();
+      await f.close(new Date(Date.now() - 48 * hour));
+      await deliver(f, 'legacy', await message(f, { token: f.a.token }));
+      const link = await f.table(followUps).first();
+      await f.table(channels).where({ conversation_id: link.destination_conversation_id }).delete();
+
+      const msg = await message(f, { references: [f.a.issued] });
+      const row = await stage(f, msg);
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...held });
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...held });
+      expect(await f.table('inbound_email_quarantine')).toMatchObject([{ reason: held.reason, subject: '' }]);
+      expect(await f.table(followUps)).toEqual([link]);
+      expect(await f.table('tickets')).toHaveLength(2);
+      expect(await f.table('conversations')).toHaveLength(3);
+      expect(await f.table('comments')).toHaveLength(1);
+      expect(await f.table('comments').where({ ticket_id: f.ticketId })).toHaveLength(0);
+      await f.assertClosed();
+    });
+
+    it.each(['legacy', 'durable'] as const)('keeps the existing exact-cutoff boundary on the %s path', async (path) => {
+      const f = await closedWorld();
+      const receivedAt = new Date('2026-12-30T12:00:00Z');
+      await f.close(new Date(receivedAt.getTime() - 24 * hour));
+      const msg = await message(f, { token: f.a.token, headers: [`Date: ${receivedAt.toUTCString()}`] });
+      expect(msg.input.emailData.receivedAt).toBe(receivedAt.toISOString());
+      await deliver(f, path, msg);
+      await f.assertLanded(msg.id);
+      await f.assertReopened();
+      expect(await f.table(followUps)).toHaveLength(0);
+    });
+
+    it.each(['legacy', 'durable'] as const)('rolls back a late reply and commits quarantine on the %s path', async (path) => {
+      const f = await closedWorld();
+      await f.close(new Date(Date.now() - 48 * hour));
+      for (const [index, [table, condition]] of [[followUps, 'false'], [receipts, 'publication_id IS NULL']].entries()) {
+        const msg = await message(f, { token: f.a.token, text: 'PRIVATE-LATE-FAILURE' });
+        const row = path === 'durable' ? await stage(f, msg) : undefined;
+        await db.raw(`ALTER TABLE ?? ADD CONSTRAINT s32_test_fail
+          CHECK (tenant <> '${f.tenant}' OR (${condition})) NOT VALID`, [table]);
+        try {
+          const result = row ? await dispatch(f, row.inbox_id) : await processInboundEmailInApp(msg.input);
+          expect(result).toMatchObject(row ? { disposition: 'ack', ...held } : held);
+          const quarantine = await f.table('inbound_email_quarantine');
+          expect(quarantine).toHaveLength(index + 1);
+          expect(quarantine).toEqual(Array.from({ length: index + 1 },
+            () => expect.objectContaining({ reason: held.reason, subject: '' })));
+          expect(await f.table(followUps)).toHaveLength(0);
+          expect(await f.table('tickets')).toHaveLength(1);
+          expect(await f.table('conversations')).toHaveLength(2);
+          expect(await f.table(channels)).toHaveLength(2);
+          for (const empty of [receipts, 'comments', 'conversation_message_publications', 'conversation_message_events', 'inbound_email_outbox']) {
+            expect(await f.table(empty)).toHaveLength(0);
+          }
+          // After-commit dispatch from a preceding test can finish here.
+          expect(harness.publishWorkflow.mock.calls.filter(([event]) => event.payload.tenantId === f.tenant))
+            .toHaveLength(0);
+          await f.assertClosed();
+        } finally {
+          await db.raw('ALTER TABLE ?? DROP CONSTRAINT s32_test_fail', [table]);
+        }
+      }
     });
 
     it('keeps an acknowledgment closed, and reopens for a reply that is not one', async () => {
