@@ -296,6 +296,10 @@
         "title": "Está agora na edição gratuita",
         "description": "A sua subscrição Pro terminou. Os seus dados são mantidos e as funcionalidades Pro voltam a ativar-se quando subscrever novamente.",
         "badge": "Edição gratuita"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "A licença armazenada pertence a outro cadastro",
+        "description": "Sua avaliação Pro continua até {{date}}, mas a licença armazenada não entrará em vigor depois disso. Ative a licença correta antes do fim da avaliação para manter o Pro."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "A sua subscrição Pro terminou — falha no pagamento.",
       "subscriptionEndedPaymentFailed": "O Pro terminou — falha no pagamento. O seu dispositivo usa o Essentials.",
       "resubscribeAt": "Subscreva novamente em {{url}}.",
-      "resubscribeToRestore": "Subscreva novamente para restaurar o Pro."
+      "resubscribeToRestore": "Subscreva novamente para restaurar o Pro.",
+      "claimCodeTenantMismatch": "Este código de ativação pertence a outro cadastro, portanto nada foi alterado neste appliance. No portal de licenças, abra o cadastro deste appliance e emita um código de ativação nele. Se o Pro foi comprado no outro cadastro, entre em contato com o suporte da Nine Minds para transferi-lo.",
+      "installCodeNotActivation": "Este é um código de instalação, não um código de ativação, portanto nada foi ativado. Depois de comprar o Pro, obtenha um código de ativação no portal de licenças e insira-o aqui.",
+      "claimCodeSuperseded": "Este código de ativação foi substituído por um mais recente. Use o código mais recente do portal de licenças.",
+      "claimCodeInvalid": "Código de ativação inválido. Verifique o código e tente novamente.",
+      "claimCodeExpired": "Este código de ativação expirou. Solicite um novo no portal de licenças.",
+      "claimCodeConsumed": "Este código de ativação já foi usado.",
+      "claimCodeLicenseUnusable": "O serviço de licenças retornou uma licença que não pode ser usada neste appliance, portanto nada foi alterado. Entre em contato com o suporte da Nine Minds.",
+      "licenseServiceUnavailable": "O serviço de licenças não está disponível no momento. Tente novamente em instantes.",
+      "claimCodeRejected": "Falha no cadastro. Verifique o código de ativação e tente novamente.",
+      "otherRegistrationEnded": "A assinatura Pro encerrada pertence a outro cadastro, não a este appliance.",
+      "trialNotAffected": "Sua avaliação Pro não é afetada e continua até {{date}}.",
+      "activateCorrectLicense": "Ative a licença correta para desbloquear os recursos pagos.",
+      "licenseServiceUnreachable": "Este appliance não conseguiu acessar o serviço de licenças. Verifique a conexão do appliance com a internet e tente novamente."
     },
     "lapse": {
       "lapsedTitle": "Está agora na edição gratuita. Subscreva novamente para restaurar o Pro.",
@@ -657,7 +674,6 @@
       "client": "Cliente",
       "empty": "Nenhum cliente cogerido corresponde a esta pesquisa.",
       "loadError": "Não foi possível carregar os clientes cogeridos.",
-      "search": "Pesquisar clientes",
       "seats": "Lugares",
       "status": "Estado",
       "unnamed": "Cliente",
@@ -980,6 +996,7 @@
       "noTasks": "Este projeto não tem tarefas que você possa ver.",
       "assignment": "Atribuição",
       "assignedTo": "Atribuída a {{name}}",
+      "assignmentUnavailable": "Atribuição indisponível",
       "assignedHidden": "Atribuída (nome oculto)",
       "assignConflict": "Esta tarefa foi atribuída ou alterada por outra pessoa. Ela foi recarregada; tente novamente se ainda precisar.",
       "assignFailed": "Não foi possível atribuir esta tarefa.",
@@ -1068,7 +1085,9 @@
         "capabilityUnavailable": "Isto não está disponível para o seu espaço de trabalho no momento.",
         "notAvailable": "Este ticket não é mais compartilhado ou não está mais disponível para você.",
         "readOnly": "Este ticket está somente leitura no momento, então esta alteração não pode ser feita."
-      }
+      },
+      "sharingLocked": "Alguns campos não podem ser alterados devido às configurações de compartilhamento deste espaço de trabalho.",
+      "sharingRefused": "Suas alterações não foram salvas devido às configurações de compartilhamento deste espaço de trabalho."
     },
     "callout": {
       "title": "Tickets de clientes precisam de você",
@@ -1095,7 +1114,6 @@
       "direction": "Ordem",
       "asc": "Ascendente",
       "desc": "Descendente",
-      "search": "Pesquisar tickets",
       "loadError": "Não foi possível carregar os tickets. Atualize para verificar o seu acesso.",
       "counts_one": "{{count}} ticket · {{open}} aberto · {{closed}} fechado",
       "counts_other": "{{count}} tickets · {{open}} abertos · {{closed}} fechados",
@@ -1145,7 +1163,11 @@
       "searchPlaceholder": "Pesquisar por número ou título",
       "mspAlsoAssigned": "MSP também atribuído",
       "unavailableWorkspace": "Área de trabalho indisponível",
-      "reset": "Redefinir"
+      "signals": {
+        "escalatedUnassigned": "Escalados sem atribuição",
+        "awaitingReply": "Aguardando sua resposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

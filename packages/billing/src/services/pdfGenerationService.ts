@@ -1,3 +1,5 @@
+import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
+import { loadQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 import { v4 as uuidv4 } from 'uuid';
 import type { BrowserContext, Page } from 'puppeteer';
 import type { Knex } from 'knex';
@@ -28,7 +30,7 @@ import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml'
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
 import { mapDbInvoiceToWasmViewModel } from '../lib/adapters/invoiceAdapters';
 import { enrichInvoiceViewModelWithLocations } from '../lib/adapters/invoiceAdapters.server';
-import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
+import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel, projectQuoteViewModel } from '../lib/adapters/quoteAdapters';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { attachQuoteLineImages } from './quoteLineImageService';
@@ -279,6 +281,8 @@ const SALES_ORDER_DOCUMENT_PREFIX: Record<SalesOrderDocumentKind, string> = {
 };
 
 export interface QuotePDFOptions {
+  redactedFields?: readonly string[];
+  publicQuote?: boolean;
   quoteId: string;
   templateCode?: string;
   templateAst?: TemplateAst;
@@ -318,11 +322,11 @@ export class PDFGenerationService {
 
   // ---- Generic entry points ------------------------------------------------
 
-  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
+  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance; redactedFields?: readonly string[]; publicQuote?: boolean }): Promise<Buffer> {
     return (await this.renderPdf(options)).buffer;
   }
 
-  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
+  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance; redactedFields?: readonly string[]; publicQuote?: boolean }): Promise<RenderedPdf> {
     let htmlContent: string;
     let templateAst: TemplateAst | null = null;
     let templateId: string | null = null;
@@ -352,7 +356,7 @@ export class PDFGenerationService {
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.quoteId) {
-      const result = await this.getQuoteHtml({ quoteId: options.quoteId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
+      const result = await this.getQuoteHtml({ quoteId: options.quoteId, templateAst: options.templateAst, acceptance: options.acceptance, redactedFields: options.redactedFields, publicQuote: options.publicQuote }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
@@ -1082,10 +1086,8 @@ export class PDFGenerationService {
       }
       await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        quoteViewModel as unknown as Record<string, unknown>
-      );
+      const model = projectQuoteViewModel(quoteViewModel, options.redactedFields);
+      const evaluation = evaluateTemplateAst(templateAst, { ...model });
       const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
       const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
       const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
@@ -1399,7 +1401,15 @@ export class PDFGenerationService {
   ): Promise<{ htmlContent: string; templateAst: TemplateAst | null; templateId: string | null; templateVersion: number | null }> {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
-      const quoteViewModel = await mapDbQuoteToViewModel(knex, this.tenant, options.quoteId, {
+      const row = await tenantDb(knex, this.tenant).table('quotes')
+        .where({ quote_id: options.quoteId }).first('status', 'is_template');
+      if (options.publicQuote && (!row || !isQuoteExternallyViewable(row))) throw new Error('Quote not found');
+      const decided = ['accepted', 'rejected', 'converted'].includes(row?.status ?? '') || Boolean(options.acceptance);
+      const snapshot = decided ? await loadQuoteDecisionSnapshot(knex, this.tenant, options.quoteId) : null;
+      const saved = snapshot?.kind === 'snapshot' ? snapshot.content.pdf : null;
+      if (options.acceptance && !saved) throw new Error('Signed quote snapshot is unavailable');
+
+      const quoteViewModel = saved?.viewModel ?? await mapDbQuoteToViewModel(knex, this.tenant, options.quoteId, {
         acceptance: options.acceptance,
       });
 
@@ -1409,8 +1419,8 @@ export class PDFGenerationService {
 
       await localizeQuoteCadenceGroups(quoteViewModel, locale);
 
-      let templateAst = options.templateAst ?? null;
-      let templateId: string | null = null;
+      let templateAst = saved?.templateAst ?? options.templateAst ?? null;
+      let templateId: string | null = saved?.templateId ?? null;
 
       if (!templateAst && options.templateCode) {
         templateAst = getStandardQuoteTemplateAstByCode(options.templateCode);
@@ -1424,12 +1434,10 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available for PDF generation');
       }
-      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
+      if (!saved) await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        quoteViewModel as unknown as Record<string, unknown>
-      );
+      const model = projectQuoteViewModel(quoteViewModel, options.redactedFields);
+      const evaluation = evaluateTemplateAst(templateAst, { ...model });
 
       const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
@@ -1442,10 +1450,10 @@ export class PDFGenerationService {
       // finished document rather than authored into each template, so a signed
       // copy shows who accepted whichever layout the quote uses. The view model
       // carries the same fields for templates that want to bind them.
-      const htmlContent = quoteViewModel.acceptance
+      const htmlContent = model?.acceptance
         ? appendAcceptanceBlockToHtmlDocument(
             renderedHtml,
-            renderQuoteAcceptanceBlockHtml(quoteViewModel.acceptance, {
+            renderQuoteAcceptanceBlockHtml(model.acceptance, {
               locale,
               dateFormat,
               timeZone: options.acceptance?.timeZone,

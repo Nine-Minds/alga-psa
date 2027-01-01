@@ -3,6 +3,7 @@
     "paymentMethods": "Betaalmetodes en outomatiese betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling word verwerk",
     "autopayWillCharge": "Ons sal die bedrag op {{date}} van {{brand}} •••• {{last4}} aftrek.",
     "algapayApproved": "Outomatiese betaling vir hierdie faktuur is goedgekeur.",
     "algapayApproveFailed": "Kon nie outomatiese betaling goedkeur nie. Probeer weer.",
@@ -91,7 +92,6 @@
       "allTypes": "Alle tipes",
       "allStatuses": "Alle statusse"
     },
-    "clearFilters": "Vee filters uit",
     "columns": {
       "name": "Naam",
       "type": "Tipe",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "N.v.t.",
     "detailsTitle": "Batebesonderhede",
-    "createTicket": "Skep ondersteuningskaartjie",
+    "createTicket": "Voeg ondersteuningskaartjie by",
     "createTicketForDevice": "Skep ’n ondersteuningskaartjie vir hierdie toestel",
     "rowActionsLabel": "Aksies vir hierdie ry",
     "loadFailed": "Kon nie die toestelle laai nie."
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Vinnige aksies",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Nuwe ondersteuningskaartjie",
       "requestAppointment": "Vra ’n afspraak aan",
       "viewLatestInvoice": "Bekyk jongste faktuur",
       "newServiceRequest": "Nuwe diensversoek",
@@ -611,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verifikasie hangende",
+        "expired": "Verifikasie het verval",
+        "update": "Werk magtiging by of hernu dit",
+        "usdOnly": "Outomatiese betaling vereis fakturering in USD"
+      },
+      "cardStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Voeg hierdie kaart weer by of gebruik 'n ander een.",
       "loadError": "Die data vir rekeningadministrasie kon nie gelaai word nie.",
       "addPaymentError": "Die betaalmetode kon nie bygevoeg word nie.",
       "removePaymentError": "Die betaalmetode kon nie verwyder word nie.",
@@ -629,6 +637,7 @@
         "paysFor": "Betaal vir {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Voeg Amerikaanse bankrekening by",
         "setDefault": "Gebruik as verstek",
         "remove": "Verwyder",
         "addPaymentMethod": "Voeg betaalmetode by",
@@ -640,11 +649,16 @@
         "error": "Ons kon nie die kaart stoor nie. Probeer weer."
       },
       "autopay": {
+        "bankConsent": "Ek magtig herhalende bankdebiete vir gefinaliseerde fakture.",
+        "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betaling",
+        "noPaymentMethods": "Voeg ’n geskikte betaalmetode by om outomatiese betaling te aktiveer.",
         "title": "Betaalmetodes en outomatiese betaling",
         "loading": "Betaalmetodes word gelaai…",
         "profileUnavailable": "Die instellings vir betaalmetodes en outomatiese betaling is nie vir hierdie faktureringsprofiel beskikbaar nie.",
         "cardFallback": "Kaart",
         "enrolled": "Outomatiese betaling is geaktiveer.",
+        "notCollecting": "Outomatiese betaling vorder tans niks in nie: {{method}} benodig nuwe magtiging. Voeg hierdie betaalmetode weer by en kies dit dan vir outomatiese betaling.",
+        "notCollectingCard": "Outomatiese betaling vorder tans niks in nie: betalings kan nie met {{method}} gemaak word nie. Voeg hierdie kaart weer by of gebruik 'n ander een, en kies dit dan vir outomatiese betaling.",
         "disable": "Deaktiveer outomatiese betaling",
         "consent": "Ek magtig herhalende betalings met hierdie kaart vir gefinaliseerde fakture.",
         "enable": "Aktiveer outomatiese betaling",
@@ -665,7 +679,8 @@
         "notPayable": "U kan nie meer hierdie faktuur met dié skakel betaal nie. Die faktuur is dalk reeds betaal of aanlynbetaling is dalk nie meer beskikbaar nie.",
         "unavailable": "Ons kan die betaalbladsy nie op die oomblik oopmaak nie. Probeer oor ’n paar minute weer.",
         "viewInPortal": "Bekyk faktuur op die kliënteportaal",
-        "contactProvider": "Kontak die verskaffer wat u fakture uitreik om ’n nuwe skakel te kry."
+        "contactProvider": "Kontak die verskaffer wat u fakture uitreik om ’n nuwe skakel te kry.",
+        "paymentPending": "’n Bankbetaling vir hierdie faktuur word reeds verwerk."
       },
       "fields": {
         "cardNumber": "Kaartnommer",
@@ -745,6 +760,11 @@
           "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
         },
         "loadError": "Kon nie die AlgaPay-betalingsinstellings laai nie."
+      },
+      "bankSetup": {
+        "pending": "Gaan u e-pos van Stripe na om die verifikasie van u bankrekening te voltooi.",
+        "verified": "Bankrekening geverifieer en gestoor.",
+        "unavailable": "U bankrekening is nie vir outomatiese betaling beskikbaar nie. Verifieer dit of voeg weer ’n bankrekening by."
       }
     }
   },
@@ -952,6 +972,7 @@
       "title": "Gebruikersbestuur",
       "searchUsers": "Soek gebruikers",
       "addNewUser": "Voeg nuwe gebruiker by",
+      "newUser": "Nuwe gebruiker",
       "addUser": "Voeg gebruiker by",
       "editUser": "Wysig gebruiker",
       "removeUser": "Verwyder gebruiker",
@@ -1108,6 +1129,7 @@
       "deleteSharedRequestsNote": "Lede sien nie meer mekaar se diensversoeke nie, tensy ’n ander groep dit deel.",
       "deleteAllRequestsNote": "Lede sien dan slegs hul eie diensversoeke en dié van hul ondergeskiktes, tensy ’n ander groep meer deel.",
       "deleteForms": "Diensversoekvorms wat aan hierdie groep aangebied word: {{count}}. Die groep word daaruit verwyder.",
+      "deleteDefault": "Dit is die verstekgroep vir nuwe kaartjies. Nuwe kaartjies word daarna nie meer outomaties met ’n groep gedeel nie.",
       "deleteTickets": "Kaartjies wat met hierdie groep gedeel word: {{count}}. Die groep word daaruit verwyder.",
       "showMembers": "Wys lede",
       "hideMembers": "Versteek lede",
@@ -1188,21 +1210,11 @@
     "needsAttention": "Verg aandag ({{count}})",
     "lowPriority": "Lae prioriteit ({{count}})",
     "filters": {
-      "title": "Filtreer kennisgewings",
-      "description": "Kies die kriteria waarvolgens u kennisgewings wil filtreer.",
-      "statusLabel": "Status",
-      "unreadOnly": "Slegs ongelese kennisgewings",
-      "showRead": "Wys gelese kennisgewings",
       "categoryLabel": "Kategorie",
       "allCategories": "Alle kategorieë",
-      "categoryPlaceholder": "Kies kategorie...",
       "dateRangeLabel": "Datumreeks",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteite",
-      "priorityPlaceholder": "Kies prioriteit...",
-      "reset": "Stel terug",
-      "cancel": "Kanselleer",
-      "apply": "Pas filters toe"
+      "allPriorities": "Alle prioriteite"
     },
     "card": {
       "unread": "Ongelees",
@@ -1425,6 +1437,8 @@
       "invoiceData": "U het nie toegang tot die faktuurdata nie.",
       "billingData": "U het nie toegang tot die data vir rekeningadministrasie nie.",
       "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
+      "settingsRead": "U het nie toestemming om hierdie instellings te sien nie.",
+      "mspOnly": "Kliënteportaalkennisgewings kan slegs deur MSP-gebruikers bestuur word.",
       "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
       "warrantyReport": "Toegang geweier: Die waarborgverslag is nie vir u rekening geaktiveer nie.",
       "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie.",

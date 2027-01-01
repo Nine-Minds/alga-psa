@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { assertSafeHttpsUrl, isBlockedAddress, safeFetch, UrlFetchError, type SafeFetchDeps } from '@/lib/net/safeFetch';
+import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 
 /**
@@ -181,4 +182,74 @@ export async function listConnectedClients(
     .whereNull('g.revoked_at')
     .select('g.grant_id as grantId', 'g.client_id as clientId', 'c.client_name as clientName', 'g.consented_at as consentedAt');
   return rows as Array<{ grantId: string; clientId: string; clientName: string | null; consentedAt: string }>;
+}
+
+/** The host to show for a client whose id is its metadata URL; the id itself when it is not a URL. */
+export function clientHost(clientId: string): string {
+  try {
+    return new URL(clientId).host;
+  } catch {
+    return clientId;
+  }
+}
+
+export interface TenantMcpConnection {
+  grantId: string;
+  ownerUserId: string;
+  /** Null when the user no longer exists. */
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerInactive: boolean;
+  clientId: string;
+  clientName: string | null;
+  clientHost: string;
+  connectedAt: string;
+  /**
+   * When the client last renewed its sign-in. Approximate: access tokens live ten minutes, so the last
+   * use can be that much later, and a client may renew without doing anything.
+   */
+  lastActiveAt: string | null;
+}
+
+/** Every active connection of the tenant, for its admins. Deactivated owners are included. */
+export async function listTenantConnections(tenant: string): Promise<TenantMcpConnection[]> {
+  const knex = await getConnection(null);
+  const grants = await knex('mcp_oauth_grants as g')
+    .leftJoin('mcp_oauth_clients as c', 'c.client_id', 'g.client_id')
+    .where({ 'g.tenant': tenant })
+    .whereNull('g.revoked_at')
+    .orderBy('g.consented_at', 'desc')
+    .select('g.grant_id', 'g.user_id', 'g.client_id', 'c.client_name', 'g.consented_at');
+  if (grants.length === 0) return [];
+
+  // The grant tables are coordinator-local and `users` is distributed, so the owners are a query of their own.
+  const [renewals, users] = await Promise.all([
+    knex('mcp_oauth_refresh_tokens')
+      .where({ tenant })
+      .whereIn('grant_id', grants.map((grant) => grant.grant_id))
+      .groupBy('grant_id')
+      .select('grant_id')
+      .max('created_at as renewed_at'),
+    tenantDb(await getConnection(tenant), tenant).table('users')
+      .whereIn('user_id', [...new Set(grants.map((grant) => grant.user_id))])
+      .select('user_id', 'first_name', 'last_name', 'username', 'email', 'is_inactive'),
+  ]);
+  const renewedAt = new Map<string, Date>(renewals.map((row: any) => [row.grant_id, row.renewed_at]));
+  const owners = new Map<string, any>(users.map((row: any) => [row.user_id, row]));
+
+  return grants.map((grant) => {
+    const owner = owners.get(grant.user_id);
+    return {
+      grantId: grant.grant_id,
+      ownerUserId: grant.user_id,
+      ownerName: owner ? [owner.first_name, owner.last_name].filter(Boolean).join(' ') || owner.username : null,
+      ownerEmail: owner?.email ?? null,
+      ownerInactive: Boolean(owner?.is_inactive),
+      clientId: grant.client_id,
+      clientName: grant.client_name,
+      clientHost: clientHost(grant.client_id),
+      connectedAt: new Date(grant.consented_at).toISOString(),
+      lastActiveAt: renewedAt.get(grant.grant_id)?.toISOString() ?? null,
+    };
+  });
 }

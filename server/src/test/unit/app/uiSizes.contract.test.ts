@@ -20,6 +20,12 @@ const touchBlock = css.match(/@media \(pointer: coarse\) \{\s*:root \{[^}]*\}\s*
 const base = sizes(css.replace(touchBlock, ''));
 const touch = sizes(touchBlock);
 
+it('compiles the classes of the overlay frame, which stand in a .ts file', () => {
+  // Without it Tailwind drops the classes used nowhere else, and the close button of every dialog
+  // and drawer lands in the wrong corner.
+  expect(tailwindConfig.content).toContain('../packages/ui/src/components/overlayFrame.ts');
+});
+
 describe('size variables', () => {
   it('defines every shared name once', () => {
     const names = [

@@ -301,7 +301,8 @@ export interface IngestResult {
 
 /**
  * Standard upload composition: byteCounter -> sniffHead -> sha256Stage -> writeSessionSink.
- * `allowedMimeTypes: null` skips the content sniff (system artifacts, whose MIME product code chose).
+ * `allowedMimeTypes: null` skips the content sniff. Only for bytes whose MIME product code chose;
+ * anything a user or email sender labelled must pass a list.
  * On any failure the session is aborted, so no object remains; the caller creates the row only on success.
  */
 export async function ingestToWriteSession(

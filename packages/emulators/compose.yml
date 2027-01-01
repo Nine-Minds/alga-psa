@@ -19,12 +19,13 @@ services:
       - "4130:4130" # algapay (AlgaPay v1 sandbox API: onboarding, payment requests, deliveries, confirmations, events, snapshot)
       - "4140:4140" # Zoom Phone OAuth, users and media
       - "4150:4150" # salesbuildr (Salesbuildr public API under /public-api)
+      - "4160:4160" # avalara (AvaTax REST v2 under /api/v2)
       - "9500:9500" # control API + console
     environment:
       # Seeds (clients, users, meetings, calls) survive a container restart.
       ALGASIM_STATE_FILE: /var/lib/algasim/state.json
       # Opt-in emulators not in the default catalog.
-      ALGASIM_OPT_IN: algapay
+      ALGASIM_OPT_IN: algapay,avalara
     volumes:
       - algasim-state:/var/lib/algasim
     healthcheck:

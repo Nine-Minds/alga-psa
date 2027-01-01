@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -439,13 +441,13 @@ const HuntressIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
               label={t('integrations.rmm.huntress.routing.pollInterval', { defaultValue: 'Poll interval (minutes)' })}
               htmlFor="huntress-poll-interval"
             >
-              <Input
+              <NumericInput
                 id="huntress-poll-interval"
-                type="number"
+                maxDecimals={0}
                 min={1}
                 max={60}
-                value={pollInterval}
-                onChange={(e) => setPollInterval(e.target.value)}
+                value={textToNumber(pollInterval)}
+                onChange={(value) => setPollInterval(numberToText(value))}
               />
             </SettingsField>
             <SettingsSwitchField

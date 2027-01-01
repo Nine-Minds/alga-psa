@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
+import { createResendRetrieve } from './resendRetrieve';
 import { EmailProviderManager } from './providers/EmailProviderManager';
 import { 
   TenantEmailSettings, 
@@ -11,7 +12,7 @@ import {
   EmailProviderError,
 } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { bindLegacyProviderSecrets } from '@alga-psa/core/providerConnectionIdentity';
+import { bindLegacyProviderSecrets, findProviderSecretMismatch } from '@alga-psa/core/providerConnectionIdentity';
 import {
   ITemplateProcessor
 } from './templateProcessors';
@@ -27,7 +28,12 @@ import {
   resolveDefaultFromAddress,
   resolveOutboundSender,
   resolveTenantCompanyName,
+  type OutboundSenderRequest,
 } from './senderIdentity';
+
+// A failed provider init is cached only briefly so a reconnect that does not
+// move email_providers.updated_at is still picked up without a stampede.
+export const FAILED_PROVIDER_RETRY_MS = 5000;
 
 export interface SendEmailParams {
   tenantId: string;
@@ -77,8 +83,14 @@ export class TenantEmailService extends BaseEmailService {
   private tenantSettings: TenantEmailSettings | null = null;
   private tenantSettingsLoaded = false;
   private providerSettingsFingerprint: string | null = null;
+  private failedProviderInitAt: number | null = null;
+  private mailboxStateKey: string | null = null;
   private providerStateQueue: Promise<void> = Promise.resolve();
   private usingSystemProvider = false;
+  // True only when the system provider is in use because the tenant's selected
+  // provider failed to initialize (EE). A tenant with no outbound provider
+  // configured uses the system provider deliberately and leaves this false.
+  private usingFallbackSystemProvider = false;
 
   private constructor(tenantId: string) {
     super();
@@ -117,6 +129,69 @@ export class TenantEmailService extends BaseEmailService {
     const knex = await getConnection(this.tenantId);
     const snapshot = await this.refreshProviderState(knex);
     return snapshot.emailProvider?.capabilities ?? { supportsAttachments: false, maxAttachmentSize: 0, blockedAttachmentExtensions: [] as string[] };
+  }
+
+  /** Send an already rendered message through one enabled tenant transport. The caller
+   * owns the delivery record and supplies its authorized sender and settings snapshot. */
+  public async sendPreparedEmailOnce(
+    db: Knex, settings: TenantEmailSettings, message: EmailMessage, userId?: string,
+  ): Promise<
+    | { status: 'sent'; rfcMessageId?: string; providerId: string; providerMessageId?: string }
+    | { status: 'failed'; code: 'tenant_suspended' | 'rate_limited' | 'transport_unavailable' | 'transport_rejected' }
+    | { status: 'unknown' }
+  > {
+    if (await isTenantSuspended(db, this.tenantId)) return { status: 'failed', code: 'tenant_suspended' };
+    if (!(await TenantEmailService.checkEmailRateLimit(this.tenantId, userId)).allowed) {
+      return { status: 'failed', code: 'rate_limited' };
+    }
+
+    const config = settings.providerConfigs.find((item) => item.isEnabled);
+    if (settings.tenantId !== this.tenantId || !config ||
+        config.providerType !== settings.emailProvider?.toLowerCase() ||
+        !['smtp', 'resend', 'microsoft'].includes(config.providerType) ||
+        (config.providerType === 'microsoft' && !message.microsoftProviderId)) {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+    const manager = new EmailProviderManager();
+    try {
+      await manager.initialize({
+        ...settings,
+        providerConfigs: [{
+          ...config,
+          config: { ...config.config, ...(message.microsoftProviderId && { inboundProviderId: message.microsoftProviderId }) },
+        }],
+      }, { tenantOnly: true });
+    } catch {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+
+    try {
+      const result = await manager.sendEmail({ ...message, singleAttempt: true }, this.tenantId);
+      if (result.success) return {
+        status: 'sent', rfcMessageId: result.rfcMessageId,
+        providerId: config.providerId, providerMessageId: result.providerMessageId,
+      };
+      if (result.metadata?.definitelyNotSent) return { status: 'failed', code: 'transport_rejected' };
+    } catch (error) {
+      if (error instanceof EmailProviderError && error.metadata?.definitelyNotSent) {
+        return { status: 'failed', code: 'transport_rejected' };
+      }
+    }
+    return { status: 'unknown' };
+  }
+
+  /** Retrieve a previously accepted Resend message using its original tenant transport. */
+  public async retrieveResendMessageId(db: Knex, providerId: string, emailId: string): Promise<string | null> {
+    const settings = await TenantEmailService.getTenantEmailSettings(this.tenantId, db);
+    const config = settings?.providerConfigs.find((item) =>
+      item.providerType === 'resend' && item.providerId === providerId && item.isEnabled);
+    if (!config || findProviderSecretMismatch({ providerConfigs: [config] })) return null;
+    const manager = new EmailProviderManager();
+    const resolved = await manager.resolveProviderConfig(this.tenantId, config, providerId, db, { tenantOnly: true });
+    const key = resolved.apiKey || resolved.api_key;
+    if (typeof key !== 'string' || !key) return null;
+    const result = await createResendRetrieve(key, resolved.baseUrl || resolved.base_url)(emailId);
+    return result.kind === 'found' ? result.messageId : null;
   }
 
   protected getServiceName(): string {
@@ -438,6 +513,7 @@ export class TenantEmailService extends BaseEmailService {
             const systemProvider = await SystemEmailProviderFactory.createProvider();
             if (systemProvider) {
               this.usingSystemProvider = true;
+              this.usingFallbackSystemProvider = true;
               return systemProvider;
             }
           } catch (fallbackError) {
@@ -761,9 +837,22 @@ export class TenantEmailService extends BaseEmailService {
       // a transient database error into "no settings" and accidentally replace
       // a working tenant provider with the system fallback.
       const settings = await TenantEmailService.loadTenantEmailSettings(this.tenantId, knex);
+      // Mailbox lifecycle is tracked apart from the settings fingerprint: a
+      // reconnect changes only the email_providers row, never tenant settings.
+      const mailboxState = await TenantEmailService.loadMicrosoftMailboxState(this.tenantId, settings, knex);
+      const mailboxKey = JSON.stringify(mailboxState);
       const fingerprint = TenantEmailService.getProviderSettingsFingerprint(settings);
 
-      if (this.initialized && fingerprint === this.providerSettingsFingerprint) {
+      // A healthy cached provider survives mailbox changes. A null provider or a
+      // fallback system provider is degraded: it is retried when the mailbox
+      // changed or the retry window ended, so failures stay bounded.
+      const settingsUnchanged = this.initialized && fingerprint === this.providerSettingsFingerprint;
+      const reusable = (this.emailProvider !== null && !this.usingFallbackSystemProvider)
+        || (this.failedProviderInitAt !== null
+          && mailboxKey === this.mailboxStateKey
+          && Date.now() - this.failedProviderInitAt < FAILED_PROVIDER_RETRY_MS);
+      if (settingsUnchanged && reusable) {
+        if (this.emailProvider !== null) this.mailboxStateKey = mailboxKey;
         // Retain the freshly-normalized object even when its provider-relevant
         // values are unchanged so From resolution never depends on old state.
         this.tenantSettings = settings;
@@ -784,6 +873,10 @@ export class TenantEmailService extends BaseEmailService {
       this.tenantSettingsLoaded = true;
       await this.initialize();
       this.providerSettingsFingerprint = fingerprint;
+      this.mailboxStateKey = mailboxKey;
+      this.failedProviderInitAt = this.emailProvider === null || this.usingFallbackSystemProvider
+        ? Date.now()
+        : null;
       return {
         emailProvider: this.emailProvider,
         providerInitError: this.providerInitError,
@@ -804,7 +897,44 @@ export class TenantEmailService extends BaseEmailService {
     this.tenantSettings = null;
     this.tenantSettingsLoaded = false;
     this.providerSettingsFingerprint = null;
+    this.failedProviderInitAt = null;
+    this.mailboxStateKey = null;
     this.usingSystemProvider = false;
+    this.usingFallbackSystemProvider = false;
+  }
+
+  // Strict, tenant-scoped read; errors propagate rather than meaning "no mailbox".
+  private static async loadMicrosoftMailboxState(
+    tenantId: string,
+    settings: TenantEmailSettings | null,
+    knex: Knex | Knex.Transaction
+  ): Promise<Array<Record<string, unknown>>> {
+    if (settings?.emailProvider?.toLowerCase() !== 'microsoft') return [];
+
+    const ids = new Set<string>();
+    for (const config of settings.providerConfigs ?? []) {
+      if (config.providerType !== 'microsoft' || !config.isEnabled) continue;
+      const inboundId = config.config?.inboundProviderId;
+      ids.add(typeof inboundId === 'string' ? inboundId : config.providerId);
+    }
+    for (const sender of settings.outboundSenders ?? []) {
+      if (sender.microsoft_provider_id) ids.add(sender.microsoft_provider_id);
+    }
+    if (ids.size === 0) return [];
+
+    const rows = await tenantDb(knex, tenantId).table('email_providers')
+      .whereIn('id', [...ids])
+      .where({ provider_type: 'microsoft' })
+      .select('id', 'is_active', 'status', 'updated_at');
+
+    return rows
+      .map((row: any) => ({
+        id: row.id,
+        isActive: row.is_active,
+        status: row.status,
+        updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at ?? null,
+      }))
+      .sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)));
   }
 
   private static getProviderSettingsFingerprint(settings: TenantEmailSettings | null): string {
@@ -894,7 +1024,11 @@ export class TenantEmailService extends BaseEmailService {
     return resolveDefaultFromAddress(settings, tenantCompanyName);
   }
 
-  static resolveOutboundSender(request: { tenantId: string; mailClass: import('@alga-psa/types').OutboundMailClass; senderId?: string }, settings: TenantEmailSettings, companyName?: string | null) {
+  static resolveOutboundSender(
+    request: Pick<OutboundSenderRequest, 'tenantId' | 'mailClass' | 'senderId' | 'allowUnverifiedSender'>,
+    settings: TenantEmailSettings,
+    companyName?: string | null,
+  ) {
     return resolveOutboundSender(request, settings, companyName);
   }
 

@@ -52,7 +52,7 @@ export default function CreateTicketRouteClient({ closeMode, prefill }: CreateTi
     close();
   };
 
-  // "Create + View Ticket": navigate straight to the new ticket in a SINGLE step. We must NOT
+  // "Save and open": navigate straight to the new ticket in a SINGLE step. We must NOT
   // also run handleTicketAdded's close (router.back) — a back() racing this navigation is the
   // bug that aborted one or the other (stranding the user on the list, or leaving the dialog
   // stuck over the detail page). router.replace swaps the intercept URL (/msp/create-ticket)

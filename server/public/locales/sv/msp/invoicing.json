@@ -14,7 +14,6 @@
       "selectAllExplanation": "Välj överordnade grupper eller enskilda rader för att styra vilka fakturor som skapas.",
       "filterPlaceholder": "Filtrera efter kund",
       "dateRange": "Faktureringsperiod",
-      "search": "Tillämpa",
       "groupedPreviewUnavailable": "Förhandsgranskningen stöder grupperade val. Direktåtgärden ”Skapa från förhandsgranskning” stöder fortfarande bara ett val åt gången.",
       "selectionHintCombined": "1 faktura om överordnad grupp väljs",
       "selectionHintSeparate": "Välj poster var för sig",
@@ -322,12 +321,10 @@
       "notYetDue": "Ännu inte dags att fakturera"
     },
     "filters": {
-      "title": "Filter",
       "windowOpen": "Öppen period",
       "charge": "Debitering",
       "currency": "Valuta",
-      "any": "alla",
-      "clear": "Rensa",
+      "any": "Alla",
       "countSummary": "Grupper: {{groups}} · rader: {{obligations}}"
     },
     "lateTime": {
@@ -441,6 +438,7 @@
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
       "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Standardskattesatsen kan inte tillämpas på den här kunden. Kontrollera standardskattesatsen och kundens skatteinställningar och försök igen.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
       "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",
       "INVOICE_NUMBER_CONFLICT": "Det här fakturanumret används redan.",
@@ -827,10 +825,9 @@
     }
   },
   "billingCycles": {
-    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
+    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. En faktureringsprofil kan ha en egen cykel; listan visar den som kundens standardprofil faktureras enligt. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
-    "search": "Sök",
     "loading": "Läser in faktureringscykler",
     "errors": {
       "loadFailed": "Det gick inte att hämta data. Försök igen senare."
@@ -997,6 +994,7 @@
         "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
         "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
         "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "invoice-number-pending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero innan du delar en betalningslänk.",
         "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
         "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
         "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
@@ -1164,7 +1162,7 @@
       "setDefault": "Ange som standard",
       "delete": "Radera",
       "openMenu": "Öppna meny",
-      "create": "Skapa ny layout"
+      "create": "Ny layout"
     },
     "loading": "Läser in fakturalayouter",
     "values": {
@@ -1440,7 +1438,6 @@
       "descriptionOptional": "Beskrivning (valfri)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "prepaymentDescription": "Förskottsbetalning för framtida tjänster"
     },
     "errors": {
@@ -1492,7 +1489,8 @@
       "viewInQuickBooks": "Visa i QuickBooks",
       "viewInXero": "Visa i Xero",
       "xeroNumberPrefix": "Xero-nr"
-    }
+    },
+    "numberPending": "Nummer väntar från Xero"
   },
   "templateManager": {
     "title": "Hantering av fakturamallar",
@@ -1966,7 +1964,7 @@
         "defaultLabel": "Bilaga",
         "title": "Titel",
         "items": "Poster",
-        "add": "Lägg till",
+        "add": "Lägg till bilaga",
         "empty": "Inga bilagor definierade."
       },
       "media": {
@@ -3172,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formaterad ärendebeskrivning",
         "description": "Strukturerad ärendebeskrivning för element med formaterad text på helsidiga kundarbetsblad."
+      },
+      "label_ownershipNote": {
+        "label": "Ägarnotering",
+        "description": "Datasökväg: {{path}}"
       }
     },
     "canvas": {
@@ -3423,10 +3425,10 @@
       "pipeline": {
         "title": "Transformeringspipeline",
         "description": "Åtgärder körs uppifrån och ned.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Gruppering",
-        "addAggregate": "+ Aggregering",
+        "addFilter": "Lägg till filter",
+        "addSort": "Lägg till sortering",
+        "addGroup": "Lägg till grupp",
+        "addAggregate": "Lägg till aggregering",
         "empty": "Lägg till åtgärder för att bygga transformeringspipelinen.",
         "moveUp": "Flytta {{operation}} uppåt",
         "moveDown": "Flytta {{operation}} nedåt",
@@ -3445,13 +3447,13 @@
         "sortKey": "Sorteringsnyckel {{index}}",
         "remove": "Ta bort",
         "direction": "Riktning",
-        "addSortKey": "+ Sorteringsnyckel",
+        "addSortKey": "Lägg till sorteringsnyckel",
         "groupField": "Grupperingsfält",
         "groupLabel": "Etikett (valfri)",
         "aggregation": "Aggregering {{index}}",
         "outputId": "Utdata-ID",
         "operation": "Åtgärd",
-        "addAggregation": "+ Aggregering"
+        "addAggregation": "Lägg till aggregering"
       },
       "output": {
         "title": "Förhandsgranskning av utdata",
@@ -3561,7 +3563,7 @@
       },
       "columns": {
         "title": "Tabellkolumner",
-        "add": "+ Kolumn",
+        "add": "Lägg till kolumn",
         "quickAdd": "Snabbtillägg:",
         "newColumnHeader": "Ny kolumn",
         "empty": "Inga kolumner har definierats. Lägg till minst en kolumn.",
@@ -3575,13 +3577,13 @@
         "type": "Typ",
         "width": "Bredd",
         "stackedLines": "Staplade rader",
-        "addLine": "+ Rad",
+        "addLine": "Lägg till rad",
         "clearLines": "En rad",
         "stackedLinesHint": "Varje ifylld rad visas på en egen rad. När alla rader är tomma visas kolumnens bindningsnyckel ovan.",
         "removeLine": "Ta bort rad {{index}}",
         "valueLabels": "Ordalydelse för värden",
-        "addKnownValues": "+ Kända värden",
-        "addValueLabel": "+ Värde",
+        "addKnownValues": "Lägg till kända värden",
+        "addValueLabel": "Lägg till värde",
         "valueLabelsHint": "Välj vilka ord som skrivs ut för ett värde, till exempel true → Ingår. En tom etikett skriver inte ut något.",
         "valueLabelKey": "Värde",
         "valueLabelKeyPlaceholder": "true",
@@ -3835,7 +3837,8 @@
       "missingFieldNamed": "Ett obligatoriskt fakturafält saknas: {{field}}.",
       "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för kunden.",
       "deleteNotDraft": "Endast fakturautkast kan tas bort; makulera fakturan i stället.",
-      "deleteHasPayments": "Fakturor med registrerade betalningar kan inte tas bort."
+      "deleteHasPayments": "Fakturor med registrerade betalningar kan inte tas bort.",
+      "linkedAdjustmentSource": "Den här fakturan har en registrerad AlgaPay-återbetalning eller retur. Den kan inte återöppnas eller raderas."
     },
     "billingCycle": {
       "notFoundRefresh": "Faktureringscykeln hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
@@ -3848,6 +3851,7 @@
       "emailNotConfigured": "E-post är inte konfigurerad. Konfigurera e-post under Inställningar innan du skickar fakturor.",
       "schedulePdfFailed": "Det gick inte att starta skapandet av fakturor i PDF-format. Försök igen.",
       "scheduleEmailFailed": "Det gick inte att starta utskicket av fakturor via e-post. Försök igen.",
+      "invoiceNumberPending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero, eller vänta på nästa synkronisering, innan du skickar den.",
       "recipientFailed": "Det gick inte att läsa in mottagaruppgifter för den här fakturan.",
       "sendFailed": "Det gick inte att skicka fakturan via e-post. Försök igen."
     },
@@ -3882,7 +3886,9 @@
       "paymentsRecordedMixed": "Återför betalningarna på den här fakturan ({{sources}}) innan du makulerar den.",
       "creditNoteCreditApplied": "Den här kreditfakturan har använt tillgodohavande. Ta bort användningen av tillgodohavandet innan du makulerar.",
       "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår för fakturan. Vänta tills försöket har slutförts och stämts av innan du makulerar den.",
-      "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den."
+      "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den.",
+      "linkedRefundNote": "Den här kreditnotan dokumenterar en AlgaPay-återbetalningskorrigering. Den kan inte makuleras, raderas, återöppnas eller ändras.",
+      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger."
     },
     "reversePayment": {
       "permissionDenied": "Åtkomst nekad: att återföra fakturabetalningar kräver behörigheten för fakturabetalning.",

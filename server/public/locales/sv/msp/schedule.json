@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-mötet har skapats"
     },
     "filters": {
-      "statusLabel": "Filtrera efter status",
       "statusOptions": {
         "all": "Alla",
         "pending": "Väntande",
         "approved": "Godkänd",
         "declined": "Avböjd",
         "cancelled": "Avbokad"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ogiltigt datum/klockslag"
@@ -372,8 +372,7 @@
           "placeholder": "Lämna tomt för att använda tjänstens standardvärde"
         },
         "bufferAfter": {
-          "label": "Bufferttid mellan bokningar (minuter)",
-          "placeholder": "15"
+          "label": "Bufferttid mellan bokningar (minuter)"
         },
         "defaultApprover": {
           "label": "Godkännare",

@@ -118,7 +118,7 @@ export function StepEditorDialog({
         : t('opportunities.steps.addTitle', 'Add a step')}
       footer={footer}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="opportunity-step-title"
           label={t('opportunities.steps.title', 'Step')}
@@ -128,7 +128,7 @@ export function StepEditorDialog({
           autoFocus={focus === 'title'}
           required
         />
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-toolbar">
           <Label htmlFor="opportunity-step-has-time">
             {t('opportunities.steps.hasTime', 'Give it a time (shows on the calendar)')}
           </Label>
@@ -139,8 +139,8 @@ export function StepEditorDialog({
           />
         </div>
         {hasTime ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+            <div className="space-y-label">
               <Label htmlFor="opportunity-step-due-at">{t('opportunities.steps.when', 'When')}</Label>
               <DateTimePicker
                 id="opportunity-step-due-at"
@@ -162,7 +162,7 @@ export function StepEditorDialog({
             />
           </div>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="opportunity-step-due">{t('opportunities.steps.due', 'Due')}</Label>
             <DatePicker
               id="opportunity-step-due"
@@ -173,7 +173,7 @@ export function StepEditorDialog({
             />
           </div>
         )}
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor="opportunity-step-assignee">
             {t('opportunities.steps.assignee', 'Assigned to')}
           </Label>

@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
+import { isNumberPendingExternal } from '../services/accountingSync/invoiceNumberSource';
 import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
@@ -29,6 +30,7 @@ import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '../services/algapay/hostedLinkResolver';
 import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
@@ -165,6 +167,11 @@ export const scheduleInvoiceZipAction = withAuth(async (
   }
 });
 
+/** Shown when a client-facing send is attempted before Xero has numbered the invoice. */
+const INVOICE_NUMBER_PENDING_SEND_MESSAGE =
+  'This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.';
+const INVOICE_NUMBER_PENDING_SEND_KEY = 'msp/invoicing:errors.jobs.invoiceNumberPending';
+
 export const scheduleInvoiceEmailAction = withAuth(async (
   user,
   { tenant },
@@ -192,6 +199,9 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     }
     if (!invoice) {
       return actionError(`Invoice ${invoiceId} was not found.`, 'msp/invoicing:errors.invoice.notFoundNumbered', { invoiceId });
+    }
+    if (isNumberPendingExternal(invoice)) {
+      return actionError(INVOICE_NUMBER_PENDING_SEND_MESSAGE, INVOICE_NUMBER_PENDING_SEND_KEY);
     }
     const client = await getClientById(knex, tenant, invoice.client_id);
     if (!client) {
@@ -330,6 +340,12 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
       }
       if (!invoice || !invoice.invoice_number) {
         errors.push({ invoiceId, error: `Invoice not found` });
+        continue;
+      }
+      // Report it before the user presses Send: sendInvoiceEmailAction refuses it
+      // anyway, and the dialog would otherwise list it as ready to send.
+      if (isNumberPendingExternal(invoice)) {
+        errors.push({ invoiceId, error: INVOICE_NUMBER_PENDING_SEND_MESSAGE, messageKey: INVOICE_NUMBER_PENDING_SEND_KEY });
         continue;
       }
 
@@ -632,6 +648,18 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
 
+      // A provisional number must never reach the client: the PDF issued with it
+      // would be frozen with the wrong number.
+      if (isNumberPendingExternal(invoice)) {
+        results.push({
+          success: false,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: INVOICE_NUMBER_PENDING_SEND_MESSAGE,
+        });
+        continue;
+      }
+
       // A voided invoice documents nothing. Refuse before any PDF is rendered
       // or email logged; there is deliberately no override.
       if ((invoice.status ?? '').toLowerCase() === 'cancelled') {
@@ -666,7 +694,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
       const readCollection = async () => {
-        if (!algaPayEnabled) return null;
+        if (!algaPayEnabled) {
+          if (communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenant, invoiceId)) {
+            throw new Error('Invoice email is suppressed while repayment collection is held.');
+          }
+          return null;
+        }
         const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
         if (collection.reason) {
           throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);

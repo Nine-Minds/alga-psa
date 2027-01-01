@@ -35,6 +35,7 @@ import type { TicketViewSettings } from '../../lib/ticketViewSettings';
 import { actionError, permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   createBoardInputSchema,
+  omitUnavailableEmailConversationReopen,
   updateBoardInputSchema,
   type ParsedCreateBoardInput,
   type ParsedUpdateBoardInput,
@@ -355,7 +356,7 @@ async function boardMutationGuard(
   }
 
   const schema = action === 'create' ? createBoardInputSchema : updateBoardInputSchema;
-  const parsed = schema.safeParse(input);
+  const parsed = schema.safeParse(await omitUnavailableEmailConversationReopen(input, user.tenant));
   if (!parsed.success) {
     const detail = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)

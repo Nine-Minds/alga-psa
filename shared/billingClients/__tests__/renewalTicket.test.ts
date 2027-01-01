@@ -101,7 +101,7 @@ describe('createRenewalTicket', () => {
     expect(tenant).toBe('tenant-1');
     expect(input.actor).toEqual({ type: 'system' });
     expect(input.notificationSuppression).toEqual({ suppressContactNotifications: true });
-    expect(input.ticket).toMatchObject({ source: RENEWAL_TICKET_SOURCE, assigned_to: id(13), client_id: id(3) });
+    expect(input.ticket).toMatchObject({ source: RENEWAL_TICKET_SOURCE, assigned_to: id(13), client_id: id(3), contact_group_id: null });
     expect(input.ticket.attributes).toEqual({
       renewal_cycle_key: 'cycle-1',
       decision_due_date: '2026-10-06',

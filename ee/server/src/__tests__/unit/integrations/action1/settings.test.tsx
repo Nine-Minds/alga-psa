@@ -171,7 +171,7 @@ describe('Action1 settings', () => {
     }
     // A disabled signal's grace period is not editable, so nothing is saved by accident.
     expect(screen.getAllByLabelText('Grace (minutes)')[0]).toBeDisabled();
-    expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue(1440);
+    await waitFor(() => expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue('1440'));
   });
   it('saves the signals a user turned on, with the grace period they typed', async () => {
     render(<Action1IntegrationSettings />);

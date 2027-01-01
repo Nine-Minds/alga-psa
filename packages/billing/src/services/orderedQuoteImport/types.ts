@@ -1,3 +1,5 @@
+import type { IQuote } from '@alga-psa/types';
+import type { QuoteActionDecision } from '@alga-psa/authorization/quoteActionAuthorization';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
@@ -164,7 +166,7 @@ export type OrderedQuoteOptions = ParsedOrderedQuote['options'];
 
 export type OrderedQuoteImportErrorCode = 'validation' | 'forbidden' | 'not_found' | 'conflict';
 
-/** A refusal the caller can act on. Nothing was written when it is thrown. */
+/** A refusal the caller can act on. A previously committed import can still be resumed. */
 export class OrderedQuoteImportError extends Error {
   constructor(
     public readonly code: OrderedQuoteImportErrorCode,
@@ -186,6 +188,8 @@ export interface OrderedQuoteImportAuthorizer {
   /** Record-level access, on top of the resource permission. */
   canUpdateTicket(conn: Knex | Knex.Transaction, ticketId: string): Promise<boolean>;
   canUpdateProject(conn: Knex | Knex.Transaction, projectId: string): Promise<boolean>;
+  authorizeQuote(conn: Knex.Transaction, action: 'create' | 'update' | 'convert' | 'link', quote: Partial<IQuote>):
+    Promise<Pick<QuoteActionDecision, 'allowed' | 'subject'>>;
   canReadQuote(conn: Knex | Knex.Transaction, quoteId: string): Promise<boolean>;
 }
 

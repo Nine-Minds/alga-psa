@@ -208,6 +208,25 @@ because no stored PDF could be confirmed as the issued one. It may differ from w
 name says so. The key `invoice-pdf-stored:<invoice id>` is a stored PDF that has no document, as before August 2026: the
 same bytes as its file record. Both belong to the invoice itself; any other stored PDF belongs to its document.
 
+## protected_files
+
+AMP 2.14. A published file of a named ticket conversation, written by the tenant owner's export only.
+The binary is stored like an attachment's. No record of the package owns it (see the
+[spec](spec.md#protected-files)).
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `package_record_id` | yes | `protected-file:<file_id>` |
+| `file_id` | yes | The file's identity at the source |
+| `conversation_id` | yes | The conversation it was published to; the conversation is not in the package |
+| `audience` | yes | `organization_private` or `shared_it` |
+| `ticket_source_record_id` | yes | The ticket, by its source identity |
+| `ticket_package_record_id` | no | The ticket record, when the package holds it |
+| `message_source_record_id` | no | The message that published the file; the message is not in the package |
+| `file_name` / `media_type` | yes | Descriptive source metadata; neither is used to form a path |
+| `sha256` | yes | Lowercase digest of the expanded file bytes |
+| `size` | yes | Expanded byte size, at most 100 MiB |
+
 ## exclusions
 
 An explicit declaration of content that could not or should not be exported.
@@ -258,7 +277,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `appointments` | `organization_package_record_id`, `contact_package_record_id`, `ticket_package_record_id`, `calendar_entry_package_record_id`, `date`, `time`, `duration_minutes`, `state`, `description`, `requester_name`, `requester_email`, `timezone`, `service_package_record_id` |
 | `meetings` | `title`, `starts_at`, `ends_at`, `state`, `provider`, `appointment_package_record_id`, `interaction_package_record_id`, `calendar_entry_package_record_id` |
 | `document_types` | `name`, `icon` |
-| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id` |
+| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id`, `audience` (2.15) |
 | `document_revisions` | `document_package_record_id`, `revision`, `active`, `author_package_record_id` |
 | `document_text` | `document_package_record_id`, `body`, `author_package_record_id` |
 | `document_blocks` | `document_package_record_id`, `revision_package_record_id`, `blocks` |
@@ -284,7 +303,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `time_change_requests` | `sheet_package_record_id`, `time_record_package_record_id`, `author_package_record_id`, `body`, `handled_at` |
 | `availability` | `kind`, `person_package_record_id`, `weekday`, `starts_at`, `ends_at`, `available`, `buffer_before`, `buffer_after` |
 | `availability_exceptions` | `person_package_record_id`, `date`, `available`, `reason` |
-| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id` |
+| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id`, `audience` (2.15) |
 | `knowledge_reviewers` | `article_package_record_id`, `person_package_record_id`, `state`, `notes`, `assigned_at`, `reviewed_at` |
 | `knowledge_templates` | `name`, `description`, `kind`, `body`, `default` |
 | `files` | `name`, `media_type`, `size`, `uploader_package_record_id` |
@@ -533,7 +552,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -557,7 +576,7 @@ Further fields on entities described above:
 | `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
-| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -877,6 +896,8 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
 The link of a contract whose template was deleted is left out.
 
+2.11 also adds `tax_unresolved` to `quote_items`. It marks a taxable row whose tax could not be resolved. Keep it, because invoice conversion recomputes that row's tax instead of trusting the stored figure.
+
 Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
 of the native column. Fields that end in `_minor` are in minor units. A template line has the
 currency of its template, and a price in a price set the one it names. A preset names no currency,
@@ -977,6 +998,37 @@ A tenant-owner export carries the audit log of recorded changes. The co-managed 
 Ids inside `changes` and `details` stay the ids of the source. They match the `source_record_id` of other records in
 the package. The entries are in no particular order: sort them by `occurred_at`.
 
+### Audience of documents and folders (AMP 2.15)
+
+`audience` on `documents` and `document_folders` says who may read the record: `requester` (clients too), `shared_it`
+(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
+write it for `shared_it` only, because `client_visible` says the rest.
+
+### Quote line description edited (AMP 2.17)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `quote_items` | `catalog_description_edited` | boolean | `false` | The line's description text was edited for this quote and differs from the product's text |
+
+A package in which no line is edited declares an earlier version and has no such column, in the package and in
+the CSV bundle. A package without the column restores every line with `false`.
+
+### Tax provider settings (AMP 2.16)
+
+The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
+earlier version and has none of the columns, in the package and in the CSV bundle.
+
+| Entity | Fields | Meaning |
+| --- | --- | --- |
+| `workspaces` | `default_tax_provider`, `default_provider_tax_code` | The workspace's provider and its default tax code for services. Absent means none |
+| `client_tax_settings` | `tax_provider` | The client's own choice. Absent inherits the workspace default; `none` is no provider |
+| `invoices` | `tax_provider` | The provider that owns this invoice's tax |
+| `services` | `provider_tax_code` | The provider's tax code of the service. The co-managed export leaves it out |
+
+Only the tenant-owner export writes `workspaces`, `client_tax_settings` and `invoices` settings. The provider's documents,
+queued operations and line results are not carried, and the export declares them as left out when there are any. An
+invoice can therefore arrive with a `tax_provider` and no document record.
+
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.
 
@@ -1009,6 +1061,19 @@ Up to three statements in `exclusions` have fixed ids. They say how many entries
 
 A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
 an entry that travels.
+
+### Signed quote content (AMP 2.18)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
 
 ### Price book, cadence and work item fields
 

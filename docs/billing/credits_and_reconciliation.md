@@ -223,7 +223,7 @@ All reconciliation activities are logged for accountability:
 The reconciliation UI lives on the **Reconciliation** tab of the credits page
 (`/msp/billing/credits?tab=reconciliation`); components are under
 `packages/billing/src/components/credits/reconciliation/`. The same page's
-**Add Credit** button issues new credits by creating and finalizing a
+**New credit** button issues new credits by creating and finalizing a
 prepayment invoice.
 
 ### Reconciliation Dashboard

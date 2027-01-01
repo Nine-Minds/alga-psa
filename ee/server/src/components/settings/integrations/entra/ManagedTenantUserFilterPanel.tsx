@@ -5,6 +5,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { getEntraManagedTenantUserFilter, listEntraMappingGroups, runEntraPreflight, updateEntraManagedTenantUserFilter } from '@alga-psa/integrations/actions';
 import type { EntraConfirmedMapping, EntraPreflightResponse } from '@alga-psa/integrations/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { mergeEntraUserFilterConfig } from '@alga-psa/integrations/lib/entraUserFilterConfig';
 import type { EntraUserFilterConfig } from '@alga-psa/integrations/lib/entraUserFilterConfig';
 import { ContactPreflightReport } from './ContactPreflightReport';
@@ -126,10 +127,10 @@ export function ManagedTenantUserFilterPanel({ mapping, onSaved }: { mapping: En
   return <section className="space-y-3" id={`entra-user-filter-${mapping.managedTenantId}`}>
     <h4 className="text-sm font-semibold">{t('integrations.entra.userImportFilter.title')}</h4>
     {isDirty && <p id={`entra-user-filter-unsaved-${mapping.managedTenantId}`} role="status" className="text-sm text-warning-700">{t('integrations.entra.userImportFilter.unsavedNotice')}</p>}
-    {(['memberUsersOnly','licensedUsersOnly','deactivateExcludedContacts','importSharedMailboxes'] as const).map(key => <label key={key} className="flex gap-2 text-sm"><input id={`entra-filter-${key}-${mapping.managedTenantId}`} type="checkbox" checked={toggleValue(key)} onChange={event => change(key, event.target.checked)}/>{t(`integrations.entra.userImportFilter.${key}`)} <span className="text-xs text-muted-foreground">{marker(key)}</span></label>)}
+    {(['memberUsersOnly','licensedUsersOnly','deactivateExcludedContacts','importSharedMailboxes'] as const).map(key => <label key={key} className="flex gap-2 text-sm"><Checkbox id={`entra-filter-${key}-${mapping.managedTenantId}`} checked={toggleValue(key)} onChange={event => change(key, event.target.checked)}/>{t(`integrations.entra.userImportFilter.${key}`)} <span className="text-xs text-muted-foreground">{marker(key)}</span></label>)}
     {(['includeGroupIds','excludeGroupIds'] as const).map(key => <fieldset key={key} className="text-sm"><legend>{t(key === 'includeGroupIds' ? 'integrations.entra.userImportFilter.include' : 'integrations.entra.userImportFilter.exclude')} <span className="text-xs text-muted-foreground">{marker(key)}</span></legend><div className="max-h-32 overflow-auto rounded border p-2">{groups.map(group => {
       const inheritedExclusion = key === 'excludeGroupIds' && defaults.excludeGroupIds.includes(group.id);
-      return <label key={group.id} className="flex gap-2"><input id={`entra-filter-${key}-${mapping.managedTenantId}-${group.id}`} type="checkbox" checked={pendingConfig[key].includes(group.id)} disabled={inheritedExclusion} onChange={() => setHas(key, group.id)}/>{group.displayName || group.id}{inheritedExclusion && <span className="text-xs text-muted-foreground">{t('integrations.entra.userImportFilter.inherited')}</span>}</label>;
+      return <label key={group.id} className="flex gap-2"><Checkbox id={`entra-filter-${key}-${mapping.managedTenantId}-${group.id}`} checked={pendingConfig[key].includes(group.id)} disabled={inheritedExclusion} onChange={() => setHas(key, group.id)}/>{group.displayName || group.id}{inheritedExclusion && <span className="text-xs text-muted-foreground">{t('integrations.entra.userImportFilter.inherited')}</span>}</label>;
     })}</div></fieldset>)}
     {groupError && <p id="entra-filter-groups-error" className="text-sm text-destructive">{groupError}</p>}
     {broad && <p id="entra-filter-broad-group-warning" className="text-sm text-warning-700">{t('integrations.entra.userImportFilter.broadGroupWarning')}</p>}

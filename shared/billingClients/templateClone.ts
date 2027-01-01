@@ -5,6 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 import type { IContractTemplateLine } from '@alga-psa/types';
 import { legacyCloneAmountReader, type ResolvedTemplateAmounts } from './templateAmounts';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from './fixedMemberRate';
+import { assertBundledServiceRatesAreBilled } from './bundledServiceRateRule';
+import { clearClonedBundleCatalogSnapshots } from './clonedBundleCatalogSnapshots';
 
 // LEVERAGE: pattern template-clone-substrate — older, divergent template->contract clone (drops hourly/usage rates and fixed config detail). The faithful one is cloneTemplateLineToContract in packages/billing/src/repositories/contractLineRepository.ts (alga-2026-0002371).
 interface CloneTemplateOptions {
@@ -79,6 +81,9 @@ export async function cloneTemplateContractLine(
       rate_provenance: appliedCustomRate === null ? 'inherited' : 'custom',
       updated_at: trx.fn.now()
     });
+  await clearClonedBundleCatalogSnapshots(trx, tenant, contractLineId);
+  // Judged against the line rate just written.
+  await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId);
 
   return { appliedCustomRate };
 }
@@ -689,8 +694,8 @@ async function cloneUsageConfig(trx: Knex.Transaction, tenant: string, sourceCon
 }
 
 /**
- * Copy a template service's fixed-config row (pricing basis + optional default
- * unit rate) onto the contract line's service configuration. Shared by every
+ * Copy a per-unit template service's fixed-config row (pricing basis + optional
+ * default unit rate) onto the contract line's service configuration. Shared by every
  * template → contract copy path so a per-seat service can never silently
  * demote to a bundle allocation because one path forgot the row.
  *
@@ -723,20 +728,20 @@ export async function cloneTemplateServiceFixedConfig(
     .where('config_id', sourceConfigId)
     .first('base_rate', 'pricing_basis');
 
-  if (!fixedConfig) return;
-
-  // Template fixed-config rows exist only for per-unit services, whose rate is per unit.
+  // Bundle services (with or without a row) get no fixed config here: their
+  // share lives on the configuration row. Only a per-unit rate is a unit rate.
+  if (fixedConfig?.pricing_basis !== 'unit') return;
   const rate = resolveFixedMemberRatePair({
     base_rate: baseRate,
     base_rate_basis: 'per_unit',
-    pricing_basis: fixedConfig.pricing_basis ?? null,
+    pricing_basis: fixedConfig.pricing_basis,
   });
 
   await db.table('contract_line_service_fixed_config').insert({
     tenant,
     config_id: targetConfigId,
     ...rate,
-    pricing_basis: fixedConfig.pricing_basis ?? null,
+    pricing_basis: fixedConfig.pricing_basis,
     rate_provenance: fixedMemberRateProvenance(rate),
     created_at: trx.fn.now(),
     updated_at: trx.fn.now()

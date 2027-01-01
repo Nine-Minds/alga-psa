@@ -35,6 +35,7 @@ import { LocalStorageProvider } from '../src/providers/LocalStorageProvider';
 import { StorageService } from '../src/StorageService';
 import {
   hasSvgRoot,
+  resolveMimeForBuffer,
   resolveUploadMime,
   svgRootCheck,
   MAX_SVG_ENTITIES,
@@ -181,6 +182,50 @@ describe('resolveUploadMime', () => {
     expect(resolveUploadMime('application/msword', 'application/x-cfb', everything).mime).toBe('application/msword');
     // ...but only if the declared type itself is allowed.
     expect(() => resolveUploadMime(docx, 'application/zip', ['application/zip'])).toThrow(/not allowed/);
+  });
+});
+
+describe('resolveUploadMime declared-type normalisation and UTF-16 text', () => {
+  const HTML = Buffer.from('<!DOCTYPE html><html><body>hi</body></html>');
+  const UTF16_TEXT = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Windows "Unicode" text\r\n', 'utf16le')]);
+
+  it('ignores parameters and case of the declared type when deciding whether bytes contradict it', async () => {
+    for (const declared of ['application/pdf; name=x.pdf', 'Application/PDF ;name=x.pdf']) {
+      expect(() => resolveUploadMime(declared, undefined, ['application/pdf'])).toThrow('does not match');
+      await expect(resolveMimeForBuffer(declared, HTML, ['*/*'])).rejects.toSatisfy(isUploadContentTypeError);
+    }
+  });
+
+  it('matches a container family when the declared type carries parameters', () => {
+    expect(resolveUploadMime('application/msword; name=a.doc', 'application/x-cfb', ['application/msword']).mime)
+      .toBe('application/msword');
+  });
+
+  it('treats a UTF-16LE byte-order mark as text for a textual declared type only', async () => {
+    await expect(resolveMimeForBuffer('text/plain', UTF16_TEXT, ['*/*'])).resolves.toMatchObject({ mime: 'text/plain' });
+    await expect(resolveMimeForBuffer('text/plain', UTF16_TEXT, ['text/plain'])).resolves.toMatchObject({ mime: 'text/plain' });
+    await expect(resolveMimeForBuffer('application/pdf', UTF16_TEXT, ['application/pdf'])).rejects.toSatisfy(isUploadContentTypeError);
+  });
+
+  it('keeps UTF-16LE text as text/plain through the streaming ingest', async () => {
+    const row = await upload(UTF16_TEXT, 'note.txt', 'text/plain');
+    expect(row.mime_type).toBe('text/plain');
+  });
+
+  it('applies the byte-order-mark rule to every textual label when the local provider completes a file', async () => {
+    const textual = ['text/plain', 'text/csv', 'text/html', 'text/calendar', 'application/xml', 'application/ld+json'];
+    const local = new LocalStorageProvider({
+      type: 'local', basePath: dir, maxFileSize: MiB, allowedMimeTypes: [...textual, 'image/svg+xml'], retentionDays: 30,
+    });
+    for (const [i, mime] of textual.entries()) {
+      await expect(local.upload(UTF16_TEXT, `bom${i}`, { mime_type: mime })).resolves.toMatchObject({ mime_type: mime });
+    }
+    // Plain text must still decode cleanly, and SVG still needs its root element.
+    const nul = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a\0b', 'utf16le')]);
+    for (const [name, body, mime] of [['nul', nul, 'text/plain'], ['no-root', UTF16_TEXT, 'image/svg+xml']] as const) {
+      await expect(local.upload(body, name, { mime_type: mime }))
+        .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+    }
   });
 });
 
@@ -589,10 +634,10 @@ describe('resource consumption plan', () => {
       await expect(upload(utf16('{}', 'le'), 'fake.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
     }
     await expectNothingStored();
-    // The exception does not cover other labels: stored as detected, never as declared.
-    for (const [i, mime] of ['text/html', 'application/vnd.ms-excel'].entries()) {
-      await expect(upload(utf16('{}', 'le'), `other${i}.bin`, mime)).resolves.toMatchObject({ mime_type: 'audio/mpeg' });
-    }
+    // Any textual label takes the mark at its word; other labels are stored as detected, never as declared.
+    await expect(upload(utf16('{}', 'le'), 'other0.bin', 'text/html')).resolves.toMatchObject({ mime_type: 'text/html' });
+    await expect(upload(utf16('{}', 'le'), 'other1.bin', 'application/vnd.ms-excel'))
+      .resolves.toMatchObject({ mime_type: 'audio/mpeg' });
   });
 
   it('T004: applies the allowlist to the declared type of UTF-16LE text', async () => {

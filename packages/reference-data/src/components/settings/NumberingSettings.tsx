@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -20,8 +21,6 @@ interface NumberingSettingsProps {
   /** Leaves out the group around the fields, for a caller that is a setting group itself. */
   fieldsOnly?: boolean;
 }
-
-const TEXT_FIELDS: ReadonlyArray<keyof NumberSettings> = ['prefix', 'prefix_date_format'];
 
 const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettingsProps): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
@@ -78,11 +77,8 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
     init();
   }, [entityType]);
 
-  const handleInputChange = (field: keyof NumberSettings, value: string) => {
-    setFormState(prev => ({
-      ...prev,
-      [field]: TEXT_FIELDS.includes(field) ? value : parseInt(value, 10) || 0
-    }));
+  const handleInputChange = (patch: Partial<NumberSettings>) => {
+    setFormState(prev => ({ ...prev, ...patch }));
   };
 
   const handleSave = async () => {
@@ -101,9 +97,9 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           changes.prefix_date_format = formState.prefix_date_format ?? '';
         }
         if (formState.padding_length !== settings.padding_length) changes.padding_length = formState.padding_length;
-        if (formState.last_number !== settings.last_number) changes.last_number = formState.last_number;
+        if (formState.last_number !== settings.last_number) changes.last_number = formState.last_number ?? 0;
         // Only include initial_value if it's being explicitly changed
-        if (settings.initial_value === null && formState.initial_value !== null) {
+        if (settings.initial_value === null && formState.initial_value != null) {
           changes.initial_value = formState.initial_value;
         }
       }
@@ -196,7 +192,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           <Input
             id={`${entityId}-prefix-input`}
             value={isEditing ? (formState.prefix ?? '') : (settings?.prefix ?? '')}
-            onChange={(e) => handleInputChange('prefix', e.target.value)}
+            onChange={(e) => handleInputChange({ prefix: e.target.value })}
             disabled={!isEditing}
             className="w-short-control"
             placeholder={NUMBERING_DEFAULTS[entityType].prefix}
@@ -225,7 +221,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
         <Input
           id={`${entityId}-prefix-date-format-input`}
           value={isEditing ? (formState.prefix_date_format ?? '') : (settings?.prefix_date_format ?? '')}
-          onChange={(e) => handleInputChange('prefix_date_format', e.target.value)}
+          onChange={(e) => handleInputChange({ prefix_date_format: e.target.value })}
           disabled={!isEditing}
           className="w-short-control"
           placeholder="{YYYY}-{MM}-"
@@ -241,14 +237,14 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           </Label>
           <InfoTooltip text={t('numbering.fields.minimumDigits.help')} />
         </div>
-        <Input
+        <NumericInput
           id={`${entityId}-padding-length-input`}
-          type="number"
-          value={(isEditing ? formState.padding_length : settings?.padding_length) ?? 6}
-          onChange={(e) => handleInputChange('padding_length', e.target.value)}
           disabled={!isEditing}
+          maxDecimals={0}
           min={0}
           max={10}
+          value={(isEditing ? formState.padding_length : settings?.padding_length) ?? 6}
+          onChange={(value) => handleInputChange({ padding_length: value ?? 0 })}
         />
       </div>
 
@@ -261,14 +257,13 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
             </Label>
             <InfoTooltip text={t('numbering.fields.initialValue.help')} />
           </div>
-          <Input
+          <NumericInput
             id={`${entityId}-initial-value-input`}
-            type="number"
-            value={isEditing ? (formState.initial_value ?? '') : ''}
-            onChange={(e) => handleInputChange('initial_value', e.target.value)}
             disabled={!isEditing}
+            maxDecimals={0}
             min={1}
-            placeholder={t('numbering.fields.initialValue.placeholder')}
+            value={isEditing ? formState.initial_value : undefined}
+            onChange={(initial_value) => handleInputChange({ initial_value })}
           />
         </div>
       )}
@@ -281,13 +276,13 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           </Label>
           <InfoTooltip text={t('numbering.fields.lastUsedNumber.help')} />
         </div>
-        <Input
+        <NumericInput
           id={`${entityId}-last-number-input`}
-          type="number"
-          value={isEditing ? formState.last_number : settings?.last_number ?? 0}
-          onChange={(e) => handleInputChange('last_number', e.target.value)}
           disabled={!isEditing}
+          maxDecimals={0}
           min={settings?.initial_value ?? 1}
+          value={isEditing ? formState.last_number : settings?.last_number ?? 0}
+          onChange={(last_number) => handleInputChange({ last_number })}
         />
       </div>
 
@@ -300,7 +295,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.nextPreview.help')}</p>
         </div>
         <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-          <span className="text-lg font-mono">{previewNumber}</span>
+          <span className="text-lg font-identifier">{previewNumber}</span>
         </div>
       </div>
 
@@ -314,7 +309,6 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           saveDisabled={!canEdit}
           onCancel={handleCancel}
           onSave={() => setShowConfirmation(true)}
-          className="justify-start"
         />
       )}
 

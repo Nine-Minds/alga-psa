@@ -49,8 +49,11 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, createCon
         lastAttempt.current = { name: trimmed, audience, creationOperationId: generateUUID() };
       }
       const result = await createConversation(ticketId, lastAttempt.current);
-      if (result.ok) onCreated(result.conversation.conversationId);
-      else setError(result.code === 'INVALID_CONVERSATION' ? 'name' : 'create');
+      if (result.ok === false) {
+        setError(result.code === 'INVALID_CONVERSATION' ? 'name' : 'create');
+        return;
+      }
+      onCreated(result.conversation.conversationId);
     } catch {
       setError('create');
     } finally {
@@ -79,7 +82,7 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, createCon
       }
     >
       <DialogContent>
-        <form id={`${id}-form`} ref={form} onSubmit={submit} className="mt-2 space-y-field">
+        <form id={`${id}-form`} ref={form} onSubmit={submit} className="space-y-field">
           <div className="space-y-label">
             <Label htmlFor={`${id}-name`}>{t('navigator.name')}</Label>
             <Input

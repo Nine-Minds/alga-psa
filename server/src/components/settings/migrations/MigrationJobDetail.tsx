@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { getMigrationJobDetails } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails } from '@/lib/migrations/types';
@@ -28,6 +28,7 @@ import {
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   csvReadFinding,
+  hasSpreadsheetFormatFailure,
   migrationFailureMessage,
   migrationJobBadge,
   migrationStepForState,
@@ -177,68 +178,66 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
         </>
       )}
     >
-      <div className="space-y-block">
+      <SettingsSections>
         {loadError && (
           <Alert variant="destructive">
             <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
           </Alert>
         )}
-        <Card>
-          <CardContent className="space-y-6 pt-card-y">
-            {/*
-              A pull precedes the package the stepper describes: while the job is
-              connecting, waiting for the operator or copying there is nothing to
-              inspect, configure or run. The same section stays visible after a
-              failure, because the cause and Try again are what the operator came
-              for, and it reappears below a converted job as the record of what
-              was copied.
-            */}
-            {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
-            {isPullStage ? null : details.state === 'rejected' ? (
-              <RejectionPanel details={details} />
-            ) : details.tenantImport ? (
-              <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
-            ) : details.state === 'failed' && details.failureCode ? (
-              // A preparation failure is not a run that went wrong: there is no
-              // staged data to configure or report on, only a reason.
-              <PreparationFailurePanel details={details} />
-            ) : (
-              <>
-                <MigrationStepper
-                  activeStep={activeStep}
-                  availableSteps={availableSteps}
-                  onSelectStep={(step) => setStepOverride(step)}
-                />
+        {/*
+          A pull precedes the package the stepper describes: while the job is
+          connecting, waiting for the operator or copying there is nothing to
+          inspect, configure or run. The same section stays visible after a
+          failure, because the cause and Try again are what the operator came
+          for, and it reappears below a converted job as the record of what
+          was copied.
+        */}
+        {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
+        {isPullStage ? null : details.state === 'rejected' ? (
+          <RejectionPanel details={details} />
+        ) : details.tenantImport ? (
+          <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
+        ) : details.state === 'failed' && details.failureCode ? (
+          // A preparation failure is not a run that went wrong: there is no
+          // staged data to configure or report on, only a reason.
+          <PreparationFailurePanel details={details} />
+        ) : (
+          <>
+            <SettingsSection
+              title={t('importExport.migration.detail.steps', { defaultValue: 'Migration steps' })}
+              description={t('importExport.migration.detail.stepsDescription', { defaultValue: 'Each step opens when the one before it is done. Select an open step to go to it.' })}
+            >
+              <MigrationStepper
+                activeStep={activeStep}
+                availableSteps={availableSteps}
+                onSelectStep={(step) => setStepOverride(step)}
+              />
 
-                {details.error && details.state !== 'failed' && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
-                  </Alert>
-                )}
+              {details.error && details.state !== 'failed' && (
+                <Alert variant="destructive">
+                  <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
+                </Alert>
+              )}
 
-                <ConversionNotes details={details} />
+              {activeStep === 'inspect' && <InspectPanel details={details} />}
 
-                {activeStep === 'inspect' && <InspectPanel details={details} />}
-                {activeStep === 'configure' && (
-                  <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
-                )}
-                {activeStep === 'preflight' && (
-                  <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
-                )}
-                {activeStep === 'run' && (
-                  <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />
-                )}
-                {activeStep === 'results' && <MigrationResultsPanel details={details} />}
-              </>
+              <ConversionNotes details={details} />
+            </SettingsSection>
+
+            {activeStep === 'configure' && (
+              <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
             )}
-            {showPullRecord && (
-              <div className="border-t border-border pt-6">
-                <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />
-              </div>
+            {activeStep === 'preflight' && (
+              <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
             )}
-          </CardContent>
-        </Card>
-      </div>
+            {activeStep === 'run' && (
+              <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />
+            )}
+            {activeStep === 'results' && <MigrationResultsPanel details={details} />}
+          </>
+        )}
+        {showPullRecord && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
+      </SettingsSections>
     </SettingsPageFrame>
   );
 };
@@ -256,7 +255,7 @@ const MigrationStepper = ({
   const activeIndex = activeStep ? MIGRATION_STEPS.indexOf(activeStep) : -1;
 
   return (
-    <ol className="flex flex-wrap items-center gap-2" aria-label={t('importExport.migration.detail.lifecycleAria', { defaultValue: 'Migration lifecycle' })}>
+    <ol className="flex flex-wrap items-center gap-toolbar" aria-label={t('importExport.migration.detail.lifecycleAria', { defaultValue: 'Migration lifecycle' })}>
       {MIGRATION_STEPS.map((step, index) => {
         const isActive = step === activeStep;
         const isPast = activeIndex >= 0 && index < activeIndex;
@@ -269,7 +268,7 @@ const MigrationStepper = ({
             : 'border-border/60 text-muted-foreground/70';
 
         return (
-          <li key={step} className="flex items-center gap-2">
+          <li key={step} className="flex items-center gap-toolbar">
             {index > 0 && <span aria-hidden className="text-muted-foreground/60">→</span>}
             <button
               type="button"
@@ -277,7 +276,7 @@ const MigrationStepper = ({
               onClick={() => isSelectable && onSelectStep(step)}
               disabled={!isSelectable && !isActive}
               aria-current={isActive ? 'step' : undefined}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${stateClasses} ${
+              className={`inline-flex min-h-control items-center gap-toolbar rounded-full border px-control-x text-sm transition-colors ${stateClasses} ${
                 isSelectable ? 'cursor-pointer hover:bg-muted/60' : 'cursor-default'
               }`}
             >
@@ -297,7 +296,7 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
   // lengths of time: say which one the operator is looking at.
   const converting = details.state === 'uploaded' || details.state === 'converting';
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border bg-muted/40 p-4">
+    <div className="flex items-center gap-toolbar">
       <Spinner size="sm" />
       <p className="text-sm text-muted-foreground">
         {converting
@@ -328,23 +327,22 @@ const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.J
   if (notes.length === 0) return null;
   const hidden = (details.conversionNoteCount ?? notes.length) - notes.length;
   return (
-    <div className="rounded-md border border-border bg-muted/40 p-4" data-testid="amp-job-conversion-notes">
-      <h4 className="text-sm font-semibold text-foreground">
-        {t('importExport.migration.detail.conversionNotes', { defaultValue: 'What the conversion skipped or changed' })}
-      </h4>
-      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-        {notes.map((note, index) => (
-          <li key={`${note.code}-${index}`} className="flex items-start gap-2">
-            <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{note.code}</Badge>
-            <span className="break-words text-muted-foreground">{translateConversionDiagnostic(note, t)}</span>
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t('importExport.migration.detail.conversionNotesMore', { defaultValue: '{{notes}} more are not shown.', notes: hidden })}
-        </p>
-      )}
+    <div data-testid="amp-job-conversion-notes">
+      <SettingsPart title={t('importExport.migration.detail.conversionNotes', { defaultValue: 'What the conversion skipped or changed' })}>
+        <ul className="max-h-56 space-y-fact overflow-y-auto text-sm">
+          {notes.map((note, index) => (
+            <li key={`${note.code}-${index}`} className="flex items-start gap-toolbar">
+              <Badge variant="outline" size="sm" className="shrink-0 font-identifier">{note.code}</Badge>
+              <span className="break-words text-muted-foreground">{translateConversionDiagnostic(note, t)}</span>
+            </li>
+          ))}
+        </ul>
+        {hidden > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('importExport.migration.detail.conversionNotesMore', { defaultValue: '{{notes}} more are not shown.', notes: hidden })}
+          </p>
+        )}
+      </SettingsPart>
     </div>
   );
 };
@@ -358,22 +356,21 @@ const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.J
   const { t } = useTranslation('msp/settings');
   if (details.failureDiagnostics.length === 0) return null;
   return (
-    <div className="rounded-md border border-border bg-muted/40 p-4" data-testid="amp-job-findings">
-      <h4 className="text-sm font-semibold text-foreground">
-        {t('importExport.migration.detail.findings', { defaultValue: 'What the validator found' })}
-      </h4>
-      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-        {details.failureDiagnostics.map((diagnostic, index) => (
-          <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
-            <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{diagnostic.code}</Badge>
-            <span className="break-words text-muted-foreground">
-              {migrationDiagnosticMessage(diagnostic, t)}
-              {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
-              {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <div data-testid="amp-job-findings">
+      <SettingsPart title={t('importExport.migration.detail.findings', { defaultValue: 'What the validator found' })}>
+        <ul className="max-h-56 space-y-fact overflow-y-auto text-sm">
+          {details.failureDiagnostics.map((diagnostic, index) => (
+            <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-toolbar">
+              <Badge variant="outline" size="sm" className="shrink-0 font-identifier">{diagnostic.code}</Badge>
+              <span className="break-words text-muted-foreground">
+                {migrationDiagnosticMessage(diagnostic, t)}
+                {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
+                {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </SettingsPart>
     </div>
   );
 };
@@ -381,32 +378,38 @@ const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.J
 const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   const finding = csvReadFinding(details);
+  const showFailureDetails = details.sourceType !== 'generic' && !finding && !hasSpreadsheetFormatFailure(details.failureCode);
   const reason = migrationFailureMessage(details.failureCode, t, finding ?? undefined);
   return (
-    <div className="space-y-4">
+    <SettingsSection
+      title={t('importExport.migration.detail.failed', { defaultValue: 'Preparation failed' })}
+      description={t('importExport.migration.detail.failedDescription', { defaultValue: 'The source could not be prepared for import. Nothing was imported.' })}
+    >
       <Alert variant="destructive">
         <AlertDescription>
           {/* A single spreadsheet is stored under a name the user never saw; the page's title already names it. */}
-          {finding && details.sourceType !== 'generic' ? `${finding.file}: ` : ''}
+          {finding?.file && details.sourceType !== 'generic' ? `${finding.file}: ` : ''}
           {reason ?? t('importExport.migration.failures.unknown', { defaultValue: 'This import could not be prepared.' })}
         </AlertDescription>
       </Alert>
-      {!finding && <DiagnosticsList details={details} />}
+      {showFailureDetails && <DiagnosticsList details={details} />}
       <ConversionNotes details={details} />
-      {!finding && details.error && (
-        <div className="rounded-md border border-border bg-muted/40 p-4">
-          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
-        </div>
+      {showFailureDetails && details.error && (
+        <SettingsPart title={t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}>
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
+        </SettingsPart>
       )}
-    </div>
+    </SettingsSection>
   );
 };
 
 const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
-    <div className="space-y-4">
+    <SettingsSection
+      title={t('importExport.migration.detail.rejected', { defaultValue: 'Package rejected' })}
+      description={t('importExport.migration.detail.rejectedDescription', { defaultValue: 'The inspection found problems in this package.' })}
+    >
       <Alert variant="destructive">
         <AlertDescription>
           {t('importExport.migration.detail.rejectedBody', { defaultValue: 'This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.' })}
@@ -416,12 +419,11 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
       <ConversionNotes details={details} />
       {/* The persisted summary repeats the diagnostics in the validator’s language. */}
       {details.failureDiagnostics.length === 0 && details.error && (
-        <div className="rounded-md border border-border bg-muted/40 p-4">
-          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
-        </div>
+        <SettingsPart title={t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}>
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
+        </SettingsPart>
       )}
-    </div>
+    </SettingsSection>
   );
 };
 

@@ -17,7 +17,7 @@ function isTextual(mime: string): boolean {
  * Textual formats are exempt even when file-type knows one by header (ics, vcard, xml).
  */
 export function isDetectableDeclaredType(mime: string): boolean {
-  const m = mime.toLowerCase();
+  const m = normalizeMime(mime);
   return supportedMimeTypes.has(m as never) && !isTextual(m);
 }
 
@@ -140,14 +140,17 @@ export interface ResolvedUploadMime {
  * Declared text/plain and text/csv need not be UTF-8: UTF-16 with a BOM must decode cleanly,
  * other bytes must contain no NUL or disallowed control character (so BOM-less UTF-16 is
  * rejected). application/json must be UTF-8. file-type reports the UTF-16LE BOM as audio/mpeg,
- * so under text/plain, text/csv and image labels, cleanly decoding UTF-16LE skips rule 1: text is
- * kept as text, and markup claiming to be an image meets the checks of rule 2. Under image labels,
- * UTF-16LE that opens as markup skips rule 1 even if it does not decode cleanly.
+ * so the mark is not evidence against a textual declared type: rule 1 is skipped. text/plain and
+ * text/csv must also decode cleanly, and SVG still needs its root element, read as UTF-8. Under other image
+ * labels, UTF-16LE that decodes cleanly or opens as markup skips rule 1 and meets the checks of
+ * rule 2.
  *
  * A caller that passes no `head` (the entity-image raster check) cannot show the content fits, so
  * a text label on a detected type and an image label file-type does not know are both refused.
  *
  * An empty stream has no bytes to contradict the declaration: only the allowlist applies.
+ *
+ * Parameters and case of the declared type are ignored in every comparison.
  *
  * `allowedMimeTypes` null means no allowlist applies (system artifacts never reach here).
  */
@@ -169,10 +172,11 @@ export function resolveUploadMime(
 
   const plainText = declared === 'text/plain' || declared === 'text/csv';
   // FF FE also looks like an MPEG frame sync to file-type.
-  const utf16LeSniffedAsMpeg = detected === 'audio/mpeg' && (plainText || declared.startsWith('image/')) &&
-    head !== undefined && utf16BomEncoding(head) === 'utf-16le' &&
-    // Under an image label, markup counts even if a NUL or a stray byte stops it decoding.
-    (isPlainTextContent(head, prefix) || (!plainText && startsAsMarkup(head)));
+  const utf16LeSniffedAsMpeg = detected === 'audio/mpeg' && head !== undefined && utf16BomEncoding(head) === 'utf-16le' &&
+    (plainText
+      ? isPlainTextContent(head, prefix)
+      // Under an image label, markup counts even if a NUL or a stray byte stops it decoding.
+      : isTextual(declared) || (declared.startsWith('image/') && (isPlainTextContent(head, prefix) || startsAsMarkup(head))));
 
   if (detected && !isTextual(detected) && !utf16LeSniffedAsMpeg) {
     const family = CONTAINER_FAMILIES[detected];

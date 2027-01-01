@@ -1,66 +1,63 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
-import Underline from '@tiptap/extension-underline';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { EditorImage } from '../lib/editorImageExtension';
-import {
-  blockNoteJsonToProsemirrorJson,
-  detectBlockContentFormat,
-  parseBlockContent,
-} from '../lib/blockContentFormat';
+import { createDocumentContentExtensions } from '../lib/documentContentExtensions';
+import { resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 
 interface DocumentViewerProps {
   content: unknown;
+  /** Typography of the document body. */
+  className?: string;
 }
 
-const getProseMirrorContent = (content: unknown): JSONContent => {
-  const format = detectBlockContentFormat(content);
-  if (format === 'blocknote') {
-    return blockNoteJsonToProsemirrorJson(content) as JSONContent;
-  }
-  if (format === 'prosemirror') {
-    return parseBlockContent(content) as JSONContent;
-  }
-  return { type: 'doc', content: [{ type: 'paragraph' }] };
-};
+const DEFAULT_CLASS_NAME = 'prose prose-sm sm:prose lg:prose-lg xl:prose-2xl mx-auto';
 
-export function DocumentViewer({ content }: DocumentViewerProps) {
+export function DocumentViewer({ content, className = DEFAULT_CLASS_NAME }: DocumentViewerProps) {
   const { t } = useTranslation('features/documents');
-  const resolvedContent = useMemo(() => getProseMirrorContent(content), [content]);
+  const { status, doc, text } = useMemo(() => resolveStoredDocumentContent(content), [content]);
 
   const editor = useEditor({
     immediatelyRender: false,
     editable: false,
-    extensions: [
-      StarterKit,
-      Link.configure({
-        openOnClick: true,
-        autolink: true,
-        linkOnPaste: true,
-        HTMLAttributes: {
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      }),
-      Underline,
-      EditorImage,
-    ],
-    content: resolvedContent,
+    extensions: createDocumentContentExtensions({ linkOpenOnClick: true }),
+    content: doc,
     editorProps: {
       attributes: {
-        class: 'prose prose-sm sm:prose lg:prose-lg xl:prose-2xl mx-auto',
+        class: className,
       },
     },
   });
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    editor.commands.setContent(resolvedContent);
-  }, [editor, resolvedContent]);
+    editor.commands.setContent(doc);
+  }, [editor, doc]);
+
+  if (status === 'empty') {
+    return (
+      <p className="text-muted-foreground">
+        {t('viewer.empty', { defaultValue: 'This document is empty.' })}
+      </p>
+    );
+  }
+
+  if (status === 'unreadable') {
+    return (
+      <div className="space-y-field">
+        <Alert variant="warning">
+          <AlertDescription>
+            {t('viewer.unreadable', {
+              defaultValue: 'This document cannot be displayed. Any text that could be read is shown below.',
+            })}
+          </AlertDescription>
+        </Alert>
+        {text && <div className="whitespace-pre-wrap break-words">{text}</div>}
+      </div>
+    );
+  }
 
   if (!editor || editor.isDestroyed) {
     return (
@@ -70,5 +67,18 @@ export function DocumentViewer({ content }: DocumentViewerProps) {
     );
   }
 
-  return <EditorContent editor={editor} />;
+  return (
+    <div className="space-y-field">
+      {status === 'degraded' && (
+        <Alert variant="warning">
+          <AlertDescription>
+            {t('viewer.degraded', {
+              defaultValue: 'Some parts of this document cannot be displayed. The text that could be read is shown.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+      <EditorContent editor={editor} />
+    </div>
+  );
 }
