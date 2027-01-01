@@ -175,3 +175,15 @@ Fresh reconciliation runs passed 275 focused unit/UI cases and 416 PostgreSQL ca
 Both billing tsup builds, 14 GiB server typechecking and locale validation passed. The first CI lint run on the reconciled product code found two imports in the QuickBooks onboarding and DB disconnect tests. The onboarding test now reads the hoisted mock directly. The disconnect test documents its narrow fixture-only import from the provider repository.
 
 The infrastructure shard found an outdated RBAC mock in the invoice-void/export mapping race. Its bulk permission check now uses the same mock as the single checks. The onboarding audit and simulator catalog fixtures also supply the bulk permission-check method. The simulator gives the authorized historical matching actor both catalog and invoice read. Forty-one cases passed across the mapping concurrency, role matrix, audit persistence, and simulator catalog suites after these fixture changes.
+
+## Reconciliation with main 86a582c44d
+
+GitHub reported PR #5116 conflicting on `c0366b8bed84733cebd61a3933dc222ec46538c5`. Merge `0c3790c25ac03d90e993c728b4e5ace668f5ecd2` brings in `86a582c44d3bd912cde2395b6e4295b970356138`. The conflicts were the browser void action, REST invoice service, and service-period inventory contract.
+
+Browser and REST void authorize against the tenant connection before loading the invoice. The locked path checks both permissions, then uses main's shared lifecycle guard to refuse cancellation during export and preserve the exported-draft exception. Main's AlgaPay credit protection on Alga-only void remains effective. The service-period inventory retains both the moved credit engine and main's exported-invoice deletion fixture.
+
+The moved credit engine is byte-identical to the preceding PR revision. Comparing its declarations to main confirmed the locked linked-refund-note check, project deposit eligibility, protected-credit rules, and financial calculations. The authorization difference is the transaction-scoped callback supplied by both REST callers. Browser calls use the default user check. Trusted finalize calls retain the system policy.
+
+The PR diff passes `git diff --check` against the merged main revision. The only change under the migration directories is permission-catalog wording. The PR introduces no migration or default grant change. The five tracked plan files retain their completion records.
+
+The transfer-preflight fixture correction is included via `916cdff499`. See the [review guide](http://100.126.213.43:8097/index.html) for revision-specific local and CI receipts. Earlier recording and CI results remain associated with the revisions that produced them.
