@@ -29,6 +29,10 @@ vi.mock('@alga-psa/authorization/assetReadAuthorization', async (importOriginal)
   ...((await importOriginal()) as typeof import('@alga-psa/authorization/assetReadAuthorization')),
   createAssetReadContext: async () => ({ subject: {}, authorizationKernel: { authorizeResource: fixture.authorizeResource } }),
 }));
+// The web merge asks for client scope before the RMM question; both clients pass here so the RMM denial is what stops it.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
 vi.mock('@alga-psa/clients/lib/clientMergeEngine', async (importOriginal) => ({
   ...((await importOriginal()) as typeof import('@alga-psa/clients/lib/clientMergeEngine')),
   executeClientMerge: fixture.executeClientMerge,
