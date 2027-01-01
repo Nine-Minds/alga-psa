@@ -194,6 +194,25 @@ describe('Entra sync: an email owned by another contact (PostgreSQL)', () => {
       expect(await queueRows('rerun')).toHaveLength(1);
     });
 
+    it('once the holder is moved to the synced client, the next run links it and settles the open item', async () => {
+      const user = buildUser('moved');
+      const owner = await ContactModel.createContact({ full_name: 'Holder', email: user.email, client_id: otherClientId }, state.tenant, state.trx);
+      await run([user]);
+      expect(await queueRows('moved', 'open')).toHaveLength(1);
+
+      // The operator's fix: the contact really belongs to the synced client.
+      await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: owner.contact_name_id }).update({ client_id: clientId });
+      const second = await run([user]);
+
+      expect(second.counters).toMatchObject({ linked: 1, conflict: 0, created: 0, failed: 0 });
+      expect(await contactsByEmail(user.email)).toHaveLength(1);
+      expect(await linkRows('moved')).toHaveLength(1);
+      expect(await queueRows('moved', 'open')).toHaveLength(0);
+      const [settled] = await queueRows('moved');
+      expect(settled).toMatchObject({ status: 'resolved', resolution_action: 'email_conflict_settled', resolved_contact_id: owner.contact_name_id });
+      expect(settled.payload).toMatchObject({ reason: REASON });
+    });
+
     it('a dismissed item is not reopened and the identity is counted as dismissed', async () => {
       const user = buildUser('dismissed');
       await ContactModel.createContact({ full_name: 'Holder', email: user.email, client_id: otherClientId }, state.tenant, state.trx);

@@ -26,6 +26,8 @@ export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
 export const ENTRA_PORTAL_CONFLICT_REASON = 'portal_identity_conflict' as const;
 /** The identity's email already belongs to a contact at another client (or at none). Distinct from `ownership_conflict`. */
 export const ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON = 'email_owned_by_other_client' as const;
+/** Set by the sync when an identity it had queued as `email_owned_by_other_client` is now linked at the client. */
+export const ENTRA_EMAIL_CONFLICT_SETTLED_ACTION = 'email_conflict_settled' as const;
 export const ENTRA_EXCLUDED_CONTACT_RETAINED_REASON = 'excluded_contact_retained' as const;
 export const ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION =
   'excluded_discrepancy_cleared' as const;
@@ -1108,6 +1110,79 @@ export async function queueEntraEmailConflict(
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
     return queueEntraEmailConflictWithDb(knex, input);
+  });
+}
+
+export interface SettleEntraEmailConflictsInput {
+  tenantId: string;
+  clientId: string;
+  /** Identities this run linked to (or created) a contact at `clientId`. */
+  identities: ReadonlyArray<{ entraTenantId: string; entraObjectId: string; contactNameId: string }>;
+}
+
+/**
+ * Closes the open `email_owned_by_other_client` item of every identity the sync has now linked
+ * at the client: the operator fixed the contact (moved it to this client, changed its address),
+ * so the item's "held by … at …" is no longer true and there is nothing left to decide. Same idea
+ * as `clearResolvedEntraOwnershipConflictsWithDb` for main's ownership conflicts. Each identity is
+ * settled under its transition lock, so it cannot interleave with a run queueing it again.
+ * Dismissed items are left as they are.
+ */
+export async function settleEntraEmailConflictsWithDb(
+  knex: Knex | Knex.Transaction,
+  input: SettleEntraEmailConflictsInput
+): Promise<{ settled: number; queueItemIds: string[] }> {
+  const clientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  if (!clientId || input.identities.length === 0) {
+    return { settled: 0, queueItemIds: [] };
+  }
+  const queueItemIds: string[] = [];
+  for (const identity of input.identities) {
+    const settledId = await withTransaction(knex, async (trx) => {
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId: input.tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+      });
+      const db = tenantDb(trx, input.tenantId);
+      const open = await db
+        .table('entra_contact_reconciliation_queue')
+        .where({
+          entra_tenant_id: identity.entraTenantId,
+          entra_object_id: identity.entraObjectId,
+          client_id: clientId,
+          status: 'open',
+        })
+        .whereRaw("payload->>'reason' = ?", [ENTRA_EMAIL_OWNED_BY_OTHER_CLIENT_REASON])
+        .first(['queue_item_id', 'payload']);
+      if (!open?.queue_item_id) return null;
+      const now = trx.fn.now();
+      await db
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: open.queue_item_id, status: 'open' })
+        .update({
+          status: 'resolved',
+          resolution_action: ENTRA_EMAIL_CONFLICT_SETTLED_ACTION,
+          resolved_contact_id: identity.contactNameId,
+          resolved_at: now,
+          payload: trx.raw('?::jsonb', [
+            JSON.stringify({ ...parsePayloadObject(open.payload), settledContactNameId: identity.contactNameId }),
+          ]),
+          updated_at: now,
+        });
+      return String(open.queue_item_id);
+    });
+    if (settledId) queueItemIds.push(settledId);
+  }
+  return { settled: queueItemIds.length, queueItemIds };
+}
+
+export async function settleEntraEmailConflicts(
+  input: SettleEntraEmailConflictsInput
+): Promise<{ settled: number; queueItemIds: string[] }> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return settleEntraEmailConflictsWithDb(knex, input);
   });
 }
 

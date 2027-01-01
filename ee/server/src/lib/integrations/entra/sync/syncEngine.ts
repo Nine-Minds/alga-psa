@@ -23,6 +23,7 @@ import {
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
   queueEntraPortalConflict,
+  settleEntraEmailConflicts,
   type EntraPortalConflictType,
 } from '../reconciliationQueueService';
 import {
@@ -738,6 +739,8 @@ export async function executeEntraSync(
         }
       : undefined;
 
+  // Identities this run linked (or created) at the client: their email-conflict items are settled below.
+  const settledIdentities: Array<{ entraTenantId: string; entraObjectId: string; contactNameId: string }> = [];
   for (const user of input.users) {
     const progress: { stage: EntraSyncUserIssueStage; contactNameId: string | null } = {
       stage: 'match',
@@ -756,6 +759,13 @@ export async function executeEntraSync(
         userTransition,
         snapshotFreshness,
       });
+      if (!dryRun && progress.contactNameId) {
+        settledIdentities.push({
+          entraTenantId: user.entraTenantId,
+          entraObjectId: user.entraObjectId,
+          contactNameId: progress.contactNameId,
+        });
+      }
       if (dryRun && userTransition?.kind === 'join') {
         legacyPreviewCandidates.push({
           triggerKind: 'join',
@@ -789,6 +799,23 @@ export async function executeEntraSync(
         entraObjectId: user.entraObjectId,
         stage: progress.stage,
         error: message,
+      });
+    }
+  }
+
+  if (settledIdentities.length > 0) {
+    try {
+      await settleEntraEmailConflicts({
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        identities: settledIdentities,
+      });
+    } catch (error) {
+      // Housekeeping only: the contacts are linked; a stale item is left for the operator to dismiss.
+      logger.warn('Entra sync: could not settle email-conflict review items', {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        error: error instanceof Error ? error.message : String(error),
       });
     }
   }

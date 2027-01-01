@@ -78,6 +78,7 @@ vi.mock('@ee/lib/integrations/entra/sync/workflowManagedProvisioning', () => ({
 
 vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
   queueEntraPortalConflict: queueEntraPortalConflictMock,
+  settleEntraEmailConflicts: vi.fn(async () => ({ settled: 0, queueItemIds: [] })),
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/legacyCoManagedSeatReview', async (importOriginal) => {
