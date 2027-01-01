@@ -9,6 +9,8 @@ const getAssetSoftware = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getAssetSoftware }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, params?: { version?: string }) => params?.version ?? key }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
 }));
 
 const asset = {

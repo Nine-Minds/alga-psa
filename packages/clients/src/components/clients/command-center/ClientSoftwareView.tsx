@@ -161,6 +161,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.installs', { defaultValue: 'Installs' }),
       dataIndex: 'install_count',
+      kind: 'number',
       id: 'install_count',
       sortable: false,
       render: (count: number) => <span className="tabular-nums">{count}</span>,

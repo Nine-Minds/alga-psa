@@ -14,7 +14,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: { transaction: async (work: (trx: unknown) => unknown) => work({ raw: () => undefined }) } }) }));
 
-vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
+vi.mock('@alga-psa/shared/rmm/softwareInventory', async (importOriginal) => ({
+  withoutNamelessSoftware: (await importOriginal<typeof import('@alga-psa/shared/rmm/softwareInventory')>()).withoutNamelessSoftware,
   syncAssetSoftwareList: async () => ({ applied: true, installed: 0, uninstalled: 0, catalogCreated: 0 }),
 }));
 
