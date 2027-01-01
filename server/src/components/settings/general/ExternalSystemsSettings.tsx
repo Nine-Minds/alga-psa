@@ -28,7 +28,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { ColumnDefinition } from '@alga-psa/types';
+import { isCustomExternalSystemKey, type ColumnDefinition } from '@alga-psa/types';
 import {
   deleteTenantExternalSystem,
   listExternalSystems,
@@ -218,7 +218,7 @@ const ExternalSystemsSettings: React.FC = () => {
       mode={editingKey === null ? 'create' : 'edit'}
       isSaving={saving}
       onCancel={() => setIsDialogOpen(false)}
-      onSave={() => void handleSave()}
+      form="external-system-form"
     />
   );
 
@@ -263,6 +263,7 @@ const ExternalSystemsSettings: React.FC = () => {
 
       <Dialog
         id="external-system-dialog"
+        width="small"
         isOpen={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}
         title={
@@ -273,18 +274,20 @@ const ExternalSystemsSettings: React.FC = () => {
         footer={dialogFooter}
       >
         <DialogContent>
-          <Form id="external-system-form" onSubmit={(event) => {
-              event.preventDefault();
+          <Form
+            id="external-system-form"
+            error={dialogError}
+            onSubmit={() => {
               if (saving) return;
               void handleSave();
-            }}>
-            {dialogError ? (
-              <Alert variant="destructive">
-                <AlertDescription>{dialogError}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <FormField label={t('ticketing.externalSystems.fields.key')} help={t('ticketing.externalSystems.fields.keyHint')}>
+            }}
+          >
+            <FormField
+              label={t('ticketing.externalSystems.fields.key')}
+              help={t('ticketing.externalSystems.fields.keyHint')}
+              required
+              error={isCustomExternalSystemKey(form.key.trim()) ? null : tTickets('externalLinks.errors.invalidSystemKey')}
+            >
               <Input
                 id="external-system-key"
                 value={form.key}
@@ -294,7 +297,11 @@ const ExternalSystemsSettings: React.FC = () => {
               />
             </FormField>
 
-            <FormField label={t('ticketing.externalSystems.fields.label')}>
+            <FormField
+              label={t('ticketing.externalSystems.fields.label')}
+              required
+              error={form.label.trim() ? null : tTickets('externalLinks.errors.systemLabelRequired')}
+            >
               <Input
                 id="external-system-label"
                 value={form.label}
@@ -302,7 +309,13 @@ const ExternalSystemsSettings: React.FC = () => {
               />
             </FormField>
 
-            <FormField label={t('ticketing.externalSystems.fields.urlTemplate')} help={t('ticketing.externalSystems.fields.urlTemplateHint')}>
+            <FormField
+              label={t('ticketing.externalSystems.fields.urlTemplate')}
+              help={t('ticketing.externalSystems.fields.urlTemplateHint')}
+              error={form.urlTemplate.trim() && !/^https?:\/\//i.test(form.urlTemplate.trim())
+                ? tTickets('externalLinks.errors.invalidUrl')
+                : null}
+            >
               <Input
                 id="external-system-url-template"
                 value={form.urlTemplate}

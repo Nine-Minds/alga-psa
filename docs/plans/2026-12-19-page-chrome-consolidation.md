@@ -2759,8 +2759,8 @@ These are source counts. A row can cover a form, an import step, a table or a pr
 | Assets | 35 | 15 | 20 | 0 | 0 | 28 of 32 |
 | Inventory | 33 | 0 | 31 | 0 | 2 | 20 of 20 |
 | Scheduling | 11 | 3 | 7 | 1 | 0 | 10 of 10 |
-| Other | 190 | 20 | 142 | 5 | 23 | 125 of 153 |
-| Total | 453 | 75 | 323 | 22 | 33 | 338 of 383 |
+| Other | 190 | 21 | 141 | 5 | 23 | 125 of 153 |
+| Total | 453 | 76 | 322 | 22 | 33 | 338 of 383 |
 
 The scan found 453 shared dialog tags in 359 application files, including
 the additional rows below. It excludes tests, UI kit examples, the shared implementations
@@ -2830,6 +2830,11 @@ appearance, pinned summaries and dismiss guards.
 | Entra remap and unmap | Lists show every inspected contact with wrapping names and internal scrolling. Ambiguous matches also use ordinary width. |
 | Payments and refunds | A second submission while a request is pending does not send another request. |
 | Project templates, priorities, tax regions, interaction types, time entries and marketplace credentials | The first failed Save links to the visible invalid fields. Legacy tax codes stay read-only. |
+| Contact email | The summary links to the address or custom label that needs attention. An email collision focuses the primary address. A new client's optional contact requires an email once contact data is entered. |
+| External systems | The small editor checks the custom key, label and URL template before saving. Server refusals appear in the pinned summary. |
+| Location, task duplication and credential management | Height and scrolling classes keep the ordinary width limit. |
+| Project tasks | Undated tasks can still be saved. A blank template task name shows “Task name is required”. |
+| Project status and availability | Project update permission refusals and failed exception writes use translated messages. |
 | Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
 | Invoice email | During refresh there is no form to submit. Only the latest selection can be sent or scheduled. The two actions share a pending request guard. |
 | Hour blocks, services, products and project statuses | Repeating a keyboard shortcut while saving does not repeat the write. |
@@ -3392,7 +3397,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/billing/PriceBookImportDialog` | New price book from CSV | 1024 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, body | h3 | DatePicker | foot 1, head 1 | Changed<br>custom · fields · label · heading |
 | `server: settings/billing/PriceBooksTab` | Make price book active again | 768 | 0/2/0 | 0/0/0 | box 1, toast; server + Save off | named, body | h3 ×2 | DatePicker | head 2, foot 1 | Changed<br>ordinary · form · actions · heading |
 | `server: settings/general/ChecklistTemplatesSettings` † | Duplicate to client; Edit checklist template / Add checklist template | 768 (2) | 1/9/0 | 1/0/0 | box 3, toast; Save + Save off | named, sticky; Save, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label |
-| `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 | Changed<br>ordinary · form · actions |
+| `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 | Changed<br>small · form · actions |
 | `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 | Changed<br>ordinary · form · actions · label<br>ordinary · form · actions |
 | `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 | Changed<br>ordinary · form · actions |
 | `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |

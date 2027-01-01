@@ -27,6 +27,15 @@ function elements(component: string, name: string) {
 
 describe('Dialog validation contracts', () => {
   it.each([
+    'packages/clients/src/components/clients/ClientLocations',
+    'packages/projects/src/components/DuplicateTaskDialog',
+    'ee/server/src/components/credentials/EntityCredentialsSection',
+  ])('%s keeps ordinary width when setting a height', component => {
+    const [dialog] = elements(component, 'Dialog');
+    expect(dialog.width).toBe('"ordinary"');
+  });
+
+  it.each([
     ['server/src/components/settings/general/ChecklistTemplatesSettings', 'dialogError'],
     ['ee/server/src/components/credentials/CredentialLinkDialog', 'error'],
     ['ee/server/src/components/credentials/CredentialRestrictDialog', 'error'],
