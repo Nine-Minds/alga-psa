@@ -1,10 +1,13 @@
 import type { InboundReplyAcknowledgementDecider } from '@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider';
 
-import { notifyAiCreditsUnavailable } from '../../lib/aiGateway/notifications';
 import { createInboundReplyAcknowledgementCore } from './inboundReplyAcknowledgementCore';
 
 const eeDecider = createInboundReplyAcknowledgementCore({
-  onCreditsUnavailable: (tenantId, error) => notifyAiCreditsUnavailable(tenantId, 'email-reply-ack', error),
+  // Loaded only when needed: if the notifications package cannot load, the check must still run.
+  onCreditsUnavailable: async (tenantId, error) => {
+    const { notifyAiCreditsUnavailable } = await import('../../lib/aiGateway/notifications');
+    await notifyAiCreditsUnavailable(tenantId, 'email-reply-ack', error);
+  },
 });
 
 export function createInboundReplyAcknowledgementDecider(): InboundReplyAcknowledgementDecider {
