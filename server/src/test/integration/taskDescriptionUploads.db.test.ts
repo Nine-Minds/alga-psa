@@ -185,7 +185,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
     // Workflow authorization looks up the actor’s direct reports on migrated databases.
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.uuid('contact_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.uuid('contact_id'); t.text('user_type'); t.text('email'); t.text('first_name'); t.text('last_name'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -199,7 +199,9 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.uuid('assigned_team_id'); t.integer('actual_hours'); t.uuid('status_id'); t.text('wbs_code');
       t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); t.timestamp('created_at'); t.timestamp('updated_at'); t.uuid('priority_id'); t.uuid('service_id'); });
     await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('project_id'); t.uuid('phase_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); t.integer('display_order'); t.boolean('is_visible').defaultTo(true); });
-    for (const table of ['statuses', 'standard_statuses']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.uuid(table === 'statuses' ? 'status_id' : 'standard_status_id'); t.text('name'); t.boolean('is_closed'); });
+    for (const table of ['statuses', 'standard_statuses']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.uuid(table === 'statuses' ? 'status_id' : 'standard_status_id'); t.text('name'); t.boolean('is_closed'); t.text('color'); });
+    // The masked task read joins priorities for the task's priority name and colour.
+    await db.schema.createTable('priorities', t => { t.uuid('tenant'); t.uuid('priority_id'); t.text('priority_name'); t.text('color'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.boolean('is_client_visible').defaultTo(false);
@@ -226,7 +228,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.primary(['tenant', 'template_task_id']);
       t.foreign(['tenant', 'template_phase_id']).references(['tenant', 'template_phase_id']).inTable('project_template_phases').onDelete('CASCADE');
     });
-    await db.schema.createTable('project_template_status_mappings', t => { t.uuid('tenant'); t.uuid('template_id'); t.uuid('template_status_mapping_id'); });
+    await db.schema.createTable('project_template_status_mappings', t => { t.uuid('tenant'); t.uuid('template_id'); t.uuid('template_status_mapping_id'); t.uuid('template_phase_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.uuid('unresolved_status_id'); t.text('status_source'); t.text('custom_status_name'); t.integer('display_order'); t.text('unresolved_reason'); });
     await db.schema.createTable('project_task_dependencies', t => { t.uuid('tenant'); t.uuid('predecessor_task_id'); });
     await db.schema.createTable('project_template_dependencies', t => { t.uuid('tenant'); t.uuid('template_id'); });
     await db.schema.createTable('project_template_checklist_items', t => { t.uuid('tenant'); t.uuid('template_task_id'); });
@@ -287,6 +289,12 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     scope = { sessionId: randomUUID(), phaseId };
     await db('projects').insert({ tenant: auth.tenant, project_id: projectId });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
+    // Creating a task resolves a usable open status for the phase before anything is written.
+    const openStatusId = randomUUID();
+    await db('statuses').insert({ tenant: auth.tenant, status_id: openStatusId, name: 'Open', is_closed: false });
+    await db('project_status_mappings').insert({
+      tenant: auth.tenant, project_status_mapping_id: randomUUID(), project_id: projectId, status_id: openStatusId, display_order: 1, is_visible: true,
+    });
   });
   it('preserves sessions on repeated migration up and recreates the table after down', async () => {
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');

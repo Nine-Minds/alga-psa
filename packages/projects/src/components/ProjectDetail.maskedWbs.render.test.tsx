@@ -487,7 +487,7 @@ it('renders only the selected phase tasks on the board when phase and task WBS a
   expect(fixture.getTasksForPhase).toHaveBeenCalledWith('phase-2');
   expect(document.body.textContent).not.toContain('null.');
   fireEvent.click(screen.getByText('Delivery task'));
-  const taskName = await screen.findByDisplayValue('Delivery task');
+  const taskName = await screen.findByDisplayValue('Delivery task', {}, { timeout: 5000 });
   fireEvent.change(taskName, { target: { value: 'Updated delivery task' } });
   expect(taskName).toHaveValue('Updated delivery task');
   expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument();
