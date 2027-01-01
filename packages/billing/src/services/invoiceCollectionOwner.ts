@@ -71,7 +71,7 @@ export interface InvoiceCollectionOwnerResolution {
 
 export interface CollectionOwnerDeps {
   /** Does a delegation row exist for this invoice? */
-  hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean | { manualOnly: true }>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown, includePendingCheckout?: boolean): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
@@ -140,8 +140,11 @@ function isMissingRelationError(error: unknown): boolean {
 const defaultDeps: CollectionOwnerDeps = {
   async hasDelegation(tenantId, invoiceId, knex) {
     const conn = await connectionFor(knex);
-    const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId }).first('delegation_id');
-    return !!row;
+    const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId })
+      .first('delegation_id', 'coordination_state');
+    const coordination = row?.coordination_state;
+    return coordination?.repayment_hold_adjustment_id || coordination?.repayment_manual_request_revision
+      ? { manualOnly: true } : Boolean(row);
   },
   async hasOutstandingDirect(tenantId, invoiceId, knex, includePendingCheckout) {
     const conn = await connectionFor(knex);
@@ -261,7 +264,11 @@ export async function resolveInvoiceCollectionOwner(
 
     let delegated = false;
     try {
-      delegated = await deps.hasDelegation(tenantId, invoiceId, knex);
+      const delegation = await deps.hasDelegation(tenantId, invoiceId, knex);
+      if (typeof delegation === 'object' && delegation.manualOnly) {
+        return autopay ? { owner: 'none', reason: 'algapay-collection-conflict' } : { owner: 'algapay', reason: 'delegated' };
+      }
+      delegated = Boolean(delegation);
     } catch (error) {
       if (requireKnownOwner) {
         logger.warn('[billing/invoiceCollectionOwner] delegation lookup failed under fail-closed mode', { tenantId, invoiceId, error });
@@ -386,11 +393,8 @@ export async function resolveInvoiceCollectionOwner(
   }
 }
 
-/**
- * The direct auto-pay scheduler may run only when no other collector owns the
- * invoice. `none` is allowed: for `purpose: 'autopay'` it means "CE / no
- * delegation", and the EE service itself decides whether anything is scheduled.
- */
-export function ownerPermitsDirectAutopay(owner: InvoiceCollectionOwner): boolean {
-  return owner === 'direct' || owner === 'none';
+/** The CE bridge may proceed on the ordinary undelegated resolution. */
+export function ownerPermitsDirectAutopay(resolution: InvoiceCollectionOwnerResolution): boolean {
+  return resolution.owner === 'direct' ||
+    (resolution.owner === 'none' && resolution.reason === 'direct-assumed');
 }

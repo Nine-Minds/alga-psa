@@ -202,7 +202,7 @@ Quarantined conflicts appear in `algapay_reconciliation_discrepancies` and the B
 
 #### Refunds made outside Alga
 
-A refund issued in AlgaPay, not from Alga, appears as an `other` item whose detail starts "Refund made outside Alga". The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.
+A refund issued in AlgaPay, not from Alga, appears as an `other` item whose detail starts "Refund made outside Alga". The money has already been posted as a payment reversal, so the invoice shows a balance again. No price reduction, credit note or credit was applied. While the item is unresolved, Alga does not ask for that balance (no payment link, checkout, reminder, autopay or publish, amend or renew sent to AlgaPay). Queued publish, amend and renew commands stay deferred with `external_refund_held`. Releasing an agreed repayment is refused as `reconciliation_required`, and a release already queued but not yet sent is parked as `repayment_release_reconciliation_required`; request it again once the item is resolved. The hold cannot stop AlgaPay from acting on a request it already has, so check the request there if that matters.
 
 To classify and release:
 

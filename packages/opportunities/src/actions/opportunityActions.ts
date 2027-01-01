@@ -9,7 +9,10 @@ import type { IOpportunity, IOpportunityDetail, IOpportunityEvidence, IOpportuni
 import { createOpportunitySchema, updateOpportunitySchema, loseOpportunitySchema, completeNextActionSchema, opportunityListFiltersSchema, recordDeclaredEvidenceSchema, declarationCitationSchema, winOpportunitySchema } from '../schemas/opportunitySchemas';
 import { OpportunityModel } from '../models/opportunityModel';
 import { OPPORTUNITY_REF_REFUSAL, OpportunityDeclarationError, OpportunityEvidenceRefError, amendDeclaration, correctEvidence, declareStage, type DeclarationContent, type DeclarationRef } from '../lib/stageEngine';
-import { onQuoteAccepted, onQuoteSent, recomputeAcceptedQuoteValues } from '../lib/quoteLifecycleHooks';
+import { changeQuoteOpportunity } from '../lib/changeQuoteOpportunity';
+import { createQuoteActionAuthorizer } from '@alga-psa/authorization/quoteActionAuthorization';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { completeOpportunityNextAction, removeOpportunityStepScheduleEntries } from '../lib/opportunitySteps';
 import type { OpportunityListResult } from '../models/opportunityModel';
 import { createOpportunityInTransaction } from '../lib/opportunityCreateCore';
@@ -238,23 +241,21 @@ export const getOpportunityHandoff = withAuth(async (
   return handoff;
 });
 
-export const linkQuoteToOpportunity = withAuth(async (user, { tenant }, opportunityId: string, quoteId: string): Promise<IQuote> => {
-  await requirePermission(user, 'update');
+async function quoteLinkAuthorizer(trx: Knex.Transaction, tenant: string, user: Parameters<typeof hasPermission>[0]) {
+  const subject = await resolveAuthorizationSubject(trx, { tenant, user });
+  return createQuoteActionAuthorizer(trx, subject, (resource, action) => hasPermission(user, resource, action, trx));
+}
+
+export const linkQuoteToOpportunity = withAuth(async (user, { tenant }, opportunityId: string, quoteId: string): Promise<IQuote | null> => {
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-    const opportunity = await OpportunityModel.getById(trx, tenant, opportunityId);
-    if (!opportunity) throw new Error('Opportunity not found');
-    const quote = await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).forUpdate().first<IQuote>();
-    if (!quote) throw new Error('Quote not found');
-    if (quote.client_id !== opportunity.client_id) throw new Error('Quote and opportunity must belong to the same client');
-    if (quote.opportunity_id && quote.opportunity_id !== opportunityId) {
-      throw new Error('Quote is already linked to another opportunity');
-    }
-    const [linked] = await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).update({ opportunity_id: opportunityId, updated_at: new Date().toISOString() }).returning('*') as IQuote[];
-    if (linked.status === 'sent') await onQuoteSent(trx, linked);
-    if (linked.status === 'accepted' || linked.status === 'converted') await onQuoteAccepted(trx, linked);
-    return linked;
+  const linked = await changeQuoteOpportunity(knex, {
+    tenant, quoteId, opportunityId, actorUserId: actorId(user),
+    authorize: async (trx, quote) => (await quoteLinkAuthorizer(trx, tenant, user))('link', quote),
   });
+  const read = await withTransaction(knex, async (trx) => (await quoteLinkAuthorizer(trx, tenant, user))('read', linked));
+  return read.allowed
+    ? createRecordProjectionPolicy(read.redactedFields, QUOTE_RECORD_SOURCE).project(linked as unknown as Record<string, unknown>, QUOTE_RECORD_SOURCE) as unknown as IQuote | null
+    : null;
 });
 
 export interface CitableOpportunitySource {
@@ -326,20 +327,9 @@ export const listLinkableQuotesForOpportunity = withAuth(async (
 });
 
 export const unlinkQuoteFromOpportunity = withAuth(async (user, { tenant }, opportunityId: string, quoteId: string): Promise<void> => {
-  await requirePermission(user, 'update');
   const { knex } = await createTenantKnex();
-  await withTransaction(knex, async (trx) => {
-    const db = tenantDb(trx, tenant);
-    const quote = await db.table('quotes').where({ quote_id: quoteId, opportunity_id: opportunityId }).forUpdate().first();
-    if (!quote) throw new Error('Linked quote not found');
-    const evidence = await db.table('opportunity_evidence')
-      .where({ opportunity_id: opportunityId, ref_type: 'quote', ref_id: quoteId })
-      .whereNull('corrected_at')
-      .select('evidence_id');
-    for (const item of evidence) {
-      await correctEvidence(trx, tenant, item.evidence_id, `Quote ${quote.quote_number ?? quoteId} unlinked`, actorId(user));
-    }
-    await db.table('quotes').where({ quote_id: quoteId }).update({ opportunity_id: null, updated_at: new Date().toISOString() });
-    await recomputeAcceptedQuoteValues(trx, tenant, opportunityId);
+  await changeQuoteOpportunity(knex, {
+    tenant, quoteId, opportunityId: null, expectedOpportunityId: opportunityId, actorUserId: actorId(user),
+    authorize: async (trx, quote) => (await quoteLinkAuthorizer(trx, tenant, user))('link', quote),
   });
 });

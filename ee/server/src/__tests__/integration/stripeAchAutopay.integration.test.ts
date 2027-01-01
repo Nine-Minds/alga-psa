@@ -256,6 +256,38 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
   });
 
+  it('records a restarted card charge once after consent is withdrawn and never cancels it', async () => {
+    const fixture = await seed();
+    await db('payment_methods').where({ tenant: fixture.tenant, payment_method_id: fixture.methodId }).update({ type: 'credit_card',
+      brand: 'visa', exp_month: '10', exp_year: '2032', bank_name: null, bank_account_type: null, bank_verification_status: null,
+      stripe_setup_intent_id: null, stripe_mandate_id: null, mandate_acceptance_type: null, mandate_accepted_at: null });
+    await fixture.enroll();
+    const scheduled = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in scheduled)) throw new Error('Expected a scheduled charge');
+    const { attemptId } = scheduled;
+    const attempt = () => db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId }).first();
+    // "Charge now" ran before the due date, and the worker died after Stripe took the money: claimed, nothing recorded.
+    await db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId })
+      .update({ status: 'processing', scheduled_for: new Date(Date.now() + 10 * 86_400_000) });
+    const restarted = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in restarted)) throw new Error('Expected the open attempt');
+    expect(restarted).toMatchObject({ attemptId, processingStartedAt: expect.any(String) });
+    expect(new Date(restarted.scheduledFor).getTime()).toBeLessThanOrEqual(Date.now());
+    await fixture.autopay.disenroll(fixture.billingProfileId, 'Consent withdrawn', null);
+    mocks.provider.retrieveAttemptPaymentIntent.mockResolvedValue({ ...intentFor(fixture, attemptId), id: 'pi_card',
+      payment_method_types: ['card'], status: 'succeeded', amount_received: 10000 });
+
+    expect(await fixture.autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+    expect(await fixture.autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+
+    const ledger = await db('invoice_payments').where({ tenant: fixture.tenant, invoice_id: fixture.invoiceId });
+    expect(ledger.map((row) => Number(row.amount))).toEqual([10000]);
+    expect(await attempt()).toMatchObject({ status: 'succeeded', payment_intent_id: 'pi_card' });
+    expect(await db('invoices').where({ tenant: fixture.tenant, invoice_id: fixture.invoiceId }).first()).toMatchObject({ status: 'paid' });
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('requires USD enrollment and checks actual invoice currency before submitting', async () => {
     const nonUsdProfile = await seed('EUR');
     await expect(nonUsdProfile.enroll()).rejects.toThrow('USD');

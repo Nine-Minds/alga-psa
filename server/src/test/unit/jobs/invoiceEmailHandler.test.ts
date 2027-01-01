@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   getInvoiceEmailLinkContext: vi.fn(),
   algaPayFlag: vi.fn(async () => false),
   getCollection: vi.fn(),
+  repaymentHold: vi.fn(async () => false),
   // Direct DB rows served by the fake tenantDb (the handler reads invoices
   // and clients straight from the database — no withAuth actions in jobs).
   dbRows: {
@@ -55,6 +56,7 @@ vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   getAlgaPayInvoiceEmailCollection: mocks.getCollection,
+  hasAlgaPayRepaymentHold: mocks.repaymentHold,
 }));
 
 vi.mock('@alga-psa/billing/services', () => ({
@@ -181,6 +183,7 @@ function buildClient(overrides: Record<string, unknown> = {}) {
 describe('InvoiceEmailHandler', () => {
   beforeEach(() => {
     mocks.algaPayFlag.mockResolvedValue(false);
+    mocks.repaymentHold.mockResolvedValue(false);
     vi.clearAllMocks();
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -339,6 +342,13 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('happy path', () => {
+    it('withholds a queued repayment reminder after the AlgaPay flag is disabled', async () => {
+      mocks.repaymentHold.mockResolvedValue(true);
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ communicationKind: 'reminder' }));
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
     it('withholds a queued reminder when a direct debit is pending', async () => {
       mocks.algaPayFlag.mockResolvedValue(true);
       mocks.getCollection.mockResolvedValue({
@@ -564,6 +574,18 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('error paths', () => {
+    it('refuses to email an invoice still waiting for its Xero number (alga-2026-0002746)', async () => {
+      mocks.dbRows.invoice = buildInvoice({ invoice_number_source: 'pending_external' });
+
+      await expect(
+        InvoiceEmailHandler.handle('pg-1', buildJobData()),
+      ).rejects.toThrow('Invoice INV-100 is waiting for its invoice number from Xero');
+
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+      expect(mocks.publishGeneratedDocumentsToClient).not.toHaveBeenCalled();
+    });
+
     it('should mark the job failed and re-throw when no recipient email can be resolved', async () => {
       mocks.resolveInvoiceBillingRecipient.mockResolvedValue({
         clientId: 'client-1',

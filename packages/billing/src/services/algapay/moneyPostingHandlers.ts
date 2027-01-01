@@ -1,3 +1,5 @@
+import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
+import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
@@ -330,6 +332,7 @@ async function resolveDelegationForMoneyEvent(
   ctx: MoneyExecutionContext,
   requestId: string | null,
   externalReference: string | null,
+  allowRetiredRequest = false,
 ): Promise<DelegationResolutionResult> {
   const delegations = await ctx.tx.listDelegationsByConnection(ctx.tenant, ctx.connectionId);
 
@@ -344,7 +347,8 @@ async function resolveDelegationForMoneyEvent(
   };
 
   const byRequestId = requestId
-    ? delegations.filter((d) => d.remote_request_id && d.remote_request_id === requestId)
+    ? delegations.filter((d) => d.remote_request_id === requestId ||
+        (allowRetiredRequest && d.coordination_state?.repayment_retired_request_ids?.includes(requestId)))
     : [];
   const byExternalRef = externalReference
     ? delegations.filter((d) => expectedRefsFor(d).has(externalReference))
@@ -380,7 +384,7 @@ async function resolveDelegationForMoneyEvent(
     }
   }
 
-  if (refMatch && requestId && refMatch.remote_request_id && refMatch.remote_request_id !== requestId) {
+  if (!reqMatch && refMatch && requestId && refMatch.remote_request_id && refMatch.remote_request_id !== requestId) {
     return {
       ok: false,
       code: 'delegation_request_id_mismatch',
@@ -700,7 +704,11 @@ async function applyPaymentProcessing(
   const nowIso = now.toISOString();
   const currency = input.currency.trim().toUpperCase();
 
-  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference, true);
+  if (resolved.ok && resolved.delegation.coordination_state?.repayment_manual_request_revision &&
+      input.requestId !== resolved.delegation.remote_request_id) {
+    return { status: 'ignored' };
+  }
   if (!resolved.ok) {
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `identity:${input.transactionId}`,
@@ -827,7 +835,7 @@ async function applyPaymentSucceeded(
   const nowIso = now.toISOString();
   const currency = input.currency.trim().toUpperCase();
 
-  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference, true);
   if (!resolved.ok) {
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `identity:${input.transactionId}`,
@@ -856,6 +864,9 @@ async function applyPaymentSucceeded(
     ctx.connectionId,
     input.allocationId,
   );
+
+  const unverifiedRepaymentRequest = Boolean(delegation.coordination_state?.repayment_manual_request_revision &&
+    input.requestId !== delegation.remote_request_id);
 
   // Detect conflicting identity reuse before deduping.
   if (existingTxn) {
@@ -1060,7 +1071,7 @@ async function applyPaymentSucceeded(
   const nonPayable = isNonPayableInvoiceStatus(invoice.status);
   const alreadySettled = !nonPayable && balanceDueBefore <= 0;
   const isOverpayment = !nonPayable && balanceDueBefore > 0 && input.amount > balanceDueBefore;
-  const hasBalanceConflict = nonPayable || alreadySettled || isOverpayment;
+  const hasBalanceConflict = nonPayable || alreadySettled || isOverpayment || unverifiedRepaymentRequest;
 
   const algapayOwnsReceipts = await doesAlgaPayOwnReceiptsInTx(
     ctx.trx,
@@ -1118,6 +1129,10 @@ async function applyPaymentSucceeded(
     );
   }
 
+  const outstandingRepayment = delegation.coordination_state?.repayment_outstanding_minor;
+  const repaymentPaid = delegation.coordination_state?.repayment_manual_request_revision &&
+    input.requestId === delegation.remote_request_id ? Math.min(outstandingRepayment ?? 0, input.amount) : 0;
+
   // Persist/stamp transaction and allocation identities atomically in the same transaction.
   const txnMeta = {
     payment_id: input.paymentId,
@@ -1125,6 +1140,8 @@ async function applyPaymentSucceeded(
     method: input.method,
     fee_amount_minor: input.feeAmount,
     status: 'succeeded',
+    request_id: input.requestId,
+    ...(repaymentPaid ? { repayment_principal_minor: repaymentPaid } : {}),
     alga_payment_id: recorded.paymentId,
   };
   if (existingTxn) {
@@ -1213,7 +1230,9 @@ async function applyPaymentSucceeded(
 
   // Quarantine conflict discrepancy when settled payment conflicts with local invoice state.
   let conflictKind: AlgapayDiscrepancyConflictKind | null = null;
-  if (nonPayable) {
+  if (unverifiedRepaymentRequest) {
+    conflictKind = 'identity';
+  } else if (nonPayable) {
     conflictKind = 'non_payable_invoice';
   } else if (isOverpayment) {
     conflictKind = 'overpayment';
@@ -1222,7 +1241,9 @@ async function applyPaymentSucceeded(
   }
 
   if (conflictKind) {
-    const detail = nonPayable
+    const detail = unverifiedRepaymentRequest
+      ? 'Completed AlgaPay payment without the current repayment request identity requires reconciliation.'
+      : nonPayable
       ? `Completed AlgaPay payment ${input.paymentId} (${input.amount} ${currency}) was recorded against non-payable invoice (${invoice.status}); manual review required.`
       : isOverpayment
         ? `Completed AlgaPay payment ${input.paymentId} (${input.amount} ${currency}) exceeded invoice balance due (${balanceDueBefore} ${currency}).`
@@ -1263,19 +1284,24 @@ async function applyPaymentSucceeded(
   const nextReconciliationRequired = Boolean(prevCoord.reconciliation_required) || hasBalanceConflict;
 
   await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
-    state: balanceAfter <= 0 ? 'paid' : 'partially_paid',
-    effective_amount_minor: Math.max(0, balanceAfter),
-    pending_amount_minor: nextReconciliationRequired
-      ? parseMinorAmount(delegation.pending_amount_minor)
-      : null,
+    ...(unverifiedRepaymentRequest ? { hosted_url: null } : {
+      state: balanceAfter <= 0 ? 'paid' : 'partially_paid',
+      effective_amount_minor: Math.max(0, balanceAfter),
+    }),
+    pending_amount_minor: unverifiedRepaymentRequest ? Math.max(0, balanceAfter) :
+      nextReconciliationRequired ? parseMinorAmount(delegation.pending_amount_minor) : null,
     coordination_state: {
       ...prevCoord,
-      pending_payment: null,
+      ...(repaymentPaid ? { repayment_outstanding_minor: (outstandingRepayment ?? 0) - repaymentPaid } : {}),
+      pending_payment: unverifiedRepaymentRequest ? prevCoord.pending_payment : null,
       reconciliation_required: nextReconciliationRequired,
       pending_action: nextReconciliationRequired ? 'reconciliation_required' : null,
       blocked_reason: conflictKind ?? (nextReconciliationRequired ? prevCoord.blocked_reason ?? null : null),
-      remote_amount_paid_minor: Math.max(0, totalPaidAfter),
-      remote_amount_remaining_minor: Math.max(0, balanceAfter),
+      ...(!unverifiedRepaymentRequest ? {
+        remote_amount_paid_minor: prevCoord.repayment_manual_request_revision
+          ? (prevCoord.remote_amount_paid_minor ?? 0) + input.amount : Math.max(0, totalPaidAfter),
+        remote_amount_remaining_minor: Math.max(0, balanceAfter),
+      } : {}),
       last_reconciled_at: nowIso,
     },
   });
@@ -1330,7 +1356,11 @@ async function applyPaymentFailed(
   const nowIso = now.toISOString();
   const currency = input.currency.trim().toUpperCase();
 
-  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference, true);
+  if (resolved.ok && resolved.delegation.coordination_state?.repayment_manual_request_revision &&
+      input.requestId !== resolved.delegation.remote_request_id) {
+    return { status: 'ignored' };
+  }
   if (!resolved.ok) {
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `identity:${input.transactionId}`,
@@ -1702,6 +1732,16 @@ async function applyReversalCorrection(
   const cumulativeReversed = previouslyReversed + input.amount;
   const isOverReversal = originalAmountMinor > 0 && cumulativeReversed > originalAmountMinor;
 
+  const repaymentAdjustmentId = matchedRefund?.adjustment.mode === 'repayment'
+    ? matchedRefund.adjustment.adjustment_id : null;
+  const appliedRepaymentPrincipal = Number(originalTxn.metadata?.repayment_principal_minor ?? 0);
+  const restoredPrincipal = repaymentAdjustmentId ? input.amount :
+    matchedRefund ? 0 : Math.max(0, Math.min(appliedRepaymentPrincipal, cumulativeReversed) -
+      Math.min(appliedRepaymentPrincipal, previouslyReversed));
+  const repaymentOutstanding = restoredPrincipal
+    ? await readOutstandingRepaymentAmount(ctx.trx, ctx.tenant, invoice.invoice_id) + restoredPrincipal
+    : undefined;
+
   const originalAlgaPaymentId = await findOriginalAlgaPaymentIdInTx(
     ctx.trx,
     ctx.tenant,
@@ -1794,6 +1834,7 @@ async function applyReversalCorrection(
     payment_id: input.paymentId,
     alga_payment_id: reversal.paymentId,
     original_alga_payment_id: originalAlgaPaymentId,
+    request_id: input.requestId,
     ...input.metadata,
     ...(input.legacyRefundCommandId ? { legacy_refund_command_id: input.legacyRefundCommandId } : {}),
   };
@@ -1932,8 +1973,10 @@ async function applyReversalCorrection(
     totalPaid: totalPaidAfter,
   });
   const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const retiredReturn = input.kind === 'payment_return' && Boolean(input.requestId &&
+    prevCoord.repayment_retired_request_ids?.includes(input.requestId));
   const needsRecon =
-    Boolean(prevCoord.reconciliation_required) ||
+    retiredReturn || Boolean(prevCoord.reconciliation_required) ||
     Boolean(input.flagReconciliationRequired) ||
     isOverReversal;
 
@@ -1943,14 +1986,31 @@ async function applyReversalCorrection(
     pending_amount_minor: Math.max(0, balanceAfter),
     coordination_state: {
       ...prevCoord,
-      pending_payment: null,
+      pending_payment: repaymentAdjustmentId || prevCoord.repayment_hold_adjustment_id
+        ? prevCoord.pending_payment : null,
+      ...(repaymentOutstanding === undefined ? {} : { repayment_outstanding_minor: repaymentOutstanding }),
+      ...(repaymentAdjustmentId ? {
+        repayment_hold_adjustment_id: repaymentAdjustmentId,
+        repayment_remote_status: null,
+        pending_local_change_version: (prevCoord.pending_local_change_version ?? 0) + 1,
+      } : {}),
       reconciliation_required: needsRecon,
       pending_action: needsRecon ? 'reconciliation_required' :
-        (prevCoord.pending_action ?? 'amend_pending'),
+        (prevCoord.pending_action ?? (repaymentAdjustmentId ? null : 'amend_pending')),
       blocked_reason: isOverReversal ? 'reversal_mismatch' : prevCoord.blocked_reason ?? null,
       last_reconciled_at: nowIso,
     },
   });
+
+  if (retiredReturn && input.requestId) {
+    await ctx.tx.insertCommand(ctx.tenant, {
+      connectionId: ctx.connectionId, delegationId: delegation.delegation_id,
+      operation: ALGAPAY_WITHDRAW_RETIRED_REPAYMENT,
+      idempotencyKey: `repayment-retired:${input.transactionId}`,
+      payload: { request_id: input.requestId },
+      nextAttemptAt: now,
+    });
+  }
 
   // A posted refund or return proves local money movement. Refresh the request
   // independently before treating its amount, revision or link as current.
@@ -2157,7 +2217,7 @@ async function applyRefundEvidence(
   const evidence = deferred ? mergeRefundEvidence(deferred.evidence, incoming) : incoming;
   if (!evidence) return conflict();
 
-  const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference);
+  const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference, true);
   const correlation = await correlateAdjustmentRefund(
     trx, tenant, connectionId, evidence, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
   );

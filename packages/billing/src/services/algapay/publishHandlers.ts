@@ -249,6 +249,14 @@ export function createAlgaPayPaymentRequestPublishHandler(
         });
       }
       const payload = parsed.data;
+      const isHeld = async () => {
+        const delegation = ctx.command.delegation_id && typeof ctx.store?.findDelegationById === 'function'
+          ? await ctx.store.findDelegationById(ctx.tenant, ctx.command.delegation_id)
+          : ctx.route.delegation;
+        return Boolean(delegation?.coordination_state?.repayment_hold_adjustment_id ||
+          delegation?.coordination_state?.repayment_manual_request_revision);
+      };
+      if (await isHeld()) return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
 
       const held = await deferWhileExternalRefundHeld(ctx, payload.invoice_id);
       if (held) return held;
@@ -278,6 +286,8 @@ export function createAlgaPayPaymentRequestPublishHandler(
           });
         }
       }
+
+      if (await isHeld()) return { outcome: 'cancelled', errorCode: 'repayment_collection_held' };
 
       // 3. Publish payment request using the command's fixed Idempotency-Key.
       const requestBody = buildCreatePaymentRequestBody(payload, {

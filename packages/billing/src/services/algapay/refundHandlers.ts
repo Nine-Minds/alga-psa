@@ -14,6 +14,7 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
+import { deriveAlgaPayCustomerRef, deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -210,9 +211,37 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           payload.initiator_reference !== ctx.command.idempotency_key)) {
         return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
-      const adjustmentCommand = Boolean(attempt);
       let transactionId = payload.remote_transaction_id;
-      if (!adjustmentCommand || !transactionId || !payload.remote_refund_id) {
+      if (!attempt || !transactionId || !payload.remote_refund_id) {
+        const adjustment = attempt
+          ? await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+            ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).adjustments().findOne({
+              connection_id: ctx.connectionId, adjustment_id: attempt.adjustment_id,
+            })
+            : undefined)
+          : undefined;
+        if (adjustment?.mode === 'repayment') {
+          // Guest checkout uses provider authority. A queued withdrawal or a
+          // local hold cannot protect links already issued to the payer.
+          const protectionRequired = {
+            outcome: 'defer', errorCode: 'repayment_provider_withdrawal_required', delayMs: 60_000,
+          } as const;
+          const delegation = ctx.route.delegation;
+          const config = ctx.referenceConfig;
+          const requestId = delegation?.remote_request_id;
+          if (!requestId || !config || delegation.invoice_id !== adjustment.source_invoice_id ||
+              payload.invoice_id !== adjustment.source_invoice_id) return protectionRequired;
+          const remote = await ctx.client.getPaymentRequest(requestId);
+          if (remote.request_id !== requestId || remote.revision < delegation.revision ||
+              remote.currency !== adjustment.currency_code ||
+              remote.external_reference !== deriveAlgaPayInvoiceExternalRef(config, ctx.tenant, adjustment.source_invoice_id) ||
+              remote.customer_reference !== deriveAlgaPayCustomerRef(config, ctx.tenant, {
+                billingProfileId: adjustment.billing_profile_id, clientId: adjustment.client_id,
+              }) ||
+              !['paid', 'withdrawn'].includes(remote.state) || remote.amount_remaining !== 0 || remote.active_attempt_id) {
+            return protectionRequired;
+          }
+        }
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,
           amount: payload.amount,
@@ -227,11 +256,12 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         });
 
         const pinnedRequestId = ctx.route.delegation?.remote_request_id;
-        if (adjustmentCommand && (
+        if (attempt && (
           refund.original_transaction_id !== payload.original_transaction_id ||
           refund.transaction_id === payload.original_transaction_id ||
           refund.payment_id !== payload.payment_id || refund.amount !== payload.amount ||
-          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId)
+          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId &&
+            !ctx.route.delegation?.coordination_state?.repayment_retired_request_ids?.includes(refund.request_id))
         )) {
           return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
         }
@@ -243,7 +273,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               ...payload,
               remote_refund_id: refund.refund_id,
               remote_transaction_id: refund.transaction_id,
-              ...(adjustmentCommand ? {
+              ...(attempt ? {
                 remote_allocation_id: refund.allocation_id,
                 remote_external_reference: refund.external_reference,
                 remote_request_id: refund.request_id,
@@ -251,14 +281,14 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
             },
           });
           // With the IDs, so a stored acknowledgment never leaves claims unsettled.
-          if (!adjustmentCommand) {
+          if (!attempt) {
             await settleLegacyClaims(tx, ctx.tenant, ctx.connectionId, ctx.command.command_id,
               refund.transaction_id, ctx.clock());
           }
         });
       }
 
-      if (adjustmentCommand) {
+      if (attempt) {
         const { replayDeferredRefund } = await import('./moneyPostingHandlers');
         // A retry after local posting failure reads the persisted acknowledgment
         // above and replays only local evidence, without another POST.
